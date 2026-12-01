@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; font: 13px/1.4 system-ui, sans-serif; background: #fff; color: #1d1c1d; }
+* { box-sizing: border-box; }
+body { width: 152px; margin: 0; padding: 12px; }
+.connection { display: flex; align-items: center; gap: 10px; }
+img { flex-shrink: 0; }
+.connection > span:first-of-type { font-weight: 600; }
+#dot { width: 7px; height: 7px; margin-left: auto; flex-shrink: 0; border-radius: 50%; background: #949497; }
+#dot[data-connected="true"] { background: #2bac76; }
+@media (prefers-color-scheme: dark) {
+  :root { background: #1a1d21; color: #d1d2d3; }
+}

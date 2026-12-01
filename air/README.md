@@ -1,0 +1,13 @@
+# Air
+
+![Air wristband logo beside cards for incoming calls, calendar events, and third-party apps](docs/banner.png)
+
+Air is an unofficial Android app that makes your Fitbit Air buzz for calls, calendar reminders, and selected apps.
+
+Pair the band in Google Health first. In Air, allow Nearby devices and notification access, tap **Test buzz**, then turn on **Wrist alerts**. Under **Incoming calls**, manage phone calls and app calls separately. Google Calendar is selected by default.
+
+Air follows Android’s Do Not Disturb and silent channels. Contacts access is optional and is used to verify favorite callers during Do Not Disturb. Calls with no verifiable contact stay silent while Do Not Disturb is on.
+
+Air runs locally and keeps only your settings. It uses an [unofficial Bluetooth transport](transport/README.md) that may change with firmware updates.
+
+Requires an ARM64 device running Android 13 or newer. From this directory, run `./gradlew :app:installDebug`.

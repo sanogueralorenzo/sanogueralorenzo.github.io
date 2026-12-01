@@ -1,0 +1,24 @@
+# -------------------- IDE --------------------
+.idea/
+.vscode/
+
+# -------------------- OS --------------------
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# -------------------- Environment / Secrets --------------------
+.env
+.env.*
+!.env.example
+!example.env
+# -------------------- Local Project Artifacts --------------------
+.precedent/
+.jury/
+__pycache__/
+voice/.cache/
+ekkzo/cli/codex-*/target/
+ekkzo/cli/*/target/
+harness/target/
+harness/.state/
+hooks/bridge/target/

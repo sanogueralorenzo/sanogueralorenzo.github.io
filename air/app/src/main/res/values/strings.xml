@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Air</string>
+    <string name="relay_channel">Alert relay</string>
+    <string name="relay_active">Wrist alerts are on</string>
+    <string name="relay_waiting">Waiting for notification access</string>
+    <string name="relay_stop">Turn off</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <color name="air_icon_background">#252B4B</color>
+    <color name="air_logo_band">#F0F1FF</color>
+    <color name="air_logo_vibration">#AEB9FF</color>
+</resources>

@@ -1,0 +1,67 @@
+<resources>
+    <!-- App / manifest / tile labels -->
+    <string name="app_name">Overlay</string>
+    <string name="quick_settings_tile_label">Overlay</string>
+
+    <!-- Shared statuses, actions, and common controls -->
+    <string name="permission_status_granted">Granted</string>
+    <string name="permission_status_required">Required</string>
+    <string name="request_tile_button">Add tile</string>
+    <string name="cancel_button">Cancel</string>
+    <string name="back_button">Back</string>
+
+    <!-- Home screen -->
+    <string name="home_title">Overlay</string>
+    <string name="home_purpose_title">Play media with the screen off</string>
+    <string name="home_permissions_all_granted">All Granted</string>
+    <string name="home_next_steps_title">Get started</string>
+    <string name="open_permissions_button">Permissions</string>
+
+    <!-- Permissions screen -->
+    <string name="permissions_title">Permissions</string>
+    <string name="overlay_setup_title">Required to use Overlay</string>
+    <string name="open_settings_button">Open settings</string>
+    <string name="overlay_permission_label">Display over other apps</string>
+    <string name="overlay_permission_needed">Enable "Display over other apps" in app settings.</string>
+    <string name="quick_settings_tile_section_label">Quick Settings tile</string>
+    <string name="tile_manual_hint">Add the tile from Quick Settings edit.</string>
+    <string name="setup_overlay_body">Allows the black screen to sit on top of any app without stopping playback.</string>
+    <string name="secure_settings_permission_label">Secure settings (ADB)</string>
+    <string name="secure_settings_permission_brief">Set this up once from your laptop to hide the status bar during overlay.</string>
+    <string name="secure_settings_permission_body">Before running the command, enable Developer options + USB debugging on your phone, connect by USB, and accept the debugging prompt. Choose your laptop OS, copy the command, and run it once in your terminal.</string>
+    <string name="open_adb_setup_button">Open setup</string>
+    <string name="copy_adb_setup_command_button">Copy command</string>
+    <string name="choose_desktop_os_label">Choose your laptop OS</string>
+    <string name="desktop_os_mac">Mac OS</string>
+    <string name="desktop_os_windows">Windows</string>
+    <string name="desktop_os_linux">Linux</string>
+    <string name="adb_command_copied_message">Command copied to clipboard.</string>
+    <string name="setup_tile_body">Start the overlay from the tile so streaming apps keep playing.</string>
+    
+    <!-- Shared step-by-step guide -->
+    <string name="step_one_chip">Step 1</string>
+    <string name="step_two_chip">Step 2</string>
+    <string name="step_three_chip">Step 3</string>
+    <string name="step_four_chip">Step 4</string>
+    <string name="step_one_title">Play Media</string>
+    <string name="step_one_body">Play from the app that doesn\'t support background play.</string>
+    <string name="step_two_title">Swipe down</string>
+    <string name="step_two_body">Pull down the status bar to see Quick Settings.</string>
+    <string name="step_three_title">Tap Overlay</string>
+    <string name="step_three_body">Tap the tile to cover the screen with black.</string>
+    <string name="step_four_title">Press power to stop</string>
+    <string name="step_four_body">Your phone locks, playback stops and the overlay goes away.</string>
+
+    <!-- Notification permission component -->
+    <string name="notification_permission_label">Notifications</string>
+    <string name="notification_permission_body">Allow notifications so the overlay can show its foreground status and stop action.</string>
+    <string name="request_notifications_button">Allow notifications</string>
+
+    <!-- Foreground service notifications -->
+    <string name="foreground_channel_name">Foreground service</string>
+    <string name="foreground_channel_description">Shows status when the overlay is running.</string>
+    <string name="overlay_notification_title">Overlay active</string>
+    <string name="overlay_notification_body">Press the power button, click the tile or stop from this notification to remove the overlay.</string>
+    <string name="stop_overlay_action">Stop overlay</string>
+
+</resources>

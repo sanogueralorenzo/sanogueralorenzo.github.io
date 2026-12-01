@@ -1,0 +1,34 @@
+export default {
+  title: "Mario Sanoguera de Lorenzo",
+  url: "https://sanogueralorenzo.github.io",
+  description:
+    "Personal site for Mario Sanoguera de Lorenzo: software, products, and independent work.",
+  image: "/share-image.png",
+  imageAlt: "A minimal black portrait mark on a warm white background.",
+  hero: {
+    title: "Mario Sanoguera de Lorenzo",
+  },
+  profile: {
+    image: "/assets/images/mario-light-theme.png",
+    darkImage: "/assets/images/mario-dark-theme.png",
+    imageAlt: "Black and white side portrait of Mario Sanoguera de Lorenzo",
+  },
+  links: [
+    {
+      url: "https://docs.google.com/document/d/1EPTrdfhl943lO1M98AZua6YlP5cUxEex3BngMLOuMKA/",
+      label: "cv",
+    },
+    {
+      url: "https://calendly.com/sanogueralorenzo/chat-with-mario",
+      label: "chat",
+    },
+    {
+      url: "https://github.com/sanogueralorenzo/",
+      label: "github",
+    },
+    {
+      url: "https://www.linkedin.com/in/mario-sanoguera-de-lorenzo-b7b392103/",
+      label: "linkedin",
+    },
+  ],
+};
