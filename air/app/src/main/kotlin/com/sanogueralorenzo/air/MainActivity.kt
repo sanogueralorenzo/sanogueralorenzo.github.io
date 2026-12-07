@@ -4,8 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.sanogueralorenzo.air.ui.AirScreen
-import com.sanogueralorenzo.air.ui.AirTheme
+import com.sanogueralorenzo.air.settings.SettingsScreen
 
 internal class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -13,7 +12,7 @@ internal class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AirTheme {
-                AirScreen(air.settings, air.band)
+                SettingsScreen(air.settings, air.band)
             }
         }
     }

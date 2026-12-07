@@ -64,7 +64,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     private var linkBoosted = false
     private var handshakeAttempts = 0
     private var handshakeDeadline: Runnable? = null
-    private var channelActivity: AirChannelActivity? = null
+    private var trackerTraffic: TrackerTraffic? = null
     private var holdTick: Runnable? = null
 
     fun warm() {
@@ -158,7 +158,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                     finish(0)
                     return@dispatch
                 }
-                channelActivity = AirChannelActivity(SystemClock.elapsedRealtime())
+                trackerTraffic = TrackerTraffic(SystemClock.elapsedRealtime())
                 holdWhileChannelBusy(g)
             }
 
@@ -168,7 +168,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 value: ByteArray,
             ) = gattCallbacks.dispatch(g) {
                 if (characteristic.uuid != TRACKER_RX) return@dispatch
-                channelActivity?.record(SystemClock.elapsedRealtime(), value.size)
+                trackerTraffic?.record(SystemClock.elapsedRealtime(), value.size)
                 val source = rxSource ?: return@dispatch
                 source.receiveData(value).subscribe({}, {
                     gattCallbacks.dispatch(g) { if (rxSource === source) finish(0) }
@@ -191,16 +191,16 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     private fun holdWhileChannelBusy(activeGatt: BluetoothGatt) {
         val startedAt = SystemClock.elapsedRealtime()
         val waitUntil = startedAt + (ring?.pattern ?: Pattern.Alert).syncWaitMillis
-        val activity = channelActivity ?: return
+        val traffic = trackerTraffic ?: return
         val tick = object : Runnable {
             override fun run() {
-                if (channelActivity !== activity || activeGatt !== gatt) return
+                if (trackerTraffic !== traffic || activeGatt !== gatt) return
                 val now = SystemClock.elapsedRealtime()
-                if (activity.isWaiting(now)) {
+                if (traffic.isWaiting(now)) {
                     if (now >= waitUntil) finish(0) else handler.postDelayed(this, HOLD_TICK_MS)
                     return
                 }
-                channelActivity = null
+                trackerTraffic = null
                 holdTick = null
                 if (mayStartSession()) startGoldenGate(activeGatt) else finish(0)
             }
@@ -219,7 +219,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 return
             }
             txCharacteristic = tx
-            BundledNativeLoader.initialize()
+            GoldenGateLoader.initialize()
             val sink = TxSink()
             txSink = sink
             val source = RxSource()
@@ -547,7 +547,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         handshakeDeadline = null
         holdTick?.let(handler::removeCallbacks)
         holdTick = null
-        channelActivity = null
+        trackerTraffic = null
         disposeSession()
         txCharacteristic = null
         writeInFlight = false

@@ -7,7 +7,7 @@ import com.fitbit.goldengate.bindings.GoldenGate
  * bundled with this plugin (`libgg.so` core and `libxp.so` JNI bridge). Nothing
  * is read from Google Health.
  */
-internal object BundledNativeLoader {
+internal object GoldenGateLoader {
     @Volatile
     private var initialized = false
 

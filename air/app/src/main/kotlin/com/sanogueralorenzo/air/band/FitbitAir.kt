@@ -22,7 +22,7 @@ import kotlin.coroutines.resume
 
 internal enum class BandStatus { Unknown, Paired, NotPaired, BluetoothOff }
 
-internal class FitbitBand(private val context: Context) {
+internal class FitbitAir(private val context: Context) {
     private val bluetooth = context.getSystemService(BluetoothManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
     private val session = Mutex()

@@ -1,4 +1,4 @@
-package com.sanogueralorenzo.air.relay
+package com.sanogueralorenzo.air.alerts
 
 import android.app.Notification
 import android.app.Person

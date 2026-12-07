@@ -1,4 +1,4 @@
-package com.sanogueralorenzo.air.ui
+package com.sanogueralorenzo.air.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,8 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.sanogueralorenzo.air.settings.AlertApp
-import com.sanogueralorenzo.air.settings.AlertPreferences
 
 internal enum class AppPicker(val title: String) {
     Calendar("Calendar reminders"),
@@ -41,7 +39,7 @@ internal enum class AppPicker(val title: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PickAppsScreen(
+internal fun AppPickerScreen(
     mode: AppPicker,
     apps: List<AlertApp>,
     preferences: AlertPreferences,

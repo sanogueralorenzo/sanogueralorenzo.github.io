@@ -9,7 +9,7 @@ package dev.airpulse.fitbit_air
  * session during a sync makes that sync fail, so commands wait until the
  * channel is quiet. Only timing and sizes are recorded; payloads are encrypted.
  */
-internal class AirChannelActivity(private val startedAt: Long) {
+internal class TrackerTraffic(private val startedAt: Long) {
     private val packets = ArrayDeque<Pair<Long, Int>>()
     private var observedTraffic = false
 

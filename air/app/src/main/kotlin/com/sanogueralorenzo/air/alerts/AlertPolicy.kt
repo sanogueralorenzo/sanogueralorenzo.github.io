@@ -1,4 +1,4 @@
-package com.sanogueralorenzo.air.relay
+package com.sanogueralorenzo.air.alerts
 
 import android.Manifest
 import android.app.KeyguardManager
@@ -13,7 +13,7 @@ import com.sanogueralorenzo.air.settings.AlertPermissions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal class InterruptionPolicy(private val context: Context) {
+internal class AlertPolicy(private val context: Context) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)

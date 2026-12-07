@@ -1,4 +1,4 @@
-package com.sanogueralorenzo.air.relay
+package com.sanogueralorenzo.air.alerts
 
 import android.os.SystemClock
 import kotlinx.coroutines.channels.Channel

@@ -1,4 +1,4 @@
-package com.sanogueralorenzo.air.ui
+package com.sanogueralorenzo.air.settings
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
@@ -69,14 +69,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sanogueralorenzo.air.alerts.AirNotificationListener
+import com.sanogueralorenzo.air.alerts.WristAlertService
 import com.sanogueralorenzo.air.band.BandStatus
-import com.sanogueralorenzo.air.band.FitbitBand
-import com.sanogueralorenzo.air.relay.AirNotificationListener
-import com.sanogueralorenzo.air.relay.RelayService
-import com.sanogueralorenzo.air.settings.AlertApp
-import com.sanogueralorenzo.air.settings.AlertPermissions
-import com.sanogueralorenzo.air.settings.AlertSettings
-import com.sanogueralorenzo.air.settings.alertApps
+import com.sanogueralorenzo.air.band.FitbitAir
 import dev.airpulse.fitbit_air.AirLink
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +82,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
+internal fun SettingsScreen(settings: AlertSettings, band: FitbitAir) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val preferences by settings.state.collectAsStateWithLifecycle()
@@ -101,7 +97,7 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
     fun refresh() {
         permissions = AlertPermissions.read(context)
         bandStatus = if (permissions.nearby) band.status() else BandStatus.Unknown
-        RelayService.recover(context)
+        WristAlertService.recover(context)
         scope.launch { installedApps = withContext(Dispatchers.IO) { alertApps(context) } }
     }
 
@@ -111,10 +107,10 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
     fun setWristAlerts(enabled: Boolean) {
         settings.setEnabled(enabled)
         if (!enabled) {
-            RelayService.stop(context)
+            WristAlertService.stop(context)
             return
         }
-        RelayService.recover(context)
+        WristAlertService.recover(context)
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
@@ -141,7 +137,7 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
     BackHandler(picker != null) { picker = null }
     val currentPicker = picker
     if (currentPicker != null) {
-        PickAppsScreen(
+        AppPickerScreen(
             mode = currentPicker,
             apps = installedApps,
             preferences = preferences,

@@ -5,7 +5,7 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import com.sanogueralorenzo.air.relay.AirNotificationListener
+import com.sanogueralorenzo.air.alerts.AirNotificationListener
 
 internal data class AlertPermissions(
     val nearby: Boolean,

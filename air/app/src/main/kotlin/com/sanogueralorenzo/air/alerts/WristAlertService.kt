@@ -1,4 +1,4 @@
-package com.sanogueralorenzo.air.relay
+package com.sanogueralorenzo.air.alerts
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -28,10 +28,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-internal class RelayService : Service() {
+internal class WristAlertService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = AlertQueue()
-    private val policy by lazy { InterruptionPolicy(this) }
+    private val policy by lazy { AlertPolicy(this) }
     private val preferences get() = air.settings.state.value
     private var current: WristAlert? = null
     private var currentCallEnded: CompletableDeferred<Unit>? = null
@@ -172,7 +172,7 @@ internal class RelayService : Service() {
         val pendingFlags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), pendingFlags)
         val stop = PendingIntent.getService(
-            this, 1, Intent(this, RelayService::class.java).setAction(ACTION_STOP), pendingFlags,
+            this, 1, Intent(this, WristAlertService::class.java).setAction(ACTION_STOP), pendingFlags,
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_air)
@@ -201,16 +201,16 @@ internal class RelayService : Service() {
         private const val CHANNEL = "relay"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "com.sanogueralorenzo.air.STOP"
-        var active: RelayService? = null
+        var active: WristAlertService? = null
             private set
 
         fun recover(context: Context) {
             if (active != null || !context.air.settings.state.value.enabled || !AlertPermissions.read(context).ready) return
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, RelayService::class.java)) }
+            runCatching { ContextCompat.startForegroundService(context, Intent(context, WristAlertService::class.java)) }
         }
 
         fun stop(context: Context) {
-            active?.stopWhenIdle() ?: context.stopService(Intent(context, RelayService::class.java))
+            active?.stopWhenIdle() ?: context.stopService(Intent(context, WristAlertService::class.java))
         }
     }
 }

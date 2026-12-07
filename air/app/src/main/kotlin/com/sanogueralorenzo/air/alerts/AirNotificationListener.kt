@@ -1,4 +1,4 @@
-package com.sanogueralorenzo.air.relay
+package com.sanogueralorenzo.air.alerts
 
 import android.content.ComponentName
 import android.service.notification.NotificationListenerService
@@ -26,18 +26,18 @@ internal class AirNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        RelayService.active?.post(sbn)
+        WristAlertService.active?.post(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        RelayService.active?.remove(sbn.key)
+        WristAlertService.active?.remove(sbn.key)
     }
 
     private fun disconnect() {
         if (instance !== this) return
         instance = null
         mutableConnected.value = false
-        RelayService.active?.discardPending()
+        WristAlertService.active?.discardPending()
     }
 
     internal companion object {
