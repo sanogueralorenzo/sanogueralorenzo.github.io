@@ -10,6 +10,9 @@ import java.text.Collator
 
 internal data class AlertApp(val packageName: String, val label: String, val likelySupportsCalls: Boolean)
 
+internal fun missingCalendarLabel(packageName: String): String =
+    if (packageName == GOOGLE_CALENDAR) "Google Calendar · not installed" else "$packageName · not installed"
+
 internal fun defaultDialer(context: Context): String? = runCatching {
     context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
 }.getOrNull()

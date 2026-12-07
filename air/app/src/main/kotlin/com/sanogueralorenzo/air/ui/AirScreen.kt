@@ -77,8 +77,9 @@ import com.sanogueralorenzo.air.relay.RelayService
 import com.sanogueralorenzo.air.settings.AlertApp
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.AlertSettings
-import com.sanogueralorenzo.air.settings.GOOGLE_CALENDAR
+import com.sanogueralorenzo.air.settings.EmailApp
 import com.sanogueralorenzo.air.settings.alertApps
+import com.sanogueralorenzo.air.settings.missingCalendarLabel
 import dev.airpulse.fitbit_air.AirLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -150,11 +151,13 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
             apps = installedApps,
             preferences = preferences,
             onBack = { picker = null },
-            onCalendar = { settings.setCalendar(it); picker = null },
             onEmailEnabled = settings::setEmailEnabled,
-            onEmailApp = settings::setEmailApp,
-            onCallApp = settings::setCallApp,
-            onNotificationApp = settings::setApp,
+            onAppChanged = when (currentPicker) {
+                AppPicker.Calendar -> settings::setCalendarApp
+                AppPicker.Email -> settings::setEmailApp
+                AppPicker.Calls -> settings::setCallApp
+                AppPicker.Notifications -> settings::setApp
+            },
         )
         return
     }
@@ -262,23 +265,25 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
             }
             item {
                 AirSection("Other alerts") {
-                    val calendar = installedApps.firstOrNull { it.packageName == preferences.calendarApp }
+                    val calendar = preferences.calendarApps.singleOrNull()
                     ActionRow(
                         title = "Calendar reminders",
-                        detail = calendar?.label ?: when (preferences.calendarApp) {
-                            null -> "Off"
-                            GOOGLE_CALENDAR -> "Google Calendar · not installed"
-                            else -> "Choose an app"
+                        detail = when {
+                            preferences.calendarApps.isEmpty() -> "Off"
+                            calendar == null -> "${preferences.calendarApps.size} selected"
+                            else -> installedApps.firstOrNull { it.packageName == calendar }?.label
+                                ?: missingCalendarLabel(calendar)
                         },
                         icon = Icons.Outlined.Event,
                         onClick = { picker = AppPicker.Calendar },
                     )
                     AirDivider()
-                    val email = preferences.emailApp
+                    val email = EmailApp.entries.singleOrNull { it.packageName in preferences.emailApps }
                     ActionRow(
                         title = "Email alerts",
                         detail = when {
-                            !preferences.emailEnabled -> "Off"
+                            !preferences.emailEnabled || preferences.emailApps.isEmpty() -> "Off"
+                            email == null -> "${preferences.emailApps.size} selected"
                             installedApps.none { it.packageName == email.packageName } -> "${email.label} · not installed"
                             else -> email.label
                         },

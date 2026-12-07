@@ -88,7 +88,7 @@ internal class RelayService : Service() {
         if (!settings.enabled || notification.packageName == packageName) return
         val dialer = defaultDialer(this)
         val source = notification.packageName
-        if (source != dialer && source != settings.calendarApp && !settings.allowsEmailFrom(source) &&
+        if (source != dialer && source !in settings.calendarApps && !settings.allowsEmailFrom(source) &&
             source !in settings.apps && source !in settings.callApps
         ) return
         val incoming = notification.isIncomingCall()
@@ -103,7 +103,7 @@ internal class RelayService : Service() {
             !notification.isOrdinaryAlert() -> return
             isEmailApp(source) && notification.isEmailAlert() ->
                 if (settings.allowsEmailFrom(source)) AlertKind.Email else return
-            source == settings.calendarApp && notification.isCalendarReminder() -> AlertKind.Calendar
+            source in settings.calendarApps && notification.isCalendarReminder() -> AlertKind.Calendar
             source in settings.apps -> AlertKind.App
             else -> return
         }
@@ -147,7 +147,7 @@ internal class RelayService : Service() {
                     policy.allowsWristAlert(alert.kind) &&
                     when (alert.kind) {
                         AlertKind.Call -> settings.allowsCallFrom(alert.source, dialer)
-                        AlertKind.Calendar -> alert.source == settings.calendarApp
+                        AlertKind.Calendar -> alert.source in settings.calendarApps
                         AlertKind.Email -> settings.allowsEmailFrom(alert.source)
                         AlertKind.App -> alert.source in settings.apps
                     } && policy.allows(alert, favorite)
