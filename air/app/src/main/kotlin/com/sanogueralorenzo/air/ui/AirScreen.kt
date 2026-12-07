@@ -175,6 +175,8 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                             .heightIn(min = 48.dp)
                             .toggleable(
                                 value = wristAlertsEnabled,
+                                interactionSource = null,
+                                indication = null,
                                 enabled = canToggle,
                                 role = Role.Switch,
                                 onValueChange = ::setWristAlerts,
