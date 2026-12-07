@@ -20,7 +20,6 @@ import com.sanogueralorenzo.air.R
 import com.sanogueralorenzo.air.air
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.defaultDialer
-import com.sanogueralorenzo.air.settings.isEmailApp
 import dev.airpulse.fitbit_air.AirLink
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -88,7 +87,7 @@ internal class RelayService : Service() {
         if (!settings.enabled || notification.packageName == packageName) return
         val dialer = defaultDialer(this)
         val source = notification.packageName
-        if (source != dialer && source !in settings.calendarApps && !settings.allowsEmailFrom(source) &&
+        if (source != dialer && source !in settings.calendarApps && source !in settings.emailApps &&
             source !in settings.apps && source !in settings.callApps
         ) return
         val incoming = notification.isIncomingCall()
@@ -97,13 +96,14 @@ internal class RelayService : Service() {
             if (current?.kind == AlertKind.Call && current?.key == notification.key) invalidateCurrent()
         }
 
+        val email = notification.isEmailAlert()
         val kind = when {
             incoming && settings.allowsCallFrom(source, dialer) -> AlertKind.Call
             incoming || source == dialer -> return
             !notification.isOrdinaryAlert() -> return
-            isEmailApp(source) && notification.isEmailAlert() ->
-                if (settings.allowsEmailFrom(source)) AlertKind.Email else return
-            source in settings.calendarApps && notification.isCalendarReminder() -> AlertKind.Calendar
+            source in settings.emailApps && email -> AlertKind.Email
+            source in settings.calendarApps && !email && notification.isCalendarReminder() -> AlertKind.Calendar
+            source in settings.emailApps && notification.isUncategorizedEmail() -> AlertKind.Email
             source in settings.apps -> AlertKind.App
             else -> return
         }
@@ -148,7 +148,7 @@ internal class RelayService : Service() {
                     when (alert.kind) {
                         AlertKind.Call -> settings.allowsCallFrom(alert.source, dialer)
                         AlertKind.Calendar -> alert.source in settings.calendarApps
-                        AlertKind.Email -> settings.allowsEmailFrom(alert.source)
+                        AlertKind.Email -> alert.source in settings.emailApps
                         AlertKind.App -> alert.source in settings.apps
                     } && policy.allows(alert, favorite)
             }

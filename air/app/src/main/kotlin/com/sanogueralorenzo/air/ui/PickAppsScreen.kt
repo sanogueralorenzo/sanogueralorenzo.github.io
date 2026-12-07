@@ -31,9 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.sanogueralorenzo.air.settings.AlertApp
 import com.sanogueralorenzo.air.settings.AlertPreferences
-import com.sanogueralorenzo.air.settings.EmailApp
-import com.sanogueralorenzo.air.settings.isEmailApp
-import com.sanogueralorenzo.air.settings.missingCalendarLabel
+import com.sanogueralorenzo.air.settings.missingAppLabel
 
 internal enum class AppPicker(val title: String) {
     Calendar("Calendar reminders"),
@@ -49,7 +47,6 @@ internal fun PickAppsScreen(
     apps: List<AlertApp>,
     preferences: AlertPreferences,
     onBack: () -> Unit,
-    onEmailEnabled: (Boolean) -> Unit,
     onAppChanged: (String, Boolean) -> Unit,
 ) {
     var query by rememberSaveable(mode) { mutableStateOf("") }
@@ -60,6 +57,22 @@ internal fun PickAppsScreen(
         AppPicker.Calls -> preferences.callApps
         AppPicker.Notifications -> preferences.apps
     }
+    val callingAppsOnly = mode == AppPicker.Calls && !showAllApps
+    val available = apps + selected.filter { name -> apps.none { it.packageName == name } }
+        .map { AlertApp(it, missingAppLabel(it)) }
+    val search = query.trim()
+    val filtered = available.filter {
+        (!callingAppsOnly || it.likelySupportsCalls || it.packageName in selected) &&
+            it.label.contains(search, ignoreCase = true)
+    }.sortedWith(
+        compareByDescending<AlertApp> {
+            when (mode) {
+                AppPicker.Calendar -> it.likelyCalendarApp
+                AppPicker.Email -> it.likelyEmailApp
+                AppPicker.Calls, AppPicker.Notifications -> false
+            }
+        }.thenByDescending { it.packageName in selected },
+    )
 
     Scaffold(
         topBar = {
@@ -78,29 +91,6 @@ internal fun PickAppsScreen(
             contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            if (mode == AppPicker.Email) {
-                item {
-                    AppToggle("Email alerts", preferences.emailEnabled, onEmailEnabled)
-                }
-                items(EmailApp.entries, key = { it.packageName }) { app ->
-                    AppToggle(app.label, app.packageName in selected) {
-                        onAppChanged(app.packageName, it)
-                    }
-                }
-                return@LazyColumn
-            }
-            val callingAppsOnly = mode == AppPicker.Calls && !showAllApps
-            val available = if (mode == AppPicker.Calendar) {
-                apps + selected.filter { name -> apps.none { it.packageName == name } }
-                    .map { AlertApp(it, missingCalendarLabel(it), likelySupportsCalls = false) }
-            } else {
-                apps
-            }
-            val filtered = available.filter {
-                (mode != AppPicker.Notifications || !isEmailApp(it.packageName)) &&
-                    (!callingAppsOnly || it.likelySupportsCalls || it.packageName in selected) &&
-                    it.label.contains(query.trim(), ignoreCase = true)
-            }.sortedByDescending { it.packageName in selected }
             item {
                 OutlinedTextField(
                     value = query,

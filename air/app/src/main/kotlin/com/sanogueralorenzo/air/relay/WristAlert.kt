@@ -6,7 +6,8 @@ import android.net.Uri
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
-import com.sanogueralorenzo.air.settings.EmailApp
+import com.sanogueralorenzo.air.settings.GMAIL
+import com.sanogueralorenzo.air.settings.OUTLOOK
 
 internal enum class AlertKind { Call, Calendar, Email, App }
 
@@ -39,7 +40,10 @@ internal fun StatusBarNotification.isCalendarReminder(): Boolean = notification.
 
 internal fun StatusBarNotification.isEmailAlert(): Boolean =
     notification.category == Notification.CATEGORY_EMAIL ||
-        (packageName == EmailApp.Outlook.packageName && notification.channelId?.startsWith("v2.MAI") == true)
+        (packageName == OUTLOOK && notification.channelId?.startsWith("v2.MAI") == true)
+
+internal fun StatusBarNotification.isUncategorizedEmail(): Boolean =
+    notification.category == null && packageName != GMAIL && packageName != OUTLOOK
 
 internal fun StatusBarNotification.isOrdinaryAlert(): Boolean =
     !isOngoing && notification.flags and Notification.FLAG_GROUP_SUMMARY == 0

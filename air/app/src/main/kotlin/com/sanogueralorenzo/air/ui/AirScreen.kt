@@ -77,9 +77,8 @@ import com.sanogueralorenzo.air.relay.RelayService
 import com.sanogueralorenzo.air.settings.AlertApp
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.AlertSettings
-import com.sanogueralorenzo.air.settings.EmailApp
 import com.sanogueralorenzo.air.settings.alertApps
-import com.sanogueralorenzo.air.settings.missingCalendarLabel
+import com.sanogueralorenzo.air.settings.missingAppLabel
 import dev.airpulse.fitbit_air.AirLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -151,7 +150,6 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
             apps = installedApps,
             preferences = preferences,
             onBack = { picker = null },
-            onEmailEnabled = settings::setEmailEnabled,
             onAppChanged = when (currentPicker) {
                 AppPicker.Calendar -> settings::setCalendarApp
                 AppPicker.Email -> settings::setEmailApp
@@ -265,36 +263,23 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
             }
             item {
                 AirSection("Other alerts") {
-                    val calendar = preferences.calendarApps.singleOrNull()
                     ActionRow(
                         title = "Calendar reminders",
-                        detail = when {
-                            preferences.calendarApps.isEmpty() -> "Off"
-                            calendar == null -> "${preferences.calendarApps.size} selected"
-                            else -> installedApps.firstOrNull { it.packageName == calendar }?.label
-                                ?: missingCalendarLabel(calendar)
-                        },
+                        detail = selectionDetail(preferences.calendarApps, installedApps),
                         icon = Icons.Outlined.Event,
                         onClick = { picker = AppPicker.Calendar },
                     )
                     AirDivider()
-                    val email = EmailApp.entries.singleOrNull { it.packageName in preferences.emailApps }
                     ActionRow(
                         title = "Email alerts",
-                        detail = when {
-                            !preferences.emailEnabled || preferences.emailApps.isEmpty() -> "Off"
-                            email == null -> "${preferences.emailApps.size} selected"
-                            installedApps.none { it.packageName == email.packageName } -> "${email.label} · not installed"
-                            else -> email.label
-                        },
+                        detail = selectionDetail(preferences.emailApps, installedApps),
                         icon = Icons.Outlined.Email,
                         onClick = { picker = AppPicker.Email },
                     )
                     AirDivider()
-                    val count = installedApps.count { it.packageName in preferences.apps }
                     ActionRow(
                         title = "App notifications",
-                        detail = if (count == 0) "Off" else "$count selected",
+                        detail = selectionDetail(preferences.apps, installedApps),
                         icon = Icons.Outlined.Apps,
                         onClick = { picker = AppPicker.Notifications },
                     )
@@ -321,6 +306,12 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
             }
         }
     }
+}
+
+private fun selectionDetail(selection: Set<String>, apps: List<AlertApp>): String {
+    if (selection.isEmpty()) return "Off"
+    val app = selection.singleOrNull() ?: return "${selection.size} selected"
+    return apps.firstOrNull { it.packageName == app }?.label ?: missingAppLabel(app)
 }
 
 @Composable
