@@ -91,6 +91,7 @@ internal class RelayService : Service() {
             source in settings.apps -> AlertKind.App
             else -> return
         }
+        if (policy.isPhoneInUse()) return
         notification.toAlert(kind)?.takeIf {
             kind == AlertKind.Call || policy.allows(it, favorite = false)
         }?.let(queue::post)
@@ -120,6 +121,7 @@ internal class RelayService : Service() {
             val allowed = {
                 val settings = preferences
                 !invalidated && settings.enabled && SystemClock.elapsedRealtime() < alert.expiresAt &&
+                    !policy.isPhoneInUse() &&
                     when (alert.kind) {
                         AlertKind.Call -> settings.allowsCallFrom(alert.source, dialer)
                         AlertKind.Calendar -> alert.source == settings.calendarApp

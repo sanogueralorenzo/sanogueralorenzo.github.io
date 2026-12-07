@@ -1,9 +1,11 @@
 package com.sanogueralorenzo.air.relay
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
 import android.net.Uri
+import android.os.PowerManager
 import android.provider.ContactsContract
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +13,10 @@ import kotlinx.coroutines.withContext
 
 internal class InterruptionPolicy(private val context: Context) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
+    private val power = context.getSystemService(PowerManager::class.java)
+    private val keyguard = context.getSystemService(KeyguardManager::class.java)
+
+    fun isPhoneInUse(): Boolean = power.isInteractive && !keyguard.isKeyguardLocked
 
     suspend fun favoriteWhenNeeded(alert: WristAlert): Boolean =
         alert.kind == AlertKind.Call &&

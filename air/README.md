@@ -6,7 +6,7 @@ Air is an unofficial Android app that makes your Fitbit Air buzz three times for
 
 Pair the band in Google Health first. In Air, allow Nearby devices and notification access, try a pattern under **Test buzz**, then turn on **Wrist alerts**. Under **Incoming calls**, manage phone calls and app calls separately. Google Calendar is selected by default.
 
-Air follows Android’s Do Not Disturb and silent channels. Contacts access is optional and is used to verify favorite callers during Do Not Disturb. Calls with no verifiable contact stay silent while Do Not Disturb is on.
+Air skips wrist alerts while your phone is awake and unlocked. It follows Android’s Do Not Disturb and silent channels. Contacts access is optional and is used to verify favorite callers during Do Not Disturb. Calls with no verifiable contact stay silent while Do Not Disturb is on.
 
 Air runs locally and keeps only your settings. It uses an [unofficial Bluetooth transport](transport/README.md) that may change with firmware updates.
 
