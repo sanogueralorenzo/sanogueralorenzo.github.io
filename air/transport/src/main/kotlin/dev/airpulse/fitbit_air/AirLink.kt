@@ -578,7 +578,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
 
     private companion object {
         const val RING_MILLIS = 5_000L
-        const val PULSE_GAP_MILLIS = 300L
+        const val PULSE_GAP_MILLIS = 350L
         const val FIRST_CALL_REPEAT_MILLIS = 4_000L
         const val SECOND_CALL_REPEAT_MILLIS = 8_000L
         const val WARM_CONNECT_TIMEOUT_MS = 10_000L
