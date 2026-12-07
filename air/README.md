@@ -1,6 +1,6 @@
 # Air
 
-![Air’s blue vibration mark beside cards for incoming calls, calendar events, and third-party apps](docs/banner.png)
+![Air’s blue vibration mark beside cards for calls, calendar, email, and app notifications](docs/banner.png)
 
 Air is an unofficial Android app that makes your Fitbit Air buzz for incoming calls, calendar reminders, email, and selected app notifications.
 
