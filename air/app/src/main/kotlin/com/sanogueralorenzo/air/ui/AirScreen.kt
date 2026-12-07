@@ -222,7 +222,7 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
             }
             if (bandPaired || bandStatus == BandStatus.BluetoothOff) {
                 item {
-                    BandCard(
+                    TestBuzzCard(
                         paired = bandPaired,
                         testing = testing,
                         result = testResult,
@@ -324,31 +324,25 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
 }
 
 @Composable
-private fun BandCard(
+private fun TestBuzzCard(
     paired: Boolean,
     testing: Boolean,
     result: BuzzResult?,
     onTest: (AirLink.Pattern) -> Unit,
 ) {
-    AirSection("Fitbit Air") {
+    val status = when {
+        !paired -> "Turn on Bluetooth to reach your band."
+        testing -> "Sending a test buzz…"
+        result == BuzzResult.Sent -> "Test buzz sent."
+        result == BuzzResult.Busy -> "Band is busy. Try again in a moment."
+        result == BuzzResult.Unavailable -> "Couldn’t reach the band. Keep it nearby and try again."
+        else -> null
+    }
+    AirSection("Test buzz") {
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                when {
-                    !paired -> "Turn on Bluetooth to reach your band."
-                    testing -> "Sending a test buzz…"
-                    result == BuzzResult.Sent -> "Test buzz sent."
-                    result == BuzzResult.Busy -> "Band is busy. Try again in a moment."
-                    result == BuzzResult.Unavailable -> "Couldn’t reach the band. Keep it nearby and try again."
-                    else -> "Paired in Google Health."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            Text("Test buzz", style = MaterialTheme.typography.labelLarge)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -369,6 +363,14 @@ private fun BandCard(
                         Text(label, textAlign = TextAlign.Center)
                     }
                 }
+            }
+            if (status != null) {
+                Text(
+                    status,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
         }
     }
