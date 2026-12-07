@@ -51,6 +51,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     private val txQueue = ArrayDeque<ByteArray>()
     private var ring: Ring? = null
     private var gatt: BluetoothGatt? = null
+    private var keepConnected = false
     private var txCharacteristic: BluetoothGattCharacteristic? = null
     private var txSink: TxSink? = null
     private var rxSource: RxSource? = null
@@ -66,6 +67,22 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     private var channelActivity: AirChannelActivity? = null
     private var holdTick: Runnable? = null
 
+    fun warm() {
+        keepConnected = true
+        if (gatt != null) return
+        setTimeout(WARM_CONNECT_TIMEOUT_MS) { finish(0) }
+        connect()
+    }
+
+    fun stopWarming() {
+        keepConnected = false
+        if (handoff == null) finish(0)
+    }
+
+    fun cancelRing() {
+        if (ring != null && handoff == null) finish(0)
+    }
+
     fun ring(
         pattern: Pattern,
         expiresAt: Long,
@@ -75,14 +92,17 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     ) {
         val now = SystemClock.elapsedRealtime()
         val deadline = minOf(now + pattern.deliveryMillis, expiresAt)
-        if (deadline <= now) {
+        if (deadline <= now || ring != null || handoff != null) {
             onComplete(false)
             return
         }
         ring = Ring(pattern, deadline, mayPulse, onDelivered, onComplete)
-        sessionStarted = false
-        handshakeAttempts = 0
-        timeout = Runnable { finish(0) }.also { handler.postDelayed(it, deadline - now) }
+        setTimeout(deadline - now) { finish(0) }
+        val coap = endpoint
+        if (sessionStarted && coap != null) runRing(coap) else if (gatt == null) connect()
+    }
+
+    private fun connect() {
         val callback = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(
                 g: BluetoothGatt,
@@ -90,9 +110,11 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 newState: Int,
             ) = gattCallbacks.dispatch(g) {
                 when {
-                    status != BluetoothGatt.GATT_SUCCESS -> finish(0, handOff = false)
-                    newState == BluetoothProfile.STATE_CONNECTED -> g.discoverServices()
-                    newState == BluetoothProfile.STATE_DISCONNECTED -> finish(0, handOff = false)
+                    status != BluetoothGatt.GATT_SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED ->
+                        finish(0, handOff = false)
+                    newState == BluetoothProfile.STATE_CONNECTED -> if (!g.discoverServices()) {
+                        finish(0, handOff = false)
+                    }
                 }
             }
 
@@ -118,7 +140,12 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 status: Int,
             ) = gattCallbacks.dispatch(g) {
                 if (descriptor.uuid != CCCD) return@dispatch
-                if (status == BluetoothGatt.GATT_SUCCESS) holdWhileChannelBusy(g) else finish(0)
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    finish(0)
+                    return@dispatch
+                }
+                channelActivity = AirChannelActivity(SystemClock.elapsedRealtime())
+                holdWhileChannelBusy(g)
             }
 
             override fun onCharacteristicChanged(
@@ -148,11 +175,9 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     }
 
     private fun holdWhileChannelBusy(activeGatt: BluetoothGatt) {
-        val operation = ring ?: return
         val startedAt = SystemClock.elapsedRealtime()
-        val waitUntil = startedAt + operation.pattern.syncWaitMillis
-        val activity = AirChannelActivity(startedAt)
-        channelActivity = activity
+        val waitUntil = startedAt + (ring?.pattern ?: Pattern.Alert).syncWaitMillis
+        val activity = channelActivity ?: return
         val tick = object : Runnable {
             override fun run() {
                 if (channelActivity !== activity || activeGatt !== gatt) return
@@ -163,11 +188,11 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 }
                 channelActivity = null
                 holdTick = null
-                if (operation.isAllowed()) startGoldenGate(activeGatt) else finish(0)
+                if (mayStartSession()) startGoldenGate(activeGatt) else finish(0)
             }
         }
         holdTick = tick
-        handler.postDelayed(tick, HOLD_TICK_MS)
+        tick.run()
     }
 
     private fun startGoldenGate(activeGatt: BluetoothGatt) {
@@ -206,6 +231,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             disposables.add(newStack.dtlsEventObservable.subscribe({ state ->
                 sessionCallbacks.dispatch(coap) {
                     when {
+                        state.state == TLS_STATE_ERROR && sessionStarted -> finish(0)
                         state.state == TLS_STATE_ERROR && state.lastError == LOST_HANDSHAKE_RACE ->
                             expediteHandshakeRetry(activeGatt, coap)
                         state.state == TLS_STATE_SESSION && !sessionStarted -> {
@@ -215,7 +241,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                             if (!linkBoosted) {
                                 linkBoosted = activeGatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
                             }
-                            runRing(coap)
+                            if (ring == null) clearTimeout() else runRing(coap)
                         }
                     }
                 }
@@ -230,8 +256,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
 
     private fun expediteHandshakeRetry(activeGatt: BluetoothGatt, coap: CoapEndpoint) {
         if (sessionStarted || endpoint !== coap) return
-        val operation = ring ?: return
-        if (handshakeAttempts >= operation.pattern.handshakeAttempts) {
+        if (handshakeAttempts >= handshakeLimit()) {
             finish(0)
             return
         }
@@ -253,14 +278,17 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
      * device command has been sent yet, so one fresh attempt is safe.
      */
     private fun retryHandshake(activeGatt: BluetoothGatt) {
-        val operation = ring ?: return
         handshakeDeadline = null
-        if (handshakeAttempts >= operation.pattern.handshakeAttempts || !operation.isAllowed() || !disposeSession()) {
+        if (handshakeAttempts >= handshakeLimit() || !mayStartSession() || !disposeSession()) {
             finish(0)
             return
         }
         startGoldenGate(activeGatt)
     }
+
+    private fun handshakeLimit(): Int = ring?.pattern?.handshakeAttempts ?: WARM_HANDSHAKE_ATTEMPTS
+
+    private fun mayStartSession(): Boolean = ring?.isAllowed() ?: keepConnected
 
     private fun readIntensity(coap: CoapEndpoint): Single<Int> {
         val request = OutgoingRequestBuilder("/settings", Method.PUT)
@@ -336,18 +364,27 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     }
 
     private fun finish(count: Int, handOff: Boolean = true) {
-        val operation = ring ?: return
+        val operation = ring
         handoff?.let {
             completeHandoff(it)
             return
         }
+        val sent = operation != null && count == operation.pattern.pulses
         val report = {
             ring = null
-            operation.onComplete(count == operation.pattern.pulses)
+            operation?.onComplete(sent)
+            Unit
         }
-        if (handOff) handOffTrackerChannel(report) else {
-            closeTransport()
-            report()
+        when {
+            keepConnected && sent -> {
+                clearTimeout()
+                report()
+            }
+            handOff -> handOffTrackerChannel(report)
+            else -> {
+                closeTransport()
+                report()
+            }
         }
     }
 
@@ -372,8 +409,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         val deadline = Runnable { handoff?.let(::completeHandoff) }
         val pending = Handoff(done, deadline)
         handoff = pending
-        timeout?.let(handler::removeCallbacks)
-        timeout = null
+        clearTimeout()
         handler.postDelayed(deadline, HANDOFF_TIMEOUT_MS)
         try {
             if (!disposeSession()) {
@@ -447,6 +483,16 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         return released
     }
 
+    private fun setTimeout(delayMillis: Long, action: () -> Unit) {
+        clearTimeout()
+        timeout = Runnable(action).also { handler.postDelayed(it, delayMillis) }
+    }
+
+    private fun clearTimeout() {
+        timeout?.let(handler::removeCallbacks)
+        timeout = null
+    }
+
     private fun closeTransport() {
         handoff?.let { pending ->
             handoff = null
@@ -455,8 +501,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         }
         val closingGatt = gatt
         gatt = null
-        timeout?.let(handler::removeCallbacks)
-        timeout = null
+        clearTimeout()
         handshakeDeadline?.let(handler::removeCallbacks)
         handshakeDeadline = null
         holdTick?.let(handler::removeCallbacks)
@@ -465,6 +510,8 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         disposeSession()
         txCharacteristic = null
         writeInFlight = false
+        sessionStarted = false
+        handshakeAttempts = 0
         if (linkBoosted) runCatching {
             closingGatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER)
         }
@@ -491,6 +538,8 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     private companion object {
         const val RING_MILLIS = 5_000L
         const val PULSE_GAP_MILLIS = 100L
+        const val WARM_CONNECT_TIMEOUT_MS = 10_000L
+        const val WARM_HANDSHAKE_ATTEMPTS = 2
         const val HANDOFF_TIMEOUT_MS = 10_000L
         const val HANDSHAKE_RETRY_MS = 6_000L
         const val HOLD_TICK_MS = 100L

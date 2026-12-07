@@ -21,6 +21,7 @@ internal class FitbitBand(private val context: Context) {
     private val bluetooth = context.getSystemService(BluetoothManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
     private val delivery = Mutex()
+    private var testConnection: Pair<BluetoothDevice, AirLink>? = null
 
     fun status(): BandStatus = runCatching {
         val adapter = enabledAdapter() ?: return BandStatus.BluetoothOff
@@ -35,10 +36,23 @@ internal class FitbitBand(private val context: Context) {
         it.name?.contains("Fitbit Air", ignoreCase = true) == true
     }
 
+    fun prepareTestConnection(): AutoCloseable? {
+        val device = runCatching { enabledAdapter()?.let(::bondedAir) }.getOrNull() ?: return null
+        testConnection?.second?.stopWarming()
+        val link = AirLink(context, device)
+        testConnection = device to link
+        link.warm()
+        return AutoCloseable {
+            if (testConnection?.second === link) testConnection = null
+            link.stopWarming()
+        }
+    }
+
     suspend fun buzz(
         pattern: AirLink.Pattern,
         expiresAt: Long = Long.MAX_VALUE,
         mayPulse: () -> Boolean = { true },
+        reuseTestConnection: Boolean = false,
         onDelivered: (Long) -> Unit = {},
     ): BuzzResult = withContext(Dispatchers.Main.immediate) {
         if (!delivery.tryLock()) return@withContext BuzzResult.Busy
@@ -48,7 +62,8 @@ internal class FitbitBand(private val context: Context) {
                 bondedAir(adapter)
             }.getOrElse { return@withContext BuzzResult.Unavailable }
                 ?: return@withContext BuzzResult.NotPaired
-            send(device, pattern, expiresAt, mayPulse, onDelivered)
+            val link = testConnection?.takeIf { reuseTestConnection && it.first == device }?.second
+            send(link ?: AirLink(context, device), pattern, expiresAt, mayPulse, onDelivered, temporary = link == null)
         } finally {
             delivery.unlock()
         }
@@ -56,26 +71,29 @@ internal class FitbitBand(private val context: Context) {
 
     @SuppressLint("WakelockTimeout")
     private suspend fun send(
-        device: BluetoothDevice,
+        link: AirLink,
         pattern: AirLink.Pattern,
         expiresAt: Long,
         mayPulse: () -> Boolean,
         onDelivered: (Long) -> Unit,
+        temporary: Boolean,
     ): BuzzResult {
-        val link = AirLink(context, device)
         val wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "air:alert")
         wakeLock?.acquire(pattern.maxWakeMillis)
+        var completed = false
         return try {
-            withTimeoutOrNull(pattern.maxWakeMillis) {
+            val result = withTimeoutOrNull(pattern.maxWakeMillis) {
                 suspendCancellableCoroutine { response ->
                     link.ring(pattern, expiresAt, mayPulse, onDelivered) { sent ->
                         response.resume(if (sent) BuzzResult.Sent else BuzzResult.Unavailable)
                     }
                 }
-            } ?: BuzzResult.Unavailable
+            }
+            completed = result != null
+            result ?: BuzzResult.Unavailable
         } finally {
             try {
-                link.close()
+                if (temporary) link.close() else if (!completed) link.cancelRing()
             } finally {
                 if (wakeLock?.isHeld == true) wakeLock.release()
             }

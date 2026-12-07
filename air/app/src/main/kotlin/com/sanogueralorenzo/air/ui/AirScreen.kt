@@ -73,6 +73,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sanogueralorenzo.air.R
 import com.sanogueralorenzo.air.band.BandStatus
@@ -117,6 +118,10 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
     val statusNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
+    LifecycleResumeEffect(band, bandStatus) {
+        val connection = if (bandStatus == BandStatus.Paired) band.prepareTestConnection() else null
+        onPauseOrDispose { connection?.close() }
+    }
     LaunchedEffect(preferences.enabled, running, permissions.ready) {
         if (preferences.enabled && !running && permissions.ready) RelayService.recover(context)
     }
@@ -209,7 +214,7 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                         testing = true
                         scope.launch {
                             try {
-                                testResult = band.buzz(pattern)
+                                testResult = band.buzz(pattern, reuseTestConnection = true)
                                 bandStatus = band.status()
                             } finally {
                                 testing = false
