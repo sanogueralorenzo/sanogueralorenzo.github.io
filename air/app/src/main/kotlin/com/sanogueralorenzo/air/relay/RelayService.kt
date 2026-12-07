@@ -127,7 +127,11 @@ internal class RelayService : Service() {
                     } && policy.allows(alert, favorite)
             }
             if (allowed()) {
-                val pattern = if (alert.kind == AlertKind.Call) AirLink.Pattern.Call else AirLink.Pattern.Alert
+                val pattern = when (alert.kind) {
+                    AlertKind.Call -> AirLink.Pattern.Call
+                    AlertKind.Calendar -> AirLink.Pattern.Calendar
+                    AlertKind.App -> AirLink.Pattern.Alert
+                }
                 val result = air.band.buzz(pattern, alert.expiresAt, allowed)
                 if (result != BuzzResult.Busy) queue.finished()
             }

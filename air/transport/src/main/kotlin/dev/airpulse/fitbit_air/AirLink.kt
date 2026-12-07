@@ -38,7 +38,8 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         internal val handshakeAttempts: Int,
     ) {
         Alert(1, 10_000L, 2_000L, 1),
-        Call(2, 30_000L, 10_000L, 2);
+        Calendar(2, 10_000L, 2_000L, 1),
+        Call(3, 30_000L, 10_000L, 2);
 
         val maxWakeMillis: Long get() = deliveryMillis + HANDOFF_TIMEOUT_MS + 2_000L
     }
