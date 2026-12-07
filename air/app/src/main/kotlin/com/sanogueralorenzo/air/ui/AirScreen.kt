@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.StarOutline
@@ -148,6 +149,8 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
             preferences = preferences,
             onBack = { picker = null },
             onCalendar = { settings.setCalendar(it); picker = null },
+            onEmailEnabled = settings::setEmailEnabled,
+            onEmailApp = settings::setEmailApp,
             onCallApp = settings::setCallApp,
             onNotificationApp = settings::setApp,
         )
@@ -259,6 +262,18 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                         },
                         icon = Icons.Outlined.Event,
                         onClick = { picker = AppPicker.Calendar },
+                    )
+                    AirDivider()
+                    val email = preferences.emailApp
+                    ActionRow(
+                        title = "Email alerts",
+                        detail = when {
+                            !preferences.emailEnabled -> "Off"
+                            installedApps.none { it.packageName == email.packageName } -> "${email.label} · not installed"
+                            else -> email.label
+                        },
+                        icon = Icons.Outlined.Email,
+                        onClick = { picker = AppPicker.Email },
                     )
                     AirDivider()
                     val count = installedApps.count { it.packageName in preferences.apps }

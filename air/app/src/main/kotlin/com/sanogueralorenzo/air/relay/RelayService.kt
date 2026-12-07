@@ -20,6 +20,7 @@ import com.sanogueralorenzo.air.R
 import com.sanogueralorenzo.air.air
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.defaultDialer
+import com.sanogueralorenzo.air.settings.isEmailApp
 import dev.airpulse.fitbit_air.AirLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +86,7 @@ internal class RelayService : Service() {
         if (!settings.enabled || notification.packageName == packageName) return
         val dialer = defaultDialer(this)
         val source = notification.packageName
-        if (source != dialer && source != settings.calendarApp &&
+        if (source != dialer && source != settings.calendarApp && !settings.allowsEmailFrom(source) &&
             source !in settings.apps && source !in settings.callApps
         ) return
         val incoming = notification.isIncomingCall()
@@ -98,6 +99,8 @@ internal class RelayService : Service() {
             incoming && settings.allowsCallFrom(source, dialer) -> AlertKind.Call
             incoming || source == dialer -> return
             !notification.isOrdinaryAlert() -> return
+            isEmailApp(source) && notification.isEmailAlert() ->
+                if (settings.allowsEmailFrom(source)) AlertKind.Email else return
             source == settings.calendarApp && notification.isCalendarReminder() -> AlertKind.Calendar
             source in settings.apps -> AlertKind.App
             else -> return
@@ -136,6 +139,7 @@ internal class RelayService : Service() {
                     when (alert.kind) {
                         AlertKind.Call -> settings.allowsCallFrom(alert.source, dialer)
                         AlertKind.Calendar -> alert.source == settings.calendarApp
+                        AlertKind.Email -> settings.allowsEmailFrom(alert.source)
                         AlertKind.App -> alert.source in settings.apps
                     } && policy.allows(alert, favorite)
             }
@@ -143,7 +147,7 @@ internal class RelayService : Service() {
                 val pattern = when (alert.kind) {
                     AlertKind.Call -> AirLink.Pattern.Call
                     AlertKind.Calendar -> AirLink.Pattern.Calendar
-                    AlertKind.App -> AirLink.Pattern.Alert
+                    AlertKind.Email, AlertKind.App -> AirLink.Pattern.Alert
                 }
                 air.band.buzz(pattern, alert.expiresAt, allowed) { acknowledgedAt ->
                     policy.recordDelivery(alert.kind, acknowledgedAt)

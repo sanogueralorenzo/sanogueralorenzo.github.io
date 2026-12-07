@@ -1,6 +1,7 @@
 package com.sanogueralorenzo.air.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,9 +35,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.sanogueralorenzo.air.settings.AlertApp
 import com.sanogueralorenzo.air.settings.AlertPreferences
+import com.sanogueralorenzo.air.settings.EmailApp
+import com.sanogueralorenzo.air.settings.isEmailApp
 
 internal enum class AppPicker(val title: String) {
     Calendar("Calendar reminders"),
+    Email("Email alerts"),
     Calls("App calls"),
     Notifications("App notifications"),
 }
@@ -49,6 +53,8 @@ internal fun PickAppsScreen(
     preferences: AlertPreferences,
     onBack: () -> Unit,
     onCalendar: (String?) -> Unit,
+    onEmailEnabled: (Boolean) -> Unit,
+    onEmailApp: (EmailApp) -> Unit,
     onCallApp: (String, Boolean) -> Unit,
     onNotificationApp: (String, Boolean) -> Unit,
 ) {
@@ -57,11 +63,13 @@ internal fun PickAppsScreen(
     val callingAppsOnly = mode == AppPicker.Calls && !showAllApps
     val selected = when (mode) {
         AppPicker.Calendar -> setOfNotNull(preferences.calendarApp)
+        AppPicker.Email -> emptySet()
         AppPicker.Calls -> preferences.callApps
         AppPicker.Notifications -> preferences.apps
     }
     val filtered = apps.filter {
-        (!callingAppsOnly || it.likelySupportsCalls || it.packageName in selected) &&
+        (mode != AppPicker.Notifications || !isEmailApp(it.packageName)) &&
+            (!callingAppsOnly || it.likelySupportsCalls || it.packageName in selected) &&
             it.label.contains(query.trim(), ignoreCase = true)
     }
         .sortedByDescending { it.packageName in selected }
@@ -85,6 +93,23 @@ internal fun PickAppsScreen(
             contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            if (mode == AppPicker.Email) {
+                item {
+                    ListItem(
+                        headlineContent = { Text("Email alerts") },
+                        trailingContent = { Switch(checked = preferences.emailEnabled, onCheckedChange = null) },
+                        modifier = Modifier.toggleable(preferences.emailEnabled, role = Role.Switch, onValueChange = onEmailEnabled),
+                    )
+                }
+                item {
+                    Column(Modifier.selectableGroup()) {
+                        for (app in EmailApp.entries) {
+                            AppChoice(app.label, preferences.emailApp == app) { onEmailApp(app) }
+                        }
+                    }
+                }
+                return@LazyColumn
+            }
             item {
                 OutlinedTextField(
                     value = query,
@@ -106,13 +131,13 @@ internal fun PickAppsScreen(
             }
             if (mode == AppPicker.Calendar && query.isBlank()) {
                 item {
-                    CalendarChoice("Off", preferences.calendarApp == null) { onCalendar(null) }
+                    AppChoice("Off", preferences.calendarApp == null) { onCalendar(null) }
                 }
             }
             items(filtered, key = { it.packageName }) { app ->
                 val checked = app.packageName in selected
                 if (mode == AppPicker.Calendar) {
-                    CalendarChoice(app.label, checked) { onCalendar(app.packageName) }
+                    AppChoice(app.label, checked) { onCalendar(app.packageName) }
                 } else {
                     val update = if (mode == AppPicker.Calls) onCallApp else onNotificationApp
                     ListItem(
@@ -136,7 +161,7 @@ internal fun PickAppsScreen(
 }
 
 @Composable
-private fun CalendarChoice(label: String, selected: Boolean, onSelect: () -> Unit) {
+private fun AppChoice(label: String, selected: Boolean, onSelect: () -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
         leadingContent = { RadioButton(selected = selected, onClick = null) },

@@ -6,8 +6,9 @@ import android.net.Uri
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import com.sanogueralorenzo.air.settings.EmailApp
 
-internal enum class AlertKind { Call, Calendar, App }
+internal enum class AlertKind { Call, Calendar, Email, App }
 
 internal data class WristAlert(
     val key: String,
@@ -35,6 +36,10 @@ internal fun StatusBarNotification.isIncomingCall(): Boolean {
 internal fun StatusBarNotification.isCalendarReminder(): Boolean = notification.category.let {
     it == null || it == Notification.CATEGORY_EVENT || it == Notification.CATEGORY_REMINDER
 }
+
+internal fun StatusBarNotification.isEmailAlert(): Boolean =
+    notification.category == Notification.CATEGORY_EMAIL ||
+        (packageName == EmailApp.Outlook.packageName && notification.channelId?.startsWith("v2.MAI") == true)
 
 internal fun StatusBarNotification.isOrdinaryAlert(): Boolean =
     !isOngoing && notification.flags and Notification.FLAG_GROUP_SUMMARY == 0

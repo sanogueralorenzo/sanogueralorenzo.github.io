@@ -27,7 +27,7 @@ internal class InterruptionPolicy(private val context: Context) {
         val cooldownUntil = when (kind) {
             AlertKind.Call -> return true
             AlertKind.Calendar -> calendarCooldownUntil
-            AlertKind.App -> appCooldownUntil
+            AlertKind.Email, AlertKind.App -> appCooldownUntil
         }
         if (SystemClock.elapsedRealtime() < cooldownUntil) return false
         return when (audio.mode) {
@@ -47,7 +47,7 @@ internal class InterruptionPolicy(private val context: Context) {
         when (kind) {
             AlertKind.Call -> Unit
             AlertKind.Calendar -> calendarCooldownUntil = cooldownUntil
-            AlertKind.App -> if (acknowledgedAt > lastUnlockAt) appCooldownUntil = cooldownUntil
+            AlertKind.Email, AlertKind.App -> if (acknowledgedAt > lastUnlockAt) appCooldownUntil = cooldownUntil
         }
     }
 
