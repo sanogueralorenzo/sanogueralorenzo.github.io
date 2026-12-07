@@ -7,7 +7,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ApplicationInfo
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -317,8 +316,6 @@ private fun TestBuzzCard(
     testing: Boolean,
     onTest: (AirLink.Pattern) -> Unit,
 ) {
-    val debuggable = LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-    val appPattern = if (debuggable) AirLink.Pattern.CurrentStrengthTest else AirLink.Pattern.Alert
     AirSection("Test buzz") {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -328,7 +325,7 @@ private fun TestBuzzCard(
             val patterns = listOf(
                 "Phone" to AirLink.Pattern.Call,
                 "Calendar" to AirLink.Pattern.Calendar,
-                "App" to appPattern,
+                "App" to AirLink.Pattern.Alert,
             )
             for ((label, pattern) in patterns) {
                 OutlinedButton(

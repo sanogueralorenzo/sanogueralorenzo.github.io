@@ -33,13 +33,12 @@ import java.util.concurrent.TimeUnit
 class AirLink(private val context: Context, private val device: BluetoothDevice) {
     enum class Pattern(
         internal val pulses: Int,
-        internal val deliveryMillis: Long = 10_000L,
-        internal val syncWaitMillis: Long = 2_000L,
-        internal val handshakeAttempts: Int = 1,
+        internal val deliveryMillis: Long,
+        internal val syncWaitMillis: Long,
+        internal val handshakeAttempts: Int,
     ) {
-        Alert(1),
-        CurrentStrengthTest(1),
-        Calendar(2),
+        Alert(1, 10_000L, 2_000L, 1),
+        Calendar(2, 10_000L, 2_000L, 1),
         Call(3, 30_000L, 10_000L, 2);
 
         val maxWakeMillis: Long get() = deliveryMillis + HANDOFF_TIMEOUT_MS + 2_000L
@@ -328,11 +327,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         }
         val until = SystemClock.elapsedRealtime() + RING_MILLIS
         disposables.add(readIntensity(coap).flatMap { original ->
-            val body = if (operation.pattern == Pattern.CurrentStrengthTest) {
-                AirHapticSettings.strength(original)
-            } else {
-                AirHapticSettings.tap(original)
-            }
+            val body = AirHapticSettings.tap(original)
             sendBurst(coap, operation, body, until).flatMap firstBurst@{ count ->
                 if (count != operation.pattern.pulses) return@firstBurst Single.just(count)
                 val acknowledgedAt = SystemClock.elapsedRealtime()

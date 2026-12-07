@@ -11,12 +11,8 @@ package dev.airpulse.fitbit_air
  */
 internal object AirHapticSettings {
     fun tap(original: Int): ByteArray {
+        require(original == 2 || original == 3) { "Unsupported haptic intensity." }
         val alternate = if (original == 2) 3 else 2
-        return strength(alternate) + strength(original)
-    }
-
-    fun strength(intensity: Int): ByteArray {
-        require(intensity == 2 || intensity == 3) { "Unsupported haptic intensity." }
-        return byteArrayOf(10, 4, 10, 2, 8, intensity.toByte())
+        return byteArrayOf(10, 4, 10, 2, 8, alternate.toByte(), 10, 4, 10, 2, 8, original.toByte())
     }
 }
