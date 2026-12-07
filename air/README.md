@@ -8,6 +8,8 @@ Pair the band in Google Health first. In Air, allow Nearby devices and notificat
 
 Air skips wrist alerts while your phone is awake and unlocked. It follows Android’s Do Not Disturb and silent channels. Contacts access is optional and is used to verify favorite callers during Do Not Disturb. Calls with no verifiable contact stay silent while Do Not Disturb is on.
 
+During calls, Air skips calendar and app alerts. Each has a separate one-minute cooldown. Unlocking your phone resets the app cooldown.
+
 Air runs locally and keeps only your settings. It uses an [unofficial Bluetooth transport](transport/README.md) that may change with firmware updates.
 
 Requires an ARM64 device running Android 13 or newer. From this directory, run `./gradlew :app:installDebug`.

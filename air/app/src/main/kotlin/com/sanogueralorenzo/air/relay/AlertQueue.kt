@@ -2,7 +2,6 @@ package com.sanogueralorenzo.air.relay
 
 import android.os.SystemClock
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.withTimeoutOrNull
 
 internal class AlertQueue {
     private val changes = Channel<Unit>(Channel.CONFLATED)
@@ -10,12 +9,12 @@ internal class AlertQueue {
     private val calls = linkedMapOf<String, WristAlert>()
     private val seen = linkedMapOf<String, Long>()
     private var pending: WristAlert? = null
-    private var ordinaryAfter = 0L
 
-    fun post(alert: WristAlert) {
+    fun post(alert: WristAlert, eligible: Boolean) {
         if (alert.kind == AlertKind.Call) {
             if (!ringing.add(alert.key)) return
             if (ringing.size > MAX_KEYS) ringing.remove(ringing.first())
+            if (!eligible) return
             calls[alert.key] = alert
             if (calls.size > MAX_CALLS) calls.remove(calls.keys.first())
         } else {
@@ -23,6 +22,7 @@ internal class AlertQueue {
             seen.remove(alert.key)
             seen[alert.key] = alert.postedAt
             if (seen.size > MAX_KEYS) seen.remove(seen.keys.first())
+            if (!eligible) return
             val current = pending
             if (current?.kind != AlertKind.Calendar || alert.kind == AlertKind.Calendar ||
                 current.expiresAt <= SystemClock.elapsedRealtime()
@@ -51,10 +51,6 @@ internal class AlertQueue {
         pending = null
     }
 
-    fun finished() {
-        ordinaryAfter = SystemClock.elapsedRealtime() + COOLDOWN_MILLIS
-    }
-
     suspend fun next(): WristAlert {
         while (true) {
             val now = SystemClock.elapsedRealtime()
@@ -65,21 +61,13 @@ internal class AlertQueue {
             }
 
             val alert = pending
-            if (alert == null || alert.expiresAt <= now) {
-                pending = null
-                changes.receive()
-            } else if (now >= ordinaryAfter) {
-                pending = null
-                return alert
-            } else {
-                val delay = minOf(ordinaryAfter, alert.expiresAt) - now
-                withTimeoutOrNull(delay) { changes.receive() }
-            }
+            pending = null
+            if (alert != null && alert.expiresAt > now) return alert
+            changes.receive()
         }
     }
 
     private companion object {
-        const val COOLDOWN_MILLIS = 15_000L
         const val MAX_KEYS = 128
         const val MAX_CALLS = 4
     }

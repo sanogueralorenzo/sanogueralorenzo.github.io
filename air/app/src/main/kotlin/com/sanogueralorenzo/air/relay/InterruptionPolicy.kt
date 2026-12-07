@@ -4,8 +4,10 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
+import android.media.AudioManager
 import android.net.Uri
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.ContactsContract
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import kotlinx.coroutines.Dispatchers
@@ -15,8 +17,39 @@ internal class InterruptionPolicy(private val context: Context) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
+    private val audio = context.getSystemService(AudioManager::class.java)
+    @Volatile private var appCooldownUntil = 0L
+    @Volatile private var calendarCooldownUntil = 0L
+    private var lastUnlockAt = -1L
 
-    fun isPhoneInUse(): Boolean = power.isInteractive && !keyguard.isKeyguardLocked
+    fun allowsWristAlert(kind: AlertKind): Boolean {
+        if (power.isInteractive && !keyguard.isKeyguardLocked) return false
+        val cooldownUntil = when (kind) {
+            AlertKind.Call -> return true
+            AlertKind.Calendar -> calendarCooldownUntil
+            AlertKind.App -> appCooldownUntil
+        }
+        if (SystemClock.elapsedRealtime() < cooldownUntil) return false
+        return when (audio.mode) {
+            AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION,
+            AudioManager.MODE_CALL_REDIRECT, AudioManager.MODE_COMMUNICATION_REDIRECT -> false
+            else -> true
+        }
+    }
+
+    fun onUnlock() {
+        lastUnlockAt = SystemClock.elapsedRealtime()
+        appCooldownUntil = 0L
+    }
+
+    fun recordDelivery(kind: AlertKind, acknowledgedAt: Long) {
+        val cooldownUntil = acknowledgedAt + COOLDOWN_MILLIS
+        when (kind) {
+            AlertKind.Call -> Unit
+            AlertKind.Calendar -> calendarCooldownUntil = cooldownUntil
+            AlertKind.App -> if (acknowledgedAt > lastUnlockAt) appCooldownUntil = cooldownUntil
+        }
+    }
 
     suspend fun favoriteWhenNeeded(alert: WristAlert): Boolean =
         alert.kind == AlertKind.Call &&
@@ -78,5 +111,9 @@ internal class InterruptionPolicy(private val context: Context) {
             }
         }
         return contacts.values.singleOrNull() == true
+    }
+
+    private companion object {
+        const val COOLDOWN_MILLIS = 60_000L
     }
 }

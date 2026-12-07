@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.SystemClock
@@ -16,7 +18,6 @@ import androidx.core.content.ContextCompat
 import com.sanogueralorenzo.air.MainActivity
 import com.sanogueralorenzo.air.R
 import com.sanogueralorenzo.air.air
-import com.sanogueralorenzo.air.band.BuzzResult
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.defaultDialer
 import dev.airpulse.fitbit_air.AirLink
@@ -35,6 +36,16 @@ internal class RelayService : Service() {
     private val preferences get() = air.settings.state.value
     private var current: WristAlert? = null
     @Volatile private var invalidated = false
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            policy.onUnlock()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_EXPORTED)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) air.settings.setEnabled(false)
@@ -91,10 +102,10 @@ internal class RelayService : Service() {
             source in settings.apps -> AlertKind.App
             else -> return
         }
-        if (policy.isPhoneInUse()) return
-        notification.toAlert(kind)?.takeIf {
-            kind == AlertKind.Call || policy.allows(it, favorite = false)
-        }?.let(queue::post)
+        val alert = notification.toAlert(kind) ?: return
+        val eligible = policy.allowsWristAlert(kind)
+        if (eligible && kind != AlertKind.Call && !policy.allows(alert, favorite = false)) return
+        queue.post(alert, eligible)
     }
 
     fun remove(key: String) {
@@ -121,7 +132,7 @@ internal class RelayService : Service() {
             val allowed = {
                 val settings = preferences
                 !invalidated && settings.enabled && SystemClock.elapsedRealtime() < alert.expiresAt &&
-                    !policy.isPhoneInUse() &&
+                    policy.allowsWristAlert(alert.kind) &&
                     when (alert.kind) {
                         AlertKind.Call -> settings.allowsCallFrom(alert.source, dialer)
                         AlertKind.Calendar -> alert.source == settings.calendarApp
@@ -134,8 +145,9 @@ internal class RelayService : Service() {
                     AlertKind.Calendar -> AirLink.Pattern.Calendar
                     AlertKind.App -> AirLink.Pattern.Alert
                 }
-                val result = air.band.buzz(pattern, alert.expiresAt, allowed)
-                if (result != BuzzResult.Busy) queue.finished()
+                air.band.buzz(pattern, alert.expiresAt, allowed) { acknowledgedAt ->
+                    policy.recordDelivery(alert.kind, acknowledgedAt)
+                }
             }
         } finally {
             current = null
@@ -162,6 +174,7 @@ internal class RelayService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(unlockReceiver)
         discardPending()
         scope.cancel()
         if (active === this) {

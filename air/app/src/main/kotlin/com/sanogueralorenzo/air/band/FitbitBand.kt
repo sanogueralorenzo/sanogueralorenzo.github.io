@@ -39,6 +39,7 @@ internal class FitbitBand(private val context: Context) {
         pattern: AirLink.Pattern,
         expiresAt: Long = Long.MAX_VALUE,
         mayPulse: () -> Boolean = { true },
+        onDelivered: (Long) -> Unit = {},
     ): BuzzResult = withContext(Dispatchers.Main.immediate) {
         if (!delivery.tryLock()) return@withContext BuzzResult.Busy
         try {
@@ -47,7 +48,7 @@ internal class FitbitBand(private val context: Context) {
                 bondedAir(adapter)
             }.getOrElse { return@withContext BuzzResult.Unavailable }
                 ?: return@withContext BuzzResult.NotPaired
-            send(device, pattern, expiresAt, mayPulse)
+            send(device, pattern, expiresAt, mayPulse, onDelivered)
         } finally {
             delivery.unlock()
         }
@@ -59,6 +60,7 @@ internal class FitbitBand(private val context: Context) {
         pattern: AirLink.Pattern,
         expiresAt: Long,
         mayPulse: () -> Boolean,
+        onDelivered: (Long) -> Unit,
     ): BuzzResult {
         val link = AirLink(context, device)
         val wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "air:alert")
@@ -66,7 +68,7 @@ internal class FitbitBand(private val context: Context) {
         return try {
             withTimeoutOrNull(pattern.maxWakeMillis) {
                 suspendCancellableCoroutine { response ->
-                    link.ring(pattern, expiresAt, mayPulse) { sent ->
+                    link.ring(pattern, expiresAt, mayPulse, onDelivered) { sent ->
                         response.resume(if (sent) BuzzResult.Sent else BuzzResult.Unavailable)
                     }
                 }

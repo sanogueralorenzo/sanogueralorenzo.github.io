@@ -66,14 +66,20 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     private var channelActivity: AirChannelActivity? = null
     private var holdTick: Runnable? = null
 
-    fun ring(pattern: Pattern, expiresAt: Long, mayPulse: () -> Boolean, onComplete: (Boolean) -> Unit) {
+    fun ring(
+        pattern: Pattern,
+        expiresAt: Long,
+        mayPulse: () -> Boolean,
+        onDelivered: (Long) -> Unit,
+        onComplete: (Boolean) -> Unit,
+    ) {
         val now = SystemClock.elapsedRealtime()
         val deadline = minOf(now + pattern.deliveryMillis, expiresAt)
         if (deadline <= now) {
             onComplete(false)
             return
         }
-        ring = Ring(pattern, deadline, mayPulse, onComplete)
+        ring = Ring(pattern, deadline, mayPulse, onDelivered, onComplete)
         sessionStarted = false
         handshakeAttempts = 0
         timeout = Runnable { finish(0) }.also { handler.postDelayed(it, deadline - now) }
@@ -292,7 +298,13 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             }
             pulse(operation.pattern.pulses, 0)
         }.subscribe(
-            { count -> sessionCallbacks.dispatch(coap) { finish(count) } },
+            { count ->
+                val acknowledgedAt = SystemClock.elapsedRealtime()
+                sessionCallbacks.dispatch(coap) {
+                    if (count == operation.pattern.pulses) operation.onDelivered(acknowledgedAt)
+                    finish(count)
+                }
+            },
             { sessionCallbacks.dispatch(coap) { finish(0) } },
         ))
     }
@@ -470,6 +482,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         val pattern: Pattern,
         val deadline: Long,
         val mayPulse: () -> Boolean,
+        val onDelivered: (Long) -> Unit,
         val onComplete: (Boolean) -> Unit,
     ) {
         fun isAllowed(): Boolean = SystemClock.elapsedRealtime() < deadline && mayPulse()
