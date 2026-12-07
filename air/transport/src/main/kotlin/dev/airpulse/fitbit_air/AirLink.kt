@@ -319,11 +319,8 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 if (count != operation.pattern.pulses) return@firstBurst Single.just(count)
                 val acknowledgedAt = SystemClock.elapsedRealtime()
                 sessionCallbacks.dispatch(coap) { operation.onDelivered(acknowledgedAt) }
-                if (operation.repeatCall && operation.isAllowed()) {
-                    Single.timer(CALL_REPEAT_GAP_MILLIS, TimeUnit.MILLISECONDS).flatMap {
-                        sendBurst(coap, operation, body, SystemClock.elapsedRealtime() + RING_MILLIS)
-                            .map { count }
-                    }
+                if (operation.repeatCall) {
+                    repeatCallBursts(coap, operation, body, acknowledgedAt).map { count }
                 } else {
                     Single.just(count)
                 }
@@ -332,6 +329,24 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             { count -> sessionCallbacks.dispatch(coap) { finish(count) } },
             { sessionCallbacks.dispatch(coap) { finish(0) } },
         ))
+    }
+
+    private fun repeatCallBursts(
+        coap: CoapEndpoint,
+        operation: Ring,
+        body: ByteArray,
+        firstBurstAt: Long,
+    ): Single<Int> {
+        fun repeatAt(offsetMillis: Long): Single<Int> = Single.defer {
+            val delay = firstBurstAt + offsetMillis - SystemClock.elapsedRealtime()
+            if (delay <= 0 || !operation.isAllowed()) return@defer Single.just(0)
+            Single.timer(delay, TimeUnit.MILLISECONDS).flatMap {
+                sendBurst(coap, operation, body, SystemClock.elapsedRealtime() + RING_MILLIS)
+            }
+        }
+        return repeatAt(FIRST_CALL_REPEAT_MILLIS).flatMap { sent ->
+            if (sent == operation.pattern.pulses) repeatAt(SECOND_CALL_REPEAT_MILLIS) else Single.just(sent)
+        }
     }
 
     private fun sendBurst(coap: CoapEndpoint, operation: Ring, body: ByteArray, until: Long): Single<Int> {
@@ -550,7 +565,8 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     private companion object {
         const val RING_MILLIS = 5_000L
         const val PULSE_GAP_MILLIS = 100L
-        const val CALL_REPEAT_GAP_MILLIS = 4_000L
+        const val FIRST_CALL_REPEAT_MILLIS = 4_000L
+        const val SECOND_CALL_REPEAT_MILLIS = 8_000L
         const val WARM_CONNECT_TIMEOUT_MS = 10_000L
         const val WARM_HANDSHAKE_ATTEMPTS = 2
         const val HANDOFF_TIMEOUT_MS = 10_000L
