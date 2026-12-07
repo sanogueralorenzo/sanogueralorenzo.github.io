@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -35,8 +34,6 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -63,9 +60,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -76,7 +73,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sanogueralorenzo.air.R
 import com.sanogueralorenzo.air.band.BandStatus
 import com.sanogueralorenzo.air.band.BuzzResult
 import com.sanogueralorenzo.air.band.FitbitBand
@@ -157,38 +153,37 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
         return
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Air") }) }) { insets ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Air") },
+                actions = {
+                    Switch(
+                        checked = preferences.enabled,
+                        enabled = permissions.ready || preferences.enabled,
+                        onCheckedChange = { enabled ->
+                            settings.setEnabled(enabled)
+                            if (enabled) {
+                                RelayService.recover(context)
+                                if (!AlertPermissions.granted(context, Manifest.permission.POST_NOTIFICATIONS)) {
+                                    statusNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            } else {
+                                RelayService.stop(context)
+                            }
+                        },
+                        modifier = Modifier.padding(end = 16.dp)
+                            .semantics { contentDescription = "Wrist alerts" },
+                    )
+                },
+            )
+        },
+    ) { insets ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(insets),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                RelayCard(
-                    enabled = preferences.enabled,
-                    description = when {
-                        !permissions.ready -> "Allow access to get started."
-                        preferences.enabled && !listening -> "Waiting for notification access."
-                        preferences.enabled && !running -> "Starting wrist alerts…"
-                        running && bandStatus == BandStatus.NotPaired -> "Waiting for your band."
-                        running && bandStatus == BandStatus.BluetoothOff -> "Bluetooth is off."
-                        running -> "On"
-                        else -> "Off"
-                    },
-                    canStart = permissions.ready,
-                    onChange = { enabled ->
-                        settings.setEnabled(enabled)
-                        if (enabled) {
-                            RelayService.recover(context)
-                            if (!AlertPermissions.granted(context, Manifest.permission.POST_NOTIFICATIONS)) {
-                                statusNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        } else {
-                            RelayService.stop(context)
-                        }
-                    },
-                )
-            }
             if (!permissions.ready) {
                 item {
                     AirSection("Setup") {
@@ -203,6 +198,15 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                             }
                         }
                     }
+                }
+            } else if (preferences.enabled && (!listening || !running)) {
+                item {
+                    Text(
+                        if (listening) "Starting wrist alerts…" else "Waiting for notification access.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
             }
             item {
@@ -304,37 +308,6 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun RelayCard(enabled: Boolean, description: String, canStart: Boolean, onChange: (Boolean) -> Unit) {
-    ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .toggleable(enabled, enabled = canStart || enabled, role = Role.Switch, onValueChange = onChange)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_air),
-                contentDescription = null,
-                modifier = Modifier.size(36.dp),
-                tint = Color.Unspecified,
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Wrist alerts", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-            Switch(checked = enabled, onCheckedChange = null, enabled = canStart || enabled)
         }
     }
 }
