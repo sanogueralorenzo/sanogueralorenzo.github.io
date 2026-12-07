@@ -285,8 +285,10 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 if (!ringing()) return@defer Single.just(sent)
                 postSettings(coap, body).map { sent + 1 }.onErrorReturnItem(sent)
             }.flatMap { count ->
-                if (remaining <= 1) Single.just(count)
-                else pulse(remaining - 1, count)
+                if (remaining <= 1 || !ringing()) Single.just(count)
+                else Single.timer(PULSE_GAP_MILLIS, TimeUnit.MILLISECONDS).flatMap {
+                    pulse(remaining - 1, count)
+                }
             }
             pulse(operation.pattern.pulses, 0)
         }.subscribe(
@@ -475,6 +477,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
 
     private companion object {
         const val RING_MILLIS = 5_000L
+        const val PULSE_GAP_MILLIS = 100L
         const val HANDOFF_TIMEOUT_MS = 10_000L
         const val HANDSHAKE_RETRY_MS = 6_000L
         const val HOLD_TICK_MS = 100L
