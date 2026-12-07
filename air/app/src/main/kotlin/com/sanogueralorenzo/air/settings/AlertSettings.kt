@@ -18,29 +18,7 @@ internal data class AlertPreferences(
 }
 
 internal class AlertSettings(context: Context) {
-    private val preferences = context.getSharedPreferences("alerts", Context.MODE_PRIVATE).also { prefs ->
-        val calendar = prefs.getString("calendar", null)
-        val email = prefs.getString("email_app", null)
-        val hadEmailSwitch = prefs.contains("email_enabled")
-        if (calendar != null || email != null || hadEmailSwitch) {
-            prefs.edit {
-                if (calendar != null && !prefs.contains("calendar_apps")) {
-                    putStringSet("calendar_apps", setOfNotNull(calendar.ifEmpty { null }))
-                }
-                if (hadEmailSwitch || email != null) {
-                    val selected = if (prefs.getBoolean("email_enabled", false)) {
-                        prefs.getStringSet("email_apps", null) ?: setOf(email ?: GMAIL)
-                    } else {
-                        emptySet()
-                    }
-                    putStringSet("email_apps", selected)
-                }
-                remove("calendar")
-                remove("email_app")
-                remove("email_enabled")
-            }
-        }
-    }
+    private val preferences = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
     private val mutableState = MutableStateFlow(
         AlertPreferences(
             enabled = preferences.getBoolean("enabled", false),

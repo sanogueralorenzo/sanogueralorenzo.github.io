@@ -14,6 +14,7 @@ internal class AlertQueue {
         if (alert.kind == AlertKind.Call) {
             if (!ringing.add(alert.key)) return
             if (ringing.size > MAX_KEYS) ringing.remove(ringing.first())
+            pending = null
             if (!eligible) return
             calls[alert.key] = alert
             if (calls.size > MAX_CALLS) calls.remove(calls.keys.first())
@@ -22,7 +23,7 @@ internal class AlertQueue {
             seen.remove(alert.key)
             seen[alert.key] = alert.postedAt
             if (seen.size > MAX_KEYS) seen.remove(seen.keys.first())
-            if (!eligible) return
+            if (!eligible || ringing.isNotEmpty()) return
             val current = pending
             if (current?.kind != AlertKind.Calendar || alert.kind == AlertKind.Calendar ||
                 current.expiresAt <= SystemClock.elapsedRealtime()

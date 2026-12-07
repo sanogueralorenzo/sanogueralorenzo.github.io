@@ -46,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,7 +79,9 @@ import com.sanogueralorenzo.air.settings.AlertSettings
 import com.sanogueralorenzo.air.settings.alertApps
 import com.sanogueralorenzo.air.settings.missingAppLabel
 import dev.airpulse.fitbit_air.AirLink
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -90,13 +91,13 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val preferences by settings.state.collectAsStateWithLifecycle()
-    val running by RelayService.running.collectAsStateWithLifecycle()
     val listening by AirNotificationListener.connected.collectAsStateWithLifecycle()
     var permissions by remember { mutableStateOf(AlertPermissions.read(context)) }
     var bandStatus by remember { mutableStateOf(BandStatus.Unknown) }
     var installedApps by remember { mutableStateOf(emptyList<AlertApp>()) }
     var picker by rememberSaveable { mutableStateOf<AppPicker?>(null) }
     var testing by remember { mutableStateOf(false) }
+    var testJob by remember { mutableStateOf<Job?>(null) }
 
     fun refresh() {
         permissions = AlertPermissions.read(context)
@@ -107,7 +108,6 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
 
     val nearby = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     val favorites = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
-    val statusNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
     fun setWristAlerts(enabled: Boolean) {
         settings.setEnabled(enabled)
@@ -116,18 +116,15 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
             return
         }
         RelayService.recover(context)
-        if (!AlertPermissions.granted(context, Manifest.permission.POST_NOTIFICATIONS)) {
-            statusNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
     LifecycleResumeEffect(band, bandStatus) {
-        val connection = if (bandStatus == BandStatus.Paired) band.prepareTestConnection() else null
-        onPauseOrDispose { connection?.close() }
-    }
-    LaunchedEffect(preferences.enabled, running, permissions.ready) {
-        if (preferences.enabled && !running && permissions.ready) RelayService.recover(context)
+        val warming = if (bandStatus == BandStatus.Paired) scope.launch { band.keepTestConnectionWarm() } else null
+        onPauseOrDispose {
+            testJob?.cancel()
+            warming?.cancel()
+        }
     }
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
@@ -225,9 +222,9 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                         testing = testing,
                         onTest = { pattern ->
                             testing = true
-                            scope.launch {
+                            testJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                 try {
-                                    band.buzz(pattern, reuseTestConnection = true)
+                                    band.buzz(pattern)
                                     bandStatus = band.status()
                                 } finally {
                                     testing = false

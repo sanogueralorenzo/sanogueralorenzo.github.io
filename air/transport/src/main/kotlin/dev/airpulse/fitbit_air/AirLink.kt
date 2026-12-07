@@ -74,9 +74,23 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         connect()
     }
 
-    fun stopWarming() {
+    fun stopWarming(onComplete: () -> Unit) {
         keepConnected = false
         if (handoff == null) finish(0)
+        afterHandoff(onComplete)
+    }
+
+    fun afterHandoff(onComplete: () -> Unit) {
+        val pending = handoff
+        if (pending == null) {
+            onComplete()
+        } else {
+            val done = pending.done
+            pending.done = {
+                done()
+                onComplete()
+            }
+        }
     }
 
     fun cancelRing() {
@@ -484,7 +498,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         override fun resolveKey(nodeKey: NodeKey<*>, keyId: ByteArray): ByteArray? = null
     }
 
-    private class Handoff(val done: () -> Unit, val deadline: Runnable) {
+    private class Handoff(var done: () -> Unit, val deadline: Runnable) {
         @Volatile var muted = false
     }
 

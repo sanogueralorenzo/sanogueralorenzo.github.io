@@ -26,8 +26,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 internal class RelayService : Service() {
@@ -72,7 +70,6 @@ internal class RelayService : Service() {
         return runCatching {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             active = this
-            mutableRunning.value = true
             scope.launch {
                 AirNotificationListener.connected.collect { manager.notify(NOTIFICATION_ID, notification()) }
             }
@@ -98,7 +95,7 @@ internal class RelayService : Service() {
 
         val email = notification.isEmailAlert()
         val kind = when {
-            incoming && settings.allowsCallFrom(source, dialer) -> AlertKind.Call
+            incoming && (source == dialer || source in settings.callApps) -> AlertKind.Call
             incoming || source == dialer -> return
             !notification.isOrdinaryAlert() -> return
             source in settings.emailApps && email -> AlertKind.Email
@@ -108,7 +105,9 @@ internal class RelayService : Service() {
             else -> return
         }
         val alert = notification.toAlert(kind) ?: return
-        val eligible = policy.allowsWristAlert(kind)
+        if (kind == AlertKind.Call && current?.let { it.kind != AlertKind.Call } == true) invalidateCurrent()
+        val eligible = policy.allowsWristAlert(kind) &&
+            (kind != AlertKind.Call || settings.allowsCallFrom(source, dialer))
         if (eligible && kind != AlertKind.Call && !policy.allows(alert, favorite = false)) return
         queue.post(alert, eligible)
     }
@@ -191,10 +190,7 @@ internal class RelayService : Service() {
         unregisterReceiver(unlockReceiver)
         discardPending()
         scope.cancel()
-        if (active === this) {
-            active = null
-            mutableRunning.value = false
-        }
+        if (active === this) active = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -205,8 +201,6 @@ internal class RelayService : Service() {
         private const val CHANNEL = "relay"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "com.sanogueralorenzo.air.STOP"
-        private val mutableRunning = MutableStateFlow(false)
-        val running = mutableRunning.asStateFlow()
         var active: RelayService? = null
             private set
 

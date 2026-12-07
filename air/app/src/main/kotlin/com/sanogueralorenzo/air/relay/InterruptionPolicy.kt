@@ -31,7 +31,7 @@ internal class InterruptionPolicy(private val context: Context) {
         }
         if (SystemClock.elapsedRealtime() < cooldownUntil) return false
         return when (audio.mode) {
-            AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION,
+            AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION,
             AudioManager.MODE_CALL_REDIRECT, AudioManager.MODE_COMMUNICATION_REDIRECT -> false
             else -> true
         }
