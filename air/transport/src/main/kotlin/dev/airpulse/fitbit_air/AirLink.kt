@@ -36,10 +36,11 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         internal val deliveryMillis: Long,
         internal val syncWaitMillis: Long,
         internal val handshakeAttempts: Int,
+        internal val pulseGapMillis: Long,
     ) {
-        Alert(1, 10_000L, 2_000L, 1),
-        Calendar(2, 10_000L, 2_000L, 1),
-        Call(3, 30_000L, 10_000L, 2);
+        Alert(1, 10_000L, 2_000L, 1, pulseGapMillis = 0L),
+        Calendar(2, 10_000L, 2_000L, 1, pulseGapMillis = 600L),
+        Call(3, 30_000L, 10_000L, 2, pulseGapMillis = 300L);
 
         val maxWakeMillis: Long get() = deliveryMillis + HANDOFF_TIMEOUT_MS + 2_000L
     }
@@ -285,8 +286,10 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 if (!ringing()) return@defer Single.just(sent)
                 postSettings(coap, body).map { sent + 1 }.onErrorReturnItem(sent)
             }.flatMap { count ->
-                if (remaining <= 1) Single.just(count)
-                else pulse(remaining - 1, count)
+                if (remaining <= 1 || !ringing()) Single.just(count)
+                else Single.timer(operation.pattern.pulseGapMillis, TimeUnit.MILLISECONDS).flatMap {
+                    pulse(remaining - 1, count)
+                }
             }
             pulse(operation.pattern.pulses, 0)
         }.subscribe(
