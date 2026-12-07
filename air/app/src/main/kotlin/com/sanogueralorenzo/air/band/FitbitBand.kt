@@ -36,7 +36,7 @@ internal class FitbitBand(private val context: Context) {
     }
 
     suspend fun buzz(
-        pattern: AirLink.Pattern = AirLink.Pattern.Alert,
+        pattern: AirLink.Pattern,
         expiresAt: Long = Long.MAX_VALUE,
         mayPulse: () -> Boolean = { true },
     ): BuzzResult = withContext(Dispatchers.Main.immediate) {

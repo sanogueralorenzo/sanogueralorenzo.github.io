@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -68,6 +67,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -85,6 +85,7 @@ import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.AlertSettings
 import com.sanogueralorenzo.air.settings.GOOGLE_CALENDAR
 import com.sanogueralorenzo.air.settings.alertApps
+import dev.airpulse.fitbit_air.AirLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -203,12 +204,12 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                     testing = testing,
                     result = testResult,
                     onOpenHealth = { openGoogleHealth(context) },
-                    onTest = {
+                    onTest = { pattern ->
                         testResult = null
                         testing = true
                         scope.launch {
                             try {
-                                testResult = band.buzz()
+                                testResult = band.buzz(pattern)
                                 bandStatus = band.status()
                             } finally {
                                 testing = false
@@ -325,7 +326,7 @@ private fun BandCard(
     testing: Boolean,
     result: BuzzResult?,
     onOpenHealth: () -> Unit,
-    onTest: () -> Unit,
+    onTest: (AirLink.Pattern) -> Unit,
 ) {
     AirSection("Fitbit Air") {
         Column(
@@ -352,13 +353,27 @@ private fun BandCard(
                     Text("Open Google Health")
                 }
             }
-            OutlinedButton(
-                onClick = onTest,
-                enabled = nearby && !testing && status != BandStatus.BluetoothOff,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            Text("Test buzz", style = MaterialTheme.typography.labelLarge)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Vibration, contentDescription = null, Modifier.padding(end = 8.dp))
-                Text("Test buzz")
+                val patterns = listOf(
+                    "Phone" to AirLink.Pattern.Call,
+                    "Calendar" to AirLink.Pattern.Calendar,
+                    "App" to AirLink.Pattern.Alert,
+                )
+                for ((label, pattern) in patterns) {
+                    OutlinedButton(
+                        onClick = { onTest(pattern) },
+                        enabled = nearby && !testing && status != BandStatus.BluetoothOff,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                    ) {
+                        Text(label, textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
     }
