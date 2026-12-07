@@ -11,3 +11,5 @@ Air skips wrist alerts while you’re using your phone and follows Android’s D
 Air runs locally and keeps only your settings. It uses an [unofficial Bluetooth transport](transport/README.md) that may change with firmware updates.
 
 Requires an ARM64 device running Android 13 or newer. From this directory, run `./gradlew :app:installDebug`.
+
+Air is an independent project unaffiliated with Fitbit or Google.
