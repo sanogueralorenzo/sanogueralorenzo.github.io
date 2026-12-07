@@ -5,15 +5,16 @@ import kotlinx.coroutines.channels.Channel
 
 internal class AlertQueue {
     private val changes = Channel<Unit>(Channel.CONFLATED)
-    private val ringing = linkedSetOf<String>()
+    private val ringingUntil = linkedMapOf<String, Long>()
     private val calls = linkedMapOf<String, WristAlert>()
     private val seen = linkedMapOf<String, Long>()
     private var pending: WristAlert? = null
 
     fun post(alert: WristAlert, eligible: Boolean) {
+        val now = SystemClock.elapsedRealtime()
         if (alert.kind == AlertKind.Call) {
-            if (!ringing.add(alert.key)) return
-            if (ringing.size > MAX_KEYS) ringing.remove(ringing.first())
+            if (ringingUntil.putIfAbsent(alert.key, now + RINGING_TIMEOUT_MILLIS) != null) return
+            if (ringingUntil.size > MAX_KEYS) ringingUntil.remove(ringingUntil.keys.first())
             pending = null
             if (!eligible) return
             calls[alert.key] = alert
@@ -23,10 +24,10 @@ internal class AlertQueue {
             seen.remove(alert.key)
             seen[alert.key] = alert.postedAt
             if (seen.size > MAX_KEYS) seen.remove(seen.keys.first())
-            if (!eligible || ringing.isNotEmpty()) return
+            if (!eligible || ringingUntil.values.any { it > now }) return
             val current = pending
             if (current?.kind != AlertKind.Calendar || alert.kind == AlertKind.Calendar ||
-                current.expiresAt <= SystemClock.elapsedRealtime()
+                current.expiresAt <= now
             ) {
                 pending = alert
             }
@@ -41,12 +42,12 @@ internal class AlertQueue {
     }
 
     fun stopCall(key: String) {
-        ringing.remove(key)
+        ringingUntil.remove(key)
         calls.remove(key)
     }
 
     fun clear() {
-        ringing.clear()
+        ringingUntil.clear()
         calls.clear()
         seen.clear()
         pending = null
@@ -71,5 +72,6 @@ internal class AlertQueue {
     private companion object {
         const val MAX_KEYS = 128
         const val MAX_CALLS = 4
+        const val RINGING_TIMEOUT_MILLIS = 60_000L
     }
 }
