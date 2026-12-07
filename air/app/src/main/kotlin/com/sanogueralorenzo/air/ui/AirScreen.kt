@@ -3,7 +3,6 @@ package com.sanogueralorenzo.air.ui
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -33,7 +32,6 @@ import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,7 +66,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -165,17 +162,19 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
         return
     }
 
+    val bandPaired = bandStatus == BandStatus.Paired
+    val wristAlertsEnabled = bandPaired && preferences.enabled
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Air") },
                 actions = {
-                    val canToggle = permissions.ready || preferences.enabled
+                    val canToggle = bandPaired && (permissions.ready || wristAlertsEnabled)
                     Box(
                         modifier = Modifier.padding(end = 16.dp)
                             .heightIn(min = 48.dp)
                             .toggleable(
-                                value = preferences.enabled,
+                                value = wristAlertsEnabled,
                                 enabled = canToggle,
                                 role = Role.Switch,
                                 onValueChange = ::setWristAlerts,
@@ -183,7 +182,7 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                             .semantics { contentDescription = "Wrist alerts" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Switch(checked = preferences.enabled, onCheckedChange = null, enabled = canToggle)
+                        Switch(checked = wristAlertsEnabled, onCheckedChange = null, enabled = canToggle)
                     }
                 },
             )
@@ -209,36 +208,36 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                         }
                     }
                 }
-            } else if (preferences.enabled && (!listening || !running)) {
+            } else if (wristAlertsEnabled && !listening) {
                 item {
                     Text(
-                        if (listening) "Starting wrist alerts…" else "Waiting for notification access.",
+                        "Waiting for notification access.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }
-            item {
-                BandCard(
-                    status = bandStatus,
-                    nearby = permissions.nearby,
-                    testing = testing,
-                    result = testResult,
-                    onOpenHealth = { openGoogleHealth(context) },
-                    onTest = { pattern ->
-                        testResult = null
-                        testing = true
-                        scope.launch {
-                            try {
-                                testResult = band.buzz(pattern, reuseTestConnection = true)
-                                bandStatus = band.status()
-                            } finally {
-                                testing = false
+            if (bandPaired || bandStatus == BandStatus.BluetoothOff) {
+                item {
+                    BandCard(
+                        paired = bandPaired,
+                        testing = testing,
+                        result = testResult,
+                        onTest = { pattern ->
+                            testResult = null
+                            testing = true
+                            scope.launch {
+                                try {
+                                    testResult = band.buzz(pattern, reuseTestConnection = true)
+                                    bandStatus = band.status()
+                                } finally {
+                                    testing = false
+                                }
                             }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
             item {
                 AirSection("Incoming calls") {
@@ -324,11 +323,9 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
 
 @Composable
 private fun BandCard(
-    status: BandStatus,
-    nearby: Boolean,
+    paired: Boolean,
     testing: Boolean,
     result: BuzzResult?,
-    onOpenHealth: () -> Unit,
     onTest: (AirLink.Pattern) -> Unit,
 ) {
     AirSection("Fitbit Air") {
@@ -338,24 +335,17 @@ private fun BandCard(
         ) {
             Text(
                 when {
+                    !paired -> "Turn on Bluetooth to reach your band."
                     testing -> "Sending a test buzz…"
                     result == BuzzResult.Sent -> "Test buzz sent."
                     result == BuzzResult.Busy -> "Band is busy. Try again in a moment."
                     result == BuzzResult.Unavailable -> "Couldn’t reach the band. Keep it nearby and try again."
-                    status == BandStatus.BluetoothOff -> "Turn on Bluetooth to reach your band."
-                    status == BandStatus.NotPaired -> "Pair your band in Google Health first."
-                    status == BandStatus.Paired -> "Paired in Google Health."
-                    else -> "Allow Nearby devices to check your band."
+                    else -> "Paired in Google Health."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-            if (status == BandStatus.NotPaired) {
-                Button(onClick = onOpenHealth, modifier = Modifier.fillMaxWidth()) {
-                    Text("Open Google Health")
-                }
-            }
             Text("Test buzz", style = MaterialTheme.typography.labelLarge)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -370,7 +360,7 @@ private fun BandCard(
                 for ((label, pattern) in patterns) {
                     OutlinedButton(
                         onClick = { onTest(pattern) },
-                        enabled = nearby && !testing && status != BandStatus.BluetoothOff,
+                        enabled = paired && !testing,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                     ) {
@@ -420,19 +410,5 @@ private fun transparentListColors() = ListItemDefaults.colors(containerColor = C
 private fun AirDivider() {
     Box(Modifier.padding(start = 56.dp, end = 16.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-private fun openGoogleHealth(context: Context) {
-    val packageName = "com.fitbit.FitbitMobile"
-    val installed = context.packageManager.getLaunchIntentForPackage(packageName)
-    val store = Intent(Intent.ACTION_VIEW, "market://details?id=$packageName".toUri())
-    try {
-        context.startActivity(installed ?: store)
-    } catch (_: ActivityNotFoundException) {
-        runCatching {
-            val listing = "https://play.google.com/store/apps/details?id=$packageName".toUri()
-            context.startActivity(Intent(Intent.ACTION_VIEW, listing))
-        }
     }
 }
