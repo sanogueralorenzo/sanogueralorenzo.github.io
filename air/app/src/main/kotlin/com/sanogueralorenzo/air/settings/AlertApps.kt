@@ -27,20 +27,10 @@ private val EMAIL_PACKAGES = setOf(
 internal data class AlertApp(
     val packageName: String,
     val label: String,
-    val likelySupportsCalls: Boolean = false,
-    val likelyCalendarApp: Boolean = false,
-    val likelyEmailApp: Boolean = false,
+    val likelySupportsCalls: Boolean,
+    val likelyCalendarApp: Boolean,
+    val likelyEmailApp: Boolean,
 )
-
-internal fun missingAppLabel(packageName: String): String {
-    val label = when (packageName) {
-        GOOGLE_CALENDAR -> "Google Calendar"
-        GMAIL -> "Gmail"
-        OUTLOOK -> "Outlook"
-        else -> packageName
-    }
-    return "$label · not installed"
-}
 
 internal fun defaultDialer(context: Context): String? = runCatching {
     context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage

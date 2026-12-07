@@ -77,7 +77,6 @@ import com.sanogueralorenzo.air.settings.AlertApp
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.AlertSettings
 import com.sanogueralorenzo.air.settings.alertApps
-import com.sanogueralorenzo.air.settings.missingAppLabel
 import dev.airpulse.fitbit_air.AirLink
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -306,9 +305,9 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
 }
 
 private fun selectionDetail(selection: Set<String>, apps: List<AlertApp>): String {
-    if (selection.isEmpty()) return "Off"
-    val app = selection.singleOrNull() ?: return "${selection.size} selected"
-    return apps.firstOrNull { it.packageName == app }?.label ?: missingAppLabel(app)
+    val selected = apps.filter { it.packageName in selection }
+    if (selected.isEmpty()) return "Off"
+    return selected.singleOrNull()?.label ?: "${selected.size} selected"
 }
 
 @Composable

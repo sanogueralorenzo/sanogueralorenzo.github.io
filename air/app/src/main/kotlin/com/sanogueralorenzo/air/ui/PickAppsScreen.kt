@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.sanogueralorenzo.air.settings.AlertApp
 import com.sanogueralorenzo.air.settings.AlertPreferences
-import com.sanogueralorenzo.air.settings.missingAppLabel
 
 internal enum class AppPicker(val title: String) {
     Calendar("Calendar reminders"),
@@ -58,10 +57,8 @@ internal fun PickAppsScreen(
         AppPicker.Notifications -> preferences.apps
     }
     val callingAppsOnly = mode == AppPicker.Calls && !showAllApps
-    val available = apps + selected.filter { name -> apps.none { it.packageName == name } }
-        .map { AlertApp(it, missingAppLabel(it)) }
     val search = query.trim()
-    val filtered = available.filter {
+    val filtered = apps.filter {
         (!callingAppsOnly || it.likelySupportsCalls || it.packageName in selected) &&
             it.label.contains(search, ignoreCase = true)
     }.sortedWith(
