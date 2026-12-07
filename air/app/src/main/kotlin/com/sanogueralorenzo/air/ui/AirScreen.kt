@@ -71,7 +71,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sanogueralorenzo.air.band.BandStatus
-import com.sanogueralorenzo.air.band.BuzzResult
 import com.sanogueralorenzo.air.band.FitbitBand
 import com.sanogueralorenzo.air.relay.AirNotificationListener
 import com.sanogueralorenzo.air.relay.RelayService
@@ -98,7 +97,6 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
     var installedApps by remember { mutableStateOf(emptyList<AlertApp>()) }
     var picker by rememberSaveable { mutableStateOf<AppPicker?>(null) }
     var testing by remember { mutableStateOf(false) }
-    var testResult by remember { mutableStateOf<BuzzResult?>(null) }
 
     fun refresh() {
         permissions = AlertPermissions.read(context)
@@ -135,7 +133,6 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 bandStatus = if (permissions.nearby) band.status() else BandStatus.Unknown
-                testResult = null
             }
         }
         val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED).apply {
@@ -225,13 +222,11 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
                     TestBuzzCard(
                         paired = bandPaired,
                         testing = testing,
-                        result = testResult,
                         onTest = { pattern ->
-                            testResult = null
                             testing = true
                             scope.launch {
                                 try {
-                                    testResult = band.buzz(pattern, reuseTestConnection = true)
+                                    band.buzz(pattern, reuseTestConnection = true)
                                     bandStatus = band.status()
                                 } finally {
                                     testing = false
@@ -327,50 +322,28 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
 private fun TestBuzzCard(
     paired: Boolean,
     testing: Boolean,
-    result: BuzzResult?,
     onTest: (AirLink.Pattern) -> Unit,
 ) {
-    val status = when {
-        !paired -> "Turn on Bluetooth to reach your band."
-        testing -> "Sending a test buzz…"
-        result == BuzzResult.Sent -> "Test buzz sent."
-        result == BuzzResult.Busy -> "Band is busy. Try again in a moment."
-        result == BuzzResult.Unavailable -> "Couldn’t reach the band. Keep it nearby and try again."
-        else -> null
-    }
     AirSection("Test buzz") {
-        Column(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val patterns = listOf(
-                    "Phone" to AirLink.Pattern.Call,
-                    "Calendar" to AirLink.Pattern.Calendar,
-                    "App" to AirLink.Pattern.Alert,
-                )
-                for ((label, pattern) in patterns) {
-                    OutlinedButton(
-                        onClick = { onTest(pattern) },
-                        enabled = paired && !testing,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                    ) {
-                        Text(label, textAlign = TextAlign.Center)
-                    }
+            val patterns = listOf(
+                "Phone" to AirLink.Pattern.Call,
+                "Calendar" to AirLink.Pattern.Calendar,
+                "App" to AirLink.Pattern.Alert,
+            )
+            for ((label, pattern) in patterns) {
+                OutlinedButton(
+                    onClick = { onTest(pattern) },
+                    enabled = paired && !testing,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                ) {
+                    Text(label, textAlign = TextAlign.Center)
                 }
-            }
-            if (status != null) {
-                Text(
-                    status,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
             }
         }
     }

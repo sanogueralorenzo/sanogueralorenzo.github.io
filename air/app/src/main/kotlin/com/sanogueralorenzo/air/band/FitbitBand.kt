@@ -17,7 +17,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 internal enum class BandStatus { Unknown, Paired, NotPaired, BluetoothOff }
-internal enum class BuzzResult { Sent, Busy, BluetoothOff, NotPaired, Unavailable }
 
 internal class FitbitBand(private val context: Context) {
     private val bluetooth = context.getSystemService(BluetoothManager::class.java)
@@ -57,14 +56,10 @@ internal class FitbitBand(private val context: Context) {
         reuseTestConnection: Boolean = false,
         callEnded: Deferred<Unit>? = null,
         onDelivered: (Long) -> Unit = {},
-    ): BuzzResult = withContext(Dispatchers.Main.immediate) {
-        if (!delivery.tryLock()) return@withContext BuzzResult.Busy
+    ) = withContext(Dispatchers.Main.immediate) {
+        if (!delivery.tryLock()) return@withContext
         try {
-            val device = runCatching {
-                val adapter = enabledAdapter() ?: return@withContext BuzzResult.BluetoothOff
-                bondedAir(adapter)
-            }.getOrElse { return@withContext BuzzResult.Unavailable }
-                ?: return@withContext BuzzResult.NotPaired
+            val device = runCatching { enabledAdapter()?.let(::bondedAir) }.getOrNull() ?: return@withContext
             val link = testConnection?.takeIf { reuseTestConnection && it.first == device }?.second
             send(
                 link ?: AirLink(context, device), pattern, expiresAt, mayPulse, callEnded, onDelivered,
@@ -84,31 +79,29 @@ internal class FitbitBand(private val context: Context) {
         callEnded: Deferred<Unit>?,
         onDelivered: (Long) -> Unit,
         temporary: Boolean,
-    ): BuzzResult {
+    ) {
         val wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "air:alert")
         wakeLock?.acquire(pattern.maxWakeMillis)
         var completed = false
-        return try {
-            val result = withTimeoutOrNull(pattern.maxWakeMillis) {
+        try {
+            completed = withTimeoutOrNull(pattern.maxWakeMillis) {
                 val stopOnCallEnd = callEnded?.let { ended ->
-                    if (ended.isCompleted) return@withTimeoutOrNull BuzzResult.Unavailable
+                    if (ended.isCompleted) return@withTimeoutOrNull Unit
                     launch {
                         ended.await()
                         link.cancelRing()
                     }
                 }
                 try {
-                    suspendCancellableCoroutine { response ->
-                        link.ring(pattern, expiresAt, mayPulse, onDelivered) { sent ->
-                            response.resume(if (sent) BuzzResult.Sent else BuzzResult.Unavailable)
+                    suspendCancellableCoroutine<Unit> { response ->
+                        link.ring(pattern, expiresAt, mayPulse, onDelivered) {
+                            response.resume(Unit)
                         }
                     }
                 } finally {
                     stopOnCallEnd?.cancel()
                 }
-            }
-            completed = result != null
-            result ?: BuzzResult.Unavailable
+            } != null
         } finally {
             try {
                 if (temporary) link.close() else if (!completed) link.cancelRing()

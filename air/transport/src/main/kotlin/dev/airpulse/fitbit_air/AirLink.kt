@@ -88,12 +88,12 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         expiresAt: Long,
         mayPulse: () -> Boolean,
         onDelivered: (Long) -> Unit,
-        onComplete: (Boolean) -> Unit,
+        onComplete: () -> Unit,
     ) {
         val now = SystemClock.elapsedRealtime()
         val deadline = minOf(now + pattern.deliveryMillis, expiresAt)
         if (deadline <= now || ring != null || handoff != null || !mayPulse()) {
-            onComplete(false)
+            onComplete()
             return
         }
         ring = Ring(pattern, deadline, mayPulse, onDelivered, onComplete)
@@ -397,7 +397,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         val sent = operation != null && count == operation.pattern.pulses
         val report = {
             ring = null
-            operation?.onComplete(sent)
+            operation?.onComplete()
             Unit
         }
         when {
@@ -555,7 +555,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         val deadline: Long,
         val mayPulse: () -> Boolean,
         val onDelivered: (Long) -> Unit,
-        val onComplete: (Boolean) -> Unit,
+        val onComplete: () -> Unit,
     ) {
         fun isAllowed(): Boolean = SystemClock.elapsedRealtime() < deadline && mayPulse()
     }
