@@ -7,7 +7,9 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.os.PowerManager
 import dev.airpulse.fitbit_air.AirLink
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -53,6 +55,7 @@ internal class FitbitBand(private val context: Context) {
         expiresAt: Long = Long.MAX_VALUE,
         mayPulse: () -> Boolean = { true },
         reuseTestConnection: Boolean = false,
+        callEnded: Deferred<Unit>? = null,
         onDelivered: (Long) -> Unit = {},
     ): BuzzResult = withContext(Dispatchers.Main.immediate) {
         if (!delivery.tryLock()) return@withContext BuzzResult.Busy
@@ -63,7 +66,10 @@ internal class FitbitBand(private val context: Context) {
             }.getOrElse { return@withContext BuzzResult.Unavailable }
                 ?: return@withContext BuzzResult.NotPaired
             val link = testConnection?.takeIf { reuseTestConnection && it.first == device }?.second
-            send(link ?: AirLink(context, device), pattern, expiresAt, mayPulse, onDelivered, temporary = link == null)
+            send(
+                link ?: AirLink(context, device), pattern, expiresAt, mayPulse, callEnded, onDelivered,
+                temporary = link == null,
+            )
         } finally {
             delivery.unlock()
         }
@@ -75,6 +81,7 @@ internal class FitbitBand(private val context: Context) {
         pattern: AirLink.Pattern,
         expiresAt: Long,
         mayPulse: () -> Boolean,
+        callEnded: Deferred<Unit>?,
         onDelivered: (Long) -> Unit,
         temporary: Boolean,
     ): BuzzResult {
@@ -83,10 +90,23 @@ internal class FitbitBand(private val context: Context) {
         var completed = false
         return try {
             val result = withTimeoutOrNull(pattern.maxWakeMillis) {
-                suspendCancellableCoroutine { response ->
-                    link.ring(pattern, expiresAt, mayPulse, onDelivered) { sent ->
-                        response.resume(if (sent) BuzzResult.Sent else BuzzResult.Unavailable)
+                val stopOnCallEnd = callEnded?.let { ended ->
+                    if (ended.isCompleted) return@withTimeoutOrNull BuzzResult.Unavailable
+                    launch {
+                        ended.await()
+                        link.cancelRing()
                     }
+                }
+                try {
+                    suspendCancellableCoroutine { response ->
+                        link.ring(
+                            pattern, expiresAt, mayPulse, repeatCall = callEnded != null, onDelivered = onDelivered,
+                        ) { sent ->
+                            response.resume(if (sent) BuzzResult.Sent else BuzzResult.Unavailable)
+                        }
+                    }
+                } finally {
+                    stopOnCallEnd?.cancel()
                 }
             }
             completed = result != null

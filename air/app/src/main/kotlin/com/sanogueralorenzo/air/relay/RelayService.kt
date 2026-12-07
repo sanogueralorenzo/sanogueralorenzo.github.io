@@ -22,6 +22,7 @@ import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.defaultDialer
 import com.sanogueralorenzo.air.settings.isEmailApp
 import dev.airpulse.fitbit_air.AirLink
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +37,7 @@ internal class RelayService : Service() {
     private val policy by lazy { InterruptionPolicy(this) }
     private val preferences get() = air.settings.state.value
     private var current: WristAlert? = null
+    private var currentCallEnded: CompletableDeferred<Unit>? = null
     @Volatile private var invalidated = false
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -92,7 +94,7 @@ internal class RelayService : Service() {
         val incoming = notification.isIncomingCall()
         if (!incoming) {
             queue.stopCall(notification.key)
-            if (current?.kind == AlertKind.Call && current?.key == notification.key) invalidated = true
+            if (current?.kind == AlertKind.Call && current?.key == notification.key) invalidateCurrent()
         }
 
         val kind = when {
@@ -113,12 +115,17 @@ internal class RelayService : Service() {
 
     fun remove(key: String) {
         queue.remove(key)
-        if (current?.key == key) invalidated = true
+        if (current?.key == key) invalidateCurrent()
     }
 
     fun discardPending() {
         queue.clear()
+        invalidateCurrent()
+    }
+
+    private fun invalidateCurrent() {
         invalidated = true
+        currentCallEnded?.complete(Unit)
     }
 
     private fun stopWhenIdle() {
@@ -127,7 +134,9 @@ internal class RelayService : Service() {
     }
 
     private suspend fun deliver(alert: WristAlert) {
+        val callEnded = if (alert.kind == AlertKind.Call) CompletableDeferred<Unit>() else null
         current = alert
+        currentCallEnded = callEnded
         invalidated = false
         try {
             val favorite = policy.favoriteWhenNeeded(alert)
@@ -149,12 +158,13 @@ internal class RelayService : Service() {
                     AlertKind.Calendar -> AirLink.Pattern.Calendar
                     AlertKind.Email, AlertKind.App -> AirLink.Pattern.Alert
                 }
-                air.band.buzz(pattern, alert.expiresAt, allowed) { acknowledgedAt ->
+                air.band.buzz(pattern, alert.expiresAt, allowed, callEnded = callEnded) { acknowledgedAt ->
                     policy.recordDelivery(alert.kind, acknowledgedAt)
                 }
             }
         } finally {
             current = null
+            currentCallEnded = null
             if (!preferences.enabled) stopSelf()
         }
     }

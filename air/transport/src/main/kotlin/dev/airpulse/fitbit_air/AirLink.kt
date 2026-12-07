@@ -87,16 +87,17 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         pattern: Pattern,
         expiresAt: Long,
         mayPulse: () -> Boolean,
+        repeatCall: Boolean,
         onDelivered: (Long) -> Unit,
         onComplete: (Boolean) -> Unit,
     ) {
         val now = SystemClock.elapsedRealtime()
         val deadline = minOf(now + pattern.deliveryMillis, expiresAt)
-        if (deadline <= now || ring != null || handoff != null) {
+        if (deadline <= now || ring != null || handoff != null || !mayPulse()) {
             onComplete(false)
             return
         }
-        ring = Ring(pattern, deadline, mayPulse, onDelivered, onComplete)
+        ring = Ring(pattern, deadline, mayPulse, repeatCall, onDelivered, onComplete)
         setTimeout(deadline - now) { finish(0) }
         val coap = endpoint
         if (sessionStarted && coap != null) runRing(coap) else if (gatt == null) connect()
@@ -312,29 +313,39 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             return
         }
         val until = SystemClock.elapsedRealtime() + RING_MILLIS
-        fun ringing() = SystemClock.elapsedRealtime() < until && operation.isAllowed()
         disposables.add(readIntensity(coap).flatMap { original ->
             val body = AirHapticSettings.tap(original)
-            fun pulse(remaining: Int, sent: Int): Single<Int> = Single.defer {
-                if (!ringing()) return@defer Single.just(sent)
-                postSettings(coap, body).map { sent + 1 }.onErrorReturnItem(sent)
-            }.flatMap { count ->
-                if (remaining <= 1 || !ringing()) Single.just(count)
-                else Single.timer(PULSE_GAP_MILLIS, TimeUnit.MILLISECONDS).flatMap {
-                    pulse(remaining - 1, count)
+            sendBurst(coap, operation, body, until).flatMap firstBurst@{ count ->
+                if (count != operation.pattern.pulses) return@firstBurst Single.just(count)
+                val acknowledgedAt = SystemClock.elapsedRealtime()
+                sessionCallbacks.dispatch(coap) { operation.onDelivered(acknowledgedAt) }
+                if (operation.repeatCall && operation.isAllowed()) {
+                    Single.timer(CALL_REPEAT_GAP_MILLIS, TimeUnit.MILLISECONDS).flatMap {
+                        sendBurst(coap, operation, body, SystemClock.elapsedRealtime() + RING_MILLIS)
+                            .map { count }
+                    }
+                } else {
+                    Single.just(count)
                 }
             }
-            pulse(operation.pattern.pulses, 0)
         }.subscribe(
-            { count ->
-                val acknowledgedAt = SystemClock.elapsedRealtime()
-                sessionCallbacks.dispatch(coap) {
-                    if (count == operation.pattern.pulses) operation.onDelivered(acknowledgedAt)
-                    finish(count)
-                }
-            },
+            { count -> sessionCallbacks.dispatch(coap) { finish(count) } },
             { sessionCallbacks.dispatch(coap) { finish(0) } },
         ))
+    }
+
+    private fun sendBurst(coap: CoapEndpoint, operation: Ring, body: ByteArray, until: Long): Single<Int> {
+        fun ringing() = SystemClock.elapsedRealtime() < until && operation.isAllowed()
+        fun pulse(remaining: Int, sent: Int): Single<Int> = Single.defer {
+            if (!ringing()) return@defer Single.just(sent)
+            postSettings(coap, body).map { sent + 1 }.onErrorReturnItem(sent)
+        }.flatMap { count ->
+            if (remaining <= 1 || !ringing()) Single.just(count)
+            else Single.timer(PULSE_GAP_MILLIS, TimeUnit.MILLISECONDS).flatMap {
+                pulse(remaining - 1, count)
+            }
+        }
+        return pulse(operation.pattern.pulses, 0)
     }
 
     private fun postSettings(coap: CoapEndpoint, body: ByteArray): Single<Boolean> {
@@ -529,6 +540,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         val pattern: Pattern,
         val deadline: Long,
         val mayPulse: () -> Boolean,
+        val repeatCall: Boolean,
         val onDelivered: (Long) -> Unit,
         val onComplete: (Boolean) -> Unit,
     ) {
@@ -538,6 +550,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     private companion object {
         const val RING_MILLIS = 5_000L
         const val PULSE_GAP_MILLIS = 100L
+        const val CALL_REPEAT_GAP_MILLIS = 4_000L
         const val WARM_CONNECT_TIMEOUT_MS = 10_000L
         const val WARM_HANDSHAKE_ATTEMPTS = 2
         const val HANDOFF_TIMEOUT_MS = 10_000L
