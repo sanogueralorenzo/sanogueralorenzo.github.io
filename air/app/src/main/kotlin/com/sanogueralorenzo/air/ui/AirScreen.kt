@@ -114,6 +114,18 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
     val favorites = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     val statusNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
+    fun setWristAlerts(enabled: Boolean) {
+        settings.setEnabled(enabled)
+        if (!enabled) {
+            RelayService.stop(context)
+            return
+        }
+        RelayService.recover(context)
+        if (!AlertPermissions.granted(context, Manifest.permission.POST_NOTIFICATIONS)) {
+            statusNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
     LifecycleResumeEffect(band, bandStatus) {
         val connection = if (bandStatus == BandStatus.Paired) band.prepareTestConnection() else null
@@ -158,23 +170,21 @@ internal fun AirScreen(settings: AlertSettings, band: FitbitBand) {
             TopAppBar(
                 title = { Text("Air") },
                 actions = {
-                    Switch(
-                        checked = preferences.enabled,
-                        enabled = permissions.ready || preferences.enabled,
-                        onCheckedChange = { enabled ->
-                            settings.setEnabled(enabled)
-                            if (enabled) {
-                                RelayService.recover(context)
-                                if (!AlertPermissions.granted(context, Manifest.permission.POST_NOTIFICATIONS)) {
-                                    statusNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            } else {
-                                RelayService.stop(context)
-                            }
-                        },
+                    val canToggle = permissions.ready || preferences.enabled
+                    Box(
                         modifier = Modifier.padding(end = 16.dp)
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = preferences.enabled,
+                                enabled = canToggle,
+                                role = Role.Switch,
+                                onValueChange = ::setWristAlerts,
+                            )
                             .semantics { contentDescription = "Wrist alerts" },
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Switch(checked = preferences.enabled, onCheckedChange = null, enabled = canToggle)
+                    }
                 },
             )
         },
