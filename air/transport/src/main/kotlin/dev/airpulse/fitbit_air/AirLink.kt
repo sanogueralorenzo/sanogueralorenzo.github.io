@@ -87,7 +87,6 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         pattern: Pattern,
         expiresAt: Long,
         mayPulse: () -> Boolean,
-        repeatCall: Boolean,
         onDelivered: (Long) -> Unit,
         onComplete: (Boolean) -> Unit,
     ) {
@@ -97,7 +96,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             onComplete(false)
             return
         }
-        ring = Ring(pattern, deadline, mayPulse, repeatCall, onDelivered, onComplete)
+        ring = Ring(pattern, deadline, mayPulse, onDelivered, onComplete)
         setTimeout(deadline - now) { finish(0) }
         val coap = endpoint
         if (sessionStarted && coap != null) runRing(coap) else if (gatt == null) connect()
@@ -319,7 +318,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 if (count != operation.pattern.pulses) return@firstBurst Single.just(count)
                 val acknowledgedAt = SystemClock.elapsedRealtime()
                 sessionCallbacks.dispatch(coap) { operation.onDelivered(acknowledgedAt) }
-                if (operation.repeatCall) {
+                if (operation.pattern == Pattern.Call) {
                     repeatCallBursts(coap, operation, body, acknowledgedAt).map { count }
                 } else {
                     Single.just(count)
@@ -555,7 +554,6 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         val pattern: Pattern,
         val deadline: Long,
         val mayPulse: () -> Boolean,
-        val repeatCall: Boolean,
         val onDelivered: (Long) -> Unit,
         val onComplete: (Boolean) -> Unit,
     ) {

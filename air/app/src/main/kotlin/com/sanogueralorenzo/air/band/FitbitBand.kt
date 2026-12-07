@@ -99,9 +99,7 @@ internal class FitbitBand(private val context: Context) {
                 }
                 try {
                     suspendCancellableCoroutine { response ->
-                        link.ring(
-                            pattern, expiresAt, mayPulse, repeatCall = callEnded != null, onDelivered = onDelivered,
-                        ) { sent ->
+                        link.ring(pattern, expiresAt, mayPulse, onDelivered) { sent ->
                             response.resume(if (sent) BuzzResult.Sent else BuzzResult.Unavailable)
                         }
                     }
