@@ -366,11 +366,13 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         fun ringing() = SystemClock.elapsedRealtime() < until && operation.isAllowed()
         fun pulse(remaining: Int, sent: Int): Single<Int> = Single.defer {
             if (!ringing()) return@defer Single.just(sent)
-            postSettings(coap, body).map { sent + 1 }.onErrorReturnItem(sent)
-        }.flatMap { count ->
-            if (remaining <= 1 || !ringing()) Single.just(count)
-            else Single.timer(PULSE_GAP_MILLIS, TimeUnit.MILLISECONDS).flatMap {
-                pulse(remaining - 1, count)
+            postSettings(coap, body).onErrorReturnItem(false).flatMap { acknowledged ->
+                if (!acknowledged) return@flatMap Single.just(sent)
+                val count = sent + 1
+                if (remaining <= 1 || !ringing()) Single.just(count)
+                else Single.timer(PULSE_GAP_MILLIS, TimeUnit.MILLISECONDS).flatMap {
+                    pulse(remaining - 1, count)
+                }
             }
         }
         return pulse(operation.pattern.pulses, 0)
@@ -576,7 +578,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
 
     private companion object {
         const val RING_MILLIS = 5_000L
-        const val PULSE_GAP_MILLIS = 100L
+        const val PULSE_GAP_MILLIS = 50L
         const val FIRST_CALL_REPEAT_MILLIS = 4_000L
         const val SECOND_CALL_REPEAT_MILLIS = 8_000L
         const val WARM_CONNECT_TIMEOUT_MS = 10_000L
