@@ -2,7 +2,7 @@ use super::{
     config::{Command, timestamp},
     errors::{HookError, WorkResult},
     process::Reply,
-    storage::{Job, Request, Session, storage_json},
+    storage::{Request, Session, Storage, storage_json},
 };
 use std::{
     collections::HashSet,
@@ -13,43 +13,36 @@ pub struct Conversation {
     pub workspace: PathBuf,
     command_key: String,
     saved: Option<Session>,
+    answered: bool,
 }
 impl Conversation {
     pub fn select(
-        saved: Option<Session>,
+        storage: &Storage,
+        thread: &str,
         command: &Command,
         project: Option<&Path>,
         default: &Path,
-    ) -> Self {
+    ) -> Result<Self, String> {
+        let latest = storage.latest_session(thread)?;
         let workspace = project
             .map(Path::to_path_buf)
-            .or_else(|| saved.as_ref().map(|s| s.workspace.clone()))
+            .or_else(|| latest.as_ref().map(|s| s.workspace.clone()))
             .unwrap_or_else(|| default.to_path_buf());
-        Self {
-            saved,
+        let command_key = storage_json(&serde_json::to_value(command).unwrap());
+        Ok(Self {
+            saved: storage.session(thread, &command_key, &workspace)?,
             workspace,
-            command_key: storage_json(&serde_json::to_value(command).unwrap()),
-        }
+            command_key,
+            answered: latest.is_some_and(|session| session.answered),
+        })
     }
     pub fn resume(&self) -> Option<&Session> {
-        self.saved
-            .as_ref()
-            .filter(|s| s.command_key == self.command_key && s.workspace == self.workspace)
+        self.saved.as_ref()
     }
-    pub fn history_after(&self, pending: &[Job]) -> Option<&str> {
-        let saved = self.resume().filter(|s| timestamp(&s.context_ts))?;
-        // Earlier accepted turns can replace the native session before this request executes.
-        if pending.iter().any(|job| {
-            storage_json(&serde_json::to_value(&job.input.command).unwrap()) != self.command_key
-                || job
-                    .input
-                    .project
-                    .as_ref()
-                    .is_some_and(|p| p != &self.workspace)
-        }) {
-            return None;
-        }
-        Some(&saved.context_ts)
+    pub fn history_after(&self) -> Option<&str> {
+        self.resume()
+            .map(|s| s.context_ts.as_str())
+            .filter(|ts| timestamp(ts))
     }
     pub fn prompt(&self, input: &Request, known: &HashSet<String>) -> WorkResult<String> {
         if !self.workspace.is_dir() {
@@ -99,7 +92,7 @@ impl Conversation {
                 .map(|s| s.context_ts.as_str())
                 .unwrap_or("0")
                 .into(),
-            answered: self.saved.as_ref().is_some_and(|s| s.answered),
+            answered: self.answered,
         }
     }
     pub fn completed(&self, session_id: &str, ts: &str) -> Session {
@@ -117,7 +110,7 @@ impl Conversation {
         let (label, header) = match url.split_once("://").map(|(scheme, _)| scheme) {
             Some("claude") => ("Claude ↗", true),
             Some("codex") => ("Codex ↗", true),
-            _ if self.saved.as_ref().is_some_and(|s| s.answered) => return reply.answer,
+            _ if self.answered => return reply.answer,
             _ => ("chat", false),
         };
         let link = format!("[{label}]({url})");

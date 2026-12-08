@@ -26,10 +26,11 @@ use ASCII and ignore case. Setup creates `chat` and/or `claude` for installed
 CLIs. See [custom adapters](docs/adapters.md) for other commands.
 
 Set `workspace` for the default directory and `projects` for aliases mapped to
-project directories. The first alias in a request selects the project; follow-ups
-inherit it. Switching provider or project starts a session with full thread
-context. Native models and permissions are preserved; requests have no overall
-time limit.
+project directories. The first alias in a request selects the project. Follow-ups
+inherit the last project used in the Slack thread. Each provider and project pair
+has its own native session in that thread. Switching back resumes it with newer
+Slack messages, including replies from other providers. Native models and
+permissions are preserved. Requests have no overall time limit.
 
 ## Recovery and troubleshooting
 

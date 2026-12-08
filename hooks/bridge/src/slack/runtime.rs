@@ -106,13 +106,25 @@ impl Runtime {
         let thread = thread_key(&event);
         let inner = self.inner.lock().unwrap();
         let conversation = Conversation::select(
-            inner.storage.session(&thread)?,
+            &inner.storage,
+            &thread,
             &command,
             project.as_deref(),
             &self.config.workspace,
-        );
-        let pending = inner.storage.pending(&thread)?;
-        Ok(json!({"after":conversation.history_after(&pending)}))
+        )?;
+        let after = conversation.history_after();
+        if after.is_some()
+            && project.is_none()
+            && inner.storage.pending(&thread)?.iter().any(|job| {
+                job.input
+                    .project
+                    .as_ref()
+                    .is_some_and(|project| project != &conversation.workspace)
+            })
+        {
+            return Ok(json!({"after":null}));
+        }
+        Ok(json!({"after":after}))
     }
     pub fn status(&self, job: &str) -> Result<Option<Value>, String> {
         self.inner.lock().unwrap().storage.status(job)
@@ -228,16 +240,14 @@ impl Runtime {
             {
                 return Ok(());
             }
-            let saved = inner
-                .storage
-                .session(&job.thread)
-                .map_err(|_| HookError::new("command_failed"))?;
             let conversation = Conversation::select(
-                saved,
+                &inner.storage,
+                &job.thread,
                 &input.command,
                 input.project.as_deref(),
                 &input.workspace,
-            );
+            )
+            .map_err(|_| HookError::new("command_failed"))?;
             let known = inner
                 .storage
                 .known_replies(

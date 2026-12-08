@@ -13,6 +13,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
+const SESSIONS: &str = "CREATE TABLE IF NOT EXISTS sessions (
+    thread TEXT NOT NULL, command TEXT NOT NULL, workspace TEXT NOT NULL,
+    session TEXT, context_ts TEXT, answered INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(thread, command, workspace)
+);";
+
 fn error(_: rusqlite::Error) -> String {
     "Local bridge storage failed".into()
 }
@@ -39,9 +45,9 @@ fn open_db(folder: &Path) -> Result<(Connection, File), String> {
     }
     let mut db = Connection::open(path).map_err(error)?;
     let tx = db.transaction().map_err(error)?;
+    tx.execute_batch(SESSIONS).map_err(error)?;
     tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, thread TEXT, status TEXT, answer TEXT, request TEXT, session TEXT);
-         CREATE TABLE IF NOT EXISTS sessions (thread TEXT PRIMARY KEY, command TEXT, workspace TEXT, session TEXT, context_ts TEXT, answered INTEGER NOT NULL DEFAULT 0);
          CREATE TABLE IF NOT EXISTS replies (thread TEXT, ts TEXT, session TEXT, PRIMARY KEY(thread, ts));
          CREATE TABLE IF NOT EXISTS stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY(thread, keyword));",
     ).map_err(error)?;
@@ -66,6 +72,24 @@ fn open_db(folder: &Path) -> Result<(Connection, File), String> {
             )
             .map_err(error)?;
         }
+    }
+    if tx
+        .query_row(
+            "SELECT pk=0 FROM pragma_table_info('sessions') WHERE name='command'",
+            [],
+            |row| row.get::<_, bool>(0),
+        )
+        .map_err(error)?
+    {
+        tx.execute_batch("ALTER TABLE sessions RENAME TO previous_sessions;")
+            .map_err(error)?;
+        tx.execute_batch(SESSIONS).map_err(error)?;
+        tx.execute_batch(
+            "INSERT INTO sessions (thread,command,workspace,session,context_ts,answered)
+             SELECT thread,command,workspace,session,context_ts,answered FROM previous_sessions;
+             DROP TABLE previous_sessions;",
+        )
+        .map_err(error)?;
     }
     // Native CLI calls may already have changed files. Recover their session, never replay the call.
     tx.execute(
@@ -145,14 +169,36 @@ impl Storage {
             [team, user],
         )
     }
-    pub fn session(&self, thread: &str) -> Result<Option<Session>, String> {
-        self.db.query_row(
-            "SELECT command,workspace,session,context_ts,answered FROM sessions WHERE thread=?1",
-            [thread], |r| Ok(Session {
-                command_key:r.get(0)?, workspace:PathBuf::from(r.get::<_,String>(1)?),
-                session_id:r.get(2)?, context_ts:r.get(3)?, answered:r.get(4)?,
-            }),
-        ).optional().map_err(error)
+    fn read_session(&self, sql: &str, args: impl Params) -> Result<Option<Session>, String> {
+        self.db
+            .query_row(sql, args, |r| {
+                Ok(Session {
+                    command_key: r.get(0)?,
+                    workspace: PathBuf::from(r.get::<_, String>(1)?),
+                    session_id: r.get(2)?,
+                    context_ts: r.get(3)?,
+                    answered: r.get(4)?,
+                })
+            })
+            .optional()
+            .map_err(error)
+    }
+    pub fn latest_session(&self, thread: &str) -> Result<Option<Session>, String> {
+        self.read_session(
+            "SELECT command,workspace,session,context_ts,answered FROM sessions WHERE thread=?1 ORDER BY rowid DESC LIMIT 1",
+            [thread],
+        )
+    }
+    pub fn session(
+        &self,
+        thread: &str,
+        command: &str,
+        workspace: &Path,
+    ) -> Result<Option<Session>, String> {
+        self.read_session(
+            "SELECT command,workspace,session,context_ts,answered FROM sessions WHERE thread=?1 AND command=?2 AND workspace=?3",
+            params![thread, command, workspace.to_string_lossy()],
+        )
     }
     pub fn known_replies(
         &self,
@@ -269,7 +315,7 @@ impl Storage {
             format!("Stopping {keyword} requests in this thread.")
         };
         tx.execute(
-            "INSERT INTO jobs (id,thread,status,answer,request,session) VALUES (?1,?2,'ready',?3,?4,(SELECT session FROM sessions WHERE thread=?2))",
+            "INSERT INTO jobs (id,thread,status,answer,request,session) VALUES (?1,?2,'ready',?3,?4,(SELECT session FROM sessions WHERE thread=?2 ORDER BY rowid DESC LIMIT 1))",
             params![job,thread,answer,serde_json::to_string(input).unwrap()],
         ).map_err(error)?;
         tx.commit().map_err(error)?;
