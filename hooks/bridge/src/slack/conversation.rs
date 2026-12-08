@@ -115,13 +115,11 @@ impl Conversation {
             return reply.answer;
         };
         let label = match url.split_once("://").map(|(scheme, _)| scheme) {
-            Some("claude") => "claude",
-            Some("codex") => "codex",
+            Some("claude") => "claude ↗",
+            Some("codex") => "codex ↗",
+            _ if self.saved.as_ref().is_some_and(|s| s.answered) => return reply.answer,
             _ => "chat",
         };
-        if label != "claude" && self.saved.as_ref().is_some_and(|s| s.answered) {
-            return reply.answer;
-        }
         let footer = format!("\n\n[{label}]({url})");
         let answer: String = reply
             .answer

@@ -140,7 +140,7 @@ test('the context limit still applies when a new session needs full history', as
   f.page.agentHooks.dispose();
 });
 
-test('a reloaded page recovers accepted jobs without admitting or reacting to them again', async () => {
+test('a reloaded page delivers accepted jobs and clears eyes without readmitting them', async () => {
   let finish;
   const first = fixture({ action: d => d.action === 'wait' ? new Promise(resolve => { finish = resolve; }) : undefined });
   first.configure(); await settle();
@@ -154,7 +154,7 @@ test('a reloaded page recovers accepted jobs without admitting or reacting to th
   assert.equal(next.posts().length, 1);
   assert.equal(next.posts()[0].values.markdown_text, 'Finished while page was closed');
   assert.equal(next.messages.filter(m => m.action === 'run').length, 0);
-  assert.deepEqual(requestReactions(next), []);
+  assert.deepEqual(requestReactions(next), ['reactions.remove:eyes']);
   finish({ job: recovered.job, answer: 'Old page must not send' }); await settle();
   assert.equal(first.posts().length, 0);
   next.page.agentHooks.dispose();
@@ -199,7 +199,12 @@ test('starts from any Slack view and replies in public/private channels, DMs and
   for (const channel of channels) f.sockets[0].event(message({ channel }));
   await settle();
   assert.equal(f.posts().length, channels.length);
-  assert.deepEqual(requestReactions(f), channels.map(() => 'reactions.add:eyes'));
+  const reactions = f.calls.filter(c => c.method.startsWith('reactions.'));
+  for (const channel of channels) {
+    assert.deepEqual(reactions.filter(c => c.values.channel === channel).map(c => [c.method, c.values.name, c.values.timestamp]), [
+      ['reactions.add', 'eyes', message().ts], ['reactions.remove', 'eyes', message().ts],
+    ]);
+  }
   assert.ok(f.posts().every(p => p.values.thread_ts === '2000000002.000001'));
   assert.ok(f.posts().every(p => p.values.markdown_text === 'Test agent answer' && !('text' in p.values)));
   assert.ok(f.calls.every(c => c.options.credentials === 'same-origin' && c.options.redirect === 'error'));
@@ -324,8 +329,10 @@ test('stop reaches the bridge while another keyword fetches history and the eyes
   const submitted = () => f.messages.filter(m => m.action === 'run').map(m => m.payload.text);
   assert.deepEqual(submitted(), ['chat stop']);
   assert.deepEqual(f.posts().map(p => p.values.markdown_text), ['Stopping chat requests in this thread.']);
+  assert.ok(!f.calls.some(c => c.method === 'reactions.remove' && c.values.timestamp === stopTs));
   releaseReaction();
   releaseHistory({ messages: [] }); await settle();
+  assert.ok(f.calls.some(c => c.method === 'reactions.remove' && c.values.timestamp === stopTs));
   assert.deepEqual(submitted(), ['chat stop', 'claude first']);
   assert.equal(f.messages.filter(m => m.action === 'history').length, 1);
   assert.equal(f.calls.filter(c => c.method === 'conversations.replies').length, 1);
@@ -397,7 +404,7 @@ test('reconnect preserves admission state and uses only Slack fixed socket origi
   socket.event(message()); await settle(); assert.equal(f.posts().length, 1);
 });
 
-test('CLI failures post one actionable diagnostic and keep the eyes acknowledgement', async () => {
+test('CLI failures post one actionable diagnostic and clear the eyes acknowledgement', async () => {
   const messageText = 'Claude login expired. Run `claude auth login` on your computer.';
   const f = fixture({ action: d => d.action === 'wait'
     ? { job: 'test', error: { code: 'auth_required', message: messageText } }
@@ -407,7 +414,7 @@ test('CLI failures post one actionable diagnostic and keep the eyes acknowledgem
   assert.equal(f.posts().length, 1);
   assert.equal(f.posts()[0].values.markdown_text, `⚠️ ${messageText}`);
   assert.equal(f.page.agentHooks.status().error, messageText);
-  assert.deepEqual(requestReactions(f), ['reactions.add:eyes']);
+  assert.deepEqual(requestReactions(f), ['reactions.add:eyes', 'reactions.remove:eyes']);
 });
 
 test('same-page storage writes and navigation events attach without polling', async () => {

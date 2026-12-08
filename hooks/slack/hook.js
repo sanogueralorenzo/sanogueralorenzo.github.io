@@ -67,8 +67,8 @@
       emit("request", { id, action, payload });
     });
   }
-  async function reaction(s, event, name) {
-    try { await api(s, "reactions.add", { channel: event.channel, timestamp: event.ts, name }); }
+  async function eyes(s, event, action) {
+    try { await api(s, `reactions.${action}`, { channel: event.channel, timestamp: event.ts, name: "eyes" }); }
     catch { /* Reactions must not prevent command execution or delivery. */ }
   }
   async function history(s, event, after) {
@@ -101,7 +101,7 @@
     const keyword = event.text.match(/^([!-~]{1,40})\s+[\s\S]*\S\s*$/)?.[1].toLowerCase();
     if (settings.keywords.includes(keyword)) return keyword;
   }
-  async function deliver(s, event, job) {
+  async function deliver(s, event, job, acknowledged) {
     const result = await bridge(s, "wait", { job });
     assertCurrent(s);
     if (result.skip) return;
@@ -118,17 +118,20 @@
       client_msg_id: clientId, unfurl_links: "false", unfurl_media: "false",
     });
     s.seen.add(`${event.channel}:${posted.ts}`);
-    await bridge(s, "delivered", { job: result.job, ts: posted.ts });
+    await Promise.all([
+      bridge(s, "delivered", { job: result.job, ts: posted.ts }),
+      acknowledged.then(() => eyes(s, event, "remove")),
+    ]);
     state.replies++;
-    await reaction(s, { channel: event.channel, ts: posted.ts }, "robot_face");
     state.error = diagnostic || null;
   }
-  function track(s, event, admit, stop = false) {
+  function track(s, event, admit, { stop = false, recovering = false } = {}) {
     state.pending++;
     const key = `${event.channel}:${event.thread_ts || event.ts}`;
+    const acknowledged = recovering ? Promise.resolve() : eyes(s, event, "add");
     let job;
     const submit = async () => {
-      job = await admit();
+      job = await admit(acknowledged);
       if (job) s.jobs.add(job);
       return job;
     };
@@ -139,7 +142,7 @@
       s.admissions.set(key, admission);
       void admission.then(() => { if (s.admissions.get(key) === admission) s.admissions.delete(key); });
     }
-    const work = (!stop && s.threads.get(key) || Promise.resolve()).then(async () => { const job = await accepted; if (job) await deliver(s, event, job); })
+    const work = (!stop && s.threads.get(key) || Promise.resolve()).then(async () => { const job = await accepted; if (job) await deliver(s, event, job, acknowledged); })
       .catch(error => { if (current(s)) state.error = errorMessage(error); })
       .finally(() => {
         s.jobs.delete(job);
@@ -159,7 +162,7 @@
         if (s.jobs.has(job)) continue;
         s.jobs.add(job);
         s.seen.add(key);
-        track(s, event, () => job, stop);
+        track(s, event, () => job, { stop, recovering: true });
       }
     } catch (error) { if (current(s)) { state.error = errorMessage(error); publishStatus(); } }
   }
@@ -178,13 +181,11 @@
     const scope = `${event.channel}:${payload.thread_ts}:${keyword}`;
     if (stop) {
       s.stops.set(scope, Math.max(s.stops.get(scope) || 0, Number(event.ts)));
-      track(s, event, async () => (await bridge(s, "run", payload)).job, true);
-      void reaction(s, event, "eyes");
+      track(s, event, async () => (await bridge(s, "run", payload)).job, { stop: true });
       return;
     }
-    const acknowledged = reaction(s, event, "eyes");
     const stopped = () => Number(event.ts) < (s.stops.get(scope) || 0);
-    track(s, event, async () => {
+    track(s, event, async acknowledged => {
       if (stopped()) return;
       await acknowledged;
       if (stopped()) return;

@@ -57,7 +57,7 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                     context = [{'ts':'2000000001.000001','user':'UTEST','text':'unfinished context'}]
                     followup = backend.request('POST', '/slack/run', event(ts='2000000002.000001',messages=context))['job']
                     answer = backend.wait(followup)['answer']
-                    self.assertTrue(answer.endswith('[codex](codex://threads/00000000-0000-4000-8000-000000000001)'))
+                    self.assertTrue(answer.endswith('[codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)'))
                     resumed = json.loads((home/'resumed.json').read_text())
                     self.assertEqual(resumed['session'], 'early-session')
                     self.assertEqual(resumed['cwd'], str(project))
@@ -80,7 +80,7 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                 finally:
                     backend.stop()
 
-    def test_chat_footer_is_only_on_first_reply_even_with_queued_requests_and_project_change(self):
+    def test_codex_footer_is_on_every_reply_even_with_queued_requests_and_project_change(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory).resolve()
             project = home / "project with spaces"
@@ -93,10 +93,10 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                 second = backend.request("POST", "/slack/run", event(ts="2000000002.000001"))["job"]
                 reply = backend.wait(first)["answer"]
                 self.assertEqual(len(reply), 12000)
-                self.assertTrue(reply.endswith("\n\n[codex](codex://threads/00000000-0000-4000-8000-000000000001)"))
-                self.assertEqual(backend.wait(second)["answer"], "x"*12000)
+                self.assertTrue(reply.endswith("\n\n[codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)"))
+                self.assertEqual(backend.wait(second)["answer"], reply)
                 changed = backend.request("POST", "/slack/run", event(ts="2000000003.000001", text="hook demo"))["job"]
-                self.assertEqual(backend.wait(changed)["answer"], "x"*12000)
+                self.assertEqual(backend.wait(changed)["answer"], reply)
             finally:
                 backend.stop()
 
@@ -177,7 +177,10 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                     "POST", "/slack/run", event(ts="2000000004.000001", messages=context)
                 )["job"]
                 backend.wait(job)
-                self.assertEqual(backend.request('GET', '/slack/jobs/'+job)['answer'], 'answer')
+                self.assertEqual(
+                    backend.request('GET', '/slack/jobs/'+job)['answer'],
+                    'answer\n\n[codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)',
+                )
                 recorded = json.loads(log.read_text())
                 self.assertEqual(recorded["args"], ["synthetic-session"])
                 self.assertEqual(recorded["cwd"], str(project))

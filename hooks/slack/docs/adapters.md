@@ -12,10 +12,10 @@ On stdout, return one JSON line:
 ```
 
 `answer` must be nonempty and at most 12,000 characters. Use an optional
-`chat_url` for the session. A `codex://` URL adds a **codex** link to the first
-successful reply in the thread. An HTTP(S) URL adds a **chat** link the same way.
+`chat_url` for the session. A `codex://` URL adds a **codex ↗** link to the reply.
 Use `claude://resume?session=<session_id>` with the returned Claude UUID to add a
-**claude** link to a Claude reply. The bridge trims the answer to fit the link.
+**claude ↗** link. An HTTP(S) URL adds a **chat** link to the first successful
+reply in the thread. The bridge trims the answer to fit the link.
 
 Flush an optional session checkpoint before doing work:
 

@@ -81,7 +81,7 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
             self.assertEqual(b.wait(other)["answer"].splitlines()[0], "completed")
             self.assertIsNone(b.request("GET", "/health")["hooks"]["slack"]["error"])
             followup = self.submit(b, ts="2000000004.000001", text="chat continue", messages=[{"ts":"2000000002.000001","user":"UOTHER","text":"unfinished context"}])
-            self.assertIn("[codex]", b.wait(followup)["answer"])
+            self.assertIn("[codex ↗]", b.wait(followup)["answer"])
             runs = [json.loads(line) for line in (self.home / "runs.jsonl").read_text().splitlines()]
             self.assertEqual(len(runs), 3)
             self.assertEqual(runs[-1]["session"], "early-session")
