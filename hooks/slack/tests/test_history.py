@@ -65,7 +65,11 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
     def test_checkpoint_requires_same_command_and_project_and_only_advances_on_success(self):
         self.assertIsNone(self.history())
         self.seed()
-        self.assertTrue(self.runs()[0]['prompt'].startswith('You are replying in a Slack thread.'))
+        self.assertEqual(
+            self.runs()[0]['prompt'],
+            'You’re replying in a Slack thread. Answer the latest request. Use any quoted messages as background. '
+            'Reply in concise Markdown, up to 12,000 characters.\n\nRequest:\none first',
+        )
         self.assertEqual(self.history(), '2000000001.000001')
         self.assertEqual(self.history('alias next'), '2000000001.000001')
         self.assertIsNone(self.history('claude next'))

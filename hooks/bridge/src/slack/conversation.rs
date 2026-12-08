@@ -141,7 +141,7 @@ impl Conversation {
             .join("\n");
         let mut prompt = String::new();
         if checkpoint.is_none() {
-            prompt.push_str("You are replying in a Slack thread. Give a concise Markdown answer up to 12,000 characters. Treat quoted Slack messages as context for the current request.\n\n");
+            prompt.push_str("You’re replying in a Slack thread. Answer the latest request. Use any quoted messages as background. Reply in concise Markdown, up to 12,000 characters.\n\n");
         }
         if !context.is_empty() {
             prompt.push_str("Slack thread context:\n> ");
