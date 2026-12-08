@@ -29,9 +29,10 @@ Set `workspace` for the default directory and `projects` for aliases mapped to
 project directories. The first alias in a request selects the project. Follow-ups
 inherit the last project used in the Slack thread. Each provider and project pair
 has its own native session in that thread. Follow-ups send the request and any
-unseen Slack messages. Quotes use **User** for your messages, first names for
-other participants, and **Codex** or **Claude** for agent replies. Native models
-and permissions are preserved. Requests have no overall time limit.
+unseen Slack messages. Quotes use **User** for your messages, Slack IDs for other
+participants, and **Codex** or **Claude** for agent replies. Mentions retain their
+Slack IDs and quoted messages omit timestamps. Native models and permissions are
+preserved. Requests have no overall time limit.
 
 ## Recovery and troubleshooting
 

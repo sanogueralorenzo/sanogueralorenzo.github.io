@@ -129,8 +129,12 @@ impl Conversation {
                 {
                     return None;
                 }
-                let (speaker, text) =
-                    speaker_and_text(&m.text, receipt, m.speaker(&input.event.user));
+                let speaker = if m.user == input.event.user {
+                    "User"
+                } else {
+                    &m.user
+                };
+                let (speaker, text) = speaker_and_text(&m.text, receipt, speaker);
                 Some(format!("{speaker}: {text}"))
             })
             .collect::<Vec<_>>()

@@ -86,7 +86,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         self.assertTrue(self.backend.request('POST', '/slack/claim', {'job':codex})['claimed'])
         self.assertTrue(self.backend.request('POST', '/slack/delivered', {'job':codex,'ts':codex_ts})['ok'])
         messages = [
-            {'ts':'2000000000.000001','user':'UOTHER','first_name':'Alex','text':'Earlier discussion'},
+            {'ts':'2000000000.000001','user':'UOTHER','text':'Earlier discussion'},
             {'ts':codex_ts,'user':'UTEST','text':f'<codex://threads/{original}|Codex :arrow_upper_right:>\n\nCodex reply'},
         ]
         self.assertIsNone(self.history('claude change'))
@@ -94,7 +94,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         self.backend.wait(claude)
         assistant = self.runs()[-1]
         self.assertEqual((assistant['provider'], assistant['mode'], assistant['cwd']), ('claude', 'start', str(self.one)))
-        self.assertIn('> Alex: Earlier discussion', assistant['prompt'])
+        self.assertIn('> UOTHER: Earlier discussion', assistant['prompt'])
         self.assertIn('> Codex: Codex reply', assistant['prompt'])
         self.assertNotIn(original, assistant['prompt'])
         reply_ts = '2000000002.500001'
@@ -102,7 +102,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         self.assertTrue(self.backend.request('POST', '/slack/delivered', {'job':claude,'ts':reply_ts})['ok'])
         messages.extend([
             {'ts':'2000000002.000001','user':'UTEST','text':'claude change'},
-            {'ts':'2000000002.200001','user':'UPRIYA','first_name':'Priya','text':'A second opinion'},
+            {'ts':'2000000002.200001','user':'UPRIYA','text':'A second opinion'},
             {'ts':'2000000002.300001','user':'UUNKNOWN','text':'Another opinion'},
             {'ts':reply_ts,'user':'UTEST','text':f"<claude://resume?session={assistant['session']}|Claude :arrow_upper_right:>\n\nClaude reply\nContinued"},
         ])
@@ -111,12 +111,12 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
 
         after = self.history('hook back','2000000003.000001')
         self.assertEqual(after, '2000000001.000001')
-        self.backend.wait(self.submit('hook back','2000000003.000001',messages=messages,history_after=after))
+        self.backend.wait(self.submit('hook what do you think of <@UPRIYA>?','2000000003.000001',messages=messages,history_after=after))
         run = self.runs()[-1]
         self.assertEqual((run['mode'], run['session']), ('resume', original))
         self.assertEqual(
             run['prompt'],
-            'Slack thread context:\n> User: claude change\n> Priya: A second opinion\n> Participant: Another opinion\n> Claude: Claude reply\n> Continued\n\nRequest:\nback',
+            'Slack thread context:\n> User: claude change\n> UPRIYA: A second opinion\n> UUNKNOWN: Another opinion\n> Claude: Claude reply\n> Continued\n\nRequest:\nwhat do you think of <@UPRIYA>?',
         )
 
         self.assertIsNone(self.history('hook two change','2000000004.000001'))
@@ -134,7 +134,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         self.assertEqual(self.runs()[-1]['session'], assistant['session'])
         self.assertEqual(
             self.runs()[-1]['prompt'],
-            'Slack thread context:\n> Priya: A second opinion\n> Participant: Another opinion\n\nRequest:\nback',
+            'Slack thread context:\n> UPRIYA: A second opinion\n> UUNKNOWN: Another opinion\n\nRequest:\nback',
         )
 
     def queued_switch(self, switch, implicit_after):
