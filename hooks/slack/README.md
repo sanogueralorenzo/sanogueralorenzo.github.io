@@ -5,9 +5,11 @@ Follow [Browser Hooks setup](../README.md#setup-or-update), then send
 keyword-prefixed messages trigger work in channels and DMs, including messages
 sent from your phone. Listening is automatic and invisible while the bridge and Slack are open.
 
-**👀** stays on the request. Replies appear as you in the same thread; the first
-successful agent reply includes a `chat` link when available. Follow-ups resume the
-native session and include newer thread context.
+**👀** stays on the request. Replies appear as you in the same thread. The first
+successful reply in the thread includes a **codex** link if Codex handled it.
+Claude replies include a **claude** link. Open these links on the computer that
+ran the command to continue the saved session in the desktop app. Follow-ups in
+Slack resume the native session and include newer thread context.
 
 Send `<keyword> stop` in that thread to stop earlier requests sent with that keyword,
 including queued work and replies that have not started sending. `chat stop`

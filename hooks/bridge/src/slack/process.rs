@@ -2,11 +2,13 @@ use super::{
     config::Command,
     errors::{HookError, WorkResult},
 };
+use regex::Regex;
 use serde_json::Value;
 use std::{
     io::{Seek, Write},
     path::Path,
     process::Stdio,
+    sync::LazyLock,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader},
@@ -248,6 +250,9 @@ pub async fn execute(
     parse_reply(&value, session)
 }
 fn parse_reply(value: &Value, expected: Option<&str>) -> WorkResult<Reply> {
+    static UUID: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z").unwrap()
+    });
     let returned = session_id(value, expected)?;
     let answer = value["answer"]
         .as_str()
@@ -262,10 +267,13 @@ fn parse_reply(value: &Value, expected: Option<&str>) -> WorkResult<Reply> {
                 && !url
                     .chars()
                     .any(|c| c.is_whitespace() || c.is_control() || "()[]<>\\\"".contains(c))
-                && url.parse::<axum::http::Uri>().is_ok_and(|uri| {
-                    matches!(uri.scheme_str(), Some("http" | "https" | "codex"))
-                        && uri.authority().is_some()
-                }) =>
+                && (url
+                    .strip_prefix("claude://resume?session=")
+                    .is_some_and(|id| id == returned.as_str() && UUID.is_match(id))
+                    || url.parse::<axum::http::Uri>().is_ok_and(|uri| {
+                        matches!(uri.scheme_str(), Some("http" | "https" | "codex"))
+                            && uri.authority().is_some()
+                    })) =>
         {
             Some(url.clone())
         }

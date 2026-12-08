@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+from uuid import UUID
 
 from errors import HookError, classify, report
 
@@ -29,11 +30,15 @@ def run():
         raise HookError("invalid_response", "Claude")
     if result.returncode or response.get("is_error"):
         raise classify(str(response.get("result", "")) + "\n" + result.stderr, "Claude")
-    print(
-        json.dumps(
-            {"session_id": response.get("session_id"), "answer": response.get("result")}
-        )
-    )
+    session = response.get("session_id")
+    reply = {"session_id": session, "answer": response.get("result")}
+    if isinstance(session, str):
+        try:
+            if str(UUID(session)) == session.lower():
+                reply["chat_url"] = f"claude://resume?session={session}"
+        except ValueError:
+            pass
+    print(json.dumps(reply))
 
 
 if __name__ == "__main__":

@@ -11,10 +11,11 @@ On stdout, return one JSON line:
 {"session_id":"native-session-id","answer":"Markdown answer","chat_url":"codex://threads/native-session-id"}
 ```
 
-`answer` must be nonempty and at most 12,000 characters. `chat_url` is optional;
-use an HTTP(S) or `codex://` URL. The bridge adds a lowercase `chat` link
-only to the first successful reply in the Slack thread, trimming the answer to
-keep the complete reply within the limit.
+`answer` must be nonempty and at most 12,000 characters. Use an optional
+`chat_url` for the session. A `codex://` URL adds a **codex** link to the first
+successful reply in the thread. An HTTP(S) URL adds a **chat** link the same way.
+Use `claude://resume?session=<session_id>` with the returned Claude UUID to add a
+**claude** link to a Claude reply. The bridge trims the answer to fit the link.
 
 Flush an optional session checkpoint before doing work:
 

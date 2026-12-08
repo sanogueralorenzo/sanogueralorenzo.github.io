@@ -111,20 +111,23 @@ impl Conversation {
         session
     }
     pub fn answer(&self, reply: Reply) -> String {
-        match reply
-            .chat_url
-            .filter(|_| !self.saved.as_ref().is_some_and(|s| s.answered))
-        {
-            Some(url) => {
-                let footer = format!("\n\n[chat]({url})");
-                let answer: String = reply
-                    .answer
-                    .chars()
-                    .take(12000 - footer.chars().count())
-                    .collect();
-                format!("{}{footer}", answer.trim_end())
-            }
-            None => reply.answer,
+        let Some(url) = reply.chat_url else {
+            return reply.answer;
+        };
+        let label = match url.split_once("://").map(|(scheme, _)| scheme) {
+            Some("claude") => "claude",
+            Some("codex") => "codex",
+            _ => "chat",
+        };
+        if label != "claude" && self.saved.as_ref().is_some_and(|s| s.answered) {
+            return reply.answer;
         }
+        let footer = format!("\n\n[{label}]({url})");
+        let answer: String = reply
+            .answer
+            .chars()
+            .take(12000 - footer.chars().count())
+            .collect();
+        format!("{}{footer}", answer.trim_end())
     }
 }
