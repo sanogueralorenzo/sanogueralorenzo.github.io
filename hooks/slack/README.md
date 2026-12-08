@@ -7,7 +7,7 @@ sent from your phone. Listening is automatic and invisible while the bridge and 
 
 **👀** marks the request until its reply or error is posted. Replies appear as you
 in the same thread. Each successful Codex or Claude reply starts with a
-**codex ↗** or **claude ↗** link that opens the saved session on the computer that
+**Codex ↗** or **Claude ↗** link that opens the saved session on the computer that
 ran the command. Follow-ups in Slack resume the session and include newer
 thread context.
 

@@ -57,7 +57,7 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                     context = [{'ts':'2000000001.000001','user':'UTEST','text':'unfinished context'}]
                     followup = backend.request('POST', '/slack/run', event(ts='2000000002.000001',messages=context))['job']
                     answer = backend.wait(followup)['answer']
-                    self.assertEqual(answer, '[codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n\nresumed')
+                    self.assertEqual(answer, '[Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n\nresumed')
                     resumed = json.loads((home/'resumed.json').read_text())
                     self.assertEqual(resumed['session'], 'early-session')
                     self.assertEqual(resumed['cwd'], str(project))
@@ -93,7 +93,7 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                 second = backend.request("POST", "/slack/run", event(ts="2000000002.000001"))["job"]
                 reply = backend.wait(first)["answer"]
                 self.assertEqual(len(reply), 12000)
-                self.assertTrue(reply.startswith("[codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n\n"))
+                self.assertTrue(reply.startswith("[Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n\n"))
                 self.assertEqual(backend.wait(second)["answer"], reply)
                 changed = backend.request("POST", "/slack/run", event(ts="2000000003.000001", text="hook demo"))["job"]
                 self.assertEqual(backend.wait(changed)["answer"], reply)
@@ -179,7 +179,7 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                 backend.wait(job)
                 self.assertEqual(
                     backend.request('GET', '/slack/jobs/'+job)['answer'],
-                    '[codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n\nanswer',
+                    '[Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n\nanswer',
                 )
                 recorded = json.loads(log.read_text())
                 self.assertEqual(recorded["args"], ["synthetic-session"])

@@ -115,8 +115,8 @@ impl Conversation {
             return reply.answer;
         };
         let (label, header) = match url.split_once("://").map(|(scheme, _)| scheme) {
-            Some("claude") => ("claude ↗", true),
-            Some("codex") => ("codex ↗", true),
+            Some("claude") => ("Claude ↗", true),
+            Some("codex") => ("Codex ↗", true),
             _ if self.saved.as_ref().is_some_and(|s| s.answered) => return reply.answer,
             _ => ("chat", false),
         };
