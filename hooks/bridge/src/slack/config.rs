@@ -193,14 +193,13 @@ pub fn timestamp(text: &str) -> bool {
         LazyLock::new(|| Regex::new(r"\A[0-9]{1,15}\.[0-9]{1,6}\z").unwrap());
     TS.is_match(text)
 }
+pub fn keyword(text: &str) -> String {
+    text.split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+}
 impl Event {
-    pub fn keyword(&self) -> String {
-        self.text
-            .split_whitespace()
-            .next()
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-    }
     pub fn validate(&self) -> Result<(), String> {
         static TEAM: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"\A[A-Z][A-Z0-9]{1,30}\z").unwrap());

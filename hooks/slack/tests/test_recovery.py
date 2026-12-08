@@ -60,6 +60,7 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
                 backend.start()
                 interrupted = backend.request('GET', '/slack/jobs/'+running)
                 self.assertEqual(interrupted['error']['code'], 'interrupted')
+                self.assertEqual(interrupted['keyword'], 'hook')
                 self.assertNotIn('answer', interrupted)
                 self.assertEqual(backend.request('GET', '/slack/jobs/'+ready)['answer'], 'completed')
                 for job in queued:
@@ -159,6 +160,14 @@ print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+pro
                 reverse = backend.request('POST', '/slack/run', reverse_event)
                 self.assertEqual(backend.wait(reverse['jobs'][0])['answer'], 'completed')
                 self.assertEqual(backend.wait(reverse['jobs'][1])['answer'], 'one compare again')
+                stop = backend.request('POST', '/slack/run', event(ts='2000000009.000001', text='hook stop'))['job']
+                backend.wait(stop)
+                self.assertEqual(backend.wait(reverse['jobs'][0], 'cancelled')['status'], 'cancelled')
+                self.assertFalse(backend.request('POST', '/slack/cleaned', {'job':reverse['group']})['ok'])
+                self.assertTrue(backend.request('POST', '/slack/claim', {'job':reverse['jobs'][1]})['claimed'])
+                self.assertTrue(backend.request('POST', '/slack/delivered', {'job':reverse['jobs'][1],'ts':'2000000010.000001'})['ok'])
+                self.assertTrue(backend.request('POST', '/slack/cleaned', {'job':reverse['group']})['ok'])
+                self.assertEqual([item['job'] for item in backend.request('POST', '/slack/recover', scope)['jobs']], [stop])
             finally:
                 backend.stop()
                 db.close()

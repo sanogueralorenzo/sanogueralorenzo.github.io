@@ -1,5 +1,5 @@
 use super::{
-    config::{Command, Event, Message},
+    config::{Command, Event, Message, keyword},
     errors::HookError,
 };
 use rusqlite::{Connection, OptionalExtension, Params, params};
@@ -172,7 +172,7 @@ impl Storage {
     pub fn recover(&self, team: &str, user: &str) -> Result<Vec<Job>, String> {
         Self::jobs(
             &self.db,
-            "SELECT id,thread,request FROM jobs WHERE request IS NOT NULL AND status IN ('queued','running','ready','failed') AND json_extract(thread,'$[0]')=?1 AND json_extract(thread,'$[1]')=?2 ORDER BY rowid",
+            "SELECT id,thread,request FROM jobs WHERE request IS NOT NULL AND status IN ('queued','running','ready','failed','cancelled') AND json_extract(thread,'$[0]')=?1 AND json_extract(thread,'$[1]')=?2 ORDER BY rowid",
             [team, user],
         )
     }
@@ -242,17 +242,20 @@ impl Storage {
     pub fn status(&self, job: &str) -> Result<Option<Value>, String> {
         let row = self
             .db
-            .query_row("SELECT status,answer FROM jobs WHERE id=?1", [job], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
-            })
+            .query_row(
+                "SELECT status,answer,CASE WHEN status='failed' THEN json_extract(request,'$.event.text') END FROM jobs WHERE id=?1",
+                [job],
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?)),
+            )
             .optional()
             .map_err(error)?;
-        Ok(row.map(|(status, answer)| {
+        Ok(row.map(|(status, answer, text)| {
             let mut value = json!({"job":job,"status":status});
             if status == "ready" {
                 value["answer"] = json!(answer);
             }
             if status == "failed" {
+                value["keyword"] = json!(keyword(text.as_deref().unwrap_or("Command")));
                 let stored: Value = answer
                     .and_then(|a| serde_json::from_str(&a).ok())
                     .unwrap_or(Value::Null);
@@ -297,13 +300,23 @@ impl Storage {
             .collect()
     }
 
-    pub fn clean_reply_group(&self, id: &str) -> Result<bool, String> {
-        self.db.execute(
+    pub fn clean_reaction(&mut self, id: &str) -> Result<bool, String> {
+        let tx = self.db.transaction().map_err(error)?;
+        let group = tx.execute(
             "UPDATE reply_groups SET cleaned=1 WHERE id=?1
              AND NOT EXISTS (SELECT 1 FROM jobs WHERE jobs.id IN (SELECT value FROM json_each(reply_groups.payload,'$.jobs'))
                              AND jobs.status IN ('queued','running','ready','failed'))",
             [id],
-        ).map(|count| count == 1).map_err(error)
+        ).map_err(error)?;
+        let cancelled = tx.execute(
+            "UPDATE jobs SET request=NULL WHERE status='cancelled' AND request IS NOT NULL AND (
+                id IN (SELECT value FROM reply_groups, json_each(reply_groups.payload,'$.jobs') WHERE reply_groups.id=?1 AND cleaned=1)
+                OR (id=?1 AND NOT EXISTS (SELECT 1 FROM reply_groups WHERE id=?1))
+             )",
+            [id],
+        ).map_err(error)?;
+        tx.commit().map_err(error)?;
+        Ok(group + cancelled > 0)
     }
 
     pub fn admit(&mut self, jobs: &[Job], group: Option<&Value>) -> Result<Vec<bool>, String> {
@@ -319,7 +332,7 @@ impl Storage {
                     "SELECT EXISTS(SELECT 1 FROM stops WHERE thread=?1 AND keyword=?2 AND ts>?3)",
                     params![
                         job.thread,
-                        job.input.event.keyword(),
+                        keyword(&job.input.event.text),
                         timestamp_key(&job.input.event.ts)
                     ],
                     |row| row.get(0),
@@ -364,13 +377,13 @@ impl Storage {
         thread: &str,
         input: &Request,
     ) -> Result<Vec<String>, String> {
-        let keyword = input.event.keyword();
+        let command = keyword(&input.event.text);
         let cutoff = timestamp_key(&input.event.ts);
         let tx = self.db.transaction().map_err(error)?;
         tx.execute(
             "INSERT INTO stops (thread,keyword,ts) VALUES (?1,?2,?3)
              ON CONFLICT(thread,keyword) DO UPDATE SET ts=MAX(stops.ts,excluded.ts)",
-            params![thread, keyword, cutoff],
+            params![thread, command, cutoff],
         )
         .map_err(error)?;
         let stopped: Vec<_> = Self::jobs(
@@ -380,21 +393,21 @@ impl Storage {
         )?
         .into_iter()
         .filter(|job| {
-            job.input.event.keyword() == keyword && timestamp_key(&job.input.event.ts) < cutoff
+            keyword(&job.input.event.text) == command && timestamp_key(&job.input.event.ts) < cutoff
         })
         .map(|job| job.id)
         .collect();
         for id in &stopped {
             tx.execute(
-                "UPDATE jobs SET status='cancelled',answer=NULL,request=NULL,author=NULL WHERE id=?1",
+                "UPDATE jobs SET status='cancelled',answer=NULL,author=NULL WHERE id=?1",
                 [id],
             )
             .map_err(error)?;
         }
         let answer = if stopped.is_empty() {
-            format!("No pending {keyword} requests in this thread.")
+            format!("No pending {command} requests in this thread.")
         } else {
-            format!("Stopping {keyword} requests in this thread.")
+            format!("Stopping {command} requests in this thread.")
         };
         tx.execute(
             "INSERT INTO jobs (id,thread,status,answer,request,session) VALUES (?1,?2,'ready',?3,?4,(SELECT session FROM sessions WHERE thread=?2 ORDER BY rowid DESC LIMIT 1))",

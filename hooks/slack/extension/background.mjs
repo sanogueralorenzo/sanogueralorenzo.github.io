@@ -35,7 +35,8 @@ async function update(job) {
     const value = await request(`/slack/jobs/${job}`);
     if (["queued", "running"].includes(value.status)) return;
     const answer = value.status === "ready" ? { job, answer: value.answer }
-      : value.status === "failed" && value.error ? { job, error: value.error } : { skip: true };
+      : value.status === "failed" && value.error ? { job, keyword: value.keyword, error: value.error }
+      : value.status === "cancelled" ? { cancelled: true } : { skip: true };
     for (const entry of waiting) finish(entry, answer);
   } catch (error) {
     // A reconnect takes a fresh snapshot; never replay the original run request.

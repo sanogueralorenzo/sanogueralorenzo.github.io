@@ -145,6 +145,7 @@ test('the context limit still applies when a new session needs full history', as
   f.sockets[0].event(message({ thread_ts: '1999999999.000001' })); await settle();
   assert.ok(!f.messages.some(m => m.action === 'run'));
   assert.match(f.page.agentHooks.status().error, /Thread too large/);
+  assert.deepEqual(requestReactions(f), []);
   f.page.agentHooks.dispose();
 });
 
@@ -282,14 +283,14 @@ test('stop bypasses a full queue and history fetch, then acknowledges cancellati
   const f = fixture({ action(data) {
     if (data.action === 'run') {
       if (/^chat\s+stop\s*$/i.test(data.payload.text)) {
-        for (const job of jobs) { cancelled.add(job); waiting.get(job)?.({ skip: true }); }
+        for (const job of jobs) { cancelled.add(job); waiting.get(job)?.({ cancelled: true }); }
         return { job: 'stop-receipt', status: 'ready' };
       }
       const job = `job-${data.id}`; jobs.add(job); return { job, status: 'queued' };
     }
     if (data.action === 'wait') {
       if (data.payload.job === 'stop-receipt') return { job: 'stop-receipt', answer: 'Stopping chat requests in this thread.' };
-      if (cancelled.has(data.payload.job)) return { skip: true };
+      if (cancelled.has(data.payload.job)) return { cancelled: true };
       return new Promise(resolve => waiting.set(data.payload.job, resolve));
     }
   } });
@@ -308,6 +309,7 @@ test('stop bypasses a full queue and history fetch, then acknowledges cancellati
   assert.equal(f.posts().length, 1);
   assert.equal(f.posts()[0].values.markdown_text, 'Stopping chat requests in this thread.');
   assert.equal(f.posts()[0].values.thread_ts, message().ts);
+  assert.deepEqual(requestReactions(f), ['reactions.add:eyes', 'reactions.remove:eyes']);
   assert.equal(f.page.agentHooks.status().pending, 0);
   assert.equal(f.page.agentHooks.status().error, null);
   f.page.agentHooks.dispose();
@@ -417,9 +419,13 @@ test('uncertain Slack delivery is not retried and later duplicate events do not 
 });
 
 test('a delivery claim denied by the bridge prevents sending', async () => {
-  const f = fixture({ action: d => d.action === 'wait' ? { job: 'test', answer: 'answer' } : d.action === 'claim' ? { claimed: false } : undefined });
-  f.configure(); await settle(); f.sockets[0].event(message()); await settle();
-  assert.equal(f.posts().length, 0);
+  for (const cancelled of [false, true]) {
+    const f = fixture({ action: d => d.action === 'wait' ? { job: 'test', answer: 'answer' } : d.action === 'claim' ? { claimed: false, cancelled } : undefined });
+    f.configure(); await settle(); f.sockets[0].event(message()); await settle();
+    assert.equal(f.posts().length, 0);
+    assert.deepEqual(requestReactions(f), cancelled ? ['reactions.add:eyes', 'reactions.remove:eyes'] : ['reactions.add:eyes']);
+    f.page.agentHooks.dispose();
+  }
 });
 
 test('reconnect preserves admission state and uses only Slack fixed socket origin', async () => {
@@ -430,16 +436,17 @@ test('reconnect preserves admission state and uses only Slack fixed socket origi
   socket.event(message()); await settle(); assert.equal(f.posts().length, 1);
 });
 
-test('CLI failures post one actionable diagnostic and clear the eyes acknowledgement', async () => {
-  const messageText = 'Claude login expired. Run `claude auth login` on your computer.';
-  const f = fixture({ action: d => d.action === 'wait'
-    ? { job: 'test', error: { code: 'auth_required', message: messageText } }
-    : d.action === 'claim' ? { claimed: true } : undefined });
-  f.configure(); await settle();
-  f.sockets[0].event(message()); f.sockets[0].event(message()); await settle();
-  assert.equal(f.posts().length, 1);
-  assert.equal(f.posts()[0].values.markdown_text, `⚠️ ${messageText}`);
-  assert.equal(f.page.agentHooks.status().error, messageText);
+test('paired CLI failures identify each command and clear the eyes acknowledgement', async () => {
+  const messageText = 'Command failed. Run the CLI directly on your computer.';
+  const f = fixture({ action(d) {
+    if (d.action === 'run') return { group: 'chat', jobs: ['chat', 'claude'] };
+    if (d.action === 'wait') return { job: d.payload.job, keyword: d.payload.job, error: { code: 'command_failed', message: messageText } };
+  } });
+  f.configure({ keywords: ['chat', 'claude'] }); await settle();
+  const request = message({ text: 'chat claude review this' });
+  f.sockets[0].event(request); f.sockets[0].event(request); await settle();
+  assert.deepEqual(f.posts().map(post => post.values.markdown_text), [`⚠️ **chat** ${messageText}`, `⚠️ **claude** ${messageText}`]);
+  assert.equal(f.page.agentHooks.status().error, `claude: ${messageText}`);
   assert.deepEqual(requestReactions(f), ['reactions.add:eyes', 'reactions.remove:eyes']);
 });
 

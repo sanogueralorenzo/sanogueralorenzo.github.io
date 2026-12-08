@@ -150,7 +150,7 @@ test('healthy idle connections only send keepalives; popup status is pushed', as
 });
 
 test('admission is acknowledged before completion and wait receives pushed results', async () => {
-  for (const result of [{ status: 'ready', answer: 'answer' }, { status: 'failed', error: { code: 'auth_required', message: 'Run claude auth login.' } }]) {
+  for (const result of [{ status: 'ready', answer: 'answer' }, { status: 'failed', keyword: 'claude', error: { code: 'auth_required', message: 'Run claude auth login.' } }, { status: 'cancelled' }]) {
     const w = worker(), page = port(); w.connectPort(page); const socket = await w.ready();
     page.send({ type: 'request', id: 'admit', action: 'run', payload: { text: 'chat ping' } }); await settle();
     assert.equal(page.sent.find(value => value.id === 'admit').value.job, job);
@@ -161,7 +161,11 @@ test('admission is acknowledged before completion and wait receives pushed resul
     assert.equal(w.calls.filter(c => c.url.endsWith('/slack/run')).length, 1);
     const response = page.sent.find(value => value.id === 'request');
     assert.equal(response.ok, true);
-    assert.equal(response.value.answer || response.value.error.message, result.answer || result.error.message);
+    if (result.status === 'cancelled') assert.deepEqual(response.value, { cancelled: true });
+    else {
+      assert.equal(response.value.answer || response.value.error.message, result.answer || result.error.message);
+      assert.equal(response.value.keyword, result.keyword);
+    }
   }
 });
 

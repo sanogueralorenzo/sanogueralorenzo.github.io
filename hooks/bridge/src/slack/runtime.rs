@@ -348,7 +348,17 @@ impl Runtime {
         Ok(())
     }
     pub fn claim(&self, job: &str) -> Result<Value, String> {
-        Ok(json!({"claimed":self.inner.lock().unwrap().storage.claim(job)?}))
+        let inner = self.inner.lock().unwrap();
+        let claimed = inner.storage.claim(job)?;
+        if !claimed
+            && inner
+                .storage
+                .status(job)?
+                .is_some_and(|job| job["status"] == "cancelled")
+        {
+            return Ok(json!({"claimed":false,"cancelled":true}));
+        }
+        Ok(json!({"claimed":claimed}))
     }
     pub fn delivered(&self, job: &str, ts: &str) -> Result<Value, String> {
         if !super::config::timestamp(ts) {
@@ -356,8 +366,8 @@ impl Runtime {
         }
         Ok(json!({"ok":self.inner.lock().unwrap().storage.delivered(job,ts)?}))
     }
-    pub fn cleaned(&self, group: &str) -> Result<Value, String> {
-        Ok(json!({"ok":self.inner.lock().unwrap().storage.clean_reply_group(group)?}))
+    pub fn cleaned(&self, job: &str) -> Result<Value, String> {
+        Ok(json!({"ok":self.inner.lock().unwrap().storage.clean_reaction(job)?}))
     }
     pub async fn close(&self) {
         {

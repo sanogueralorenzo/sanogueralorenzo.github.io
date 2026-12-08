@@ -5,8 +5,10 @@ Follow [Browser Hooks setup](../README.md#setup-or-update), then send
 keyword-prefixed messages trigger work in channels and DMs, including messages
 sent from your phone. Listening is automatic and invisible while the bridge and Slack are open.
 
-**👀** marks the request until its reply or error is posted. Replies appear as you
-in the same thread. Each successful Codex or Claude reply is a block quote
+**👀** marks an accepted request until it finishes or is canceled. Start with two
+configured keywords, such as `chat claude`, to run both in parallel. 👀 stays
+until both finish. Replies appear as you in the same thread, and errors identify
+the command. Each successful Codex or Claude reply is a block quote
 starting with a **Codex ↗** or **Claude ↗** link that opens the saved session on
 the computer that ran the command. Follow-ups resume the session and include
 newer thread context.

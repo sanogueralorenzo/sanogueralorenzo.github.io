@@ -111,17 +111,24 @@
     assertCurrent(s);
     if (result.skip) return;
     const diagnostic = result.error?.message;
-    if (diagnostic) result.answer = `⚠️ ${diagnostic}`;
-    if (typeof result.answer !== "string" || !result.answer.trim() || result.answer.length > 12000) throw failure("Command returned an invalid answer.");
+    const answer = diagnostic ? `⚠️ **${result.keyword.replace(/[^\w]/g, "\\$&")}** ${diagnostic}` : result.answer;
+    if (!result.cancelled && (typeof answer !== "string" || !answer.trim() || answer.length > 12000)) throw failure("Command returned an invalid answer.");
     // Claim delivery durably before the non-idempotent Slack request. Unknown sends are never retried.
-    if (!(await bridge(s, "claim", { job: result.job })).claimed) return;
+    const claim = result.cancelled ? result : await bridge(s, "claim", { job });
+    if (!claim.claimed) {
+      if (claim.cancelled && !grouped) {
+        await acknowledged;
+        if (await eyes(s, event, "remove")) await bridge(s, "cleaned", { job });
+      }
+      return;
+    }
     assertCurrent(s);
     const clientId = page.crypto.randomUUID();
     s.sent.add(clientId);
     let posted;
     try {
       posted = await api(s, "chat.postMessage", {
-        channel: event.channel, thread_ts: event.thread_ts || event.ts, markdown_text: result.answer,
+        channel: event.channel, thread_ts: event.thread_ts || event.ts, markdown_text: answer,
         client_msg_id: clientId, unfurl_links: "false", unfurl_media: "false",
       });
     } catch (error) {
@@ -129,11 +136,11 @@
     }
     s.seen.add(`${event.channel}:${posted.ts}`);
     await Promise.all([
-      bridge(s, "delivered", { job: result.job, ts: posted.ts }),
+      bridge(s, "delivered", { job, ts: posted.ts }),
       grouped ? undefined : acknowledged.then(() => eyes(s, event, "remove")),
     ]);
     state.replies++;
-    state.error = diagnostic || null;
+    state.error = diagnostic ? `${result.keyword}: ${diagnostic}` : null;
   }
   async function deliverGroup(s, event, { group, jobs }, acknowledged) {
     const results = await Promise.allSettled(jobs.map(job => deliver(s, event, job, acknowledged, true)));
@@ -147,14 +154,14 @@
   function track(s, event, admit, { stop = false, recovering = false } = {}) {
     state.pending++;
     const key = `${event.channel}:${event.thread_ts || event.ts}`;
-    const acknowledged = recovering ? Promise.resolve() : eyes(s, event, "add");
-    let tracked;
+    let tracked, acknowledged;
     const submit = async () => {
-      const receipt = await admit(acknowledged);
+      const receipt = await admit();
       const id = receipt?.group || receipt?.job;
       if (!id || s.jobs.has(id)) return;
       s.jobs.add(id);
       tracked = id;
+      acknowledged = recovering || receipt.status === "cancelled" ? Promise.resolve() : eyes(s, event, "add");
       return receipt;
     };
     // Stops bypass both queues. Other requests are admitted in order without waiting for replies.
@@ -215,9 +222,7 @@
       return;
     }
     const stopped = () => !paired && Number(event.ts) < (s.stops.get(scope) || 0);
-    track(s, event, async acknowledged => {
-      if (stopped()) return;
-      await acknowledged;
+    track(s, event, async () => {
       if (stopped()) return;
       const after = payload.thread_ts !== event.ts ? (await bridge(s, "history", payload)).after : null;
       if (stopped()) return;

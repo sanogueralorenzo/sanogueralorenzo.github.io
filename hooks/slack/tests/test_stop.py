@@ -73,8 +73,7 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
             for job in (running, queued):
                 result = b.wait(job, "cancelled")
                 self.assertNotIn("answer", result)
-                self.assertFalse(b.request("POST", "/slack/claim", {"job": job})["claimed"])
-                self.assertEqual(db.execute("SELECT answer,request FROM jobs WHERE id=?", (job,)).fetchone(), (None, None))
+                self.assertEqual(b.request("POST", "/slack/claim", {"job": job}), {"claimed": False, "cancelled": True})
             pids = json.loads((self.home / "pids.json").read_text())
             wait_until(lambda: all(dead(pid) for pid in pids))
             self.assertEqual(db.execute("SELECT * FROM sessions WHERE thread=?", (saved[0],)).fetchone(), saved)
@@ -98,6 +97,11 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
             b.start()
             for job in (running, queued):
                 b.wait(job, "cancelled")
+            recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["jobs"]
+            self.assertEqual({item["job"] for item in recovered}, {running, queued, stopped, other, followup})
+            for job in (running, queued):
+                self.assertTrue(b.request("POST", "/slack/cleaned", {"job": job})["ok"])
+                self.assertEqual(db.execute("SELECT answer,request FROM jobs WHERE id=?", (job,)).fetchone(), (None, None))
             recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["jobs"]
             self.assertEqual({item["job"] for item in recovered}, {stopped, other, followup})
 
@@ -165,6 +169,8 @@ print(json.dumps({'session_id':'synthetic-session','answer':'completed'}))
         b.wait(remaining, "running")
         self.submit(b, ts="2000000008.000001", text="claude stop")
         b.wait(remaining, "cancelled")
+        for job in (running, queued, other, remaining):
+            self.assertTrue(b.request("POST", "/slack/cleaned", {"job": job})["ok"])
         recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["jobs"]
         self.assertTrue(all(item["stop"] for item in recovered))
 
