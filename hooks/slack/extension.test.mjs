@@ -192,6 +192,14 @@ test('bridge reconnect takes pending job snapshots without rerunning commands', 
   w.state({ status: 'ready', answer: 'finished while disconnected' });
   w.retry(); await w.ready();
   assert.equal(page.sent.find(value => value.id === 'resume').value.answer, 'finished while disconnected');
+  w.state({ status: 'running' });
+  page.send({ type: 'request', id: 'restart', action: 'wait', payload: { job } }); await settle();
+  w.sockets.at(-1).close();
+  w.override(async url => url.includes('/slack/jobs/')
+    ? { ok: false, status: 404 }
+    : { ok: true, json: async () => ({}) });
+  w.retry(); await w.ready();
+  assert.deepEqual(page.sent.find(value => value.id === 'restart').value, { cancelled: true });
   assert.equal(w.calls.filter(c => c.url.endsWith('/slack/run')).length, 0);
 });
 

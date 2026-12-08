@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::File,
     os::{fd::AsRawFd, unix::fs::OpenOptionsExt},
     path::{Path, PathBuf},
@@ -44,37 +44,23 @@ fn open_db(folder: &Path) -> Result<(Connection, File), String> {
         return Err("Browser Hooks is already running for this data folder".into());
     }
     let mut db = Connection::open(path).map_err(error)?;
+    db.execute_batch("PRAGMA secure_delete=ON;")
+        .map_err(error)?;
     let tx = db.transaction().map_err(error)?;
     tx.execute_batch(SESSIONS).map_err(error)?;
-    tx.execute_batch(
-        "CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, thread TEXT, status TEXT, answer TEXT, request TEXT, session TEXT, author TEXT);
-         CREATE TABLE IF NOT EXISTS replies (thread TEXT, ts TEXT, session TEXT, author TEXT, PRIMARY KEY(thread, ts));
-         CREATE TABLE IF NOT EXISTS stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY(thread, keyword));
-         CREATE TABLE IF NOT EXISTS reply_groups (id TEXT PRIMARY KEY, thread TEXT NOT NULL, payload TEXT NOT NULL, cleaned INTEGER NOT NULL DEFAULT 0);",
-    ).map_err(error)?;
-    for (table, name, declaration) in [
-        ("sessions", "answered", "INTEGER NOT NULL DEFAULT 1"),
-        ("jobs", "request", "TEXT"),
-        ("jobs", "session", "TEXT"),
-        ("jobs", "author", "TEXT"),
-        ("replies", "author", "TEXT"),
-    ] {
-        let exists = tx
-            .prepare(&format!("PRAGMA table_info({table})"))
-            .map_err(error)?
-            .query_map([], |r| r.get::<_, String>(1))
-            .map_err(error)?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(error)?
-            .iter()
-            .any(|column| column == name);
-        if !exists {
-            tx.execute(
-                &format!("ALTER TABLE {table} ADD COLUMN {name} {declaration}"),
-                [],
-            )
-            .map_err(error)?;
-        }
+    let answered_exists: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('sessions') WHERE name='answered')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(error)?;
+    if !answered_exists {
+        tx.execute(
+            "ALTER TABLE sessions ADD COLUMN answered INTEGER NOT NULL DEFAULT 1",
+            [],
+        )
+        .map_err(error)?;
     }
     if tx
         .query_row(
@@ -94,12 +80,21 @@ fn open_db(folder: &Path) -> Result<(Connection, File), String> {
         )
         .map_err(error)?;
     }
-    // Native CLI calls may already have changed files. Recover their session, never replay the call.
-    tx.execute(
-        "UPDATE jobs SET status='failed',answer=?1 WHERE status='running' OR (status='queued' AND request IS NULL)",
-        [HookError::new("interrupted").public().to_string()],
-    ).map_err(error)?;
+    tx.execute_batch(
+        "DROP TABLE IF EXISTS main.reply_groups;
+         DROP TABLE IF EXISTS main.stops;
+         DROP TABLE IF EXISTS main.replies;
+         DROP TABLE IF EXISTS main.jobs;",
+    )
+    .map_err(error)?;
     tx.commit().map_err(error)?;
+    db.execute_batch(
+        "ATTACH DATABASE ':memory:' AS queue;
+         CREATE TABLE queue.jobs (id TEXT PRIMARY KEY, thread TEXT, status TEXT, answer TEXT, request TEXT, session TEXT, author TEXT, claimed_at INTEGER);
+         CREATE TABLE queue.replies (thread TEXT, ts TEXT, session TEXT, author TEXT, PRIMARY KEY(thread, ts));
+         CREATE TABLE queue.stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY(thread, keyword));
+         CREATE TABLE queue.reply_groups (id TEXT PRIMARY KEY, thread TEXT NOT NULL, payload TEXT NOT NULL);",
+    ).map_err(error)?;
     Ok((db, owner))
 }
 
@@ -155,13 +150,6 @@ impl Storage {
         })
         .collect()
     }
-    pub fn queued(&self) -> Result<Vec<Job>, String> {
-        Self::jobs(
-            &self.db,
-            "SELECT id,thread,request FROM jobs WHERE status='queued' ORDER BY rowid",
-            [],
-        )
-    }
     pub fn pending(&self, thread: &str) -> Result<Vec<Job>, String> {
         Self::jobs(
             &self.db,
@@ -206,6 +194,17 @@ impl Storage {
             "SELECT command,workspace,session,context_ts,answered FROM sessions WHERE thread=?1 AND command=?2 AND workspace=?3",
             params![thread, command, workspace.to_string_lossy()],
         )
+    }
+    pub fn session_ids(&self, thread: &str) -> Result<HashSet<String>, String> {
+        let mut statement = self
+            .db
+            .prepare("SELECT session FROM sessions WHERE thread=?1 AND session IS NOT NULL")
+            .map_err(error)?;
+        statement
+            .query_map([thread], |row| row.get(0))
+            .map_err(error)?
+            .collect::<Result<_, _>>()
+            .map_err(error)
     }
     pub fn reply_receipts(
         &self,
@@ -288,7 +287,7 @@ impl Storage {
 
     pub fn reply_groups(&self, team: &str, user: &str) -> Result<Vec<Value>, String> {
         let mut statement = self.db.prepare(
-            "SELECT payload FROM reply_groups WHERE cleaned=0 AND json_extract(thread,'$[0]')=?1 AND json_extract(thread,'$[1]')=?2 ORDER BY rowid",
+            "SELECT payload FROM reply_groups WHERE json_extract(thread,'$[0]')=?1 AND json_extract(thread,'$[1]')=?2 ORDER BY rowid",
         ).map_err(error)?;
         statement
             .query_map([team, user], |row| row.get::<_, String>(0))
@@ -302,25 +301,47 @@ impl Storage {
 
     pub fn clean_reaction(&mut self, id: &str) -> Result<bool, String> {
         let tx = self.db.transaction().map_err(error)?;
-        let group = tx.execute(
-            "UPDATE reply_groups SET cleaned=1 WHERE id=?1
+        let group = tx.query_row(
+            "DELETE FROM reply_groups WHERE id=?1
              AND NOT EXISTS (SELECT 1 FROM jobs WHERE jobs.id IN (SELECT value FROM json_each(reply_groups.payload,'$.jobs'))
-                             AND jobs.status IN ('queued','running','ready','failed'))",
+                             AND jobs.status IN ('queued','running','ready','failed'))
+             RETURNING payload",
             [id],
-        ).map_err(error)?;
+            |row| row.get::<_, String>(0),
+        ).optional().map_err(error)?;
         let cancelled = tx.execute(
             "UPDATE jobs SET request=NULL WHERE status='cancelled' AND request IS NOT NULL AND (
-                id IN (SELECT value FROM reply_groups, json_each(reply_groups.payload,'$.jobs') WHERE reply_groups.id=?1 AND cleaned=1)
+                id IN (SELECT value FROM json_each(?2,'$.jobs'))
                 OR (id=?1 AND NOT EXISTS (SELECT 1 FROM reply_groups WHERE id=?1))
              )",
-            [id],
+            params![id, group],
         ).map_err(error)?;
         tx.commit().map_err(error)?;
-        Ok(group + cancelled > 0)
+        Ok(group.is_some() || cancelled > 0)
+    }
+
+    fn prune(db: &Connection) -> Result<(), String> {
+        db.execute_batch(
+            "DELETE FROM reply_groups WHERE rowid IN (
+                 SELECT rowid FROM reply_groups g WHERE NOT EXISTS (
+                     SELECT 1 FROM jobs j WHERE j.id IN (SELECT value FROM json_each(g.payload,'$.jobs'))
+                     AND (j.status IN ('queued','running','ready','failed') OR j.claimed_at > unixepoch()-60)
+                 ) ORDER BY rowid DESC LIMIT -1 OFFSET 512
+             );
+             DELETE FROM jobs WHERE rowid IN (
+                 SELECT rowid FROM jobs j
+                 WHERE (j.status IN ('delivered','cancelled') OR (j.status='sending' AND j.claimed_at <= unixepoch()-60))
+                 AND j.id NOT IN (SELECT member.value FROM reply_groups g, json_each(g.payload,'$.jobs') member)
+                 ORDER BY rowid DESC LIMIT -1 OFFSET 512
+             );
+             DELETE FROM replies WHERE rowid IN (SELECT rowid FROM replies ORDER BY rowid DESC LIMIT -1 OFFSET 512);
+             DELETE FROM stops WHERE rowid IN (SELECT rowid FROM stops ORDER BY ts DESC LIMIT -1 OFFSET 512);",
+        ).map_err(error)
     }
 
     pub fn admit(&mut self, jobs: &[Job], group: Option<&Value>) -> Result<Vec<bool>, String> {
         let tx = self.db.transaction().map_err(error)?;
+        Self::prune(&tx)?;
         let mut count: i64 = tx.query_row(
             "SELECT count(*) FROM jobs WHERE status IN ('queued','running','ready','failed') AND request IS NOT NULL",
             [], |row| row.get(0),
@@ -380,6 +401,7 @@ impl Storage {
         let command = keyword(&input.event.text);
         let cutoff = timestamp_key(&input.event.ts);
         let tx = self.db.transaction().map_err(error)?;
+        Self::prune(&tx)?;
         tx.execute(
             "INSERT INTO stops (thread,keyword,ts) VALUES (?1,?2,?3)
              ON CONFLICT(thread,keyword) DO UPDATE SET ts=MAX(stops.ts,excluded.ts)",
@@ -399,7 +421,7 @@ impl Storage {
         .collect();
         for id in &stopped {
             tx.execute(
-                "UPDATE jobs SET status='cancelled',answer=NULL,author=NULL WHERE id=?1",
+                "UPDATE jobs SET status='cancelled',answer=NULL,request=json_set(request,'$.event.messages',json('[]'),'$.event.text','','$.request',''),author=NULL WHERE id=?1",
                 [id],
             )
             .map_err(error)?;
@@ -471,7 +493,7 @@ impl Storage {
     pub fn claim(&self, job: &str) -> Result<bool, String> {
         self.db
             .execute(
-                "UPDATE jobs SET status='sending' WHERE id=?1 AND status IN ('ready','failed')",
+                "UPDATE jobs SET status='sending',answer=NULL,request=NULL,claimed_at=unixepoch() WHERE id=?1 AND status IN ('ready','failed')",
                 [job],
             )
             .map(|n| n == 1)
@@ -496,7 +518,7 @@ impl Storage {
                 .map_err(error)?;
             }
             tx.execute(
-                "UPDATE jobs SET status='delivered',answer=NULL,request=NULL,author=NULL WHERE id=?1",
+                "UPDATE jobs SET status='delivered',author=NULL,claimed_at=NULL WHERE id=?1",
                 [job],
             )
             .map_err(error)?;

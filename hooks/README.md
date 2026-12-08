@@ -51,8 +51,9 @@ browser-hooks status  # bridge, pairing, providers and last error
 ```
 
 Closing the terminal after `start` does not stop the bridge. Use `stop` to turn it
-off. Config changes take effect after `stop` followed by `start`. Accepted work,
-unsent replies and session IDs survive a stop; interrupted turns need a follow-up.
+off. Config changes take effect after `stop` followed by `start`. The bridge keeps
+pending work and unsent replies in memory. Stopping it discards them and preserves
+the session mappings for follow-ups.
 
 The launcher is `~/.local/bin/browser-hooks`. Application files stay outside the
 public checkout in `~/.local/share/browser-hooks`:

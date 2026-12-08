@@ -67,22 +67,6 @@ impl Runtime {
             runtime.drain(thread).await;
         });
     }
-    pub fn resume(self: &Arc<Self>) -> Result<(), String> {
-        let mut inner = self.inner.lock().unwrap();
-        let requests = inner.storage.queued()?;
-        let mut threads = Vec::new();
-        for job in requests {
-            let thread = job.thread.clone();
-            if Self::queue(&mut inner, job) {
-                threads.push(thread);
-            }
-        }
-        drop(inner);
-        for thread in threads {
-            self.spawn(thread);
-        }
-        Ok(())
-    }
     pub fn recover(&self, value: Value) -> Result<Value, String> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
@@ -290,7 +274,7 @@ impl Runtime {
         }
         let job = &item.job;
         let input = &job.input;
-        let (conversation, receipts) = {
+        let (conversation, receipts, sessions) = {
             let inner = self.inner.lock().unwrap();
             if inner.closed {
                 return Ok(());
@@ -314,9 +298,13 @@ impl Runtime {
                 .storage
                 .reply_receipts(&job.thread, &input.event.messages)
                 .map_err(|_| HookError::new("command_failed"))?;
-            (conversation, receipts)
+            let sessions = inner
+                .storage
+                .session_ids(&job.thread)
+                .map_err(|_| HookError::new("command_failed"))?;
+            (conversation, receipts, sessions)
         };
-        let prompt = conversation.prompt(input, &receipts)?;
+        let prompt = conversation.prompt(input, &receipts, &sessions)?;
         let reply = process::execute(
             &input.command,
             &prompt,
@@ -354,7 +342,7 @@ impl Runtime {
             && inner
                 .storage
                 .status(job)?
-                .is_some_and(|job| job["status"] == "cancelled")
+                .is_none_or(|job| job["status"] == "cancelled")
         {
             return Ok(json!({"claimed":false,"cancelled":true}));
         }

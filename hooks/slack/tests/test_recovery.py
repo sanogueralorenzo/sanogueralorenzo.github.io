@@ -1,4 +1,4 @@
-"""Recovery of accepted requests and replies across process boundaries."""
+"""Slack listener recovery and bridge restarts."""
 
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ from support import Backend, bridge_binary, configuration, event
 
 
 class RecoveryTests(unittest.TestCase):
-    def test_restart_restores_queue_and_outbox_without_replaying_running_work(self):
+    def test_restart_discards_requests_and_answers_but_resumes_the_session(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory).resolve()
             project = home / 'original project'
@@ -26,7 +26,7 @@ prompt=sys.stdin.read()
 session=sys.argv[1] if len(sys.argv)>1 else 'original-session'
 print(json.dumps({'type':'session','session_id':session}),flush=True)
 with (root/'runs.jsonl').open('a') as log:
- log.write(json.dumps({'cwd':os.getcwd(),'session':session,'prompt':prompt})+'\\n')
+ log.write(json.dumps({'cwd':os.getcwd(),'session':session,'prompt':prompt,'resumed':len(sys.argv)>1})+'\\n')
 if prompt.endswith('hold'):
  while True: time.sleep(.1)
 print(json.dumps({'session_id':session,'answer':'completed'}))
@@ -42,45 +42,34 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
                 first = event(channel='CSECOND', ts='2000000002.000001', thread_ts='2000000002.000001', text='hook demo hold')
                 running = backend.request('POST', '/slack/run', first)['job']
                 backend.wait(running, 'running')
-                # The early session checkpoint is committed before submitting the queued follow-ups.
                 with sqlite3.connect(home/'hooks/slack/sessions.sqlite3') as db:
                     end = time.monotonic()+5
-                    while db.execute('SELECT session FROM jobs WHERE id=?',(running,)).fetchone()[0] is None:
+                    while db.execute("SELECT session FROM sessions WHERE json_extract(thread,'$[2]')='CSECOND'").fetchone() is None:
                         self.assertLess(time.monotonic(), end)
                         time.sleep(.01)
-                queued = []
-                for number, text in [(3,'second'), (4,'third')]:
-                    queued.append(backend.request('POST', '/slack/run', event(channel='CSECOND', ts=f'200000000{number}.000001', thread_ts=first['thread_ts'], text='hook '+text))['job'])
-                self.assertEqual(backend.request('GET', '/slack/jobs/'+queued[0])['status'], 'queued')
-                backend.stop()
-                # Recovery must use the accepted command/project, even if configuration changes.
-                replacement = configuration(home, 'raise SystemExit("must not run")')
-                replacement['commands']['changed'] = replacement['commands'].pop('hook')
-                (home/'hooks/slack/config.json').write_text(json.dumps(replacement))
-                backend.start()
-                interrupted = backend.request('GET', '/slack/jobs/'+running)
-                self.assertEqual(interrupted['error']['code'], 'interrupted')
-                self.assertEqual(interrupted['keyword'], 'hook')
-                self.assertNotIn('answer', interrupted)
-                self.assertEqual(backend.request('GET', '/slack/jobs/'+ready)['answer'], 'completed')
-                for job in queued:
-                    self.assertEqual(backend.wait(job)['answer'], 'completed')
-                runs = [json.loads(line) for line in (home/'runs.jsonl').read_text().splitlines()]
-                self.assertEqual(len(runs), 4)
-                self.assertTrue(all(run['cwd']==str(project) for run in runs))
-                self.assertTrue(all(run['session']=='original-session' for run in runs))
-                self.assertTrue(runs[-2]['prompt'].endswith('second'))
-                self.assertTrue(runs[-1]['prompt'].endswith('third'))
-                # A repeated event returns its original receipt before checking current routing.
-                self.assertEqual(backend.request('POST', '/slack/run', first)['job'], running)
+                    self.assertEqual(db.execute("SELECT name FROM sqlite_schema WHERE type='table'").fetchall(), [('sessions',)])
+                queued = backend.request('POST', '/slack/run', event(channel='CSECOND', ts='2000000003.000001', thread_ts=first['thread_ts'], text='hook queued'))['job']
+                self.assertEqual(backend.request('GET', '/slack/jobs/'+queued)['status'], 'queued')
                 scope = {'team':'ETEST','user':'UTEST'}
                 recovered = backend.request('POST', '/slack/recover', scope)['jobs']
-                self.assertEqual([item['job'] for item in recovered], [ready,running,*queued])
+                self.assertEqual([item['job'] for item in recovered], [ready,running,queued])
                 self.assertEqual(set(recovered[0]['event']), {'channel','ts','thread_ts'})
                 for other in [dict(scope,team='EOTHER'),dict(scope,user='UOTHER')]:
                     self.assertEqual(backend.request('POST', '/slack/recover', other), {'jobs':[]})
                 with self.assertRaises(ValueError):
                     backend.request('POST', '/slack/recover', dict(scope,token='synthetic-secret'))
+                backend.stop()
+                backend.start()
+                self.assertEqual(backend.request('POST', '/slack/recover', scope), {'jobs':[]})
+                for job in (ready, running, queued):
+                    with self.assertRaises(ValueError):
+                        backend.request('GET', '/slack/jobs/'+job)
+                followup = backend.request('POST', '/slack/run', event(channel='CSECOND', ts='2000000004.000001', thread_ts=first['thread_ts'], text='hook continue'))['job']
+                self.assertEqual(backend.wait(followup)['answer'], 'completed')
+                runs = [json.loads(line) for line in (home/'runs.jsonl').read_text().splitlines()]
+                self.assertEqual(len(runs), 3)
+                self.assertEqual((runs[-1]['resumed'], runs[-1]['session'], runs[-1]['cwd']), (True,'original-session',str(project)))
+                self.assertTrue(runs[-1]['prompt'].endswith('continue'))
             finally:
                 backend.stop()
 
@@ -116,28 +105,20 @@ print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+pro
 ''')
             config['commands']['claude'] = {'start':[sys.executable,str(claude)],'resume':[sys.executable,str(claude),'{session_id}']}
             backend = Backend(home, config)
-            db = sqlite3.connect(home/'hooks/slack/sessions.sqlite3')
             try:
                 first = backend.request('POST', '/slack/run', event(text='hook one'))['job']
                 backend.wait(first)
                 second = backend.request('POST', '/slack/run', event(ts='2000000002.000001',text='hook two'))['job']
                 backend.wait(second)
                 self.assertTrue(backend.request('POST', '/slack/claim', {'job':first})['claimed'])
-                # Kill only after execution has finished; the ambiguous send must remain withheld.
+                scope = {'team':'ETEST','user':'UTEST'}
+                self.assertFalse(backend.request('POST', '/slack/claim', {'job':first})['claimed'])
+                self.assertEqual([item['job'] for item in backend.request('POST','/slack/recover',scope)['jobs']], [second])
                 backend.process.kill()
                 backend.stop()
                 backend.start()
-                self.assertEqual(backend.request('GET', '/slack/jobs/'+first)['status'], 'sending')
-                self.assertFalse(backend.request('POST', '/slack/claim', {'job':first})['claimed'])
-                scope = {'team':'ETEST','user':'UTEST'}
-                self.assertEqual([item['job'] for item in backend.request('POST','/slack/recover',scope)['jobs']], [second])
-                self.assertEqual(db.execute('SELECT answer FROM jobs WHERE id=?',(first,)).fetchone()[0], 'completed')
-                backend.request('POST', '/slack/delivered', {'job':first,'ts':'2000000003.000001'})
-                self.assertEqual(db.execute('SELECT session FROM replies').fetchone()[0], 'one')
-                self.assertEqual(db.execute('SELECT answer,request FROM jobs WHERE id=?',(first,)).fetchone(), (None,None))
-                self.assertTrue(backend.request('POST', '/slack/claim', {'job':second})['claimed'])
-                backend.request('POST', '/slack/delivered', {'job':second,'ts':'2000000004.000001'})
                 self.assertEqual(backend.request('POST','/slack/recover',scope)['jobs'], [])
+                self.assertFalse(backend.request('POST', '/slack/delivered', {'job':first,'ts':'2000000003.000001'})['ok'])
                 pair_event = event(ts='2000000005.000001', text='claude hook one compare')
                 pair = backend.request('POST', '/slack/run', pair_event)
                 claude_job, codex_job = pair['jobs']
@@ -156,6 +137,7 @@ print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+pro
                 self.assertEqual(backend.request('POST', '/slack/recover', scope)['jobs'], [pair])
                 self.assertTrue(backend.request('POST', '/slack/cleaned', {'job':pair['group']})['ok'])
                 self.assertEqual(backend.request('POST', '/slack/recover', scope)['jobs'], [])
+                self.assertEqual(backend.request('POST', '/slack/run', pair_event)['status'], 'delivered')
                 reverse_event = event(ts='2000000008.000001', text='hook claude compare again')
                 reverse = backend.request('POST', '/slack/run', reverse_event)
                 self.assertEqual(backend.wait(reverse['jobs'][0])['answer'], 'completed')
@@ -170,4 +152,3 @@ print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+pro
                 self.assertEqual([item['job'] for item in backend.request('POST', '/slack/recover', scope)['jobs']], [stop])
             finally:
                 backend.stop()
-                db.close()

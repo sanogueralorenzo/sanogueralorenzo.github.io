@@ -55,7 +55,7 @@ export async function request(path, body) {
 
 async function read(response) {
   if (response.status === 403) throw new Error(REPAIR);
-  if (!response.ok) throw new Error("Local bridge rejected the request. Run browser-hooks status on your computer.");
+  if (!response.ok) throw Object.assign(new Error("Local bridge rejected the request. Run browser-hooks status on your computer."), { status: response.status });
   try { return await response.json(); } catch { throw new Error("Local bridge returned an invalid response. Run browser-hooks status."); }
 }
 

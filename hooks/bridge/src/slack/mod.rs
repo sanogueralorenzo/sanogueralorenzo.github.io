@@ -42,9 +42,6 @@ impl Slack {
     pub fn events(&self) -> broadcast::Receiver<Value> {
         self.runtime.events.subscribe()
     }
-    pub fn resume(&self) -> Result<(), String> {
-        self.runtime.resume()
-    }
     pub async fn close(&self) {
         self.runtime.close().await;
     }

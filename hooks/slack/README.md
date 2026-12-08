@@ -38,11 +38,11 @@ preserved. Requests have no overall time limit.
 
 ## Recovery and troubleshooting
 
-Accepted work continues if Slack closes or reloads. Reopening the same Slack
-workspace/account delivers pending replies. Bridge restarts preserve queued work,
-unsent replies and session IDs. Interrupted turns are reported; send a follow-up
-in the thread to continue. Uncertain sends are never retried automatically;
-messages missed while offline are not replayed.
+Accepted work continues if Slack closes or reloads while the bridge is running.
+Reopening the same Slack workspace/account delivers pending replies. Stopping the
+bridge or rebooting discards pending work and unsent replies. Session mappings and
+project folders are saved for follow-ups. Uncertain sends are never retried
+automatically. Only new Slack messages can start a request.
 
 Run `browser-hooks status` for connection details and the last error.
 Failures also explain the next step in the Slack thread and popup tooltip. For an

@@ -41,7 +41,10 @@ async function update(job) {
   } catch (error) {
     // A reconnect takes a fresh snapshot; never replay the original run request.
     if (config.error || config !== connection) return;
-    for (const entry of waiting) finish(entry, undefined, error.message);
+    for (const entry of waiting) {
+      if (error.status === 404) finish(entry, { cancelled: true });
+      else finish(entry, undefined, error.message);
+    }
   }
 }
 function connect() {

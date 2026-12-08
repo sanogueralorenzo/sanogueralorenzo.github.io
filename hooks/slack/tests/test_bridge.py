@@ -49,7 +49,7 @@ print(json.dumps({'session_id': session, 'answer': 'synthetic answer'}))
     def runs(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
 
-    def test_resume_delivery_claim_and_durable_deduplication(self):
+    def test_resume_delivery_claim_and_in_memory_deduplication(self):
         b = self.backend
         request = event(text="hook inspect demo")
         job = b.request("POST", "/slack/run", request)["job"]
@@ -75,11 +75,15 @@ print(json.dumps({'session_id': session, 'answer': 'synthetic answer'}))
         self.assertNotIn("old request", resumed["prompt"])
         self.assertNotIn("own generated answer", resumed["prompt"])
 
-        b.stop()
-        b.start()
         receipt = b.request("POST", "/slack/run", request)
         self.assertEqual((receipt["job"], receipt["status"]), (job, "delivered"))
         self.assertEqual(len(self.runs()), 2)
+        b.stop()
+        b.start()
+        with self.assertRaises(ValueError):
+            b.request("GET", "/slack/jobs/" + job)
+        b.wait(self.submit(ts="2000000005.000001"))
+        self.assertEqual(self.runs()[-1]["args"], ["synthetic-session"])
 
     def test_sessions_are_isolated_across_channel_user_and_workspace(self):
         b = self.backend

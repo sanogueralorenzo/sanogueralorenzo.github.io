@@ -152,21 +152,17 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                 )
             backend = Backend(home, config)
             try:
-                self.assertEqual(
-                    backend.request("POST", "/slack/run", event(text="hook inspect demo"))[
-                        "status"
-                    ],
-                    "delivered",
-                )
-                self.assertEqual(
-                    backend.request("GET", "/slack/jobs/" + uncertain)["status"], "sending"
-                )
+                for old in (old_job, uncertain):
+                    with self.assertRaises(ValueError):
+                        backend.request("GET", "/slack/jobs/" + old)
+                with sqlite3.connect(folder / "sessions.sqlite3") as db:
+                    self.assertEqual(db.execute("SELECT name FROM sqlite_schema WHERE type='table'").fetchall(), [('sessions',)])
                 context = [
                     {"ts": "2000000001.000001", "user": "UTEST", "text": "old request"},
                     {
                         "ts": "2000000002.000001",
                         "user": "UTEST",
-                        "text": "generated reply",
+                        "text": "> <codex://threads/synthetic-session|Codex :arrow_upper_right:>\n>\n> generated reply",
                     },
                     {
                         "ts": "2000000003.000001",

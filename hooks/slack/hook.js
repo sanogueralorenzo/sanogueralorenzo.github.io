@@ -16,6 +16,10 @@
   }
   function failure(message) { return Object.assign(new Error(message), { publicMessage: message }); }
   function errorMessage(error) { return error?.publicMessage || "Request failed. Run browser-hooks status on your computer."; }
+  function remember(set, value) {
+    set.add(value);
+    if (set.size > 1024) set.delete(set.values().next().value);
+  }
   function credential() {
     const team = page.location.pathname.match(/^\/client\/([A-Z0-9]+)(?:\/|$)/)?.[1];
     let config;
@@ -124,7 +128,7 @@
     }
     assertCurrent(s);
     const clientId = page.crypto.randomUUID();
-    s.sent.add(clientId);
+    remember(s.sent, clientId);
     let posted;
     try {
       posted = await api(s, "chat.postMessage", {
@@ -134,7 +138,7 @@
     } catch (error) {
       throw Object.assign(error, { sendUncertain: true });
     }
-    s.seen.add(`${event.channel}:${posted.ts}`);
+    remember(s.seen, `${event.channel}:${posted.ts}`);
     await Promise.all([
       bridge(s, "delivered", { job, ts: posted.ts }),
       grouped ? undefined : acknowledged.then(() => eyes(s, event, "remove")),
@@ -161,7 +165,8 @@
       if (!id || s.jobs.has(id)) return;
       s.jobs.add(id);
       tracked = id;
-      acknowledged = recovering || receipt.status === "cancelled" ? Promise.resolve() : eyes(s, event, "add");
+      acknowledged = recovering || ["cancelled", "delivered", "sending"].includes(receipt.status)
+        ? Promise.resolve() : eyes(s, event, "add");
       return receipt;
     };
     // Stops bypass both queues. Other requests are admitted in order without waiting for replies.
@@ -194,7 +199,7 @@
         const { group, job, event, stop } = receipt;
         const key = `${event.channel}:${event.ts}`;
         if (s.jobs.has(group || job)) continue;
-        s.seen.add(key);
+        remember(s.seen, key);
         track(s, event, () => receipt, { stop, recovering: true });
       }
     } catch (error) { if (current(s)) { state.error = errorMessage(error); publishStatus(); } }
@@ -207,7 +212,7 @@
     const paired = /^[!-~]{1,40}$/.test(second || "") && second.toLowerCase() !== keyword
       && settings.keywords.includes(second.toLowerCase());
     if (paired && !request) return;
-    s.seen.add(`${event.channel}:${event.ts}`);
+    remember(s.seen, `${event.channel}:${event.ts}`);
     const stop = /^\S+\s+stop\s*$/i.test(event.text);
     if (!stop && state.pending >= 100) { state.error = "Queue full. Send the command again later."; publishStatus(); return; }
     state.received++;
@@ -218,6 +223,7 @@
     const scope = `${event.channel}:${payload.thread_ts}:${keyword}`;
     if (stop) {
       s.stops.set(scope, Math.max(s.stops.get(scope) || 0, Number(event.ts)));
+      if (s.stops.size > 1024) s.stops.delete(s.stops.keys().next().value);
       track(s, event, () => bridge(s, "run", payload), { stop: true });
       return;
     }

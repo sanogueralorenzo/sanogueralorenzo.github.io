@@ -93,17 +93,15 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
             # Redelivering the same stop event cannot cancel newer work.
             self.assertEqual(b.request("POST", "/slack/run", stop_event)["job"], stopped)
             b.wait(followup)
-            b.stop()
-            b.start()
-            for job in (running, queued):
-                b.wait(job, "cancelled")
             recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["jobs"]
             self.assertEqual({item["job"] for item in recovered}, {running, queued, stopped, other, followup})
             for job in (running, queued):
                 self.assertTrue(b.request("POST", "/slack/cleaned", {"job": job})["ok"])
-                self.assertEqual(db.execute("SELECT answer,request FROM jobs WHERE id=?", (job,)).fetchone(), (None, None))
             recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["jobs"]
             self.assertEqual({item["job"] for item in recovered}, {stopped, other, followup})
+            b.stop()
+            b.start()
+            self.assertEqual(b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"}), {"jobs":[]})
 
     def test_stop_withholds_unsent_answers_but_preserves_claimed_sends_and_other_scopes(self):
         config = configuration(self.home)
@@ -127,8 +125,6 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
         b.wait(sending, "sending")
         for job in others:
             b.wait(job)
-        b.stop()
-        b.start()
         b.wait(stopped)
         self.assertTrue(b.request("POST", "/slack/claim", {"job": stopped})["claimed"])
         self.assertFalse(b.request("POST", "/slack/claim", {"job": stopped})["claimed"])
@@ -169,7 +165,7 @@ print(json.dumps({'session_id':'synthetic-session','answer':'completed'}))
         b.wait(remaining, "running")
         self.submit(b, ts="2000000008.000001", text="claude stop")
         b.wait(remaining, "cancelled")
-        for job in (running, queued, other, remaining):
+        for job in (running, queued, other, remaining, stopped_claude, stopped_chat):
             self.assertTrue(b.request("POST", "/slack/cleaned", {"job": job})["ok"])
         recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["jobs"]
         self.assertTrue(all(item["stop"] for item in recovered))
@@ -197,8 +193,6 @@ print(json.dumps({'session_id':'synthetic-session','answer':'completed'}))
         self.assertTrue(b.request("POST", "/slack/delivered", {
             "job": stop, "ts": "2000000004.000001",
         })["ok"])
-        b.stop()
-        b.start()
 
         older_stop = self.submit(b, ts="2000000002.000001", text="hook stop")
         b.wait(older_stop)

@@ -6,23 +6,39 @@ use super::{
 };
 use std::{
     borrow::Cow,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
 };
 
-fn speaker_and_text<'a>(
-    text: &'a str,
-    receipt: Option<&'a ReplyReceipt>,
-    speaker: &'a str,
-) -> (&'a str, Cow<'a, str>) {
-    let Some(author) = receipt.and_then(|reply| reply.author.as_deref()) else {
-        return (speaker, text.into());
+fn linked_reply<'a>(text: &'a str, sessions: &HashSet<String>) -> Option<(&'static str, &'a str)> {
+    let (header, _) = text.strip_prefix('>')?.split_once('\n')?;
+    let header = header.trim_start_matches('>').trim();
+    let url = if let Some(link) = header
+        .strip_prefix('<')
+        .and_then(|link| link.strip_suffix('>'))
+    {
+        link.split_once('|')?.0
+    } else {
+        header
+            .strip_prefix('[')?
+            .strip_suffix(')')?
+            .split_once("](")?
+            .1
     };
+    let (author, id) = if let Some(id) = url.strip_prefix("codex://threads/") {
+        ("Codex", id)
+    } else {
+        ("Claude", url.strip_prefix("claude://resume?session=")?)
+    };
+    sessions.contains(id).then_some((author, id))
+}
+
+fn reply_text(text: &str) -> Cow<'_, str> {
     let Some((_, body)) = text
         .strip_prefix('>')
         .and_then(|text| text.split_once('\n'))
     else {
-        return (author, text.into());
+        return text.into();
     };
     let body = body
         .lines()
@@ -33,7 +49,7 @@ fn speaker_and_text<'a>(
         .skip_while(|line| line.is_empty())
         .collect::<Vec<_>>()
         .join("\n");
-    (author, body.into())
+    body.into()
 }
 
 pub struct Conversation {
@@ -75,6 +91,7 @@ impl Conversation {
         &self,
         input: &Request,
         receipts: &HashMap<String, ReplyReceipt>,
+        sessions: &HashSet<String>,
     ) -> WorkResult<String> {
         if !self.workspace.is_dir() {
             return Err(HookError::new("workspace_missing"));
@@ -99,12 +116,22 @@ impl Conversation {
             .iter()
             .filter_map(|m| {
                 let ts = m.ts.parse::<f64>().unwrap();
+                if ts <= after || ts > end || m.ts == input.event.ts {
+                    return None;
+                }
                 let receipt = receipts.get(&m.ts);
-                if ts <= after
-                    || ts > end
-                    || m.ts == input.event.ts
-                    || receipt.is_some_and(|reply| Some(reply.session.as_str()) == session)
-                {
+                let linked = if receipt.is_none() && m.user == input.event.user {
+                    linked_reply(&m.text, sessions)
+                } else {
+                    None
+                };
+                let author = receipt
+                    .and_then(|reply| reply.author.as_deref())
+                    .or(linked.map(|(author, _)| author));
+                let reply_session = receipt
+                    .map(|reply| reply.session.as_str())
+                    .or(linked.map(|(_, id)| id));
+                if reply_session.is_some() && reply_session == session {
                     return None;
                 }
                 let speaker = if m.user == input.event.user {
@@ -112,8 +139,10 @@ impl Conversation {
                 } else {
                     &m.user
                 };
-                let (speaker, text) = speaker_and_text(&m.text, receipt, speaker);
-                Some(format!("{speaker}: {text}"))
+                Some(match author {
+                    Some(author) => format!("{author}: {}", reply_text(&m.text)),
+                    None => format!("{speaker}: {}", m.text),
+                })
             })
             .collect::<Vec<_>>()
             .join("\n");
