@@ -13,12 +13,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const SESSIONS: &str = "CREATE TABLE IF NOT EXISTS sessions (
-    thread TEXT NOT NULL, command TEXT NOT NULL, workspace TEXT NOT NULL,
-    session TEXT, context_ts TEXT, answered INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY(thread, command, workspace)
-);";
-
 fn error(_: rusqlite::Error) -> String {
     "Local bridge storage failed".into()
 }
@@ -43,57 +37,18 @@ fn open_db(folder: &Path) -> Result<(Connection, File), String> {
     if unsafe { libc::flock(owner.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
         return Err("Browser Hooks is already running for this data folder".into());
     }
-    let mut db = Connection::open(path).map_err(error)?;
-    db.execute_batch("PRAGMA secure_delete=ON;")
-        .map_err(error)?;
-    let tx = db.transaction().map_err(error)?;
-    tx.execute_batch(SESSIONS).map_err(error)?;
-    let answered_exists: bool = tx
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('sessions') WHERE name='answered')",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(error)?;
-    if !answered_exists {
-        tx.execute(
-            "ALTER TABLE sessions ADD COLUMN answered INTEGER NOT NULL DEFAULT 1",
-            [],
-        )
-        .map_err(error)?;
-    }
-    if tx
-        .query_row(
-            "SELECT pk=0 FROM pragma_table_info('sessions') WHERE name='command'",
-            [],
-            |row| row.get::<_, bool>(0),
-        )
-        .map_err(error)?
-    {
-        tx.execute_batch("ALTER TABLE sessions RENAME TO previous_sessions;")
-            .map_err(error)?;
-        tx.execute_batch(SESSIONS).map_err(error)?;
-        tx.execute_batch(
-            "INSERT INTO sessions (thread,command,workspace,session,context_ts,answered)
-             SELECT thread,command,workspace,session,context_ts,answered FROM previous_sessions;
-             DROP TABLE previous_sessions;",
-        )
-        .map_err(error)?;
-    }
-    tx.execute_batch(
-        "DROP TABLE IF EXISTS main.reply_groups;
-         DROP TABLE IF EXISTS main.stops;
-         DROP TABLE IF EXISTS main.replies;
-         DROP TABLE IF EXISTS main.jobs;",
-    )
-    .map_err(error)?;
-    tx.commit().map_err(error)?;
+    let db = Connection::open(path).map_err(error)?;
     db.execute_batch(
-        "ATTACH DATABASE ':memory:' AS queue;
-         CREATE TABLE queue.jobs (id TEXT PRIMARY KEY, thread TEXT, status TEXT, answer TEXT, request TEXT, session TEXT, author TEXT, claimed_at INTEGER);
-         CREATE TABLE queue.replies (thread TEXT, ts TEXT, session TEXT, author TEXT, PRIMARY KEY(thread, ts));
-         CREATE TABLE queue.stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY(thread, keyword));
-         CREATE TABLE queue.reply_groups (id TEXT PRIMARY KEY, thread TEXT NOT NULL, payload TEXT NOT NULL);",
+        "PRAGMA temp_store=MEMORY;
+         CREATE TABLE IF NOT EXISTS sessions (
+             thread TEXT NOT NULL, command TEXT NOT NULL, workspace TEXT NOT NULL,
+             session TEXT, context_ts TEXT, answered INTEGER NOT NULL DEFAULT 0,
+             PRIMARY KEY(thread, command, workspace)
+         );
+         CREATE TEMP TABLE jobs (id TEXT PRIMARY KEY, thread TEXT, status TEXT, answer TEXT, request TEXT, session TEXT, author TEXT, claimed_at INTEGER);
+         CREATE TEMP TABLE replies (thread TEXT, ts TEXT, session TEXT, author TEXT, PRIMARY KEY(thread, ts));
+         CREATE TEMP TABLE stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY(thread, keyword));
+         CREATE TEMP TABLE reply_groups (id TEXT PRIMARY KEY, thread TEXT NOT NULL, payload TEXT NOT NULL);",
     ).map_err(error)?;
     Ok((db, owner))
 }
@@ -528,84 +483,18 @@ impl Storage {
     }
 }
 pub fn thread_key(event: &Event) -> String {
-    storage_json(&json!([
-        event.team,
-        event.user,
-        event.channel,
-        event.thread_ts
-    ]))
+    json!([event.team, event.user, event.channel, event.thread_ts]).to_string()
 }
 pub fn job_id(event: &Event) -> String {
     format!(
         "{:x}",
         Sha256::digest(
-            storage_json(&json!([event.team, event.user, event.channel, event.ts])).as_bytes()
+            json!([event.team, event.user, event.channel, event.ts])
+                .to_string()
+                .as_bytes()
         )
     )
 }
 pub fn paired_job_id(id: &str, keyword: &str) -> String {
     format!("{:x}", Sha256::digest(format!("{id}:{keyword}")))
-}
-
-pub fn storage_json(value: &Value) -> String {
-    match value {
-        Value::String(s) => {
-            let escaped = serde_json::to_string(s).unwrap();
-            escaped
-                .chars()
-                .map(|c| {
-                    if c as u32 >= 127 {
-                        c.encode_utf16(&mut [0; 2])
-                            .iter()
-                            .map(|u| format!("\\u{u:04x}"))
-                            .collect::<String>()
-                    } else {
-                        c.to_string()
-                    }
-                })
-                .collect()
-        }
-        Value::Array(items) => format!(
-            "[{}]",
-            items
-                .iter()
-                .map(storage_json)
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-        Value::Object(items) => {
-            let mut keys: Vec<_> = items.keys().collect();
-            keys.sort();
-            format!(
-                "{{{}}}",
-                keys.into_iter()
-                    .map(|k| format!(
-                        "{}: {}",
-                        storage_json(&Value::String(k.clone())),
-                        storage_json(&items[k])
-                    ))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )
-        }
-        _ => value.to_string(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn storage_identifiers_keep_the_persisted_json_format() {
-        assert_eq!(
-            storage_json(&json!(["ETEST", "🧪", "\u{7f}"])),
-            r#"["ETEST", "\ud83e\uddea", "\u007f"]"#
-        );
-        assert_eq!(
-            storage_json(&json!({"start":["cli"],"resume":["cli","{session_id}"]})),
-            r#"{"resume": ["cli", "{session_id}"], "start": ["cli"]}"#
-        );
-    }
 }

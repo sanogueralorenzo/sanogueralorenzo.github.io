@@ -253,7 +253,7 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
     app.check_host(&headers)?;
     if path == "/health" && method == Method::GET {
         return Ok(
-            json!({"service":"browser-hooks","implementation":"rust","pid":std::process::id(),"paired":app.pair.lock().unwrap().saved.is_some(),"hooks":{"slack":{"error":app.slack.error()}}}),
+            json!({"service":"browser-hooks","pid":std::process::id(),"paired":app.pair.lock().unwrap().saved.is_some(),"hooks":{"slack":{"error":app.slack.error()}}}),
         );
     }
     let origin = app.check_origin(&headers)?;

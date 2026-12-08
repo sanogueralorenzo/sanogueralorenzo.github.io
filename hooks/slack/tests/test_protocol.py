@@ -101,7 +101,7 @@ class NativeProtocolTests(unittest.TestCase):
         self.assertEqual(c.receive(), (10, b"heartbeat"))
         accepted = b.request("POST", "/slack/run", event(text="HoOk ping"))
         expected = hashlib.sha256(
-            json.dumps(["ETEST", "UTEST", "CTEST", "2000000001.000001"]).encode()
+            json.dumps(["ETEST", "UTEST", "CTEST", "2000000001.000001"], separators=(",", ":")).encode()
         ).hexdigest()
         self.assertEqual(accepted["job"], expected)
         self.assertEqual(c.receive(), {"type": "job", "hook": "slack", "job": expected})

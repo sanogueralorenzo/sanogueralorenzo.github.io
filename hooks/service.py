@@ -5,14 +5,11 @@ import fcntl
 from http.client import HTTPConnection, HTTPException
 import json
 import os
-from pathlib import Path
 import signal
 import subprocess
-import sys
 import time
 
 PORT = 19736
-LABEL = "dev.browser-hooks.bridge"
 
 
 def command(home):
@@ -33,7 +30,6 @@ def health():
             if response.status == 200
             and isinstance(value, dict)
             and value.get("service") == "browser-hooks"
-            and value.get("implementation") == "rust"
             else None
         )
     except (OSError, ValueError, HTTPException):
@@ -129,36 +125,3 @@ def stop(home):
                 time.sleep(0.1)
         (home / "bridge.pid").unlink(missing_ok=True)
         print("Browser Hooks is stopped.")
-
-
-def remove_autostart():
-    """Remove the replaced login service during setup without enabling anything."""
-    if sys.platform == "darwin":
-        path = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
-        if not path.exists():
-            return
-        target = f"gui/{os.getuid()}/{LABEL}"
-        if subprocess.run(["launchctl", "print", target], capture_output=True).returncode == 0:
-            subprocess.run(
-                ["launchctl", "bootout", target], capture_output=True, check=True
-            )
-            deadline = time.monotonic() + 10
-            while subprocess.run(["launchctl", "print", target], capture_output=True).returncode == 0:
-                if time.monotonic() >= deadline:
-                    raise RuntimeError("Previous login service is still stopping. Rerun browser-hooks setup.")
-                time.sleep(0.1)
-        path.unlink()
-    elif sys.platform == "linux":
-        path = Path.home() / ".config/systemd/user" / f"{LABEL}.service"
-        if not path.exists():
-            return
-        subprocess.run(
-            ["systemctl", "--user", "disable", "--now", f"{LABEL}.service"],
-            capture_output=True, check=True,
-        )
-        path.unlink()
-        subprocess.run(
-            ["systemctl", "--user", "daemon-reload"], capture_output=True, check=True
-        )
-    else:
-        raise ValueError("Browser Hooks supports macOS and Linux")

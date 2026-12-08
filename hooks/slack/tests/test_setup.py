@@ -60,13 +60,11 @@ class SetupTests(unittest.TestCase):
         with (
             patch("installation.build", return_value=self.binary),
             patch("installation.launcher", return_value=self.root / "browser-hooks"),
-            patch("installation.remove_autostart") as remove_autostart,
             patch("installation.stop") as stop,
             patch("service.start") as start,
             contextlib.redirect_stdout(io.StringIO()),
         ):
             setup_hooks(self.home, self.checkout, self.root)
-        remove_autostart.assert_called_once_with()
         stop.assert_called_once_with(self.home)
         start.assert_not_called()
         self.assertEqual(pairing.read_bytes(), b"synthetic-saved-key")
@@ -78,7 +76,6 @@ class SetupTests(unittest.TestCase):
             patch("slack.setup.shutil.which", return_value=sys.executable),
             patch("installation.build", return_value=self.binary),
             patch("installation.launcher", return_value=self.root / "browser-hooks"),
-            patch("installation.remove_autostart"),
             patch("installation.stop"),
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):

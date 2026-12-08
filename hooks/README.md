@@ -31,9 +31,9 @@ thread, and 👀 stays on the request until both are done.
    tab open to receive commands, including ones sent from your phone.
 
 Setup builds only changed Rust sources, prepares the extension, and preserves
-existing configuration, pairing and sessions. It leaves the bridge stopped and
-removes the previous login service. Nothing starts at login or restarts after a
-crash or reboot. Start the bridge explicitly whenever you want to use it.
+existing configuration, pairing and sessions. It leaves the bridge stopped.
+Nothing starts at login or restarts after a crash or reboot. Start the bridge
+explicitly whenever you want to use it.
 
 To update, rerun the download installer or update your checkout and run
 `python3 hooks/cli.py setup`. If the checkout moved, update any absolute adapter

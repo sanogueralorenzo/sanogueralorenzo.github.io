@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import service
@@ -165,52 +165,3 @@ class ServiceTests(unittest.TestCase):
             service.start(missing)
         service.stop(missing)
         self.assertFalse(missing.exists())
-
-
-class AutostartRemovalTests(unittest.TestCase):
-    def test_macos_setup_unloads_and_deletes_previous_login_service(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            path = root / "Library/LaunchAgents" / f"{service.LABEL}.plist"
-            path.parent.mkdir(parents=True)
-            path.write_bytes(b"existing plist")
-            with (
-                patch("service.sys.platform", "darwin"),
-                patch("service.Path.home", return_value=root),
-                patch("service.subprocess.run", side_effect=[Mock(returncode=0), Mock(returncode=0), Mock(returncode=1)]) as run,
-            ):
-                service.remove_autostart()
-                service.remove_autostart()
-            self.assertFalse(path.exists())
-            self.assertEqual([c.args[0][1] for c in run.call_args_list], ["print", "bootout", "print"])
-
-    def test_linux_setup_disables_and_removes_previous_service(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            path = root / ".config/systemd/user" / f"{service.LABEL}.service"
-            path.parent.mkdir(parents=True)
-            path.write_bytes(b"existing unit")
-            with (
-                patch("service.sys.platform", "linux"),
-                patch("service.Path.home", return_value=root),
-                patch("service.subprocess.run", return_value=Mock(returncode=0)) as run,
-            ):
-                service.remove_autostart()
-                service.remove_autostart()
-            self.assertFalse(path.exists())
-            self.assertEqual([c.args[0][2:] for c in run.call_args_list], [["disable", "--now", f"{service.LABEL}.service"], ["daemon-reload"]])
-
-    def test_failed_unload_keeps_service_file(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            path = root / "Library/LaunchAgents" / f"{service.LABEL}.plist"
-            path.parent.mkdir(parents=True)
-            path.write_bytes(b"existing plist")
-            with (
-                patch("service.sys.platform", "darwin"),
-                patch("service.Path.home", return_value=root),
-                patch("service.subprocess.run", side_effect=[Mock(returncode=0), subprocess.CalledProcessError(1, ["launchctl", "bootout"])]),
-                self.assertRaises(subprocess.CalledProcessError),
-            ):
-                service.remove_autostart()
-            self.assertTrue(path.exists())

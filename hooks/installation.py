@@ -6,7 +6,7 @@ import sys
 
 from extension import prepare
 from build import build
-from service import remove_autostart, stop
+from service import stop
 from slack.setup import configure
 
 
@@ -28,7 +28,6 @@ def launcher(home, checkout):
 
 
 def setup(home, checkout, workspace):
-    remove_autostart()
     stop(home)
     binary = build(home, checkout)
     keywords = configure(home, checkout / "slack", workspace, binary)

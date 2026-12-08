@@ -2,7 +2,7 @@ use super::{
     config::{Command, timestamp},
     errors::{HookError, WorkResult},
     process::Reply,
-    storage::{ReplyReceipt, Request, Session, Storage, storage_json},
+    storage::{ReplyReceipt, Request, Session, Storage},
 };
 use std::{
     borrow::Cow,
@@ -71,7 +71,7 @@ impl Conversation {
             .map(Path::to_path_buf)
             .or_else(|| latest.as_ref().map(|s| s.workspace.clone()))
             .unwrap_or_else(|| default.to_path_buf());
-        let command_key = storage_json(&serde_json::to_value(command).unwrap());
+        let command_key = serde_json::to_string(command).unwrap();
         Ok(Self {
             saved: storage.session(thread, &command_key, &workspace)?,
             workspace,
