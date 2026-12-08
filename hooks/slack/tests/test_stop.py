@@ -78,7 +78,10 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
             pids = json.loads((self.home / "pids.json").read_text())
             wait_until(lambda: all(dead(pid) for pid in pids))
             self.assertEqual(db.execute("SELECT * FROM sessions WHERE thread=?", (saved[0],)).fetchone(), saved)
-            self.assertEqual(b.wait(other)["answer"].splitlines()[0], "completed")
+            self.assertEqual(
+                b.wait(other)["answer"],
+                "[codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n\ncompleted",
+            )
             self.assertIsNone(b.request("GET", "/health")["hooks"]["slack"]["error"])
             followup = self.submit(b, ts="2000000004.000001", text="chat continue", messages=[{"ts":"2000000002.000001","user":"UOTHER","text":"unfinished context"}])
             self.assertTrue(b.wait(followup)["answer"].startswith("[codex ↗]("))
