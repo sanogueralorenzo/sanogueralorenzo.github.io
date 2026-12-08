@@ -14,6 +14,8 @@ npm start
 
 Install and sign in to at least one CLI on the Agent host with `codex login`, `claude auth login`, or `agy acp --login`. Open `http://127.0.0.1:4180` or run `npm run terminal` from `agent` while the service is running. Both clients share conversations and provider settings.
 
-For native app control, install Codex Computer Use in the desktop app. On macOS, `service/install.sh` starts Agent after login; `service/uninstall.sh` removes the service.
+`npm start` runs Agent in the background, including after the terminal closes. Use `npm run status` to check it and `npm stop` to shut it down. Start it again when needed after a reboot. Background output goes to `~/.agent/service.log`.
+
+For native app control, install Codex Computer Use in the desktop app.
 
 [Usage](docs/usage.md) · [Headless setup](docs/headless.md) · [Development](docs/development.md)

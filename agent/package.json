@@ -7,7 +7,9 @@
     "node": ">=26"
   },
   "scripts": {
-    "start": "node --experimental-strip-types src/server.ts",
+    "start": "node --experimental-strip-types src/service/cli.ts start",
+    "stop": "node --experimental-strip-types src/service/cli.ts stop",
+    "status": "node --experimental-strip-types src/service/cli.ts status",
     "check": "tsc --noEmit",
     "test:tasks": "node --experimental-strip-types --test evals/request-tasks.test.mjs",
     "test:delegation": "node --experimental-strip-types --test evals/delegation.test.mjs",

@@ -33,9 +33,9 @@ const assets: Record<string, [string, string]> = {
   "/landing.css": ["landing.css", "text/css"],
 };
 
-export function createAgentServer(app: Agent) {
+export function createAgentServer(app: Agent, server = createServer()) {
   const clients = new Set<ServerResponse>();
-  const server = createServer(async (req, res) => {
+  server.on("request", async (req, res) => {
   try {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
     if (req.method === "GET" && url.pathname === "/api/events") {

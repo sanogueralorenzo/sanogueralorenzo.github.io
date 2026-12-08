@@ -1,13 +1,11 @@
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Agent } from "./agent.ts";
-import { createAgentServer } from "./http-server.ts";
+import { dataDir, validInstance } from "./service/process.ts";
+import { serveAgent } from "./service/serve.ts";
 
-const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const app = await Agent.open(join(homedir(), ".agent"), workspace);
-const { server, close } = createAgentServer(app);
-server.listen(4180, "127.0.0.1", () => console.log("Agent is available at http://127.0.0.1:4180"));
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => {
-  void close().then(() => app.shutdown()).then(() => process.exit(0));
-});
+const instance = process.argv[2];
+if (!validInstance(instance)) throw new Error("Start Agent with npm start.");
+const workspace = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+await serveAgent(instance, () => Agent.open(dataDir, workspace));
+process.exit(0);
