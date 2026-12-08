@@ -62,6 +62,7 @@ print(json.dumps({'session_id':session,'answer':'answer'}))
     def test_checkpoint_requires_same_command_and_project_and_only_advances_on_success(self):
         self.assertIsNone(self.history())
         self.seed()
+        self.assertTrue(self.runs()[0]['prompt'].startswith('You are replying in a Slack thread.'))
         self.assertEqual(self.history(), '2000000001.000001')
         self.assertEqual(self.history('alias next'), '2000000001.000001')
         self.assertIsNone(self.history('claude next'))
@@ -69,6 +70,7 @@ print(json.dumps({'session_id':session,'answer':'answer'}))
         self.assertIsNone(self.history(channel='COTHER'))
         self.assertIsNone(self.history(thread_ts='2000000002.000001'))
         self.backend.wait(self.submit('hook fail'), 'failed')
+        self.assertEqual(self.runs()[-1]['prompt'], 'fail')
         self.assertEqual(self.history(ts='2000000003.000001'), '2000000001.000001')
         for text in ['hook two next','claude next']:
             with self.subTest(text=text):
@@ -87,7 +89,7 @@ print(json.dumps({'session_id':session,'answer':'answer'}))
         reply_ts = '2000000002.500001'
         self.assertTrue(self.backend.request('POST', '/slack/claim', {'job':claude})['claimed'])
         self.assertTrue(self.backend.request('POST', '/slack/delivered', {'job':claude,'ts':reply_ts})['ok'])
-        messages.append({'ts':reply_ts,'user':'UTEST','text':'Claude reply'})
+        messages.append({'ts':reply_ts,'user':'UTEST','text':'Claude reply\nContinued'})
         self.backend.stop()
         self.backend.start()
 
@@ -96,8 +98,10 @@ print(json.dumps({'session_id':session,'answer':'answer'}))
         self.backend.wait(self.submit('hook back','2000000003.000001',messages=messages,history_after=after))
         run = self.runs()[-1]
         self.assertEqual((run['mode'], run['session']), ('resume', original))
-        self.assertIn('Claude reply', run['prompt'])
-        self.assertNotIn('Earlier discussion', run['prompt'])
+        self.assertEqual(
+            run['prompt'],
+            f'Slack thread context:\n> [{reply_ts}] UTEST: Claude reply\n> Continued\n\nRequest:\nback',
+        )
 
         self.assertIsNone(self.history('hook two change','2000000004.000001'))
         self.backend.wait(self.submit('hook two change','2000000004.000001',messages=messages))
@@ -108,10 +112,11 @@ print(json.dumps({'session_id':session,'answer':'answer'}))
         self.assertEqual(self.history('hook one back','2000000005.000001'), '2000000003.000001')
         self.backend.wait(self.submit('hook one back','2000000005.000001'))
         self.assertEqual(self.runs()[-1]['session'], original)
+        self.assertEqual(self.runs()[-1]['prompt'], 'one back')
         self.assertEqual(self.history('claude back','2000000006.000001'), '2000000002.000001')
         self.backend.wait(self.submit('claude back','2000000006.000001',messages=messages))
         self.assertEqual(self.runs()[-1]['session'], assistant['session'])
-        self.assertNotIn('Claude reply', self.runs()[-1]['prompt'])
+        self.assertEqual(self.runs()[-1]['prompt'], 'back')
 
     def queued_switch(self, switch, implicit_after):
         self.seed()
