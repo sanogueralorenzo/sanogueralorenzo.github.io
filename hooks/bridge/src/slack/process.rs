@@ -22,6 +22,15 @@ pub struct Reply {
     pub answer: String,
     pub chat_url: Option<String>,
 }
+impl Reply {
+    pub fn author(&self) -> Option<&'static str> {
+        match self.chat_url.as_deref()?.split_once("://")?.0 {
+            "codex" => Some("Codex"),
+            "claude" => Some("Claude"),
+            _ => None,
+        }
+    }
+}
 pub async fn cancelled(cancel: &Cancel) {
     let mut receiver = cancel.subscribe();
     if !*receiver.borrow_and_update() {

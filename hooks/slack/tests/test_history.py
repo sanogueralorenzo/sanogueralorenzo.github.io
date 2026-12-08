@@ -23,7 +23,7 @@ from pathlib import Path
 root=Path(__file__).parent
 provider=sys.argv[1]
 prompt=sys.stdin.read()
-session=sys.argv[2] if len(sys.argv)>2 else uuid.uuid4().hex
+session=sys.argv[2] if len(sys.argv)>2 else str(uuid.uuid4())
 if provider=='codex': print(json.dumps({'type':'session','session_id':session}),flush=True)
 with (root/'runs.jsonl').open('a') as log:
  log.write(json.dumps({'provider':provider,'mode':'resume' if len(sys.argv)>2 else 'start','session':session,'cwd':os.getcwd(),'prompt':prompt})+'\\n')
@@ -31,7 +31,8 @@ if prompt.endswith('hold'):
  while not (root/'release').exists(): time.sleep(.01)
 if prompt.endswith('fail'):
  print(json.dumps({'error':{'code':'command_failed'}}));raise SystemExit(1)
-print(json.dumps({'session_id':session,'answer':'answer'}))
+url=f'codex://threads/{session}' if provider=='codex' else f'claude://resume?session={session}'
+print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
 ''')
         config = configuration(self.home)
         for keyword, provider in [('hook','codex'),('alias','codex'),('claude','claude')]:
@@ -54,7 +55,9 @@ print(json.dumps({'session_id':session,'answer':'answer'}))
         return self.backend.request('POST','/slack/history',event(text=text,ts=ts,**extra))['after']
 
     def seed(self):
-        self.backend.wait(self.submit('hook one first','2000000001.000001'))
+        job = self.submit('hook one first','2000000001.000001')
+        self.backend.wait(job)
+        return job
 
     def runs(self):
         return [json.loads(line) for line in (self.home/'runs.jsonl').read_text().splitlines()]
@@ -77,19 +80,30 @@ print(json.dumps({'session_id':session,'answer':'answer'}))
                 self.assertIsNone(self.history(text,'2000000003.000001'))
 
     def test_switching_provider_and_project_resumes_the_matching_session(self):
-        self.seed()
+        codex = self.seed()
         original = self.runs()[0]['session']
-        messages = [{'ts':'2000000000.000001','user':'UOTHER','text':'Earlier discussion'}]
+        codex_ts = '2000000001.500001'
+        self.assertTrue(self.backend.request('POST', '/slack/claim', {'job':codex})['claimed'])
+        self.assertTrue(self.backend.request('POST', '/slack/delivered', {'job':codex,'ts':codex_ts})['ok'])
+        messages = [
+            {'ts':'2000000000.000001','user':'UOTHER','text':'Earlier discussion'},
+            {'ts':codex_ts,'user':'UTEST','text':f'<codex://threads/{original}|Codex :arrow_upper_right:>\n\nCodex reply'},
+        ]
         self.assertIsNone(self.history('claude change'))
         claude = self.submit('claude change', messages=messages)
         self.backend.wait(claude)
         assistant = self.runs()[-1]
         self.assertEqual((assistant['provider'], assistant['mode'], assistant['cwd']), ('claude', 'start', str(self.one)))
-        self.assertIn('Earlier discussion', assistant['prompt'])
+        self.assertIn('> User: Earlier discussion', assistant['prompt'])
+        self.assertIn('> Codex: Codex reply', assistant['prompt'])
+        self.assertNotIn(original, assistant['prompt'])
         reply_ts = '2000000002.500001'
         self.assertTrue(self.backend.request('POST', '/slack/claim', {'job':claude})['claimed'])
         self.assertTrue(self.backend.request('POST', '/slack/delivered', {'job':claude,'ts':reply_ts})['ok'])
-        messages.append({'ts':reply_ts,'user':'UTEST','text':'Claude reply\nContinued'})
+        messages.extend([
+            {'ts':'2000000002.000001','user':'UTEST','text':'claude change'},
+            {'ts':reply_ts,'user':'UTEST','text':f"<claude://resume?session={assistant['session']}|Claude :arrow_upper_right:>\n\nClaude reply\nContinued"},
+        ])
         self.backend.stop()
         self.backend.start()
 
@@ -100,7 +114,7 @@ print(json.dumps({'session_id':session,'answer':'answer'}))
         self.assertEqual((run['mode'], run['session']), ('resume', original))
         self.assertEqual(
             run['prompt'],
-            f'Slack thread context:\n> [{reply_ts}] UTEST: Claude reply\n> Continued\n\nRequest:\nback',
+            'Slack thread context:\n> User: claude change\n> Claude: Claude reply\n> Continued\n\nRequest:\nback',
         )
 
         self.assertIsNone(self.history('hook two change','2000000004.000001'))

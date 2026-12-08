@@ -2,12 +2,57 @@ use super::{
     config::{Command, timestamp},
     errors::{HookError, WorkResult},
     process::Reply,
-    storage::{Request, Session, Storage, storage_json},
+    storage::{ReplyReceipt, Request, Session, Storage, storage_json},
 };
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     path::{Path, PathBuf},
 };
+
+fn desktop_link_author(line: &str, session: &str) -> Option<&'static str> {
+    let line = line.trim();
+    let url = if let Some(link) = line
+        .strip_prefix('<')
+        .and_then(|line| line.strip_suffix('>'))
+    {
+        link.split('|').next()?
+    } else {
+        line.strip_prefix('[')?
+            .strip_suffix(')')?
+            .split_once("](")?
+            .1
+    };
+    if url.strip_prefix("codex://threads/") == Some(session) {
+        Some("Codex")
+    } else if url.strip_prefix("claude://resume?session=") == Some(session) {
+        Some("Claude")
+    } else {
+        None
+    }
+}
+
+fn speaker_and_text<'a>(text: &'a str, receipt: Option<&'a ReplyReceipt>) -> (&'a str, &'a str) {
+    let Some(receipt) = receipt else {
+        return ("User", text);
+    };
+    if let Some((line, body)) = text.split_once('\n')
+        && let Some(author) = desktop_link_author(line, &receipt.session)
+    {
+        return (
+            receipt.author.as_deref().unwrap_or(author),
+            body.trim_start_matches(['\r', '\n']),
+        );
+    }
+    if let Some((body, line)) = text.rsplit_once('\n')
+        && let Some(author) = desktop_link_author(line, &receipt.session)
+    {
+        return (
+            receipt.author.as_deref().unwrap_or(author),
+            body.trim_end_matches(['\r', '\n']),
+        );
+    }
+    (receipt.author.as_deref().unwrap_or("User"), text)
+}
 
 pub struct Conversation {
     pub workspace: PathBuf,
@@ -44,7 +89,11 @@ impl Conversation {
             .map(|s| s.context_ts.as_str())
             .filter(|ts| timestamp(ts))
     }
-    pub fn prompt(&self, input: &Request, known: &HashSet<String>) -> WorkResult<String> {
+    pub fn prompt(
+        &self,
+        input: &Request,
+        receipts: &HashMap<String, ReplyReceipt>,
+    ) -> WorkResult<String> {
         if !self.workspace.is_dir() {
             return Err(HookError::new("workspace_missing"));
         }
@@ -61,15 +110,24 @@ impl Conversation {
             return Err(HookError::new("context_changed"));
         }
         let end = input.event.ts.parse::<f64>().unwrap();
+        let session = self.resume().map(|s| s.session_id.as_str());
         let context = input
             .event
             .messages
             .iter()
-            .filter(|m| {
+            .filter_map(|m| {
                 let ts = m.ts.parse::<f64>().unwrap();
-                after < ts && ts <= end && m.ts != input.event.ts && !known.contains(&m.ts)
+                let receipt = receipts.get(&m.ts);
+                if ts <= after
+                    || ts > end
+                    || m.ts == input.event.ts
+                    || receipt.is_some_and(|reply| Some(reply.session.as_str()) == session)
+                {
+                    return None;
+                }
+                let (speaker, text) = speaker_and_text(&m.text, receipt);
+                Some(format!("{speaker}: {text}"))
             })
-            .map(|m| format!("[{}] {}: {}", m.ts, m.user, m.text))
             .collect::<Vec<_>>()
             .join("\n");
         let mut prompt = String::new();
@@ -112,23 +170,22 @@ impl Conversation {
         session
     }
     pub fn answer(&self, reply: Reply) -> String {
+        let author = reply.author();
         let Some(url) = reply.chat_url else {
             return reply.answer;
         };
-        let (label, header) = match url.split_once("://").map(|(scheme, _)| scheme) {
-            Some("claude") => ("Claude ↗", true),
-            Some("codex") => ("Codex ↗", true),
-            _ if self.answered => return reply.answer,
-            _ => ("chat", false),
+        let link = match author {
+            Some(name) => format!("[{name} ↗]({url})"),
+            None if self.answered => return reply.answer,
+            None => format!("[chat]({url})"),
         };
-        let link = format!("[{label}]({url})");
         let answer: String = reply
             .answer
             .chars()
             .take(12000 - link.chars().count() - 2)
             .collect();
         let answer = answer.trim_end();
-        if header {
+        if author.is_some() {
             format!("{link}\n\n{answer}")
         } else {
             format!("{answer}\n\n{link}")

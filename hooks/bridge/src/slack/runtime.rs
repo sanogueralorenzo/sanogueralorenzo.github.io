@@ -228,7 +228,7 @@ impl Runtime {
         }
         let job = &item.job;
         let input = &job.input;
-        let (conversation, known) = {
+        let (conversation, receipts) = {
             let inner = self.inner.lock().unwrap();
             if inner.closed {
                 return Ok(());
@@ -248,16 +248,13 @@ impl Runtime {
                 &input.workspace,
             )
             .map_err(|_| HookError::new("command_failed"))?;
-            let known = inner
+            let receipts = inner
                 .storage
-                .known_replies(
-                    &job.thread,
-                    conversation.resume().map(|s| s.session_id.as_str()),
-                )
+                .reply_receipts(&job.thread, &input.event.messages)
                 .map_err(|_| HookError::new("command_failed"))?;
-            (conversation, known)
+            (conversation, receipts)
         };
-        let prompt = conversation.prompt(input, &known)?;
+        let prompt = conversation.prompt(input, &receipts)?;
         let reply = process::execute(
             &input.command,
             &prompt,
@@ -275,6 +272,7 @@ impl Runtime {
         )
         .await?;
         let session = conversation.completed(&reply.session, &input.event.ts);
+        let author = reply.author();
         let answer = conversation.answer(reply);
         let mut inner = self.inner.lock().unwrap();
         if *item.cancel.borrow() {
@@ -282,7 +280,7 @@ impl Runtime {
         }
         inner
             .storage
-            .complete(&job.id, &job.thread, &session, &answer)
+            .complete(&job.id, &job.thread, &session, &answer, author)
             .map_err(|_| HookError::new("command_failed"))?;
         inner.last_error = None;
         Ok(())

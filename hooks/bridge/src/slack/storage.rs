@@ -1,5 +1,5 @@
 use super::{
-    config::{Command, Event},
+    config::{Command, Event, Message},
     errors::HookError,
 };
 use rusqlite::{Connection, OptionalExtension, Params, params};
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     fs::File,
     os::{fd::AsRawFd, unix::fs::OpenOptionsExt},
     path::{Path, PathBuf},
@@ -47,14 +47,16 @@ fn open_db(folder: &Path) -> Result<(Connection, File), String> {
     let tx = db.transaction().map_err(error)?;
     tx.execute_batch(SESSIONS).map_err(error)?;
     tx.execute_batch(
-        "CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, thread TEXT, status TEXT, answer TEXT, request TEXT, session TEXT);
-         CREATE TABLE IF NOT EXISTS replies (thread TEXT, ts TEXT, session TEXT, PRIMARY KEY(thread, ts));
+        "CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, thread TEXT, status TEXT, answer TEXT, request TEXT, session TEXT, author TEXT);
+         CREATE TABLE IF NOT EXISTS replies (thread TEXT, ts TEXT, session TEXT, author TEXT, PRIMARY KEY(thread, ts));
          CREATE TABLE IF NOT EXISTS stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY(thread, keyword));",
     ).map_err(error)?;
     for (table, name, declaration) in [
         ("sessions", "answered", "INTEGER NOT NULL DEFAULT 1"),
         ("jobs", "request", "TEXT"),
         ("jobs", "session", "TEXT"),
+        ("jobs", "author", "TEXT"),
+        ("replies", "author", "TEXT"),
     ] {
         let exists = tx
             .prepare(&format!("PRAGMA table_info({table})"))
@@ -119,6 +121,10 @@ pub struct Job {
     pub id: String,
     pub thread: String,
     pub input: Request,
+}
+pub struct ReplyReceipt {
+    pub session: String,
+    pub author: Option<String>,
 }
 pub struct Storage {
     db: Connection,
@@ -200,17 +206,34 @@ impl Storage {
             params![thread, command, workspace.to_string_lossy()],
         )
     }
-    pub fn known_replies(
+    pub fn reply_receipts(
         &self,
         thread: &str,
-        session: Option<&str>,
-    ) -> Result<HashSet<String>, String> {
+        messages: &[Message],
+    ) -> Result<HashMap<String, ReplyReceipt>, String> {
+        let timestamps = json!(
+            messages
+                .iter()
+                .map(|message| &message.ts)
+                .collect::<Vec<_>>()
+        );
         let mut statement = self
             .db
-            .prepare("SELECT ts FROM replies WHERE thread=?1 AND session=?2")
+            .prepare(
+                "SELECT ts,session,author FROM replies
+                 WHERE thread=?1 AND session IS NOT NULL AND ts IN (SELECT value FROM json_each(?2))",
+            )
             .map_err(error)?;
         statement
-            .query_map(params![thread, session], |r| r.get(0))
+            .query_map(params![thread, timestamps.to_string()], |r| {
+                Ok((
+                    r.get(0)?,
+                    ReplyReceipt {
+                        session: r.get(1)?,
+                        author: r.get(2)?,
+                    },
+                ))
+            })
             .map_err(error)?
             .collect::<Result<_, _>>()
             .map_err(error)
@@ -304,7 +327,7 @@ impl Storage {
         .collect();
         for id in &stopped {
             tx.execute(
-                "UPDATE jobs SET status='cancelled',answer=NULL,request=NULL WHERE id=?1",
+                "UPDATE jobs SET status='cancelled',answer=NULL,request=NULL,author=NULL WHERE id=?1",
                 [id],
             )
             .map_err(error)?;
@@ -362,12 +385,13 @@ impl Storage {
         thread: &str,
         session: &Session,
         answer: &str,
+        author: Option<&str>,
     ) -> Result<(), String> {
         let tx = self.db.transaction().map_err(error)?;
         Self::save_session(&tx, thread, session).map_err(error)?;
         tx.execute(
-            "UPDATE jobs SET status='ready',answer=?1 WHERE id=?2",
-            params![answer, job],
+            "UPDATE jobs SET status='ready',answer=?1,author=?2 WHERE id=?3",
+            params![answer, author, job],
         )
         .map_err(error)?;
         tx.commit().map_err(error)
@@ -383,24 +407,24 @@ impl Storage {
     }
     pub fn delivered(&mut self, job: &str, ts: &str) -> Result<bool, String> {
         let tx = self.db.transaction().map_err(error)?;
-        let delivered: Option<(String, Option<String>)> = tx
+        let delivered: Option<(String, Option<String>, Option<String>)> = tx
             .query_row(
-                "SELECT thread,session FROM jobs WHERE id=?1 AND status='sending'",
+                "SELECT thread,session,author FROM jobs WHERE id=?1 AND status='sending'",
                 [job],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()
             .map_err(error)?;
-        if let Some((thread, session)) = &delivered {
+        if let Some((thread, session, author)) = &delivered {
             if let Some(session) = session {
                 tx.execute(
-                    "INSERT OR IGNORE INTO replies VALUES (?1,?2,?3)",
-                    params![thread, ts, session],
+                    "INSERT OR IGNORE INTO replies (thread,ts,session,author) VALUES (?1,?2,?3,?4)",
+                    params![thread, ts, session, author],
                 )
                 .map_err(error)?;
             }
             tx.execute(
-                "UPDATE jobs SET status='delivered',answer=NULL,request=NULL WHERE id=?1",
+                "UPDATE jobs SET status='delivered',answer=NULL,request=NULL,author=NULL WHERE id=?1",
                 [job],
             )
             .map_err(error)?;
