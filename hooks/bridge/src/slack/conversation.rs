@@ -114,18 +114,23 @@ impl Conversation {
         let Some(url) = reply.chat_url else {
             return reply.answer;
         };
-        let label = match url.split_once("://").map(|(scheme, _)| scheme) {
-            Some("claude") => "claude ↗",
-            Some("codex") => "codex ↗",
+        let (label, header) = match url.split_once("://").map(|(scheme, _)| scheme) {
+            Some("claude") => ("claude ↗", true),
+            Some("codex") => ("codex ↗", true),
             _ if self.saved.as_ref().is_some_and(|s| s.answered) => return reply.answer,
-            _ => "chat",
+            _ => ("chat", false),
         };
-        let footer = format!("\n\n[{label}]({url})");
+        let link = format!("[{label}]({url})");
         let answer: String = reply
             .answer
             .chars()
-            .take(12000 - footer.chars().count())
+            .take(12000 - link.chars().count() - 2)
             .collect();
-        format!("{}{footer}", answer.trim_end())
+        let answer = answer.trim_end();
+        if header {
+            format!("{link}\n\n{answer}")
+        } else {
+            format!("{answer}\n\n{link}")
+        }
     }
 }
