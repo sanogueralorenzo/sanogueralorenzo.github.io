@@ -23,7 +23,7 @@ fn error(_: rusqlite::Error) -> String {
     "Local bridge storage failed".into()
 }
 
-fn timestamp_key(ts: &str) -> String {
+pub(super) fn timestamp_key(ts: &str) -> String {
     // Pad validated Slack timestamps so text comparisons preserve microsecond order.
     let (seconds, fraction) = ts.split_once('.').unwrap();
     format!("{seconds:0>15}.{fraction:0<6}")
@@ -49,7 +49,8 @@ fn open_db(folder: &Path) -> Result<(Connection, File), String> {
     tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, thread TEXT, status TEXT, answer TEXT, request TEXT, session TEXT, author TEXT);
          CREATE TABLE IF NOT EXISTS replies (thread TEXT, ts TEXT, session TEXT, author TEXT, PRIMARY KEY(thread, ts));
-         CREATE TABLE IF NOT EXISTS stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY(thread, keyword));",
+         CREATE TABLE IF NOT EXISTS stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY(thread, keyword));
+         CREATE TABLE IF NOT EXISTS reply_groups (id TEXT PRIMARY KEY, thread TEXT NOT NULL, payload TEXT NOT NULL, cleaned INTEGER NOT NULL DEFAULT 0);",
     ).map_err(error)?;
     for (table, name, declaration) in [
         ("sessions", "answered", "INTEGER NOT NULL DEFAULT 1"),
@@ -264,40 +265,98 @@ impl Storage {
             value
         }))
     }
-    pub fn admit(&self, job: &str, thread: &str, input: &Request) -> Result<bool, String> {
-        // An in-flight request can reach the bridge after the stop that covers it.
-        let cancelled: bool = self
+    pub fn reply_group(&self, id: &str) -> Result<Option<Value>, String> {
+        let payload: Option<String> = self
             .db
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM stops WHERE thread=?1 AND keyword=?2 AND ts>?3)",
-                params![
-                    thread,
-                    input.event.keyword(),
-                    timestamp_key(&input.event.ts)
-                ],
+                "SELECT payload FROM reply_groups WHERE id=?1",
+                [id],
                 |row| row.get(0),
             )
+            .optional()
             .map_err(error)?;
-        if cancelled {
-            self.db
-                .execute(
-                    "INSERT INTO jobs (id,thread,status) VALUES (?1,?2,'cancelled')",
-                    params![job, thread],
+        payload
+            .map(|payload| {
+                serde_json::from_str(&payload)
+                    .map_err(|_| "Local bridge saved group is invalid".into())
+            })
+            .transpose()
+    }
+
+    pub fn reply_groups(&self, team: &str, user: &str) -> Result<Vec<Value>, String> {
+        let mut statement = self.db.prepare(
+            "SELECT payload FROM reply_groups WHERE cleaned=0 AND json_extract(thread,'$[0]')=?1 AND json_extract(thread,'$[1]')=?2 ORDER BY rowid",
+        ).map_err(error)?;
+        statement
+            .query_map([team, user], |row| row.get::<_, String>(0))
+            .map_err(error)?
+            .map(|row| {
+                serde_json::from_str(&row.map_err(error)?)
+                    .map_err(|_| "Local bridge saved group is invalid".into())
+            })
+            .collect()
+    }
+
+    pub fn clean_reply_group(&self, id: &str) -> Result<bool, String> {
+        self.db.execute(
+            "UPDATE reply_groups SET cleaned=1 WHERE id=?1
+             AND NOT EXISTS (SELECT 1 FROM jobs WHERE jobs.id IN (SELECT value FROM json_each(reply_groups.payload,'$.jobs'))
+                             AND jobs.status IN ('queued','running','ready','failed'))",
+            [id],
+        ).map(|count| count == 1).map_err(error)
+    }
+
+    pub fn admit(&mut self, jobs: &[Job], group: Option<&Value>) -> Result<Vec<bool>, String> {
+        let tx = self.db.transaction().map_err(error)?;
+        let mut count: i64 = tx.query_row(
+            "SELECT count(*) FROM jobs WHERE status IN ('queued','running','ready','failed') AND request IS NOT NULL",
+            [], |row| row.get(0),
+        ).map_err(error)?;
+        let mut queued = Vec::with_capacity(jobs.len());
+        for job in jobs {
+            let cancelled: bool = tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM stops WHERE thread=?1 AND keyword=?2 AND ts>?3)",
+                    params![
+                        job.thread,
+                        job.input.event.keyword(),
+                        timestamp_key(&job.input.event.ts)
+                    ],
+                    |row| row.get(0),
                 )
                 .map_err(error)?;
-            return Ok(false);
+            if cancelled {
+                tx.execute(
+                    "INSERT INTO jobs (id,thread,status) VALUES (?1,?2,'cancelled')",
+                    params![job.id, job.thread],
+                )
+                .map_err(error)?;
+            } else {
+                if count >= 100 {
+                    return Err("Command queue is full".into());
+                }
+                tx.execute(
+                    "INSERT INTO jobs (id,thread,status,request) VALUES (?1,?2,'queued',?3)",
+                    params![
+                        job.id,
+                        job.thread,
+                        serde_json::to_string(&job.input).unwrap()
+                    ],
+                )
+                .map_err(error)?;
+                count += 1;
+            }
+            queued.push(!cancelled);
         }
-        let count: i64 = self.db.query_row("SELECT count(*) FROM jobs WHERE status IN ('queued','running','ready','failed') AND request IS NOT NULL", [], |r| r.get(0)).map_err(error)?;
-        if count >= 100 {
-            return Err("Command queue is full".into());
-        }
-        self.db
-            .execute(
-                "INSERT INTO jobs (id,thread,status,request) VALUES (?1,?2,'queued',?3)",
-                params![job, thread, serde_json::to_string(input).unwrap()],
+        if let Some(group) = group {
+            tx.execute(
+                "INSERT INTO reply_groups (id,thread,payload) VALUES (?1,?2,?3)",
+                params![jobs[0].id, jobs[0].thread, group.to_string()],
             )
             .map_err(error)?;
-        Ok(true)
+        }
+        tx.commit().map_err(error)?;
+        Ok(queued)
     }
     pub fn stop(
         &mut self,
@@ -448,6 +507,9 @@ pub fn job_id(event: &Event) -> String {
             storage_json(&json!([event.team, event.user, event.channel, event.ts])).as_bytes()
         )
     )
+}
+pub fn paired_job_id(id: &str, keyword: &str) -> String {
+    format!("{:x}", Sha256::digest(format!("{id}:{keyword}")))
 }
 
 pub fn storage_json(value: &Value) -> String {

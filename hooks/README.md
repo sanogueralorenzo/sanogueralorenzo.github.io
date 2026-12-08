@@ -7,6 +7,10 @@ and a Slack tab are open. One Rust bridge and one extension background worker
 serve all website adapters. Python handles setup and CLI adapters; Slack is the
 available website adapter.
 
+Start a Slack request with two configured keywords, such as `chat claude` or
+`claude chat`, to run both in parallel. Each posts its own reply in the same
+thread, and 👀 stays on the request until both are done.
+
 ## Setup or update
 
 1. Install Git, stable Rust/Cargo with a C compiler, Python 3.11+, Edge or Chrome,

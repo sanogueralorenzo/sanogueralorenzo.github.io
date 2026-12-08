@@ -8,7 +8,7 @@ use std::{
     sync::LazyLock,
 };
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Command {
     pub start: Vec<String>,
@@ -26,6 +26,11 @@ pub struct Config {
     pub workspace: PathBuf,
     pub projects: Vec<(Regex, PathBuf)>,
     pub commands: BTreeMap<String, Command>,
+}
+pub struct Route<'a> {
+    pub commands: Vec<(String, &'a Command)>,
+    pub project: Option<PathBuf>,
+    pub request: &'a str,
 }
 fn path(text: &str) -> Result<PathBuf, String> {
     let p = if text == "~" || text.starts_with("~/") {
@@ -107,7 +112,7 @@ impl Config {
             projects,
         })
     }
-    pub fn route(&self, text: &str) -> Result<(Command, Option<PathBuf>, String), String> {
+    pub fn route<'a>(&'a self, text: &'a str) -> Result<Route<'a>, String> {
         if text.is_empty() || text.starts_with(char::is_whitespace) || text.chars().count() > 12000
         {
             return Err("Invalid request".into());
@@ -115,15 +120,29 @@ impl Config {
         let (key, request) = text
             .split_once(char::is_whitespace)
             .ok_or("Request needs a keyword and text")?;
-        let request = request.trim();
+        let mut request = request.trim();
         if request.is_empty() {
             return Err("Request is empty".into());
         }
-        let command = self
-            .commands
-            .get(&key.to_ascii_lowercase())
-            .ok_or("Unknown keyword")?
-            .clone();
+        let key = key.to_ascii_lowercase();
+        let command = self.commands.get(&key).ok_or("Unknown keyword")?;
+        let mut commands = vec![(key.clone(), command)];
+        let (second, rest) = request
+            .split_once(char::is_whitespace)
+            .unwrap_or((request, ""));
+        let second = second.to_ascii_lowercase();
+        if second != key
+            && let Some(other) = self.commands.get(&second)
+        {
+            request = rest.trim();
+            if request.is_empty() {
+                return Err("Request is empty".into());
+            }
+            if command == other {
+                return Err("Choose two distinct commands".into());
+            }
+            commands.push((second, other));
+        }
         static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\w-]").unwrap());
         let mut first = usize::MAX;
         let mut project = None;
@@ -143,7 +162,11 @@ impl Config {
                 break;
             }
         }
-        Ok((command, project, request.to_owned()))
+        Ok(Route {
+            commands,
+            project,
+            request,
+        })
     }
 }
 #[derive(Clone, Deserialize, Serialize)]

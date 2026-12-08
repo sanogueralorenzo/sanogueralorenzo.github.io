@@ -104,6 +104,16 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
             one.mkdir(); two.mkdir()
             config = configuration(home, 'import json,os;from pathlib import Path;print(json.dumps({"session_id":Path.cwd().name,"answer":"completed"}))')
             config['projects'] = {'one':str(one),'two':str(two)}
+            claude = home/'claude.py'
+            claude.write_text('''import json,sys,time
+from pathlib import Path
+prompt=sys.stdin.read()
+release=Path(__file__).with_name('release')
+while not release.exists():
+ time.sleep(.01)
+print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+prompt.splitlines()[-1]}))
+''')
+            config['commands']['claude'] = {'start':[sys.executable,str(claude)],'resume':[sys.executable,str(claude),'{session_id}']}
             backend = Backend(home, config)
             db = sqlite3.connect(home/'hooks/slack/sessions.sqlite3')
             try:
@@ -127,6 +137,28 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
                 self.assertTrue(backend.request('POST', '/slack/claim', {'job':second})['claimed'])
                 backend.request('POST', '/slack/delivered', {'job':second,'ts':'2000000004.000001'})
                 self.assertEqual(backend.request('POST','/slack/recover',scope)['jobs'], [])
+                pair_event = event(ts='2000000005.000001', text='claude hook one compare')
+                pair = backend.request('POST', '/slack/run', pair_event)
+                claude_job, codex_job = pair['jobs']
+                backend.wait(claude_job, 'running')
+                self.assertEqual(backend.wait(codex_job)['answer'], 'completed')
+                self.assertFalse(backend.request('POST', '/slack/cleaned', {'job':pair['group']})['ok'])
+                self.assertTrue(backend.request('POST', '/slack/claim', {'job':codex_job})['claimed'])
+                self.assertTrue(backend.request('POST', '/slack/delivered', {'job':codex_job,'ts':'2000000006.000001'})['ok'])
+                self.assertEqual(backend.request('POST', '/slack/recover', scope)['jobs'], [pair])
+                self.assertEqual(backend.request('POST', '/slack/run', pair_event), pair)
+                self.assertFalse(backend.request('POST', '/slack/claim', {'job':codex_job})['claimed'])
+                (home/'release').touch()
+                self.assertEqual(backend.wait(claude_job)['answer'], 'one one compare')
+                self.assertTrue(backend.request('POST', '/slack/claim', {'job':claude_job})['claimed'])
+                self.assertTrue(backend.request('POST', '/slack/delivered', {'job':claude_job,'ts':'2000000007.000001'})['ok'])
+                self.assertEqual(backend.request('POST', '/slack/recover', scope)['jobs'], [pair])
+                self.assertTrue(backend.request('POST', '/slack/cleaned', {'job':pair['group']})['ok'])
+                self.assertEqual(backend.request('POST', '/slack/recover', scope)['jobs'], [])
+                reverse_event = event(ts='2000000008.000001', text='hook claude compare again')
+                reverse = backend.request('POST', '/slack/run', reverse_event)
+                self.assertEqual(backend.wait(reverse['jobs'][0])['answer'], 'completed')
+                self.assertEqual(backend.wait(reverse['jobs'][1])['answer'], 'one compare again')
             finally:
                 backend.stop()
                 db.close()

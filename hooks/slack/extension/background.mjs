@@ -74,11 +74,16 @@ async function dispatch(client, message) {
   client.requests.set(message.id, entry);
   try {
     const { action, payload } = message;
-    if (!["run", "wait", "recover", "history", "claim", "delivered"].includes(action)
-      || ["wait", "claim", "delivered"].includes(action) && !/^[a-f0-9]{64}$/.test(payload?.job)) throw new Error("Invalid Slack operation");
+    const jobId = /^[a-f0-9]{64}$/;
+    if (!["run", "wait", "recover", "history", "claim", "delivered", "cleaned"].includes(action)
+      || ["wait", "claim", "delivered", "cleaned"].includes(action) && !jobId.test(payload?.job)) throw new Error("Invalid Slack operation");
     if (action === "wait") { entry.job = payload.job; void update(entry.job); return; }
     const value = await request(`/slack/${action}`, payload);
-    if (action === "run" && !/^[a-f0-9]{64}$/.test(value.job)) throw new Error("Invalid bridge job");
+    if (action === "run" && !jobId.test(value.job)
+      && !(jobId.test(value.group) && Array.isArray(value.jobs) && value.jobs.length === 2
+        && value.jobs[0] === value.group && value.jobs.every(job => jobId.test(job)) && value.jobs[0] !== value.jobs[1])) {
+      throw new Error("Invalid bridge job");
+    }
     finish(entry, value);
   } catch (error) { finish(entry, undefined, error.message || "Bridge request failed."); }
 }

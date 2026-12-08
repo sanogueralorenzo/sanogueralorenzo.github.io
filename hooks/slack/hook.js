@@ -49,7 +49,8 @@
         is_archived: "This Slack conversation is archived. Use an active conversation.",
         ratelimited: "Slack rate limited requests. Retry later.",
       };
-      throw failure(messages[result.error] || `Slack ${method}: ${/^[a-z_]+$/.test(result.error) ? result.error : "request_failed"}`);
+      const error = failure(messages[result.error] || `Slack ${method}: ${/^[a-z_]+$/.test(result.error) ? result.error : "request_failed"}`);
+      throw Object.assign(error, { slackCode: result.error });
     }
     return result;
   }
@@ -68,8 +69,12 @@
     });
   }
   async function eyes(s, event, action) {
-    try { await api(s, `reactions.${action}`, { channel: event.channel, timestamp: event.ts, name: "eyes" }); }
-    catch { /* Reactions must not prevent command execution or delivery. */ }
+    try {
+      await api(s, `reactions.${action}`, { channel: event.channel, timestamp: event.ts, name: "eyes" });
+      return true;
+    } catch (error) {
+      return action === "remove" && ["no_reaction", "message_not_found"].includes(error?.slackCode);
+    }
   }
   async function history(s, event, after) {
     if (!event.thread_ts || event.thread_ts === event.ts) return [];
@@ -101,7 +106,7 @@
     const keyword = event.text.match(/^([!-~]{1,40})\s+[\s\S]*\S\s*$/)?.[1].toLowerCase();
     if (settings.keywords.includes(keyword)) return keyword;
   }
-  async function deliver(s, event, job, acknowledged) {
+  async function deliver(s, event, job, acknowledged, grouped = false) {
     const result = await bridge(s, "wait", { job });
     assertCurrent(s);
     if (result.skip) return;
@@ -113,27 +118,44 @@
     assertCurrent(s);
     const clientId = page.crypto.randomUUID();
     s.sent.add(clientId);
-    const posted = await api(s, "chat.postMessage", {
-      channel: event.channel, thread_ts: event.thread_ts || event.ts, markdown_text: result.answer,
-      client_msg_id: clientId, unfurl_links: "false", unfurl_media: "false",
-    });
+    let posted;
+    try {
+      posted = await api(s, "chat.postMessage", {
+        channel: event.channel, thread_ts: event.thread_ts || event.ts, markdown_text: result.answer,
+        client_msg_id: clientId, unfurl_links: "false", unfurl_media: "false",
+      });
+    } catch (error) {
+      throw Object.assign(error, { sendUncertain: true });
+    }
     s.seen.add(`${event.channel}:${posted.ts}`);
     await Promise.all([
       bridge(s, "delivered", { job: result.job, ts: posted.ts }),
-      acknowledged.then(() => eyes(s, event, "remove")),
+      grouped ? undefined : acknowledged.then(() => eyes(s, event, "remove")),
     ]);
     state.replies++;
     state.error = diagnostic || null;
+  }
+  async function deliverGroup(s, event, { group, jobs }, acknowledged) {
+    const results = await Promise.allSettled(jobs.map(job => deliver(s, event, job, acknowledged, true)));
+    const rejected = results.filter(result => result.status === "rejected");
+    if (rejected.every(result => result.reason?.sendUncertain)) {
+      await acknowledged;
+      if (await eyes(s, event, "remove")) await bridge(s, "cleaned", { job: group });
+    }
+    if (rejected.length) throw rejected[0].reason;
   }
   function track(s, event, admit, { stop = false, recovering = false } = {}) {
     state.pending++;
     const key = `${event.channel}:${event.thread_ts || event.ts}`;
     const acknowledged = recovering ? Promise.resolve() : eyes(s, event, "add");
-    let job;
+    let tracked;
     const submit = async () => {
-      job = await admit(acknowledged);
-      if (job) s.jobs.add(job);
-      return job;
+      const receipt = await admit(acknowledged);
+      const id = receipt?.group || receipt?.job;
+      if (!id || s.jobs.has(id)) return;
+      s.jobs.add(id);
+      tracked = id;
+      return receipt;
     };
     // Stops bypass both queues. Other requests are admitted in order without waiting for replies.
     const accepted = stop ? submit() : (s.admissions.get(key) || Promise.resolve()).then(submit);
@@ -142,10 +164,14 @@
       s.admissions.set(key, admission);
       void admission.then(() => { if (s.admissions.get(key) === admission) s.admissions.delete(key); });
     }
-    const work = (!stop && s.threads.get(key) || Promise.resolve()).then(async () => { const job = await accepted; if (job) await deliver(s, event, job, acknowledged); })
+    const work = (!stop && s.threads.get(key) || Promise.resolve()).then(async () => {
+      const receipt = await accepted;
+      if (receipt?.group) await deliverGroup(s, event, receipt, acknowledged);
+      else if (receipt?.job) await deliver(s, event, receipt.job, acknowledged);
+    })
       .catch(error => { if (current(s)) state.error = errorMessage(error); })
       .finally(() => {
-        s.jobs.delete(job);
+        s.jobs.delete(tracked);
         if (session === s) state.pending--;
         if (s.threads.get(key) === work) s.threads.delete(key);
         publishStatus();
@@ -157,12 +183,12 @@
     try {
       const result = await bridge(s, "recover", { team: s.team, user: s.user });
       assertCurrent(s);
-      for (const { job, event, stop } of result.jobs) {
+      for (const receipt of result.jobs) {
+        const { group, job, event, stop } = receipt;
         const key = `${event.channel}:${event.ts}`;
-        if (s.jobs.has(job)) continue;
-        s.jobs.add(job);
+        if (s.jobs.has(group || job)) continue;
         s.seen.add(key);
-        track(s, event, () => job, { stop, recovering: true });
+        track(s, event, () => receipt, { stop, recovering: true });
       }
     } catch (error) { if (current(s)) { state.error = errorMessage(error); publishStatus(); } }
   }
@@ -170,6 +196,10 @@
     sync();
     const keyword = acceptedKeyword(event, s);
     if (!keyword) return;
+    const [, second, request] = event.text.trimEnd().split(/\s+/, 3);
+    const paired = /^[!-~]{1,40}$/.test(second || "") && second.toLowerCase() !== keyword
+      && settings.keywords.includes(second.toLowerCase());
+    if (paired && !request) return;
     s.seen.add(`${event.channel}:${event.ts}`);
     const stop = /^\S+\s+stop\s*$/i.test(event.text);
     if (!stop && state.pending >= 100) { state.error = "Queue full. Send the command again later."; publishStatus(); return; }
@@ -181,10 +211,10 @@
     const scope = `${event.channel}:${payload.thread_ts}:${keyword}`;
     if (stop) {
       s.stops.set(scope, Math.max(s.stops.get(scope) || 0, Number(event.ts)));
-      track(s, event, async () => (await bridge(s, "run", payload)).job, { stop: true });
+      track(s, event, () => bridge(s, "run", payload), { stop: true });
       return;
     }
-    const stopped = () => Number(event.ts) < (s.stops.get(scope) || 0);
+    const stopped = () => !paired && Number(event.ts) < (s.stops.get(scope) || 0);
     track(s, event, async acknowledged => {
       if (stopped()) return;
       await acknowledged;
@@ -193,7 +223,7 @@
       if (stopped()) return;
       const messages = await history(s, event, after);
       if (stopped()) return;
-      return (await bridge(s, "run", { ...payload, messages, history_after: after })).job;
+      return bridge(s, "run", { ...payload, messages, history_after: after });
     });
   }
   function disconnect(s) {

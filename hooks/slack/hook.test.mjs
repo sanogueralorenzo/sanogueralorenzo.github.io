@@ -148,24 +148,42 @@ test('the context limit still applies when a new session needs full history', as
   f.page.agentHooks.dispose();
 });
 
-test('a reloaded page delivers accepted jobs and clears eyes without readmitting them', async () => {
+test('a reloaded page delivers the remaining reply of a pair without duplicating the first', async () => {
   let finish;
-  const first = fixture({ action: d => d.action === 'wait' ? new Promise(resolve => { finish = resolve; }) : undefined });
-  first.configure(); await settle();
-  first.sockets[0].event(message()); await settle();
-  const job = first.messages.find(m => m.action === 'run').id;
+  const pair = { group: 'first', jobs: ['first', 'second'] };
+  const keywords = ['chat', 'claude'];
+  const command = message({ text: 'claude chat review the rollout', thread_ts: '2000000000.000001' });
+  const first = fixture({ action(d) {
+    if (d.action === 'run') return pair;
+    if (d.action === 'wait') return d.payload.job === 'second'
+      ? new Promise(resolve => { finish = resolve; })
+      : { job: 'first', answer: 'First review' };
+  } });
+  first.configure({ keywords }); await settle();
+  first.sockets[0].event(command); await settle();
+  assert.equal(first.calls.filter(c => c.method === 'conversations.replies').length, 1);
+  assert.deepEqual(first.posts().map(c => [c.values.thread_ts, c.values.markdown_text]), [[command.thread_ts, 'First review']]);
+  assert.deepEqual(requestReactions(first), ['reactions.add:eyes']);
   first.page.agentHooks.dispose();
-  const recovered = { job: `job-${job}`, event: { channel: 'DSELF', ts: message().ts, thread_ts: message().ts } };
-  const next = fixture({ recovery: [recovered], action: d => d.action === 'wait'
-    ? { job: recovered.job, answer: 'Finished while page was closed' } : undefined });
-  next.configure(); await settle();
-  assert.equal(next.posts().length, 1);
-  assert.equal(next.posts()[0].values.markdown_text, 'Finished while page was closed');
+  const recovered = { ...pair, event: { channel: command.channel, ts: command.ts, thread_ts: command.thread_ts } };
+  const next = fixture({ recovery: [recovered], action(d) {
+    if (d.action === 'wait') return d.payload.job === 'first' ? { skip: true } : { job: 'second', answer: 'Second review' };
+    if (d.action === 'cleaned') return new Promise(() => {});
+  } });
+  next.configure({ keywords }); await settle();
+  assert.deepEqual(next.posts().map(c => [c.values.thread_ts, c.values.markdown_text]), [[command.thread_ts, 'Second review']]);
   assert.equal(next.messages.filter(m => m.action === 'run').length, 0);
   assert.deepEqual(requestReactions(next), ['reactions.remove:eyes']);
-  finish({ job: recovered.job, answer: 'Old page must not send' }); await settle();
-  assert.equal(first.posts().length, 0);
+  assert.deepEqual(next.messages.filter(m => m.action === 'cleaned').map(m => m.payload.job), ['first']);
+  finish({ job: 'second', answer: 'Old page must not send' }); await settle();
+  assert.equal(first.posts().length, 1);
   next.page.agentHooks.dispose();
+  const last = fixture({ recovery: [recovered], action: d => d.action === 'wait' ? { skip: true } : undefined });
+  last.configure({ keywords }); await settle();
+  assert.equal(last.posts().length, 0);
+  assert.deepEqual(requestReactions(last), ['reactions.remove:eyes']);
+  assert.deepEqual(last.messages.filter(m => m.action === 'cleaned').map(m => m.payload.job), ['first']);
+  last.page.agentHooks.dispose();
 });
 
 test('bridge reconnection recovers an accepted request whose admission response was lost', async () => {
