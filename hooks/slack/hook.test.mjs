@@ -25,7 +25,7 @@ function locks() {
   } };
 }
 
-function fixture({ manager = locks(), action, failPost = false, recovery = [], threadPage, beforeReaction } = {}) {
+function fixture({ manager = locks(), action, failPost = false, recovery = [], threadPage, beforeReaction, profiles = {} } = {}) {
   const calls = [], sockets = [], timers = new Map(), timeouts = new Map(), messages = [], listeners = new Map();
   let serial = 0, token = 'fixture', user = 'UTEST';
   const intervals = new Set();
@@ -44,13 +44,15 @@ function fixture({ manager = locks(), action, failPost = false, recovery = [], t
     crypto: { randomUUID: () => `fixture-${++serial}` },
     WebSocket: Socket,
     async fetch(url, options) {
-      const method = url.split('/').at(-1), values = Object.fromEntries(options.body);
+      const [path, query] = url.split('?');
+      const method = path.split('/').at(-1), values = Object.fromEntries(options.body || new URLSearchParams(query));
       calls.push({ method, values, options });
       if (method === 'reactions.add') await beforeReaction?.(values);
       if (method === 'chat.postMessage' && failPost) throw new Error('Unknown network delivery');
       let result = {};
       if (method === 'auth.test') result = { user_id: user };
       if (method === 'team.info') result = { team: { id: 'ETEST' } };
+      if (method === 'users.info') result = { user: { profile: profiles[values.user] } };
       if (method === 'conversations.replies') result = threadPage ? await threadPage(values) : { messages: [message({ ts: '2000000001.000001', text: 'Earlier context' })] };
       if (method === 'chat.postMessage') {
         result = { ts: `2000000099.${String(++serial).padStart(6, '0')}` };
@@ -116,10 +118,19 @@ test('long-thread continuation fetches only messages after the completed checkpo
 
 test('full thread context is deduplicated and sorted across pages and excludes future messages', async () => {
   const pages = [
-    [message({ ts: '2000000001.000003', text: 'Last' }), message({ ts: '2000000001.000001', text: 'First' })],
-    [message({ ts: '2000000001.000001', text: 'First, latest copy' }), message({ ts: '2000000001.000002', text: 'Middle' }), message({ ts: '2000000003.000001', text: 'Future' })],
+    [message({ ts: '2000000001.000004', text: 'Last' }), message({ ts: '2000000001.000001', user: 'UALICE', text: 'First' })],
+    [message({ ts: '2000000001.000001', user: 'UALICE', text: 'First, latest copy' }),
+      message({ ts: '2000000001.000002', user: 'UALICE', text: 'Middle' }),
+      message({ ts: '2000000001.000003', user: 'UUNKNOWN', text: 'Unnamed' }),
+      message({ ts: '2000000003.000001', user: 'UFUTURE', text: 'Future' })],
   ];
-  const f = fixture({ threadPage: values => ({ messages: pages[Number(values.cursor || 0)], response_metadata: { next_cursor: values.cursor ? '' : '1' } }) });
+  const f = fixture({
+    threadPage: values => ({ messages: pages[Number(values.cursor || 0)], response_metadata: { next_cursor: values.cursor ? '' : '1' } }),
+    profiles: {
+      UALICE: { first_name: 'Élodie', real_name: 'Élodie Sample', display_name: 'Elsewhere' },
+      UUNKNOWN: { display_name: 'An alias' },
+    },
+  });
   f.configure(); await settle();
   f.sockets[0].event(message({ thread_ts: '1999999999.000001' })); await settle();
   const calls = f.calls.filter(c => c.method === 'conversations.replies');
@@ -127,7 +138,13 @@ test('full thread context is deduplicated and sorted across pages and excludes f
   assert.ok(calls.every(c => !('oldest' in c.values)));
   const accepted = f.messages.find(m => m.action === 'run').payload;
   assert.equal(accepted.history_after, null);
-  assert.deepEqual(Array.from(accepted.messages, m => m.text), ['First, latest copy', 'Middle', 'Last']);
+  assert.deepEqual(Array.from(accepted.messages, m => [m.text, m.first_name]), [
+    ['First, latest copy', 'Élodie'], ['Middle', 'Élodie'], ['Unnamed', undefined], ['Last', undefined],
+  ]);
+  f.sockets[0].event(message({ thread_ts: '1999999999.000001', ts: '2000000002.000002' })); await settle();
+  assert.deepEqual(f.calls.filter(c => c.method === 'users.info').map(c => [c.values.user, c.options.method]), [
+    ['UALICE', 'GET'], ['UUNKNOWN', 'GET'],
+  ]);
   f.page.agentHooks.dispose();
 });
 

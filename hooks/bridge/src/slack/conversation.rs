@@ -31,9 +31,13 @@ fn desktop_link_author(line: &str, session: &str) -> Option<&'static str> {
     }
 }
 
-fn speaker_and_text<'a>(text: &'a str, receipt: Option<&'a ReplyReceipt>) -> (&'a str, &'a str) {
+fn speaker_and_text<'a>(
+    text: &'a str,
+    receipt: Option<&'a ReplyReceipt>,
+    speaker: &'a str,
+) -> (&'a str, &'a str) {
     let Some(receipt) = receipt else {
-        return ("User", text);
+        return (speaker, text);
     };
     if let Some((line, body)) = text.split_once('\n')
         && let Some(author) = desktop_link_author(line, &receipt.session)
@@ -51,7 +55,7 @@ fn speaker_and_text<'a>(text: &'a str, receipt: Option<&'a ReplyReceipt>) -> (&'
             body.trim_end_matches(['\r', '\n']),
         );
     }
-    (receipt.author.as_deref().unwrap_or("User"), text)
+    (receipt.author.as_deref().unwrap_or(speaker), text)
 }
 
 pub struct Conversation {
@@ -125,7 +129,8 @@ impl Conversation {
                 {
                     return None;
                 }
-                let (speaker, text) = speaker_and_text(&m.text, receipt);
+                let (speaker, text) =
+                    speaker_and_text(&m.text, receipt, m.speaker(&input.event.user));
                 Some(format!("{speaker}: {text}"))
             })
             .collect::<Vec<_>>()

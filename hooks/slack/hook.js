@@ -31,12 +31,15 @@
   function assertCurrent(s) {
     if (!current(s)) throw failure("Listener stopped or Slack account changed.");
   }
-  async function api(s, method, values = {}) {
+  async function api(s, method, values = {}, { get = false, deadline = AbortSignal.timeout(20000) } = {}) {
     assertCurrent(s);
-    const response = await page.fetch(`/api/${method}`, {
-      method: "POST", credentials: "same-origin", mode: "same-origin", redirect: "error",
-      signal: AbortSignal.any([s.abort.signal, AbortSignal.timeout(20000)]),
-      body: new URLSearchParams({ ...values, token: s.token }),
+    const query = get ? `?${new URLSearchParams(values)}` : "";
+    const response = await page.fetch(`/api/${method}${query}`, {
+      credentials: "same-origin", mode: "same-origin", redirect: "error",
+      signal: AbortSignal.any([s.abort.signal, deadline]),
+      ...(get
+        ? { method: "GET", headers: { Authorization: `Bearer ${s.token}` } }
+        : { method: "POST", body: new URLSearchParams({ ...values, token: s.token }) }),
     });
     assertCurrent(s);
     if (!response.ok) throw failure(response.status === 429 ? "Slack rate limited. Try later." : `Slack HTTP ${response.status}.`);
@@ -71,6 +74,31 @@
     try { await api(s, `reactions.${action}`, { channel: event.channel, timestamp: event.ts, name: "eyes" }); }
     catch { /* Reactions must not prevent command execution or delivery. */ }
   }
+  function firstName(s, user, deadline) {
+    if (!s.names.has(user)) {
+      const lookup = api(s, "users.info", { user }, { get: true, deadline }).then(result => {
+        const name = result.user?.profile?.first_name;
+        return typeof name === "string" ? name.trim().split(/\s+/, 1)[0] : undefined;
+      }).catch(() => { s.names.delete(user); });
+      s.names.set(user, lookup);
+    }
+    return s.names.get(user);
+  }
+  async function nameParticipants(s, messages) {
+    const users = [...new Set(messages.map(m => m.user))]
+      .filter(user => user !== s.user && /^[UW][A-Z0-9]+$/.test(user));
+    const names = new Map();
+    const deadline = AbortSignal.timeout(4000);
+    for (let i = 0; i < users.length && !deadline.aborted; i += 8) {
+      await Promise.all(users.slice(i, i + 8).map(async user => {
+        names.set(user, await firstName(s, user, deadline));
+      }));
+    }
+    return messages.map(message => {
+      const name = names.get(message.user);
+      return name ? { ...message, first_name: name } : message;
+    });
+  }
   async function history(s, event, after) {
     if (!event.thread_ts || event.thread_ts === event.ts) return [];
     if (after && Number(after) >= Number(event.ts)) return [];
@@ -90,7 +118,7 @@
       if (messages.size > 1000 || visited.has(cursor) && cursor) throw failure("Thread too large. Start a new thread.");
       visited.add(cursor);
     } while (cursor);
-    return [...messages.values()].sort((a, b) => Number(a.ts) - Number(b.ts));
+    return nameParticipants(s, [...messages.values()].sort((a, b) => Number(a.ts) - Number(b.ts)));
   }
   function acceptedKeyword(event, s) {
     if (!current(s) || event.type !== "message" || event.user !== s.user
@@ -249,7 +277,7 @@
       if (disposed || candidate.abort.signal.aborted || !settings.keywords.length
         || credential()?.team !== auth.team || credential()?.token !== auth.token) return;
       const s = session = { ...auth, abort: candidate.abort, started: Date.now() / 1000,
-        seen: new Set(), sent: new Set(), jobs: new Set(), threads: new Map(), admissions: new Map(), stops: new Map(), attempts: 0, sequence: 0 };
+        seen: new Set(), sent: new Set(), jobs: new Set(), threads: new Map(), admissions: new Map(), stops: new Map(), names: new Map(), attempts: 0, sequence: 0 };
       const held = new Promise(resolve => { s.release = resolve; });
       state.running = true; state.standby = false; state.error = null; publishStatus();
       try {

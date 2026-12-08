@@ -152,6 +152,21 @@ pub struct Message {
     pub ts: String,
     pub user: String,
     pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_name: Option<String>,
+}
+impl Message {
+    pub fn speaker(&self, requester: &str) -> &str {
+        if self.user == requester {
+            return "User";
+        }
+        static FIRST_NAME: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"\A\p{L}[\p{L}\p{M}'’.-]{0,79}\z").unwrap());
+        self.first_name
+            .as_deref()
+            .filter(|name| FIRST_NAME.is_match(name))
+            .unwrap_or("Participant")
+    }
 }
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
