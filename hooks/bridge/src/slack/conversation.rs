@@ -5,57 +5,35 @@ use super::{
     storage::{ReplyReceipt, Request, Session, Storage, storage_json},
 };
 use std::{
+    borrow::Cow,
     collections::HashMap,
     path::{Path, PathBuf},
 };
-
-fn desktop_link_author(line: &str, session: &str) -> Option<&'static str> {
-    let line = line.trim();
-    let url = if let Some(link) = line
-        .strip_prefix('<')
-        .and_then(|line| line.strip_suffix('>'))
-    {
-        link.split('|').next()?
-    } else {
-        line.strip_prefix('[')?
-            .strip_suffix(')')?
-            .split_once("](")?
-            .1
-    };
-    if url.strip_prefix("codex://threads/") == Some(session) {
-        Some("Codex")
-    } else if url.strip_prefix("claude://resume?session=") == Some(session) {
-        Some("Claude")
-    } else {
-        None
-    }
-}
 
 fn speaker_and_text<'a>(
     text: &'a str,
     receipt: Option<&'a ReplyReceipt>,
     speaker: &'a str,
-) -> (&'a str, &'a str) {
-    let Some(receipt) = receipt else {
-        return (speaker, text);
+) -> (&'a str, Cow<'a, str>) {
+    let Some(author) = receipt.and_then(|reply| reply.author.as_deref()) else {
+        return (speaker, text.into());
     };
-    if let Some((line, body)) = text.split_once('\n')
-        && let Some(author) = desktop_link_author(line, &receipt.session)
-    {
-        return (
-            receipt.author.as_deref().unwrap_or(author),
-            body.trim_start_matches(['\r', '\n']),
-        );
-    }
-    if let Some((body, line)) = text.rsplit_once('\n')
-        && let Some(author) = desktop_link_author(line, &receipt.session)
-    {
-        return (
-            receipt.author.as_deref().unwrap_or(author),
-            body.trim_end_matches(['\r', '\n']),
-        );
-    }
-    (receipt.author.as_deref().unwrap_or(speaker), text)
+    let Some((_, body)) = text
+        .strip_prefix('>')
+        .and_then(|text| text.split_once('\n'))
+    else {
+        return (author, text.into());
+    };
+    let body = body
+        .lines()
+        .map(|line| {
+            line.strip_prefix('>')
+                .map_or(line, |quoted| quoted.strip_prefix(' ').unwrap_or(quoted))
+        })
+        .skip_while(|line| line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    (author, body.into())
 }
 
 pub struct Conversation {
@@ -183,21 +161,27 @@ impl Conversation {
         let Some(url) = reply.chat_url else {
             return reply.answer;
         };
-        let link = match author {
-            Some(name) => format!("[{name} ↗]({url})"),
-            None if self.answered => return reply.answer,
-            None => format!("[chat]({url})"),
-        };
+        if let Some(name) = author {
+            let body = reply.answer.replace('\n', "\n> ");
+            let mut quoted = format!("> [{name} ↗]({url})\n>\n> {body}");
+            let mut units = 0;
+            if let Some((end, _)) = quoted.char_indices().find(|(_, ch)| {
+                units += ch.len_utf16();
+                units > 12000
+            }) {
+                quoted.truncate(end);
+            }
+            return quoted;
+        }
+        if self.answered {
+            return reply.answer;
+        }
+        let link = format!("[chat]({url})");
         let answer: String = reply
             .answer
             .chars()
             .take(12000 - link.chars().count() - 2)
             .collect();
-        let answer = answer.trim_end();
-        if author.is_some() {
-            format!("{link}\n\n{answer}")
-        } else {
-            format!("{answer}\n\n{link}")
-        }
+        format!("{}\n\n{link}", answer.trim_end())
     }
 }

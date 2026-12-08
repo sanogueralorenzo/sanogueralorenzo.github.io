@@ -91,12 +91,16 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         self.assertTrue(self.backend.request('POST', '/slack/delivered', {'job':codex,'ts':codex_ts})['ok'])
         messages = [
             {'ts':'2000000000.000001','user':'UOTHER','text':'Earlier discussion'},
-            {'ts':codex_ts,'user':'UTEST','text':f'<codex://threads/{original}|Codex :arrow_upper_right:>\n\nCodex reply'},
+            {'ts':codex_ts,'user':'UTEST','text':f'> <codex://threads/{original}|Codex :arrow_upper_right:>\n>\n> Codex reply'},
         ]
         self.assertIsNone(self.history('claude change'))
         claude = self.submit('claude change', messages=messages)
-        self.backend.wait(claude)
+        claude_reply = self.backend.wait(claude)
         assistant = self.runs()[-1]
+        self.assertEqual(
+            claude_reply['answer'],
+            f"> [Claude ↗](claude://resume?session={assistant['session']})\n>\n> answer",
+        )
         self.assertEqual((assistant['provider'], assistant['mode'], assistant['cwd']), ('claude', 'start', str(self.one)))
         self.assertIn('> UOTHER: Earlier discussion', assistant['prompt'])
         self.assertIn('> Codex: Codex reply', assistant['prompt'])
@@ -108,7 +112,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
             {'ts':'2000000002.000001','user':'UTEST','text':'claude change'},
             {'ts':'2000000002.200001','user':'UPRIYA','text':'A second opinion'},
             {'ts':'2000000002.300001','user':'UUNKNOWN','text':'Another opinion'},
-            {'ts':reply_ts,'user':'UTEST','text':f"<claude://resume?session={assistant['session']}|Claude :arrow_upper_right:>\n\nClaude reply\nContinued"},
+            {'ts':reply_ts,'user':'UTEST','text':f"> <claude://resume?session={assistant['session']}|Claude :arrow_upper_right:>\n>\n> Claude reply\n> Continued"},
         ])
         self.backend.stop()
         self.backend.start()

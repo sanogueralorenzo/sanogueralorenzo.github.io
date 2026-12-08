@@ -80,11 +80,11 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
             self.assertEqual(db.execute("SELECT * FROM sessions WHERE thread=?", (saved[0],)).fetchone(), saved)
             self.assertEqual(
                 b.wait(other)["answer"],
-                "[Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n\ncompleted",
+                "> [Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n>\n> completed",
             )
             self.assertIsNone(b.request("GET", "/health")["hooks"]["slack"]["error"])
             followup = self.submit(b, ts="2000000004.000001", text="chat continue", messages=[{"ts":"2000000002.000001","user":"UOTHER","text":"unfinished context"}])
-            self.assertTrue(b.wait(followup)["answer"].startswith("[Codex ↗]("))
+            self.assertTrue(b.wait(followup)["answer"].startswith("> [Codex ↗]("))
             runs = [json.loads(line) for line in (self.home / "runs.jsonl").read_text().splitlines()]
             self.assertEqual(len(runs), 3)
             self.assertEqual(runs[-1]["session"], "early-session")
