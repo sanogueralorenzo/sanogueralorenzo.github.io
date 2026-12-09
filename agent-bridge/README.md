@@ -2,9 +2,9 @@
 
 Start a Codex or Claude session from Slack or GitHub and continue it in the desktop app.
 
-[![Slack hook](slack-banner.png)](slack/README.md)
+[![Slack hook](slack/banner.png)](slack/README.md)
 
-[![GitHub hook](github-banner.png)](github/README.md)
+[![GitHub hook](github/banner.png)](github/README.md)
 
 ## Setup or update
 
