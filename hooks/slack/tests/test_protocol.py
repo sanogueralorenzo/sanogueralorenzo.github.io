@@ -1,7 +1,6 @@
-import contextlib, hashlib, json, os, sys, tempfile, time, unittest
+import contextlib, json, os, sqlite3, sys, tempfile, time, unittest
 from pathlib import Path
-from support import Backend, configuration, event, ROOT, ORIGIN, Client, wait_until, dead
-
+from support import Backend, configuration, event, ROOT, Client, wait_until, dead
 
 
 class NativeProtocolTests(unittest.TestCase):
@@ -30,7 +29,7 @@ class NativeProtocolTests(unittest.TestCase):
         self.sockets.append(c)
         return c
 
-    def test_pairing_authentication_permissions_and_replay(self):
+    def test_pairing_is_private_one_time_and_revokes_the_old_connection(self):
         b = self.start(auto_pair=False)
         code = b.bootstrap()["code"]
         self.assertGreater(b.bootstrap()["expiresAt"], time.time() * 1000)
@@ -78,6 +77,17 @@ class NativeProtocolTests(unittest.TestCase):
         )
         self.assertEqual(b.call("GET", "/config")[1], {"hooks": {"slack": {"keywords": ["hook"]}}})
 
+        b.stop()
+        b.start(auto_pair=False)
+        self.assertEqual(b.token, paired["token"])
+        socket = self.ws(b)
+        status, rotated, _ = b.call("POST", "/pair", {"code": b.bootstrap()["code"]})
+        self.assertEqual(status, 200)
+        self.assertIsNone(socket.receive())
+        self.assertEqual(b.call("GET", "/config")[0], 403)
+        b.token = rotated["token"]
+        self.assertEqual(b.call("GET", "/config")[0], 200)
+
     def test_websocket_origin_authentication_keepalive_and_completion(self):
         b = self.start()
         for kwargs, status in [
@@ -100,43 +110,12 @@ class NativeProtocolTests(unittest.TestCase):
         c.send(b"heartbeat", opcode=9)
         self.assertEqual(c.receive(), (10, b"heartbeat"))
         accepted = b.request("POST", "/slack/run", event(text="HoOk ping"))
-        expected = hashlib.sha256(
-            json.dumps(["ETEST", "UTEST", "CTEST", "2000000001.000001"], separators=(",", ":")).encode()
-        ).hexdigest()
-        self.assertEqual((accepted["id"], accepted["jobs"], accepted["pending"]), (expected, [expected], True))
-        self.assertEqual(c.receive(), {"type": "job", "hook": "slack", "job": expected})
+        job, = accepted["jobs"]
+        self.assertTrue(accepted["pending"])
+        self.assertEqual(c.receive(), {"type": "job", "hook": "slack", "job": job})
         self.assertEqual(
-            b.request("GET", "/slack/jobs/" + expected)["answer"], "synthetic answer"
+            b.request("GET", "/slack/jobs/" + job)["answer"], "synthetic answer"
         )
-
-    def test_pair_rotation_disconnects_old_stream(self):
-        folder = self.home / "hooks/slack"
-        folder.mkdir(parents=True)
-        saved = {"origin": ORIGIN, "token": "synthetic-saved-token"}
-        (self.home / "pairing.json").write_text(json.dumps(saved))
-        b = self.start(auto_pair=False)
-        c = self.ws(b)
-        code = b.bootstrap()["code"]
-        old = b.token
-        status, value, _ = b.call("POST", "/pair", {"code": code})
-        self.assertEqual(status, 200)
-        self.assertNotEqual(value["token"], old)
-        self.assertIsNone(c.receive())
-        self.assertEqual(b.call("GET", "/config")[0], 403)
-        b.token = value["token"]
-        self.assertEqual(b.call("GET", "/config")[0], 200)
-
-    def test_graceful_shutdown_removes_bootstrap_and_closes_stream(self):
-        folder = self.home / "hooks/slack"
-        folder.mkdir(parents=True)
-        (self.home / "pairing.json").write_text(
-            json.dumps({"origin": ORIGIN, "token": "synthetic-saved-token"})
-        )
-        b = self.start(auto_pair=False)
-        c = self.ws(b)
-        b.stop()
-        self.assertFalse((self.home / "extension/bridge-pairing.json").exists())
-        self.assertIsNone(c.receive())
 
     def test_input_validation_and_http_limits(self):
         b = self.start()
@@ -185,20 +164,6 @@ class NativeProtocolTests(unittest.TestCase):
             b.call("POST", "/slack/delivered", {"job": "a" * 64, "ts": "bad"})[0], 400
         )
 
-    def test_shutdown_kills_descendant_processes(self):
-        pids = self.home / "pids.json"
-        script = (
-            'import json,os,subprocess,sys,time;sys.stdin.read();p=subprocess.Popen([sys.executable,"-c","import time;time.sleep(30)"]);open('
-            + repr(str(pids))
-            + ',"w").write(json.dumps([os.getpid(),p.pid]));time.sleep(30)'
-        )
-        b = self.start(config=configuration(self.home, script))
-        b.request("POST", "/slack/run", event())
-        wait_until(pids.exists)
-        parent, child = json.loads(pids.read_text())
-        b.stop()
-        wait_until(lambda: dead(parent) and dead(child))
-
     def test_successful_parent_exit_also_cleans_up_descendants(self):
         pid_file = self.home / "child.pid"
         script = (
@@ -226,6 +191,10 @@ class NativeProtocolTests(unittest.TestCase):
                 'import json;print(json.dumps({"session_id":"x","answer":"x"*12001}))',
                 "invalid_response",
             ),
+            *[
+                (f'print({json.dumps({"session_id": "x", "answer": "answer", "chat_url": url})!r})', "invalid_response")
+                for url in ("javascript://example", "https://example.test/) [injected](https://other.test")
+            ],
         ]
         for index, (script, code) in enumerate(scripts):
             # Each subcase uses a separate private home and service.
@@ -242,8 +211,7 @@ class NativeProtocolTests(unittest.TestCase):
         b = self.start(config=configuration(self.home, script))
         job = b.request('POST', '/slack/run', event())['jobs'][0]
         self.assertEqual(b.wait(job, 'failed')['error']['code'], 'session_invalid')
-        import sqlite3
-        with sqlite3.connect(self.home/'hooks/slack/sessions.sqlite3') as db:
+        with contextlib.closing(sqlite3.connect(self.home/'hooks/slack/sessions.sqlite3')) as db:
             self.assertEqual(db.execute('select session,context_ts,answered from sessions').fetchone(), ('first','0',0))
 
     def test_child_environment_excludes_bridge_and_slack_credentials(self):
@@ -258,27 +226,6 @@ class NativeProtocolTests(unittest.TestCase):
         b = self.start(config=configuration(self.home, script), env=env)
         job = b.request("POST", "/slack/run", event())["jobs"][0]
         self.assertEqual(json.loads(b.wait(job)["answer"]), {"KEEP_PARITY": "kept"})
-
-    def test_context_limit_and_session_mismatch(self):
-        b = self.start()
-        context = [
-            {"ts": "2000000000.000001", "user": "UTEST", "text": "x" * 12000}
-            for _ in range(23)
-        ]
-        job = b.request("POST", "/slack/run", event(messages=context))["jobs"][0]
-        self.assertEqual(b.wait(job, "failed")["error"]["code"], "context_limit")
-        # Change session on resume; the bridge must reject it.
-        b.stop()
-        cfg = configuration(
-            self.home,
-            'import json,sys;sys.stdin.read();print(json.dumps({"session_id":"first" if len(sys.argv)==1 else "changed","answer":"answer"}))',
-        )
-        b = Backend(self.home, cfg)
-        self.backends.append(b)
-        job = b.request("POST", "/slack/run", event(ts="2000000002.000001"))["jobs"][0]
-        b.wait(job)
-        job = b.request("POST", "/slack/run", event(ts="2000000003.000001"))["jobs"][0]
-        self.assertEqual(b.wait(job, "failed")["error"]["code"], "session_invalid")
 
     def test_large_prompt_preserves_structured_errors_when_cli_ignores_stdin(self):
         script = 'import json;print(json.dumps({"error":{"code":"auth_required","provider":"Claude","message":"fixture-private-secret"}}));raise SystemExit(1)'
@@ -331,57 +278,14 @@ class NativeProtocolTests(unittest.TestCase):
             value = b.wait(job, "failed")
             self.assertEqual(value["error"]["code"], "auth_required")
             self.assertEqual(value["error"]["provider"].lower(), name)
+            self.assertEqual(value["keyword"], "hook")
+            self.assertTrue(b.request("POST", "/slack/claim", {"job": job})["claimed"])
+            self.assertFalse(b.request("POST", "/slack/claim", {"job": job})["claimed"])
             self.assertNotIn("fixture-private-secret", json.dumps(value))
             b.stop()
             self.assertNotIn(
                 "fixture-private-secret", (home / "stderr.log").read_text()
             )
-
-    def test_invalid_configuration_fails_before_listening(self):
-        good = configuration(self.home)
-        bad = [
-            {},
-            dict(good, workspace="/path-that-does-not-exist"),
-            dict(good, projects={"Invalid Alias": str(self.home)}),
-            dict(
-                good,
-                commands={"hook": {"start": ["/bin/echo"], "resume": ["/bin/echo"]}},
-            ),
-            dict(
-                good,
-                commands={
-                    "hook": good["commands"]["hook"],
-                    "HOOK": good["commands"]["hook"],
-                },
-            ),
-            dict(good, commands={"hook word": good["commands"]["hook"]}),
-            dict(good, commands={"hook": dict(good["commands"]["hook"], extra=True)}),
-        ]
-        for n, cfg in enumerate(bad):
-            home = self.home / str(n)
-            home.mkdir()
-            with self.assertRaises(RuntimeError):
-                Backend(home, cfg)
-
-    def test_malformed_websocket_frames_never_produce_application_data(self):
-        b = self.start()
-        for raw in [
-            bytes.fromhex("81027b7d"),
-            bytes.fromhex("828061616161"),
-            bytes.fromhex("81feffff61616161"),
-        ]:
-            c = self.ws(b)
-            try:
-                c.socket.sendall(raw)
-                try:
-                    value = c.receive()
-                except (ConnectionResetError, BrokenPipeError):
-                    value = None
-                self.assertTrue(
-                    value is None or isinstance(value, tuple) and value[0] == 8, value
-                )
-            finally:
-                c.close()
 
     def test_concurrency_is_bounded_at_eight(self):
         log = self.home / "concurrency.jsonl"

@@ -1,5 +1,6 @@
 """Slack listener recovery and bridge restarts."""
 
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -9,7 +10,7 @@ import tempfile
 import time
 import unittest
 
-from support import Backend, bridge_binary, configuration, event
+from support import Backend, bridge_binary, configuration, dead, event, wait_until
 
 
 class RecoveryTests(unittest.TestCase):
@@ -19,7 +20,7 @@ class RecoveryTests(unittest.TestCase):
             project = home / 'original project'
             project.mkdir()
             script = home / 'agent.py'
-            script.write_text('''import json,os,sys,time
+            script.write_text('''import json,os,subprocess,sys,time
 from pathlib import Path
 root=Path(__file__).parent
 prompt=sys.stdin.read()
@@ -28,6 +29,8 @@ print(json.dumps({'type':'session','session_id':session}),flush=True)
 with (root/'runs.jsonl').open('a') as log:
  log.write(json.dumps({'cwd':os.getcwd(),'session':session,'prompt':prompt,'resumed':len(sys.argv)>1})+'\\n')
 if prompt.endswith('hold'):
+ child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])
+ (root/'pids.json').write_text(json.dumps([os.getpid(),child.pid]))
  while True: time.sleep(.1)
 print(json.dumps({'session_id':session,'answer':'completed'}))
 ''')
@@ -42,7 +45,7 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
                 first = event(channel='CSECOND', ts='2000000002.000001', thread_ts='2000000002.000001', text='hook demo hold')
                 running = backend.request('POST', '/slack/run', first)['jobs'][0]
                 backend.wait(running, 'running')
-                with sqlite3.connect(home/'hooks/slack/sessions.sqlite3') as db:
+                with closing(sqlite3.connect(home/'hooks/slack/sessions.sqlite3')) as db:
                     end = time.monotonic()+5
                     while db.execute("SELECT session FROM sessions WHERE json_extract(thread,'$[2]')='CSECOND'").fetchone() is None:
                         self.assertLess(time.monotonic(), end)
@@ -58,7 +61,11 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
                     self.assertEqual(backend.request('POST', '/slack/recover', other), {'requests':[]})
                 with self.assertRaises(ValueError):
                     backend.request('POST', '/slack/recover', dict(scope,token='synthetic-secret'))
+                pids_file = home/'pids.json'
+                wait_until(pids_file.exists)
+                pids = json.loads(pids_file.read_text())
                 backend.stop()
+                wait_until(lambda: all(dead(pid) for pid in pids))
                 backend.start()
                 self.assertEqual(backend.request('POST', '/slack/recover', scope), {'requests':[]})
                 for job in (ready, running, queued):

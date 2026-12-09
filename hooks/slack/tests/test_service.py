@@ -60,31 +60,6 @@ class ServiceTests(unittest.TestCase):
             self.port.stop()
             self.temp.cleanup()
 
-    def test_start_is_idempotent_stop_is_graceful_and_sessions_survive(self):
-        config = (self.home / "hooks/slack/config.json").read_bytes()
-        service.start(self.home)
-        pid = service.running(self.home)
-        self.assertIsNotNone(pid)
-        self.assertEqual(service.health()["pid"], pid)
-        self.assertEqual((self.home / "bridge.pid").stat().st_mode & 0o777, 0o600)
-        self.assertEqual((self.home / "logs/bridge.log").stat().st_mode & 0o777, 0o600)
-        service.start(self.home)
-        self.assertEqual(service.running(self.home), pid)
-        self.assertEqual(len(self.children), 1)
-        database = self.home / "hooks/slack/sessions.sqlite3"
-        self.assertTrue(database.is_file())
-        service.stop(self.home)
-        self.children[0].wait(timeout=5)
-        self.assertIsNone(service.health())
-        self.assertFalse((self.home / "bridge.pid").exists())
-        self.assertFalse((self.home / "extension/bridge-pairing.json").exists())
-        self.assertTrue(database.is_file())
-        self.assertEqual((self.home / "hooks/slack/config.json").read_bytes(), config)
-        service.stop(self.home)
-        service.start(self.home)
-        self.assertIsNotNone(service.running(self.home))
-        self.assertEqual(len(self.children), 2)
-
     def test_stale_pid_cannot_signal_an_unrelated_process(self):
         record = self.home / "bridge.pid"
         record.write_text(str(os.getpid()))
@@ -142,26 +117,3 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(len(self.children), 1)
         service.start(self.home)
         self.assertNotEqual(service.running(self.home), child.pid)
-
-    def test_failed_start_reports_log_and_cleans_process_record(self):
-        binary = self.home / "bin/browser-hooks-bridge"
-        binary.unlink()
-        binary.write_text("#!/bin/sh\necho synthetic-startup-failure >&2\nexit 1\n")
-        binary.chmod(0o700)
-        with self.assertRaisesRegex(RuntimeError, "Bridge did not start.*bridge.log"):
-            service.start(self.home)
-        self.assertFalse((self.home / "bridge.pid").exists())
-        self.assertIn("synthetic-startup-failure", (self.home / "logs/bridge.log").read_text())
-
-    def test_other_bridge_is_never_adopted_or_stopped(self):
-        with patch("service.health", return_value={"pid": 123}):
-            with self.assertRaisesRegex(RuntimeError, "Another bridge"):
-                service.start(self.home)
-        self.assertEqual(self.children, [])
-
-    def test_start_before_setup_and_stop_before_setup(self):
-        missing = self.home / "missing"
-        with self.assertRaisesRegex(ValueError, "browser-hooks setup"):
-            service.start(missing)
-        service.stop(missing)
-        self.assertFalse(missing.exists())

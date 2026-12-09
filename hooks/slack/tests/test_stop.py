@@ -1,5 +1,6 @@
 """Thread stop commands cancel work without losing native conversation state."""
 
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -57,7 +58,7 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
         b = self.start(config)
         running = self.submit(b, text="chat demo hold")
         wait_until((self.home / "pids.json").exists)
-        with sqlite3.connect(self.home / "hooks/slack/sessions.sqlite3") as db:
+        with closing(sqlite3.connect(self.home / "hooks/slack/sessions.sqlite3")) as db:
             wait_until(lambda: db.execute("SELECT count(*) FROM sessions").fetchone()[0] == 1)
             saved = db.execute("SELECT * FROM sessions").fetchone()
             queued = self.submit(b, ts="2000000002.000001", text="chat must not run")

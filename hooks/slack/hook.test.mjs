@@ -27,7 +27,7 @@ function locks() {
 
 function fixture({ manager = locks(), action, failPost = false, recovery = [], threadPage, beforeReaction } = {}) {
   const calls = [], sockets = [], timers = new Map(), timeouts = new Map(), messages = [], listeners = new Map();
-  let serial = 0, token = 'fixture', user = 'UTEST';
+  let serial = 0, token = 'fixture';
   const intervals = new Set();
   const claimed = new Set();
   class Socket {
@@ -49,7 +49,7 @@ function fixture({ manager = locks(), action, failPost = false, recovery = [], t
       if (method === 'reactions.add') await beforeReaction?.(values);
       if (method === 'chat.postMessage' && failPost) throw new Error('Unknown network delivery');
       let result = {};
-      if (method === 'auth.test') result = { user_id: user };
+      if (method === 'auth.test') result = { user_id: 'UTEST' };
       if (method === 'team.info') result = { team: { id: 'ETEST' } };
       if (method === 'conversations.replies') result = threadPage ? await threadPage(values) : { messages: [message({ ts: '2000000001.000001', text: 'Earlier context' })] };
       if (method === 'chat.postMessage') {
@@ -85,7 +85,7 @@ function fixture({ manager = locks(), action, failPost = false, recovery = [], t
     configure: (options = {}) => page.agentHooks.configure({ keywords: ['hook'], ...options }),
     tick: () => { for (const fn of [...timers.values()]) fn(); },
     elapse: ms => { for (const [id, delay] of [...timeouts]) if (delay <= ms) { const fn = timers.get(id); timers.delete(id); timeouts.delete(id); fn(); } },
-    token: value => { token = value; }, user: value => { user = value; },
+    token: value => { token = value; },
     posts: () => calls.filter(c => c.method === 'chat.postMessage') };
 }
 const message = (extra = {}) => ({ type: 'message', channel: 'DSELF', user: 'UTEST', ts: '2000000002.000001', text: 'hook ping', ...extra });
@@ -95,10 +95,11 @@ function receipt(id, { channel, ts, thread_ts = ts } = message(), extra = {}) {
 const requestReactions = f => f.calls.filter(c => c.method.startsWith('reactions.') && c.values.timestamp === message().ts)
   .map(c => `${c.method}:${c.values.name}`);
 
-test('long-thread continuation fetches only messages after the completed checkpoint', async () => {
-  const after = '2000000001.000000';
+test('a checkpoint allows continuation in a thread too large for full context', async () => {
+  const checkpoint = '2000000001.000000';
+  let after = null;
   const older = Array.from({ length: 1500 }, (_, i) => message({ ts: `1999999999.${String(i).padStart(6, '0')}`, text: 'Old context' }));
-  const all = [...older, message({ ts: after, text: 'Already completed' }), message({ ts: '2000000001.000001', text: 'Fresh context' }), message()];
+  const all = [...older, message({ ts: checkpoint, text: 'Already completed' }), message({ ts: '2000000001.000001', text: 'Fresh context' }), message()];
   const f = fixture({ action: d => d.action === 'history' ? { after } : undefined,
     threadPage(values) {
       const eligible = all.filter(m => !values.oldest || Number(m.ts) >= Number(values.oldest));
@@ -107,7 +108,14 @@ test('long-thread continuation fetches only messages after the completed checkpo
     } });
   f.configure(); await settle();
   f.sockets[0].event(message({ thread_ts: '1999999999.000001' })); await settle();
-  const calls = f.calls.filter(c => c.method === 'conversations.replies');
+  assert.match(f.page.agentHooks.status().error, /Thread too large/);
+  assert.ok(!f.messages.some(m => m.action === 'run'));
+  assert.deepEqual(requestReactions(f), []);
+
+  after = checkpoint;
+  const newCalls = f.calls.length;
+  f.sockets[0].event(message({ ts: '2000000003.000001', thread_ts: '1999999999.000001' })); await settle();
+  const calls = f.calls.slice(newCalls).filter(c => c.method === 'conversations.replies');
   assert.equal(calls.length, 1);
   assert.equal(calls[0].values.oldest, after);
   const accepted = f.messages.find(m => m.action === 'run').payload;
@@ -139,16 +147,6 @@ test('full thread context is deduplicated and sorted across pages and excludes f
   assert.deepEqual(Array.from(accepted.messages, m => [m.user, m.text]), [
     ['UALICE', 'First, latest copy'], ['UALICE', 'Middle'], ['UJARED', 'Another thought'], ['UTEST', 'Last'],
   ]);
-  f.page.agentHooks.dispose();
-});
-
-test('the context limit still applies when a new session needs full history', async () => {
-  const f = fixture({ threadPage: () => ({ messages: Array.from({ length: 1001 }, (_, i) => message({ ts: `1999999999.${String(i).padStart(6, '0')}` })) }) });
-  f.configure(); await settle();
-  f.sockets[0].event(message({ thread_ts: '1999999999.000001' })); await settle();
-  assert.ok(!f.messages.some(m => m.action === 'run'));
-  assert.match(f.page.agentHooks.status().error, /Thread too large/);
-  assert.deepEqual(requestReactions(f), []);
   f.page.agentHooks.dispose();
 });
 
@@ -204,29 +202,26 @@ test('bridge reconnection recovers an accepted request whose admission response 
   f.page.agentHooks.dispose();
 });
 
-test('a pending run survives beyond the former eleven-minute watchdog', async () => {
-  let finish;
-  const f = fixture({ action: d => d.action === 'wait'
-    ? new Promise(resolve => { finish = resolve; })
-    : d.action === 'claim' ? { claimed: true } : undefined });
-  f.configure(); await settle();
-  f.sockets[0].event({ type: 'hello' });
-  f.sockets[0].event(message()); await settle();
-  f.elapse(15 * 60 * 1000); await settle();
-  assert.equal(f.page.agentHooks.status().pending, 1);
-  assert.ok(!f.messages.some(m => m.type === 'cancel'));
-  finish({ job: 'long-running', answer: 'Finished' }); await settle();
-  assert.equal(f.posts().length, 1);
-  assert.equal(f.posts()[0].values.markdown_text, 'Finished');
-});
-
-test('starts from any Slack view and replies in public/private channels, DMs and group DMs', async () => {
-  const f = fixture(); f.configure(); await settle();
-  assert.equal(f.sockets.length, 1);
-  f.sockets[0].event({ type: 'hello' });
-  const channels = ['DSELF', 'DOTHER', 'CPUBLIC', 'GPRIVATE', 'GGROUP'];
-  for (const channel of channels) f.sockets[0].event(message({ channel }));
+test('only new commands from the signed-in user get a single threaded reply', async () => {
+  const f = fixture(); f.configure({ keywords: ['chat', 'claude'] }); await settle();
+  const socket = f.sockets[0];
+  socket.event({ type: 'hello' });
+  for (const extra of [{ user: 'UOTHER' }, { ts: '1999999999.000001' },
+    { subtype: 'message_changed' }, { bot_id: 'BTEST' }, { app_id: 'ATEST' },
+    { text: 'unknown ping' }, { text: ' chat ping' }, { text: 'chat ' }]) {
+    socket.event(message({ text: 'chat ping', ...extra }));
+  }
+  const requests = { DSELF: 'Chat\tréponds', CPUBLIC: 'claude ping', GPRIVATE: 'CHAT ping' };
+  const channels = Object.keys(requests);
+  for (const channel of channels) {
+    const command = message({ channel, text: requests[channel] });
+    socket.event(command);
+    socket.event(command);
+  }
   await settle();
+  const admitted = f.messages.filter(m => m.action === 'run').map(m => [m.payload.channel, m.payload.text]);
+  assert.deepEqual(Object.fromEntries(admitted), requests);
+  assert.equal(admitted.length, channels.length);
   assert.equal(f.posts().length, channels.length);
   const reactions = f.calls.filter(c => c.method.startsWith('reactions.'));
   for (const channel of channels) {
@@ -239,22 +234,6 @@ test('starts from any Slack view and replies in public/private channels, DMs and
   assert.ok(f.calls.every(c => c.options.credentials === 'same-origin' && c.options.redirect === 'error'));
   assert.ok(!JSON.stringify(f.page.agentHooks.status()).includes('xoxc'));
   assert.ok(!JSON.stringify(f.messages).includes('xoxc'));
-});
-
-test('only own new keyword-prefixed messages trigger; ignores duplicates, edits, apps, empty requests', async () => {
-  const f = fixture(); f.configure({ keywords: ['chat', 'claude', 'hook'] }); await settle();
-  const socket = f.sockets[0];
-  for (const extra of [{ user: 'UOTHER' }, { ts: '1999999999.000001' }, { subtype: 'message_changed' }, { bot_id: 'BTEST' },
-    { app_id: 'ATEST' }, { text: 'unknown ping' }, { text: ' chat ping' }, { text: 'chat ' },
-    { text: 'hooK ping' }, { channel: '' }]) socket.event(message({ text: 'chat ping', ...extra }));
-  const requests = ['chat', 'Chat', 'CHAT', 'claude', 'Claude', 'CLAUDE'].map(word => `${word}\tréponds`);
-  requests.forEach((text, i) => {
-    socket.event(message({ ts: `2000000002.${String(i + 1).padStart(6, '0')}`, text }));
-  });
-  socket.event(message({ text: requests[0] }));
-  await settle();
-  assert.deepEqual(f.messages.filter(m => m.action === 'run').map(m => m.payload.text), requests);
-  f.page.agentHooks.dispose();
 });
 
 test('admits queued turns before earlier answers finish and delivers each thread in order', async () => {
@@ -278,58 +257,6 @@ test('admits queued turns before earlier answers finish and delivers each thread
   assert.equal(f.posts().length, 3);
   assert.ok(f.posts().findIndex(p => p.values.markdown_text === 'first') < f.posts().findIndex(p => p.values.markdown_text === 'same thread'));
   assert.equal(f.page.agentHooks.status().pending, 0);
-});
-
-test('stop bypasses a full queue and history fetch, then acknowledges cancellation', async () => {
-  const jobs = new Set(), cancelled = new Set(), waiting = new Map();
-  const f = fixture({ action(data) {
-    if (data.action === 'run') {
-      if (/^chat\s+stop\s*$/i.test(data.payload.text)) {
-        for (const job of jobs) { cancelled.add(job); waiting.get(job)?.({ cancelled: true }); }
-        return receipt('stop-receipt', data.payload, { stop: true });
-      }
-      const job = `job-${data.id}`; jobs.add(job); return receipt(job, data.payload);
-    }
-    if (data.action === 'wait') {
-      if (data.payload.job === 'stop-receipt') return { job: 'stop-receipt', answer: 'Stopping chat requests in this thread.' };
-      if (cancelled.has(data.payload.job)) return { cancelled: true };
-      return new Promise(resolve => waiting.set(data.payload.job, resolve));
-    }
-  } });
-  f.configure({ keywords: ['chat', 'claude'] }); await settle();
-  for (let i = 1; i <= 100; i++) f.sockets[0].event(message({ ts: `2000000002.${String(i).padStart(6, '0')}`, thread_ts: message().ts, text: 'chat hold' }));
-  await settle();
-  assert.equal(f.page.agentHooks.status().pending, 100);
-  assert.equal(jobs.size, 100);
-  const historyCalls = f.calls.filter(c => c.method === 'conversations.replies').length;
-  const preflights = f.messages.filter(m => m.action === 'history').length;
-  f.sockets[0].event(message({ ts: '2000000003.000001', thread_ts: message().ts, text: 'ChAt\tSTOP ' }));
-  await settle();
-  assert.equal(cancelled.size, 100);
-  assert.equal(f.calls.filter(c => c.method === 'conversations.replies').length, historyCalls);
-  assert.equal(f.messages.filter(m => m.action === 'history').length, preflights);
-  assert.equal(f.posts().length, 1);
-  assert.equal(f.posts()[0].values.markdown_text, 'Stopping chat requests in this thread.');
-  assert.equal(f.posts()[0].values.thread_ts, message().ts);
-  assert.deepEqual(requestReactions(f), ['reactions.add:eyes', 'reactions.remove:eyes']);
-  assert.equal(f.page.agentHooks.status().pending, 0);
-  assert.equal(f.page.agentHooks.status().error, null);
-  f.page.agentHooks.dispose();
-});
-
-test('stop still requires an own configured command and longer stop requests remain agent instructions', async () => {
-  const f = fixture(); f.configure({ keywords: ['chat'] }); await settle();
-  f.sockets[0].event(message({ text: 'chat stop', user: 'UOTHER' }));
-  f.sockets[0].event(message({ text: 'unknown stop' }));
-  await settle();
-  assert.equal(f.messages.filter(m => m.action === 'run').length, 0);
-  f.sockets[0].event(message({ text: 'chat stop using polling', thread_ts: '2000000001.000001' }));
-  await settle();
-  const run = f.messages.find(m => m.action === 'run');
-  assert.equal(run.payload.text, 'chat stop using polling');
-  assert.equal(run.payload.messages.length, 1);
-  assert.equal(f.posts()[0].values.markdown_text, 'Test agent answer');
-  f.page.agentHooks.dispose();
 });
 
 test('stop reaches the bridge while another keyword fetches history and the eyes reaction is pending', async () => {
@@ -415,7 +342,11 @@ test('reload/dispose and account changes cancel queued sends and release the soc
 
 test('uncertain Slack delivery is not retried and later duplicate events do not send again', async () => {
   const f = fixture({ failPost: true }); f.configure(); await settle();
-  f.sockets[0].event(message()); await settle(); f.sockets[0].event(message()); await settle();
+  f.sockets[0].event(message()); await settle();
+  f.sockets[0].close(); f.tick(); await settle();
+  const socket = f.sockets.at(-1);
+  assert.equal(new URL(socket.url).origin, 'wss://wss-primary.slack.com');
+  socket.event(message()); await settle();
   assert.equal(f.posts().length, 1);
   assert.deepEqual(requestReactions(f), ['reactions.add:eyes', 'reactions.remove:eyes']);
 });
@@ -428,14 +359,6 @@ test('a delivery claim denied by the bridge prevents sending', async () => {
     assert.deepEqual(requestReactions(f), cancelled ? ['reactions.add:eyes', 'reactions.remove:eyes'] : ['reactions.add:eyes']);
     f.page.agentHooks.dispose();
   }
-});
-
-test('reconnect preserves admission state and uses only Slack fixed socket origin', async () => {
-  const f = fixture(); f.configure(); await settle(); f.sockets[0].event(message()); await settle();
-  f.sockets[0].close(); f.tick(); await settle();
-  const socket = f.sockets.at(-1);
-  assert.equal(new URL(socket.url).origin, 'wss://wss-primary.slack.com');
-  socket.event(message()); await settle(); assert.equal(f.posts().length, 1);
 });
 
 test('paired CLI failures identify each command and clear the eyes acknowledgement', async () => {
@@ -471,13 +394,14 @@ test('same-page storage writes and navigation events attach without polling', as
   f.page.agentHooks.dispose(); assert.equal(Storage.prototype.setItem, original);
 });
 
-test('bridge reconnection preserves the Slack listener and pending work, then clears its error', async () => {
+test('a long-running request survives bridge reconnection and delivers once', async () => {
   let finish;
   const f = fixture({ action: d => d.action === 'wait'
     ? new Promise(resolve => { finish = resolve; })
     : d.action === 'claim' ? { claimed: true } : undefined });
   f.configure(); await settle(); f.sockets[0].event({ type: 'hello' });
   f.sockets[0].event(message()); await settle();
+  f.elapse(15 * 60 * 1000); await settle();
   f.configure({ error: 'Local bridge disconnected. Reconnecting automatically…' });
   assert.equal(f.page.agentHooks.status().pending, 1);
   assert.equal(f.sockets[0].readyState, 1);

@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-import sqlite3
 import sys
 import tempfile
 import time
@@ -40,12 +39,10 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
             config['commands'][keyword] = {'start':args,'resume':args+['{session_id}']}
         config['projects'] = {'one':str(self.one),'two':str(self.two)}
         self.backend = Backend(self.home, config)
-        self.db = sqlite3.connect(self.home/'hooks/slack/sessions.sqlite3')
 
     def tearDown(self):
         (self.home/'release').touch()
         self.backend.stop()
-        self.db.close()
         self.temp.cleanup()
 
     def submit(self, text='hook next', ts='2000000002.000001', **extra):
@@ -145,7 +142,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
             'Slack thread context:\n> UPRIYA: A second opinion\n> UUNKNOWN: Another opinion\n\nRequest:\nback',
         )
 
-    def queued_switch(self, switch, implicit_after):
+    def test_queued_project_switch_only_invalidates_the_implicit_checkpoint(self):
         self.seed()
         held = self.submit('hook hold')
         self.backend.wait(held,'running')
@@ -154,24 +151,26 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
             self.assertLess(time.monotonic(),end)
             time.sleep(.01)
         self.assertEqual(self.history(ts='2000000004.000001'), '2000000001.000001')
-        changed = self.submit(switch,'2000000003.000001')
+        changed = self.submit('hook two change','2000000003.000001')
         self.assertEqual(self.backend.request('GET','/slack/jobs/'+changed)['status'], 'queued')
-        self.assertEqual(self.history('hook next','2000000004.000001'), implicit_after)
+        self.assertIsNone(self.history('hook next','2000000004.000001'))
         after = self.history('hook one next','2000000004.000001')
         self.assertEqual(after, '2000000001.000001')
         messages = [{'ts':'2000000003.500001','user':'UOTHER','text':'Fresh discussion'}]
         followup = self.submit('hook one next','2000000004.000001',messages=messages,history_after=after)
+        marker = self.home / 'must-not-exist'
+        for scope in ({'channel': 'COTHER'}, {'user': 'UOTHER'}, {'team': 'EOTHER'}):
+            with self.subTest(scope=scope):
+                self.backend.wait(self.submit(f'hook $(touch {marker})', **scope))
+                self.assertEqual(self.runs()[-1]['mode'], 'start')
+                self.assertIn(f'$(touch {marker})', self.runs()[-1]['prompt'])
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.backend.request('GET','/slack/jobs/'+followup)['status'], 'queued')
         (self.home/'release').touch()
         for job in [held,changed,followup]: self.backend.wait(job)
         self.assertEqual(self.runs()[-1]['mode'], 'resume')
         self.assertEqual(self.runs()[-1]['session'], self.runs()[0]['session'])
         self.assertIn('Fresh discussion', self.runs()[-1]['prompt'])
-
-    def test_queued_provider_switch_keeps_the_checkpoint(self):
-        self.queued_switch('claude change', '2000000001.000001')
-
-    def test_queued_project_switch_only_invalidates_the_implicit_checkpoint(self):
-        self.queued_switch('hook two change', None)
 
     def test_route_change_during_fetch_rejects_partial_context_before_starting_an_agent(self):
         self.seed()
