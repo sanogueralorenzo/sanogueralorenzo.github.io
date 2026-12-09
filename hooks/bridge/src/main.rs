@@ -1,6 +1,8 @@
 mod agent;
+#[path = "../../github/bridge/mod.rs"]
 mod github;
 mod server;
+#[path = "../../slack/bridge/mod.rs"]
 mod slack;
 
 use std::{
