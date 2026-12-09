@@ -1,5 +1,7 @@
 # GitHub browser hook
 
+![GitHub inline review with a quoted Codex reply](banner.png)
+
 Follow [Agent Bridge setup](../README.md#setup-or-update) and sign in with
 `gh auth login`. Create `~/.local/share/browser-hooks/hooks/github/config.json`
 with the GitHub repositories and local checkouts you want to use.
