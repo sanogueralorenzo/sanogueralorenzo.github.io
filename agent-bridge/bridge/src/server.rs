@@ -196,7 +196,7 @@ impl App {
         }) {
             return Err((
                 StatusCode::FORBIDDEN,
-                "Browser pairing expired. Run browser-hooks stop, then browser-hooks start, then reload Browser Hooks.",
+                "Browser pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
             ));
         }
         Ok(())
@@ -211,7 +211,7 @@ impl App {
         {
             return Err((
                 StatusCode::FORBIDDEN,
-                "Automatic pairing expired. Run browser-hooks stop, then browser-hooks start, then reload Browser Hooks.",
+                "Automatic pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
             ));
         }
         let saved = Credentials {

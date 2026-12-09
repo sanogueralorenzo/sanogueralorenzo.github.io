@@ -23,4 +23,4 @@ Each PR revision uses a separate Git worktree and keeps its own sessions.
 Answers are posted as you in the inline thread or on the PR conversation.
 Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
 from the browser running the extension.
-Run `browser-hooks status` to see queued requests and the latest error.
+Run `agent-bridge status` to see queued requests and the latest error.

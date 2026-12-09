@@ -13,8 +13,8 @@ def validate(home, binary):
     )
     if result.returncode:
         raise ValueError(
-            result.stderr.strip().removeprefix("Browser Hooks: ")
-            or "Invalid Slack configuration. Edit config.json and run browser-hooks setup."
+            result.stderr.strip().removeprefix("Agent Bridge: ")
+            or "Invalid Slack configuration. Edit config.json and run agent-bridge setup."
         )
     return json.loads(result.stdout)["hooks"]["slack"]["keywords"]
 
@@ -32,7 +32,7 @@ def configure(home, checkout, workspace, binary):
                 }
         if not commands:
             raise ValueError(
-                "Install and sign in to Codex or Claude first, then run browser-hooks setup."
+                "Install and sign in to Codex or Claude first, then run agent-bridge setup."
             )
         workspace = workspace.expanduser().resolve()
         if not workspace.is_dir():
@@ -58,10 +58,10 @@ def configure(home, checkout, workspace, binary):
 def report_status(home, slack):
     binary = home / "bin/browser-hooks-bridge"
     if not binary.is_file():
-        raise ValueError("Rust bridge is missing. Run browser-hooks setup.")
+        raise ValueError("Rust bridge is missing. Run agent-bridge setup.")
     path = home / "hooks/slack/config.json"
     if not path.is_file():
-        raise ValueError("Slack is not configured. Run browser-hooks setup.")
+        raise ValueError("Slack is not configured. Run agent-bridge setup.")
     print(f"Configuration: {path}", flush=True)
     keywords = validate(home, binary)
     print("Keywords: " + " / ".join(keywords))
@@ -78,7 +78,7 @@ def report_status(home, slack):
                 + (
                     "installed (login checked when a request runs)"
                     if shutil.which(name)
-                    else "not found; install the CLI and run browser-hooks setup"
+                    else "not found; install the CLI and run agent-bridge setup"
                 )
             )
     if slack.get("error"):

@@ -71,15 +71,15 @@ def status(home):
     if result and result.get("pid") != pid:
         result = None
     if not pid:
-        bridge = "stopped; run browser-hooks start"
+        bridge = "stopped. Run agent-bridge start"
         browser = "unavailable while the bridge is stopped"
     elif not result:
         bridge = "running but unresponsive; check the log"
-        browser = "unavailable; run browser-hooks stop, then browser-hooks start"
+        browser = "unavailable. Run agent-bridge stop, then agent-bridge start"
     else:
         bridge = "running"
         browser = "paired" if result["paired"] else "not paired; reload the extension"
-    print("Browser Hooks bridge (Rust): " + bridge)
+    print("Agent Bridge: " + bridge)
     print("Browser: " + browser)
     print(f"Logs: {home / 'logs/bridge.log'}")
     print(f"Extension folder: {home / 'extension'}", flush=True)
@@ -89,10 +89,10 @@ def status(home):
 def start(home):
     binary = home / "bin/browser-hooks-bridge"
     if not binary.is_file() or not (home / "hooks/slack/config.json").is_file():
-        raise ValueError("Browser Hooks is not set up. Run browser-hooks setup.")
+        raise ValueError("Agent Bridge is not set up. Run agent-bridge setup.")
     with control(home):
         if running(home):
-            print("Browser Hooks is already running. Run browser-hooks status for details.")
+            print("Agent Bridge is already running. Run agent-bridge status for details.")
             return
         if health():
             raise RuntimeError(
@@ -116,10 +116,10 @@ def start(home):
             while process.poll() is None and time.monotonic() < deadline:
                 result = health()
                 if result and result.get("pid") == process.pid:
-                    print("Browser Hooks started. Run browser-hooks stop to turn it off.")
+                    print("Agent Bridge started. Run agent-bridge stop to turn it off.")
                     return
                 time.sleep(0.1)
-            raise RuntimeError(f"Bridge did not start. Check {log}; run browser-hooks status.")
+            raise RuntimeError(f"Bridge did not start. Check {log}, then run agent-bridge status.")
         except BaseException:
             if process.poll() is None:
                 process.terminate()
@@ -130,7 +130,7 @@ def start(home):
 
 def stop(home):
     if not home.is_dir():
-        print("Browser Hooks is stopped.")
+        print("Agent Bridge is stopped.")
         return
     with control(home):
         pid = running(home)
@@ -142,7 +142,7 @@ def stop(home):
             deadline = time.monotonic() + 10
             while running(home):
                 if time.monotonic() >= deadline:
-                    raise RuntimeError("Bridge is still stopping. Check its log, then run browser-hooks stop again.")
+                    raise RuntimeError("Bridge is still stopping. Check its log, then run agent-bridge stop again.")
                 time.sleep(0.1)
         (home / "bridge.pid").unlink(missing_ok=True)
-        print("Browser Hooks is stopped.")
+        print("Agent Bridge is stopped.")

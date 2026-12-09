@@ -25,7 +25,7 @@ agent normally.
 ## Configure
 
 Edit `~/.local/share/browser-hooks/hooks/slack/config.json`, then run
-`browser-hooks stop` followed by `browser-hooks start`. Keywords in `commands`
+`agent-bridge stop` followed by `agent-bridge start`. Keywords in `commands`
 use ASCII and ignore case. Setup creates `chat` and/or `claude` for installed
 CLIs. See [custom adapters](docs/adapters.md) for other commands.
 
@@ -46,7 +46,7 @@ bridge or rebooting discards pending work and unsent replies. Session mappings a
 project folders are saved for follow-ups. Uncertain sends are never retried
 automatically. Only new Slack messages can start a request.
 
-Run `browser-hooks status` for connection details and the last error.
+Run `agent-bridge status` for connection details and the last error.
 Failures also explain the next step in the Slack thread and popup tooltip. For an
 expired login, run `codex login` or `claude auth login`. If another Codex client
 owns the chat, finish or release its turn there before retrying from Slack.

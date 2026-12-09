@@ -35,7 +35,7 @@ fn private_home(path: PathBuf) -> Result<PathBuf, String> {
     for path in [&home, &home.join("extension"), &home.join("hooks")] {
         let path = resolve(path).map_err(|_| "Cannot resolve private home")?;
         if path.ancestors().any(|parent| parent.join(".git").exists()) {
-            return Err("Keep private Browser Hooks files outside the public repository".into());
+            return Err("Keep private Agent Bridge files outside the public repository".into());
         }
     }
     Ok(home)
@@ -44,7 +44,7 @@ async fn run() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let action = args.next().unwrap_or_else(|| "--help".into());
     if ["--help", "-h"].contains(&action.as_str()) {
-        println!("Browser Hooks bridge: serve --home PATH [--port PORT] | config --home PATH");
+        println!("Agent Bridge: serve --home PATH [--port PORT] | config --home PATH");
         return Ok(());
     }
     if !["serve", "config"].contains(&action.as_str()) {
@@ -78,7 +78,7 @@ async fn main() {
         libc::umask(0o077);
     }
     if let Err(error) = run().await {
-        eprintln!("Browser Hooks: {error}");
+        eprintln!("Agent Bridge: {error}");
         std::process::exit(1);
     }
 }

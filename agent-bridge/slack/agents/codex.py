@@ -115,7 +115,7 @@ def run():
             "initialize",
             {
                 "clientInfo": {
-                    "name": "browser_hooks", "title": "Browser Hooks", "version": "1"
+                    "name": "browser_hooks", "title": "Agent Bridge", "version": "1"
                 }
             },
         )

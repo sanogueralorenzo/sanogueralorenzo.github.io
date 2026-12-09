@@ -15,20 +15,20 @@ Install and sign in to Codex or Claude.
 curl -fsSL https://raw.githubusercontent.com/sanogueralorenzo/sanogueralorenzo.github.io/main/agent-bridge/install.sh | sh
 ```
 
-Run `browser-hooks start`. Within ten minutes, open `chrome://extensions`, enable
+Run `agent-bridge start`. Within ten minutes, open `chrome://extensions`, enable
 **Developer mode**, and use **Load unpacked** to select the folder printed during
 setup. Open Slack and send `chat Reply with hello` or `claude Reply with hello`
 in your self-DM. Keep Slack open while you want to receive replies.
 
-To update, rerun the installer, start the bridge, reload Browser Hooks on the
+To update, rerun the installer, start the bridge, reload Agent Bridge on the
 Extensions page, then reload Slack or GitHub. Settings and saved sessions live outside the checkout.
 
 ## Commands and files
 
 ```sh
-browser-hooks start   # Start listening
-browser-hooks stop    # Stop and cancel pending work
-browser-hooks status  # Check the bridge and browser pairing
+agent-bridge start   # Start listening
+agent-bridge stop    # Stop and cancel pending work
+agent-bridge status  # Check the bridge and browser pairing
 ```
 
 Start the bridge manually after login. The launcher is installed in

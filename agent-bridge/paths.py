@@ -1,4 +1,4 @@
-"""One private application directory for Browser Hooks."""
+"""One private application directory for Agent Bridge."""
 import os
 from pathlib import Path
 

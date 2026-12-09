@@ -1,1 +1,1 @@
-"""Slack adapter for Browser Hooks."""
+"""Slack adapter for Agent Bridge."""

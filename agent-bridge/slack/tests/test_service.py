@@ -98,7 +98,7 @@ class ServiceTests(unittest.TestCase):
         self.assertIsNotNone(pid)
         self.assertEqual(os.getpgid(pid), pid)
         result = invoke("status")
-        self.assertIn("bridge (Rust): running", result.stdout)
+        self.assertIn("Agent Bridge: running", result.stdout)
         result = invoke("start")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(service.running(self.home), pid)

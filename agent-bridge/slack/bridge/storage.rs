@@ -33,7 +33,7 @@ fn open_db(folder: &Path) -> Result<(Connection, File), String> {
         .open(folder.join("sessions.lock"))
         .map_err(|_| "Cannot open private state")?;
     if unsafe { libc::flock(owner.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        return Err("Browser Hooks is already running for this data folder".into());
+        return Err("Agent Bridge is already running for this data folder".into());
     }
     let db = Connection::open(path).map_err(error)?;
     db.execute_batch(

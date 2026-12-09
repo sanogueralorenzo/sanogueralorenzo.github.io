@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set up and manually control Browser Hooks."""
+"""Set up and manually control Agent Bridge."""
 
 import argparse
 import os
@@ -11,10 +11,10 @@ from paths import app_home
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="agent-bridge", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument("--home", type=Path, default=app_home(), help="Private Browser Hooks directory")
+    shared.add_argument("--home", type=Path, default=app_home(), help="Private Agent Bridge directory")
     setup = commands.add_parser("setup", parents=[shared], help="Install/configure without starting")
     setup.add_argument("--workspace", type=Path, default=Path.cwd())
     commands.add_parser("start", parents=[shared], help="Start the bridge in the background")
@@ -29,7 +29,7 @@ def main():
         or checkout.is_relative_to(home / "extension")
         or checkout.is_relative_to(home / "hooks")
     ):
-        raise ValueError("Keep private Browser Hooks files outside the public repository")
+        raise ValueError("Keep private Agent Bridge files outside the public repository")
     if args.command == "setup":
         from installation import setup
 
@@ -56,5 +56,5 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
-        print(f"Browser Hooks: {error}", file=sys.stderr)
+        print(f"Agent Bridge: {error}", file=sys.stderr)
         raise SystemExit(1)

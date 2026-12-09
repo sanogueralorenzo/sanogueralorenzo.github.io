@@ -35,7 +35,7 @@ class SetupTests(unittest.TestCase):
         with (
             patch("slack.setup.shutil.which", return_value=sys.executable),
             patch("installation.build", return_value=self.binary),
-            patch("installation.launcher", return_value=self.root / "browser-hooks"),
+            patch("installation.launcher", return_value=self.root / "agent-bridge"),
             patch("installation.stop"),
             contextlib.redirect_stdout(io.StringIO()),
         ):
@@ -63,7 +63,7 @@ class SetupTests(unittest.TestCase):
             (self.folder / name).write_bytes(data)
         with (
             patch("installation.build", return_value=self.binary),
-            patch("installation.launcher", return_value=self.root / "browser-hooks"),
+            patch("installation.launcher", return_value=self.root / "agent-bridge"),
             patch("installation.stop") as stop,
             patch("service.start") as start,
             contextlib.redirect_stdout(io.StringIO()),
@@ -86,7 +86,7 @@ class SetupTests(unittest.TestCase):
             [str(executable), "status"], cwd=self.root, capture_output=True, text=True
         )
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("stopped; run browser-hooks start", result.stdout)
+        self.assertIn("stopped. Run agent-bridge start", result.stdout)
         self.assertIn(str(self.path), result.stdout)
         self.assertFalse((self.folder / "sessions.sqlite3").exists())
 
@@ -95,7 +95,7 @@ class SetupTests(unittest.TestCase):
             [str(executable), "status"], cwd=self.root, capture_output=True, text=True
         )
         self.assertEqual(result.returncode, 1)
-        self.assertIn("stopped; run browser-hooks start", result.stdout)
+        self.assertIn("stopped. Run agent-bridge start", result.stdout)
         self.assertIn("Invalid configuration JSON", result.stderr)
 
 

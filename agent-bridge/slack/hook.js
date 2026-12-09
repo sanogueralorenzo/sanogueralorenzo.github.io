@@ -15,7 +15,7 @@
     emit("status", { status: { ...state } });
   }
   function failure(message) { return Object.assign(new Error(message), { publicMessage: message }); }
-  function errorMessage(error) { return error?.publicMessage || "Request failed. Run browser-hooks status on your computer."; }
+  function errorMessage(error) { return error?.publicMessage || "Request failed. Run agent-bridge status on your computer."; }
   function remember(set, value) {
     set.add(value);
     if (set.size > 1024) set.delete(set.values().next().value);
@@ -67,7 +67,7 @@
       const timer = action === "wait" ? undefined : page.setTimeout(cancel, 20000);
       pending.set(id, {
         resolve(value) { page.clearTimeout(timer); s.abort.signal.removeEventListener("abort", cancel); resolve(value); },
-        reject(message) { page.clearTimeout(timer); s.abort.signal.removeEventListener("abort", cancel); reject(failure(typeof message === "string" ? message.slice(0, 500) : "Local bridge request failed. Run browser-hooks status.")); },
+        reject(message) { page.clearTimeout(timer); s.abort.signal.removeEventListener("abort", cancel); reject(failure(typeof message === "string" ? message.slice(0, 500) : "Local bridge request failed. Run agent-bridge status.")); },
       });
       emit("request", { id, action, payload });
     });
