@@ -1,7 +1,5 @@
-use super::{
-    config::{Command, Event, Message},
-    errors::HookError,
-};
+use super::config::{Event, Message};
+use crate::agent::{Command, errors::HookError};
 use rusqlite::{Connection, OptionalExtension, Params, params};
 use serde::Serialize;
 use serde_json::{Value, json};

@@ -1,7 +1,5 @@
 pub mod config;
 mod conversation;
-mod errors;
-mod process;
 mod runtime;
 mod storage;
 
@@ -35,6 +33,9 @@ impl Slack {
     }
     pub fn config(&self) -> Value {
         json!({"keywords":self.runtime.config.commands.keys().collect::<Vec<_>>()})
+    }
+    pub fn commands(&self) -> &std::collections::BTreeMap<String, crate::agent::Command> {
+        &self.runtime.config.commands
     }
     pub fn error(&self) -> Value {
         self.runtime.last_error()

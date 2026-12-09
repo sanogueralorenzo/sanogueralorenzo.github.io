@@ -31,7 +31,7 @@ advances context; failures can resume the saved session.
 Diagnostics belong on stderr. On failure, exit nonzero; optionally emit a final
 JSON error such as `{"error":{"code":"auth_required","provider":"Codex"}}`.
 The bridge uses known error codes to produce safe, actionable messages and never
-posts raw process output. See [error codes](../../bridge/src/slack/errors.rs).
+posts raw process output. See [error codes](../../bridge/src/agent/errors.rs).
 
 The included Codex adapter runs one turn through a private stdio app-server and
 closes it before returning, allowing continuation in the Codex app. It sets the

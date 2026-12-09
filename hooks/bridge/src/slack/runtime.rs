@@ -1,12 +1,14 @@
 use super::{
     config::{Config, Event},
     conversation::Conversation,
-    errors::{HookError, WorkResult},
-    process::{self, Cancel},
     storage::{
         Job, ReplyTarget, Request, Storage, Submission, job_id, paired_job_id, thread_key,
         timestamp_key,
     },
+};
+use crate::agent::{
+    errors::{HookError, WorkResult},
+    process::{self, Cancel},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};

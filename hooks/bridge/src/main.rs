@@ -1,3 +1,5 @@
+mod agent;
+mod github;
 mod server;
 mod slack;
 

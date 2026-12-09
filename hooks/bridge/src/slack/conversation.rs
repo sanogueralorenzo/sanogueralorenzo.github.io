@@ -1,8 +1,11 @@
 use super::{
-    config::{Command, timestamp},
+    config::timestamp,
+    storage::{ReplyReceipt, Request, Session, Storage},
+};
+use crate::agent::{
+    Command,
     errors::{HookError, WorkResult},
     process::Reply,
-    storage::{ReplyReceipt, Request, Session, Storage},
 };
 use std::{
     borrow::Cow,

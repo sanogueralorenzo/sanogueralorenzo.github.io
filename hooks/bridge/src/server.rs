@@ -1,4 +1,4 @@
-use crate::slack::Slack;
+use crate::{github::Github, slack::Slack};
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
@@ -37,6 +37,7 @@ struct Pair {
 }
 pub struct App {
     slack: Slack,
+    github: Option<Github>,
     home: PathBuf,
     host: String,
     pair: Mutex<Pair>,
@@ -101,6 +102,7 @@ impl App {
         ttl: Duration,
     ) -> Result<(Arc<Self>, TcpListener), String> {
         let slack = Slack::new(&home)?;
+        let github = Github::new(&home, slack.commands())?;
         private_dir(&home)?;
         private_dir(&home.join("extension"))?;
         let credentials = home.join("pairing.json");
@@ -139,6 +141,7 @@ impl App {
         let (closing, _) = watch::channel(false);
         let app = Arc::new(Self {
             slack,
+            github,
             home,
             host,
             pair: Mutex::new(Pair {
@@ -226,6 +229,13 @@ impl App {
     fn config(&self) -> Value {
         json!({"hooks":{"slack":self.slack.config()}})
     }
+    fn health(&self) -> Value {
+        let mut hooks = json!({"slack":{"error":self.slack.error()}});
+        if let Some(github) = &self.github {
+            hooks["github"] = github.health();
+        }
+        json!({"service":"browser-hooks","pid":std::process::id(),"paired":self.pair.lock().unwrap().saved.is_some(),"hooks":hooks})
+    }
     pub fn address(&self) -> &str {
         &self.host
     }
@@ -235,7 +245,12 @@ impl App {
             let mut pair = self.pair.lock().unwrap();
             self.clear_code(&mut pair);
         }
-        self.slack.close().await;
+        let github = async {
+            if let Some(github) = &self.github {
+                github.close().await;
+            }
+        };
+        tokio::join!(self.slack.close(), github);
     }
 }
 async fn api(State(app): State<Arc<App>>, request: Request<Body>) -> Response {
@@ -252,9 +267,7 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
     );
     app.check_host(&headers)?;
     if path == "/health" && method == Method::GET {
-        return Ok(
-            json!({"service":"browser-hooks","pid":std::process::id(),"paired":app.pair.lock().unwrap().saved.is_some(),"hooks":{"slack":{"error":app.slack.error()}}}),
-        );
+        return Ok(app.health());
     }
     let origin = app.check_origin(&headers)?;
     let body = if method == Method::POST {
@@ -297,6 +310,13 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
     app.authenticated(&headers, &origin)?;
     if method == Method::GET && path == "/config" {
         return Ok(app.config());
+    }
+    if method == Method::POST && path == "/github/published" {
+        return if let Some(github) = &app.github {
+            github.submit(body)
+        } else {
+            Ok(json!({"accepted":false}))
+        };
     }
     let path = path
         .strip_prefix("/slack/")

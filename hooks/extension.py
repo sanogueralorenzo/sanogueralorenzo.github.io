@@ -15,7 +15,7 @@ def prepare(checkout, data):
     with tempfile.TemporaryDirectory(dir=data) as folder:
         staging = Path(folder)
         source = checkout
-        for name in ['manifest.json', 'background.mjs', 'bridge.mjs', 'slack/extension', 'slack/hook.js']:
+        for name in ['manifest.json', 'background.mjs', 'bridge.mjs', 'slack/extension', 'slack/hook.js', 'github/extension']:
             origin, destination = source / name, staging / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             if origin.is_dir():

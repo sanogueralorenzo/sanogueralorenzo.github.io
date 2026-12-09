@@ -1,7 +1,7 @@
 # Browser Hooks
 
 Run Codex or Claude from sites you’re signed into. The [Slack hook](slack/README.md)
-listens for your keywords and replies as you in the same thread.
+and [GitHub hook](github/README.md) listen for your keywords and reply as you.
 
 ## Setup or update
 

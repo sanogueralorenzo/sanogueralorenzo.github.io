@@ -1,5 +1,5 @@
 use super::{
-    config::Command,
+    Command,
     errors::{HookError, WorkResult},
 };
 use regex::Regex;

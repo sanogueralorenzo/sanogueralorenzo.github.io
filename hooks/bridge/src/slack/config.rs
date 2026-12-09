@@ -1,3 +1,4 @@
+use crate::agent::{self, Command};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -8,12 +9,6 @@ use std::{
     sync::LazyLock,
 };
 
-#[derive(Clone, Deserialize, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct Command {
-    pub start: Vec<String>,
-    pub resume: Vec<String>,
-}
 #[derive(Deserialize)]
 struct Raw {
     workspace: String,
@@ -113,36 +108,7 @@ impl Config {
         })
     }
     pub fn route<'a>(&'a self, text: &'a str) -> Result<Route<'a>, String> {
-        if text.is_empty() || text.starts_with(char::is_whitespace) || text.chars().count() > 12000
-        {
-            return Err("Invalid request".into());
-        }
-        let (key, request) = text
-            .split_once(char::is_whitespace)
-            .ok_or("Request needs a keyword and text")?;
-        let mut request = request.trim();
-        if request.is_empty() {
-            return Err("Request is empty".into());
-        }
-        let key = key.to_ascii_lowercase();
-        let command = self.commands.get(&key).ok_or("Unknown keyword")?;
-        let mut commands = vec![(key.clone(), command)];
-        let (second, rest) = request
-            .split_once(char::is_whitespace)
-            .unwrap_or((request, ""));
-        let second = second.to_ascii_lowercase();
-        if second != key
-            && let Some(other) = self.commands.get(&second)
-        {
-            request = rest.trim();
-            if request.is_empty() {
-                return Err("Request is empty".into());
-            }
-            if command == other {
-                return Err("Choose two distinct commands".into());
-            }
-            commands.push((second, other));
-        }
+        let (commands, request) = agent::route(&self.commands, text)?;
         static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\w-]").unwrap());
         let mut first = usize::MAX;
         let mut project = None;
