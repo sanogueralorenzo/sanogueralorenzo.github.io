@@ -2,9 +2,9 @@
 
 Start a Codex or Claude session from Slack or GitHub and continue it in the desktop app.
 
-[![Slack hook](slack/banner.png)](slack/README.md)
+[![Slack integration](slack/banner.png)](slack/README.md)
 
-[![GitHub hook](github/banner.png)](github/README.md)
+[![GitHub integration](github/banner.png)](github/README.md)
 
 ## Setup or update
 
@@ -28,7 +28,7 @@ Extensions page, then reload Slack or GitHub. Settings and saved sessions live o
 ```sh
 agent-bridge start   # Start listening
 agent-bridge stop    # Stop and cancel pending work
-agent-bridge status  # Check the bridge and browser pairing
+agent-bridge status  # Check the bridge and extension pairing
 ```
 
 Start the bridge manually after login. The launcher is installed in

@@ -22,7 +22,7 @@ pub struct Slack {
 }
 impl Slack {
     pub fn new(home: &Path) -> Result<Self, String> {
-        let folder = home.join("hooks/slack");
+        let folder = home.join("integrations/slack");
         let config = Config::load(&folder.join("config.json"))?;
         let runtime = Runtime::new(config, &folder)?;
         for (path, mode) in [(&folder, 0o700), (&folder.join("sessions.sqlite3"), 0o600)] {

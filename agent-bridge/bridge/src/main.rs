@@ -32,7 +32,7 @@ fn private_home(path: PathBuf) -> Result<PathBuf, String> {
             .join(path)
     };
     let home = resolve(&path).map_err(|_| "Cannot resolve private home")?;
-    for path in [&home, &home.join("extension"), &home.join("hooks")] {
+    for path in [&home, &home.join("extension"), &home.join("integrations")] {
         let path = resolve(path).map_err(|_| "Cannot resolve private home")?;
         if path.ancestors().any(|parent| parent.join(".git").exists()) {
             return Err("Keep private Agent Bridge files outside the public repository".into());
@@ -62,10 +62,10 @@ async fn run() -> Result<(), String> {
     }
     let home = private_home(home.ok_or("--home is required")?)?;
     if action == "config" {
-        let config = slack::config::Config::load(&home.join("hooks/slack/config.json"))?;
+        let config = slack::config::Config::load(&home.join("integrations/slack/config.json"))?;
         println!(
             "{}",
-            serde_json::json!({"hooks":{"slack":{"keywords": config.commands.keys().collect::<Vec<_>>()}}})
+            serde_json::json!({"integrations":{"slack":{"keywords": config.commands.keys().collect::<Vec<_>>()}}})
         );
         Ok(())
     } else {

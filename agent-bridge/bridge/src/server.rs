@@ -176,7 +176,7 @@ impl App {
     }
     fn check_origin(&self, headers: &HeaderMap) -> ApiResult<String> {
         self.check_host(headers)?;
-        let origin = header(headers, "x-browser-hooks-origin");
+        let origin = header(headers, "x-agent-bridge-origin");
         if headers.contains_key("origin") && header(headers, "origin") != origin {
             return Err((StatusCode::FORBIDDEN, "Origin mismatch"));
         }
@@ -196,7 +196,7 @@ impl App {
         }) {
             return Err((
                 StatusCode::FORBIDDEN,
-                "Browser pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
+                "Extension pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
             ));
         }
         Ok(())
@@ -227,14 +227,14 @@ impl App {
         Ok(value)
     }
     fn config(&self) -> Value {
-        json!({"hooks":{"slack":self.slack.config()}})
+        json!({"integrations":{"slack":self.slack.config()}})
     }
     fn health(&self) -> Value {
-        let mut hooks = json!({"slack":{"error":self.slack.error()}});
+        let mut integrations = json!({"slack":{"error":self.slack.error()}});
         if let Some(github) = &self.github {
-            hooks["github"] = github.health();
+            integrations["github"] = github.health();
         }
-        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.pair.lock().unwrap().saved.is_some(),"hooks":hooks})
+        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.pair.lock().unwrap().saved.is_some(),"integrations":integrations})
     }
     pub fn address(&self) -> &str {
         &self.host
@@ -389,7 +389,7 @@ async fn stream(mut socket: WebSocket, app: Arc<App>, token: String, version: u6
     let mut events = app.slack.events();
     if !send(
         &mut socket,
-        json!({"type":"settings","hooks":app.config()["hooks"]}),
+        json!({"type":"settings","integrations":app.config()["integrations"]}),
     )
     .await
     {
@@ -452,11 +452,11 @@ mod tests {
     async fn pairing_expires_without_requests_and_preserves_saved_credentials() {
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().to_path_buf();
-        private_dir(&home.join("hooks/slack")).unwrap();
+        private_dir(&home.join("integrations/slack")).unwrap();
         let saved = json!({"origin":format!("chrome-extension://{}", "a".repeat(32)),"token":"synthetic-saved-token"});
         private_json(&home.join("pairing.json"), &saved).unwrap();
         let bytes = fs::read(home.join("pairing.json")).unwrap();
-        private_json(&home.join("hooks/slack/config.json"), &json!({"workspace":home,"commands":{"hook":{"start":["/bin/echo"],"resume":["/bin/echo","{session_id}"]}}})).unwrap();
+        private_json(&home.join("integrations/slack/config.json"), &json!({"workspace":home,"commands":{"hook":{"start":["/bin/echo"],"resume":["/bin/echo","{session_id}"]}}})).unwrap();
         let (app, _listener) = App::start(home.clone(), 0, Duration::from_millis(20))
             .await
             .unwrap();

@@ -86,7 +86,7 @@ impl Github {
         home: &Path,
         definitions: &BTreeMap<String, Command>,
     ) -> Result<Option<Self>, String> {
-        let folder = home.join("hooks/github");
+        let folder = home.join("integrations/github");
         let source = match fs::read(folder.join("config.json")) {
             Ok(source) => source,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -411,7 +411,7 @@ impl Runner {
                     || format!("**{label}**"),
                     |id| {
                         format!(
-                            "[{label} ↗](#browser-hooks-session-{}-{id})",
+                            "[{label} ↗](#agent-bridge-session-{}-{id})",
                             label.to_ascii_lowercase()
                         )
                     },

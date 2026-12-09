@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const source = readFileSync(new URL("./hook.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("./listener.js", import.meta.url), "utf8");
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise(resolve => setImmediate(resolve)); };
 function locks() {
   const queues = new Map();
@@ -78,11 +78,11 @@ function fixture({ manager = locks(), action, failPost = false, recovery = [], t
       }
     },
   };
-  function respond(id, value) { for (const fn of listeners.get('message') || []) fn({ source: page, origin: page.location.origin, data: { source: 'browser-hooks-extension', type: 'response', id, ok: true, value } }); }
+  function respond(id, value) { for (const fn of listeners.get('message') || []) fn({ source: page, origin: page.location.origin, data: { source: 'agent-bridge-extension', type: 'response', id, ok: true, value } }); }
   vm.runInNewContext(source, { window: page, URLSearchParams, AbortController, AbortSignal, Date: { now: () => 2000000000000 } });
   return { page, calls, sockets, messages, timers, intervals, respond,
     event: (name, value = {}) => { for (const fn of listeners.get(name) || []) fn(value); },
-    configure: (options = {}) => page.agentHooks.configure({ keywords: ['hook'], ...options }),
+    configure: (options = {}) => page.agentBridgeSlack.configure({ keywords: ['hook'], ...options }),
     tick: () => { for (const fn of [...timers.values()]) fn(); },
     elapse: ms => { for (const [id, delay] of [...timeouts]) if (delay <= ms) { const fn = timers.get(id); timers.delete(id); timeouts.delete(id); fn(); } },
     token: value => { token = value; },
@@ -108,7 +108,7 @@ test('a checkpoint allows continuation in a thread too large for full context', 
     } });
   f.configure(); await settle();
   f.sockets[0].event(message({ thread_ts: '1999999999.000001' })); await settle();
-  assert.match(f.page.agentHooks.status().error, /Thread too large/);
+  assert.match(f.page.agentBridgeSlack.status().error, /Thread too large/);
   assert.ok(!f.messages.some(m => m.action === 'run'));
   assert.deepEqual(requestReactions(f), []);
 
@@ -122,7 +122,7 @@ test('a checkpoint allows continuation in a thread too large for full context', 
   assert.equal(accepted.history_after, after);
   assert.deepEqual(Array.from(accepted.messages, m => m.text), ['Fresh context', 'hook ping']);
   assert.equal(f.posts().length, 1);
-  f.page.agentHooks.dispose();
+  f.page.agentBridgeSlack.dispose();
 });
 
 test('full thread context is deduplicated and sorted across pages and excludes future messages', async () => {
@@ -147,7 +147,7 @@ test('full thread context is deduplicated and sorted across pages and excludes f
   assert.deepEqual(Array.from(accepted.messages, m => [m.user, m.text]), [
     ['UALICE', 'First, latest copy'], ['UALICE', 'Middle'], ['UJARED', 'Another thought'], ['UTEST', 'Last'],
   ]);
-  f.page.agentHooks.dispose();
+  f.page.agentBridgeSlack.dispose();
 });
 
 test('a reloaded page delivers the remaining reply of a pair without duplicating the first', async () => {
@@ -166,7 +166,7 @@ test('a reloaded page delivers the remaining reply of a pair without duplicating
   assert.equal(first.calls.filter(c => c.method === 'conversations.replies').length, 1);
   assert.deepEqual(first.posts().map(c => [c.values.thread_ts, c.values.markdown_text]), [[command.thread_ts, 'First review']]);
   assert.deepEqual(requestReactions(first), ['reactions.add:eyes']);
-  first.page.agentHooks.dispose();
+  first.page.agentBridgeSlack.dispose();
   const next = fixture({ recovery: [pair], action(d) {
     if (d.action === 'wait') return d.payload.job === 'first' ? { skip: true } : { job: 'second', answer: 'Second review' };
     if (d.action === 'cleaned') return new Promise(() => {});
@@ -178,13 +178,13 @@ test('a reloaded page delivers the remaining reply of a pair without duplicating
   assert.deepEqual(next.messages.filter(m => m.action === 'cleaned').map(m => m.payload.submission), ['first']);
   finish({ job: 'second', answer: 'Old page must not send' }); await settle();
   assert.equal(first.posts().length, 1);
-  next.page.agentHooks.dispose();
+  next.page.agentBridgeSlack.dispose();
   const last = fixture({ recovery: [pair], action: d => d.action === 'wait' ? { skip: true } : undefined });
   last.configure({ keywords }); await settle();
   assert.equal(last.posts().length, 0);
   assert.deepEqual(requestReactions(last), ['reactions.remove:eyes']);
   assert.deepEqual(last.messages.filter(m => m.action === 'cleaned').map(m => m.payload.submission), ['first']);
-  last.page.agentHooks.dispose();
+  last.page.agentBridgeSlack.dispose();
 });
 
 test('bridge reconnection recovers an accepted request whose admission response was lost', async () => {
@@ -199,7 +199,7 @@ test('bridge reconnection recovers an accepted request whose admission response 
   lost(recovered); await settle();
   assert.equal(f.posts().length, 1);
   assert.equal(f.messages.filter(m => m.action === 'run').length, 1);
-  f.page.agentHooks.dispose();
+  f.page.agentBridgeSlack.dispose();
 });
 
 test('only new commands from the signed-in user get a single threaded reply', async () => {
@@ -232,7 +232,7 @@ test('only new commands from the signed-in user get a single threaded reply', as
   assert.ok(f.posts().every(p => p.values.thread_ts === '2000000002.000001'));
   assert.ok(f.posts().every(p => p.values.markdown_text === 'Test agent answer' && !('text' in p.values)));
   assert.ok(f.calls.every(c => c.options.credentials === 'same-origin' && c.options.redirect === 'error'));
-  assert.ok(!JSON.stringify(f.page.agentHooks.status()).includes('xoxc'));
+  assert.ok(!JSON.stringify(f.page.agentBridgeSlack.status()).includes('xoxc'));
   assert.ok(!JSON.stringify(f.messages).includes('xoxc'));
 });
 
@@ -256,7 +256,7 @@ test('admits queued turns before earlier answers finish and delivers each thread
   waits[2]({ job: 'three', answer: 'same thread' }); await settle();
   assert.equal(f.posts().length, 3);
   assert.ok(f.posts().findIndex(p => p.values.markdown_text === 'first') < f.posts().findIndex(p => p.values.markdown_text === 'same thread'));
-  assert.equal(f.page.agentHooks.status().pending, 0);
+  assert.equal(f.page.agentBridgeSlack.status().pending, 0);
 });
 
 test('stop reaches the bridge while another keyword fetches history and the eyes reaction is pending', async () => {
@@ -297,8 +297,8 @@ test('stop reaches the bridge while another keyword fetches history and the eyes
   assert.deepEqual(submitted(), ['chat stop', 'claude first', 'chat continue']);
   finishClaude({ job: 'claude-running', answer: 'Claude completed' }); await settle();
   assert.deepEqual(f.posts().map(p => p.values.markdown_text), ['Stopping chat requests in this thread.', 'Claude completed', 'Test agent answer']);
-  assert.equal(f.page.agentHooks.status().pending, 0);
-  f.page.agentHooks.dispose();
+  assert.equal(f.page.agentBridgeSlack.status().pending, 0);
+  f.page.agentBridgeSlack.dispose();
 });
 
 test('recovered stop acknowledgements do not wait for another provider in the thread', async () => {
@@ -314,19 +314,19 @@ test('recovered stop acknowledgements do not wait for another provider in the th
   assert.deepEqual(f.posts().map(p => p.values.markdown_text), ['Stopping claude requests in this thread.']);
   finish({ job: 'running', answer: 'Codex completed' }); await settle();
   assert.deepEqual(f.posts().map(p => p.values.markdown_text), ['Stopping claude requests in this thread.', 'Codex completed']);
-  f.page.agentHooks.dispose();
+  f.page.agentBridgeSlack.dispose();
 });
 
 test('one workspace leader prevents duplicate replies across tabs; another tab takes over after close', async () => {
   const manager = locks(), a = fixture({ manager }), b = fixture({ manager });
   a.configure(); b.configure(); await settle();
   assert.equal(a.sockets.length + b.sockets.length, 1);
-  assert.equal(b.page.agentHooks.status().standby, true);
+  assert.equal(b.page.agentBridgeSlack.status().standby, true);
   assert.equal(a.intervals.size, 1);
   assert.equal(b.timers.size, 0);
-  a.page.agentHooks.dispose(); await settle();
+  a.page.agentBridgeSlack.dispose(); await settle();
   assert.equal(b.sockets.length, 1);
-  b.page.agentHooks.dispose();
+  b.page.agentBridgeSlack.dispose();
 });
 
 test('reload/dispose and account changes cancel queued sends and release the socket', async () => {
@@ -337,7 +337,7 @@ test('reload/dispose and account changes cancel queued sends and release the soc
   finish({ job: 'one', answer: 'must not send' }); await settle();
   assert.equal(f.posts().length, 0);
   assert.equal(f.sockets[0].readyState, 3);
-  f.page.agentHooks.dispose(); assert.equal(f.timers.size, 0);
+  f.page.agentBridgeSlack.dispose(); assert.equal(f.timers.size, 0);
 });
 
 test('uncertain Slack delivery is not retried and later duplicate events do not send again', async () => {
@@ -357,7 +357,7 @@ test('a delivery claim denied by the bridge prevents sending', async () => {
     f.configure(); await settle(); f.sockets[0].event(message()); await settle();
     assert.equal(f.posts().length, 0);
     assert.deepEqual(requestReactions(f), cancelled ? ['reactions.add:eyes', 'reactions.remove:eyes'] : ['reactions.add:eyes']);
-    f.page.agentHooks.dispose();
+    f.page.agentBridgeSlack.dispose();
   }
 });
 
@@ -371,7 +371,7 @@ test('paired CLI failures identify each command and clear the eyes acknowledgeme
   const request = message({ text: 'chat claude review this' });
   f.sockets[0].event(request); f.sockets[0].event(request); await settle();
   assert.deepEqual(f.posts().map(post => post.values.markdown_text), [`⚠️ **chat** ${messageText}`, `⚠️ **claude** ${messageText}`]);
-  assert.equal(f.page.agentHooks.status().error, `claude: ${messageText}`);
+  assert.equal(f.page.agentBridgeSlack.status().error, `claude: ${messageText}`);
   assert.deepEqual(requestReactions(f), ['reactions.add:eyes', 'reactions.remove:eyes']);
 });
 
@@ -380,7 +380,7 @@ test('same-page storage writes and navigation events attach without polling', as
   // Real Storage methods are wrapped once and restored on disposal.
   class Storage { setItem() {} removeItem() {} clear() {} }
   const original = Storage.prototype.setItem;
-  f.page.agentHooks.dispose();
+  f.page.agentBridgeSlack.dispose();
   f.page.Storage = Storage;
   f.page.localStorage = new Storage();
   let loggedIn = false;
@@ -391,7 +391,7 @@ test('same-page storage writes and navigation events attach without polling', as
   await settle(); assert.equal(f.sockets.length, 1);
   f.page.location.pathname = '/client/EOTHER/COTHER'; f.event('popstate'); await settle();
   assert.equal(f.sockets[0].readyState, 3);
-  f.page.agentHooks.dispose(); assert.equal(Storage.prototype.setItem, original);
+  f.page.agentBridgeSlack.dispose(); assert.equal(Storage.prototype.setItem, original);
 });
 
 test('a long-running request survives bridge reconnection and delivers once', async () => {
@@ -403,12 +403,12 @@ test('a long-running request survives bridge reconnection and delivers once', as
   f.sockets[0].event(message()); await settle();
   f.elapse(15 * 60 * 1000); await settle();
   f.configure({ error: 'Local bridge disconnected. Reconnecting automatically…' });
-  assert.equal(f.page.agentHooks.status().pending, 1);
+  assert.equal(f.page.agentBridgeSlack.status().pending, 1);
   assert.equal(f.sockets[0].readyState, 1);
   assert.ok(!f.messages.some(value => value.type === 'cancel'));
   f.configure();
-  assert.equal(f.page.agentHooks.status().error, null);
+  assert.equal(f.page.agentBridgeSlack.status().error, null);
   finish({ job: 'test', answer: 'finished after reconnect' }); await settle();
   assert.equal(f.posts().length, 1);
-  f.page.agentHooks.dispose();
+  f.page.agentBridgeSlack.dispose();
 });

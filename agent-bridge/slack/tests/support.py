@@ -95,7 +95,7 @@ class Backend:
         self.env = env
         self.process = None
         self.token = None
-        folder = self.home / "hooks/slack"
+        folder = self.home / "integrations/slack"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "config.json").write_text(json.dumps(config))
         self.start(auto_pair)
@@ -135,7 +135,7 @@ class Backend:
 
     def call(self, method, path, body=None, auth=True, headers=None, raw=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
-        base = {"Content-Type": "application/json", "X-Browser-Hooks-Origin": ORIGIN}
+        base = {"Content-Type": "application/json", "X-Agent-Bridge-Origin": ORIGIN}
         if auth and self.token:
             base["Authorization"] = "Bearer " + self.token
         base.update(headers or {})
@@ -171,7 +171,7 @@ class Backend:
         c.send({"type": "authenticate", "token": token or self.token})
         assert c.receive() == {
             "type": "settings",
-            "hooks": {"slack": {"keywords": sorted(self.config["commands"])}},
+            "integrations": {"slack": {"keywords": sorted(self.config["commands"])}},
         }
         return c
 

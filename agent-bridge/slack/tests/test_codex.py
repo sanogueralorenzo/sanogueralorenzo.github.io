@@ -87,7 +87,7 @@ class CodexTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(reply, {"session_id": SESSION, "answer": "fixture answer", "chat_url": f"codex://threads/{SESSION}"})
                 requests = [json.loads(line) for line in (self.root / "requests.jsonl").read_text().splitlines()]
-                self.assertEqual(requests[0]["params"]["clientInfo"]["name"], "browser_hooks")
+                self.assertEqual(requests[0]["params"]["clientInfo"]["name"], "agent_bridge")
                 start = requests[2]
                 self.assertEqual(start["method"], "thread/resume" if session else "thread/start")
                 expected = {"cwd": str(self.workspace)}

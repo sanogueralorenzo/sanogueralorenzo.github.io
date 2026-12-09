@@ -45,7 +45,7 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
                 first = event(channel='CSECOND', ts='2000000002.000001', thread_ts='2000000002.000001', text='hook demo hold')
                 running = backend.request('POST', '/slack/run', first)['jobs'][0]
                 backend.wait(running, 'running')
-                with closing(sqlite3.connect(home/'hooks/slack/sessions.sqlite3')) as db:
+                with closing(sqlite3.connect(home/'integrations/slack/sessions.sqlite3')) as db:
                     end = time.monotonic()+5
                     while db.execute("SELECT session FROM sessions WHERE json_extract(thread,'$[2]')='CSECOND'").fetchone() is None:
                         self.assertLess(time.monotonic(), end)

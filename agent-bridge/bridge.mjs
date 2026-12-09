@@ -9,7 +9,7 @@ async function exchange(path, body, token) {
   try { response = await fetch(`${BASE}${path}`, {
     method: body === undefined ? "GET" : "POST", credentials: "omit", redirect: "error", cache: "no-store",
     signal: AbortSignal.timeout(8000),
-    headers: { "Content-Type": "application/json", "X-Browser-Hooks-Origin": chrome.runtime.getURL("").replace(/\/$/, ""),
+    headers: { "Content-Type": "application/json", "X-Agent-Bridge-Origin": chrome.runtime.getURL("").replace(/\/$/, ""),
       ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }); } catch { throw new Error("Local bridge is not running. Run agent-bridge start."); }
@@ -99,7 +99,7 @@ async function connect() {
       let value;
       try {
         value = JSON.parse(event.data);
-        if (value.type === "settings" && (!value.hooks || typeof value.hooks !== "object" || Array.isArray(value.hooks))) throw new Error();
+        if (value.type === "settings" && (!value.integrations || typeof value.integrations !== "object" || Array.isArray(value.integrations))) throw new Error();
         publish(value);
       } catch { stream.close(); return; }
       if (value.type === "settings") {

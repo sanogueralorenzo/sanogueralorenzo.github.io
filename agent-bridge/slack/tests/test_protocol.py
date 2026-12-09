@@ -5,7 +5,7 @@ from support import Backend, configuration, event, ROOT, Client, wait_until, dea
 
 class NativeProtocolTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="browser-hooks-parity-")
+        self.temp = tempfile.TemporaryDirectory(prefix="agent-bridge-parity-")
         self.home = Path(self.temp.name)
         self.backends = []
         self.sockets = []
@@ -61,7 +61,7 @@ class NativeProtocolTests(unittest.TestCase):
             (self.home / "pairing.json").stat().st_mode & 0o777, 0o600
         )
         self.assertEqual(
-            (self.home / "hooks/slack/sessions.sqlite3").stat().st_mode & 0o777, 0o600
+            (self.home / "integrations/slack/sessions.sqlite3").stat().st_mode & 0o777, 0o600
         )
         self.assertEqual(b.call("POST", "/pair", {"code": code})[0], 403)
         self.assertEqual(
@@ -71,11 +71,11 @@ class NativeProtocolTests(unittest.TestCase):
             b.call(
                 "GET",
                 "/config",
-                headers={"X-Browser-Hooks-Origin": "chrome-extension://" + "b" * 32},
+                headers={"X-Agent-Bridge-Origin": "chrome-extension://" + "b" * 32},
             )[0],
             403,
         )
-        self.assertEqual(b.call("GET", "/config")[1], {"hooks": {"slack": {"keywords": ["hook"]}}})
+        self.assertEqual(b.call("GET", "/config")[1], {"integrations": {"slack": {"keywords": ["hook"]}}})
 
         b.stop()
         b.start(auto_pair=False)
@@ -211,7 +211,7 @@ class NativeProtocolTests(unittest.TestCase):
         b = self.start(config=configuration(self.home, script))
         job = b.request('POST', '/slack/run', event())['jobs'][0]
         self.assertEqual(b.wait(job, 'failed')['error']['code'], 'session_invalid')
-        with contextlib.closing(sqlite3.connect(self.home/'hooks/slack/sessions.sqlite3')) as db:
+        with contextlib.closing(sqlite3.connect(self.home/'integrations/slack/sessions.sqlite3')) as db:
             self.assertEqual(db.execute('select session,context_ts,answered from sessions').fetchone(), ('first','0',0))
 
     def test_child_environment_excludes_bridge_and_slack_credentials(self):

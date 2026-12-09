@@ -72,15 +72,15 @@ def status(home):
         result = None
     if not pid:
         bridge = "stopped. Run agent-bridge start"
-        browser = "unavailable while the bridge is stopped"
+        extension = "unavailable while the bridge is stopped"
     elif not result:
         bridge = "running but unresponsive; check the log"
-        browser = "unavailable. Run agent-bridge stop, then agent-bridge start"
+        extension = "unavailable. Run agent-bridge stop, then agent-bridge start"
     else:
         bridge = "running"
-        browser = "paired" if result["paired"] else "not paired; reload the extension"
+        extension = "paired" if result["paired"] else "not paired; reload the extension"
     print("Agent Bridge: " + bridge)
-    print("Browser: " + browser)
+    print("Extension: " + extension)
     print(f"Logs: {home / 'logs/bridge.log'}")
     print(f"Extension folder: {home / 'extension'}", flush=True)
     return result
@@ -88,7 +88,7 @@ def status(home):
 
 def start(home):
     binary = home / "bin/agent-bridge"
-    if not binary.is_file() or not (home / "hooks/slack/config.json").is_file():
+    if not binary.is_file() or not (home / "integrations/slack/config.json").is_file():
         raise ValueError("Agent Bridge is not set up. Run agent-bridge setup.")
     with control(home):
         if running(home):

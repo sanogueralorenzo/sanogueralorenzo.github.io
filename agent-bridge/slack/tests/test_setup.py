@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from installation import setup as setup_hooks, launcher
+from installation import setup, launcher
 from slack.setup import configure
 from support import bridge_binary
 
@@ -19,7 +19,7 @@ class SetupTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name).resolve()
         self.home = self.root / "app"
-        self.folder = self.home / "hooks/slack"
+        self.folder = self.home / "integrations/slack"
         self.path = self.folder / "config.json"
         self.checkout = Path(__file__).resolve().parents[2]
         self.binary = bridge_binary()
@@ -39,7 +39,7 @@ class SetupTests(unittest.TestCase):
             patch("installation.stop"),
             contextlib.redirect_stdout(io.StringIO()),
         ):
-            setup_hooks(self.home, self.checkout, self.root)
+            setup(self.home, self.checkout, self.root)
         extension = self.home / "extension"
         manifest = json.loads((extension / "manifest.json").read_text())
         popup = extension / manifest["action"]["default_popup"]
@@ -68,7 +68,7 @@ class SetupTests(unittest.TestCase):
             patch("service.start") as start,
             contextlib.redirect_stdout(io.StringIO()),
         ):
-            setup_hooks(self.home, self.checkout, self.root)
+            setup(self.home, self.checkout, self.root)
         stop.assert_called_once_with(self.home)
         start.assert_not_called()
         self.assertEqual(pairing.read_bytes(), b"synthetic-saved-key")

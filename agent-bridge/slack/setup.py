@@ -1,4 +1,4 @@
-"""Configure Slack providers and report hook status."""
+"""Configure Slack providers and report integration status."""
 
 import json
 from pathlib import Path
@@ -16,11 +16,11 @@ def validate(home, binary):
             result.stderr.strip().removeprefix("Agent Bridge: ")
             or "Invalid Slack configuration. Edit config.json and run agent-bridge setup."
         )
-    return json.loads(result.stdout)["hooks"]["slack"]["keywords"]
+    return json.loads(result.stdout)["integrations"]["slack"]["keywords"]
 
 
 def configure(home, checkout, workspace, binary):
-    path = home / "hooks/slack/config.json"
+    path = home / "integrations/slack/config.json"
     if not path.exists():
         commands = {}
         for keyword, agent in [("chat", "codex"), ("claude", "claude")]:
@@ -59,7 +59,7 @@ def report_status(home, slack):
     binary = home / "bin/agent-bridge"
     if not binary.is_file():
         raise ValueError("Rust bridge is missing. Run agent-bridge setup.")
-    path = home / "hooks/slack/config.json"
+    path = home / "integrations/slack/config.json"
     if not path.is_file():
         raise ValueError("Slack is not configured. Run agent-bridge setup.")
     print(f"Configuration: {path}", flush=True)

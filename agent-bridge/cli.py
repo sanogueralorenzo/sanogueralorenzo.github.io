@@ -19,7 +19,7 @@ def main():
     setup.add_argument("--workspace", type=Path, default=Path.cwd())
     commands.add_parser("start", parents=[shared], help="Start the bridge in the background")
     commands.add_parser("stop", parents=[shared], help="Stop the bridge and active requests")
-    commands.add_parser("status", parents=[shared], help="Show bridge and hook status")
+    commands.add_parser("status", parents=[shared], help="Show bridge and integration status")
     args = parser.parse_args()
     os.umask(0o077)
     home = args.home.expanduser().resolve()
@@ -27,7 +27,7 @@ def main():
     if (
         home.is_relative_to(checkout.parent)
         or checkout.is_relative_to(home / "extension")
-        or checkout.is_relative_to(home / "hooks")
+        or checkout.is_relative_to(home / "integrations")
     ):
         raise ValueError("Keep private Agent Bridge files outside the public repository")
     if args.command == "setup":
@@ -39,12 +39,12 @@ def main():
         from slack.setup import report_status
 
         result = status(home)
-        github = (result or {}).get("hooks", {}).get("github")
+        github = (result or {}).get("integrations", {}).get("github")
         if github:
             print(f"GitHub: {github['pending']} queued or running, {github['replies']} replies")
             if github.get("error"):
                 print("Last GitHub request: " + github["error"])
-        report_status(home, (result or {}).get("hooks", {}).get("slack", {}))
+        report_status(home, (result or {}).get("integrations", {}).get("slack", {}))
         raise SystemExit(0 if result and result["paired"] else 1)
     else:
         from service import start, stop

@@ -2,14 +2,14 @@
 (() => {
   "use strict";
   const page = window;
-  page.agentHooks?.dispose?.();
+  page.agentBridgeSlack?.dispose?.();
   const state = { running: false, connected: false, received: 0, replies: 0, pending: 0, error: null, standby: false };
   let settings = { keywords: [] };
   let session, waiting, retry, disposed = false;
   const pending = new Map();
 
   function emit(type, payload) {
-    page.postMessage({ source: "browser-hooks-slack", type, ...payload }, page.location.origin);
+    page.postMessage({ source: "agent-bridge-slack", type, ...payload }, page.location.origin);
   }
   function publishStatus() {
     emit("status", { status: { ...state } });
@@ -275,7 +275,7 @@
     const candidate = waiting = { ...auth, abort: new AbortController() };
     state.standby = true; publishStatus();
     // Queue once. The browser grants ownership immediately when the leader releases it.
-    void page.navigator.locks.request(`browser-hooks-slack:${auth.team}`, { signal: candidate.abort.signal }, async () => {
+    void page.navigator.locks.request(`agent-bridge-slack:${auth.team}`, { signal: candidate.abort.signal }, async () => {
       if (disposed || candidate.abort.signal.aborted || !settings.keywords.length
         || credential()?.team !== auth.team || credential()?.token !== auth.token) return;
       const s = session = { ...auth, abort: candidate.abort, started: Date.now() / 1000,
@@ -321,7 +321,7 @@
     publishStatus();
   }
   function onMessage(event) {
-    if (event.source !== page || event.origin !== page.location.origin || event.data?.source !== "browser-hooks-extension") return;
+    if (event.source !== page || event.origin !== page.location.origin || event.data?.source !== "agent-bridge-extension") return;
     const data = event.data;
     if (data.type === "configure") { try { configure(data.settings); } catch { state.error = "Invalid hook settings."; publishStatus(); } }
     if (data.type === "response") {
@@ -357,7 +357,7 @@
     storage[name] = wrapped;
     watchers.push(() => { if (storage[name] === wrapped) storage[name] = original; });
   }
-  page.agentHooks = Object.freeze({ configure, dispose,
+  page.agentBridgeSlack = Object.freeze({ configure, dispose,
     status: () => Object.freeze({ ...state, keywords: [...settings.keywords] }) });
   publishStatus(); emit("ready", {});
 })();

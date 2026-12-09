@@ -18,10 +18,10 @@ from support import bridge_binary, configuration
 
 class ServiceTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="hooks-manual-")
+        self.temp = tempfile.TemporaryDirectory(prefix="agent-bridge-manual-")
         self.home = Path(self.temp.name).resolve() / "app with spaces"
         self.home.mkdir()
-        folder = self.home / "hooks/slack"
+        folder = self.home / "integrations/slack"
         folder.mkdir(parents=True)
         (folder / "config.json").write_text(json.dumps(configuration(self.home)))
         binary = self.home / "bin/agent-bridge"

@@ -15,7 +15,7 @@ pub async fn prepare(
         return Err("GitHub returned an invalid PR commit".into());
     }
     let (owner, name) = repo.split_once('/').unwrap();
-    let folder = root.join(format!("browser-hooks-{owner}-{name}-{pr}-{sha}"));
+    let folder = root.join(format!("agent-bridge-{owner}-{name}-{pr}-{sha}"));
     let worktree = folder.join(name);
     if !worktree.exists() {
         let remotes = api::run("git", &["remote"], Some(checkout), None).await?;

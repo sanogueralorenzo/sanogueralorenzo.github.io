@@ -51,7 +51,7 @@ function connect() {
   if (unsubscribe) return;
   unsubscribe = subscribe(value => {
     if (value.type === "settings") {
-      const settings = value.hooks?.slack;
+      const settings = value.integrations?.slack;
       if (!Array.isArray(settings?.keywords) || !settings.keywords.every(k => typeof k === "string" && /^[!-~]{1,40}$/.test(k))) throw new Error("Invalid Slack settings");
       config = { keywords: settings.keywords }; publish();
       for (const job of new Set(pendingRequests().map(entry => entry.job).filter(Boolean))) void update(job);

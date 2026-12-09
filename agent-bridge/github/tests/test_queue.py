@@ -40,7 +40,7 @@ class GithubQueueTests(unittest.TestCase):
             git(checkout, "remote", "set-url", "origin", remote)
             git(checkout, "config", f"url.{source.as_uri()}.insteadOf", remote)
 
-            settings = home / "hooks/github"
+            settings = home / "integrations/github"
             settings.mkdir(parents=True)
             (settings / "config.json").write_text(json.dumps({"repos": {"demo/app": str(checkout)}}))
             state = root / "review-state"
@@ -102,7 +102,7 @@ print(json.dumps({"session_id": "synthetic", "answer": "finished " + prompt.spli
                     return bridge.request("POST", "/github/published", publication)
 
                 def status():
-                    return bridge.request("GET", "/health")["hooks"]["github"]
+                    return bridge.request("GET", "/health")["integrations"]["github"]
 
                 self.assertTrue(submit()["accepted"])
                 wait_until(lambda: status()["pending"] == 0)

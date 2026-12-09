@@ -12,7 +12,7 @@ from support import Backend, configuration, event
 
 class HistoryTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix='browser-hooks-history-')
+        self.temp = tempfile.TemporaryDirectory(prefix='agent-bridge-history-')
         self.home = Path(self.temp.name).resolve()
         self.one, self.two = self.home/'one', self.home/'two'
         self.one.mkdir(); self.two.mkdir()

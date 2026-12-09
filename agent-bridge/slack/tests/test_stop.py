@@ -58,7 +58,7 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
         b = self.start(config)
         running = self.submit(b, text="chat demo hold")
         wait_until((self.home / "pids.json").exists)
-        with closing(sqlite3.connect(self.home / "hooks/slack/sessions.sqlite3")) as db:
+        with closing(sqlite3.connect(self.home / "integrations/slack/sessions.sqlite3")) as db:
             wait_until(lambda: db.execute("SELECT count(*) FROM sessions").fetchone()[0] == 1)
             saved = db.execute("SELECT * FROM sessions").fetchone()
             queued = self.submit(b, ts="2000000002.000001", text="chat must not run")
@@ -82,7 +82,7 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
                 b.wait(other)["answer"],
                 "> [Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n>\n> completed",
             )
-            self.assertIsNone(b.request("GET", "/health")["hooks"]["slack"]["error"])
+            self.assertIsNone(b.request("GET", "/health")["integrations"]["slack"]["error"])
             followup = self.submit(b, ts="2000000004.000001", text="chat continue", messages=[{"ts":"2000000002.000001","user":"UOTHER","text":"unfinished context"}])
             self.assertTrue(b.wait(followup)["answer"].startswith("> [Codex ↗]("))
             runs = [json.loads(line) for line in (self.home / "runs.jsonl").read_text().splitlines()]

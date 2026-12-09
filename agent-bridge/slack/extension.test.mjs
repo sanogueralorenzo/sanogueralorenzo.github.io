@@ -49,7 +49,7 @@ function worker({ token } = {}) {
     if (url.endsWith('/pair')) return { ok: true, status: 200, async json() { return { token: 't'.repeat(43) }; } };
     if (options.headers.Authorization !== `Bearer ${'t'.repeat(43)}`) return { ok: false, status: 403 };
     return { ok: true, async json() {
-      if (url.endsWith('/config')) return { hooks: {slack: {keywords: ['chat', 'claude']}} };
+      if (url.endsWith('/config')) return { integrations: {slack: {keywords: ['chat', 'claude']}} };
       if (url.includes('/slack/jobs/')) return state;
       if (url.endsWith('/slack/run')) return receipt;
       if (url.endsWith('/slack/history')) return { after: '2000000001.000001' };
@@ -66,7 +66,7 @@ function worker({ token } = {}) {
   });
   return { connectPort, stored, calls, levels, sockets, timers,
     state: value => { state = { job, ...value }; }, override: fn => { fetchOverride = fn; },
-    async ready() { await settle(); const socket = sockets.at(-1); socket.open(); socket.event({ type: 'settings', hooks: {slack: {keywords: ['chat', 'claude']}} }); await settle(); return socket; },
+    async ready() { await settle(); const socket = sockets.at(-1); socket.open(); socket.event({ type: 'settings', integrations: {slack: {keywords: ['chat', 'claude']}} }); await settle(); return socket; },
     retry() { const [id, timer] = [...timers].find(([, timer]) => !timer.interval); timers.delete(id); timer.fn(); },
   };
 }
