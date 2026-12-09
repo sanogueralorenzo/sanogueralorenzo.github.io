@@ -5,7 +5,7 @@ use super::{
 use crate::agent::{
     Command,
     errors::{HookError, WorkResult},
-    process::Reply,
+    reply::{Reply, parse_native_session_url, quote_reply},
 };
 use std::{
     borrow::Cow,
@@ -28,11 +28,7 @@ fn linked_reply<'a>(text: &'a str, sessions: &HashSet<String>) -> Option<(&'stat
             .split_once("](")?
             .1
     };
-    let (author, id) = if let Some(id) = url.strip_prefix("codex://threads/") {
-        ("Codex", id)
-    } else {
-        ("Claude", url.strip_prefix("claude://resume?session=")?)
-    };
+    let (author, id) = parse_native_session_url(url)?;
     sessions.contains(id).then_some((author, id))
 }
 
@@ -194,8 +190,7 @@ impl Conversation {
             return reply.answer;
         };
         if let Some(name) = author {
-            let body = reply.answer.replace('\n', "\n> ");
-            let mut quoted = format!("> [{name} ↗]({url})\n>\n> {body}");
+            let mut quoted = quote_reply(&format!("[{name} ↗]({url})"), &reply.answer);
             let mut units = 0;
             if let Some((end, _)) = quoted.char_indices().find(|(_, ch)| {
                 units += ch.len_utf16();

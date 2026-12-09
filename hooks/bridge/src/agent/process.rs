@@ -1,14 +1,13 @@
 use super::{
     Command,
     errors::{HookError, WorkResult},
+    reply::{Reply, valid_chat_url},
 };
-use regex::Regex;
 use serde_json::Value;
 use std::{
     io::{Seek, Write},
     path::Path,
     process::Stdio,
-    sync::LazyLock,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader},
@@ -16,32 +15,7 @@ use tokio::{
     sync::watch,
 };
 
-static SESSION_UUID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z").unwrap());
-
 pub type Cancel = watch::Sender<bool>;
-pub struct Reply {
-    pub session: String,
-    pub answer: String,
-    pub chat_url: Option<String>,
-}
-impl Reply {
-    pub fn author(&self) -> Option<&'static str> {
-        match self.chat_url.as_deref()?.split_once("://")?.0 {
-            "codex" => Some("Codex"),
-            "claude" => Some("Claude"),
-            _ => None,
-        }
-    }
-
-    pub fn native_session(&self) -> Option<&str> {
-        let url = self.chat_url.as_deref()?;
-        let id = url
-            .strip_prefix("codex://threads/")
-            .or_else(|| url.strip_prefix("claude://resume?session="))?;
-        (id == self.session && SESSION_UUID.is_match(id)).then_some(id)
-    }
-}
 pub async fn cancelled(cancel: &Cancel) {
     let mut receiver = cancel.subscribe();
     if !*receiver.borrow_and_update() {
@@ -279,21 +253,7 @@ fn parse_reply(value: &Value, expected: Option<&str>) -> WorkResult<Reply> {
     }
     let chat_url = match value.get("chat_url") {
         None => None,
-        Some(Value::String(url))
-            if url.len() <= 2048
-                && !url
-                    .chars()
-                    .any(|c| c.is_whitespace() || c.is_control() || "()[]<>\\\"".contains(c))
-                && (url
-                    .strip_prefix("claude://resume?session=")
-                    .is_some_and(|id| id == returned.as_str() && SESSION_UUID.is_match(id))
-                    || url.parse::<axum::http::Uri>().is_ok_and(|uri| {
-                        matches!(uri.scheme_str(), Some("http" | "https" | "codex"))
-                            && uri.authority().is_some()
-                    })) =>
-        {
-            Some(url.clone())
-        }
+        Some(Value::String(url)) if valid_chat_url(url, &returned) => Some(url.clone()),
         _ => return Err(HookError::new("invalid_response")),
     };
     Ok(Reply {

@@ -7,6 +7,7 @@ use crate::{
         self, Command,
         errors::HookError,
         process::{self, Cancel},
+        reply::quote_reply,
     },
     server::{ApiResult, fail},
 };
@@ -415,7 +416,7 @@ impl Runner {
                         )
                     },
                 );
-                format!("> {header}\n>\n> {}", reply.answer.replace('\n', "\n> "))
+                quote_reply(&header, &reply.answer)
             }
             Err(error) => format!(
                 "**{label}**\n\n⚠️ {}",
