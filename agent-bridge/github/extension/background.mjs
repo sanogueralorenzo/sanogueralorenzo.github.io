@@ -1,6 +1,11 @@
 import { request } from "../../bridge.mjs";
 
 export function githubMessage(message, sender, respond) {
+  if (message?.type === "github-status") {
+    if (sender.tab || sender.url !== chrome.runtime.getURL(chrome.runtime.getManifest().action.default_popup)) return;
+    void request("/github/status").then(respond, error => respond({ ready: false, detail: error.message }));
+    return true;
+  }
   if (message?.type !== "github-published" || !sender.tab || sender.frameId !== 0) return;
   const data = message.data;
   let url;

@@ -43,7 +43,7 @@ class SetupTests(unittest.TestCase):
         extension = self.home / "extension"
         manifest = json.loads((extension / "manifest.json").read_text())
         popup = extension / manifest["action"]["default_popup"]
-        for file in (popup.name, "popup.mjs", "style.css", "icon.png"):
+        for file in (popup.name, "popup.mjs", "style.css", "icon.png", "github.png"):
             self.assertTrue((popup.parent / file).is_file())
         self.assertFalse((extension / "slack/tests").exists())
 

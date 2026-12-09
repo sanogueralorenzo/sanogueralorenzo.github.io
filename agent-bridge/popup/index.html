@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Agent Bridge</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="connection" aria-label="Slack connection">
+    <img src="icon.png" width="20" height="20" alt="">
+    <span>Slack</span>
+    <span id="slack-dot" class="dot" role="status" aria-label="Checking Slack connection" title="Checking Slack connection"></span>
+  </div>
+  <div class="connection" aria-label="GitHub connection">
+    <img class="github-icon" src="github.png" width="20" height="20" alt="">
+    <span>GitHub</span>
+    <span id="github-dot" class="dot" role="status" aria-label="Checking GitHub connection" title="Checking GitHub connection"></span>
+  </div>
+  <script type="module" src="popup.mjs"></script>
+</body>
+</html>

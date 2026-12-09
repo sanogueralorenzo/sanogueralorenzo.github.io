@@ -311,6 +311,17 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
     if method == Method::GET && path == "/config" {
         return Ok(app.config());
     }
+    if method == Method::GET && path == "/github/status" {
+        let (ready, detail) = match &app.github {
+            Some(github) if github.login_ready().await => (true, "Ready"),
+            Some(_) => (
+                false,
+                "GitHub login could not be verified. Run gh auth status.",
+            ),
+            None => (false, "Configure a GitHub repository to get started."),
+        };
+        return Ok(json!({"ready":ready,"detail":detail}));
+    }
     if method == Method::POST && path == "/github/published" {
         return if let Some(github) = &app.github {
             github.submit(body)

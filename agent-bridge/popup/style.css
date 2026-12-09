@@ -3,9 +3,11 @@
 body { width: 152px; margin: 0; padding: 12px; }
 .connection { display: flex; align-items: center; gap: 10px; }
 img { flex-shrink: 0; }
+.connection + .connection { margin-top: 10px; }
 .connection > span:first-of-type { font-weight: 600; }
-#dot { width: 7px; height: 7px; margin-left: auto; flex-shrink: 0; border-radius: 50%; background: #949497; }
-#dot[data-connected="true"] { background: #2bac76; }
+.dot { width: 7px; height: 7px; margin-left: auto; flex-shrink: 0; border-radius: 50%; background: #949497; }
+.dot[data-connected="true"] { background: #2bac76; }
 @media (prefers-color-scheme: dark) {
   :root { background: #1a1d21; color: #d1d2d3; }
+  .github-icon { filter: invert(1); }
 }
