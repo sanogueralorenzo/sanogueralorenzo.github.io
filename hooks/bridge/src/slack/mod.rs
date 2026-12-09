@@ -58,9 +58,11 @@ impl Slack {
                 })?
                 .ok_or((StatusCode::NOT_FOUND, "Unknown job"));
         } else if method == Method::POST && path == "/run" {
-            self.runtime.submit(body)
+            self.runtime.submit(body).map(|receipt| json!(receipt))
         } else if method == Method::POST && path == "/recover" {
-            self.runtime.recover(body)
+            self.runtime
+                .recover(body)
+                .map(|requests| json!({"requests": requests}))
         } else if method == Method::POST && path == "/history" {
             self.runtime.history(body)
         } else if method == Method::POST && ["/claim", "/delivered", "/cleaned"].contains(&path) {

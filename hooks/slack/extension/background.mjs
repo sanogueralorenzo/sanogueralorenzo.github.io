@@ -83,10 +83,10 @@ async function dispatch(client, message) {
       || ["wait", "claim", "delivered", "cleaned"].includes(action) && !jobId.test(payload?.job)) throw new Error("Invalid Slack operation");
     if (action === "wait") { entry.job = payload.job; void update(entry.job); return; }
     const value = await request(`/slack/${action}`, payload);
-    if (action === "run" && !jobId.test(value.job)
-      && !(jobId.test(value.group) && Array.isArray(value.jobs) && value.jobs.length === 2
-        && value.jobs[0] === value.group && value.jobs.every(job => jobId.test(job)) && value.jobs[0] !== value.jobs[1])) {
-      throw new Error("Invalid bridge job");
+    if (action === "run" && !(Array.isArray(value.jobs) && value.jobs.length >= 1 && value.jobs.length <= 2
+      && value.jobs[0] === value.id && value.jobs.every(job => jobId.test(job)) && value.jobs[0] !== value.jobs[1]
+      && typeof value.pending === "boolean" && typeof value.stop === "boolean" && value.event)) {
+      throw new Error("Invalid Slack submission");
     }
     finish(entry, value);
   } catch (error) { finish(entry, undefined, error.message || "Bridge request failed."); }

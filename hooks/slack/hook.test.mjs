@@ -67,9 +67,9 @@ function fixture({ manager = locks(), action, failPost = false, recovery = [], t
     postMessage(data) {
       messages.push(data);
       if (data.type === 'request') {
-        const fallback = data.action === 'run' ? { job: `job-${data.id}`, status: 'queued' }
+        const fallback = data.action === 'run' ? receipt(`job-${data.id}`, data.payload)
           : data.action === 'wait' ? { job: data.payload.job, answer: 'Test agent answer' }
-          : data.action === 'recover' ? { jobs: typeof recovery === 'function' ? recovery() : recovery }
+          : data.action === 'recover' ? { requests: typeof recovery === 'function' ? recovery() : recovery }
           : data.action === 'history' ? { after: null }
           : data.action === 'claim' ? { claimed: !claimed.has(data.payload.job) } : { ok: true };
         if (data.action === 'claim' && fallback.claimed) claimed.add(data.payload.job);
@@ -89,6 +89,9 @@ function fixture({ manager = locks(), action, failPost = false, recovery = [], t
     posts: () => calls.filter(c => c.method === 'chat.postMessage') };
 }
 const message = (extra = {}) => ({ type: 'message', channel: 'DSELF', user: 'UTEST', ts: '2000000002.000001', text: 'hook ping', ...extra });
+function receipt(id, { channel, ts, thread_ts = ts } = message(), extra = {}) {
+  return { id, jobs: [id], event: { channel, ts, thread_ts }, stop: false, pending: true, ...extra };
+}
 const requestReactions = f => f.calls.filter(c => c.method.startsWith('reactions.') && c.values.timestamp === message().ts)
   .map(c => `${c.method}:${c.values.name}`);
 
@@ -151,9 +154,9 @@ test('the context limit still applies when a new session needs full history', as
 
 test('a reloaded page delivers the remaining reply of a pair without duplicating the first', async () => {
   let finish;
-  const pair = { group: 'first', jobs: ['first', 'second'] };
   const keywords = ['chat', 'claude'];
   const command = message({ text: 'claude chat review the rollout', thread_ts: '2000000000.000001' });
+  const pair = receipt('first', command, { jobs: ['first', 'second'] });
   const first = fixture({ action(d) {
     if (d.action === 'run') return pair;
     if (d.action === 'wait') return d.payload.job === 'second'
@@ -166,8 +169,7 @@ test('a reloaded page delivers the remaining reply of a pair without duplicating
   assert.deepEqual(first.posts().map(c => [c.values.thread_ts, c.values.markdown_text]), [[command.thread_ts, 'First review']]);
   assert.deepEqual(requestReactions(first), ['reactions.add:eyes']);
   first.page.agentHooks.dispose();
-  const recovered = { ...pair, event: { channel: command.channel, ts: command.ts, thread_ts: command.thread_ts } };
-  const next = fixture({ recovery: [recovered], action(d) {
+  const next = fixture({ recovery: [pair], action(d) {
     if (d.action === 'wait') return d.payload.job === 'first' ? { skip: true } : { job: 'second', answer: 'Second review' };
     if (d.action === 'cleaned') return new Promise(() => {});
   } });
@@ -179,7 +181,7 @@ test('a reloaded page delivers the remaining reply of a pair without duplicating
   finish({ job: 'second', answer: 'Old page must not send' }); await settle();
   assert.equal(first.posts().length, 1);
   next.page.agentHooks.dispose();
-  const last = fixture({ recovery: [recovered], action: d => d.action === 'wait' ? { skip: true } : undefined });
+  const last = fixture({ recovery: [pair], action: d => d.action === 'wait' ? { skip: true } : undefined });
   last.configure({ keywords }); await settle();
   assert.equal(last.posts().length, 0);
   assert.deepEqual(requestReactions(last), ['reactions.remove:eyes']);
@@ -189,14 +191,14 @@ test('a reloaded page delivers the remaining reply of a pair without duplicating
 
 test('bridge reconnection recovers an accepted request whose admission response was lost', async () => {
   let lost;
-  const recovered = { job: 'accepted', event: { channel: 'DSELF', ts: message().ts, thread_ts: message().ts } };
+  const recovered = receipt('accepted');
   const f = fixture({ recovery: () => lost ? [recovered] : [], action: d => d.action === 'run'
     ? new Promise(resolve => { lost = resolve; }) : undefined });
   f.configure(); await settle();
   f.sockets[0].event(message()); await settle();
   f.configure({ error: 'Local bridge disconnected' }); f.configure(); await settle();
   // Recovery joins the accepted job even though its original request is already in the seen set.
-  lost({ job: recovered.job }); await settle();
+  lost(recovered); await settle();
   assert.equal(f.posts().length, 1);
   assert.equal(f.messages.filter(m => m.action === 'run').length, 1);
   f.page.agentHooks.dispose();
@@ -284,9 +286,9 @@ test('stop bypasses a full queue and history fetch, then acknowledges cancellati
     if (data.action === 'run') {
       if (/^chat\s+stop\s*$/i.test(data.payload.text)) {
         for (const job of jobs) { cancelled.add(job); waiting.get(job)?.({ cancelled: true }); }
-        return { job: 'stop-receipt', status: 'ready' };
+        return receipt('stop-receipt', data.payload, { stop: true });
       }
-      const job = `job-${data.id}`; jobs.add(job); return { job, status: 'queued' };
+      const job = `job-${data.id}`; jobs.add(job); return receipt(job, data.payload);
     }
     if (data.action === 'wait') {
       if (data.payload.job === 'stop-receipt') return { job: 'stop-receipt', answer: 'Stopping chat requests in this thread.' };
@@ -342,8 +344,8 @@ test('stop reaches the bridge while another keyword fetches history and the eyes
       if (timestamp === stopTs) return new Promise(resolve => { releaseReaction = resolve; });
     },
     action(data) {
-      if (data.action === 'run' && data.payload.text === 'claude first') return { job: 'claude-running' };
-      if (data.action === 'run' && data.payload.text === 'chat stop') return { job: 'stop-receipt' };
+      if (data.action === 'run' && data.payload.text === 'claude first') return receipt('claude-running', data.payload);
+      if (data.action === 'run' && data.payload.text === 'chat stop') return receipt('stop-receipt', data.payload, { stop: true });
       if (data.action === 'wait' && data.payload.job === 'claude-running') return new Promise(resolve => { finishClaude = resolve; });
       if (data.action === 'wait' && data.payload.job === 'stop-receipt') return { job: 'stop-receipt', answer: 'Stopping chat requests in this thread.' };
     },
@@ -375,8 +377,8 @@ test('stop reaches the bridge while another keyword fetches history and the eyes
 test('recovered stop acknowledgements do not wait for another provider in the thread', async () => {
   let finish;
   const f = fixture({ recovery: [
-    { job: 'running', stop: false, event: { channel: 'DSELF', ts: '2000000002.000001', thread_ts: '2000000002.000001' } },
-    { job: 'stop', stop: true, event: { channel: 'DSELF', ts: '2000000003.000001', thread_ts: '2000000002.000001' } },
+    receipt('running'),
+    receipt('stop', message({ ts: '2000000003.000001', thread_ts: message().ts }), { stop: true }),
   ], action(data) {
     if (data.action === 'wait' && data.payload.job === 'running') return new Promise(resolve => { finish = resolve; });
     if (data.action === 'wait' && data.payload.job === 'stop') return { job: 'stop', answer: 'Stopping claude requests in this thread.' };
@@ -415,7 +417,7 @@ test('uncertain Slack delivery is not retried and later duplicate events do not 
   const f = fixture({ failPost: true }); f.configure(); await settle();
   f.sockets[0].event(message()); await settle(); f.sockets[0].event(message()); await settle();
   assert.equal(f.posts().length, 1);
-  assert.deepEqual(requestReactions(f), ['reactions.add:eyes']);
+  assert.deepEqual(requestReactions(f), ['reactions.add:eyes', 'reactions.remove:eyes']);
 });
 
 test('a delivery claim denied by the bridge prevents sending', async () => {
@@ -439,7 +441,7 @@ test('reconnect preserves admission state and uses only Slack fixed socket origi
 test('paired CLI failures identify each command and clear the eyes acknowledgement', async () => {
   const messageText = 'Command failed. Run the CLI directly on your computer.';
   const f = fixture({ action(d) {
-    if (d.action === 'run') return { group: 'chat', jobs: ['chat', 'claude'] };
+    if (d.action === 'run') return receipt('chat', d.payload, { jobs: ['chat', 'claude'] });
     if (d.action === 'wait') return { job: d.payload.job, keyword: d.payload.job, error: { code: 'command_failed', message: messageText } };
   } });
   f.configure({ keywords: ['chat', 'claude'] }); await settle();

@@ -44,7 +44,7 @@ print(json.dumps({'session_id': session, 'answer': 'synthetic answer'}))
         self.addCleanup(self.backend.stop)
 
     def submit(self, **fields):
-        return self.backend.request("POST", "/slack/run", event(**fields))["job"]
+        return self.backend.request("POST", "/slack/run", event(**fields))["jobs"][0]
 
     def runs(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
@@ -52,11 +52,12 @@ print(json.dumps({'session_id': session, 'answer': 'synthetic answer'}))
     def test_resume_delivery_claim_and_in_memory_deduplication(self):
         b = self.backend
         request = event(text="hook inspect demo")
-        job = b.request("POST", "/slack/run", request)["job"]
+        job = b.request("POST", "/slack/run", request)["jobs"][0]
         b.wait(job)
         self.assertTrue(b.request("POST", "/slack/claim", {"job": job})["claimed"])
         self.assertFalse(b.request("POST", "/slack/claim", {"job": job})["claimed"])
         b.request("POST", "/slack/delivered", {"job": job, "ts": "2000000002.000001"})
+        self.assertTrue(b.request("POST", "/slack/cleaned", {"job": job})["ok"])
 
         followup = self.submit(
             ts="2000000004.000001",
@@ -76,7 +77,7 @@ print(json.dumps({'session_id': session, 'answer': 'synthetic answer'}))
         self.assertNotIn("own generated answer", resumed["prompt"])
 
         receipt = b.request("POST", "/slack/run", request)
-        self.assertEqual((receipt["job"], receipt["status"]), (job, "delivered"))
+        self.assertEqual((receipt["id"], receipt["jobs"], receipt["pending"]), (job, [job], False))
         self.assertEqual(len(self.runs()), 2)
         b.stop()
         b.start()

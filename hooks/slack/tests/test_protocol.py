@@ -103,7 +103,7 @@ class NativeProtocolTests(unittest.TestCase):
         expected = hashlib.sha256(
             json.dumps(["ETEST", "UTEST", "CTEST", "2000000001.000001"], separators=(",", ":")).encode()
         ).hexdigest()
-        self.assertEqual(accepted["job"], expected)
+        self.assertEqual((accepted["id"], accepted["jobs"], accepted["pending"]), (expected, [expected], True))
         self.assertEqual(c.receive(), {"type": "job", "hook": "slack", "job": expected})
         self.assertEqual(
             b.request("GET", "/slack/jobs/" + expected)["answer"], "synthetic answer"
@@ -207,7 +207,7 @@ class NativeProtocolTests(unittest.TestCase):
             + ',"w").write(str(child.pid));print(json.dumps({"session_id":"s","answer":"answer"}))'
         )
         b = self.start(config=configuration(self.home, script))
-        job = b.request("POST", "/slack/run", event())["job"]
+        job = b.request("POST", "/slack/run", event())["jobs"][0]
         self.assertEqual(b.wait(job)["answer"], "answer")
         wait_until(lambda: dead(int(pid_file.read_text())))
 
@@ -233,14 +233,14 @@ class NativeProtocolTests(unittest.TestCase):
             sub.mkdir()
             b = Backend(sub, configuration(sub, script))
             self.backends.append(b)
-            job = b.request("POST", "/slack/run", event())["job"]
+            job = b.request("POST", "/slack/run", event())["jobs"][0]
             self.assertEqual(b.wait(job, "failed")["error"]["code"], code)
             b.stop()
 
     def test_announced_session_cannot_be_replaced_by_the_final_result(self):
         script = 'import json;print(json.dumps({"type":"session","session_id":"first"}),flush=True);print(json.dumps({"session_id":"changed","answer":"answer"}))'
         b = self.start(config=configuration(self.home, script))
-        job = b.request('POST', '/slack/run', event())['job']
+        job = b.request('POST', '/slack/run', event())['jobs'][0]
         self.assertEqual(b.wait(job, 'failed')['error']['code'], 'session_invalid')
         import sqlite3
         with sqlite3.connect(self.home/'hooks/slack/sessions.sqlite3') as db:
@@ -256,7 +256,7 @@ class NativeProtocolTests(unittest.TestCase):
             "KEEP_PARITY": "kept",
         }
         b = self.start(config=configuration(self.home, script), env=env)
-        job = b.request("POST", "/slack/run", event())["job"]
+        job = b.request("POST", "/slack/run", event())["jobs"][0]
         self.assertEqual(json.loads(b.wait(job)["answer"]), {"KEEP_PARITY": "kept"})
 
     def test_context_limit_and_session_mismatch(self):
@@ -265,7 +265,7 @@ class NativeProtocolTests(unittest.TestCase):
             {"ts": "2000000000.000001", "user": "UTEST", "text": "x" * 12000}
             for _ in range(23)
         ]
-        job = b.request("POST", "/slack/run", event(messages=context))["job"]
+        job = b.request("POST", "/slack/run", event(messages=context))["jobs"][0]
         self.assertEqual(b.wait(job, "failed")["error"]["code"], "context_limit")
         # Change session on resume; the bridge must reject it.
         b.stop()
@@ -275,9 +275,9 @@ class NativeProtocolTests(unittest.TestCase):
         )
         b = Backend(self.home, cfg)
         self.backends.append(b)
-        job = b.request("POST", "/slack/run", event(ts="2000000002.000001"))["job"]
+        job = b.request("POST", "/slack/run", event(ts="2000000002.000001"))["jobs"][0]
         b.wait(job)
-        job = b.request("POST", "/slack/run", event(ts="2000000003.000001"))["job"]
+        job = b.request("POST", "/slack/run", event(ts="2000000003.000001"))["jobs"][0]
         self.assertEqual(b.wait(job, "failed")["error"]["code"], "session_invalid")
 
     def test_large_prompt_preserves_structured_errors_when_cli_ignores_stdin(self):
@@ -287,7 +287,7 @@ class NativeProtocolTests(unittest.TestCase):
             {"ts": "2000000000.000001", "user": "UTEST", "text": "x" * 12000}
             for _ in range(8)
         ]
-        job = b.request("POST", "/slack/run", event(messages=context))["job"]
+        job = b.request("POST", "/slack/run", event(messages=context))["jobs"][0]
         value = b.wait(job, "failed")
         self.assertEqual(value["error"]["code"], "auth_required")
         self.assertNotIn(
@@ -327,7 +327,7 @@ class NativeProtocolTests(unittest.TestCase):
             }
             b = Backend(home, cfg, env=env)
             self.backends.append(b)
-            job = b.request("POST", "/slack/run", event())["job"]
+            job = b.request("POST", "/slack/run", event())["jobs"][0]
             value = b.wait(job, "failed")
             self.assertEqual(value["error"]["code"], "auth_required")
             self.assertEqual(value["error"]["provider"].lower(), name)
@@ -393,8 +393,8 @@ class NativeProtocolTests(unittest.TestCase):
         b = self.start(config=configuration(self.home, script))
         jobs = [
             b.request("POST", "/slack/run", event(channel=f"C{n}", ts=f"2000000001.{n:06}"))[
-                "job"
-            ]
+                "jobs"
+            ][0]
             for n in range(12)
         ]
         for job in jobs:

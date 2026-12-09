@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const origin = 'chrome-extension://' + 'a'.repeat(32);
 const job = 'b'.repeat(64);
+const receipt = { id: job, jobs: [job], event: { channel: 'CTEST', ts: '2000000001.000001', thread_ts: '2000000001.000001' }, stop: false, pending: true };
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise(resolve => setImmediate(resolve)); };
 function event() {
   const listeners = new Set();
@@ -49,7 +50,7 @@ function worker({ token, bootstrap } = {}) {
     return { ok: true, async json() {
       if (url.endsWith('/config')) return { hooks: {slack: {keywords: ['chat', 'claude']}} };
       if (url.includes('/slack/jobs/')) return state;
-      if (url.endsWith('/slack/run')) return { job, status: 'queued' };
+      if (url.endsWith('/slack/run')) return receipt;
       if (url.endsWith('/slack/history')) return { after: '2000000001.000001' };
       return { ok: true };
     } };
@@ -153,7 +154,7 @@ test('admission is acknowledged before completion and wait receives pushed resul
   for (const result of [{ status: 'ready', answer: 'answer' }, { status: 'failed', keyword: 'claude', error: { code: 'auth_required', message: 'Run claude auth login.' } }, { status: 'cancelled' }]) {
     const w = worker(), page = port(); w.connectPort(page); const socket = await w.ready();
     page.send({ type: 'request', id: 'admit', action: 'run', payload: { text: 'chat ping' } }); await settle();
-    assert.equal(page.sent.find(value => value.id === 'admit').value.job, job);
+    assert.deepEqual(page.sent.find(value => value.id === 'admit').value, receipt);
     assert.equal(w.calls.filter(c => c.url.includes('/slack/jobs/')).length, 0);
     page.send({ type: 'request', id: 'request', action: 'wait', payload: { job } }); await settle();
     assert.ok(!page.sent.some(value => value.id === 'request'));
@@ -222,7 +223,7 @@ test('detaching before admission acknowledgement never cancels accepted work', a
   const w = worker(), page = port(); w.connectPort(page); await w.ready();
   let release;
   w.override(async url => url.endsWith('/slack/run') ? new Promise(resolve => {
-    release = () => resolve({ ok: true, json: async () => ({ job, status: 'queued' }) });
+    release = () => resolve({ ok: true, json: async () => receipt });
   }) : { ok: true, json: async () => ({ ok: true }) });
   page.send({ type: 'request', id: 'cancel-early', action: 'run', payload: {} }); await settle();
   page.send({ type: 'cancel', id: 'cancel-early' }); release(); await settle();

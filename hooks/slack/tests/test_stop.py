@@ -22,7 +22,7 @@ class StopTests(unittest.TestCase):
         return backend
 
     def submit(self, backend, **extra):
-        return backend.request("POST", "/slack/run", event(**extra))["job"]
+        return backend.request("POST", "/slack/run", event(**extra))["jobs"][0]
 
     def test_stop_kills_running_descendants_clears_queue_and_preserves_session_and_project(self):
         project = self.home / "project"
@@ -67,7 +67,7 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
             events = b.socket()
             self.addCleanup(events.close)
             stop_event = event(ts="2000000003.000001", text="ChAt\tSTOP ")
-            stopped = b.request("POST", "/slack/run", stop_event)["job"]
+            stopped = b.request("POST", "/slack/run", stop_event)["jobs"][0]
             self.assertEqual({events.receive()["job"], events.receive()["job"]}, {running, queued})
             self.assertEqual(b.wait(stopped)["answer"], "Stopping chat requests in this thread.")
             for job in (running, queued):
@@ -91,17 +91,17 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
             self.assertEqual(runs[-1]["cwd"], str(project))
             self.assertIn("unfinished context", runs[-1]["prompt"])
             # Redelivering the same stop event cannot cancel newer work.
-            self.assertEqual(b.request("POST", "/slack/run", stop_event)["job"], stopped)
+            self.assertEqual(b.request("POST", "/slack/run", stop_event)["jobs"][0], stopped)
             b.wait(followup)
-            recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["jobs"]
-            self.assertEqual({item["job"] for item in recovered}, {running, queued, stopped, other, followup})
+            recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["requests"]
+            self.assertEqual({item["id"] for item in recovered}, {running, queued, stopped, other, followup})
             for job in (running, queued):
                 self.assertTrue(b.request("POST", "/slack/cleaned", {"job": job})["ok"])
-            recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["jobs"]
-            self.assertEqual({item["job"] for item in recovered}, {stopped, other, followup})
+            recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["requests"]
+            self.assertEqual({item["id"] for item in recovered}, {stopped, other, followup})
             b.stop()
             b.start()
-            self.assertEqual(b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"}), {"jobs":[]})
+            self.assertEqual(b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"}), {"requests":[]})
 
     def test_stop_withholds_unsent_answers_but_preserves_claimed_sends_and_other_scopes(self):
         config = configuration(self.home)
@@ -167,7 +167,7 @@ print(json.dumps({'session_id':'synthetic-session','answer':'completed'}))
         b.wait(remaining, "cancelled")
         for job in (running, queued, other, remaining, stopped_claude, stopped_chat):
             self.assertTrue(b.request("POST", "/slack/cleaned", {"job": job})["ok"])
-        recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["jobs"]
+        recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["requests"]
         self.assertTrue(all(item["stop"] for item in recovered))
 
     def test_stop_bypasses_a_full_queue_and_frees_capacity(self):
@@ -198,7 +198,8 @@ print(json.dumps({'session_id':'synthetic-session','answer':'completed'}))
         b.wait(older_stop)
         delayed_request = event(ts="2000000003.000000", text="hook delayed")
         delayed = b.request("POST", "/slack/run", delayed_request)
-        self.assertEqual(delayed["status"], "cancelled")
+        self.assertFalse(delayed["pending"])
+        self.assertEqual(b.wait(delayed["id"], "cancelled")["status"], "cancelled")
         self.assertEqual(b.request("POST", "/slack/run", delayed_request), delayed)
-        self.assertFalse(b.request("POST", "/slack/claim", {"job": delayed["job"]})["claimed"])
+        self.assertFalse(b.request("POST", "/slack/claim", {"job": delayed["id"]})["claimed"])
         b.wait(newer_request)

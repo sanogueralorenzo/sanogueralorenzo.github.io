@@ -110,22 +110,15 @@
     const keyword = event.text.match(/^([!-~]{1,40})\s+[\s\S]*\S\s*$/)?.[1].toLowerCase();
     if (settings.keywords.includes(keyword)) return keyword;
   }
-  async function deliver(s, event, job, acknowledged, grouped = false) {
+  async function deliver(s, event, job) {
     const result = await bridge(s, "wait", { job });
     assertCurrent(s);
-    if (result.skip) return;
+    if (result.skip || result.cancelled) return true;
     const diagnostic = result.error?.message;
     const answer = diagnostic ? `⚠️ **${result.keyword.replace(/[^\w]/g, "\\$&")}** ${diagnostic}` : result.answer;
-    if (!result.cancelled && (typeof answer !== "string" || !answer.trim() || answer.length > 12000)) throw failure("Command returned an invalid answer.");
-    // Claim delivery durably before the non-idempotent Slack request. Unknown sends are never retried.
-    const claim = result.cancelled ? result : await bridge(s, "claim", { job });
-    if (!claim.claimed) {
-      if (claim.cancelled && !grouped) {
-        await acknowledged;
-        if (await eyes(s, event, "remove")) await bridge(s, "cleaned", { job });
-      }
-      return;
-    }
+    if (typeof answer !== "string" || !answer.trim() || answer.length > 12000) throw failure("Command returned an invalid answer.");
+    const claim = await bridge(s, "claim", { job });
+    if (!claim.claimed) return claim.cancelled === true;
     assertCurrent(s);
     const clientId = page.crypto.randomUUID();
     remember(s.sent, clientId);
@@ -139,21 +132,19 @@
       throw Object.assign(error, { sendUncertain: true });
     }
     remember(s.seen, `${event.channel}:${posted.ts}`);
-    await Promise.all([
-      bridge(s, "delivered", { job, ts: posted.ts }),
-      grouped ? undefined : acknowledged.then(() => eyes(s, event, "remove")),
-    ]);
+    await bridge(s, "delivered", { job, ts: posted.ts });
     state.replies++;
     state.error = diagnostic ? `${result.keyword}: ${diagnostic}` : null;
+    return true;
   }
-  async function deliverGroup(s, event, { group, jobs }, acknowledged) {
-    const results = await Promise.allSettled(jobs.map(job => deliver(s, event, job, acknowledged, true)));
-    const rejected = results.filter(result => result.status === "rejected");
-    if (rejected.every(result => result.reason?.sendUncertain)) {
+  async function deliverSubmission(s, { id, jobs, event }, acknowledged) {
+    const results = await Promise.allSettled(jobs.map(job => deliver(s, event, job)));
+    if (results.every(result => result.status === "fulfilled" ? result.value : result.reason?.sendUncertain)) {
       await acknowledged;
-      if (await eyes(s, event, "remove")) await bridge(s, "cleaned", { job: group });
+      if (await eyes(s, event, "remove")) await bridge(s, "cleaned", { job: id });
     }
-    if (rejected.length) throw rejected[0].reason;
+    const rejected = results.find(result => result.status === "rejected");
+    if (rejected) throw rejected.reason;
   }
   function track(s, event, admit, { stop = false, recovering = false } = {}) {
     state.pending++;
@@ -161,12 +152,11 @@
     let tracked, acknowledged;
     const submit = async () => {
       const receipt = await admit();
-      const id = receipt?.group || receipt?.job;
-      if (!id || s.jobs.has(id)) return;
+      if (!receipt?.pending || s.jobs.has(receipt.id)) return;
+      const { id } = receipt;
       s.jobs.add(id);
       tracked = id;
-      acknowledged = recovering || ["cancelled", "delivered", "sending"].includes(receipt.status)
-        ? Promise.resolve() : eyes(s, event, "add");
+      acknowledged = recovering ? Promise.resolve() : eyes(s, receipt.event, "add");
       return receipt;
     };
     // Stops bypass both queues. Other requests are admitted in order without waiting for replies.
@@ -178,8 +168,7 @@
     }
     const work = (!stop && s.threads.get(key) || Promise.resolve()).then(async () => {
       const receipt = await accepted;
-      if (receipt?.group) await deliverGroup(s, event, receipt, acknowledged);
-      else if (receipt?.job) await deliver(s, event, receipt.job, acknowledged);
+      if (receipt) await deliverSubmission(s, receipt, acknowledged);
     })
       .catch(error => { if (current(s)) state.error = errorMessage(error); })
       .finally(() => {
@@ -195,10 +184,10 @@
     try {
       const result = await bridge(s, "recover", { team: s.team, user: s.user });
       assertCurrent(s);
-      for (const receipt of result.jobs) {
-        const { group, job, event, stop } = receipt;
+      for (const receipt of result.requests) {
+        const { id, event, stop } = receipt;
         const key = `${event.channel}:${event.ts}`;
-        if (s.jobs.has(group || job)) continue;
+        if (s.jobs.has(id)) continue;
         remember(s.seen, key);
         track(s, event, () => receipt, { stop, recovering: true });
       }

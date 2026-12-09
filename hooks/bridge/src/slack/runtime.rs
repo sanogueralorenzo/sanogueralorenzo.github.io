@@ -3,7 +3,10 @@ use super::{
     conversation::Conversation,
     errors::{HookError, WorkResult},
     process::{self, Cancel},
-    storage::{Job, Request, Storage, job_id, paired_job_id, thread_key, timestamp_key},
+    storage::{
+        Job, ReplyTarget, Request, Storage, Submission, job_id, paired_job_id, thread_key,
+        timestamp_key,
+    },
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -20,7 +23,7 @@ struct Item {
 }
 struct Inner {
     storage: Storage,
-    queues: HashMap<String, VecDeque<Item>>,
+    queues: HashMap<String, VecDeque<Vec<Item>>>,
     cancels: HashMap<String, Cancel>,
     closed: bool,
     last_error: Option<HookError>,
@@ -50,15 +53,24 @@ impl Runtime {
             idle: Notify::new(),
         }))
     }
-    fn queue(inner: &mut Inner, job: Job) -> bool {
-        let (cancel, _) = watch::channel(false);
-        inner.cancels.insert(job.id.clone(), cancel.clone());
-        let new = !inner.queues.contains_key(&job.thread);
+    fn queue(inner: &mut Inner, thread: &str, jobs: Vec<Job>) -> bool {
+        if jobs.is_empty() {
+            return false;
+        }
+        let items = jobs
+            .into_iter()
+            .map(|job| {
+                let (cancel, _) = watch::channel(false);
+                inner.cancels.insert(job.id.clone(), cancel.clone());
+                Item { job, cancel }
+            })
+            .collect();
+        let new = !inner.queues.contains_key(thread);
         inner
             .queues
-            .entry(job.thread.clone())
+            .entry(thread.into())
             .or_default()
-            .push_back(Item { job, cancel });
+            .push_back(items);
         new
     }
     fn spawn(self: &Arc<Self>, thread: String) {
@@ -67,7 +79,7 @@ impl Runtime {
             runtime.drain(thread).await;
         });
     }
-    pub fn recover(&self, value: Value) -> Result<Value, String> {
+    pub fn recover(&self, value: Value) -> Result<Vec<Submission>, String> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Scope {
@@ -75,34 +87,11 @@ impl Runtime {
             user: String,
         }
         let scope: Scope = serde_json::from_value(value).map_err(|_| "Invalid recovery scope")?;
-        let inner = self.inner.lock().unwrap();
-        let groups = inner.storage.reply_groups(&scope.team, &scope.user)?;
-        let mut jobs = inner
+        self.inner
+            .lock()
+            .unwrap()
             .storage
-            .recover(&scope.team, &scope.user)?
-            .into_iter()
-            .filter(|job| {
-                !groups.iter().any(|group| {
-                    group["jobs"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .any(|id| id == job.id.as_str())
-                })
-            })
-            .map(|job| {
-                json!({
-                    "job":job.id,
-                    "stop":job.input.request.eq_ignore_ascii_case("stop"),
-                    "event":reply_event(&job.input.event),
-                })
-            })
-            .collect::<Vec<_>>();
-        if !groups.is_empty() {
-            jobs.extend(groups);
-            jobs.sort_by_key(|item| timestamp_key(item["event"]["ts"].as_str().unwrap()));
-        }
-        Ok(json!({"jobs":jobs}))
+            .recover(&scope.team, &scope.user)
     }
     pub fn history(&self, value: Value) -> Result<Value, String> {
         let event: Event = serde_json::from_value(value).map_err(|_| "Invalid message envelope")?;
@@ -123,12 +112,9 @@ impl Runtime {
                 return Ok(json!({"after":null}));
             };
             if route.project.is_none()
-                && inner.storage.pending(&thread)?.iter().any(|job| {
-                    job.input
-                        .project
-                        .as_ref()
-                        .is_some_and(|project| project != &conversation.workspace)
-                })
+                && inner
+                    .storage
+                    .pending_project_switch(&thread, &conversation.workspace)?
             {
                 return Ok(json!({"after":null}));
             }
@@ -148,7 +134,7 @@ impl Runtime {
             .map(HookError::public)
             .unwrap_or(Value::Null)
     }
-    pub fn submit(self: &Arc<Self>, value: Value) -> Result<Value, String> {
+    pub fn submit(self: &Arc<Self>, value: Value) -> Result<Submission, String> {
         let event: Event = serde_json::from_value(value).map_err(|_| "Invalid message envelope")?;
         event.validate()?;
         let id = job_id(&event);
@@ -157,91 +143,75 @@ impl Runtime {
         if inner.closed {
             return Err("Bridge is stopping".into());
         }
-        if let Some(previous) = inner.storage.status(&id)? {
-            return Ok(inner.storage.reply_group(&id)?.unwrap_or(previous));
+        if let Some(submission) = inner.storage.submission(&id)? {
+            return Ok(submission);
         }
         let route = self.config.route(&event.text)?;
-        let paired = route.commands.len() == 2;
+        let stop = route.commands.len() == 1 && route.request.eq_ignore_ascii_case("stop");
         let jobs: Vec<_> = route
             .commands
             .into_iter()
             .enumerate()
-            .map(|(index, (keyword, command))| {
-                let mut event = event.clone();
-                if paired {
-                    event.text = format!("{keyword} {}", route.request);
-                }
-                Job {
-                    id: if index == 0 {
-                        id.clone()
-                    } else {
-                        paired_job_id(&id, &keyword)
-                    },
-                    thread: thread.clone(),
-                    input: Request {
-                        event,
-                        command: command.clone(),
-                        project: route.project.clone(),
-                        request: route.request.into(),
-                        workspace: self.config.workspace.clone(),
-                    },
-                }
+            .map(|(index, (keyword, command))| Job {
+                id: if index == 0 {
+                    id.clone()
+                } else {
+                    paired_job_id(&id, &keyword)
+                },
+                keyword,
+                thread: thread.clone(),
+                input: Request {
+                    event: event.clone(),
+                    command: command.clone(),
+                    project: route.project.clone(),
+                    request: route.request.into(),
+                    workspace: self.config.workspace.clone(),
+                },
             })
             .collect();
-        if !paired && route.request.eq_ignore_ascii_case("stop") {
-            let stopped = inner.storage.stop(&id, &thread, &jobs[0].input)?;
-            for job in stopped {
+        let mut submission = Submission {
+            id,
+            jobs: jobs.iter().map(|job| job.id.clone()).collect(),
+            event: ReplyTarget {
+                channel: event.channel,
+                ts: event.ts,
+                thread_ts: event.thread_ts,
+            },
+            stop,
+            pending: true,
+        };
+        if stop {
+            for job in inner.storage.stop(&thread, &submission, &jobs[0].keyword)? {
                 if let Some(cancel) = inner.cancels.get(&job) {
                     cancel.send_replace(true);
                 }
                 let _ = self.events.send(json!({"type":"job","job":job}));
             }
-            return inner
-                .storage
-                .status(&id)?
-                .ok_or("Stop receipt is missing".into());
+            return Ok(submission);
         }
-        let group = paired.then(|| {
-            json!({
-                "group":id,
-                "jobs":jobs.iter().map(|job| &job.id).collect::<Vec<_>>(),
-                "event":reply_event(&event),
-            })
-        });
-        let queued = inner.storage.admit(&jobs, group.as_ref())?;
-        let mut spawn = false;
-        for (job, &queued) in jobs.into_iter().zip(&queued) {
-            if queued {
-                spawn |= Self::queue(&mut inner, job);
-            }
-        }
+        let queued = inner.storage.admit(&thread, &mut submission, jobs)?;
+        let spawn = Self::queue(&mut inner, &thread, queued);
         drop(inner);
         if spawn {
             self.spawn(thread);
         }
-        Ok(group.unwrap_or_else(
-            || json!({"job":id,"status":if queued[0] { "queued" } else { "cancelled" }}),
-        ))
+        Ok(submission)
     }
     async fn drain(self: Arc<Self>, thread: String) {
         loop {
-            let (first, second) = {
+            let items = {
                 let mut inner = self.inner.lock().unwrap();
                 let queue = inner.queues.get_mut(&thread).unwrap();
-                let Some(first) = queue.pop_front() else {
+                let Some(items) = queue.pop_front() else {
                     inner.queues.remove(&thread);
                     return;
                 };
-                let second =
-                    queue.pop_front_if(|next| next.job.input.event.ts == first.job.input.event.ts);
-                (first, second)
+                items
             };
-            let _permit = self
-                .limit
-                .acquire_many(1 + u32::from(second.is_some()))
-                .await
-                .unwrap();
-            if let Some(second) = second {
+            let _permit = self.limit.acquire_many(items.len() as u32).await.unwrap();
+            let mut items = items.into_iter();
+            let first = items.next().unwrap();
+            if let Some(second) = items.next() {
                 tokio::join!(self.finish(first), self.finish(second));
             } else {
                 self.finish(first).await;
@@ -373,8 +343,4 @@ impl Runtime {
             notified.await;
         }
     }
-}
-
-fn reply_event(event: &Event) -> Value {
-    json!({"channel":event.channel,"ts":event.ts,"thread_ts":event.thread_ts})
 }

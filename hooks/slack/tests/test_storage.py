@@ -39,7 +39,7 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                 backend = Backend(home, config)
                 db = sqlite3.connect(home/'hooks/slack/sessions.sqlite3')
                 try:
-                    job = backend.request('POST', '/slack/run', event(text='hook inspect demo'))['job']
+                    job = backend.request('POST', '/slack/run', event(text='hook inspect demo'))['jobs'][0]
                     end = time.monotonic() + 5
                     saved = None
                     while time.monotonic() < end:
@@ -54,7 +54,7 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                     backend.stop()
                     backend.start()
                     context = [{'ts':'2000000001.000001','user':'UTEST','text':'unfinished context'}]
-                    followup = backend.request('POST', '/slack/run', event(ts='2000000002.000001',messages=context))['job']
+                    followup = backend.request('POST', '/slack/run', event(ts='2000000002.000001',messages=context))['jobs'][0]
                     answer = backend.wait(followup)['answer']
                     self.assertEqual(answer, '> [Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n>\n> resumed')
                     resumed = json.loads((home/'resumed.json').read_text())
@@ -74,7 +74,7 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
                 config = configuration(home, script=f'import sys;sys.stdin.read();print({json.dumps(output)!r})')
                 backend = Backend(home, config)
                 try:
-                    job = backend.request("POST", "/slack/run", event())["job"]
+                    job = backend.request("POST", "/slack/run", event())["jobs"][0]
                     self.assertEqual(backend.wait(job, "failed")["error"]["code"], "invalid_response")
                 finally:
                     backend.stop()
@@ -88,14 +88,14 @@ print(json.dumps({'session_id':session,'answer':'resumed','chat_url':'codex://th
             config["projects"] = {"demo": str(project)}
             backend = Backend(home, config)
             try:
-                first = backend.request("POST", "/slack/run", event())["job"]
-                second = backend.request("POST", "/slack/run", event(ts="2000000002.000001"))["job"]
+                first = backend.request("POST", "/slack/run", event())["jobs"][0]
+                second = backend.request("POST", "/slack/run", event(ts="2000000002.000001"))["jobs"][0]
                 reply = backend.wait(first)["answer"]
                 self.assertEqual(len(reply), 12000)
                 self.assertTrue(reply.startswith("> [Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n>\n> "))
                 self.assertTrue(all(line.startswith('>') for line in reply.splitlines()))
                 self.assertEqual(backend.wait(second)["answer"], reply)
-                changed = backend.request("POST", "/slack/run", event(ts="2000000003.000001", text="hook demo"))["job"]
+                changed = backend.request("POST", "/slack/run", event(ts="2000000003.000001", text="hook demo"))["jobs"][0]
                 self.assertEqual(backend.wait(changed)["answer"], reply)
             finally:
                 backend.stop()

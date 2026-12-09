@@ -49,7 +49,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         self.temp.cleanup()
 
     def submit(self, text='hook next', ts='2000000002.000001', **extra):
-        return self.backend.request('POST','/slack/run',event(text=text,ts=ts,**extra))['job']
+        return self.backend.request('POST','/slack/run',event(text=text,ts=ts,**extra))['jobs'][0]
 
     def history(self, text='hook next', ts='2000000002.000001', **extra):
         return self.backend.request('POST','/slack/history',event(text=text,ts=ts,**extra))['after']
