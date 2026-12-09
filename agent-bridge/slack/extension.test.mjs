@@ -130,13 +130,13 @@ test('idle connections only send keepalives and Slack status is checked on deman
   const status = await w.slackStatus();
   assert.equal(status.ready, true);
   assert.equal(status.detail, 'CLI needs login');
-  assert.equal(w.calls.length, count + 1);
+  assert.deepEqual(w.calls.slice(count).map(call => new URL(call.url).pathname), ['/slack/status']);
   page.disconnect();
   assert.equal(w.timers.size, 0); assert.equal(socket.readyState, 3);
   const reopened = await w.slackStatus();
   assert.equal(reopened.ready, false);
   assert.equal(reopened.detail, 'Open Slack in this browser.');
-  assert.equal(w.calls.length, count + 2);
+  assert.deepEqual(w.calls.slice(count).map(call => new URL(call.url).pathname), ['/slack/status', '/slack/status']);
   assert.equal(w.timers.size, 0);
 });
 

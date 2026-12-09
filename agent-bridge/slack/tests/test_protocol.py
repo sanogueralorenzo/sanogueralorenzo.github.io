@@ -37,6 +37,7 @@ class NativeProtocolTests(unittest.TestCase):
             (self.home / "extension/bridge-pairing.json").stat().st_mode & 0o777, 0o600
         )
         self.assertEqual(b.call("GET", "/config")[0], 403)
+        self.assertEqual(b.call("GET", "/slack/status")[0], 403)
         self.assertFalse(b.call("GET", "/health")[1]["paired"])
         self.assertEqual(
             b.call("GET", "/health", headers={"Host": "evil.example"})[0], 403
@@ -53,6 +54,7 @@ class NativeProtocolTests(unittest.TestCase):
         status, paired, headers = b.call("POST", "/pair", {"code": code})
         self.assertEqual(status, 200)
         b.token = paired["token"]
+        self.assertEqual(b.request("GET", "/slack/status"), {"ok": True})
         self.assertEqual(b.call("POST", "/run", event())[0], 404)
         self.assertEqual(b.call("POST", "/github/run", event())[0], 404)
         self.assertNotIn("Access-Control-Allow-Origin", headers)

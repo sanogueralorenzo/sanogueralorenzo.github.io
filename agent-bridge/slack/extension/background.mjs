@@ -8,7 +8,7 @@ function post(client, message) {
   try { client.port.postMessage(message); } catch { /* onDisconnect owns cleanup. */ }
 }
 export async function slackStatus() {
-  await request("/config");
+  await request("/slack/status");
   const pages = [...clients];
   const ready = !config.error && pages.some(client => client.status?.connected);
   const error = pages.length && (config.error || pages.find(client => client.status?.error)?.status.error);

@@ -47,6 +47,9 @@ impl Slack {
         self.runtime.close().await;
     }
     pub fn request(&self, method: Method, path: &str, body: Value) -> ApiResult<Value> {
+        if method == Method::GET && path == "/status" {
+            return Ok(json!({"ok":true}));
+        }
         let action = if method == Method::GET && path.starts_with("/jobs/") {
             return self
                 .runtime
