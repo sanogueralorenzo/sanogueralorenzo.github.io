@@ -1,7 +1,10 @@
-# Browser Hooks
+# Agent Bridge
 
-Run Codex or Claude from sites you’re signed into. The [Slack hook](slack/README.md)
-and [GitHub hook](github/README.md) listen for your keywords and reply as you.
+Start a Codex or Claude session from Slack or GitHub and continue it in the desktop app.
+
+[![Slack hook](slack-banner.png)](slack/README.md)
+
+[![GitHub hook](github-banner.png)](github/README.md)
 
 ## Setup or update
 
@@ -9,7 +12,7 @@ On macOS or Linux, install Chrome, Git, Python 3.11+, Rust/Cargo, and a C compil
 Install and sign in to Codex or Claude.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sanogueralorenzo/sanogueralorenzo.github.io/main/hooks/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/sanogueralorenzo/sanogueralorenzo.github.io/main/agent-bridge/install.sh | sh
 ```
 
 Run `browser-hooks start`. Within ten minutes, open `chrome://extensions`, enable
@@ -18,7 +21,7 @@ setup. Open Slack and send `chat Reply with hello` or `claude Reply with hello`
 in your self-DM. Keep Slack open while you want to receive replies.
 
 To update, rerun the installer, start the bridge, reload Browser Hooks on the
-Extensions page, then reload Slack. Setup preserves settings and saved sessions.
+Extensions page, then reload Slack or GitHub. Settings and saved sessions live outside the checkout.
 
 ## Commands and files
 
@@ -28,5 +31,5 @@ browser-hooks stop    # Stop and cancel pending work
 browser-hooks status  # Check the bridge and browser pairing
 ```
 
-Start Browser Hooks manually after login. The launcher is installed in
+Start the bridge manually after login. The launcher is installed in
 `~/.local/bin` and app data lives in `~/.local/share/browser-hooks`.

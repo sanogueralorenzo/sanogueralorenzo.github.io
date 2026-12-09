@@ -1,6 +1,6 @@
 # Slack browser hook
 
-Follow [Browser Hooks setup](../README.md#setup-or-update), then send
+Follow [Agent Bridge setup](../README.md#setup-or-update), then send
 `chat your request` for Codex or `claude your request` for Claude. Your own
 keyword-prefixed messages trigger work in channels and DMs, including messages
 sent from your phone. Listening is automatic and invisible while the bridge and Slack are open.

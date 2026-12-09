@@ -12,7 +12,7 @@ A small collection of things I'm building and experimenting with.
 - [Air](./air/README.md) — vibration alerts for Fitbit Air on Android.
 - [Browser](./browser/README.md) — a native macOS browser derived from Crest, maintained separately from Agent; [MPL-2.0](./browser/LICENSE).
 - [Clipboard](./clipboard/README.md) — encrypted clipboard history for macOS.
-- [Browser Hooks](./hooks/README.md) — connect signed-in websites to local CLI agents.
+- [Agent Bridge](./agent-bridge/README.md) — connect signed-in websites to local CLI agents.
 - [Overlay](./overlay/README.md) — an Android screen overlay for background audio.
 - [Voice](./voice/README.md) — private, local dictation.
 

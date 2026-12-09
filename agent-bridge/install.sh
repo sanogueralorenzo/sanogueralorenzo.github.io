@@ -33,5 +33,5 @@ else
   git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
     https://github.com/sanogueralorenzo/sanogueralorenzo.github.io.git "$source_dir"
 fi
-git -C "$source_dir" sparse-checkout set hooks
-"$python_bin" "$source_dir/hooks/cli.py" setup --home "$install_dir" "$@"
+git -C "$source_dir" sparse-checkout set agent-bridge
+"$python_bin" "$source_dir/agent-bridge/cli.py" setup --home "$install_dir" "$@"
