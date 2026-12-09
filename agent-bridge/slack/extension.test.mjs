@@ -57,20 +57,19 @@ function worker({ token } = {}) {
     } };
   };
   const transport = readFileSync(new URL('../bridge.mjs', import.meta.url), 'utf8').replace(/export /g, '');
-  const source = readFileSync(new URL('./extension/background.mjs', import.meta.url), 'utf8').replace('export function', 'function')
+  const source = readFileSync(new URL('./extension/background.mjs', import.meta.url), 'utf8').replace(/export /g, '')
     .replace(/^import .*?;\n/, `const {request, subscribe} = (() => { ${transport}; return {request, subscribe}; })();\n`);
-  const connectPort = vm.runInNewContext(source + '\nconnectPort', { chrome, fetch, WebSocket: Socket, URL, AbortSignal,
+  const { connectPort, slackStatus } = vm.runInNewContext(source + '\n({ connectPort, slackStatus })', { chrome, fetch, WebSocket: Socket, URL, AbortSignal,
     setInterval: fn => { const id = ++serial; timers.set(id, { fn, interval: true }); return id; },
     setTimeout: fn => { const id = ++serial; timers.set(id, { fn }); return id; },
     clearInterval: id => timers.delete(id), clearTimeout: id => timers.delete(id),
   });
-  return { connectPort, stored, calls, levels, sockets, timers,
+  return { connectPort, slackStatus, stored, calls, levels, sockets, timers,
     state: value => { state = { job, ...value }; }, override: fn => { fetchOverride = fn; },
     async ready() { await settle(); const socket = sockets.at(-1); socket.open(); socket.event({ type: 'settings', integrations: {slack: {keywords: ['chat', 'claude']}} }); await settle(); return socket; },
     retry() { const [id, timer] = [...timers].find(([, timer]) => !timer.interval); timers.delete(id); timer.fn(); },
   };
 }
-const popup = () => port('popup', { url: `${origin}/${manifest.action.default_popup}` });
 
 test('connecting a registered page pairs once; tokens stay in trusted extension contexts', async () => {
   assert.deepEqual(manifest.permissions, ['storage']);
@@ -79,16 +78,17 @@ test('connecting a registered page pairs once; tokens stay in trusted extension 
   for (const script of manifest.content_scripts) {
     for (const file of script.js) assert.ok(existsSync(new URL(`../${file}`, import.meta.url)));
   }
-  const w = worker(), page = port(), view = popup();
-  w.connectPort(page); w.connectPort(view);
+  const w = worker(), page = port();
+  w.connectPort(page);
+  const status = w.slackStatus();
   const socket = await w.ready();
+  assert.equal((await status).ready, false);
   assert.equal(w.stored.bridgeToken, 't'.repeat(43));
   assert.deepEqual(JSON.parse(JSON.stringify(w.levels)), [{ accessLevel: 'TRUSTED_CONTEXTS' }]);
   assert.equal(w.calls.filter(c => c.url.endsWith('/pair')).length, 1);
   assert.deepEqual(socket.sent[0], { type: 'authenticate', token: w.stored.bridgeToken });
   assert.equal(socket.url, 'ws://127.0.0.1:19736/events');
   assert.ok(!JSON.stringify(page.sent).includes(w.stored.bridgeToken));
-  assert.ok(!JSON.stringify(view.sent).includes(w.stored.bridgeToken));
   assert.ok(w.calls.every(c => c.options.credentials === 'omit' && c.options.redirect === 'error'));
 });
 
@@ -100,11 +100,11 @@ test('persisted and stale credentials reconnect or repair without user input', a
   }
 });
 
-test('only top-level Slack pages and the exact extension popup can connect', async () => {
+test('only top-level Slack pages can open a port', async () => {
   const w = worker();
   for (const client of [port('slack', { url: 'https://example.com', tab: { id: 1 }, frameId: 0 }),
     port('slack', { url: 'https://app.slack.com/client/ETEST/CTEST', tab: { id: 1 }, frameId: 1 }),
-    port('popup', { url: `${origin}/other.html` })]) {
+    port('popup', { url: `${origin}/${manifest.action.default_popup}` })]) {
     w.connectPort(client); assert.equal(client.disconnected, true);
   }
   assert.equal(w.calls.length, 0);
@@ -115,9 +115,9 @@ test('only top-level Slack pages and the exact extension popup can connect', asy
   assert.equal(w.calls.length, count);
 });
 
-test('healthy idle connections only send keepalives; popup status is pushed', async () => {
-  const w = worker(), page = port(), view = popup();
-  w.connectPort(page); w.connectPort(view); const socket = await w.ready();
+test('idle connections only send keepalives and Slack status is checked on demand', async () => {
+  const w = worker(), page = port();
+  w.connectPort(page); const socket = await w.ready();
   const count = w.calls.length;
   assert.equal(w.timers.size, 1);
   const [heartbeat] = w.timers.values();
@@ -126,9 +126,18 @@ test('healthy idle connections only send keepalives; popup status is pushed', as
   assert.deepEqual(socket.sent.at(-1), { type: 'ping' });
   assert.equal(w.calls.length, count);
   page.send({ type: 'status', status: { connected: true, error: 'CLI needs login' } });
-  assert.deepEqual(view.sent.at(-1), { type: 'status', connected: true, detail: 'CLI needs login' });
-  page.disconnect(); assert.equal(view.sent.at(-1).connected, false);
-  view.disconnect(); assert.equal(w.timers.size, 0); assert.equal(socket.readyState, 3);
+  assert.equal(w.calls.length, count);
+  const status = await w.slackStatus();
+  assert.equal(status.ready, true);
+  assert.equal(status.detail, 'CLI needs login');
+  assert.equal(w.calls.length, count + 1);
+  page.disconnect();
+  assert.equal(w.timers.size, 0); assert.equal(socket.readyState, 3);
+  const reopened = await w.slackStatus();
+  assert.equal(reopened.ready, false);
+  assert.equal(reopened.detail, 'Open Slack in this browser.');
+  assert.equal(w.calls.length, count + 2);
+  assert.equal(w.timers.size, 0);
 });
 
 test('admission is acknowledged before completion and wait receives pushed results', async () => {

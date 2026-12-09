@@ -20,7 +20,7 @@ use std::{
     env, fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Duration,
 };
 use tokio::{
     sync::{mpsc, watch},
@@ -81,7 +81,6 @@ pub struct Github {
     worker: Mutex<Option<JoinHandle<()>>>,
     repos: HashSet<String>,
     commands: Arc<BTreeMap<String, Command>>,
-    login: tokio::sync::Mutex<Option<(Instant, bool)>>,
 }
 
 impl Github {
@@ -157,23 +156,15 @@ impl Github {
             cancel,
             repos: repos.into_keys().collect(),
             commands,
-            login: tokio::sync::Mutex::new(None),
             worker: Mutex::new(Some(tokio::spawn(worker.drain(receive)))),
         }))
     }
 
     pub async fn login_ready(&self) -> bool {
-        let mut login = self.login.lock().await;
-        if let Some((checked, ready)) = *login
-            && checked.elapsed() < Duration::from_secs(60)
-        {
-            return ready;
-        }
-        let ready = timeout(Duration::from_secs(4), api::get::<api::User>("user"))
-            .await
-            .is_ok_and(|result| result.is_ok_and(|user| !user.login.is_empty()));
-        *login = Some((Instant::now(), ready));
-        ready
+        matches!(
+            timeout(Duration::from_secs(4), api::get::<api::User>("user")).await,
+            Ok(Ok(user)) if !user.login.is_empty()
+        )
     }
 
     pub fn health(&self) -> Value {

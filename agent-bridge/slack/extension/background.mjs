@@ -7,16 +7,16 @@ let unsubscribe;
 function post(client, message) {
   try { client.port.postMessage(message); } catch { /* onDisconnect owns cleanup. */ }
 }
-function popupStatus() {
-  const pages = [...clients].filter(client => !client.popup);
-  const connected = !config.error && pages.some(client => client.status?.connected);
-  const error = config.error || pages.find(client => client.status?.error)?.status.error;
-  return { type: "status", connected, detail: error || (connected ? "Slack connected"
+export async function slackStatus() {
+  await request("/config");
+  const pages = [...clients];
+  const ready = !config.error && pages.some(client => client.status?.connected);
+  const error = pages.length && (config.error || pages.find(client => client.status?.error)?.status.error);
+  return { ready, detail: error || (ready ? "Slack connected"
     : pages.length ? "Waiting for Slack to connect." : "Open Slack in this browser.") };
 }
 function publish() {
-  const status = popupStatus();
-  for (const client of clients) post(client, client.popup ? status : { type: "settings", settings: config });
+  for (const client of clients) post(client, { type: "settings", settings: config });
 }
 function pendingRequests() {
   return [...clients].flatMap(client => [...client.requests.values()]);
@@ -64,11 +64,9 @@ function cancel(client, id) {
   client.requests.delete(id);
 }
 async function dispatch(client, message) {
-  if (client.popup) return;
   if (message?.type === "ready") { post(client, { type: "settings", settings: config }); return; }
   if (message?.type === "status") {
     client.status = { connected: message.status?.connected === true, error: typeof message.status?.error === "string" ? message.status.error.slice(0, 500) : undefined };
-    for (const target of clients) if (target.popup) post(target, popupStatus());
     return;
   }
   if (typeof message?.id !== "string" || message.id.length > 100) return;
@@ -95,18 +93,18 @@ async function dispatch(client, message) {
 export function connectPort(port) {
   const sender = port.sender || {};
   let url; try { url = new URL(sender.url); } catch { port.disconnect(); return; }
-  const popup = port.name === "popup" && !sender.tab && sender.url === chrome.runtime.getURL(chrome.runtime.getManifest().action.default_popup);
-  const slack = port.name === "slack" && sender.tab && sender.frameId === 0 && url.origin === "https://app.slack.com";
-  if (!popup && !slack) { port.disconnect(); return; }
-  const client = { port, popup, requests: new Map(), status: null };
+  if (port.name !== "slack" || !sender.tab || sender.frameId !== 0 || url.origin !== "https://app.slack.com") {
+    port.disconnect();
+    return;
+  }
+  const client = { port, requests: new Map(), status: null };
   clients.add(client);
   port.onMessage.addListener(message => { void dispatch(client, message); });
   port.onDisconnect.addListener(() => {
     for (const id of client.requests.keys()) cancel(client, id);
     clients.delete(client);
     if (!clients.size) { unsubscribe?.(); unsubscribe = undefined; }
-    else for (const target of clients) if (target.popup) post(target, popupStatus());
   });
-  post(client, popup ? popupStatus() : { type: "settings", settings: config });
+  post(client, { type: "settings", settings: config });
   void connect();
 }

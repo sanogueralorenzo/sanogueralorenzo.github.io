@@ -23,6 +23,6 @@ Each PR revision uses a separate Git worktree and keeps its own sessions.
 Answers are posted as you in the inline thread or on the PR conversation.
 Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
 from the browser running the extension.
-The extension shows a green GitHub dot when the bridge is paired, a repository is
-configured, and the cached GitHub login check passes. Run `agent-bridge status`
-to see queued requests and the latest error.
+Open the extension popup to check GitHub readiness. The dot is green when the
+bridge is reachable and paired, a repository is configured, and the `gh` login
+check passes. Run `agent-bridge status` to see queued requests and the latest error.

@@ -1,40 +1,16 @@
-const slack = document.getElementById('slack-dot');
-const github = document.getElementById('github-dot');
-const port = chrome.runtime.connect({ name: 'popup' });
-
-function status(dot, ready, label, detail) {
-  dot.dataset.connected = String(ready);
-  dot.setAttribute('aria-label', label);
-  dot.title = detail;
-}
-
-port.onMessage.addListener(message => {
-  if (message.type === 'status') {
-    status(slack, message.connected, message.connected ? 'Slack connected' : 'Slack disconnected', message.detail);
-  }
-});
-
-let checkingGithub = false;
-async function refreshGithub() {
-  if (checkingGithub) return;
-  checkingGithub = true;
+async function check(integration, readyLabel, unavailableLabel) {
+  const dot = document.getElementById(`${integration}-dot`);
+  let result;
   try {
-    const result = await chrome.runtime.sendMessage({ type: 'github-status' });
-    const ready = result?.ready === true;
-    status(github, ready, ready ? 'GitHub ready' : 'GitHub unavailable', result?.detail ?? 'GitHub status unavailable.');
+    result = await chrome.runtime.sendMessage({ type: 'popup-status', integration });
   } catch {
-    status(github, false, 'GitHub unavailable', 'Extension disconnected. Reopen this popup.');
-  } finally {
-    checkingGithub = false;
+    result = { detail: 'Extension disconnected. Reopen this popup.' };
   }
+  const ready = result?.ready === true;
+  dot.dataset.connected = String(ready);
+  dot.setAttribute('aria-label', ready ? readyLabel : unavailableLabel);
+  dot.title = result?.detail ?? 'Status unavailable.';
 }
 
-const refresh = setInterval(refreshGithub, 15_000);
-void refreshGithub();
-port.onDisconnect.addListener(() => {
-  status(slack, false, 'Slack disconnected', 'Extension disconnected. Reopen this popup.');
-});
-window.addEventListener('pagehide', () => {
-  clearInterval(refresh);
-  port.disconnect();
-}, { once: true });
+void check('slack', 'Slack connected', 'Slack disconnected');
+void check('github', 'GitHub ready', 'GitHub unavailable');

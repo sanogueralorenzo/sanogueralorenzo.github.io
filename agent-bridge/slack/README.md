@@ -47,7 +47,7 @@ project folders are saved for follow-ups. Uncertain sends are never retried
 automatically. Only new Slack messages can start a request.
 
 Run `agent-bridge status` for connection details and the last error.
-Failures also explain the next step in the Slack thread and popup tooltip. For an
+Reopen the extension popup to check the current Slack connection. For an
 expired login, run `codex login` or `claude auth login`. If another Codex client
 owns the chat, finish or release its turn there before retrying from Slack.
 
