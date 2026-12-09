@@ -395,24 +395,36 @@ impl Runner {
         } else {
             format!("{}/comments/{root}/replies", event.pull_endpoint())
         };
-        let (label, answer) = match &result {
-            Ok(reply) => (reply.author().unwrap_or(keyword), reply.answer.clone()),
-            Err(error) => (
-                keyword,
-                format!(
-                    "⚠️ {}",
-                    error.public()["message"]
-                        .as_str()
-                        .unwrap_or("Command failed")
-                        .replace("Slack", "GitHub")
-                ),
+        let label = result
+            .as_ref()
+            .ok()
+            .and_then(|reply| reply.author())
+            .unwrap_or(keyword)
+            .replace(
+                |ch: char| !ch.is_ascii_alphanumeric() && !"-_".contains(ch),
+                "",
+            );
+        let mut body = match &result {
+            Ok(reply) => {
+                let header = reply.native_session().map_or_else(
+                    || format!("**{label}**"),
+                    |id| {
+                        format!(
+                            "[{label} ↗](#browser-hooks-session-{}-{id})",
+                            label.to_ascii_lowercase()
+                        )
+                    },
+                );
+                format!("> {header}\n>\n> {}", reply.answer.replace('\n', "\n> "))
+            }
+            Err(error) => format!(
+                "**{label}**\n\n⚠️ {}",
+                error.public()["message"]
+                    .as_str()
+                    .unwrap_or("Command failed")
+                    .replace("Slack", "GitHub")
             ),
         };
-        let label = label.replace(
-            |ch: char| !ch.is_ascii_alphanumeric() && !"-_".contains(ch),
-            "",
-        );
-        let mut body = format!("**{label}**\n\n{answer}");
         if root == 0 {
             body.push_str(&format!(
                 "\n\n[In reply to your request]({})",

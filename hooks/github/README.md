@@ -19,4 +19,6 @@ review comments run in order when you submit the review.
 
 Each PR revision uses a separate Git worktree and keeps its own sessions.
 Answers are posted as you in the inline thread or on the PR conversation.
+Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
+from the browser running Browser Hooks.
 Run `browser-hooks status` to see queued requests and the latest error.

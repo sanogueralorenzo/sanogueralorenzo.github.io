@@ -16,6 +16,9 @@ use tokio::{
     sync::watch,
 };
 
+static SESSION_UUID: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z").unwrap());
+
 pub type Cancel = watch::Sender<bool>;
 pub struct Reply {
     pub session: String,
@@ -29,6 +32,14 @@ impl Reply {
             "claude" => Some("Claude"),
             _ => None,
         }
+    }
+
+    pub fn native_session(&self) -> Option<&str> {
+        let url = self.chat_url.as_deref()?;
+        let id = url
+            .strip_prefix("codex://threads/")
+            .or_else(|| url.strip_prefix("claude://resume?session="))?;
+        (id == self.session && SESSION_UUID.is_match(id)).then_some(id)
     }
 }
 pub async fn cancelled(cancel: &Cancel) {
@@ -259,9 +270,6 @@ pub async fn execute(
     parse_reply(&value, session)
 }
 fn parse_reply(value: &Value, expected: Option<&str>) -> WorkResult<Reply> {
-    static UUID: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z").unwrap()
-    });
     let returned = session_id(value, expected)?;
     let answer = value["answer"]
         .as_str()
@@ -278,7 +286,7 @@ fn parse_reply(value: &Value, expected: Option<&str>) -> WorkResult<Reply> {
                     .any(|c| c.is_whitespace() || c.is_control() || "()[]<>\\\"".contains(c))
                 && (url
                     .strip_prefix("claude://resume?session=")
-                    .is_some_and(|id| id == returned.as_str() && UUID.is_match(id))
+                    .is_some_and(|id| id == returned.as_str() && SESSION_UUID.is_match(id))
                     || url.parse::<axum::http::Uri>().is_ok_and(|uri| {
                         matches!(uri.scheme_str(), Some("http" | "https" | "codex"))
                             && uri.authority().is_some()
