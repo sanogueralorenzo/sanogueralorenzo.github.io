@@ -10,7 +10,7 @@ ORIGIN = "chrome-extension://" + "a" * 32
 
 @functools.lru_cache(maxsize=1)
 def bridge_binary():
-    override = os.environ.get("BROWSER_HOOKS_BRIDGE")
+    override = os.environ.get("AGENT_BRIDGE_TEST_BIN")
     if override:
         return Path(override).resolve()
     manifest = ROOT / "bridge/Cargo.toml"
@@ -22,7 +22,7 @@ def bridge_binary():
     if result.returncode:
         raise RuntimeError(result.stderr)
     target = Path(os.environ.get("CARGO_TARGET_DIR", manifest.parent / "target"))
-    return target.resolve() / "debug/browser-hooks-bridge"
+    return target.resolve() / "debug/agent-bridge"
 
 
 class Client:

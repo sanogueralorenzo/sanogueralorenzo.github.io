@@ -19,10 +19,10 @@ done
 
 command -v cargo >/dev/null || { echo 'Install Rust/Cargo and a C compiler first, then rerun this installer.' >&2; exit 1; }
 
-install_dir="${BROWSER_HOOKS_HOME:-$HOME/.local/share/browser-hooks}"
+install_dir="${AGENT_BRIDGE_HOME:-$HOME/.local/share/agent-bridge}"
 case "$install_dir" in
   /*) ;;
-  *) echo 'BROWSER_HOOKS_HOME must be an absolute path.' >&2; exit 1 ;;
+  *) echo 'AGENT_BRIDGE_HOME must be an absolute path.' >&2; exit 1 ;;
 esac
 source_dir="$install_dir/source"
 if [ -d "$source_dir/.git" ]; then

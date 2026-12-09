@@ -14,7 +14,7 @@ PORT = 19736
 
 def command(home):
     return [
-        str(home / "bin/browser-hooks-bridge"), "serve", "--home", str(home),
+        str(home / "bin/agent-bridge"), "serve", "--home", str(home),
         "--port", str(PORT),
     ]
 
@@ -29,7 +29,7 @@ def health():
             value
             if response.status == 200
             and isinstance(value, dict)
-            and value.get("service") == "browser-hooks"
+            and value.get("service") == "agent-bridge"
             else None
         )
     except (OSError, ValueError, HTTPException):
@@ -87,7 +87,7 @@ def status(home):
 
 
 def start(home):
-    binary = home / "bin/browser-hooks-bridge"
+    binary = home / "bin/agent-bridge"
     if not binary.is_file() or not (home / "hooks/slack/config.json").is_file():
         raise ValueError("Agent Bridge is not set up. Run agent-bridge setup.")
     with control(home):

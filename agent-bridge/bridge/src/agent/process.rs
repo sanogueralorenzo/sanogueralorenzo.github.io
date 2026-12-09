@@ -175,7 +175,7 @@ pub async fn execute(
         if key.to_str().is_some_and(|k| {
             k.starts_with("SLACK_")
                 || k.starts_with("AGENT_SLACK_")
-                || k.starts_with("BROWSER_HOOKS_")
+                || k.starts_with("AGENT_BRIDGE_")
         }) {
             cmd.env_remove(key);
         }

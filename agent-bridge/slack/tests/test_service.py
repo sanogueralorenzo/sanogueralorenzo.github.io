@@ -24,7 +24,7 @@ class ServiceTests(unittest.TestCase):
         folder = self.home / "hooks/slack"
         folder.mkdir(parents=True)
         (folder / "config.json").write_text(json.dumps(configuration(self.home)))
-        binary = self.home / "bin/browser-hooks-bridge"
+        binary = self.home / "bin/agent-bridge"
         binary.parent.mkdir()
         binary.symlink_to(bridge_binary())
         with socket.socket() as listener:

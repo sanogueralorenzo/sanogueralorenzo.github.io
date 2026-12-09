@@ -220,7 +220,7 @@ class NativeProtocolTests(unittest.TestCase):
             **os.environ,
             "SLACK_PARITY": "fixture-secret",
             "AGENT_SLACK_PARITY": "fixture-secret",
-            "BROWSER_HOOKS_PARITY": "fixture-secret",
+            "AGENT_BRIDGE_PARITY": "fixture-secret",
             "KEEP_PARITY": "kept",
         }
         b = self.start(config=configuration(self.home, script), env=env)

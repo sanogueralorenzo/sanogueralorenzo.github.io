@@ -56,7 +56,7 @@ def configure(home, checkout, workspace, binary):
 
 
 def report_status(home, slack):
-    binary = home / "bin/browser-hooks-bridge"
+    binary = home / "bin/agent-bridge"
     if not binary.is_file():
         raise ValueError("Rust bridge is missing. Run agent-bridge setup.")
     path = home / "hooks/slack/config.json"

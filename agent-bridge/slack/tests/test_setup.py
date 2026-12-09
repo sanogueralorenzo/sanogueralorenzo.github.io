@@ -77,7 +77,7 @@ class SetupTests(unittest.TestCase):
 
     def test_launcher_reports_status_for_its_home_from_another_directory(self):
         self.configure()
-        binary = self.home / "bin/browser-hooks-bridge"
+        binary = self.home / "bin/agent-bridge"
         binary.parent.mkdir()
         binary.symlink_to(self.binary)
         with patch("installation.Path.home", return_value=self.root / "home with spaces"):

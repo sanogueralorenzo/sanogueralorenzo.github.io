@@ -17,7 +17,7 @@ def launcher(home, checkout):
         shlex.quote(str(arg)) for arg in [sys.executable, checkout / "cli.py"]
     )
     target.write_text(
-        "#!/bin/sh\nexport BROWSER_HOOKS_HOME="
+        "#!/bin/sh\nexport AGENT_BRIDGE_HOME="
         + shlex.quote(str(home))
         + "\nexec "
         + command

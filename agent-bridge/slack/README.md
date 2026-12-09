@@ -24,7 +24,7 @@ agent normally.
 
 ## Configure
 
-Edit `~/.local/share/browser-hooks/hooks/slack/config.json`, then run
+Edit `~/.local/share/agent-bridge/hooks/slack/config.json`, then run
 `agent-bridge stop` followed by `agent-bridge start`. Keywords in `commands`
 use ASCII and ignore case. Setup creates `chat` and/or `claude` for installed
 CLIs. See [custom adapters](docs/adapters.md) for other commands.

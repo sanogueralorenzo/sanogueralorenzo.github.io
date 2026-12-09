@@ -234,7 +234,7 @@ impl App {
         if let Some(github) = &self.github {
             hooks["github"] = github.health();
         }
-        json!({"service":"browser-hooks","pid":std::process::id(),"paired":self.pair.lock().unwrap().saved.is_some(),"hooks":hooks})
+        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.pair.lock().unwrap().saved.is_some(),"hooks":hooks})
     }
     pub fn address(&self) -> &str {
         &self.host

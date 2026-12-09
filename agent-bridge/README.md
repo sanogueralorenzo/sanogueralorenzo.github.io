@@ -32,4 +32,4 @@ agent-bridge status  # Check the bridge and browser pairing
 ```
 
 Start the bridge manually after login. The launcher is installed in
-`~/.local/bin` and app data lives in `~/.local/share/browser-hooks`.
+`~/.local/bin` and app data lives in `~/.local/share/agent-bridge`.

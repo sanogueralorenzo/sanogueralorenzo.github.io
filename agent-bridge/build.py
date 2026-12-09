@@ -35,11 +35,11 @@ def build(home, checkout):
         )
     folder = home / "bin"
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    binary = folder / "browser-hooks-bridge"
+    binary = folder / "agent-bridge"
     with tempfile.NamedTemporaryFile(dir=folder, delete=False) as file:
         staged = Path(file.name)
     try:
-        shutil.copyfile(target / "release/browser-hooks-bridge", staged)
+        shutil.copyfile(target / "release/agent-bridge", staged)
         staged.chmod(0o700)
         os.replace(staged, binary)
     finally:
