@@ -65,6 +65,27 @@ def running(home):
     return None
 
 
+def status(home):
+    pid = running(home)
+    result = health() if pid else None
+    if result and result.get("pid") != pid:
+        result = None
+    if not pid:
+        bridge = "stopped; run browser-hooks start"
+        browser = "unavailable while the bridge is stopped"
+    elif not result:
+        bridge = "running but unresponsive; check the log"
+        browser = "unavailable; run browser-hooks stop, then browser-hooks start"
+    else:
+        bridge = "running"
+        browser = "paired" if result["paired"] else "not paired; reload the extension"
+    print("Browser Hooks bridge (Rust): " + bridge)
+    print("Browser: " + browser)
+    print(f"Logs: {home / 'logs/bridge.log'}")
+    print(f"Extension folder: {home / 'extension'}", flush=True)
+    return result
+
+
 def start(home):
     binary = home / "bin/browser-hooks-bridge"
     if not binary.is_file() or not (home / "hooks/slack/config.json").is_file():

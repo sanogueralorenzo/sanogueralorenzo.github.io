@@ -78,13 +78,14 @@ async function dispatch(client, message) {
   client.requests.set(message.id, entry);
   try {
     const { action, payload } = message;
-    const jobId = /^[a-f0-9]{64}$/;
+    const id = /^[a-f0-9]{64}$/;
     if (!["run", "wait", "recover", "history", "claim", "delivered", "cleaned"].includes(action)
-      || ["wait", "claim", "delivered", "cleaned"].includes(action) && !jobId.test(payload?.job)) throw new Error("Invalid Slack operation");
+      || ["wait", "claim", "delivered"].includes(action) && !id.test(payload?.job)
+      || action === "cleaned" && !id.test(payload?.submission)) throw new Error("Invalid Slack operation");
     if (action === "wait") { entry.job = payload.job; void update(entry.job); return; }
     const value = await request(`/slack/${action}`, payload);
     if (action === "run" && !(Array.isArray(value.jobs) && value.jobs.length >= 1 && value.jobs.length <= 2
-      && value.jobs[0] === value.id && value.jobs.every(job => jobId.test(job)) && value.jobs[0] !== value.jobs[1]
+      && id.test(value.id) && value.jobs.every(job => id.test(job)) && value.jobs[0] !== value.jobs[1]
       && typeof value.pending === "boolean" && typeof value.stop === "boolean" && value.event)) {
       throw new Error("Invalid Slack submission");
     }
@@ -94,7 +95,7 @@ async function dispatch(client, message) {
 export function connectPort(port) {
   const sender = port.sender || {};
   let url; try { url = new URL(sender.url); } catch { port.disconnect(); return; }
-  const popup = port.name === "popup" && !sender.tab && sender.url === chrome.runtime.getURL("popup/index.html");
+  const popup = port.name === "popup" && !sender.tab && sender.url === chrome.runtime.getURL(chrome.runtime.getManifest().action.default_popup);
   const slack = port.name === "slack" && sender.tab && sender.frameId === 0 && url.origin === "https://app.slack.com";
   if (!popup && !slack) { port.disconnect(); return; }
   const client = { port, popup, requests: new Map(), status: null };

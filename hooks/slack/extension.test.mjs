@@ -4,8 +4,9 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const origin = 'chrome-extension://' + 'a'.repeat(32);
+const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
 const job = 'b'.repeat(64);
-const receipt = { id: job, jobs: [job], event: { channel: 'CTEST', ts: '2000000001.000001', thread_ts: '2000000001.000001' }, stop: false, pending: true };
+const receipt = { id: 'c'.repeat(64), jobs: [job], event: { channel: 'CTEST', ts: '2000000001.000001', thread_ts: '2000000001.000001' }, stop: false, pending: true };
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise(resolve => setImmediate(resolve)); };
 function event() {
   const listeners = new Set();
@@ -27,7 +28,7 @@ function worker({ token, bootstrap } = {}) {
       async setAccessLevel(value) { levels.push(value); },
       async get(key) { return { [key]: stored[key] }; },
       async set(values) { Object.assign(stored, values); },
-    } }, runtime: { getURL: path => `${origin}/${path}`, onConnect: event() },
+    } }, runtime: { getURL: path => `${origin}/${path}`, getManifest: () => manifest, onConnect: event() },
   };
   class Socket {
     static OPEN = 1;
@@ -69,7 +70,7 @@ function worker({ token, bootstrap } = {}) {
     retry() { const [id, timer] = [...timers].find(([, timer]) => !timer.interval); timers.delete(id); timer.fn(); },
   };
 }
-const popup = () => port('popup', { url: `${origin}/popup/index.html` });
+const popup = () => port('popup', { url: `${origin}/${manifest.action.default_popup}` });
 
 test('history lookups return a checkpoint without starting or waiting for a command', async () => {
   const w = worker(), page = port(); w.connectPort(page); await w.ready();

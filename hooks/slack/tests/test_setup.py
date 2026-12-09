@@ -11,7 +11,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from installation import setup as setup_hooks, launcher
 from paths import app_home
-from slack.setup import configure, status, validate
+from service import status
+from slack.setup import configure, validate
 from support import bridge_binary
 
 
@@ -83,12 +84,17 @@ class SetupTests(unittest.TestCase):
         self.assertIn("Load unpacked", output.getvalue())
         self.assertIn("no code to copy", output.getvalue())
         extension = self.home / "extension"
-        self.assertTrue((extension / "manifest.json").is_file())
+        manifest = json.loads((extension / "manifest.json").read_text())
+        popup = extension / manifest["action"]["default_popup"]
+        self.assertEqual(popup.parent, extension / "slack/extension/popup")
+        for file in (popup.name, "popup.mjs", "style.css", "icon.png"):
+            self.assertTrue((popup.parent / file).is_file())
         self.assertTrue((extension / "background.mjs").is_file())
         self.assertTrue((extension / "bridge.mjs").is_file())
-        self.assertFalse((extension / "popup/index.js").exists())
+        self.assertFalse((extension / "popup").exists())
         self.assertFalse((extension / "bridge").exists())
         self.assertFalse((extension / "slack/tests").exists())
+        self.assertFalse((extension / "tests").exists())
         self.assertEqual(extension.stat().st_mode & 0o777, 0o700)
         self.assertEqual((extension / "manifest.json").stat().st_mode & 0o777, 0o600)
 
@@ -132,25 +138,29 @@ class SetupTests(unittest.TestCase):
         self.assertIn(str(self.path), result.stdout)
         self.assertFalse((self.folder / "sessions.sqlite3").exists())
 
+        self.path.write_text("{broken")
+        result = subprocess.run(
+            [str(executable), "status"], cwd=self.root, capture_output=True, text=True
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("stopped; run browser-hooks start", result.stdout)
+        self.assertIn("Invalid configuration JSON", result.stderr)
+
     def test_status_accepts_only_the_managed_bridge_health(self):
-        self.configure()
-        binary = self.home / "bin/browser-hooks-bridge"
-        binary.parent.mkdir()
-        binary.symlink_to(self.binary)
         healthy = {"pid": 123, "paired": True, "hooks": {"slack": {"error": None}}}
         with (
-            patch("slack.setup.running", return_value=123),
-            patch("slack.setup.health", return_value=healthy),
+            patch("service.running", return_value=123),
+            patch("service.health", return_value=healthy),
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
-            self.assertEqual(status(self.home), 0)
+            self.assertEqual(status(self.home), healthy)
         self.assertIn("Browser: paired", output.getvalue())
         with (
-            patch("slack.setup.running", return_value=456),
-            patch("slack.setup.health", return_value=healthy),
+            patch("service.running", return_value=456),
+            patch("service.health", return_value=healthy),
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
-            self.assertEqual(status(self.home), 1)
+            self.assertIsNone(status(self.home))
         self.assertNotIn("Browser: paired", output.getvalue())
 
     def test_bad_config_and_missing_clis_leave_existing_data_untouched(self):

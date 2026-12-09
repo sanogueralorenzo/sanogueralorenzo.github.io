@@ -6,8 +6,6 @@ import shutil
 import subprocess
 import sys
 
-from service import health, running
-
 
 def validate(home, binary):
     result = subprocess.run(
@@ -15,7 +13,7 @@ def validate(home, binary):
     )
     if result.returncode:
         raise ValueError(
-            result.stderr.strip()
+            result.stderr.strip().removeprefix("Browser Hooks: ")
             or "Invalid Slack configuration. Edit config.json and run browser-hooks setup."
         )
     return json.loads(result.stdout)["hooks"]["slack"]["keywords"]
@@ -57,34 +55,17 @@ def configure(home, checkout, workspace, binary):
     return validate(home, binary)
 
 
-def status(home):
+def report_status(home, slack):
     binary = home / "bin/browser-hooks-bridge"
     if not binary.is_file():
         raise ValueError("Rust bridge is missing. Run browser-hooks setup.")
-    if not (home / "hooks/slack/config.json").is_file():
+    path = home / "hooks/slack/config.json"
+    if not path.is_file():
         raise ValueError("Slack is not configured. Run browser-hooks setup.")
+    print(f"Configuration: {path}", flush=True)
     keywords = validate(home, binary)
-    folder = home / "hooks/slack"
-    pid = running(home)
-    result = health() if pid else None
-    if result and result.get("pid") != pid:
-        result = None
-    if not pid:
-        bridge = "stopped; run browser-hooks start"
-        browser = "unavailable while the bridge is stopped"
-    elif not result:
-        bridge = "running but unresponsive; check the log"
-        browser = "unavailable; run browser-hooks stop, then browser-hooks start"
-    else:
-        bridge = "running"
-        browser = "paired" if result["paired"] else "not paired; reload the extension"
-    print("Browser Hooks bridge (Rust): " + bridge)
-    print("Browser: " + browser)
     print("Keywords: " + " / ".join(keywords))
-    print(f"Configuration: {folder / 'config.json'}")
-    print(f"Logs: {home / 'logs/bridge.log'}")
-    print(f"Extension folder: {home / 'extension'}")
-    config = json.loads((folder / "config.json").read_text())
+    config = json.loads(path.read_text())
     for name in ["codex", "claude"]:
         if any(
             Path(arg).name == f"{name}.py"
@@ -100,6 +81,5 @@ def status(home):
                     else "not found; install the CLI and run browser-hooks setup"
                 )
             )
-    if result and result["hooks"]["slack"].get("error"):
-        print("Last request: " + result["hooks"]["slack"]["error"]["message"])
-    return 0 if result and result["paired"] else 1
+    if slack.get("error"):
+        print("Last request: " + slack["error"]["message"])

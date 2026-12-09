@@ -39,7 +39,7 @@ if args[0]=='-C' and args[2:]==['sparse-checkout','set','hooks']:
                 "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
                 "BROWSER_HOOKS_HOME": str(root / "install"),
             }
-            installer = Path(__file__).resolve().parents[2] / "install.sh"
+            installer = Path(__file__).resolve().parents[1] / "install.sh"
             for _ in range(2):
                 result = subprocess.run(
                     ["sh", str(installer), "--workspace", "/fixture/project"],

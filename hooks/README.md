@@ -83,6 +83,7 @@ Checks from the repository root:
 
 ```sh
 cargo test --locked --manifest-path hooks/bridge/Cargo.toml
+python3 -m unittest discover -s hooks/tests
 python3 -m unittest discover -s hooks/slack/tests
 node --test hooks/slack/*.test.mjs
 ```

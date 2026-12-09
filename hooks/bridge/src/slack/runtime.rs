@@ -324,8 +324,8 @@ impl Runtime {
         }
         Ok(json!({"ok":self.inner.lock().unwrap().storage.delivered(job,ts)?}))
     }
-    pub fn cleaned(&self, job: &str) -> Result<Value, String> {
-        Ok(json!({"ok":self.inner.lock().unwrap().storage.clean_reaction(job)?}))
+    pub fn cleaned(&self, submission: &str) -> Result<Value, String> {
+        Ok(json!({"ok":self.inner.lock().unwrap().storage.clean_reaction(submission)?}))
     }
     pub async fn close(&self) {
         {

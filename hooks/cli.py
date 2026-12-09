@@ -35,9 +35,12 @@ def main():
 
         setup(home, checkout, args.workspace)
     elif args.command == "status":
-        from slack.setup import status
+        from service import status
+        from slack.setup import report_status
 
-        raise SystemExit(status(home))
+        result = status(home)
+        report_status(home, (result or {}).get("hooks", {}).get("slack", {}))
+        raise SystemExit(0 if result and result["paired"] else 1)
     else:
         from service import start, stop
 

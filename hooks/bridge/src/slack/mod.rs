@@ -66,17 +66,21 @@ impl Slack {
         } else if method == Method::POST && path == "/history" {
             self.runtime.history(body)
         } else if method == Method::POST && ["/claim", "/delivered", "/cleaned"].contains(&path) {
-            static JOB: LazyLock<Regex> =
-                LazyLock::new(|| Regex::new(r"\A[a-f0-9]{64}\z").unwrap());
-            let job = body["job"]
+            static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\A[a-f0-9]{64}\z").unwrap());
+            let field = if path == "/cleaned" {
+                "submission"
+            } else {
+                "job"
+            };
+            let id = body[field]
                 .as_str()
-                .filter(|j| JOB.is_match(j))
-                .ok_or(fail("Invalid job"))?;
+                .filter(|id| ID.is_match(id))
+                .ok_or(fail("Invalid ID"))?;
             match path {
-                "/claim" => self.runtime.claim(job),
-                "/cleaned" => self.runtime.cleaned(job),
+                "/claim" => self.runtime.claim(id),
+                "/cleaned" => self.runtime.cleaned(id),
                 _ => self.runtime.delivered(
-                    job,
+                    id,
                     body["ts"].as_str().ok_or(fail("Invalid reply timestamp"))?,
                 ),
             }

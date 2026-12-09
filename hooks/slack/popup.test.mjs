@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('./extension/popup.mjs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('./extension/popup/popup.mjs', import.meta.url), 'utf8');
 test('popup updates from pushed status without polling and disconnects when closed', () => {
   const dot = { dataset: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } };
   let message, disconnect, close, closed = false;

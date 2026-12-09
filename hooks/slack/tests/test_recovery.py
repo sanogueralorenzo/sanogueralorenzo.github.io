@@ -124,7 +124,7 @@ print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+pro
                 claude_job, codex_job = pair['jobs']
                 backend.wait(claude_job, 'running')
                 self.assertEqual(backend.wait(codex_job)['answer'], 'completed')
-                self.assertFalse(backend.request('POST', '/slack/cleaned', {'job':pair['id']})['ok'])
+                self.assertFalse(backend.request('POST', '/slack/cleaned', {'submission':pair['id']})['ok'])
                 self.assertTrue(backend.request('POST', '/slack/claim', {'job':codex_job})['claimed'])
                 self.assertTrue(backend.request('POST', '/slack/delivered', {'job':codex_job,'ts':'2000000006.000001'})['ok'])
                 self.assertEqual(backend.request('POST', '/slack/recover', scope)['requests'], [pair])
@@ -135,7 +135,7 @@ print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+pro
                 self.assertTrue(backend.request('POST', '/slack/claim', {'job':claude_job})['claimed'])
                 self.assertTrue(backend.request('POST', '/slack/delivered', {'job':claude_job,'ts':'2000000007.000001'})['ok'])
                 self.assertEqual(backend.request('POST', '/slack/recover', scope)['requests'], [pair])
-                self.assertTrue(backend.request('POST', '/slack/cleaned', {'job':pair['id']})['ok'])
+                self.assertTrue(backend.request('POST', '/slack/cleaned', {'submission':pair['id']})['ok'])
                 self.assertEqual(backend.request('POST', '/slack/recover', scope)['requests'], [])
                 self.assertEqual(backend.request('POST', '/slack/run', pair_event), dict(pair, pending=False))
                 reverse_event = event(ts='2000000008.000001', text='hook claude compare again')
@@ -145,10 +145,10 @@ print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+pro
                 stop = backend.request('POST', '/slack/run', event(ts='2000000009.000001', text='hook stop'))['jobs'][0]
                 backend.wait(stop)
                 self.assertEqual(backend.wait(reverse['jobs'][0], 'cancelled')['status'], 'cancelled')
-                self.assertFalse(backend.request('POST', '/slack/cleaned', {'job':reverse['id']})['ok'])
+                self.assertFalse(backend.request('POST', '/slack/cleaned', {'submission':reverse['id']})['ok'])
                 self.assertTrue(backend.request('POST', '/slack/claim', {'job':reverse['jobs'][1]})['claimed'])
                 self.assertTrue(backend.request('POST', '/slack/delivered', {'job':reverse['jobs'][1],'ts':'2000000010.000001'})['ok'])
-                self.assertTrue(backend.request('POST', '/slack/cleaned', {'job':reverse['id']})['ok'])
+                self.assertTrue(backend.request('POST', '/slack/cleaned', {'submission':reverse['id']})['ok'])
                 self.assertEqual([item['id'] for item in backend.request('POST', '/slack/recover', scope)['requests']], [stop])
             finally:
                 backend.stop()

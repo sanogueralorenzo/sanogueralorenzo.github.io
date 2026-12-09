@@ -177,7 +177,7 @@ test('a reloaded page delivers the remaining reply of a pair without duplicating
   assert.deepEqual(next.posts().map(c => [c.values.thread_ts, c.values.markdown_text]), [[command.thread_ts, 'Second review']]);
   assert.equal(next.messages.filter(m => m.action === 'run').length, 0);
   assert.deepEqual(requestReactions(next), ['reactions.remove:eyes']);
-  assert.deepEqual(next.messages.filter(m => m.action === 'cleaned').map(m => m.payload.job), ['first']);
+  assert.deepEqual(next.messages.filter(m => m.action === 'cleaned').map(m => m.payload.submission), ['first']);
   finish({ job: 'second', answer: 'Old page must not send' }); await settle();
   assert.equal(first.posts().length, 1);
   next.page.agentHooks.dispose();
@@ -185,7 +185,7 @@ test('a reloaded page delivers the remaining reply of a pair without duplicating
   last.configure({ keywords }); await settle();
   assert.equal(last.posts().length, 0);
   assert.deepEqual(requestReactions(last), ['reactions.remove:eyes']);
-  assert.deepEqual(last.messages.filter(m => m.action === 'cleaned').map(m => m.payload.job), ['first']);
+  assert.deepEqual(last.messages.filter(m => m.action === 'cleaned').map(m => m.payload.submission), ['first']);
   last.page.agentHooks.dispose();
 });
 

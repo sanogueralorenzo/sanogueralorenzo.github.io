@@ -141,7 +141,7 @@
     const results = await Promise.allSettled(jobs.map(job => deliver(s, event, job)));
     if (results.every(result => result.status === "fulfilled" ? result.value : result.reason?.sendUncertain)) {
       await acknowledged;
-      if (await eyes(s, event, "remove")) await bridge(s, "cleaned", { job: id });
+      if (await eyes(s, event, "remove")) await bridge(s, "cleaned", { submission: id });
     }
     const rejected = results.find(result => result.status === "rejected");
     if (rejected) throw rejected.reason;

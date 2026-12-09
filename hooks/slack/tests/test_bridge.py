@@ -57,7 +57,7 @@ print(json.dumps({'session_id': session, 'answer': 'synthetic answer'}))
         self.assertTrue(b.request("POST", "/slack/claim", {"job": job})["claimed"])
         self.assertFalse(b.request("POST", "/slack/claim", {"job": job})["claimed"])
         b.request("POST", "/slack/delivered", {"job": job, "ts": "2000000002.000001"})
-        self.assertTrue(b.request("POST", "/slack/cleaned", {"job": job})["ok"])
+        self.assertTrue(b.request("POST", "/slack/cleaned", {"submission": job})["ok"])
 
         followup = self.submit(
             ts="2000000004.000001",
