@@ -1,8 +1,5 @@
-use super::api;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use crate::git;
+use std::path::{Path, PathBuf};
 
 pub async fn prepare(
     root: &Path,
@@ -15,15 +12,18 @@ pub async fn prepare(
         return Err("GitHub returned an invalid PR commit".into());
     }
     let (owner, name) = repo.split_once('/').unwrap();
-    let folder = root.join(format!("agent-bridge-{owner}-{name}-{pr}-{sha}"));
-    let worktree = folder.join(name);
+    let worktree = root
+        .join(owner)
+        .join(name)
+        .join(format!("pr-{pr}"))
+        .join(sha)
+        .join(name);
     if !worktree.exists() {
-        let remotes = api::run("git", &["remote"], Some(checkout), None).await?;
+        let remotes = git::run(checkout, &["remote"]).await?;
         let mut selected = None;
         for remote in remotes.lines() {
             let key = format!("remote.{remote}.url");
-            let Ok(url) = api::run("git", &["config", "--get", &key], Some(checkout), None).await
-            else {
+            let Ok(url) = git::run(checkout, &["config", "--get", &key]).await else {
                 continue;
             };
             let url = url.trim().trim_end_matches('/').trim_end_matches(".git");
@@ -44,8 +44,8 @@ pub async fn prepare(
         let remote =
             selected.ok_or("Configured checkout has no remote for this GitHub repository")?;
         let reference = format!("refs/pull/{pr}/head");
-        api::run(
-            "git",
+        git::run(
+            checkout,
             &[
                 "fetch",
                 "--no-tags",
@@ -54,43 +54,17 @@ pub async fn prepare(
                 remote,
                 &reference,
             ],
-            Some(checkout),
-            None,
         )
         .await
         .map_err(|_| "Could not fetch the GitHub PR head from the configured checkout")?;
-        fs::create_dir_all(folder).map_err(|_| "Cannot create the GitHub worktree folder")?;
-        api::run(
-            "git",
-            &[
-                "worktree",
-                "add",
-                "--detach",
-                worktree.to_str().ok_or("Invalid GitHub worktree path")?,
-                sha,
-            ],
-            Some(checkout),
-            None,
-        )
-        .await
-        .map_err(|_| "Could not create a worktree at the GitHub PR commit")?;
+        git::add_worktree(checkout, &worktree, sha)
+            .await
+            .map_err(|_| "Could not create a worktree at the GitHub PR commit")?;
     }
-    let actual = api::run("git", &["rev-parse", "HEAD"], Some(&worktree), None).await?;
-    let local_repo = api::run(
-        "git",
-        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-        Some(checkout),
-        None,
-    )
-    .await?;
-    let worktree_repo = api::run(
-        "git",
-        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-        Some(&worktree),
-        None,
-    )
-    .await?;
-    let status = api::run("git", &["status", "--porcelain"], Some(&worktree), None).await?;
+    let actual = git::run(&worktree, &["rev-parse", "HEAD"]).await?;
+    let local_repo = git::common_dir(checkout).await?;
+    let worktree_repo = git::common_dir(&worktree).await?;
+    let status = git::run(&worktree, &["status", "--porcelain"]).await?;
     if actual.trim() != sha || local_repo.trim() != worktree_repo.trim() || !status.is_empty() {
         return Err(
             "GitHub worktree has changed. Restore the pinned checkout before retrying.".into(),

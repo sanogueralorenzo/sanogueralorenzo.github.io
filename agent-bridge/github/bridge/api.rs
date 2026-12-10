@@ -2,7 +2,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     io::{Seek, Write},
-    path::Path,
     process::Stdio,
     time::Duration,
 };
@@ -48,46 +47,32 @@ pub struct Head {
     pub branch: String,
 }
 
-pub async fn run(
-    program: &str,
-    args: &[&str],
-    cwd: Option<&Path>,
-    input: Option<&Value>,
-) -> Result<String, String> {
-    let mut command = Command::new(program);
+async fn gh(args: &[&str], endpoint: &str, body: Option<&Value>) -> Result<String, String> {
+    let mut command = Command::new("gh");
     command
+        .args(["api", "--hostname", "github.com"])
         .args(args)
+        .arg(endpoint)
         .kill_on_drop(true)
         .env("GH_PROMPT_DISABLED", "1")
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null());
-    if let Some(cwd) = cwd {
-        command.current_dir(cwd);
-    }
-    if let Some(input) = input {
+    if let Some(input) = body {
         let mut file = tempfile::tempfile().map_err(|_| "Cannot prepare GitHub reply")?;
         file.write_all(input.to_string().as_bytes())
             .map_err(|_| "Cannot prepare GitHub reply")?;
         file.rewind().map_err(|_| "Cannot prepare GitHub reply")?;
         command.stdin(Stdio::from(file));
     }
+    let failure = "GitHub API request failed. Check `gh auth status` and repository access.";
     let output = timeout(Duration::from_secs(90), command.output())
         .await
-        .map_err(|_| format!("{program} timed out"))?
-        .map_err(|_| format!("Cannot run {program}"))?;
+        .map_err(|_| failure)?
+        .map_err(|_| failure)?;
     if !output.status.success() {
-        return Err(format!("{program} failed"));
+        return Err(failure.into());
     }
-    String::from_utf8(output.stdout).map_err(|_| format!("{program} returned invalid output"))
-}
-
-async fn gh(args: &[&str], endpoint: &str, body: Option<&Value>) -> Result<String, String> {
-    let mut command = vec!["api", "--hostname", "github.com"];
-    command.extend_from_slice(args);
-    command.push(endpoint);
-    run("gh", &command, None, body).await.map_err(|_| {
-        "GitHub API request failed. Check `gh auth status` and repository access.".into()
-    })
+    String::from_utf8(output.stdout).map_err(|_| failure.into())
 }
 
 pub async fn get<T: serde::de::DeserializeOwned>(endpoint: &str) -> Result<T, String> {

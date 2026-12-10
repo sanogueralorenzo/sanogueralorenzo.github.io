@@ -1,4 +1,5 @@
 mod agent;
+mod git;
 #[path = "../../github/bridge/mod.rs"]
 mod github;
 mod server;

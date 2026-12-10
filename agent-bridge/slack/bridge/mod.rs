@@ -2,6 +2,7 @@ pub mod config;
 mod conversation;
 mod runtime;
 mod storage;
+mod worktree;
 
 use crate::server::{ApiResult, fail};
 use axum::http::{Method, StatusCode};

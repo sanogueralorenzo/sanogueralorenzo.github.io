@@ -5,6 +5,7 @@ use super::{
         Job, ReplyTarget, Request, Storage, Submission, job_id, paired_job_id, thread_key,
         timestamp_key,
     },
+    worktree::Worktrees,
 };
 use crate::agent::{
     errors::{HookError, WorkResult},
@@ -32,6 +33,7 @@ struct Inner {
 }
 pub struct Runtime {
     pub config: Config,
+    worktrees: Worktrees,
     inner: Mutex<Inner>,
     pub events: broadcast::Sender<Value>,
     limit: Semaphore,
@@ -43,6 +45,7 @@ impl Runtime {
         let (events, _) = broadcast::channel(128);
         Ok(Arc::new(Self {
             config,
+            worktrees: Worktrees::new(folder.join("worktrees")),
             inner: Mutex::new(Inner {
                 storage,
                 queues: HashMap::new(),
@@ -277,10 +280,17 @@ impl Runtime {
             (conversation, receipts, sessions)
         };
         let prompt = conversation.prompt(input, &receipts, &sessions)?;
+        let directory = self
+            .worktrees
+            .prepare(&conversation.workspace, &job.thread, &item.cancel)
+            .await?;
+        if *item.cancel.borrow() {
+            return Ok(());
+        }
         let reply = process::execute(
             &input.command,
             &prompt,
-            &conversation.workspace,
+            &directory,
             conversation.resume().map(|s| s.session_id.as_str()),
             &item.cancel,
             |returned| {
