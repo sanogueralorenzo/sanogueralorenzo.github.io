@@ -33,7 +33,12 @@ fn private_home(path: PathBuf) -> Result<PathBuf, String> {
             .join(path)
     };
     let home = resolve(&path).map_err(|_| "Cannot resolve private home")?;
-    for path in [&home, &home.join("extension"), &home.join("integrations")] {
+    for path in [
+        &home,
+        &home.join("extension"),
+        &home.join("integrations"),
+        &home.join("worktrees"),
+    ] {
         let path = resolve(path).map_err(|_| "Cannot resolve private home")?;
         if path.ancestors().any(|parent| parent.join(".git").exists()) {
             return Err("Keep private Agent Bridge files outside the public repository".into());

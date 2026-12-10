@@ -142,7 +142,7 @@ impl Github {
         let (send, receive) = mpsc::channel(100);
         let (cancel, _) = watch::channel(false);
         let worker = Runner {
-            worktrees: folder.join("worktrees"),
+            worktrees: home.join("worktrees/github"),
             commands: commands.clone(),
             repos: repos.clone(),
             db: Mutex::new(db),

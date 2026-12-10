@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 use tokio::sync::{Notify, Semaphore, broadcast, watch};
@@ -40,12 +40,12 @@ pub struct Runtime {
     idle: Notify,
 }
 impl Runtime {
-    pub fn new(config: Config, folder: &Path) -> Result<Arc<Self>, String> {
+    pub fn new(config: Config, folder: &Path, worktrees: PathBuf) -> Result<Arc<Self>, String> {
         let storage = Storage::open(folder)?;
         let (events, _) = broadcast::channel(128);
         Ok(Arc::new(Self {
             config,
-            worktrees: Worktrees::new(folder.join("worktrees")),
+            worktrees: Worktrees::new(worktrees),
             inner: Mutex::new(Inner {
                 storage,
                 queues: HashMap::new(),

@@ -25,7 +25,7 @@ impl Slack {
     pub fn new(home: &Path) -> Result<Self, String> {
         let folder = home.join("integrations/slack");
         let config = Config::load(&folder.join("config.json"))?;
-        let runtime = Runtime::new(config, &folder)?;
+        let runtime = Runtime::new(config, &folder, home.join("worktrees/slack"))?;
         for (path, mode) in [(&folder, 0o700), (&folder.join("sessions.sqlite3"), 0o600)] {
             fs::set_permissions(path, fs::Permissions::from_mode(mode))
                 .map_err(|_| "Cannot secure Slack state")?;
