@@ -432,7 +432,6 @@ impl Runner {
                 error.public()["message"]
                     .as_str()
                     .unwrap_or("Command failed")
-                    .replace("Slack", "GitHub")
             ),
         };
         if root == 0 {
