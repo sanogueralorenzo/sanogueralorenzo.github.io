@@ -96,7 +96,8 @@ impl App {
     fn check_origin<'a>(&self, headers: &'a HeaderMap) -> ApiResult<(&'a str, &Pairing)> {
         self.check_host(headers)?;
         let origin = header(headers, "x-agent-bridge-origin");
-        if headers.contains_key("origin") && header(headers, "origin") != origin {
+        if headers.contains_key("origin") && !header(headers, "origin").eq_ignore_ascii_case(origin)
+        {
             return Err((StatusCode::FORBIDDEN, "Origin mismatch"));
         }
         let pairing = self

@@ -175,7 +175,8 @@ impl Pairing {
             .saved
             .as_ref()
             .is_some_and(|saved| {
-                saved.origin == origin && equal(authorization, &format!("Bearer {}", saved.token))
+                saved.origin.eq_ignore_ascii_case(origin)
+                    && equal(authorization, &format!("Bearer {}", saved.token))
             })
     }
 
@@ -184,7 +185,7 @@ impl Pairing {
         let saved = state
             .saved
             .as_ref()
-            .filter(|saved| saved.origin == origin)?;
+            .filter(|saved| saved.origin.eq_ignore_ascii_case(origin))?;
         Some((saved.token.clone(), self.rotated.subscribe()))
     }
 
