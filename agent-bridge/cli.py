@@ -16,6 +16,7 @@ def main():
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument("--home", type=Path, default=app_home(), help="Private Agent Bridge directory")
     setup = commands.add_parser("setup", parents=[shared], help="Install/configure without starting")
+    setup.add_argument("--safari", action="store_true", help="Install the signed Safari extension on macOS")
     setup.add_argument("--workspace", type=Path, default=Path.cwd())
     commands.add_parser("start", parents=[shared], help="Start the bridge in the background")
     commands.add_parser("stop", parents=[shared], help="Stop the bridge and active requests")
@@ -33,7 +34,7 @@ def main():
     if args.command == "setup":
         from installation import setup
 
-        setup(home, checkout, args.workspace)
+        setup(home, checkout, args.workspace, safari=args.safari)
     elif args.command == "status":
         from service import status
         from slack.setup import report_status

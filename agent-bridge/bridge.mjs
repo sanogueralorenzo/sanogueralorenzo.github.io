@@ -3,7 +3,8 @@ const origin = chrome.runtime.getURL("").replace(/\/$/, "");
 const webKit = /^(safari-web-extension|webkit-extension):\/\//.test(origin);
 const trusted = webKit ? undefined : chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 
-const REPAIR = "Automatic pairing is unavailable or expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.";
+const REPAIR = "Restart Agent Bridge with agent-bridge stop and agent-bridge start, then " +
+  (webKit ? "reopen this popup." : "reload the extension.");
 let pairing;
 
 export async function readToken() {
@@ -28,10 +29,13 @@ async function pair() {
   // Bootstrap is an extension-private resource, never available to Slack or other websites.
   let bootstrap;
   try {
-    const bootstrapFile = webKit ? "webkit-bridge-pairing.json" : "bridge-pairing.json";
-    const response = await fetch(chrome.runtime.getURL(bootstrapFile), { cache: "no-store", credentials: "omit", redirect: "error" });
-    if (!response.ok) throw new Error();
-    bootstrap = await response.json();
+    if (webKit) {
+      bootstrap = await browser.runtime.sendNativeMessage(browser.runtime.id, { type: "pair" });
+    } else {
+      const response = await fetch(chrome.runtime.getURL("bridge-pairing.json"), { cache: "no-store", credentials: "omit", redirect: "error" });
+      if (!response.ok) throw new Error();
+      bootstrap = await response.json();
+    }
   } catch { throw new Error(REPAIR); }
   if (typeof bootstrap?.code !== "string" || !/^[A-Za-z0-9_-]{20,100}$/.test(bootstrap.code)
       || !Number.isFinite(bootstrap.expiresAt) || bootstrap.expiresAt <= Date.now()) throw new Error(REPAIR);

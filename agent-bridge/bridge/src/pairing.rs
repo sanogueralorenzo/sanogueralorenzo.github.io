@@ -42,10 +42,7 @@ impl Browser {
     fn paths(self) -> (&'static str, &'static str) {
         match self {
             Self::Chromium => ("pairing.json", "extension/bridge-pairing.json"),
-            Self::WebKit => (
-                "webkit-pairing.json",
-                "extension/webkit-bridge-pairing.json",
-            ),
+            Self::WebKit => ("webkit-pairing.json", "webkit-bridge-pairing.json"),
         }
     }
 }
@@ -262,7 +259,7 @@ mod tests {
         assert!(home.join("extension/bridge-pairing.json").exists());
         tokio::time::sleep(Duration::from_millis(60)).await;
         assert!(!home.join("extension/bridge-pairing.json").exists());
-        assert!(!home.join("extension/webkit-bridge-pairing.json").exists());
+        assert!(!home.join("webkit-bridge-pairing.json").exists());
         assert_eq!(fs::read(home.join("pairing.json")).unwrap(), bytes);
         assert_eq!(
             fs::metadata(home.join("pairing.json"))
