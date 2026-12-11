@@ -141,7 +141,6 @@ impl Github {
                 db: Mutex::new(db),
                 cancel,
                 queue: Mutex::new(Queue::default()),
-                seen: Mutex::new(VecDeque::new()),
                 idle: Notify::new(),
             }),
         }))
@@ -228,7 +227,6 @@ fn valid_since(value: &str) -> bool {
 }
 
 type PullKey = (String, u64);
-type Seen = (PullKey, bool, u64);
 
 struct Runner {
     worktrees: PathBuf,
@@ -237,7 +235,6 @@ struct Runner {
     db: Mutex<Connection>,
     cancel: Cancel,
     queue: Mutex<Queue>,
-    seen: Mutex<VecDeque<Seen>>,
     idle: Notify,
 }
 
@@ -268,7 +265,7 @@ impl Runner {
         let viewer: api::User = api::get("user").await?;
         let endpoint = event.comment_endpoint();
         let target = event.pull_endpoint();
-        let candidates = if event.kind == Kind::Review {
+        let mut comments = if event.kind == Kind::Review {
             let review_url = format!("{target}/reviews/{}", event.id.unwrap());
             let review: api::Review = api::get(&review_url).await?;
             if review.submitted_at.is_none()
@@ -285,54 +282,74 @@ impl Runner {
             ))
             .await?
         };
-        let mut comments: Vec<_> = candidates
-            .into_iter()
-            .filter(|comment| {
-                comment
-                    .user
-                    .as_ref()
-                    .is_some_and(|user| user.login == viewer.login)
-                    && comment
-                        .body
-                        .as_deref()
-                        .is_some_and(|body| agent::route(&self.commands, body).is_ok())
-                    && (event.kind == Kind::Review || comment.body == event.text)
-            })
-            .collect();
+        comments.retain(|comment| {
+            comment
+                .user
+                .as_ref()
+                .is_some_and(|user| user.login == viewer.login)
+                && (event.kind == Kind::Review || comment.body == event.text)
+        });
+        if let Some(since) = &event.since {
+            if let Some(id) = event.id
+                && comments.iter().any(|comment| comment.id == id)
+            {
+                comments.retain(|comment| comment.id == id);
+            } else {
+                comments.retain(|comment| comment.created_at >= *since);
+            }
+        }
         comments.sort_by_key(|comment| comment.id);
-        let pull_key = event.pull_key();
-        let key = |id| (pull_key.clone(), event.kind == Kind::Timeline, id);
-        {
-            let mut seen = self.seen.lock().unwrap();
-            if event.kind != Kind::Review {
-                if let Some(id) = event.id
-                    && let Some(index) = comments.iter().position(|comment| comment.id == id)
-                {
-                    comments = vec![comments.swap_remove(index)];
-                } else {
-                    comments = comments
-                        .into_iter()
-                        .filter(|comment| {
-                            comment.created_at.as_str() >= event.since.as_deref().unwrap()
-                                && !seen.contains(&key(comment.id))
-                        })
-                        .take(1)
-                        .collect();
+        let mut prepared = None;
+        let mut error = None;
+        for comment in &comments {
+            let Ok((routes, request)) =
+                agent::route(&self.commands, comment.body.as_deref().unwrap_or_default())
+            else {
+                continue;
+            };
+            let root = if event.kind == Kind::Timeline {
+                0
+            } else {
+                comment.in_reply_to_id.unwrap_or(comment.id)
+            };
+            for (keyword, command) in routes {
+                let key = json!([event.repo, event.pull, command]).to_string();
+                let known = session::comments(&self.db.lock().unwrap(), &key, root)
+                    .map_err(|_| "Cannot read GitHub comment history")?;
+                if known.get(&comment.id) == Some(&true) {
+                    continue;
+                }
+                let (pull, worktree, history) = match &prepared {
+                    Some(data) => data,
+                    None => prepared.insert(self.prepare(&event).await?),
+                };
+                let job = Request {
+                    event: &event,
+                    pull,
+                    worktree,
+                    comment,
+                    history,
+                    request,
+                    root,
+                    key,
+                    known,
+                };
+                if let Err(message) = self.reply(&job, &keyword, command).await {
+                    error = Some(message);
                 }
             }
-            comments.retain(|comment| !seen.contains(&key(comment.id)));
-            for comment in &comments {
-                seen.push_back(key(comment.id));
-                if seen.len() > 2048 {
-                    seen.pop_front();
-                }
+            if event.kind != Kind::Review && prepared.is_some() {
+                break;
             }
         }
-        if comments.is_empty() {
-            return Ok(());
-        }
+        error.map_or(Ok(()), Err)
+    }
 
-        let pull: api::Pull = api::get(&target).await?;
+    async fn prepare(
+        &self,
+        event: &Event,
+    ) -> Result<(api::Pull, PathBuf, Vec<api::Comment>), String> {
+        let pull: api::Pull = api::get(&event.pull_endpoint()).await?;
         let worktree = worktree::prepare(
             &self.worktrees,
             &event.repo,
@@ -341,25 +358,8 @@ impl Runner {
             &pull.head.sha,
         )
         .await?;
-        let history = api::comments(&endpoint).await?;
-        let mut error = None;
-        for comment in &comments {
-            let (routes, request) = agent::route(&self.commands, comment.body.as_deref().unwrap())?;
-            let job = Request {
-                event: &event,
-                pull: &pull,
-                worktree: &worktree,
-                comment,
-                history: &history,
-                request,
-            };
-            for (keyword, command) in routes {
-                if let Err(message) = self.reply(&job, &keyword, command).await {
-                    error = Some(message);
-                }
-            }
-        }
-        error.map_or(Ok(()), Err)
+        let history = api::comments(&event.comment_endpoint()).await?;
+        Ok((pull, worktree, history))
     }
 
     async fn reply(
@@ -370,26 +370,13 @@ impl Runner {
     ) -> Result<(), String> {
         let comment = job.comment;
         let event = job.event;
-        let root = if event.kind == Kind::Timeline {
-            0
-        } else {
-            comment.in_reply_to_id.unwrap_or(comment.id)
-        };
-        let key = json!([event.repo, event.pull, command]).to_string();
-        let (previous, known) = {
-            let db = self.db.lock().unwrap();
-            (
-                session::load(&db, &key).map_err(|_| "Cannot read GitHub session")?,
-                session::comments(&db, &key, root)
-                    .map_err(|_| "Cannot read GitHub comment history")?,
-            )
-        };
-        if known.get(&comment.id) == Some(&true) {
-            return Ok(());
-        }
+        let root = job.root;
+        let key = &job.key;
+        let previous = session::load(&self.db.lock().unwrap(), key)
+            .map_err(|_| "Cannot read GitHub session")?;
         let last_thread = previous.as_ref().and_then(|session| session.last_thread);
-        let context = job.new_comments(&known, root);
-        let prompt = job.prompt(last_thread, &context, root);
+        let context = job.new_comments();
+        let prompt = job.prompt(last_thread, &context);
         let result = process::execute(
             command,
             &prompt,
@@ -397,7 +384,7 @@ impl Runner {
             previous.as_ref().map(|session| session.id.as_str()),
             &self.cancel,
             |id| {
-                session::checkpoint(&self.db.lock().unwrap(), &key, id)
+                session::checkpoint(&self.db.lock().unwrap(), key, id)
                     .map_err(|_| HookError::new("command_failed"))
             },
         )
@@ -446,7 +433,7 @@ impl Runner {
         if let Ok(reply) = &result {
             session::complete(
                 &mut self.db.lock().unwrap(),
-                &key,
+                key,
                 &reply.session,
                 root,
                 comment.id,
@@ -459,7 +446,7 @@ impl Runner {
         )?;
         self.queue.lock().unwrap().replies += 1;
         if result.is_ok() {
-            session::remember(&self.db.lock().unwrap(), &key, root, sent)
+            session::remember(&self.db.lock().unwrap(), key, root, sent)
                 .map_err(|_| "Cannot save GitHub reply")?;
         }
         result
@@ -475,16 +462,20 @@ struct Request<'a> {
     comment: &'a api::Comment,
     history: &'a [api::Comment],
     request: &'a str,
+    root: u64,
+    key: String,
+    known: HashMap<u64, bool>,
 }
 
 impl Request<'_> {
-    fn new_comments(&self, known: &HashMap<u64, bool>, root: u64) -> Vec<&api::Comment> {
+    fn new_comments(&self) -> Vec<&api::Comment> {
+        let root = self.root;
         let mut unseen: Vec<_> = self
             .history
             .iter()
             .filter(|comment| {
                 comment.id < self.comment.id
-                    && !known.contains_key(&comment.id)
+                    && !self.known.contains_key(&comment.id)
                     && (root == 0 || comment.in_reply_to_id.unwrap_or(comment.id) == root)
             })
             .collect();
@@ -492,7 +483,8 @@ impl Request<'_> {
         unseen
     }
 
-    fn prompt(&self, last_thread: Option<u64>, unseen: &[&api::Comment], root: u64) -> String {
+    fn prompt(&self, last_thread: Option<u64>, unseen: &[&api::Comment]) -> String {
+        let root = self.root;
         let mut prompt = String::new();
         if last_thread.is_none() {
             prompt.push_str("You’re replying to a GitHub pull request comment. Answer the latest request in concise GitHub Markdown. Use the PR, diff, and earlier comments as context.\n\n");
