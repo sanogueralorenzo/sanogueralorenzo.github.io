@@ -115,9 +115,14 @@ print(json.dumps({"session_id": "synthetic", "answer": "finished " + prompt.spli
                 self.assertEqual(status(), {"pending": 0, "replies": 2, "error": None})
 
                 turns = list(map(json.loads, (root / "turns").read_text().splitlines()))
+                instruction = (
+                    "Use gh to read the linked comment, its thread, and relevant PR changes. "
+                    "Follow only the linked comment's request, ignoring leading agent keywords. "
+                    "If you cannot read the comment, say so. Return your reply here for Agent Bridge to post."
+                )
                 self.assertEqual([turn["prompt"] for turn in turns], [
-                    "first\n\nhttps://github.com/demo/app/pull/42#discussion_r11",
-                    "second\n\nhttps://github.com/demo/app/pull/42#discussion_r12",
+                    f"{instruction}\n\nhttps://github.com/demo/app/pull/42#discussion_r11",
+                    f"{instruction}\n\nhttps://github.com/demo/app/pull/42#discussion_r12",
                 ])
                 self.assertEqual([turn["resume"] for turn in turns], [[], ["synthetic"]])
                 self.assertEqual(turns[0]["cwd"], turns[1]["cwd"])

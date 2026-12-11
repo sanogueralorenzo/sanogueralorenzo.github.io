@@ -300,7 +300,7 @@ impl Runner {
         let mut worktree = None;
         let mut error = None;
         for comment in &comments {
-            let Ok((routes, request)) =
+            let Ok((routes, _)) =
                 agent::route(&self.commands, comment.body.as_deref().unwrap_or_default())
             else {
                 continue;
@@ -310,7 +310,6 @@ impl Runner {
             } else {
                 comment.in_reply_to_id.unwrap_or(comment.id)
             };
-            let prompt = format!("{request}\n\n{}", comment.html_url);
             for (keyword, command) in routes {
                 let key = json!([event.repo, event.pull, command]).to_string();
                 if session::handled(&self.db.lock().unwrap(), &key, root, comment.id)
@@ -329,7 +328,6 @@ impl Runner {
                     event: &event,
                     worktree: directory,
                     comment,
-                    prompt: &prompt,
                     root,
                     key,
                 };
@@ -356,9 +354,15 @@ impl Runner {
         let key = &job.key;
         let previous = session::load(&self.db.lock().unwrap(), key)
             .map_err(|_| "Cannot read GitHub session")?;
+        let prompt = format!(
+            "Use gh to read the linked comment, its thread, and relevant PR changes. \
+             Follow only the linked comment's request, ignoring leading agent keywords. \
+             If you cannot read the comment, say so. Return your reply here for Agent Bridge to post.\n\n{}",
+            comment.html_url
+        );
         let result = process::execute(
             command,
-            job.prompt,
+            &prompt,
             job.worktree,
             previous.as_deref(),
             &self.cancel,
@@ -422,7 +426,6 @@ struct Request<'a> {
     event: &'a Event,
     worktree: &'a Path,
     comment: &'a api::Comment,
-    prompt: &'a str,
     root: u64,
     key: String,
 }
