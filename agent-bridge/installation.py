@@ -2,12 +2,10 @@
 
 from pathlib import Path
 import shlex
-import subprocess
 import sys
 
 from extension import prepare
 from build import build
-from safari import APP
 from service import stop
 from slack.setup import configure
 
@@ -29,11 +27,7 @@ def launcher(home, checkout):
     return target
 
 
-def setup(home, checkout, workspace, *, safari=False):
-    if safari or (sys.platform == "darwin" and APP.exists()):
-        from safari.install import install
-
-        install(checkout)
+def setup(home, checkout, workspace):
     stop(home)
     binary = build(home, checkout)
     keywords = configure(home, checkout / "slack", workspace, binary)
@@ -42,18 +36,9 @@ def setup(home, checkout, workspace, *, safari=False):
     print("Agent Bridge is set up and stopped. Keywords: " + " / ".join(keywords))
     print(f"Configuration: {home / 'integrations/slack/config.json'}")
     print("Slack attaches automatically. Keep one Slack tab open; no listening toggle.")
-    if not safari:
-        print(f"Extension folder: {extension}")
-        print("In Chrome, use Developer mode → Load unpacked.")
-    if sys.platform == "darwin":
-        if APP.exists():
-            if safari:
-                subprocess.run(["/usr/bin/open", APP], check=True)
-            print(f"Safari app: {APP}")
-            print("Enable Agent Bridge in Safari, then open its popup after starting the bridge.")
-        else:
-            print("For Safari 26+, run agent-bridge setup --safari.")
-    print("Open the extension within ten minutes of starting to pair automatically.")
-    print("After updates, refresh your Slack or GitHub tabs. In Chrome, reload the extension first.")
+    print(f"Extension folder: {extension}")
+    print("Load this folder unpacked in Chrome (Developer mode → Load unpacked).")
+    print("Open the extension popup within ten minutes of starting to pair automatically.")
+    print("After updates, reload Agent Bridge once, then reload your Slack or GitHub tabs.")
     print(f"Start when ready: {executable} start")
     print(f"Check integration status: {executable} status")

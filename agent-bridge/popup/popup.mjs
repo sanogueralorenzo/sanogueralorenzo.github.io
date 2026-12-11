@@ -1,13 +1,8 @@
 async function check(integration, readyLabel, unavailableLabel) {
   const dot = document.getElementById(`${integration}-dot`);
-  const message = { type: 'popup-status', integration };
   let result;
   try {
-    result = await chrome.runtime.sendMessage(message);
-    if (result === undefined) {
-      await new Promise(resolve => setTimeout(resolve, 250));
-      result = await chrome.runtime.sendMessage(message);
-    }
+    result = await chrome.runtime.sendMessage({ type: 'popup-status', integration });
   } catch {
     result = { detail: 'Extension disconnected. Reopen this popup.' };
   }

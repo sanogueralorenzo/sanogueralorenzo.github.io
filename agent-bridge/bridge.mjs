@@ -1,14 +1,11 @@
 export const ADDRESS = "127.0.0.1:19736";
 const origin = chrome.runtime.getURL("").replace(/\/$/, "");
-const webKit = /^(safari-web-extension|webkit-extension):\/\//.test(origin);
-const trusted = webKit ? undefined : chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+const trusted = chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 
-const REPAIR = "Restart Agent Bridge with agent-bridge stop and agent-bridge start, then " +
-  (webKit ? "reopen this popup." : "reload the extension.");
+const REPAIR = "Restart Agent Bridge with agent-bridge stop and agent-bridge start, then reload the extension.";
 let pairing;
 
 export async function readToken() {
-  if (webKit) return localStorage.getItem("bridgeToken");
   await trusted;
   return (await chrome.storage.local.get("bridgeToken")).bridgeToken;
 }
@@ -29,13 +26,9 @@ async function pair() {
   // Bootstrap is an extension-private resource, never available to Slack or other websites.
   let bootstrap;
   try {
-    if (webKit) {
-      bootstrap = await browser.runtime.sendNativeMessage(browser.runtime.id, { type: "pair" });
-    } else {
-      const response = await fetch(chrome.runtime.getURL("bridge-pairing.json"), { cache: "no-store", credentials: "omit", redirect: "error" });
-      if (!response.ok) throw new Error();
-      bootstrap = await response.json();
-    }
+    const response = await fetch(chrome.runtime.getURL("bridge-pairing.json"), { cache: "no-store", credentials: "omit", redirect: "error" });
+    if (!response.ok) throw new Error();
+    bootstrap = await response.json();
   } catch { throw new Error(REPAIR); }
   if (typeof bootstrap?.code !== "string" || !/^[A-Za-z0-9_-]{20,100}$/.test(bootstrap.code)
       || !Number.isFinite(bootstrap.expiresAt) || bootstrap.expiresAt <= Date.now()) throw new Error(REPAIR);
@@ -44,8 +37,7 @@ async function pair() {
   let paired;
   try { paired = await response.json(); } catch { throw new Error(REPAIR); }
   if (typeof paired?.token !== "string" || !/^[A-Za-z0-9_-]{40,100}$/.test(paired.token)) throw new Error(REPAIR);
-  if (webKit) localStorage.setItem("bridgeToken", paired.token);
-  else await chrome.storage.local.set({ bridgeToken: paired.token });
+  await chrome.storage.local.set({ bridgeToken: paired.token });
   return paired.token;
 }
 

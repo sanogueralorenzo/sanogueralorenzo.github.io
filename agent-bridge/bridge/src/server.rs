@@ -1,6 +1,6 @@
 use crate::{
     github::Github,
-    pairing::{Pairing, Pairings, equal},
+    pairing::{Pairing, equal, valid_origin},
     slack::Slack,
 };
 use axum::{
@@ -23,7 +23,7 @@ pub struct App {
     slack: Slack,
     github: Option<Github>,
     host: String,
-    pairings: Arc<Pairings>,
+    pairing: Arc<Pairing>,
     closing: watch::Sender<bool>,
 }
 pub(crate) type ApiResult<T> = Result<T, (StatusCode, &'static str)>;
@@ -60,13 +60,13 @@ impl App {
             .map_err(|_| "Cannot read bridge address")?
             .to_string();
         let (closing, _) = watch::channel(false);
-        let pairings = Pairings::start(&home, ttl, closing.subscribe())?;
+        let pairing = Pairing::start(&home, ttl, closing.subscribe())?;
         Ok((
             Arc::new(Self {
                 slack,
                 github,
                 host,
-                pairings,
+                pairing,
                 closing,
             }),
             listener,
@@ -78,32 +78,19 @@ impl App {
         }
         Ok(())
     }
-    fn check_origin<'a>(&self, headers: &'a HeaderMap) -> ApiResult<(&'a str, &Pairing)> {
-        self.check_host(headers)?;
-        let origin = header(headers, "x-agent-bridge-origin");
-        if headers.contains_key("origin") && !header(headers, "origin").eq_ignore_ascii_case(origin)
-        {
-            return Err((StatusCode::FORBIDDEN, "Origin mismatch"));
-        }
-        let pairing = self
-            .pairings
-            .for_origin(origin)
-            .ok_or((StatusCode::FORBIDDEN, "Extension origin required"))?;
-        Ok((origin, pairing))
-    }
     fn health(&self) -> Value {
         let mut integrations = json!({"slack":{"error":self.slack.error()}});
         if let Some(github) = &self.github {
             integrations["github"] = github.health();
         }
-        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.pairings.is_paired(),"integrations":integrations})
+        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.pairing.is_paired(),"integrations":integrations})
     }
     pub fn address(&self) -> &str {
         &self.host
     }
     pub async fn shutdown(&self) {
         self.closing.send_replace(true);
-        self.pairings.clear();
+        self.pairing.clear();
         let github = async {
             if let Some(github) = &self.github {
                 github.close().await;
@@ -128,7 +115,13 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
     if path == "/health" && method == Method::GET {
         return Ok(app.health());
     }
-    let (origin, pairing) = app.check_origin(&headers)?;
+    let origin = header(&headers, "x-agent-bridge-origin");
+    if headers.contains_key("origin") && header(&headers, "origin") != origin {
+        return Err((StatusCode::FORBIDDEN, "Origin mismatch"));
+    }
+    if !valid_origin(origin) {
+        return Err((StatusCode::FORBIDDEN, "Extension origin required"));
+    }
     let body = if method == Method::POST {
         if header(&headers, "content-type")
             .split(';')
@@ -164,9 +157,12 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
         Value::Null
     };
     if path == "/pair" && method == Method::POST {
-        return pairing.redeem(origin.into(), &body);
+        return app.pairing.redeem(origin.into(), &body);
     }
-    if !pairing.authenticated(origin, header(&headers, "authorization")) {
+    if !app
+        .pairing
+        .authenticated(origin, header(&headers, "authorization"))
+    {
         return Err((
             StatusCode::FORBIDDEN,
             "Extension pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
@@ -205,11 +201,7 @@ async fn events(
         return response(status, json!({"error":message}));
     }
     let origin = header(&headers, "origin");
-    let Some((token, rotated)) = app
-        .pairings
-        .for_origin(origin)
-        .and_then(|pairing| pairing.stream(origin))
-    else {
+    let Some((token, rotated)) = app.pairing.stream(origin) else {
         return response(
             StatusCode::FORBIDDEN,
             json!({"error":"Paired extension required"}),

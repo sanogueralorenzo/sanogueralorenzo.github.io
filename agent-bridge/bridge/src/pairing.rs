@@ -14,37 +14,10 @@ use std::{
 use subtle::ConstantTimeEq;
 use tokio::sync::watch;
 
-#[derive(Clone, Copy, Eq, PartialEq)]
-enum Browser {
-    Chromium,
-    WebKit,
-}
-
-impl Browser {
-    fn from_origin(origin: &str) -> Option<Self> {
-        static CHROMIUM: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"\Achrome-extension://[a-p]{32}\z").unwrap());
-        static WEBKIT: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(
-                r"\A(?:safari-web-extension|webkit-extension)://[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\z",
-            )
-            .unwrap()
-        });
-        if CHROMIUM.is_match(origin) {
-            Some(Self::Chromium)
-        } else if WEBKIT.is_match(origin) {
-            Some(Self::WebKit)
-        } else {
-            None
-        }
-    }
-
-    fn paths(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Chromium => ("pairing.json", "extension/bridge-pairing.json"),
-            Self::WebKit => ("webkit-pairing.json", "webkit-bridge-pairing.json"),
-        }
-    }
+pub(crate) fn valid_origin(origin: &str) -> bool {
+    static ORIGIN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\Achrome-extension://[a-p]{32}\z").unwrap());
+    ORIGIN.is_match(origin)
 }
 
 #[derive(Deserialize, Serialize)]
@@ -98,58 +71,20 @@ fn private_json(path: &Path, value: &Value) -> Result<(), String> {
         .map_err(|_| "Cannot secure private file".into())
 }
 
-pub(crate) struct Pairings {
-    chromium: Pairing,
-    webkit: Pairing,
-}
-
-impl Pairings {
+impl Pairing {
     pub(crate) fn start(
         home: &Path,
         ttl: Duration,
         mut shutdown: watch::Receiver<bool>,
     ) -> Result<Arc<Self>, String> {
-        let chromium = Pairing::new(home, Browser::Chromium, ttl)?;
-        let webkit = Pairing::new(home, Browser::WebKit, ttl).inspect_err(|_| chromium.clear())?;
-        let pairings = Arc::new(Self { chromium, webkit });
-        let expire = pairings.clone();
-        tokio::spawn(async move {
-            tokio::select! {
-                _ = tokio::time::sleep(ttl) => expire.clear(),
-                _ = shutdown.changed() => {},
-            }
-        });
-        Ok(pairings)
-    }
-
-    pub(crate) fn for_origin(&self, origin: &str) -> Option<&Pairing> {
-        match Browser::from_origin(origin)? {
-            Browser::Chromium => Some(&self.chromium),
-            Browser::WebKit => Some(&self.webkit),
-        }
-    }
-
-    pub(crate) fn is_paired(&self) -> bool {
-        self.chromium.is_paired() || self.webkit.is_paired()
-    }
-
-    pub(crate) fn clear(&self) {
-        self.chromium.clear();
-        self.webkit.clear();
-    }
-}
-
-impl Pairing {
-    fn new(home: &Path, browser: Browser, ttl: Duration) -> Result<Self, String> {
-        let (credentials, bootstrap) = browser.paths();
-        let credentials = home.join(credentials);
-        let bootstrap = home.join(bootstrap);
+        let credentials = home.join("pairing.json");
+        let bootstrap = home.join("extension/bridge-pairing.json");
         let saved = if credentials.exists() {
             let saved: Credentials = serde_json::from_slice(
                 &fs::read(&credentials).map_err(|_| "Cannot read saved pairing")?,
             )
             .map_err(|_| "Invalid saved pairing")?;
-            if Browser::from_origin(&saved.origin) != Some(browser) || saved.token.is_empty() {
+            if !valid_origin(&saved.origin) || saved.token.is_empty() {
                 return Err("Invalid saved pairing".into());
             }
             fs::set_permissions(&credentials, fs::Permissions::from_mode(0o600))
@@ -166,7 +101,7 @@ impl Pairing {
             + ttl.as_millis();
         private_json(&bootstrap, &json!({ "code": code, "expiresAt": expires }))?;
         let (rotated, _) = watch::channel(0);
-        Ok(Self {
+        let pairing = Arc::new(Self {
             credentials,
             bootstrap,
             state: Mutex::new(State {
@@ -175,10 +110,18 @@ impl Pairing {
                 deadline: Instant::now() + ttl,
             }),
             rotated,
-        })
+        });
+        let expire = pairing.clone();
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = tokio::time::sleep(ttl) => expire.clear(),
+                _ = shutdown.changed() => {},
+            }
+        });
+        Ok(pairing)
     }
 
-    fn clear(&self) {
+    pub(crate) fn clear(&self) {
         self.clear_locked(&mut self.state.lock().unwrap());
     }
 
@@ -187,7 +130,7 @@ impl Pairing {
         state.code = None;
     }
 
-    fn is_paired(&self) -> bool {
+    pub(crate) fn is_paired(&self) -> bool {
         self.state.lock().unwrap().saved.is_some()
     }
 
@@ -198,8 +141,7 @@ impl Pairing {
             .saved
             .as_ref()
             .is_some_and(|saved| {
-                saved.origin.eq_ignore_ascii_case(origin)
-                    && equal(authorization, &format!("Bearer {}", saved.token))
+                saved.origin == origin && equal(authorization, &format!("Bearer {}", saved.token))
             })
     }
 
@@ -208,7 +150,7 @@ impl Pairing {
         let saved = state
             .saved
             .as_ref()
-            .filter(|saved| saved.origin.eq_ignore_ascii_case(origin))?;
+            .filter(|saved| saved.origin == origin)?;
         Some((saved.token.clone(), self.rotated.subscribe()))
     }
 
@@ -255,11 +197,10 @@ mod tests {
         private_json(&home.join("pairing.json"), &saved).unwrap();
         let bytes = fs::read(home.join("pairing.json")).unwrap();
         let (_closing, shutdown) = watch::channel(false);
-        let _pairings = Pairings::start(home, Duration::from_millis(20), shutdown).unwrap();
+        let _pairing = Pairing::start(home, Duration::from_millis(20), shutdown).unwrap();
         assert!(home.join("extension/bridge-pairing.json").exists());
         tokio::time::sleep(Duration::from_millis(60)).await;
         assert!(!home.join("extension/bridge-pairing.json").exists());
-        assert!(!home.join("webkit-bridge-pairing.json").exists());
         assert_eq!(fs::read(home.join("pairing.json")).unwrap(), bytes);
         assert_eq!(
             fs::metadata(home.join("pairing.json"))

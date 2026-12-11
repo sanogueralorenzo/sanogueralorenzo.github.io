@@ -7,7 +7,6 @@ import json
 import os
 import signal
 import subprocess
-import sys
 import time
 
 PORT = 19736
@@ -117,10 +116,6 @@ def start(home):
             while process.poll() is None and time.monotonic() < deadline:
                 result = health()
                 if result and result.get("pid") == process.pid:
-                    if sys.platform == "darwin":
-                        from safari.install import pair
-
-                        pair(home)
                     print("Agent Bridge started. Run agent-bridge stop to turn it off.")
                     return
                 time.sleep(0.1)
