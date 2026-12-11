@@ -7,12 +7,10 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.os.PowerManager
 import dev.airpulse.fitbit_air.AirLink
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -78,7 +76,6 @@ internal class FitbitAir(private val context: Context) {
         pattern: AirLink.Pattern,
         expiresAt: Long = Long.MAX_VALUE,
         mayPulse: () -> Boolean = { true },
-        callEnded: Deferred<Unit>? = null,
         onDelivered: (Long) -> Unit = {},
     ) = withContext(Dispatchers.Main.immediate) {
         session.withLock {
@@ -87,10 +84,7 @@ internal class FitbitAir(private val context: Context) {
             val link = testConnection?.second
             if (link != null) awaitHandoff(link)
             if (!mayPulse()) return@withLock
-            send(
-                link ?: AirLink(context, device), pattern, expiresAt, mayPulse, callEnded, onDelivered,
-                temporary = link == null,
-            )
+            send(link ?: AirLink(context, device), pattern, expiresAt, mayPulse, onDelivered)
         }
     }
 
@@ -106,37 +100,20 @@ internal class FitbitAir(private val context: Context) {
         pattern: AirLink.Pattern,
         expiresAt: Long,
         mayPulse: () -> Boolean,
-        callEnded: Deferred<Unit>?,
         onDelivered: (Long) -> Unit,
-        temporary: Boolean,
     ) {
         val wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "air:alert")
         wakeLock?.acquire(pattern.maxWakeMillis)
         var completed = false
         try {
             completed = withTimeoutOrNull(pattern.maxWakeMillis) {
-                val stopOnCallEnd = callEnded?.let { ended ->
-                    if (ended.isCompleted) return@withTimeoutOrNull Unit
-                    launch {
-                        ended.await()
-                        link.cancelRing()
-                    }
-                }
-                try {
-                    suspendCancellableCoroutine<Unit> { response ->
-                        link.ring(pattern, expiresAt, mayPulse, onDelivered) {
-                            response.resume(Unit)
-                        }
-                    }
-                } finally {
-                    stopOnCallEnd?.cancel()
+                suspendCancellableCoroutine<Unit> { response ->
+                    link.ring(pattern, expiresAt, mayPulse, onDelivered) { response.resume(Unit) }
                 }
             } != null
         } finally {
             try {
-                if (temporary) {
-                    link.close()
-                } else if (!completed) {
+                if (!completed) {
                     link.cancelRing()
                     withContext(NonCancellable) { awaitHandoff(link) }
                 }

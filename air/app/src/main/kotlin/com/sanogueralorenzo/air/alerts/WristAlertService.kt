@@ -21,11 +21,14 @@ import com.sanogueralorenzo.air.air
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.defaultDialer
 import dev.airpulse.fitbit_air.AirLink
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 internal class WristAlertService : Service() {
@@ -33,9 +36,10 @@ internal class WristAlertService : Service() {
     private val queue = AlertQueue()
     private val policy by lazy { AlertPolicy(this) }
     private val preferences get() = air.settings.state.value
-    private var current: WristAlert? = null
-    private var currentCallEnded: CompletableDeferred<Unit>? = null
-    @Volatile private var invalidated = false
+    private var current: Delivery? = null
+
+    private class Delivery(val alert: WristAlert, val job: Job)
+
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             policy.onUnlock()
@@ -74,7 +78,10 @@ internal class WristAlertService : Service() {
                 AirNotificationListener.connected.collect { manager.notify(NOTIFICATION_ID, notification()) }
             }
             scope.launch {
-                while (true) deliver(queue.next())
+                while (true) {
+                    val alert = queue.next()
+                    launch(start = CoroutineStart.UNDISPATCHED) { deliver(alert) }.join()
+                }
             }
         }.isSuccess
     }
@@ -83,48 +90,33 @@ internal class WristAlertService : Service() {
         val settings = preferences
         if (!settings.enabled || notification.packageName == packageName) return
         val dialer = defaultDialer(this)
-        val source = notification.packageName
-        if (source != dialer && source !in settings.calendarApps && source !in settings.emailApps &&
-            source !in settings.apps && source !in settings.callApps
-        ) return
-        val incoming = notification.isIncomingCall()
-        if (!incoming) {
+        val kind = notification.alertKind(settings, dialer)
+        if (kind != AlertKind.Call) {
             queue.stopCall(notification.key)
-            if (current?.kind == AlertKind.Call && current?.key == notification.key) invalidateCurrent()
+            cancelCurrentIf { it.kind == AlertKind.Call && it.key == notification.key }
         }
-
-        val email = notification.isEmailAlert()
-        val kind = when {
-            incoming && (source == dialer || source in settings.callApps) -> AlertKind.Call
-            incoming || source == dialer -> return
-            !notification.isOrdinaryAlert() -> return
-            source in settings.emailApps && email -> AlertKind.Email
-            source in settings.calendarApps && !email && notification.isCalendarReminder() -> AlertKind.Calendar
-            source in settings.emailApps && notification.isUncategorizedEmail() -> AlertKind.Email
-            source in settings.apps -> AlertKind.App
-            else -> return
-        }
+        if (kind == null) return
         val alert = notification.toAlert(kind) ?: return
-        if (kind == AlertKind.Call && current?.let { it.kind != AlertKind.Call } == true) invalidateCurrent()
         val eligible = policy.allowsWristAlert(kind) &&
-            (kind != AlertKind.Call || settings.allowsCallFrom(source, dialer))
+            (kind != AlertKind.Call || settings.allowsCallFrom(alert.source, dialer))
         if (eligible && kind != AlertKind.Call && !policy.allows(alert, favorite = false)) return
         queue.post(alert, eligible)
+        if (kind == AlertKind.Call) cancelCurrentIf { it.kind != AlertKind.Call }
     }
 
     fun remove(key: String) {
         queue.remove(key)
-        if (current?.key == key) invalidateCurrent()
+        cancelCurrentIf { it.key == key }
     }
 
     fun discardPending() {
         queue.clear()
-        invalidateCurrent()
+        current?.job?.cancel()
     }
 
-    private fun invalidateCurrent() {
-        invalidated = true
-        currentCallEnded?.complete(Unit)
+    private inline fun cancelCurrentIf(matches: (WristAlert) -> Boolean) {
+        val delivery = current ?: return
+        if (matches(delivery.alert)) delivery.job.cancel()
     }
 
     private fun stopWhenIdle() {
@@ -133,16 +125,14 @@ internal class WristAlertService : Service() {
     }
 
     private suspend fun deliver(alert: WristAlert) {
-        val callEnded = if (alert.kind == AlertKind.Call) CompletableDeferred<Unit>() else null
-        current = alert
-        currentCallEnded = callEnded
-        invalidated = false
+        val job = currentCoroutineContext().job
+        current = Delivery(alert, job)
         try {
             val favorite = policy.favoriteWhenNeeded(alert)
             val dialer = if (alert.kind == AlertKind.Call) defaultDialer(this) else null
             val allowed = {
                 val settings = preferences
-                !invalidated && settings.enabled && SystemClock.elapsedRealtime() < alert.expiresAt &&
+                job.isActive && settings.enabled && SystemClock.elapsedRealtime() < alert.expiresAt &&
                     policy.allowsWristAlert(alert.kind) &&
                     when (alert.kind) {
                         AlertKind.Call -> settings.allowsCallFrom(alert.source, dialer)
@@ -157,13 +147,12 @@ internal class WristAlertService : Service() {
                     AlertKind.Calendar -> AirLink.Pattern.Calendar
                     AlertKind.Email, AlertKind.App -> AirLink.Pattern.Alert
                 }
-                air.band.buzz(pattern, alert.expiresAt, allowed, callEnded = callEnded) { acknowledgedAt ->
+                air.band.buzz(pattern, alert.expiresAt, allowed) { acknowledgedAt ->
                     policy.recordDelivery(alert.kind, acknowledgedAt)
                 }
             }
         } finally {
             current = null
-            currentCallEnded = null
             if (!preferences.enabled) stopSelf()
         }
     }

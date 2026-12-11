@@ -7,13 +7,12 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.fitbit.goldengate.bindings.coap.CoapEndpoint
-import com.fitbit.goldengate.bindings.coap.data.Method
-import com.fitbit.goldengate.bindings.coap.data.OutgoingRequestBuilder
 import com.fitbit.goldengate.bindings.dtls.DtlsProtocolStatus.TlsProtocolState.TLS_STATE_ERROR
 import com.fitbit.goldengate.bindings.dtls.DtlsProtocolStatus.TlsProtocolState.TLS_STATE_SESSION
 import com.fitbit.goldengate.bindings.dtls.TlsKeyResolver
@@ -24,22 +23,28 @@ import com.fitbit.goldengate.bindings.node.NodeKey
 import com.fitbit.goldengate.bindings.stack.DtlsSocketNetifGattlink
 import com.fitbit.goldengate.bindings.stack.Stack
 import com.fitbit.goldengate.bindings.stack.StackEvent
-import io.reactivex.Single
 import io.reactivex.disposables.CompositeDisposable
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 @SuppressLint("MissingPermission")
 class AirLink(private val context: Context, private val device: BluetoothDevice) {
     enum class Pattern(
         internal val pulses: Int,
-        internal val deliveryMillis: Long,
-        internal val syncWaitMillis: Long,
-        internal val handshakeAttempts: Int,
+        internal val gapMillis: Long = 300L,
+        internal val repeatOffsetsMillis: List<Long> = emptyList(),
+        internal val deliveryMillis: Long = 10_000L,
+        internal val syncWaitMillis: Long = 2_000L,
+        internal val handshakeAttempts: Int = 1,
     ) {
-        Alert(1, 10_000L, 2_000L, 1),
-        Calendar(2, 10_000L, 2_000L, 1),
-        Call(3, 30_000L, 10_000L, 2);
+        Alert(pulses = 1),
+        Calendar(pulses = 2),
+        Call(
+            pulses = 3,
+            repeatOffsetsMillis = listOf(4_000L, 8_000L),
+            deliveryMillis = 30_000L,
+            syncWaitMillis = 10_000L,
+            handshakeAttempts = 2,
+        );
 
         val maxWakeMillis: Long get() = deliveryMillis + HANDOFF_TIMEOUT_MS + 2_000L
     }
@@ -70,13 +75,13 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     fun warm() {
         keepConnected = true
         if (gatt != null) return
-        setTimeout(WARM_CONNECT_TIMEOUT_MS) { finish(0) }
+        setTimeout(WARM_CONNECT_TIMEOUT_MS) { finish() }
         connect()
     }
 
     fun stopWarming(onComplete: () -> Unit) {
         keepConnected = false
-        if (handoff == null) finish(0)
+        if (handoff == null) finish()
         afterHandoff(onComplete)
     }
 
@@ -94,7 +99,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     }
 
     fun cancelRing() {
-        if (ring != null && handoff == null) finish(0)
+        if (ring != null && handoff == null) finish()
     }
 
     fun ring(
@@ -111,7 +116,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             return
         }
         ring = Ring(pattern, deadline, mayPulse, onDelivered, onComplete)
-        setTimeout(deadline - now) { finish(0) }
+        setTimeout(deadline - now) { finish() }
         val coap = endpoint
         if (sessionStarted && coap != null) runRing(coap) else if (gatt == null) connect()
     }
@@ -125,26 +130,26 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             ) = gattCallbacks.dispatch(g) {
                 when {
                     status != BluetoothGatt.GATT_SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED ->
-                        finish(0, handOff = false)
+                        finish(handOff = false)
                     newState == BluetoothProfile.STATE_CONNECTED -> if (!g.discoverServices()) {
-                        finish(0, handOff = false)
+                        finish(handOff = false)
                     }
                 }
             }
 
             override fun onServicesDiscovered(g: BluetoothGatt, status: Int) = gattCallbacks.dispatch(g) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    finish(0, handOff = false)
+                    finish(handOff = false)
                     return@dispatch
                 }
                 val rx = g.getService(TRACKER_SERVICE)?.getCharacteristic(TRACKER_RX)
                 val cccd = rx?.getDescriptor(CCCD)
                 if (rx == null || cccd == null || !g.setCharacteristicNotification(rx, true)) {
-                    finish(0)
+                    finish()
                     return@dispatch
                 }
-                if (g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) != BluetoothGatt.GATT_SUCCESS) {
-                    finish(0)
+                if (g.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) != BluetoothStatusCodes.SUCCESS) {
+                    finish()
                 }
             }
 
@@ -155,7 +160,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             ) = gattCallbacks.dispatch(g) {
                 if (descriptor.uuid != CCCD) return@dispatch
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    finish(0)
+                    finish()
                     return@dispatch
                 }
                 trackerTraffic = TrackerTraffic(SystemClock.elapsedRealtime())
@@ -171,7 +176,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 trackerTraffic?.record(SystemClock.elapsedRealtime(), value.size)
                 val source = rxSource ?: return@dispatch
                 source.receiveData(value).subscribe({}, {
-                    gattCallbacks.dispatch(g) { if (rxSource === source) finish(0) }
+                    gattCallbacks.dispatch(g) { if (rxSource === source) finish() }
                 })
             }
 
@@ -181,11 +186,11 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 status: Int,
             ) = gattCallbacks.dispatch(g) {
                 writeInFlight = false
-                if (status == BluetoothGatt.GATT_SUCCESS) writeNextPacket(g) else finish(0)
+                if (status == BluetoothGatt.GATT_SUCCESS) writeNextPacket(g) else finish()
             }
         }
         gatt = runCatching { device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE) }.getOrNull()
-        if (gatt == null) finish(0, handOff = false)
+        if (gatt == null) finish(handOff = false)
     }
 
     private fun holdWhileChannelBusy(activeGatt: BluetoothGatt) {
@@ -197,12 +202,12 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                 if (trackerTraffic !== traffic || activeGatt !== gatt) return
                 val now = SystemClock.elapsedRealtime()
                 if (traffic.isWaiting(now)) {
-                    if (now >= waitUntil) finish(0) else handler.postDelayed(this, HOLD_TICK_MS)
+                    if (now >= waitUntil) finish() else handler.postDelayed(this, HOLD_TICK_MS)
                     return
                 }
                 trackerTraffic = null
                 holdTick = null
-                if (mayStartSession()) startGoldenGate(activeGatt) else finish(0)
+                if (mayStartSession()) startGoldenGate(activeGatt) else finish()
             }
         }
         holdTick = tick
@@ -215,7 +220,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             val service = activeGatt.getService(TRACKER_SERVICE)
             val tx = service?.getCharacteristic(TRACKER_TX)
             if (tx == null || service.getCharacteristic(TRACKER_RX) == null) {
-                finish(0)
+                finish()
                 return
             }
             txCharacteristic = tx
@@ -230,7 +235,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                     synchronized(txQueue) { txQueue.addLast(data) }
                     writeNextPacket(activeGatt)
                 }
-            }, { gattCallbacks.dispatch(activeGatt) { if (txSink === sink) finish(0) } }))
+            }, { gattCallbacks.dispatch(activeGatt) { if (txSink === sink) finish() } }))
             val newStack = Stack(
                 BluetoothAddressNodeKey(device.address),
                 sink.thisPointer,
@@ -245,7 +250,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
             disposables.add(newStack.dtlsEventObservable.subscribe({ state ->
                 sessionCallbacks.dispatch(coap) {
                     when {
-                        state.state == TLS_STATE_ERROR && sessionStarted -> finish(0)
+                        state.state == TLS_STATE_ERROR && sessionStarted -> finish()
                         state.state == TLS_STATE_ERROR && state.lastError == LOST_HANDSHAKE_RACE ->
                             expediteHandshakeRetry(activeGatt, coap)
                         state.state == TLS_STATE_SESSION && !sessionStarted -> {
@@ -259,19 +264,19 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
                         }
                     }
                 }
-            }, { sessionCallbacks.dispatch(coap) { finish(0) } }))
+            }, { sessionCallbacks.dispatch(coap) { finish() } }))
             handshakeAttempts++
             scheduleHandshakeRetry(activeGatt, coap, HANDSHAKE_RETRY_MS)
             newStack.start()
         } catch (_: Throwable) {
-            finish(0)
+            finish()
         }
     }
 
     private fun expediteHandshakeRetry(activeGatt: BluetoothGatt, coap: CoapEndpoint) {
         if (sessionStarted || endpoint !== coap) return
         if (handshakeAttempts >= handshakeLimit()) {
-            finish(0)
+            finish()
             return
         }
         handshakeDeadline?.let(handler::removeCallbacks)
@@ -294,7 +299,7 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     private fun retryHandshake(activeGatt: BluetoothGatt) {
         handshakeDeadline = null
         if (handshakeAttempts >= handshakeLimit() || !mayStartSession() || !disposeSession()) {
-            finish(0)
+            finish()
             return
         }
         startGoldenGate(activeGatt)
@@ -304,90 +309,19 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
 
     private fun mayStartSession(): Boolean = ring?.isAllowed() ?: keepConnected
 
-    private fun readIntensity(coap: CoapEndpoint): Single<Int> {
-        val request = OutgoingRequestBuilder("/settings", Method.PUT)
-            .expectSuccess(false).forceNonBlockwise(true)
-            .body(byteArrayOf(0x0a, 0x01, 0x01)).build()
-        return coap.responseFor(request).timeout(3, TimeUnit.SECONDS).flatMap { response ->
-            response.body.asData().map { body ->
-                if (response.responseCode.responseClass.toInt() != 2 ||
-                    !(body.contentEquals(byteArrayOf(10, 4, 10, 2, 8, 2)) ||
-                        body.contentEquals(byteArrayOf(10, 4, 10, 2, 8, 3)))
-                ) throw IllegalStateException("Air returned an unsupported haptic setting.")
-                body.last().toInt()
-            }
-        }
-    }
-
     private fun runRing(coap: CoapEndpoint) {
         val operation = ring ?: return
         if (!operation.isAllowed()) {
-            finish(0)
+            finish()
             return
         }
-        val until = SystemClock.elapsedRealtime() + RING_MILLIS
-        disposables.add(readIntensity(coap).flatMap { original ->
-            val body = AirHapticSettings.tap(original)
-            sendBurst(coap, operation, body, until).flatMap firstBurst@{ count ->
-                if (count != operation.pattern.pulses) return@firstBurst Single.just(count)
-                val acknowledgedAt = SystemClock.elapsedRealtime()
-                sessionCallbacks.dispatch(coap) { operation.onDelivered(acknowledgedAt) }
-                if (operation.pattern == Pattern.Call) {
-                    repeatCallBursts(coap, operation, body, acknowledgedAt).map { count }
-                } else {
-                    Single.just(count)
-                }
-            }
+        val haptics = AirHaptics(coap, operation.pattern, operation::isAllowed)
+        disposables.add(haptics.play { acknowledgedAt ->
+            sessionCallbacks.dispatch(coap) { operation.onDelivered(acknowledgedAt) }
         }.subscribe(
-            { count -> sessionCallbacks.dispatch(coap) { finish(count) } },
-            { sessionCallbacks.dispatch(coap) { finish(0) } },
+            { delivered -> sessionCallbacks.dispatch(coap) { finish(delivered) } },
+            { sessionCallbacks.dispatch(coap) { finish() } },
         ))
-    }
-
-    private fun repeatCallBursts(
-        coap: CoapEndpoint,
-        operation: Ring,
-        body: ByteArray,
-        firstBurstAt: Long,
-    ): Single<Int> {
-        fun repeatAt(offsetMillis: Long): Single<Int> = Single.defer {
-            val delay = firstBurstAt + offsetMillis - SystemClock.elapsedRealtime()
-            if (delay <= 0 || !operation.isAllowed()) return@defer Single.just(0)
-            Single.timer(delay, TimeUnit.MILLISECONDS).flatMap {
-                sendBurst(coap, operation, body, SystemClock.elapsedRealtime() + RING_MILLIS)
-            }
-        }
-        return repeatAt(FIRST_CALL_REPEAT_MILLIS).flatMap { sent ->
-            if (sent == operation.pattern.pulses) repeatAt(SECOND_CALL_REPEAT_MILLIS) else Single.just(sent)
-        }
-    }
-
-    private fun sendBurst(coap: CoapEndpoint, operation: Ring, body: ByteArray, until: Long): Single<Int> {
-        fun ringing() = SystemClock.elapsedRealtime() < until && operation.isAllowed()
-        fun pulse(remaining: Int, sent: Int): Single<Int> = Single.defer {
-            if (!ringing()) return@defer Single.just(sent)
-            postSettings(coap, body).onErrorReturnItem(false).flatMap { acknowledged ->
-                if (!acknowledged) return@flatMap Single.just(sent)
-                val count = sent + 1
-                if (remaining <= 1 || !ringing()) Single.just(count)
-                else Single.timer(PULSE_GAP_MILLIS, TimeUnit.MILLISECONDS).flatMap {
-                    pulse(remaining - 1, count)
-                }
-            }
-        }
-        return pulse(operation.pattern.pulses, 0)
-    }
-
-    private fun postSettings(coap: CoapEndpoint, body: ByteArray): Single<Boolean> {
-        val request = OutgoingRequestBuilder("/settings", Method.POST)
-            .expectSuccess(false).forceNonBlockwise(true).maxResendCount(0)
-            .body(body).build()
-        return coap.responseFor(request).timeout(3, TimeUnit.SECONDS).map { response ->
-            if (response.responseCode.responseClass.toInt() != 2) {
-                throw IllegalStateException("Air rejected haptic setting change.")
-            }
-            true
-        }
     }
 
     private fun writeNextPacket(activeGatt: BluetoothGatt) {
@@ -397,27 +331,26 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         writeInFlight = true
         val accepted = activeGatt.writeCharacteristic(
             characteristic, packet, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
-        ) == BluetoothGatt.GATT_SUCCESS
+        ) == BluetoothStatusCodes.SUCCESS
         if (!accepted) {
             writeInFlight = false
             synchronized(txQueue) { txQueue.addFirst(packet) }
         }
     }
 
-    private fun finish(count: Int, handOff: Boolean = true) {
+    private fun finish(delivered: Boolean = false, handOff: Boolean = true) {
         val operation = ring
         handoff?.let {
             completeHandoff(it)
             return
         }
-        val sent = operation != null && count == operation.pattern.pulses
         val report = {
             ring = null
             operation?.onComplete()
             Unit
         }
         when {
-            keepConnected && sent -> {
+            keepConnected && delivered -> {
                 clearTimeout()
                 report()
             }
@@ -561,11 +494,6 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         runCatching { closingGatt?.close() }
     }
 
-    fun close() {
-        ring = null
-        closeTransport()
-    }
-
     private class Ring(
         val pattern: Pattern,
         val deadline: Long,
@@ -577,10 +505,6 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     }
 
     private companion object {
-        const val RING_MILLIS = 5_000L
-        const val PULSE_GAP_MILLIS = 300L
-        const val FIRST_CALL_REPEAT_MILLIS = 4_000L
-        const val SECOND_CALL_REPEAT_MILLIS = 8_000L
         const val WARM_CONNECT_TIMEOUT_MS = 10_000L
         const val WARM_HANDSHAKE_ATTEMPTS = 2
         const val HANDOFF_TIMEOUT_MS = 10_000L

@@ -7,24 +7,28 @@ internal class AlertQueue {
     private val changes = Channel<Unit>(Channel.CONFLATED)
     private val ringingUntil = linkedMapOf<String, Long>()
     private val calls = linkedMapOf<String, WristAlert>()
-    private val seen = linkedMapOf<String, Long>()
+    private val seen = linkedMapOf<Pair<String, Boolean>, Long>()
     private var pending: WristAlert? = null
 
     fun post(alert: WristAlert, eligible: Boolean) {
         val now = SystemClock.elapsedRealtime()
-        if (alert.kind == AlertKind.Call) {
-            if (ringingUntil.putIfAbsent(alert.key, now + RINGING_TIMEOUT_MILLIS) != null) return
+        ringingUntil.values.removeAll { it <= now }
+        val call = alert.kind == AlertKind.Call
+        val id = alert.key to call
+        if ((seen[id] ?: Long.MIN_VALUE) >= alert.postedAt) return
+        seen.remove(id)
+        seen[id] = alert.postedAt
+        if (seen.size > MAX_KEYS) seen.remove(seen.keys.first())
+
+        if (call) {
+            if (ringingUntil.put(alert.key, now + RINGING_TIMEOUT_MILLIS) != null) return
             if (ringingUntil.size > MAX_KEYS) ringingUntil.remove(ringingUntil.keys.first())
             pending = null
             if (!eligible) return
             calls[alert.key] = alert
             if (calls.size > MAX_CALLS) calls.remove(calls.keys.first())
         } else {
-            if ((seen[alert.key] ?: Long.MIN_VALUE) >= alert.postedAt) return
-            seen.remove(alert.key)
-            seen[alert.key] = alert.postedAt
-            if (seen.size > MAX_KEYS) seen.remove(seen.keys.first())
-            if (!eligible || ringingUntil.values.any { it > now }) return
+            if (!eligible || ringingUntil.isNotEmpty()) return
             val current = pending
             if (current?.kind != AlertKind.Calendar || alert.kind == AlertKind.Calendar ||
                 current.expiresAt <= now
@@ -37,11 +41,12 @@ internal class AlertQueue {
 
     fun remove(key: String) {
         stopCall(key)
-        seen.remove(key)
+        seen.remove(key to false)
         if (pending?.key == key) pending = null
     }
 
     fun stopCall(key: String) {
+        seen.remove(key to true)
         ringingUntil.remove(key)
         calls.remove(key)
     }

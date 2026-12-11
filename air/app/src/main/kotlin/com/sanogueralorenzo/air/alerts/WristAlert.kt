@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import com.sanogueralorenzo.air.settings.AlertPreferences
 import com.sanogueralorenzo.air.settings.GMAIL
 import com.sanogueralorenzo.air.settings.OUTLOOK
 
@@ -20,7 +21,26 @@ internal data class WristAlert(
     val caller: Uri?,
 )
 
-internal fun StatusBarNotification.isIncomingCall(): Boolean {
+internal fun StatusBarNotification.alertKind(settings: AlertPreferences, dialer: String?): AlertKind? {
+    val source = packageName
+    if (source != dialer && source !in settings.calendarApps && source !in settings.emailApps &&
+        source !in settings.apps && source !in settings.callApps
+    ) return null
+    if (isIncomingCall()) {
+        return if (source == dialer || source in settings.callApps) AlertKind.Call else null
+    }
+    if (source == dialer || !isOrdinaryAlert()) return null
+    val email = isEmailAlert()
+    return when {
+        source in settings.emailApps && email -> AlertKind.Email
+        source in settings.calendarApps && !email && isCalendarReminder() -> AlertKind.Calendar
+        source in settings.emailApps && isUncategorizedEmail() -> AlertKind.Email
+        source in settings.apps -> AlertKind.App
+        else -> null
+    }
+}
+
+private fun StatusBarNotification.isIncomingCall(): Boolean {
     val alert = notification
     when (alert.extras.getInt(NotificationCompat.EXTRA_CALL_TYPE, NotificationCompat.CallStyle.CALL_TYPE_UNKNOWN)) {
         NotificationCompat.CallStyle.CALL_TYPE_INCOMING -> return true
@@ -34,18 +54,18 @@ internal fun StatusBarNotification.isIncomingCall(): Boolean {
             isOngoing && RINGING_CALL.containsMatchIn(channelId))
 }
 
-internal fun StatusBarNotification.isCalendarReminder(): Boolean = notification.category.let {
+private fun StatusBarNotification.isCalendarReminder(): Boolean = notification.category.let {
     it == null || it == Notification.CATEGORY_EVENT || it == Notification.CATEGORY_REMINDER
 }
 
-internal fun StatusBarNotification.isEmailAlert(): Boolean =
+private fun StatusBarNotification.isEmailAlert(): Boolean =
     notification.category == Notification.CATEGORY_EMAIL ||
         (packageName == OUTLOOK && notification.channelId?.startsWith("v2.MAI") == true)
 
-internal fun StatusBarNotification.isUncategorizedEmail(): Boolean =
+private fun StatusBarNotification.isUncategorizedEmail(): Boolean =
     notification.category == null && packageName != GMAIL && packageName != OUTLOOK
 
-internal fun StatusBarNotification.isOrdinaryAlert(): Boolean =
+private fun StatusBarNotification.isOrdinaryAlert(): Boolean =
     !isOngoing && notification.flags and Notification.FLAG_GROUP_SUMMARY == 0
 
 internal fun StatusBarNotification.toAlert(kind: AlertKind): WristAlert? {
