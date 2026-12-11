@@ -464,19 +464,14 @@ struct Request<'a> {
 impl Request<'_> {
     fn new_comments(&self) -> Vec<&api::Comment> {
         let root = self.root;
-        let mut unseen: Vec<_> = self
-            .history
+        self.history
             .iter()
-            .rev()
             .filter(|comment| {
                 comment.id < self.comment.id
                     && !self.known.contains_key(&comment.id)
                     && (root == 0 || comment.in_reply_to_id.unwrap_or(comment.id) == root)
             })
-            .take(20)
-            .collect();
-        unseen.reverse();
-        unseen
+            .collect()
     }
 
     fn prompt(&self, last_thread: Option<u64>, unseen: &[&api::Comment]) -> String {
