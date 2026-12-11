@@ -13,5 +13,15 @@
     { "matches": ["https://github.com/*/*/pull/*"], "js": ["github/extension/observe.js"], "world": "MAIN", "run_at": "document_start" },
     { "matches": ["https://github.com/*/*/pull/*"], "js": ["github/extension/relay.js"], "world": "ISOLATED", "run_at": "document_start" }
   ],
-  "action": { "default_title": "Agent Bridge", "default_popup": "popup/index.html" }
+  "icons": { "128": "popup/bridge-icons/128.png" },
+  "action": {
+    "default_title": "Agent Bridge",
+    "default_popup": "popup/index.html",
+    "default_icon": {
+      "16": "popup/bridge-icons/16.png",
+      "19": "popup/bridge-icons/19.png",
+      "32": "popup/bridge-icons/32.png",
+      "38": "popup/bridge-icons/38.png"
+    }
+  }
 }
