@@ -60,10 +60,6 @@ pub async fn prepare(
             .await
             .map_err(|_| "Could not create a worktree at the GitHub PR commit")?;
     }
-    let local_repo = git::common_dir(checkout).await?;
-    let worktree_repo = git::common_dir(&worktree).await?;
-    if !worktree.join(".git").is_file() || local_repo != worktree_repo {
-        return Err("GitHub worktree does not belong to the configured checkout".into());
-    }
+    git::verify_worktree(checkout, &worktree).await?;
     Ok(worktree)
 }

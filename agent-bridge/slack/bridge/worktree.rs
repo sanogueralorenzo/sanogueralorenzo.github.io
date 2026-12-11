@@ -67,11 +67,9 @@ impl Worktrees {
                 .map_err(|_| HookError::new("worktree_failed"))?;
         }
         drop(creation);
-        let source = git::common_dir(checkout).await;
-        let actual = git::common_dir(&worktree).await;
-        if !matches!((source, actual), (Ok(source), Ok(actual)) if source == actual) {
-            return Err(HookError::new("worktree_failed"));
-        }
+        git::verify_worktree(checkout, &worktree)
+            .await
+            .map_err(|_| HookError::new("worktree_failed"))?;
         let directory = worktree.join(workspace.strip_prefix(checkout).unwrap());
         if !directory.is_dir() {
             return Err(HookError::new("workspace_missing"));

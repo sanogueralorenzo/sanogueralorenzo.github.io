@@ -27,10 +27,11 @@ pub async fn add_worktree(checkout: &Path, worktree: &Path, revision: &str) -> R
     Ok(())
 }
 
-pub async fn common_dir(checkout: &Path) -> Result<String, String> {
-    run(
-        checkout,
-        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-    )
-    .await
+pub async fn verify_worktree(checkout: &Path, worktree: &Path) -> Result<(), String> {
+    let args = &["rev-parse", "--path-format=absolute", "--git-common-dir"];
+    if !worktree.join(".git").is_file() || run(checkout, args).await? != run(worktree, args).await?
+    {
+        return Err("Worktree does not belong to the configured checkout".into());
+    }
+    Ok(())
 }
