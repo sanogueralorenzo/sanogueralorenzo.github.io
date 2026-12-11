@@ -16,15 +16,14 @@ use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeMap, HashSet, VecDeque},
+    collections::{BTreeMap, HashMap, VecDeque, hash_map::Entry},
     env, fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Duration,
 };
 use tokio::{
-    sync::{mpsc, watch},
-    task::JoinHandle,
+    sync::{Notify, watch},
     time::timeout,
 };
 
@@ -54,6 +53,10 @@ struct Event {
 }
 
 impl Event {
+    fn pull_key(&self) -> PullKey {
+        (self.repo.clone(), self.pull)
+    }
+
     fn pull_endpoint(&self) -> String {
         format!("repos/{}/pulls/{}", self.repo, self.pull)
     }
@@ -68,19 +71,15 @@ impl Event {
 }
 
 #[derive(Default)]
-struct Status {
+struct Queue {
+    pulls: HashMap<PullKey, VecDeque<Event>>,
     pending: usize,
     replies: u64,
     error: Option<String>,
 }
 
 pub struct Github {
-    send: mpsc::Sender<Event>,
-    status: Arc<Mutex<Status>>,
-    cancel: Cancel,
-    worker: Mutex<Option<JoinHandle<()>>>,
-    repos: HashSet<String>,
-    commands: Arc<BTreeMap<String, Command>>,
+    runner: Arc<Runner>,
 }
 
 impl Github {
@@ -132,31 +131,19 @@ impl Github {
                 return Err("Duplicate GitHub repository".into());
             }
         }
-        let db = Connection::open(folder.join("sessions.sqlite3"))
-            .map_err(|_| "Cannot open GitHub sessions")?;
-        db.execute_batch("CREATE TABLE IF NOT EXISTS sessions (
-            scope TEXT PRIMARY KEY, session TEXT NOT NULL, after INTEGER NOT NULL, replies TEXT NOT NULL
-        )").map_err(|_| "Cannot initialize GitHub sessions")?;
-        let commands = Arc::new(definitions.clone());
-        let status = Arc::new(Mutex::new(Status::default()));
-        let (send, receive) = mpsc::channel(100);
+        let db = session::open(&folder.join("sessions.sqlite3"))?;
         let (cancel, _) = watch::channel(false);
-        let worker = Runner {
-            worktrees: home.join("worktrees/github"),
-            commands: commands.clone(),
-            repos: repos.clone(),
-            db: Mutex::new(db),
-            cancel: cancel.clone(),
-            status: status.clone(),
-            seen: VecDeque::new(),
-        };
         Ok(Some(Self {
-            send,
-            status,
-            cancel,
-            repos: repos.into_keys().collect(),
-            commands,
-            worker: Mutex::new(Some(tokio::spawn(worker.drain(receive)))),
+            runner: Arc::new(Runner {
+                worktrees: home.join("worktrees/github"),
+                commands: definitions.clone(),
+                repos,
+                db: Mutex::new(db),
+                cancel,
+                queue: Mutex::new(Queue::default()),
+                seen: Mutex::new(VecDeque::new()),
+                idle: Notify::new(),
+            }),
         }))
     }
 
@@ -168,8 +155,8 @@ impl Github {
     }
 
     pub fn health(&self) -> Value {
-        let status = self.status.lock().unwrap();
-        json!({"pending":status.pending,"replies":status.replies,"error":status.error})
+        let queue = self.runner.queue.lock().unwrap();
+        json!({"pending":queue.pending,"replies":queue.replies,"error":queue.error})
     }
 
     pub fn submit(&self, value: Value) -> ApiResult<Value> {
@@ -179,7 +166,7 @@ impl Github {
             return Err(fail("Invalid GitHub ID"));
         }
         event.repo.make_ascii_lowercase();
-        if !self.repos.contains(&event.repo) {
+        if !self.runner.repos.contains_key(&event.repo) {
             return Ok(json!({"accepted":false}));
         }
         if event.kind == Kind::Review {
@@ -191,26 +178,37 @@ impl Github {
                 .text
                 .as_deref()
                 .ok_or(fail("Missing GitHub comment text"))?;
-            if agent::route(&self.commands, text).is_err() {
+            if agent::route(&self.runner.commands, text).is_err() {
                 return Ok(json!({"accepted":false}));
             }
             if !event.since.as_deref().is_some_and(valid_since) {
                 return Err(fail("Invalid GitHub event time"));
             }
         }
-        let mut status = self.status.lock().unwrap();
-        self.send
-            .try_send(event)
-            .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "GitHub queue unavailable"))?;
-        status.pending += 1;
+        let mut queue = self.runner.queue.lock().unwrap();
+        if *self.runner.cancel.borrow() || queue.pending >= 100 {
+            return Err((StatusCode::SERVICE_UNAVAILABLE, "GitHub queue unavailable"));
+        }
+        queue.pending += 1;
+        let key = event.pull_key();
+        match queue.pulls.entry(key.clone()) {
+            Entry::Occupied(mut pull) => pull.get_mut().push_back(event),
+            Entry::Vacant(pull) => {
+                pull.insert(VecDeque::from([event]));
+                tokio::spawn(self.runner.clone().drain(key));
+            }
+        }
         Ok(json!({"accepted":true}))
     }
 
     pub async fn close(&self) {
-        self.cancel.send_replace(true);
-        let worker = self.worker.lock().unwrap().take();
-        if let Some(worker) = worker {
-            let _ = worker.await;
+        self.runner.cancel.send_replace(true);
+        loop {
+            let idle = self.runner.idle.notified();
+            if self.runner.queue.lock().unwrap().pulls.is_empty() {
+                return;
+            }
+            idle.await;
         }
     }
 }
@@ -229,39 +227,44 @@ fn valid_since(value: &str) -> bool {
             })
 }
 
-type Seen = (String, u64, bool, u64);
+type PullKey = (String, u64);
+type Seen = (PullKey, bool, u64);
 
 struct Runner {
     worktrees: PathBuf,
-    commands: Arc<BTreeMap<String, Command>>,
+    commands: BTreeMap<String, Command>,
     repos: BTreeMap<String, PathBuf>,
     db: Mutex<Connection>,
     cancel: Cancel,
-    status: Arc<Mutex<Status>>,
-    seen: VecDeque<Seen>,
+    queue: Mutex<Queue>,
+    seen: Mutex<VecDeque<Seen>>,
+    idle: Notify,
 }
 
 impl Runner {
-    async fn drain(mut self, mut receive: mpsc::Receiver<Event>) {
-        let cancel = self.cancel.clone();
+    async fn drain(self: Arc<Self>, key: PullKey) {
         loop {
-            let event = tokio::select! {
-                biased;
-                _ = process::cancelled(&cancel) => return,
-                event = receive.recv() => match event { Some(event) => event, None => return },
+            let event = {
+                let mut queue = self.queue.lock().unwrap();
+                let Some(event) = queue.pulls.get_mut(&key).unwrap().pop_front() else {
+                    queue.pulls.remove(&key);
+                    self.idle.notify_one();
+                    return;
+                };
+                event
             };
             let outcome = tokio::select! {
                 biased;
-                _ = process::cancelled(&cancel) => return,
+                _ = process::cancelled(&self.cancel) => Err("GitHub queue stopped".into()),
                 result = self.process(event) => result,
             };
-            let mut status = self.status.lock().unwrap();
-            status.pending -= 1;
-            status.error = outcome.err();
+            let mut queue = self.queue.lock().unwrap();
+            queue.pending -= 1;
+            queue.error = outcome.err();
         }
     }
 
-    async fn process(&mut self, event: Event) -> Result<(), String> {
+    async fn process(&self, event: Event) -> Result<(), String> {
         let viewer: api::User = api::get("user").await?;
         let endpoint = event.comment_endpoint();
         let target = event.pull_endpoint();
@@ -297,39 +300,36 @@ impl Runner {
             })
             .collect();
         comments.sort_by_key(|comment| comment.id);
-        let key = |id| {
-            (
-                event.repo.clone(),
-                event.pull,
-                event.kind == Kind::Timeline,
-                id,
-            )
-        };
-        if event.kind != Kind::Review {
-            if let Some(id) = event.id
-                && let Some(index) = comments.iter().position(|comment| comment.id == id)
-            {
-                comments = vec![comments.swap_remove(index)];
-            } else {
-                comments = comments
-                    .into_iter()
-                    .filter(|comment| {
-                        comment.created_at.as_str() >= event.since.as_deref().unwrap()
-                            && !self.seen.contains(&key(comment.id))
-                    })
-                    .take(1)
-                    .collect();
+        let pull_key = event.pull_key();
+        let key = |id| (pull_key.clone(), event.kind == Kind::Timeline, id);
+        {
+            let mut seen = self.seen.lock().unwrap();
+            if event.kind != Kind::Review {
+                if let Some(id) = event.id
+                    && let Some(index) = comments.iter().position(|comment| comment.id == id)
+                {
+                    comments = vec![comments.swap_remove(index)];
+                } else {
+                    comments = comments
+                        .into_iter()
+                        .filter(|comment| {
+                            comment.created_at.as_str() >= event.since.as_deref().unwrap()
+                                && !seen.contains(&key(comment.id))
+                        })
+                        .take(1)
+                        .collect();
+                }
+            }
+            comments.retain(|comment| !seen.contains(&key(comment.id)));
+            for comment in &comments {
+                seen.push_back(key(comment.id));
+                if seen.len() > 2048 {
+                    seen.pop_front();
+                }
             }
         }
-        comments.retain(|comment| !self.seen.contains(&key(comment.id)));
         if comments.is_empty() {
             return Ok(());
-        }
-        for comment in &comments {
-            self.seen.push_back(key(comment.id));
-            if self.seen.len() > 2048 {
-                self.seen.pop_front();
-            }
         }
 
         let pull: api::Pull = api::get(&target).await?;
@@ -375,18 +375,21 @@ impl Runner {
         } else {
             comment.in_reply_to_id.unwrap_or(comment.id)
         };
-        let key = json!([event.repo, event.pull, root, job.pull.head.sha, command]).to_string();
-        let previous = session::load(&self.db.lock().unwrap(), &key)
-            .map_err(|_| "Cannot read GitHub session")?;
-        let after = previous.as_ref().map_or(0, |session| session.after);
-        if after >= comment.id {
+        let key = json!([event.repo, event.pull, command]).to_string();
+        let (previous, known) = {
+            let db = self.db.lock().unwrap();
+            (
+                session::load(&db, &key).map_err(|_| "Cannot read GitHub session")?,
+                session::comments(&db, &key, root)
+                    .map_err(|_| "Cannot read GitHub comment history")?,
+            )
+        };
+        if known.get(&comment.id) == Some(&true) {
             return Ok(());
         }
-        let mut replies = previous
-            .as_ref()
-            .map(|session| session.replies.clone())
-            .unwrap_or_default();
-        let prompt = job.prompt(after, &replies, root);
+        let last_thread = previous.as_ref().and_then(|session| session.last_thread);
+        let context = job.new_comments(&known, root);
+        let prompt = job.prompt(last_thread, &context, root);
         let result = process::execute(
             command,
             &prompt,
@@ -394,7 +397,7 @@ impl Runner {
             previous.as_ref().map(|session| session.id.as_str()),
             &self.cancel,
             |id| {
-                session::save(&self.db.lock().unwrap(), &key, id, after, &replies)
+                session::checkpoint(&self.db.lock().unwrap(), &key, id)
                     .map_err(|_| HookError::new("command_failed"))
             },
         )
@@ -441,30 +444,23 @@ impl Runner {
             ));
         }
         if let Ok(reply) = &result {
-            replies.retain(|id| *id > comment.id);
-            session::save(
-                &self.db.lock().unwrap(),
+            session::complete(
+                &mut self.db.lock().unwrap(),
                 &key,
                 &reply.session,
+                root,
                 comment.id,
-                &replies,
+                context.iter().map(|comment| comment.id),
             )
             .map_err(|_| "Cannot save GitHub session")?;
         }
         let sent = api::post(&destination, &body).await.map_err(
             |_| "GitHub reply could not be confirmed. Check the thread before retrying.",
         )?;
-        self.status.lock().unwrap().replies += 1;
-        if let Ok(reply) = &result {
-            replies.push(sent);
-            session::save(
-                &self.db.lock().unwrap(),
-                &key,
-                &reply.session,
-                comment.id,
-                &replies,
-            )
-            .map_err(|_| "Cannot save GitHub reply")?;
+        self.queue.lock().unwrap().replies += 1;
+        if result.is_ok() {
+            session::remember(&self.db.lock().unwrap(), &key, root, sent)
+                .map_err(|_| "Cannot save GitHub reply")?;
         }
         result
             .map(|_| ())
@@ -482,46 +478,66 @@ struct Request<'a> {
 }
 
 impl Request<'_> {
-    fn prompt(&self, after: u64, replies: &[u64], root: u64) -> String {
+    fn new_comments(&self, known: &HashMap<u64, bool>, root: u64) -> Vec<&api::Comment> {
+        let mut unseen: Vec<_> = self
+            .history
+            .iter()
+            .filter(|comment| {
+                comment.id < self.comment.id
+                    && !known.contains_key(&comment.id)
+                    && (root == 0 || comment.in_reply_to_id.unwrap_or(comment.id) == root)
+            })
+            .collect();
+        unseen.sort_by_key(|comment| comment.id);
+        unseen
+    }
+
+    fn prompt(&self, last_thread: Option<u64>, unseen: &[&api::Comment], root: u64) -> String {
         let mut prompt = String::new();
-        if after == 0 {
+        if last_thread.is_none() {
             prompt.push_str("You’re replying to a GitHub pull request comment. Answer the latest request in concise GitHub Markdown. Use the PR, diff, and earlier comments as context.\n\n");
             prompt.push_str(&format!(
-                "Pull request: {}#{} — {}\nCommit: {} ({})\n",
+                "Pull request: {}#{} — {}\nPR head: {} ({})\n",
                 self.event.repo,
                 self.event.pull,
                 self.pull.title,
                 self.pull.head.sha,
                 self.pull.head.branch
             ));
-            if let Some(path) = &self.comment.path {
-                prompt.push_str(&format!("Location: {path}"));
-                if let Some(line) = self.comment.line.or(self.comment.original_line) {
-                    prompt.push_str(&format!(", line {line}"));
-                }
-                prompt.push('\n');
-            }
-            if let Some(diff) = &self.comment.diff_hunk {
-                prompt.push_str(&format!("\nDiff:\n{}\n", limit(diff, 8000)));
-            }
             if let Some(body) = &self.pull.body {
                 prompt.push_str(&format!("\nPR description:\n{}\n", limit(body, 4000)));
             }
         }
-        let mut unseen: Vec<_> = self
-            .history
-            .iter()
-            .filter(|comment| {
-                comment.id > after
-                    && comment.id < self.comment.id
-                    && !replies.contains(&comment.id)
-                    && (root == 0 || comment.in_reply_to_id.unwrap_or(comment.id) == root)
-            })
-            .collect();
-        unseen.sort_by_key(|comment| comment.id);
+        if root != 0 && last_thread != Some(root) {
+            let anchor = self.history.iter().find(|comment| comment.id == root);
+            let path = self.comment.path.as_ref().or_else(|| anchor?.path.as_ref());
+            let line = self
+                .comment
+                .line
+                .or(self.comment.original_line)
+                .or_else(|| {
+                    let anchor = anchor?;
+                    anchor.line.or(anchor.original_line)
+                });
+            let diff = self
+                .comment
+                .diff_hunk
+                .as_ref()
+                .or_else(|| anchor?.diff_hunk.as_ref());
+            if let Some(path) = path {
+                prompt.push_str(&format!("Location: {path}"));
+                if let Some(line) = line {
+                    prompt.push_str(&format!(", line {line}"));
+                }
+                prompt.push('\n');
+            }
+            if let Some(diff) = diff {
+                prompt.push_str(&format!("\nDiff:\n{}\n", limit(diff, 8000)));
+            }
+        }
         if !unseen.is_empty() {
             prompt.push_str("\nEarlier comments:\n");
-            for comment in unseen.iter().rev().take(20).rev() {
+            for comment in &unseen[unseen.len().saturating_sub(20)..] {
                 let author = comment
                     .user
                     .as_ref()

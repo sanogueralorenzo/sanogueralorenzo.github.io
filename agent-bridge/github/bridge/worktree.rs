@@ -8,17 +8,16 @@ pub async fn prepare(
     pr: u64,
     sha: &str,
 ) -> Result<PathBuf, String> {
-    if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("GitHub returned an invalid PR commit".into());
-    }
     let (owner, name) = repo.split_once('/').unwrap();
     let worktree = root
         .join(owner)
         .join(name)
         .join(format!("pr-{pr}"))
-        .join(sha)
         .join(name);
     if !worktree.exists() {
+        if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("GitHub returned an invalid PR commit".into());
+        }
         let remotes = git::run(checkout, &["remote"]).await?;
         let mut selected = None;
         for remote in remotes.lines() {
@@ -61,14 +60,10 @@ pub async fn prepare(
             .await
             .map_err(|_| "Could not create a worktree at the GitHub PR commit")?;
     }
-    let actual = git::run(&worktree, &["rev-parse", "HEAD"]).await?;
     let local_repo = git::common_dir(checkout).await?;
     let worktree_repo = git::common_dir(&worktree).await?;
-    let status = git::run(&worktree, &["status", "--porcelain"]).await?;
-    if actual.trim() != sha || local_repo.trim() != worktree_repo.trim() || !status.is_empty() {
-        return Err(
-            "GitHub worktree has changed. Restore the pinned checkout before retrying.".into(),
-        );
+    if !worktree.join(".git").is_file() || local_repo != worktree_repo {
+        return Err("GitHub worktree does not belong to the configured checkout".into());
     }
     Ok(worktree)
 }

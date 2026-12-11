@@ -19,8 +19,10 @@ Use the same configured keywords as Slack, such as `chat explain this` or
 `claude review this`. A direct comment or reply runs when published. Pending
 review comments run in order when you submit the review.
 
-Each PR revision uses a separate Git worktree and keeps its own sessions.
-Answers are posted as you in the inline thread or on the PR conversation.
+Each PR uses one worktree initialized from its first GitHub head. Later requests
+keep its local commits and edits. Requests queue in the order the bridge accepts
+them. Each agent keeps one session across the PR conversation and inline review
+threads. Answers are posted as you where you requested them.
 Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
 from the browser running the extension.
 Open the extension popup to check GitHub readiness. The dot is green when the
