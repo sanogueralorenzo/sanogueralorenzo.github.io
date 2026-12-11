@@ -15,13 +15,13 @@ use subtle::ConstantTimeEq;
 use tokio::sync::watch;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
-pub(crate) enum Browser {
+enum Browser {
     Chromium,
     WebKit,
 }
 
 impl Browser {
-    pub(crate) fn from_origin(origin: &str) -> Option<Self> {
+    fn from_origin(origin: &str) -> Option<Self> {
         static CHROMIUM: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"\Achrome-extension://[a-p]{32}\z").unwrap());
         static WEBKIT: LazyLock<Regex> = LazyLock::new(|| {
@@ -79,13 +79,13 @@ pub(crate) fn equal(a: &str, b: &str) -> bool {
     bool::from(a.as_bytes().ct_eq(b.as_bytes()))
 }
 
-pub(crate) fn private_dir(path: &Path) -> Result<(), String> {
+fn private_dir(path: &Path) -> Result<(), String> {
     fs::create_dir_all(path).map_err(|_| "Cannot create private directory")?;
     fs::set_permissions(path, fs::Permissions::from_mode(0o700))
         .map_err(|_| "Cannot secure private directory".into())
 }
 
-pub(crate) fn private_json(path: &Path, value: &Value) -> Result<(), String> {
+fn private_json(path: &Path, value: &Value) -> Result<(), String> {
     let parent = path.parent().unwrap();
     private_dir(parent)?;
     let mut file =
@@ -101,13 +101,49 @@ pub(crate) fn private_json(path: &Path, value: &Value) -> Result<(), String> {
         .map_err(|_| "Cannot secure private file".into())
 }
 
-impl Pairing {
+pub(crate) struct Pairings {
+    chromium: Pairing,
+    webkit: Pairing,
+}
+
+impl Pairings {
     pub(crate) fn start(
         home: &Path,
-        browser: Browser,
         ttl: Duration,
         mut shutdown: watch::Receiver<bool>,
     ) -> Result<Arc<Self>, String> {
+        let chromium = Pairing::new(home, Browser::Chromium, ttl)?;
+        let webkit = Pairing::new(home, Browser::WebKit, ttl).inspect_err(|_| chromium.clear())?;
+        let pairings = Arc::new(Self { chromium, webkit });
+        let expire = pairings.clone();
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = tokio::time::sleep(ttl) => expire.clear(),
+                _ = shutdown.changed() => {},
+            }
+        });
+        Ok(pairings)
+    }
+
+    pub(crate) fn for_origin(&self, origin: &str) -> Option<&Pairing> {
+        match Browser::from_origin(origin)? {
+            Browser::Chromium => Some(&self.chromium),
+            Browser::WebKit => Some(&self.webkit),
+        }
+    }
+
+    pub(crate) fn is_paired(&self) -> bool {
+        self.chromium.is_paired() || self.webkit.is_paired()
+    }
+
+    pub(crate) fn clear(&self) {
+        self.chromium.clear();
+        self.webkit.clear();
+    }
+}
+
+impl Pairing {
+    fn new(home: &Path, browser: Browser, ttl: Duration) -> Result<Self, String> {
         let (credentials, bootstrap) = browser.paths();
         let credentials = home.join(credentials);
         let bootstrap = home.join(bootstrap);
@@ -133,7 +169,7 @@ impl Pairing {
             + ttl.as_millis();
         private_json(&bootstrap, &json!({ "code": code, "expiresAt": expires }))?;
         let (rotated, _) = watch::channel(0);
-        let pairing = Arc::new(Self {
+        Ok(Self {
             credentials,
             bootstrap,
             state: Mutex::new(State {
@@ -142,20 +178,10 @@ impl Pairing {
                 deadline: Instant::now() + ttl,
             }),
             rotated,
-        });
-        let expire = pairing.clone();
-        let mut changed = pairing.rotated.subscribe();
-        tokio::spawn(async move {
-            tokio::select! {
-                _ = tokio::time::sleep(ttl) => expire.clear(),
-                _ = changed.changed() => {},
-                _ = shutdown.changed() => {},
-            }
-        });
-        Ok(pairing)
+        })
     }
 
-    pub(crate) fn clear(&self) {
+    fn clear(&self) {
         self.clear_locked(&mut self.state.lock().unwrap());
     }
 
@@ -164,7 +190,7 @@ impl Pairing {
         state.code = None;
     }
 
-    pub(crate) fn is_paired(&self) -> bool {
+    fn is_paired(&self) -> bool {
         self.state.lock().unwrap().saved.is_some()
     }
 
@@ -217,5 +243,34 @@ impl Pairing {
         self.clear_locked(&mut state);
         self.rotated.send_modify(|version| *version += 1);
         Ok(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn pairing_expires_without_requests_and_preserves_saved_credentials() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path();
+        let saved = json!({"origin":format!("chrome-extension://{}", "a".repeat(32)),"token":"synthetic-saved-token"});
+        private_json(&home.join("pairing.json"), &saved).unwrap();
+        let bytes = fs::read(home.join("pairing.json")).unwrap();
+        let (_closing, shutdown) = watch::channel(false);
+        let _pairings = Pairings::start(home, Duration::from_millis(20), shutdown).unwrap();
+        assert!(home.join("extension/bridge-pairing.json").exists());
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        assert!(!home.join("extension/bridge-pairing.json").exists());
+        assert!(!home.join("extension/webkit-bridge-pairing.json").exists());
+        assert_eq!(fs::read(home.join("pairing.json")).unwrap(), bytes);
+        assert_eq!(
+            fs::metadata(home.join("pairing.json"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
     }
 }

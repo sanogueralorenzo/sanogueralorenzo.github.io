@@ -1,6 +1,6 @@
 use crate::{
     github::Github,
-    pairing::{Browser, Pairing, equal},
+    pairing::{Pairing, Pairings, equal},
     slack::Slack,
 };
 use axum::{
@@ -23,8 +23,7 @@ pub struct App {
     slack: Slack,
     github: Option<Github>,
     host: String,
-    chromium: Arc<Pairing>,
-    webkit: Arc<Pairing>,
+    pairings: Arc<Pairings>,
     closing: watch::Sender<bool>,
 }
 pub(crate) type ApiResult<T> = Result<T, (StatusCode, &'static str)>;
@@ -61,31 +60,17 @@ impl App {
             .map_err(|_| "Cannot read bridge address")?
             .to_string();
         let (closing, _) = watch::channel(false);
-        let chromium = Pairing::start(&home, Browser::Chromium, ttl, closing.subscribe())?;
-        let webkit = match Pairing::start(&home, Browser::WebKit, ttl, closing.subscribe()) {
-            Ok(webkit) => webkit,
-            Err(error) => {
-                chromium.clear();
-                return Err(error);
-            }
-        };
+        let pairings = Pairings::start(&home, ttl, closing.subscribe())?;
         Ok((
             Arc::new(Self {
                 slack,
                 github,
                 host,
-                chromium,
-                webkit,
+                pairings,
                 closing,
             }),
             listener,
         ))
-    }
-    fn pairing(&self, origin: &str) -> Option<&Pairing> {
-        match Browser::from_origin(origin)? {
-            Browser::Chromium => Some(&self.chromium),
-            Browser::WebKit => Some(&self.webkit),
-        }
     }
     fn check_host(&self, headers: &HeaderMap) -> ApiResult<()> {
         if header(headers, "host") != self.host {
@@ -101,7 +86,8 @@ impl App {
             return Err((StatusCode::FORBIDDEN, "Origin mismatch"));
         }
         let pairing = self
-            .pairing(origin)
+            .pairings
+            .for_origin(origin)
             .ok_or((StatusCode::FORBIDDEN, "Extension origin required"))?;
         Ok((origin, pairing))
     }
@@ -110,15 +96,14 @@ impl App {
         if let Some(github) = &self.github {
             integrations["github"] = github.health();
         }
-        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.chromium.is_paired() || self.webkit.is_paired(),"integrations":integrations})
+        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.pairings.is_paired(),"integrations":integrations})
     }
     pub fn address(&self) -> &str {
         &self.host
     }
     pub async fn shutdown(&self) {
         self.closing.send_replace(true);
-        self.chromium.clear();
-        self.webkit.clear();
+        self.pairings.clear();
         let github = async {
             if let Some(github) = &self.github {
                 github.close().await;
@@ -221,7 +206,8 @@ async fn events(
     }
     let origin = header(&headers, "origin");
     let Some((token, rotated)) = app
-        .pairing(origin)
+        .pairings
+        .for_origin(origin)
         .and_then(|pairing| pairing.stream(origin))
     else {
         return response(
@@ -327,39 +313,4 @@ pub async fn serve(home: PathBuf, port: u16, ttl: Duration) -> Result<(), String
         .with_graceful_shutdown(shutdown)
         .await
         .map_err(|_| "Bridge transport failed".into())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::pairing::{private_dir, private_json};
-    use std::{fs, os::unix::fs::PermissionsExt};
-
-    #[tokio::test]
-    async fn pairing_expires_without_requests_and_preserves_saved_credentials() {
-        let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().to_path_buf();
-        private_dir(&home.join("integrations/slack")).unwrap();
-        let saved = json!({"origin":format!("chrome-extension://{}", "a".repeat(32)),"token":"synthetic-saved-token"});
-        private_json(&home.join("pairing.json"), &saved).unwrap();
-        let bytes = fs::read(home.join("pairing.json")).unwrap();
-        private_json(&home.join("integrations/slack/config.json"), &json!({"workspace":home,"commands":{"hook":{"start":["/bin/echo"],"resume":["/bin/echo","{session_id}"]}}})).unwrap();
-        let (app, _listener) = App::start(home.clone(), 0, Duration::from_millis(20))
-            .await
-            .unwrap();
-        assert!(home.join("extension/bridge-pairing.json").exists());
-        tokio::time::sleep(Duration::from_millis(60)).await;
-        assert!(!home.join("extension/bridge-pairing.json").exists());
-        assert!(!home.join("extension/webkit-bridge-pairing.json").exists());
-        assert_eq!(fs::read(home.join("pairing.json")).unwrap(), bytes);
-        assert_eq!(
-            fs::metadata(home.join("pairing.json"))
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o777,
-            0o600
-        );
-        app.shutdown().await;
-    }
 }
