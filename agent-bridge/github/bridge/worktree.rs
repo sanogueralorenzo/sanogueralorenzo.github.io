@@ -1,13 +1,10 @@
+use super::{Event, api};
 use crate::git;
 use std::path::{Path, PathBuf};
 
-pub async fn prepare(
-    root: &Path,
-    repo: &str,
-    checkout: &Path,
-    pr: u64,
-    sha: &str,
-) -> Result<PathBuf, String> {
+pub async fn prepare(root: &Path, checkout: &Path, event: &Event) -> Result<PathBuf, String> {
+    let repo = &event.repo;
+    let pr = event.pull;
     let (owner, name) = repo.split_once('/').unwrap();
     let worktree = root
         .join(owner)
@@ -15,6 +12,8 @@ pub async fn prepare(
         .join(format!("pr-{pr}"))
         .join(name);
     if !worktree.exists() {
+        let pull: api::Pull = api::get(&event.pull_endpoint()).await?;
+        let sha = &pull.head.sha;
         if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err("GitHub returned an invalid PR commit".into());
         }

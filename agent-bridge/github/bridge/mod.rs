@@ -297,7 +297,7 @@ impl Runner {
 
     async fn process(&self, event: Event) -> Result<(), String> {
         let comments = event.comments().await?;
-        let mut prepared = None;
+        let mut worktree = None;
         let mut error = None;
         for comment in &comments {
             let Ok((routes, request)) =
@@ -310,55 +310,38 @@ impl Runner {
             } else {
                 comment.in_reply_to_id.unwrap_or(comment.id)
             };
+            let prompt = format!("{request}\n\n{}", comment.html_url);
             for (keyword, command) in routes {
                 let key = json!([event.repo, event.pull, command]).to_string();
-                let known = session::comments(&self.db.lock().unwrap(), &key, root)
-                    .map_err(|_| "Cannot read GitHub comment history")?;
-                if known.get(&comment.id) == Some(&true) {
+                if session::handled(&self.db.lock().unwrap(), &key, root, comment.id)
+                    .map_err(|_| "Cannot check GitHub request")?
+                {
                     continue;
                 }
-                let (pull, worktree, history) = match &prepared {
-                    Some(data) => data,
-                    None => prepared.insert(self.prepare(&event).await?),
+                let directory = match &worktree {
+                    Some(path) => path,
+                    None => worktree.insert(
+                        worktree::prepare(&self.worktrees, &self.repos[&event.repo], &event)
+                            .await?,
+                    ),
                 };
                 let job = Request {
                     event: &event,
-                    pull,
-                    worktree,
+                    worktree: directory,
                     comment,
-                    history,
-                    request,
+                    prompt: &prompt,
                     root,
                     key,
-                    known,
                 };
                 if let Err(message) = self.reply(&job, &keyword, command).await {
                     error = Some(message);
                 }
             }
-            if !matches!(event.kind, Kind::Review { .. }) && prepared.is_some() {
+            if !matches!(event.kind, Kind::Review { .. }) && worktree.is_some() {
                 break;
             }
         }
         error.map_or(Ok(()), Err)
-    }
-
-    async fn prepare(
-        &self,
-        event: &Event,
-    ) -> Result<(api::Pull, PathBuf, Vec<api::Comment>), String> {
-        let pull: api::Pull = api::get(&event.pull_endpoint()).await?;
-        let worktree = worktree::prepare(
-            &self.worktrees,
-            &event.repo,
-            &self.repos[&event.repo],
-            event.pull.get(),
-            &pull.head.sha,
-        )
-        .await?;
-        let mut history = api::comments(&event.comment_endpoint()).await?;
-        history.sort_unstable_by_key(|comment| comment.id);
-        Ok((pull, worktree, history))
     }
 
     async fn reply(
@@ -373,14 +356,11 @@ impl Runner {
         let key = &job.key;
         let previous = session::load(&self.db.lock().unwrap(), key)
             .map_err(|_| "Cannot read GitHub session")?;
-        let last_thread = previous.as_ref().and_then(|session| session.last_thread);
-        let context = job.new_comments();
-        let prompt = job.prompt(last_thread, &context);
         let result = process::execute(
             command,
-            &prompt,
+            job.prompt,
             job.worktree,
-            previous.as_ref().map(|session| session.id.as_str()),
+            previous.as_deref(),
             &self.cancel,
             |id| {
                 session::checkpoint(&self.db.lock().unwrap(), key, id)
@@ -424,25 +404,14 @@ impl Runner {
                 comment.html_url
             ));
         }
-        if let Ok(reply) = &result {
-            session::complete(
-                &mut self.db.lock().unwrap(),
-                key,
-                &reply.session,
-                root,
-                comment.id,
-                context.iter().map(|comment| comment.id),
-            )
-            .map_err(|_| "Cannot save GitHub session")?;
+        if result.is_ok() {
+            session::complete(&self.db.lock().unwrap(), key, root, comment.id)
+                .map_err(|_| "Cannot record GitHub request")?;
         }
-        let sent = api::post(&destination, &body).await.map_err(
+        api::post(&destination, &body).await.map_err(
             |_| "GitHub reply could not be confirmed. Check the thread before retrying.",
         )?;
         self.queue.lock().unwrap().replies += 1;
-        if result.is_ok() {
-            session::remember(&self.db.lock().unwrap(), key, root, sent)
-                .map_err(|_| "Cannot save GitHub reply")?;
-        }
         result
             .map(|_| ())
             .map_err(|_| format!("{label} returned an error on GitHub"))
@@ -451,92 +420,9 @@ impl Runner {
 
 struct Request<'a> {
     event: &'a Event,
-    pull: &'a api::Pull,
     worktree: &'a Path,
     comment: &'a api::Comment,
-    history: &'a [api::Comment],
-    request: &'a str,
+    prompt: &'a str,
     root: u64,
     key: String,
-    known: HashMap<u64, bool>,
-}
-
-impl Request<'_> {
-    fn new_comments(&self) -> Vec<&api::Comment> {
-        let root = self.root;
-        self.history
-            .iter()
-            .filter(|comment| {
-                comment.id < self.comment.id
-                    && !self.known.contains_key(&comment.id)
-                    && (root == 0 || comment.in_reply_to_id.unwrap_or(comment.id) == root)
-            })
-            .collect()
-    }
-
-    fn prompt(&self, last_thread: Option<u64>, unseen: &[&api::Comment]) -> String {
-        let root = self.root;
-        let mut prompt = String::new();
-        if last_thread.is_none() {
-            prompt.push_str("You’re replying to a GitHub pull request comment. Answer the latest request in concise GitHub Markdown. Use the PR, diff, and earlier comments as context.\n\n");
-            prompt.push_str(&format!(
-                "Pull request: {}#{} — {}\nPR head: {} ({})\n",
-                self.event.repo,
-                self.event.pull,
-                self.pull.title,
-                self.pull.head.sha,
-                self.pull.head.branch
-            ));
-            if let Some(body) = &self.pull.body {
-                prompt.push_str(&format!("\nPR description:\n{body}\n"));
-            }
-        }
-        if root != 0 && last_thread != Some(root) {
-            let anchor = self.history.iter().find(|comment| comment.id == root);
-            let path = self.comment.path.as_ref().or_else(|| anchor?.path.as_ref());
-            let line = self
-                .comment
-                .line
-                .or(self.comment.original_line)
-                .or_else(|| {
-                    let anchor = anchor?;
-                    anchor.line.or(anchor.original_line)
-                });
-            let diff = self
-                .comment
-                .diff_hunk
-                .as_ref()
-                .or_else(|| anchor?.diff_hunk.as_ref());
-            if let Some(path) = path {
-                prompt.push_str(&format!("Location: {path}"));
-                if let Some(line) = line {
-                    prompt.push_str(&format!(", line {line}"));
-                }
-                prompt.push('\n');
-            }
-            if let Some(diff) = diff {
-                prompt.push_str(&format!("\nDiff:\n{diff}\n"));
-            }
-        }
-        if !unseen.is_empty() {
-            prompt.push_str("\nEarlier comments:\n");
-            for comment in unseen {
-                let author = comment
-                    .user
-                    .as_ref()
-                    .map_or("unknown", |user| user.login.as_str());
-                let text = comment
-                    .body
-                    .as_deref()
-                    .unwrap_or_default()
-                    .replace('\n', "\n> ");
-                prompt.push_str(&format!("> {author}: {text}\n"));
-            }
-        }
-        if prompt.is_empty() {
-            self.request.into()
-        } else {
-            format!("{prompt}\nRequest:\n{}", self.request)
-        }
-    }
 }

@@ -67,7 +67,7 @@ elif endpoint == pr:
 elif endpoint == pr + "/reviews/9":
     value = {"user": {"login": "owner"}, "state": state,
         "submitted_at": None if state == "PENDING" else "2026-12-09T17:00:01Z"}
-elif endpoint in (pr + "/reviews/9/comments", pr + "/comments"):
+elif endpoint == pr + "/reviews/9/comments":
     value = [comments]
 elif endpoint == pr + "/comments/11/replies" and "--input" in sys.argv:
     with (root / "posts").open("a") as f:
@@ -115,7 +115,10 @@ print(json.dumps({"session_id": "synthetic", "answer": "finished " + prompt.spli
                 self.assertEqual(status(), {"pending": 0, "replies": 2, "error": None})
 
                 turns = list(map(json.loads, (root / "turns").read_text().splitlines()))
-                self.assertEqual([turn["prompt"].splitlines()[-1] for turn in turns], ["first", "second"])
+                self.assertEqual([turn["prompt"] for turn in turns], [
+                    "first\n\nhttps://github.com/demo/app/pull/42#discussion_r11",
+                    "second\n\nhttps://github.com/demo/app/pull/42#discussion_r12",
+                ])
                 self.assertEqual([turn["resume"] for turn in turns], [[], ["synthetic"]])
                 self.assertEqual(turns[0]["cwd"], turns[1]["cwd"])
                 self.assertEqual([turn["revision"] for turn in turns], ["review", "review"])

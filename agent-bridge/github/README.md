@@ -18,7 +18,9 @@ To use GitHub alone, move `integrations/slack/config.json` aside if it exists.
 Restart the bridge and open a pull request in Chrome. Try `Chat explain this`
 or `claude review this` with your [configured keywords](../README.md#commands-and-files).
 A direct comment or reply runs when published. Pending review comments run in
-order when you submit the review.
+order when you submit the review. Each turn sends the agent your request
+without the keywords, followed by the comment URL. The agent can use that
+link to look up more context if it has GitHub access.
 
 Each PR uses one worktree initialized from its first GitHub head. Later requests
 keep its local commits and edits. Requests queue in the order the bridge accepts

@@ -20,10 +20,6 @@ pub struct Comment {
     pub html_url: String,
     pub created_at: String,
     pub in_reply_to_id: Option<u64>,
-    pub path: Option<String>,
-    pub line: Option<u32>,
-    pub original_line: Option<u32>,
-    pub diff_hunk: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -35,16 +31,12 @@ pub struct Review {
 
 #[derive(Deserialize)]
 pub struct Pull {
-    pub title: String,
-    pub body: Option<String>,
     pub head: Head,
 }
 
 #[derive(Deserialize)]
 pub struct Head {
     pub sha: String,
-    #[serde(rename = "ref")]
-    pub branch: String,
 }
 
 async fn gh(args: &[&str], endpoint: &str, body: Option<&Value>) -> Result<String, String> {
@@ -87,7 +79,7 @@ pub async fn comments(endpoint: &str) -> Result<Vec<Comment>, String> {
     Ok(pages.into_iter().flatten().collect())
 }
 
-pub async fn post(endpoint: &str, body: &str) -> Result<u64, String> {
+pub async fn post(endpoint: &str, body: &str) -> Result<(), String> {
     let output = gh(
         &["--method", "POST", "--input", "-"],
         endpoint,
@@ -98,5 +90,6 @@ pub async fn post(endpoint: &str, body: &str) -> Result<u64, String> {
         .ok()
         .and_then(|value| value["id"].as_u64())
         .filter(|id| *id > 0)
+        .map(|_| ())
         .ok_or_else(|| "GitHub did not confirm the reply ID".into())
 }
