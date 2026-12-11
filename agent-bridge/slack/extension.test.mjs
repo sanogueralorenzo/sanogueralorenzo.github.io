@@ -49,7 +49,6 @@ function worker({ token } = {}) {
     if (url.endsWith('/pair')) return { ok: true, status: 200, async json() { return { token: 't'.repeat(43) }; } };
     if (options.headers.Authorization !== `Bearer ${'t'.repeat(43)}`) return { ok: false, status: 403 };
     return { ok: true, async json() {
-      if (url.endsWith('/config')) return { integrations: {slack: {keywords: ['chat', 'claude']}} };
       if (url.includes('/slack/jobs/')) return state;
       if (url.endsWith('/slack/run')) return receipt;
       if (url.endsWith('/slack/history')) return { after: '2000000001.000001' };
@@ -58,7 +57,7 @@ function worker({ token } = {}) {
   };
   const transport = readFileSync(new URL('../bridge.mjs', import.meta.url), 'utf8').replace(/export /g, '');
   const source = readFileSync(new URL('./extension/background.mjs', import.meta.url), 'utf8').replace(/export /g, '')
-    .replace(/^import .*?;\n/, `const {request, subscribe} = (() => { ${transport}; return {request, subscribe}; })();\n`);
+    .replace(/^import .*?;\n/, `const {ADDRESS, readToken, request} = (() => { ${transport}; return {ADDRESS, readToken, request}; })();\n`);
   const { connectPort, slackStatus } = vm.runInNewContext(source + '\n({ connectPort, slackStatus })', { chrome, fetch, WebSocket: Socket, URL, AbortSignal,
     setInterval: fn => { const id = ++serial; timers.set(id, { fn, interval: true }); return id; },
     setTimeout: fn => { const id = ++serial; timers.set(id, { fn }); return id; },
@@ -66,7 +65,7 @@ function worker({ token } = {}) {
   });
   return { connectPort, slackStatus, stored, calls, levels, sockets, timers,
     state: value => { state = { job, ...value }; }, override: fn => { fetchOverride = fn; },
-    async ready() { await settle(); const socket = sockets.at(-1); socket.open(); socket.event({ type: 'settings', integrations: {slack: {keywords: ['chat', 'claude']}} }); await settle(); return socket; },
+    async ready() { await settle(); const socket = sockets.at(-1); socket.open(); socket.event({ type: 'settings', keywords: ['chat', 'claude'] }); await settle(); return socket; },
     retry() { const [id, timer] = [...timers].find(([, timer]) => !timer.interval); timers.delete(id); timer.fn(); },
   };
 }
@@ -87,7 +86,7 @@ test('connecting a registered page pairs once; tokens stay in trusted extension 
   assert.deepEqual(JSON.parse(JSON.stringify(w.levels)), [{ accessLevel: 'TRUSTED_CONTEXTS' }]);
   assert.equal(w.calls.filter(c => c.url.endsWith('/pair')).length, 1);
   assert.deepEqual(socket.sent[0], { type: 'authenticate', token: w.stored.bridgeToken });
-  assert.equal(socket.url, 'ws://127.0.0.1:19736/events');
+  assert.equal(socket.url, 'ws://127.0.0.1:19736/slack/events');
   assert.ok(!JSON.stringify(page.sent).includes(w.stored.bridgeToken));
   assert.ok(w.calls.every(c => c.options.credentials === 'omit' && c.options.redirect === 'error'));
 });
@@ -148,9 +147,9 @@ test('admission is acknowledged before completion and wait receives pushed resul
     assert.equal(w.calls.filter(c => c.url.includes('/slack/jobs/')).length, 0);
     page.send({ type: 'request', id: 'request', action: 'wait', payload: { job } }); await settle();
     w.state(result);
-    socket.event({ type: 'job', hook: 'another-site', job }); await settle();
+    socket.event({ type: 'job', job: 'invalid' }); await settle();
     assert.ok(!page.sent.some(value => value.id === 'request'));
-    socket.event({ type: 'job', hook: 'slack', job }); await settle();
+    socket.event({ type: 'job', job }); await settle();
     assert.equal(w.calls.filter(c => c.url.endsWith('/slack/run')).length, 1);
     const response = page.sent.find(value => value.id === 'request');
     assert.equal(response.ok, true);
@@ -170,8 +169,8 @@ test('completion notifications during the initial snapshot deliver exactly once'
     : { ok: true, json: async () => ({ job, status: 'queued' }) });
   page.send({ type: 'request', id: 'race', action: 'wait', payload: { job } }); await settle();
   w.override(async () => ({ ok: true, json: async () => ({ job, status: 'ready', answer: 'not lost' }) }));
-  socket.event({ type: 'job', hook: 'slack', job });
-  socket.event({ type: 'job', hook: 'slack', job }); await settle();
+  socket.event({ type: 'job', job });
+  socket.event({ type: 'job', job }); await settle();
   assert.equal(page.sent.find(value => value.id === 'race').value.answer, 'not lost');
   release(); await settle();
   assert.equal(page.sent.filter(value => value.id === 'race').length, 1);

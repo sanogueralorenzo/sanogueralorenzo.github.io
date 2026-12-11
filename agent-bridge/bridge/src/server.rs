@@ -105,9 +105,6 @@ impl App {
             .ok_or((StatusCode::FORBIDDEN, "Extension origin required"))?;
         Ok((origin, pairing))
     }
-    fn config(&self) -> Value {
-        json!({"integrations":{"slack":self.slack.config()}})
-    }
     fn health(&self) -> Value {
         let mut integrations = json!({"slack":{"error":self.slack.error()}});
         if let Some(github) = &self.github {
@@ -189,9 +186,6 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
             StatusCode::FORBIDDEN,
             "Extension pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
         ));
-    }
-    if method == Method::GET && path == "/config" {
-        return Ok(app.config());
     }
     if method == Method::GET && path == "/github/status" {
         let (ready, detail) = match &app.github {
@@ -284,12 +278,7 @@ async fn stream(
         return;
     }
     let mut events = app.slack.events();
-    if !send(
-        &mut socket,
-        json!({"type":"settings","integrations":app.config()["integrations"]}),
-    )
-    .await
-    {
+    if !send(&mut socket, app.slack.settings()).await {
         return;
     }
     loop {
@@ -311,8 +300,7 @@ async fn stream(
                 }
             }
             event=events.recv()=>{
-                let Ok(mut event)=event else{break;};
-                event["hook"] = json!("slack");
+                let Ok(event)=event else{break;};
                 if !send(&mut socket,event).await{break;}
             }
         }
@@ -321,7 +309,7 @@ async fn stream(
 pub async fn serve(home: PathBuf, port: u16, ttl: Duration) -> Result<(), String> {
     let (app, listener) = App::start(home, port, ttl).await?;
     let router = Router::new()
-        .route("/events", get(events))
+        .route("/slack/events", get(events))
         .fallback(api)
         .with_state(app.clone());
     println!("READY {}", app.address());

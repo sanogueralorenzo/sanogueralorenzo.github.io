@@ -36,7 +36,6 @@ class NativeProtocolTests(unittest.TestCase):
         self.assertEqual(
             (self.home / "extension/bridge-pairing.json").stat().st_mode & 0o777, 0o600
         )
-        self.assertEqual(b.call("GET", "/config")[0], 403)
         self.assertEqual(b.call("GET", "/slack/status")[0], 403)
         self.assertFalse(b.call("GET", "/health")[1]["paired"])
         self.assertEqual(
@@ -67,17 +66,16 @@ class NativeProtocolTests(unittest.TestCase):
         )
         self.assertEqual(b.call("POST", "/pair", {"code": code})[0], 403)
         self.assertEqual(
-            b.call("GET", "/config", headers={"Authorization": "Bearer wrong"})[0], 403
+            b.call("GET", "/slack/status", headers={"Authorization": "Bearer wrong"})[0], 403
         )
         self.assertEqual(
             b.call(
                 "GET",
-                "/config",
+                "/slack/status",
                 headers={"X-Agent-Bridge-Origin": "chrome-extension://" + "b" * 32},
             )[0],
             403,
         )
-        self.assertEqual(b.call("GET", "/config")[1], {"integrations": {"slack": {"keywords": ["hook"]}}})
 
         b.stop()
         b.start(auto_pair=False)
@@ -86,9 +84,9 @@ class NativeProtocolTests(unittest.TestCase):
         status, rotated, _ = b.call("POST", "/pair", {"code": b.bootstrap()["code"]})
         self.assertEqual(status, 200)
         self.assertIsNone(socket.receive())
-        self.assertEqual(b.call("GET", "/config")[0], 403)
+        self.assertEqual(b.call("GET", "/slack/status")[0], 403)
         b.token = rotated["token"]
-        self.assertEqual(b.call("GET", "/config")[0], 200)
+        self.assertEqual(b.call("GET", "/slack/status")[0], 200)
 
     def test_websocket_origin_authentication_keepalive_and_completion(self):
         b = self.start()
@@ -114,7 +112,7 @@ class NativeProtocolTests(unittest.TestCase):
         accepted = b.request("POST", "/slack/run", event(text="HoOk ping"))
         job, = accepted["jobs"]
         self.assertTrue(accepted["pending"])
-        self.assertEqual(c.receive(), {"type": "job", "hook": "slack", "job": job})
+        self.assertEqual(c.receive(), {"type": "job", "job": job})
         self.assertEqual(
             b.request("GET", "/slack/jobs/" + job)["answer"], "synthetic answer"
         )

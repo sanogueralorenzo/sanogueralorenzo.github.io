@@ -32,8 +32,8 @@ impl Slack {
         }
         Ok(Self { runtime })
     }
-    pub fn config(&self) -> Value {
-        json!({"keywords":self.runtime.config.commands.keys().collect::<Vec<_>>()})
+    pub fn settings(&self) -> Value {
+        json!({"type":"settings","keywords":self.commands().keys().collect::<Vec<_>>()})
     }
     pub fn commands(&self) -> &std::collections::BTreeMap<String, crate::agent::Command> {
         &self.runtime.config.commands

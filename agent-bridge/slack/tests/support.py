@@ -31,7 +31,7 @@ class Client:
         self.file = self.socket.makefile("rb")
         key = key or base64.b64encode(os.urandom(16)).decode()
         headers = (
-            f"GET /events HTTP/1.1\r\nHost: {host or f'127.0.0.1:{server.server_port}'}\r\n"
+            f"GET /slack/events HTTP/1.1\r\nHost: {host or f'127.0.0.1:{server.server_port}'}\r\n"
             f"Origin: {origin}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
             f"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {key}\r\n\r\n"
         )
@@ -171,7 +171,7 @@ class Backend:
         c.send({"type": "authenticate", "token": token or self.token})
         assert c.receive() == {
             "type": "settings",
-            "integrations": {"slack": {"keywords": sorted(self.config["commands"])}},
+            "keywords": sorted(self.config["commands"]),
         }
         return c
 

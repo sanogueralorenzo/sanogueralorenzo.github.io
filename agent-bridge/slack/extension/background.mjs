@@ -1,8 +1,9 @@
-import { request, subscribe } from "../../bridge.mjs";
+import { ADDRESS, readToken, request } from "../../bridge.mjs";
 
 const clients = new Set();
-let config = { keywords: [], error: "Connecting to the local bridge…" };
-let unsubscribe;
+const connecting = { keywords: [], error: "Connecting to the local bridge…" };
+let config = connecting;
+let disconnect;
 
 function post(client, message) {
   try { client.port.postMessage(message); } catch { /* onDisconnect owns cleanup. */ }
@@ -47,18 +48,72 @@ async function update(job) {
     }
   }
 }
+function configure(keywords) {
+  if (!Array.isArray(keywords) || !keywords.every(k => typeof k === "string" && /^[!-~]{1,40}$/.test(k))) {
+    throw new Error("Invalid Slack settings");
+  }
+  config = { keywords };
+  publish();
+  for (const id of new Set(pendingRequests().map(entry => entry.job).filter(Boolean))) void update(id);
+}
 function connect() {
-  if (unsubscribe) return;
-  unsubscribe = subscribe(value => {
-    if (value.type === "settings") {
-      const settings = value.integrations?.slack;
-      if (!Array.isArray(settings?.keywords) || !settings.keywords.every(k => typeof k === "string" && /^[!-~]{1,40}$/.test(k))) throw new Error("Invalid Slack settings");
-      config = { keywords: settings.keywords }; publish();
-      for (const job of new Set(pendingRequests().map(entry => entry.job).filter(Boolean))) void update(job);
-    } else if (value.type === "job" && value.hook === "slack" && /^[a-f0-9]{64}$/.test(value.job)) void update(value.job);
-  }, error => {
-    config = { ...config, error }; publish();
-  });
+  let stopped = false, socket, retry, handshake, heartbeat, attempts = 0;
+
+  function reconnect(error) {
+    if (stopped) return;
+    config = { ...config, error };
+    publish();
+    retry = setTimeout(open, Math.min(30000, 1000 * 2 ** attempts++));
+  }
+
+  async function open() {
+    let token;
+    try {
+      await request("/slack/status");
+      token = await readToken();
+      if (stopped) return;
+      socket = new WebSocket(`ws://${ADDRESS}/slack/events`);
+    } catch (error) {
+      reconnect(error.message);
+      return;
+    }
+    const stream = socket;
+    let lastMessage = Date.now();
+    handshake = setTimeout(() => stream.close(), 8000);
+    stream.onopen = () => { if (!stopped) stream.send(JSON.stringify({ type: "authenticate", token })); };
+    stream.onmessage = event => {
+      if (stopped) return;
+      lastMessage = Date.now();
+      try {
+        const { type, keywords, job } = JSON.parse(event.data);
+        if (type === "job" && /^[a-f0-9]{64}$/.test(job)) void update(job);
+        if (type !== "settings") return;
+        configure(keywords);
+        clearTimeout(handshake);
+        clearInterval(heartbeat);
+        attempts = 0;
+        heartbeat = setInterval(() => {
+          if (Date.now() - lastMessage > 40000) stream.close();
+          else if (stream.readyState === WebSocket.OPEN) stream.send(JSON.stringify({ type: "ping" }));
+        }, 20000);
+      } catch { stream.close(); }
+    };
+    stream.onerror = () => stream.close();
+    stream.onclose = () => {
+      clearTimeout(handshake);
+      clearInterval(heartbeat);
+      reconnect("Local bridge disconnected. Reconnecting automatically…");
+    };
+  }
+
+  void open();
+  return () => {
+    stopped = true;
+    clearTimeout(retry);
+    clearTimeout(handshake);
+    clearInterval(heartbeat);
+    socket?.close();
+  };
 }
 function cancel(client, id) {
   client.requests.delete(id);
@@ -103,8 +158,12 @@ export function connectPort(port) {
   port.onDisconnect.addListener(() => {
     for (const id of client.requests.keys()) cancel(client, id);
     clients.delete(client);
-    if (!clients.size) { unsubscribe?.(); unsubscribe = undefined; }
+    if (!clients.size) {
+      disconnect();
+      disconnect = undefined;
+      config = connecting;
+    }
   });
   post(client, { type: "settings", settings: config });
-  void connect();
+  disconnect ??= connect();
 }
