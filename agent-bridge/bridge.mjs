@@ -1,15 +1,23 @@
 const BASE = "http://127.0.0.1:19736";
-const trusted = chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+const origin = chrome.runtime.getURL("").replace(/\/$/, "");
+const webKit = /^(safari-web-extension|webkit-extension):\/\//.test(origin);
+const trusted = webKit ? undefined : chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 
 const REPAIR = "Automatic pairing is unavailable or expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.";
 let pairing;
+
+async function readToken() {
+  if (webKit) return localStorage.getItem("bridgeToken");
+  await trusted;
+  return (await chrome.storage.local.get("bridgeToken")).bridgeToken;
+}
 
 async function exchange(path, body, token) {
   let response;
   try { response = await fetch(`${BASE}${path}`, {
     method: body === undefined ? "GET" : "POST", credentials: "omit", redirect: "error", cache: "no-store",
     signal: AbortSignal.timeout(8000),
-    headers: { "Content-Type": "application/json", "X-Agent-Bridge-Origin": chrome.runtime.getURL("").replace(/\/$/, ""),
+    headers: { "Content-Type": "application/json", "X-Agent-Bridge-Origin": origin,
       ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }); } catch { throw new Error("Local bridge is not running. Run agent-bridge start."); }
@@ -20,7 +28,8 @@ async function pair() {
   // Bootstrap is an extension-private resource, never available to Slack or other websites.
   let bootstrap;
   try {
-    const response = await fetch(chrome.runtime.getURL("bridge-pairing.json"), { cache: "no-store", credentials: "omit", redirect: "error" });
+    const bootstrapFile = webKit ? "webkit-bridge-pairing.json" : "bridge-pairing.json";
+    const response = await fetch(chrome.runtime.getURL(bootstrapFile), { cache: "no-store", credentials: "omit", redirect: "error" });
     if (!response.ok) throw new Error();
     bootstrap = await response.json();
   } catch { throw new Error(REPAIR); }
@@ -31,18 +40,18 @@ async function pair() {
   let paired;
   try { paired = await response.json(); } catch { throw new Error(REPAIR); }
   if (typeof paired?.token !== "string" || !/^[A-Za-z0-9_-]{40,100}$/.test(paired.token)) throw new Error(REPAIR);
-  await chrome.storage.local.set({ bridgeToken: paired.token });
+  if (webKit) localStorage.setItem("bridgeToken", paired.token);
+  else await chrome.storage.local.set({ bridgeToken: paired.token });
   return paired.token;
 }
 
 export async function request(path, body) {
-  await trusted;
-  const { bridgeToken } = await chrome.storage.local.get("bridgeToken");
+  const bridgeToken = await readToken();
   let response = bridgeToken ? await exchange(path, body, bridgeToken) : undefined;
   if (!response || response.status === 403) {
-    const latest = await chrome.storage.local.get("bridgeToken");
-    if (latest.bridgeToken && latest.bridgeToken !== bridgeToken) {
-      response = await exchange(path, body, latest.bridgeToken);
+    const latest = await readToken();
+    if (latest && latest !== bridgeToken) {
+      response = await exchange(path, body, latest);
       if (response.status !== 403) return read(response);
     }
     // One redemption serves concurrent settings, popup and job requests.
@@ -87,7 +96,7 @@ async function connect() {
   const version = generation;
   try {
     await request("/config");
-    const { bridgeToken } = await chrome.storage.local.get("bridgeToken");
+    const bridgeToken = await readToken();
     if (version !== generation || !subscribers.size) return;
     const stream = socket = new WebSocket("ws://127.0.0.1:19736/events");
     handshake = setTimeout(() => stream.close(), 8000);

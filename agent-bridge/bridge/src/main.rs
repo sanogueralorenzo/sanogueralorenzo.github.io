@@ -2,6 +2,7 @@ mod agent;
 mod git;
 #[path = "../../github/bridge/mod.rs"]
 mod github;
+mod pairing;
 mod server;
 #[path = "../../slack/bridge/mod.rs"]
 mod slack;

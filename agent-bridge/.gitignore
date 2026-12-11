@@ -4,4 +4,7 @@ __pycache__/
 config.json
 *.sqlite3*
 pairing.json
+webkit-pairing.json
+bridge-pairing.json
+webkit-bridge-pairing.json
 pair-code

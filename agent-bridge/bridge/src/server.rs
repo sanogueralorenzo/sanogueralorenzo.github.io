@@ -1,4 +1,8 @@
-use crate::{github::Github, slack::Slack};
+use crate::{
+    github::Github,
+    pairing::{Browser, Pairing, equal},
+    slack::Slack,
+};
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
@@ -10,38 +14,17 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use base64::{Engine, engine::general_purpose::STANDARD, engine::general_purpose::URL_SAFE_NO_PAD};
-use regex::Regex;
-use serde::{Deserialize, Serialize};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
-use std::{
-    fs,
-    io::Write,
-    os::unix::fs::PermissionsExt,
-    path::{Path, PathBuf},
-    sync::{Arc, LazyLock, Mutex},
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
-};
-use subtle::ConstantTimeEq;
+use std::{io::Write, path::PathBuf, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::watch, time::timeout};
 
-#[derive(Clone, Deserialize, Serialize)]
-struct Credentials {
-    origin: String,
-    token: String,
-}
-struct Pair {
-    saved: Option<Credentials>,
-    code: Option<String>,
-    deadline: Instant,
-}
 pub struct App {
     slack: Slack,
     github: Option<Github>,
-    home: PathBuf,
     host: String,
-    pair: Mutex<Pair>,
-    rotated: watch::Sender<u64>,
+    chromium: Arc<Pairing>,
+    webkit: Arc<Pairing>,
     closing: watch::Sender<bool>,
 }
 pub(crate) type ApiResult<T> = Result<T, (StatusCode, &'static str)>;
@@ -55,39 +38,6 @@ fn response(status: StatusCode, value: Value) -> Response {
     r.headers_mut()
         .insert("x-content-type-options", "nosniff".parse().unwrap());
     r
-}
-fn extension(origin: &str) -> bool {
-    static ORIGIN: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\Achrome-extension://[a-p]{32}\z").unwrap());
-    ORIGIN.is_match(origin)
-}
-fn equal(a: &str, b: &str) -> bool {
-    bool::from(a.as_bytes().ct_eq(b.as_bytes()))
-}
-fn random(bytes: usize) -> Result<String, String> {
-    let mut raw = vec![0; bytes];
-    getrandom::fill(&mut raw).map_err(|_| "System randomness unavailable")?;
-    Ok(URL_SAFE_NO_PAD.encode(raw))
-}
-fn private_dir(path: &Path) -> Result<(), String> {
-    fs::create_dir_all(path).map_err(|_| "Cannot create private directory")?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o700))
-        .map_err(|_| "Cannot secure private directory".into())
-}
-fn private_json(path: &Path, value: &Value) -> Result<(), String> {
-    let parent = path.parent().unwrap();
-    private_dir(parent)?;
-    let mut file =
-        tempfile::NamedTempFile::new_in(parent).map_err(|_| "Cannot create private file")?;
-    file.write_all(value.to_string().as_bytes())
-        .map_err(|_| "Cannot write private file")?;
-    file.as_file()
-        .sync_all()
-        .map_err(|_| "Cannot save private file")?;
-    file.persist(path)
-        .map_err(|_| "Cannot replace private file")?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-        .map_err(|_| "Cannot secure private file".into())
 }
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
     headers
@@ -103,23 +53,6 @@ impl App {
     ) -> Result<(Arc<Self>, TcpListener), String> {
         let slack = Slack::new(&home)?;
         let github = Github::new(&home, slack.commands())?;
-        private_dir(&home)?;
-        private_dir(&home.join("extension"))?;
-        let credentials = home.join("pairing.json");
-        let saved = if credentials.exists() {
-            let c: Credentials = serde_json::from_slice(
-                &fs::read(&credentials).map_err(|_| "Cannot read saved pairing")?,
-            )
-            .map_err(|_| "Invalid saved pairing")?;
-            if !extension(&c.origin) || c.token.is_empty() {
-                return Err("Invalid saved pairing".into());
-            }
-            fs::set_permissions(&credentials, fs::Permissions::from_mode(0o600))
-                .map_err(|_| "Cannot secure saved pairing")?;
-            Some(c)
-        } else {
-            None
-        };
         let listener = TcpListener::bind(("127.0.0.1", port))
             .await
             .map_err(|_| "Cannot bind loopback bridge")?;
@@ -127,46 +60,32 @@ impl App {
             .local_addr()
             .map_err(|_| "Cannot read bridge address")?
             .to_string();
-        let code = random(24)?;
-        let expires = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|_| "Invalid clock")?
-            .as_millis()
-            + ttl.as_millis();
-        private_json(
-            &home.join("extension/bridge-pairing.json"),
-            &json!({"code":code,"expiresAt":expires}),
-        )?;
-        let (rotated, _) = watch::channel(0);
         let (closing, _) = watch::channel(false);
-        let app = Arc::new(Self {
-            slack,
-            github,
-            home,
-            host,
-            pair: Mutex::new(Pair {
-                saved,
-                code: Some(code),
-                deadline: Instant::now() + ttl,
-            }),
-            rotated,
-            closing,
-        });
-        let expire = app.clone();
-        let mut changed = app.rotated.subscribe();
-        let mut shutdown = app.closing.subscribe();
-        tokio::spawn(async move {
-            tokio::select! {
-                _=tokio::time::sleep(ttl)=>{let mut pair=expire.pair.lock().unwrap();expire.clear_code(&mut pair);},
-                _=changed.changed()=>{},
-                _=shutdown.changed()=>{},
+        let chromium = Pairing::start(&home, Browser::Chromium, ttl, closing.subscribe())?;
+        let webkit = match Pairing::start(&home, Browser::WebKit, ttl, closing.subscribe()) {
+            Ok(webkit) => webkit,
+            Err(error) => {
+                chromium.clear();
+                return Err(error);
             }
-        });
-        Ok((app, listener))
+        };
+        Ok((
+            Arc::new(Self {
+                slack,
+                github,
+                host,
+                chromium,
+                webkit,
+                closing,
+            }),
+            listener,
+        ))
     }
-    fn clear_code(&self, pair: &mut Pair) {
-        let _ = fs::remove_file(self.home.join("extension/bridge-pairing.json"));
-        pair.code = None;
+    fn pairing(&self, origin: &str) -> Option<&Pairing> {
+        match Browser::from_origin(origin)? {
+            Browser::Chromium => Some(&self.chromium),
+            Browser::WebKit => Some(&self.webkit),
+        }
     }
     fn check_host(&self, headers: &HeaderMap) -> ApiResult<()> {
         if header(headers, "host") != self.host {
@@ -174,57 +93,16 @@ impl App {
         }
         Ok(())
     }
-    fn check_origin(&self, headers: &HeaderMap) -> ApiResult<String> {
+    fn check_origin<'a>(&self, headers: &'a HeaderMap) -> ApiResult<(&'a str, &Pairing)> {
         self.check_host(headers)?;
         let origin = header(headers, "x-agent-bridge-origin");
         if headers.contains_key("origin") && header(headers, "origin") != origin {
             return Err((StatusCode::FORBIDDEN, "Origin mismatch"));
         }
-        if !extension(origin) {
-            return Err((StatusCode::FORBIDDEN, "Extension origin required"));
-        }
-        Ok(origin.into())
-    }
-    fn authenticated(&self, headers: &HeaderMap, origin: &str) -> ApiResult<()> {
-        let pair = self.pair.lock().unwrap();
-        if !pair.saved.as_ref().is_some_and(|saved| {
-            saved.origin == origin
-                && equal(
-                    header(headers, "authorization"),
-                    &format!("Bearer {}", saved.token),
-                )
-        }) {
-            return Err((
-                StatusCode::FORBIDDEN,
-                "Extension pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
-            ));
-        }
-        Ok(())
-    }
-    fn pair(&self, origin: String, body: &Value) -> ApiResult<Value> {
-        let mut pair = self.pair.lock().unwrap();
-        let code = body["code"].as_str().unwrap_or("");
-        if !pair
-            .code
-            .as_ref()
-            .is_some_and(|expected| Instant::now() <= pair.deadline && equal(code, expected))
-        {
-            return Err((
-                StatusCode::FORBIDDEN,
-                "Automatic pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
-            ));
-        }
-        let saved = Credentials {
-            origin,
-            token: random(32).map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Pairing failed"))?,
-        };
-        let value = serde_json::to_value(&saved).unwrap();
-        private_json(&self.home.join("pairing.json"), &value)
-            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Cannot save pairing"))?;
-        pair.saved = Some(saved);
-        self.clear_code(&mut pair);
-        self.rotated.send_modify(|version| *version += 1);
-        Ok(value)
+        let pairing = self
+            .pairing(origin)
+            .ok_or((StatusCode::FORBIDDEN, "Extension origin required"))?;
+        Ok((origin, pairing))
     }
     fn config(&self) -> Value {
         json!({"integrations":{"slack":self.slack.config()}})
@@ -234,17 +112,15 @@ impl App {
         if let Some(github) = &self.github {
             integrations["github"] = github.health();
         }
-        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.pair.lock().unwrap().saved.is_some(),"integrations":integrations})
+        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.chromium.is_paired() || self.webkit.is_paired(),"integrations":integrations})
     }
     pub fn address(&self) -> &str {
         &self.host
     }
     pub async fn shutdown(&self) {
         self.closing.send_replace(true);
-        {
-            let mut pair = self.pair.lock().unwrap();
-            self.clear_code(&mut pair);
-        }
+        self.chromium.clear();
+        self.webkit.clear();
         let github = async {
             if let Some(github) = &self.github {
                 github.close().await;
@@ -269,7 +145,7 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
     if path == "/health" && method == Method::GET {
         return Ok(app.health());
     }
-    let origin = app.check_origin(&headers)?;
+    let (origin, pairing) = app.check_origin(&headers)?;
     let body = if method == Method::POST {
         if header(&headers, "content-type")
             .split(';')
@@ -305,9 +181,14 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
         Value::Null
     };
     if path == "/pair" && method == Method::POST {
-        return app.pair(origin, &body);
+        return pairing.redeem(origin.into(), &body);
     }
-    app.authenticated(&headers, &origin)?;
+    if !pairing.authenticated(origin, header(&headers, "authorization")) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Extension pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
+        ));
+    }
     if method == Method::GET && path == "/config" {
         return Ok(app.config());
     }
@@ -343,14 +224,16 @@ async fn events(
     if let Err((status, message)) = app.check_host(&headers) {
         return response(status, json!({"error":message}));
     }
-    let paired = app.pair.lock().unwrap().saved.clone();
     let origin = header(&headers, "origin");
-    if !extension(origin) || !paired.as_ref().is_some_and(|p| p.origin == origin) {
+    let Some((token, rotated)) = app
+        .pairing(origin)
+        .and_then(|pairing| pairing.stream(origin))
+    else {
         return response(
             StatusCode::FORBIDDEN,
             json!({"error":"Paired extension required"}),
         );
-    }
+    };
     if !STANDARD
         .decode(header(&headers, "sec-websocket-key"))
         .is_ok_and(|key| key.len() == 16)
@@ -366,12 +249,10 @@ async fn events(
             json!({"error":"Invalid event upgrade"}),
         );
     };
-    let saved = paired.unwrap();
-    let version = *app.rotated.borrow();
     upgrade
         .max_frame_size(4096)
         .max_message_size(4096)
-        .on_upgrade(move |socket| stream(socket, app, saved.token, version))
+        .on_upgrade(move |socket| stream(socket, app, token, rotated))
 }
 async fn send(socket: &mut WebSocket, value: Value) -> bool {
     timeout(
@@ -381,7 +262,12 @@ async fn send(socket: &mut WebSocket, value: Value) -> bool {
     .await
     .is_ok_and(|v| v.is_ok())
 }
-async fn stream(mut socket: WebSocket, app: Arc<App>, token: String, version: u64) {
+async fn stream(
+    mut socket: WebSocket,
+    app: Arc<App>,
+    token: String,
+    mut rotated: watch::Receiver<u64>,
+) {
     let Ok(Some(Ok(Message::Text(auth)))) = timeout(Duration::from_secs(5), socket.recv()).await
     else {
         return;
@@ -392,9 +278,8 @@ async fn stream(mut socket: WebSocket, app: Arc<App>, token: String, version: u6
     if auth["type"] != "authenticate" || !auth["token"].as_str().is_some_and(|t| equal(t, &token)) {
         return;
     }
-    let mut rotated = app.rotated.subscribe();
     let mut closing = app.closing.subscribe();
-    if *rotated.borrow() != version || *closing.borrow() {
+    if rotated.has_changed().unwrap_or(true) || *closing.borrow() {
         return;
     }
     let mut events = app.slack.events();
@@ -458,6 +343,8 @@ pub async fn serve(home: PathBuf, port: u16, ttl: Duration) -> Result<(), String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pairing::{private_dir, private_json};
+    use std::{fs, os::unix::fs::PermissionsExt};
 
     #[tokio::test]
     async fn pairing_expires_without_requests_and_preserves_saved_credentials() {
@@ -474,7 +361,7 @@ mod tests {
         assert!(home.join("extension/bridge-pairing.json").exists());
         tokio::time::sleep(Duration::from_millis(60)).await;
         assert!(!home.join("extension/bridge-pairing.json").exists());
-        assert!(app.pair.lock().unwrap().code.is_none());
+        assert!(!home.join("extension/webkit-bridge-pairing.json").exists());
         assert_eq!(fs::read(home.join("pairing.json")).unwrap(), bytes);
         assert_eq!(
             fs::metadata(home.join("pairing.json"))

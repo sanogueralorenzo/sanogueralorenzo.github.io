@@ -8,16 +8,25 @@ Start a Codex or Claude session from Slack or GitHub and continue it in the desk
 
 ## Setup or update
 
-On macOS or Linux, install Chrome, Git, Python 3.11+, Rust/Cargo, and a C compiler.
-Install and sign in to Codex or Claude.
+Install Git, Python 3.11+, Rust/Cargo, and a C compiler. Use Chrome 140+ on macOS
+or Linux, or Safari 26+ on macOS. Install and sign in to Codex or Claude.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/sanogueralorenzo/sanogueralorenzo.github.io/main/agent-bridge/install.sh | sh
 ```
 
-Run `agent-bridge start`. Within ten minutes, open `chrome://extensions`, enable
-**Developer mode**, and use **Load unpacked** to select the folder printed during
-setup. Open Slack and send `Chat Reply with hello` or `claude Reply with hello`
+Run `agent-bridge start` and load the extension folder printed during setup
+within ten minutes.
+
+- In **Chrome**, open `chrome://extensions`, enable **Developer mode**, and choose
+  **Load unpacked**.
+- In **Safari**, enable **Show features for web developers** under
+  **Safari → Settings → Advanced**. Go to **Settings → Developer → Add Temporary
+  Extension**, select the folder, and grant Agent Bridge access on Slack and
+  GitHub. Safari removes the temporary install when it quits or after 24 hours.
+  Restart the bridge before adding it again to renew pairing.
+
+Open Slack and send `Chat Reply with hello` or `claude Reply with hello`
 in your self-DM. Keep Slack open while you want to receive replies.
 
 To update, rerun the installer, start the bridge, reload Agent Bridge on the

@@ -37,7 +37,9 @@ def setup(home, checkout, workspace):
     print(f"Configuration: {home / 'integrations/slack/config.json'}")
     print("Slack attaches automatically. Keep one Slack tab open; no listening toggle.")
     print(f"Extension folder: {extension}")
-    print("Load this folder unpacked in Chrome (Developer mode → Load unpacked).")
+    print("In Chrome, use Developer mode → Load unpacked.")
+    if sys.platform == "darwin":
+        print("In Safari 26+, use Settings → Developer → Add Temporary Extension.")
     print(
         "Pairing happens automatically; no code to copy. After starting, load or reload within ten minutes."
     )
