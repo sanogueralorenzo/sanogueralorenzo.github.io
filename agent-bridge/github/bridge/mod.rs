@@ -488,7 +488,7 @@ impl Request<'_> {
                 self.pull.head.branch
             ));
             if let Some(body) = &self.pull.body {
-                prompt.push_str(&format!("\nPR description:\n{}\n", limit(body, 4000)));
+                prompt.push_str(&format!("\nPR description:\n{body}\n"));
             }
         }
         if root != 0 && last_thread != Some(root) {
@@ -515,7 +515,7 @@ impl Request<'_> {
                 prompt.push('\n');
             }
             if let Some(diff) = diff {
-                prompt.push_str(&format!("\nDiff:\n{}\n", limit(diff, 8000)));
+                prompt.push_str(&format!("\nDiff:\n{diff}\n"));
             }
         }
         if !unseen.is_empty() {
@@ -525,7 +525,11 @@ impl Request<'_> {
                     .user
                     .as_ref()
                     .map_or("unknown", |user| user.login.as_str());
-                let text = limit(comment.body.as_deref().unwrap_or(""), 2000).replace('\n', "\n> ");
+                let text = comment
+                    .body
+                    .as_deref()
+                    .unwrap_or_default()
+                    .replace('\n', "\n> ");
                 prompt.push_str(&format!("> {author}: {text}\n"));
             }
         }
@@ -535,10 +539,4 @@ impl Request<'_> {
             format!("{prompt}\nRequest:\n{}", self.request)
         }
     }
-}
-
-fn limit(text: &str, chars: usize) -> &str {
-    text.char_indices()
-        .nth(chars)
-        .map_or(text, |(end, _)| &text[..end])
 }
