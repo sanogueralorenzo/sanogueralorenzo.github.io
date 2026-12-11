@@ -1,4 +1,4 @@
-"""Configure Slack providers and report integration status."""
+"""Configure and validate Agent Bridge settings."""
 
 import json
 from pathlib import Path
@@ -14,13 +14,21 @@ def validate(home, binary):
     if result.returncode:
         raise ValueError(
             result.stderr.strip().removeprefix("Agent Bridge: ")
-            or "Invalid Slack configuration. Edit config.json and run agent-bridge setup."
+            or "Invalid configuration. Edit config.json and run agent-bridge setup."
         )
-    return json.loads(result.stdout)["integrations"]["slack"]["keywords"]
+    return json.loads(result.stdout)["keywords"]
+
+
+def create_config(path, settings):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with path.open("x") as file:
+        path.chmod(0o600)
+        json.dump(settings, file, indent=2)
+        file.write("\n")
 
 
 def configure(home, checkout, workspace, binary):
-    path = home / "integrations/slack/config.json"
+    path = home / "config.json"
     if not path.exists():
         commands = {}
         for keyword, agent in [("chat", "codex"), ("claude", "claude")]:
@@ -34,34 +42,25 @@ def configure(home, checkout, workspace, binary):
             raise ValueError(
                 "Install and sign in to Codex or Claude first, then run agent-bridge setup."
             )
+        create_config(path, {"commands": commands})
+    slack = home / "integrations/slack/config.json"
+    if not slack.exists() and not (home / "integrations/github/config.json").exists():
         workspace = workspace.expanduser().resolve()
         if not workspace.is_dir():
             raise ValueError(
                 "Choose an existing directory with --workspace /path/to/project."
             )
-        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with path.open("x") as file:
-            json.dump(
-                {
-                    "workspace": str(workspace),
-                    "projects": {},
-                    "commands": commands,
-                },
-                file,
-                indent=2,
-            )
-            file.write("\n")
-        path.chmod(0o600)
+        create_config(slack, {"workspace": str(workspace), "projects": {}})
     return validate(home, binary)
 
 
-def report_status(home, slack):
+def report_status(home, integrations):
     binary = home / "bin/agent-bridge"
     if not binary.is_file():
         raise ValueError("Rust bridge is missing. Run agent-bridge setup.")
-    path = home / "integrations/slack/config.json"
+    path = home / "config.json"
     if not path.is_file():
-        raise ValueError("Slack is not configured. Run agent-bridge setup.")
+        raise ValueError("Agent Bridge is not configured. Run agent-bridge setup.")
     print(f"Configuration: {path}", flush=True)
     keywords = validate(home, binary)
     print("Keywords: " + " / ".join(keywords))
@@ -72,14 +71,17 @@ def report_status(home, slack):
             for entry in config["commands"].values()
             for arg in entry["start"]
         ):
-            print(
-                name
-                + ": "
-                + (
-                    "installed (login checked when a request runs)"
-                    if shutil.which(name)
-                    else "not found; install the CLI and run agent-bridge setup"
-                )
+            detail = (
+                "installed (login checked when a request runs)"
+                if shutil.which(name)
+                else "not found. Install the CLI and run agent-bridge setup"
             )
+            print(f"{name}: {detail}")
+    slack = integrations.get("slack", {})
     if slack.get("error"):
-        print("Last request: " + slack["error"]["message"])
+        print("Last Slack request: " + slack["error"]["message"])
+    github = integrations.get("github")
+    if github:
+        print(f"GitHub: {github['pending']} queued or running, {github['replies']} replies")
+        if github.get("error"):
+            print("Last GitHub request: " + github["error"])

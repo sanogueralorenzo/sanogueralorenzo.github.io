@@ -36,15 +36,10 @@ def main():
         setup(home, checkout, args.workspace)
     elif args.command == "status":
         from service import status
-        from slack.setup import report_status
+        from configuration import report_status
 
         result = status(home)
-        github = (result or {}).get("integrations", {}).get("github")
-        if github:
-            print(f"GitHub: {github['pending']} queued or running, {github['replies']} replies")
-            if github.get("error"):
-                print("Last GitHub request: " + github["error"])
-        report_status(home, (result or {}).get("integrations", {}).get("slack", {}))
+        report_status(home, (result or {}).get("integrations", {}))
         raise SystemExit(0 if result and result["paired"] else 1)
     else:
         from service import start, stop

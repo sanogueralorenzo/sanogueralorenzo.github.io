@@ -7,7 +7,7 @@ import sys
 from extension import prepare
 from build import build
 from service import stop
-from slack.setup import configure
+from configuration import configure
 
 
 def launcher(home, checkout):
@@ -30,12 +30,11 @@ def launcher(home, checkout):
 def setup(home, checkout, workspace):
     stop(home)
     binary = build(home, checkout)
-    keywords = configure(home, checkout / "slack", workspace, binary)
+    keywords = configure(home, checkout, workspace, binary)
     extension = prepare(checkout, home)
     executable = launcher(home, checkout)
     print("Agent Bridge is set up and stopped. Keywords: " + " / ".join(keywords))
-    print(f"Configuration: {home / 'integrations/slack/config.json'}")
-    print("Slack attaches automatically. Keep one Slack tab open; no listening toggle.")
+    print(f"Configuration: {home / 'config.json'}")
     print(f"Extension folder: {extension}")
     print("Load this folder unpacked in Chrome (Developer mode → Load unpacked).")
     print("Open the extension popup within ten minutes of starting to pair automatically.")

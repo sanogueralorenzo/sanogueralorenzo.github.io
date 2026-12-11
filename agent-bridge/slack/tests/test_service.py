@@ -1,7 +1,6 @@
 import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import io
-import json
 import os
 from pathlib import Path
 import socket
@@ -13,17 +12,14 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import service
-from support import bridge_binary, configuration
+from support import bridge_binary, configuration, write_config
 
 
 class ServiceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="agent-bridge-manual-")
         self.home = Path(self.temp.name).resolve() / "app with spaces"
-        self.home.mkdir()
-        folder = self.home / "integrations/slack"
-        folder.mkdir(parents=True)
-        (folder / "config.json").write_text(json.dumps(configuration(self.home)))
+        write_config(self.home, configuration(self.home))
         binary = self.home / "bin/agent-bridge"
         binary.parent.mkdir()
         binary.symlink_to(bridge_binary())

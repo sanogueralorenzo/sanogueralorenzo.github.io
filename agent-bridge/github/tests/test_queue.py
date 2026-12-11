@@ -89,7 +89,7 @@ with Path(__file__).with_name("turns").open("a") as f:
 print(json.dumps({"session_id": "synthetic", "answer": "finished " + prompt.splitlines()[-1]}))
 ''')
             start = [sys.executable, str(adapter)]
-            config = {"workspace": str(checkout), "commands": {
+            config = {"commands": {
                 "chat": {"start": start, "resume": [*start, "{session_id}"]},
             }}
             env = {**os.environ, "HOME": str(root), "PATH": str(root) + os.pathsep + os.environ["PATH"],

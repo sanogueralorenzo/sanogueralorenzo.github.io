@@ -69,10 +69,12 @@ async fn run() -> Result<(), String> {
     }
     let home = private_home(home.ok_or("--home is required")?)?;
     if action == "config" {
-        let config = slack::config::Config::load(&home.join("integrations/slack/config.json"))?;
+        let commands = agent::load_commands(&home)?;
+        slack::config::Config::load(&home, commands.clone())?;
+        github::Config::load(&home)?;
         println!(
             "{}",
-            serde_json::json!({"integrations":{"slack":{"keywords": config.commands.keys().collect::<Vec<_>>()}}})
+            serde_json::json!({"keywords": commands.keys().collect::<Vec<_>>()})
         );
         Ok(())
     } else {

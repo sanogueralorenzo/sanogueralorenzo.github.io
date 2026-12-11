@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from installation import setup, launcher
-from slack.setup import configure
+from configuration import configure
 from support import bridge_binary
 
 
@@ -20,7 +20,7 @@ class SetupTests(unittest.TestCase):
         self.root = Path(self.temp.name).resolve()
         self.home = self.root / "app"
         self.folder = self.home / "integrations/slack"
-        self.path = self.folder / "config.json"
+        self.path = self.home / "config.json"
         self.checkout = Path(__file__).resolve().parents[2]
         self.binary = bridge_binary()
 
@@ -28,12 +28,12 @@ class SetupTests(unittest.TestCase):
         self.temp.cleanup()
 
     def configure(self):
-        with patch("slack.setup.shutil.which", return_value=sys.executable):
-            return configure(self.home, self.checkout / "slack", self.root, self.binary)
+        with patch("configuration.shutil.which", return_value=sys.executable):
+            return configure(self.home, self.checkout, self.root, self.binary)
 
     def test_install_and_update_prepare_the_extension_and_preserve_state(self):
         with (
-            patch("slack.setup.shutil.which", return_value=sys.executable),
+            patch("configuration.shutil.which", return_value=sys.executable),
             patch("installation.build", return_value=self.binary),
             patch("installation.launcher", return_value=self.root / "agent-bridge"),
             patch("installation.stop"),
@@ -51,16 +51,20 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(set(config["commands"]), {"chat", "claude"})
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
         config["commands"]["custom"] = config["commands"].pop("chat")
-        config["projects"] = {"demo": str(self.root)}
+        slack = self.folder / "config.json"
+        settings = json.loads(slack.read_text())
+        settings["projects"] = {"demo": str(self.root)}
+        slack.write_text(json.dumps(settings))
         self.path.write_text(json.dumps(config))
         files = {
-            "config.json": self.path.read_bytes(),
-            "sessions.sqlite3": b"existing database bytes",
+            self.path: self.path.read_bytes(),
+            slack: slack.read_bytes(),
+            self.folder / "sessions.sqlite3": b"existing database bytes",
         }
         pairing = self.home / "pairing.json"
         pairing.write_bytes(b"synthetic-saved-key")
-        for name, data in files.items():
-            (self.folder / name).write_bytes(data)
+        for path, data in files.items():
+            path.write_bytes(data)
         with (
             patch("installation.build", return_value=self.binary),
             patch("installation.launcher", return_value=self.root / "agent-bridge"),
@@ -72,8 +76,8 @@ class SetupTests(unittest.TestCase):
         stop.assert_called_once_with(self.home)
         start.assert_not_called()
         self.assertEqual(pairing.read_bytes(), b"synthetic-saved-key")
-        for name, data in files.items():
-            self.assertEqual((self.folder / name).read_bytes(), data)
+        for path, data in files.items():
+            self.assertEqual(path.read_bytes(), data)
 
     def test_launcher_reports_status_for_its_home_from_another_directory(self):
         self.configure()

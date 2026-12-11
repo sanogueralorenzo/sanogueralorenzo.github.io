@@ -262,7 +262,7 @@ class NativeProtocolTests(unittest.TestCase):
                 )
             )
             executable.chmod(0o700)
-            wrapper = ROOT / "slack/agents" / (name + ".py")
+            wrapper = ROOT / "agents" / (name + ".py")
             cfg = configuration(home)
             cfg["commands"]["hook"] = {
                 "start": [sys.executable, str(wrapper)],

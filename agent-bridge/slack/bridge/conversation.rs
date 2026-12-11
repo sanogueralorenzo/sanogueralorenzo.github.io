@@ -1,6 +1,6 @@
 use super::{
     config::timestamp,
-    storage::{ReplyReceipt, Request, Session, Storage},
+    storage::{ReplyReceipt, Request, Session, Storage, timestamp_key},
 };
 use crate::agent::{
     Command,
@@ -96,26 +96,24 @@ impl Conversation {
             return Err(HookError::new("workspace_missing"));
         }
         let checkpoint = self.history_after();
-        let after = checkpoint
-            .map(|ts| ts.parse::<f64>().unwrap())
-            .unwrap_or(0.0);
+        let after = timestamp_key(checkpoint.unwrap_or("0.0"));
         if input
             .event
             .history_after
             .as_ref()
-            .is_some_and(|s| s.parse::<f64>().unwrap() > after)
+            .is_some_and(|s| timestamp_key(s) > after)
         {
             return Err(HookError::new("context_changed"));
         }
-        let end = input.event.ts.parse::<f64>().unwrap();
+        let end = timestamp_key(&input.event.ts);
         let session = self.resume().map(|s| s.session_id.as_str());
         let context = input
             .event
             .messages
             .iter()
             .filter_map(|m| {
-                let ts = m.ts.parse::<f64>().unwrap();
-                if ts <= after || ts > end || m.ts == input.event.ts {
+                let ts = timestamp_key(&m.ts);
+                if ts <= after || ts >= end {
                     return None;
                 }
                 let receipt = receipts.get(&m.ts);
@@ -178,7 +176,10 @@ impl Conversation {
     }
     pub fn completed(&self, session_id: &str, ts: &str) -> Session {
         let mut session = self.checkpoint(session_id);
-        if session.context_ts.parse::<f64>().unwrap_or(0.0) <= ts.parse::<f64>().unwrap() {
+        if self
+            .history_after()
+            .is_none_or(|after| timestamp_key(after) <= timestamp_key(ts))
+        {
             session.context_ts = ts.into();
         }
         session.answered = true;

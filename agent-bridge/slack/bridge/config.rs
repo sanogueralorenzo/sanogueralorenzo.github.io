@@ -1,31 +1,29 @@
-use crate::agent::{self, Command};
+use crate::agent::{self, Command, Commands};
 use regex::Regex;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{
     collections::BTreeMap,
     env, fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::LazyLock,
 };
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Raw {
     workspace: String,
     #[serde(default)]
     projects: BTreeMap<String, String>,
-    commands: BTreeMap<String, Command>,
 }
-#[derive(Clone)]
 pub struct Config {
     pub workspace: PathBuf,
-    pub projects: Vec<(Regex, PathBuf)>,
-    pub commands: BTreeMap<String, Command>,
+    pub projects: BTreeMap<String, PathBuf>,
+    pub commands: Commands,
 }
 pub struct Route<'a> {
     pub commands: Vec<(String, &'a Command)>,
     pub project: Option<PathBuf>,
-    pub request: &'a str,
+    pub request: String,
 }
 fn path(text: &str) -> Result<PathBuf, String> {
     let p = if text == "~" || text.starts_with("~/") {
@@ -40,109 +38,53 @@ fn path(text: &str) -> Result<PathBuf, String> {
     }
     Ok(p)
 }
-fn executable(name: &str) -> Result<String, String> {
-    let paths = if name.contains('/') {
-        vec![PathBuf::from(name)]
-    } else {
-        env::split_paths(&env::var_os("PATH").unwrap_or_default())
-            .map(|dir| dir.join(name))
-            .collect()
-    };
-    paths
-        .into_iter()
-        .find(|p| {
-            p.is_file()
-                && p.metadata()
-                    .is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
-        })
-        .and_then(|p| fs::canonicalize(p).ok())
-        .map(|p| p.to_string_lossy().into_owned())
-        .ok_or_else(|| "Configured executable not found".into())
-}
 impl Config {
-    pub fn load(file: &Path) -> Result<Self, String> {
-        let raw: Raw =
-            serde_json::from_slice(&fs::read(file).map_err(|_| "Configuration is missing")?)
-                .map_err(|_| "Invalid configuration JSON")?;
+    pub fn load(home: &Path, commands: Commands) -> Result<Option<Self>, String> {
+        let source = match fs::read(home.join("integrations/slack/config.json")) {
+            Ok(source) => source,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err("Cannot read Slack configuration".into()),
+        };
+        let raw: Raw = serde_json::from_slice(&source)
+            .map_err(|_| "Invalid Slack config. Use workspace and projects only.")?;
         static ALIAS: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"\A[a-z][a-z0-9_-]*\z").unwrap());
-        if raw.commands.is_empty() {
-            return Err("Commands must not be empty".into());
-        }
         let workspace = path(&raw.workspace)?;
-        let mut commands = BTreeMap::new();
-        for (key, mut command) in raw.commands {
-            if !(1..=40).contains(&key.len()) || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
-                return Err(
-                    "Keywords must be 1 to 40 printable ASCII characters without spaces".into(),
-                );
-            }
-            let key = key.to_ascii_lowercase();
-            for (args, resume) in [(&mut command.start, false), (&mut command.resume, true)] {
-                if args.is_empty()
-                    || args.iter().any(|arg| arg.contains('\0'))
-                    || args.iter().any(|a| a == "{session_id}") != resume
-                {
-                    return Err("Commands need start and resume argument arrays".into());
-                }
-                args[0] = executable(&args[0])?;
-            }
-            if commands.insert(key, command).is_some() {
-                return Err("Duplicate keywords".into());
-            }
-        }
-        let mut projects = Vec::new();
+        let mut projects = BTreeMap::new();
         for (alias, directory) in raw.projects {
             if !ALIAS.is_match(&alias) {
                 return Err("Invalid project alias".into());
             }
-            // Capture the whole word, checking boundaries separately (Rust regex has no look-around).
-            let regex = Regex::new(&format!("(?i){}", regex::escape(&alias)))
-                .map_err(|_| "Invalid alias")?;
-            projects.push((regex, path(&directory)?));
+            projects.insert(alias, path(&directory)?);
         }
-        Ok(Self {
+        Ok(Some(Self {
             workspace,
             commands,
             projects,
-        })
+        }))
     }
-    pub fn route<'a>(&'a self, text: &'a str) -> Result<Route<'a>, String> {
+    pub fn route(&self, text: &str) -> Result<Route<'_>, String> {
         let (commands, request) = agent::route(&self.commands, text)?;
-        static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\w-]").unwrap());
-        let mut first = usize::MAX;
-        let mut project = None;
-        for (regex, directory) in &self.projects {
-            for found in regex.find_iter(request) {
-                let left = request[..found.start()].chars().next_back();
-                let right = request[found.end()..].chars().next();
-                if left.is_some_and(|c| WORD.is_match(&c.to_string()))
-                    || right.is_some_and(|c| WORD.is_match(&c.to_string()))
-                {
-                    continue;
-                }
-                if found.start() < first {
-                    first = found.start();
-                    project = Some(directory.clone());
-                }
-                break;
-            }
-        }
+        static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\w-]+").unwrap());
+        let project = WORD
+            .find_iter(request)
+            .find_map(|word| self.projects.get(&word.as_str().to_ascii_lowercase()))
+            .cloned();
         Ok(Route {
             commands,
             project,
-            request,
+            request: request.into(),
         })
     }
 }
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Message {
     pub ts: String,
     pub user: String,
     pub text: String,
 }
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Event {
     pub team: String,

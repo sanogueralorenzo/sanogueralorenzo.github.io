@@ -8,8 +8,12 @@ let disconnect;
 function post(client, message) {
   try { client.port.postMessage(message); } catch { /* onDisconnect owns cleanup. */ }
 }
+async function checkSlack() {
+  const status = await request("/slack/status");
+  if (!status.ok) throw new Error("Slack is not configured.");
+}
 export async function slackStatus() {
-  await request("/slack/status");
+  await checkSlack();
   const pages = [...clients];
   const ready = !config.error && pages.some(client => client.status?.connected);
   const error = pages.length && (config.error || pages.find(client => client.status?.error)?.status.error);
@@ -69,7 +73,7 @@ function connect() {
   async function open() {
     let token;
     try {
-      await request("/slack/status");
+      await checkSlack();
       token = await readToken();
       if (stopped) return;
       socket = new WebSocket(`ws://${ADDRESS}/slack/events`);

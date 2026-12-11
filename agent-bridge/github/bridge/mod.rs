@@ -4,7 +4,7 @@ mod worktree;
 
 use crate::{
     agent::{
-        self, Command,
+        self, Command, Commands,
         errors::HookError,
         process::{self, Cancel},
         reply::quote_reply,
@@ -12,14 +12,16 @@ use crate::{
     server::{ApiResult, fail},
 };
 use axum::http::StatusCode;
+use regex::Regex;
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, HashMap, VecDeque, hash_map::Entry},
     env, fs,
+    num::NonZeroU64,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, LazyLock, Mutex},
     time::Duration,
 };
 use tokio::{
@@ -29,27 +31,32 @@ use tokio::{
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Config {
+pub struct Config {
     repos: BTreeMap<String, PathBuf>,
 }
 
-#[derive(Clone, Copy, Deserialize, PartialEq)]
-#[serde(rename_all = "snake_case")]
+#[derive(Deserialize)]
+struct Event {
+    repo: String,
+    pull: NonZeroU64,
+    #[serde(flatten)]
+    kind: Kind,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Kind {
-    Timeline,
-    Inline,
-    Review,
+    Timeline(Comment),
+    Inline(Comment),
+    Review { id: NonZeroU64 },
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Event {
-    repo: String,
-    pull: u64,
-    kind: Kind,
-    id: Option<u64>,
-    text: Option<String>,
-    since: Option<String>,
+struct Comment {
+    id: Option<NonZeroU64>,
+    text: String,
+    since: String,
 }
 
 impl Event {
@@ -62,11 +69,53 @@ impl Event {
     }
 
     fn comment_endpoint(&self) -> String {
-        if self.kind == Kind::Timeline {
+        if matches!(self.kind, Kind::Timeline(_)) {
             format!("repos/{}/issues/{}/comments", self.repo, self.pull)
         } else {
             format!("{}/comments", self.pull_endpoint())
         }
+    }
+
+    async fn comments(&self) -> Result<Vec<api::Comment>, String> {
+        let viewer: api::User = api::get("user").await?;
+        let mine = |comment: &api::Comment| {
+            comment
+                .user
+                .as_ref()
+                .is_some_and(|user| user.login == viewer.login)
+        };
+        let mut comments = match &self.kind {
+            Kind::Review { id } => {
+                let review_url = format!("{}/reviews/{id}", self.pull_endpoint());
+                let review: api::Review = api::get(&review_url).await?;
+                if review.submitted_at.is_none()
+                    || review.state == "PENDING"
+                    || review.user.login != viewer.login
+                {
+                    return Ok(Vec::new());
+                }
+                let mut comments = api::comments(&format!("{review_url}/comments")).await?;
+                comments.retain(mine);
+                comments
+            }
+            Kind::Timeline(post) | Kind::Inline(post) => {
+                let mut comments =
+                    api::comments(&format!("{}?since={}", self.comment_endpoint(), post.since))
+                        .await?;
+                comments
+                    .retain(|comment| mine(comment) && comment.body.as_ref() == Some(&post.text));
+                if let Some(id) = post.id
+                    && comments.iter().any(|comment| comment.id == id.get())
+                {
+                    comments.retain(|comment| comment.id == id.get());
+                } else {
+                    comments.retain(|comment| comment.created_at >= post.since);
+                }
+                comments
+            }
+        };
+        comments.sort_by_key(|comment| comment.id);
+        Ok(comments)
     }
 }
 
@@ -82,11 +131,8 @@ pub struct Github {
     runner: Arc<Runner>,
 }
 
-impl Github {
-    pub fn new(
-        home: &Path,
-        definitions: &BTreeMap<String, Command>,
-    ) -> Result<Option<Self>, String> {
+impl Config {
+    pub fn load(home: &Path) -> Result<Option<Self>, String> {
         let folder = home.join("integrations/github");
         let source = match fs::read(folder.join("config.json")) {
             Ok(source) => source,
@@ -131,12 +177,22 @@ impl Github {
                 return Err("Duplicate GitHub repository".into());
             }
         }
+        Ok(Some(Self { repos }))
+    }
+}
+
+impl Github {
+    pub fn new(home: &Path, commands: Commands) -> Result<Option<Self>, String> {
+        let Some(Config { repos }) = Config::load(home)? else {
+            return Ok(None);
+        };
+        let folder = home.join("integrations/github");
         let db = session::open(&folder.join("sessions.sqlite3"))?;
         let (cancel, _) = watch::channel(false);
         Ok(Some(Self {
             runner: Arc::new(Runner {
                 worktrees: home.join("worktrees/github"),
-                commands: definitions.clone(),
+                commands,
                 repos,
                 db: Mutex::new(db),
                 cancel,
@@ -161,26 +217,18 @@ impl Github {
     pub fn submit(&self, value: Value) -> ApiResult<Value> {
         let mut event: Event =
             serde_json::from_value(value).map_err(|_| fail("Invalid GitHub event"))?;
-        if event.pull == 0 || event.id == Some(0) {
-            return Err(fail("Invalid GitHub ID"));
-        }
         event.repo.make_ascii_lowercase();
         if !self.runner.repos.contains_key(&event.repo) {
             return Ok(json!({"accepted":false}));
         }
-        if event.kind == Kind::Review {
-            if event.id.is_none() || event.text.is_some() || event.since.is_some() {
-                return Err(fail("Invalid GitHub review event"));
-            }
-        } else {
-            let text = event
-                .text
-                .as_deref()
-                .ok_or(fail("Missing GitHub comment text"))?;
-            if agent::route(&self.runner.commands, text).is_err() {
+        if let Kind::Timeline(comment) | Kind::Inline(comment) = &event.kind {
+            if agent::route(&self.runner.commands, &comment.text).is_err() {
                 return Ok(json!({"accepted":false}));
             }
-            if !event.since.as_deref().is_some_and(valid_since) {
+            static SINCE: LazyLock<Regex> = LazyLock::new(|| {
+                Regex::new(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z").unwrap()
+            });
+            if !SINCE.is_match(&comment.since) {
                 return Err(fail("Invalid GitHub event time"));
             }
         }
@@ -212,25 +260,11 @@ impl Github {
     }
 }
 
-fn valid_since(value: &str) -> bool {
-    value.len() == 20
-        && value
-            .bytes()
-            .zip(b"0000-00-00T00:00:00Z")
-            .all(|(actual, expected)| {
-                if *expected == b'0' {
-                    actual.is_ascii_digit()
-                } else {
-                    actual == *expected
-                }
-            })
-}
-
-type PullKey = (String, u64);
+type PullKey = (String, NonZeroU64);
 
 struct Runner {
     worktrees: PathBuf,
-    commands: BTreeMap<String, Command>,
+    commands: Commands,
     repos: BTreeMap<String, PathBuf>,
     db: Mutex<Connection>,
     cancel: Cancel,
@@ -262,43 +296,7 @@ impl Runner {
     }
 
     async fn process(&self, event: Event) -> Result<(), String> {
-        let viewer: api::User = api::get("user").await?;
-        let endpoint = event.comment_endpoint();
-        let target = event.pull_endpoint();
-        let mut comments = if event.kind == Kind::Review {
-            let review_url = format!("{target}/reviews/{}", event.id.unwrap());
-            let review: api::Review = api::get(&review_url).await?;
-            if review.submitted_at.is_none()
-                || review.state == "PENDING"
-                || review.user.login != viewer.login
-            {
-                return Ok(());
-            }
-            api::comments(&format!("{review_url}/comments")).await?
-        } else {
-            api::comments(&format!(
-                "{endpoint}?since={}",
-                event.since.as_deref().unwrap()
-            ))
-            .await?
-        };
-        comments.retain(|comment| {
-            comment
-                .user
-                .as_ref()
-                .is_some_and(|user| user.login == viewer.login)
-                && (event.kind == Kind::Review || comment.body == event.text)
-        });
-        if let Some(since) = &event.since {
-            if let Some(id) = event.id
-                && comments.iter().any(|comment| comment.id == id)
-            {
-                comments.retain(|comment| comment.id == id);
-            } else {
-                comments.retain(|comment| comment.created_at >= *since);
-            }
-        }
-        comments.sort_by_key(|comment| comment.id);
+        let comments = event.comments().await?;
         let mut prepared = None;
         let mut error = None;
         for comment in &comments {
@@ -307,7 +305,7 @@ impl Runner {
             else {
                 continue;
             };
-            let root = if event.kind == Kind::Timeline {
+            let root = if matches!(event.kind, Kind::Timeline(_)) {
                 0
             } else {
                 comment.in_reply_to_id.unwrap_or(comment.id)
@@ -338,7 +336,7 @@ impl Runner {
                     error = Some(message);
                 }
             }
-            if event.kind != Kind::Review && prepared.is_some() {
+            if !matches!(event.kind, Kind::Review { .. }) && prepared.is_some() {
                 break;
             }
         }
@@ -354,7 +352,7 @@ impl Runner {
             &self.worktrees,
             &event.repo,
             &self.repos[&event.repo],
-            event.pull,
+            event.pull.get(),
             &pull.head.sha,
         )
         .await?;

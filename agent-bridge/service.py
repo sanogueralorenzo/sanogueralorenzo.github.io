@@ -88,7 +88,7 @@ def status(home):
 
 def start(home):
     binary = home / "bin/agent-bridge"
-    if not binary.is_file() or not (home / "integrations/slack/config.json").is_file():
+    if not binary.is_file() or not (home / "config.json").is_file():
         raise ValueError("Agent Bridge is not set up. Run agent-bridge setup.")
     with control(home):
         if running(home):

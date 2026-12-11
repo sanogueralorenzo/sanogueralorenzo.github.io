@@ -88,6 +88,16 @@ def dead(pid):
     return not result.stdout.strip() or result.stdout.strip().startswith("Z")
 
 
+def write_config(home, config):
+    home.mkdir(parents=True, exist_ok=True)
+    settings = config.copy()
+    (home / "config.json").write_text(json.dumps({"commands": settings.pop("commands")}))
+    if settings:
+        folder = home / "integrations/slack"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "config.json").write_text(json.dumps(settings))
+
+
 class Backend:
     def __init__(self, home, config, auto_pair=True, env=None):
         self.home = Path(home)
@@ -95,9 +105,7 @@ class Backend:
         self.env = env
         self.process = None
         self.token = None
-        folder = self.home / "integrations/slack"
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / "config.json").write_text(json.dumps(config))
+        write_config(self.home, config)
         self.start(auto_pair)
 
     def start(self, auto_pair=True):

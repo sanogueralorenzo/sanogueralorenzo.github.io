@@ -1,4 +1,5 @@
 use crate::{
+    agent,
     github::Github,
     pairing::{Pairing, equal, valid_origin},
     slack::Slack,
@@ -16,11 +17,11 @@ use axum::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
-use std::{io::Write, path::PathBuf, sync::Arc, time::Duration};
+use std::{fs::File, io::Write, path::PathBuf, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::watch, time::timeout};
 
 pub struct App {
-    slack: Slack,
+    slack: Option<Slack>,
     github: Option<Github>,
     host: String,
     pairing: Arc<Pairing>,
@@ -50,8 +51,9 @@ impl App {
         port: u16,
         ttl: Duration,
     ) -> Result<(Arc<Self>, TcpListener), String> {
-        let slack = Slack::new(&home)?;
-        let github = Github::new(&home, slack.commands())?;
+        let commands = agent::load_commands(&home)?;
+        let slack = Slack::new(&home, commands.clone())?;
+        let github = Github::new(&home, commands)?;
         let listener = TcpListener::bind(("127.0.0.1", port))
             .await
             .map_err(|_| "Cannot bind loopback bridge")?;
@@ -79,7 +81,10 @@ impl App {
         Ok(())
     }
     fn health(&self) -> Value {
-        let mut integrations = json!({"slack":{"error":self.slack.error()}});
+        let mut integrations = json!({});
+        if let Some(slack) = &self.slack {
+            integrations["slack"] = json!({"error":slack.error()});
+        }
         if let Some(github) = &self.github {
             integrations["github"] = github.health();
         }
@@ -91,12 +96,17 @@ impl App {
     pub async fn shutdown(&self) {
         self.closing.send_replace(true);
         self.pairing.clear();
+        let slack = async {
+            if let Some(slack) = &self.slack {
+                slack.close().await;
+            }
+        };
         let github = async {
             if let Some(github) = &self.github {
                 github.close().await;
             }
         };
-        tokio::join!(self.slack.close(), github);
+        tokio::join!(slack, github);
     }
 }
 async fn api(State(app): State<Arc<App>>, request: Request<Body>) -> Response {
@@ -189,7 +199,13 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
     let path = path
         .strip_prefix("/slack/")
         .ok_or((StatusCode::NOT_FOUND, "Unknown hook"))?;
-    app.slack.request(method, &format!("/{path}"), body)
+    if method == Method::GET && path == "status" {
+        return Ok(json!({"ok":app.slack.is_some()}));
+    }
+    app.slack
+        .as_ref()
+        .ok_or((StatusCode::NOT_FOUND, "Slack is not configured"))?
+        .request(method, &format!("/{path}"), body)
 }
 
 async fn events(
@@ -255,8 +271,9 @@ async fn stream(
     if rotated.has_changed().unwrap_or(true) || *closing.borrow() {
         return;
     }
-    let mut events = app.slack.events();
-    if !send(&mut socket, app.slack.settings()).await {
+    let Some(slack) = &app.slack else { return };
+    let mut events = slack.events();
+    if !send(&mut socket, slack.settings()).await {
         return;
     }
     loop {
@@ -285,6 +302,14 @@ async fn stream(
     }
 }
 pub async fn serve(home: PathBuf, port: u16, ttl: Duration) -> Result<(), String> {
+    let owner = File::options()
+        .create(true)
+        .append(true)
+        .open(home.join("sessions.lock"))
+        .map_err(|_| "Cannot open private state")?;
+    owner
+        .try_lock()
+        .map_err(|_| "Agent Bridge is already running for this data folder")?;
     let (app, listener) = App::start(home, port, ttl).await?;
     let router = Router::new()
         .route("/slack/events", get(events))

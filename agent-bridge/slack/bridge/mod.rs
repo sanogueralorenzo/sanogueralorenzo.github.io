@@ -4,6 +4,7 @@ mod runtime;
 mod storage;
 mod worktree;
 
+use crate::agent::Commands;
 use crate::server::{ApiResult, fail};
 use axum::http::{Method, StatusCode};
 use config::Config;
@@ -22,21 +23,20 @@ pub struct Slack {
     runtime: Arc<Runtime>,
 }
 impl Slack {
-    pub fn new(home: &Path) -> Result<Self, String> {
+    pub fn new(home: &Path, commands: Commands) -> Result<Option<Self>, String> {
+        let Some(config) = Config::load(home, commands)? else {
+            return Ok(None);
+        };
         let folder = home.join("integrations/slack");
-        let config = Config::load(&folder.join("config.json"))?;
         let runtime = Runtime::new(config, &folder, home.join("worktrees/slack"))?;
         for (path, mode) in [(&folder, 0o700), (&folder.join("sessions.sqlite3"), 0o600)] {
             fs::set_permissions(path, fs::Permissions::from_mode(mode))
                 .map_err(|_| "Cannot secure Slack state")?;
         }
-        Ok(Self { runtime })
+        Ok(Some(Self { runtime }))
     }
     pub fn settings(&self) -> Value {
-        json!({"type":"settings","keywords":self.commands().keys().collect::<Vec<_>>()})
-    }
-    pub fn commands(&self) -> &std::collections::BTreeMap<String, crate::agent::Command> {
-        &self.runtime.config.commands
+        json!({"type":"settings","keywords":self.runtime.config.commands.keys().collect::<Vec<_>>()})
     }
     pub fn error(&self) -> Value {
         self.runtime.last_error()
@@ -48,9 +48,6 @@ impl Slack {
         self.runtime.close().await;
     }
     pub fn request(&self, method: Method, path: &str, body: Value) -> ApiResult<Value> {
-        if method == Method::GET && path == "/status" {
-            return Ok(json!({"ok":true}));
-        }
         let action = if method == Method::GET && path.starts_with("/jobs/") {
             return self
                 .runtime

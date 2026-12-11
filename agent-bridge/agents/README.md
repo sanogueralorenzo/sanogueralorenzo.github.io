@@ -1,7 +1,8 @@
 # CLI adapters
 
-Each Slack `commands` entry has `start` and `resume` argument arrays. Use
-`{session_id}` as a complete argument in `resume` only. Arguments run directly,
+Each `commands` entry in [config.json](../README.md#commands-and-files) has
+`start` and `resume` argument arrays. Use `{session_id}` as a complete
+argument in `resume` only. Arguments run directly,
 without a shell, in the selected project directory. The prompt arrives on stdin
 for both new and resumed requests.
 
@@ -14,7 +15,7 @@ On stdout, return one JSON line:
 `answer` must be nonempty and at most 12,000 characters. Use an optional
 `chat_url` for the session. A `codex://` URL starts the quoted reply with a
 **Codex ↗** link. Use `claude://resume?session=<session_id>` with the returned
-Claude UUID to start it with a **Claude ↗** link. An HTTP(S) URL adds a **chat**
+Claude UUID to start it with a **Claude ↗** link. In Slack, an HTTP(S) URL adds a **chat**
 link at the end of the first successful reply in the thread. The bridge trims
 the answer to fit.
 
@@ -31,7 +32,7 @@ advances context; failures can resume the saved session.
 Diagnostics belong on stderr. On failure, exit nonzero; optionally emit a final
 JSON error such as `{"error":{"code":"auth_required","provider":"Codex"}}`.
 The bridge uses known error codes to produce safe, actionable messages and never
-posts raw process output. See [error codes](../../bridge/src/agent/errors.rs).
+posts raw process output. See [error codes](../bridge/src/agent/errors.rs).
 
 The included Codex adapter runs one turn through a private stdio app-server and
 closes it before returning, allowing continuation in the Codex app. It sets the

@@ -25,9 +25,8 @@ agent normally.
 ## Configure
 
 Edit `~/.local/share/agent-bridge/integrations/slack/config.json`, then run
-`agent-bridge stop` followed by `agent-bridge start`. Keywords in `commands`
-use ASCII and ignore case. Setup creates `chat` and/or `claude` for installed
-CLIs. See [custom adapters](docs/adapters.md) for other commands.
+`agent-bridge stop` followed by `agent-bridge start`. Configure [agent commands](../README.md#commands-and-files)
+separately.
 
 Set `workspace` for the default directory and `projects` for aliases mapped to
 project directories. The first alias in a request selects the project. Follow-ups

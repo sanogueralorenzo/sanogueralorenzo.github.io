@@ -153,35 +153,35 @@ impl Runtime {
         }
         let route = self.config.route(&event.text)?;
         let stop = route.commands.len() == 1 && route.request.eq_ignore_ascii_case("stop");
+        let target = ReplyTarget {
+            channel: event.channel.clone(),
+            ts: event.ts.clone(),
+            thread_ts: event.thread_ts.clone(),
+        };
+        let input = Arc::new(Request {
+            event,
+            thread: thread.clone(),
+            project: route.project,
+            request: route.request,
+        });
         let jobs: Vec<_> = route
             .commands
             .into_iter()
             .enumerate()
-            .map(|(index, (keyword, command))| Job {
+            .map(|(index, (keyword, _))| Job {
                 id: if index == 0 {
                     id.clone()
                 } else {
                     paired_job_id(&id, &keyword)
                 },
                 keyword,
-                thread: thread.clone(),
-                input: Request {
-                    event: event.clone(),
-                    command: command.clone(),
-                    project: route.project.clone(),
-                    request: route.request.into(),
-                    workspace: self.config.workspace.clone(),
-                },
+                input: input.clone(),
             })
             .collect();
         let mut submission = Submission {
             id,
             jobs: jobs.iter().map(|job| job.id.clone()).collect(),
-            event: ReplyTarget {
-                channel: event.channel,
-                ts: event.ts,
-                thread_ts: event.thread_ts,
-            },
+            event: target,
             stop,
             pending: true,
         };
@@ -249,6 +249,7 @@ impl Runtime {
         }
         let job = &item.job;
         let input = &job.input;
+        let command = &self.config.commands[&job.keyword];
         let (conversation, receipts, sessions) = {
             let inner = self.inner.lock().unwrap();
             if inner.closed {
@@ -263,32 +264,32 @@ impl Runtime {
             }
             let conversation = Conversation::select(
                 &inner.storage,
-                &job.thread,
-                &input.command,
+                &input.thread,
+                command,
                 input.project.as_deref(),
-                &input.workspace,
+                &self.config.workspace,
             )
             .map_err(|_| HookError::new("command_failed"))?;
             let receipts = inner
                 .storage
-                .reply_receipts(&job.thread, &input.event.messages)
+                .reply_receipts(&input.thread, &input.event.messages)
                 .map_err(|_| HookError::new("command_failed"))?;
             let sessions = inner
                 .storage
-                .session_ids(&job.thread)
+                .session_ids(&input.thread)
                 .map_err(|_| HookError::new("command_failed"))?;
             (conversation, receipts, sessions)
         };
         let prompt = conversation.prompt(input, &receipts, &sessions)?;
         let directory = self
             .worktrees
-            .prepare(&conversation.workspace, &job.thread, &item.cancel)
+            .prepare(&conversation.workspace, &input.thread, &item.cancel)
             .await?;
         if *item.cancel.borrow() {
             return Ok(());
         }
         let reply = process::execute(
-            &input.command,
+            command,
             &prompt,
             &directory,
             conversation.resume().map(|s| s.session_id.as_str()),
@@ -298,7 +299,7 @@ impl Runtime {
                     .lock()
                     .unwrap()
                     .storage
-                    .checkpoint(&job.id, &job.thread, &conversation.checkpoint(returned))
+                    .checkpoint(&job.id, &input.thread, &conversation.checkpoint(returned))
                     .map_err(|_| HookError::new("command_failed"))
             },
         )
@@ -312,7 +313,7 @@ impl Runtime {
         }
         inner
             .storage
-            .complete(&job.id, &job.thread, &session, &answer, author)
+            .complete(&job.id, &input.thread, &session, &answer, author)
             .map_err(|_| HookError::new("command_failed"))?;
         inner.last_error = None;
         Ok(())
