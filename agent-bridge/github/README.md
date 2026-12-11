@@ -20,9 +20,10 @@ or `claude review this` with your [configured keywords](../README.md#commands-an
 A direct comment or reply runs when published. Pending review comments run in
 order when you submit the review.
 
-The bridge sends the comment URL and asks the agent to read the comment,
-thread, and relevant PR changes with `gh` before replying. The agent needs
-permission to run `gh` and access the repository.
+The first request includes the PR link. Each agent receives your request
+and any unseen comments from the same discussion, excluding its own replies.
+When entering an inline discussion, the agent also receives the file location
+and diff snippet when available.
 
 Each PR uses one worktree initialized from its first GitHub head. Later requests
 keep its local commits and edits. Requests queue in the order the bridge accepts

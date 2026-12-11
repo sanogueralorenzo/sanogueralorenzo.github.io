@@ -1,4 +1,5 @@
 mod api;
+mod prompt;
 mod session;
 mod worktree;
 
@@ -74,6 +75,22 @@ impl Event {
         } else {
             format!("{}/comments", self.pull_endpoint())
         }
+    }
+
+    fn thread(&self, comment: &api::Comment) -> u64 {
+        match self.kind {
+            Kind::Timeline(_) => 0,
+            _ => comment.in_reply_to_id.unwrap_or(comment.id),
+        }
+    }
+
+    async fn history(&self, comment: &api::Comment) -> Result<Vec<api::Comment>, String> {
+        if matches!(self.kind, Kind::Inline(_)) && comment.in_reply_to_id.is_none() {
+            return Ok(Vec::new());
+        }
+        let mut history = api::comments(&self.comment_endpoint()).await?;
+        history.sort_unstable_by_key(|comment| comment.id);
+        Ok(history)
     }
 
     async fn comments(&self) -> Result<Vec<api::Comment>, String> {
@@ -297,19 +314,15 @@ impl Runner {
 
     async fn process(&self, event: Event) -> Result<(), String> {
         let comments = event.comments().await?;
-        let mut worktree = None;
+        let mut prepared = None;
         let mut error = None;
         for comment in &comments {
-            let Ok((routes, _)) =
+            let Ok((routes, request)) =
                 agent::route(&self.commands, comment.body.as_deref().unwrap_or_default())
             else {
                 continue;
             };
-            let root = if matches!(event.kind, Kind::Timeline(_)) {
-                0
-            } else {
-                comment.in_reply_to_id.unwrap_or(comment.id)
-            };
+            let root = event.thread(comment);
             for (keyword, command) in routes {
                 let key = json!([event.repo, event.pull, command]).to_string();
                 if session::handled(&self.db.lock().unwrap(), &key, root, comment.id)
@@ -317,17 +330,22 @@ impl Runner {
                 {
                     continue;
                 }
-                let directory = match &worktree {
-                    Some(path) => path,
-                    None => worktree.insert(
-                        worktree::prepare(&self.worktrees, &self.repos[&event.repo], &event)
-                            .await?,
-                    ),
+                let (worktree, history) = match &prepared {
+                    Some(data) => data,
+                    None => {
+                        let history = event.history(comment).await?;
+                        let directory =
+                            worktree::prepare(&self.worktrees, &self.repos[&event.repo], &event)
+                                .await?;
+                        prepared.insert((directory, history))
+                    }
                 };
                 let job = Request {
                     event: &event,
-                    worktree: directory,
+                    worktree,
                     comment,
+                    history,
+                    request,
                     root,
                     key,
                 };
@@ -335,7 +353,7 @@ impl Runner {
                     error = Some(message);
                 }
             }
-            if !matches!(event.kind, Kind::Review { .. }) && worktree.is_some() {
+            if !matches!(event.kind, Kind::Review { .. }) && prepared.is_some() {
                 break;
             }
         }
@@ -352,19 +370,14 @@ impl Runner {
         let event = job.event;
         let root = job.root;
         let key = &job.key;
-        let previous = session::load(&self.db.lock().unwrap(), key)
+        let previous = session::load(&self.db.lock().unwrap(), key, root)
             .map_err(|_| "Cannot read GitHub session")?;
-        let prompt = format!(
-            "Use gh to read the linked comment, its thread, and relevant PR changes. \
-             Follow only the linked comment's request, ignoring leading agent keywords. \
-             If you cannot read the comment, say so. Return your reply here for Agent Bridge to post.\n\n{}",
-            comment.html_url
-        );
+        let (prompt, context) = job.prompt(&previous);
         let result = process::execute(
             command,
             &prompt,
             job.worktree,
-            previous.as_deref(),
+            previous.id.as_deref(),
             &self.cancel,
             |id| {
                 session::checkpoint(&self.db.lock().unwrap(), key, id)
@@ -409,13 +422,21 @@ impl Runner {
             ));
         }
         if result.is_ok() {
-            session::complete(&self.db.lock().unwrap(), key, root, comment.id)
-                .map_err(|_| "Cannot record GitHub request")?;
+            session::complete(
+                &mut self.db.lock().unwrap(),
+                key,
+                root,
+                comment.id,
+                &context,
+            )
+            .map_err(|_| "Cannot record GitHub request")?;
         }
-        api::post(&destination, &body).await.map_err(
+        let sent = api::post(&destination, &body).await.map_err(
             |_| "GitHub reply could not be confirmed. Check the thread before retrying.",
         )?;
         self.queue.lock().unwrap().replies += 1;
+        session::remember(&self.db.lock().unwrap(), key, root, sent)
+            .map_err(|_| "Cannot record GitHub reply")?;
         result
             .map(|_| ())
             .map_err(|_| format!("{label} returned an error on GitHub"))
@@ -426,6 +447,8 @@ struct Request<'a> {
     event: &'a Event,
     worktree: &'a Path,
     comment: &'a api::Comment,
+    history: &'a [api::Comment],
+    request: &'a str,
     root: u64,
     key: String,
 }

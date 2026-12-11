@@ -1,5 +1,11 @@
 use rusqlite::{Connection, OptionalExtension, params};
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
+
+pub struct Session {
+    pub id: Option<String>,
+    pub last_thread: Option<u64>,
+    pub seen: HashSet<u64>,
+}
 
 pub fn open(path: &Path) -> Result<Connection, String> {
     let db = Connection::open(path).map_err(|_| "Cannot open GitHub sessions")?;
@@ -16,13 +22,30 @@ pub fn open(path: &Path) -> Result<Connection, String> {
     Ok(db)
 }
 
-pub fn load(db: &Connection, scope: &str) -> rusqlite::Result<Option<String>> {
-    db.query_row(
-        "SELECT session FROM pr_sessions WHERE scope=?1",
+pub fn load(db: &Connection, scope: &str, thread: u64) -> rusqlite::Result<Session> {
+    let id = db
+        .query_row(
+            "SELECT session FROM pr_sessions WHERE scope=?1",
+            [scope],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let last_thread = db.query_row(
+        "SELECT thread FROM pr_comments WHERE scope=?1 AND handled=1 ORDER BY rowid DESC LIMIT 1",
         [scope],
-        |row| row.get(0),
-    )
-    .optional()
+        |row| row.get::<_, i64>(0),
+    ).optional()?.map(|id| id as u64);
+    let seen = db
+        .prepare("SELECT comment FROM pr_comments WHERE scope=?1 AND thread=?2")?
+        .query_map(params![scope, sql_id(thread)?], |row| {
+            Ok(row.get::<_, i64>(0)? as u64)
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Session {
+        id,
+        last_thread,
+        seen,
+    })
 }
 
 pub fn handled(db: &Connection, scope: &str, thread: u64, comment: u64) -> rusqlite::Result<bool> {
@@ -42,9 +65,27 @@ pub fn checkpoint(db: &Connection, scope: &str, id: &str) -> rusqlite::Result<()
     Ok(())
 }
 
-pub fn complete(db: &Connection, scope: &str, thread: u64, comment: u64) -> rusqlite::Result<()> {
-    db.execute(
+pub fn complete(
+    db: &mut Connection,
+    scope: &str,
+    thread: u64,
+    comment: u64,
+    context: &[u64],
+) -> rusqlite::Result<()> {
+    let tx = db.transaction()?;
+    for &id in context {
+        remember(&tx, scope, thread, id)?;
+    }
+    tx.execute(
         "INSERT OR REPLACE INTO pr_comments (scope, thread, comment, handled) VALUES (?1, ?2, ?3, 1)",
+        params![scope, sql_id(thread)?, sql_id(comment)?],
+    )?;
+    tx.commit()
+}
+
+pub fn remember(db: &Connection, scope: &str, thread: u64, comment: u64) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT OR IGNORE INTO pr_comments (scope, thread, comment, handled) VALUES (?1, ?2, ?3, 0)",
         params![scope, sql_id(thread)?, sql_id(comment)?],
     )?;
     Ok(())

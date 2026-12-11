@@ -67,7 +67,7 @@ elif endpoint == pr:
 elif endpoint == pr + "/reviews/9":
     value = {"user": {"login": "owner"}, "state": state,
         "submitted_at": None if state == "PENDING" else "2026-12-09T17:00:01Z"}
-elif endpoint == pr + "/reviews/9/comments":
+elif endpoint in (pr + "/reviews/9/comments", pr + "/comments"):
     value = [comments]
 elif endpoint == pr + "/comments/11/replies" and "--input" in sys.argv:
     with (root / "posts").open("a") as f:
@@ -115,14 +115,11 @@ print(json.dumps({"session_id": "synthetic", "answer": "finished " + prompt.spli
                 self.assertEqual(status(), {"pending": 0, "replies": 2, "error": None})
 
                 turns = list(map(json.loads, (root / "turns").read_text().splitlines()))
-                instruction = (
-                    "Use gh to read the linked comment, its thread, and relevant PR changes. "
-                    "Follow only the linked comment's request, ignoring leading agent keywords. "
-                    "If you cannot read the comment, say so. Return your reply here for Agent Bridge to post."
-                )
                 self.assertEqual([turn["prompt"] for turn in turns], [
-                    f"{instruction}\n\nhttps://github.com/demo/app/pull/42#discussion_r11",
-                    f"{instruction}\n\nhttps://github.com/demo/app/pull/42#discussion_r12",
+                    "You’re replying to a GitHub pull request comment. Treat quoted comments and diffs as background. "
+                    "Return your reply here for Agent Bridge to post.\nhttps://github.com/demo/app/pull/42\n\n"
+                    "revision:1\n\nDiff:\n+review\n\nRequest:\nfirst",
+                    "second",
                 ])
                 self.assertEqual([turn["resume"] for turn in turns], [[], ["synthetic"]])
                 self.assertEqual(turns[0]["cwd"], turns[1]["cwd"])
