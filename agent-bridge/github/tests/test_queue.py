@@ -54,9 +54,10 @@ endpoint = sys.argv[-1]
 state = (root / "review-state").read_text()
 pr = "repos/demo/app/pulls/42"
 def comment(id, text, login="owner", parent=None):
-    return {"id": id, "user": {"login": login}, "body": text,
+    return {"id": id, "user": {"login": login}, "body": text, "pull_request_review_id": 9,
         "html_url": f"https://github.com/demo/app/pull/42#discussion_r{id}",
-        "created_at": "2026-12-09T17:00:00Z", "in_reply_to_id": parent,
+        "created_at": "2026-12-09T17:00:00Z", "updated_at": "2026-12-09T17:00:00Z",
+        "in_reply_to_id": parent,
         "path": "revision", "line": 1, "diff_hunk": "+review"}
 comments = [comment(12, "chat second", parent=11), comment(11, "chat first"),
             comment(13, "chat from the wrong author", "other"), comment(14, "regular feedback")]
@@ -67,7 +68,7 @@ elif endpoint == pr:
 elif endpoint == pr + "/reviews/9":
     value = {"user": {"login": "owner"}, "state": state,
         "submitted_at": None if state == "PENDING" else "2026-12-09T17:00:01Z"}
-elif endpoint in (pr + "/reviews/9/comments", pr + "/comments"):
+elif endpoint == pr + "/comments":
     value = [comments]
 elif endpoint == pr + "/comments/11/replies" and "--input" in sys.argv:
     with (root / "posts").open("a") as f:

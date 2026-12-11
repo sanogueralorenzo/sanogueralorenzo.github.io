@@ -5,6 +5,7 @@ use super::{
 use crate::agent::{
     Command,
     errors::{HookError, WorkResult},
+    format_prompt,
     reply::{Reply, parse_native_session_url, quote_reply},
 };
 use std::{
@@ -107,55 +108,41 @@ impl Conversation {
         }
         let end = timestamp_key(&input.event.ts);
         let session = self.resume().map(|s| s.session_id.as_str());
-        let context = input
-            .event
-            .messages
-            .iter()
-            .filter_map(|m| {
-                let ts = timestamp_key(&m.ts);
-                if ts <= after || ts >= end {
-                    return None;
-                }
-                let receipt = receipts.get(&m.ts);
-                let linked = if receipt.is_none() && m.user == input.event.user {
-                    linked_reply(&m.text, sessions)
-                } else {
-                    None
-                };
-                let author = receipt
-                    .and_then(|reply| reply.author.as_deref())
-                    .or(linked.map(|(author, _)| author));
-                let reply_session = receipt
-                    .map(|reply| reply.session.as_str())
-                    .or(linked.map(|(_, id)| id));
-                if reply_session.is_some() && reply_session == session {
-                    return None;
-                }
-                let speaker = if m.user == input.event.user {
-                    "User"
-                } else {
-                    &m.user
-                };
-                Some(match author {
-                    Some(author) => format!("{author}: {}", reply_text(&m.text)),
-                    None => format!("{speaker}: {}", m.text),
-                })
+        let context = input.event.messages.iter().filter_map(|m| {
+            let ts = timestamp_key(&m.ts);
+            if ts <= after || ts >= end {
+                return None;
+            }
+            let receipt = receipts.get(&m.ts);
+            let linked = if receipt.is_none() && m.user == input.event.user {
+                linked_reply(&m.text, sessions)
+            } else {
+                None
+            };
+            let author = receipt
+                .and_then(|reply| reply.author.as_deref())
+                .or(linked.map(|(author, _)| author));
+            let reply_session = receipt
+                .map(|reply| reply.session.as_str())
+                .or(linked.map(|(_, id)| id));
+            if reply_session.is_some() && reply_session == session {
+                return None;
+            }
+            let speaker = if m.user == input.event.user {
+                "User"
+            } else {
+                &m.user
+            };
+            Some(match author {
+                Some(author) => (author, reply_text(&m.text)),
+                None => (speaker, Cow::Borrowed(m.text.as_str())),
             })
-            .collect::<Vec<_>>()
-            .join("\n");
+        });
         let mut prompt = String::new();
         if checkpoint.is_none() {
             prompt.push_str("You’re replying in a Slack thread. Answer the latest request. Use any quoted messages as background. Reply in concise Markdown, up to 12,000 characters.\n\n");
         }
-        if !context.is_empty() {
-            prompt.push_str("Slack thread context:\n> ");
-            prompt.push_str(&context.replace('\n', "\n> "));
-            prompt.push_str("\n\n");
-        }
-        if !prompt.is_empty() {
-            prompt.push_str("Request:\n");
-        }
-        prompt.push_str(&input.request);
+        let prompt = format_prompt(prompt, "Slack thread context:", context, &input.request);
         if prompt.len() > 256 * 1024 {
             return Err(HookError::new("context_limit"));
         }

@@ -4,8 +4,11 @@ pub mod reply;
 
 use serde::{Deserialize, Serialize};
 use std::{
+    borrow::Cow,
     collections::BTreeMap,
-    env, fs,
+    env,
+    fmt::Write,
+    fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::Arc,
@@ -124,4 +127,28 @@ pub fn route<'a, 't>(
         commands.push((second, other));
     }
     Ok((commands, request))
+}
+
+pub fn format_prompt<'a>(
+    mut prompt: String,
+    heading: &str,
+    messages: impl Iterator<Item = (&'a str, Cow<'a, str>)>,
+    request: &str,
+) -> String {
+    let mut messages = messages.peekable();
+    if messages.peek().is_some() {
+        prompt.push_str(heading);
+        prompt.push('\n');
+        for (author, body) in messages {
+            let author = author.replace('\n', "\n> ");
+            let body = body.replace('\n', "\n> ");
+            writeln!(prompt, "> {author}: {body}").unwrap();
+        }
+        prompt.push('\n');
+    }
+    if !prompt.is_empty() {
+        prompt.push_str("Request:\n");
+    }
+    prompt.push_str(request);
+    prompt
 }

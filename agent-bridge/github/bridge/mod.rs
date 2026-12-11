@@ -84,55 +84,48 @@ impl Event {
         }
     }
 
-    async fn history(&self, comment: &api::Comment) -> Result<Vec<api::Comment>, String> {
-        if matches!(self.kind, Kind::Inline(_)) && comment.in_reply_to_id.is_none() {
-            return Ok(Vec::new());
+    async fn comments(&self, viewer: &str) -> Result<Vec<api::Comment>, String> {
+        if let Kind::Review { id } = &self.kind {
+            let review: api::Review =
+                api::get(&format!("{}/reviews/{id}", self.pull_endpoint())).await?;
+            if review.submitted_at.is_none()
+                || review.state == "PENDING"
+                || review.user.login != viewer
+            {
+                return Ok(Vec::new());
+            }
         }
-        let mut history = api::comments(&self.comment_endpoint()).await?;
-        history.sort_unstable_by_key(|comment| comment.id);
-        Ok(history)
+        let mut comments = api::comments(&self.comment_endpoint()).await?;
+        comments.sort_unstable_by_key(|comment| comment.id);
+        Ok(comments)
     }
 
-    async fn comments(&self) -> Result<Vec<api::Comment>, String> {
-        let viewer: api::User = api::get("user").await?;
-        let mine = |comment: &api::Comment| {
+    fn requests<'a>(&self, comments: &'a [api::Comment], viewer: &str) -> Vec<&'a api::Comment> {
+        let mine = comments.iter().filter(|comment| {
             comment
                 .user
                 .as_ref()
-                .is_some_and(|user| user.login == viewer.login)
-        };
-        let mut comments = match &self.kind {
-            Kind::Review { id } => {
-                let review_url = format!("{}/reviews/{id}", self.pull_endpoint());
-                let review: api::Review = api::get(&review_url).await?;
-                if review.submitted_at.is_none()
-                    || review.state == "PENDING"
-                    || review.user.login != viewer.login
-                {
-                    return Ok(Vec::new());
-                }
-                let mut comments = api::comments(&format!("{review_url}/comments")).await?;
-                comments.retain(mine);
-                comments
-            }
+                .is_some_and(|user| user.login == viewer)
+        });
+        match &self.kind {
+            Kind::Review { id } => mine
+                .filter(|comment| comment.pull_request_review_id == Some(id.get()))
+                .collect(),
             Kind::Timeline(post) | Kind::Inline(post) => {
-                let mut comments =
-                    api::comments(&format!("{}?since={}", self.comment_endpoint(), post.since))
-                        .await?;
-                comments
-                    .retain(|comment| mine(comment) && comment.body.as_ref() == Some(&post.text));
+                let mut matches: Vec<_> = mine
+                    .filter(|comment| {
+                        comment.updated_at > post.since && comment.body.as_ref() == Some(&post.text)
+                    })
+                    .collect();
                 if let Some(id) = post.id
-                    && comments.iter().any(|comment| comment.id == id.get())
+                    && let Some(&exact) = matches.iter().find(|comment| comment.id == id.get())
                 {
-                    comments.retain(|comment| comment.id == id.get());
-                } else {
-                    comments.retain(|comment| comment.created_at >= post.since);
+                    return vec![exact];
                 }
-                comments
+                matches.retain(|comment| comment.created_at >= post.since);
+                matches
             }
-        };
-        comments.sort_by_key(|comment| comment.id);
-        Ok(comments)
+        }
     }
 }
 
@@ -313,10 +306,11 @@ impl Runner {
     }
 
     async fn process(&self, event: Event) -> Result<(), String> {
-        let comments = event.comments().await?;
-        let mut prepared = None;
+        let viewer: api::User = api::get("user").await?;
+        let history = event.comments(&viewer.login).await?;
+        let mut worktree = None;
         let mut error = None;
-        for comment in &comments {
+        for comment in event.requests(&history, &viewer.login) {
             let Ok((routes, request)) =
                 agent::route(&self.commands, comment.body.as_deref().unwrap_or_default())
             else {
@@ -330,21 +324,18 @@ impl Runner {
                 {
                     continue;
                 }
-                let (worktree, history) = match &prepared {
-                    Some(data) => data,
-                    None => {
-                        let history = event.history(comment).await?;
-                        let directory =
-                            worktree::prepare(&self.worktrees, &self.repos[&event.repo], &event)
-                                .await?;
-                        prepared.insert((directory, history))
-                    }
+                let directory = match &worktree {
+                    Some(path) => path,
+                    None => worktree.insert(
+                        worktree::prepare(&self.worktrees, &self.repos[&event.repo], &event)
+                            .await?,
+                    ),
                 };
                 let job = Request {
                     event: &event,
-                    worktree,
+                    worktree: directory,
                     comment,
-                    history,
+                    history: &history,
                     request,
                     root,
                     key,
@@ -353,7 +344,7 @@ impl Runner {
                     error = Some(message);
                 }
             }
-            if !matches!(event.kind, Kind::Review { .. }) && prepared.is_some() {
+            if !matches!(event.kind, Kind::Review { .. }) && worktree.is_some() {
                 break;
             }
         }

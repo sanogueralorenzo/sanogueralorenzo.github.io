@@ -19,6 +19,8 @@ pub struct Comment {
     pub body: Option<String>,
     pub html_url: String,
     pub created_at: String,
+    pub updated_at: String,
+    pub pull_request_review_id: Option<u64>,
     pub in_reply_to_id: Option<u64>,
     pub path: Option<String>,
     pub line: Option<u32>,

@@ -94,15 +94,21 @@ fn session_id(value: &Value, expected: Option<&str>) -> WorkResult<String> {
     }
     Ok(session.into())
 }
+enum Output {
+    Empty,
+    Reply(Reply),
+    Error(HookError),
+}
+
 async fn output(
     stream: impl AsyncRead + Unpin,
     expected: Option<&str>,
     checkpoint: &mut impl FnMut(&str) -> WorkResult<()>,
-) -> WorkResult<Option<Value>> {
+) -> WorkResult<Output> {
     let mut reader = BufReader::new(stream.take(1024 * 1024 + 1));
     let mut total = 0;
     let mut announced = expected.map(str::to_owned);
-    let mut result = None;
+    let mut result = Output::Empty;
     loop {
         let mut line = Vec::new();
         let n = reader
@@ -118,19 +124,19 @@ async fn output(
         }
         let value: Value =
             serde_json::from_slice(&line).map_err(|_| HookError::new("invalid_response"))?;
-        if result.is_some() {
+        if !matches!(result, Output::Empty) {
             return Err(HookError::new("invalid_response"));
         }
         if value["type"] == "session" {
             let session = session_id(&value, announced.as_deref())?;
             checkpoint(&session)?;
             announced = Some(session);
+        } else if let Some(error) = HookError::from_value(&value) {
+            result = Output::Error(error);
         } else {
-            if HookError::from_value(&value).is_none() {
-                let reply = parse_reply(&value, announced.as_deref())?;
-                checkpoint(&reply.session)?;
-            }
-            result = Some(value);
+            let reply = parse_reply(&value, announced.as_deref())?;
+            checkpoint(&reply.session)?;
+            result = Output::Reply(reply);
         }
     }
 }
@@ -228,20 +234,12 @@ pub async fn execute(
     drop(group);
     let _ = child.wait().await;
     let (stdout, status) = result?;
-    let value = stdout.ok_or_else(|| {
-        HookError::new(if status.success() {
-            "invalid_response"
-        } else {
-            "command_failed"
-        })
-    })?;
-    if let Some(error) = HookError::from_value(&value) {
-        return Err(error);
+    match (stdout, status.success()) {
+        (Output::Error(error), _) => Err(error),
+        (_, false) => Err(HookError::new("command_failed")),
+        (Output::Empty, true) => Err(HookError::new("invalid_response")),
+        (Output::Reply(reply), true) => Ok(reply),
     }
-    if !status.success() {
-        return Err(HookError::new("command_failed"));
-    }
-    parse_reply(&value, session)
 }
 fn parse_reply(value: &Value, expected: Option<&str>) -> WorkResult<Reply> {
     let returned = session_id(value, expected)?;

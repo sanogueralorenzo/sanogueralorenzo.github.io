@@ -1,4 +1,5 @@
 use super::{Request, session::Session};
+use crate::agent::format_prompt;
 use std::fmt::Write;
 
 impl Request<'_> {
@@ -17,31 +18,23 @@ impl Request<'_> {
         }
 
         let mut context = Vec::new();
-        for comment in self.history {
-            if comment.id >= self.comment.id {
-                break;
-            }
-            if self.event.thread(comment) != self.root || session.seen.contains(&comment.id) {
-                continue;
-            }
-            let Some(body) = &comment.body else { continue };
-            if context.is_empty() {
-                prompt.push_str("Thread context:\n");
-            }
-            let author = comment
-                .user
-                .as_ref()
-                .map_or("unknown", |user| user.login.as_str());
-            writeln!(prompt, "> {author}: {}", body.replace('\n', "\n> ")).unwrap();
-            context.push(comment.id);
-        }
-        if !context.is_empty() {
-            prompt.push('\n');
-        }
-        if !prompt.is_empty() {
-            prompt.push_str("Request:\n");
-        }
-        prompt.push_str(self.request);
+        let messages = self
+            .history
+            .iter()
+            .take_while(|comment| comment.id < self.comment.id)
+            .filter_map(|comment| {
+                if self.event.thread(comment) != self.root || session.seen.contains(&comment.id) {
+                    return None;
+                }
+                let body = comment.body.as_deref()?;
+                let author = comment
+                    .user
+                    .as_ref()
+                    .map_or("unknown", |user| user.login.as_str());
+                context.push(comment.id);
+                Some((author, body.into()))
+            });
+        let prompt = format_prompt(prompt, "Thread context:", messages, self.request);
         (prompt, context)
     }
 
