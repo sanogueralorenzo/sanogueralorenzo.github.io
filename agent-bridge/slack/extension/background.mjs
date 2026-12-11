@@ -8,12 +8,21 @@ let disconnect;
 function post(client, message) {
   try { client.port.postMessage(message); } catch { /* onDisconnect owns cleanup. */ }
 }
-async function checkSlack() {
-  const status = await request("/slack/status");
-  if (!status.ok) throw new Error("Slack is not configured.");
+async function slackEnabled() {
+  const { ok } = await request("/slack/status");
+  if (typeof ok !== "boolean") throw new Error("Invalid Slack status.");
+  return ok;
+}
+function disableSlack() {
+  disconnect?.();
+  disconnect = undefined;
+  config = { keywords: [], error: "Slack is not configured." };
+  publish();
+  return { ready: false, detail: config.error };
 }
 export async function slackStatus() {
-  await checkSlack();
+  if (!await slackEnabled()) return disableSlack();
+  if (clients.size) disconnect ??= connect();
   const pages = [...clients];
   const ready = !config.error && pages.some(client => client.status?.connected);
   const error = pages.length && (config.error || pages.find(client => client.status?.error)?.status.error);
@@ -61,6 +70,7 @@ function configure(keywords) {
   for (const id of new Set(pendingRequests().map(entry => entry.job).filter(Boolean))) void update(id);
 }
 function connect() {
+  config = connecting;
   let stopped = false, socket, retry, handshake, heartbeat, attempts = 0;
 
   function reconnect(error) {
@@ -73,7 +83,9 @@ function connect() {
   async function open() {
     let token;
     try {
-      await checkSlack();
+      const enabled = await slackEnabled();
+      if (stopped) return;
+      if (!enabled) return disableSlack();
       token = await readToken();
       if (stopped) return;
       socket = new WebSocket(`ws://${ADDRESS}/slack/events`);
@@ -163,7 +175,7 @@ export function connectPort(port) {
     for (const id of client.requests.keys()) cancel(client, id);
     clients.delete(client);
     if (!clients.size) {
-      disconnect();
+      disconnect?.();
       disconnect = undefined;
       config = connecting;
     }

@@ -75,6 +75,19 @@ pub fn load_commands(home: &Path) -> Result<Commands, String> {
     Ok(Arc::new(commands))
 }
 
+pub fn providers(commands: &Commands) -> Vec<&'static str> {
+    ["codex", "claude"]
+        .into_iter()
+        .filter(|name| {
+            let adapter = format!("{name}.py");
+            commands
+                .values()
+                .flat_map(|command| &command.start)
+                .any(|arg| Path::new(arg).ends_with(&adapter))
+        })
+        .collect()
+}
+
 pub type Routed<'a, 't> = (Vec<(String, &'a Command)>, &'t str);
 
 pub fn route<'a, 't>(

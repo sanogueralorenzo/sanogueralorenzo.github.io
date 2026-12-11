@@ -76,7 +76,8 @@ impl Storage {
              );
              CREATE TEMP TABLE jobs (
                  id TEXT PRIMARY KEY, submission TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
-                 keyword TEXT NOT NULL, status TEXT NOT NULL, project TEXT, answer TEXT, session TEXT, author TEXT, claimed_at INTEGER
+                 keyword TEXT NOT NULL, status TEXT NOT NULL, project TEXT, answer TEXT,
+                 error_code TEXT, error_provider TEXT, session TEXT, author TEXT, claimed_at INTEGER
              );
              CREATE INDEX temp.jobs_by_submission ON jobs(submission);
              CREATE TEMP TABLE replies (thread TEXT, ts TEXT, session TEXT, author TEXT, PRIMARY KEY(thread, ts));
@@ -207,39 +208,29 @@ impl Storage {
             .map_err(error)
     }
     pub fn status(&self, job: &str) -> Result<Option<Value>, String> {
-        let row = self
-            .db
+        self.db
             .query_row(
-                "SELECT status,answer,keyword FROM jobs WHERE id=?1",
+                "SELECT status,answer,keyword,error_code,error_provider FROM jobs WHERE id=?1",
                 [job],
-                |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, Option<String>>(1)?,
-                        r.get::<_, String>(2)?,
-                    ))
+                |row| {
+                    let status: String = row.get(0)?;
+                    let mut value = json!({"job":job,"status":status});
+                    match status.as_str() {
+                        "ready" => value["answer"] = json!(row.get::<_, String>(1)?),
+                        "failed" => {
+                            value["keyword"] = json!(row.get::<_, String>(2)?);
+                            value["error"] = json!(HookError::from_parts(
+                                row.get_ref(3)?.as_str()?,
+                                row.get_ref(4)?.as_str()?,
+                            ));
+                        }
+                        _ => {}
+                    }
+                    Ok(value)
                 },
             )
             .optional()
-            .map_err(error)?;
-        Ok(row.map(|(status, answer, keyword)| {
-            let mut value = json!({"job":job,"status":status});
-            if status == "ready" {
-                value["answer"] = json!(answer);
-            }
-            if status == "failed" {
-                value["keyword"] = json!(keyword);
-                let stored: Value = answer
-                    .and_then(|a| serde_json::from_str(&a).ok())
-                    .unwrap_or(Value::Null);
-                value["error"] = HookError::from_parts(
-                    stored["code"].as_str().unwrap_or(""),
-                    stored["provider"].as_str().unwrap_or(""),
-                )
-                .public();
-            }
-            value
-        }))
+            .map_err(error)
     }
     pub fn clean_reaction(&self, id: &str) -> Result<bool, String> {
         self.db.execute(
@@ -347,7 +338,7 @@ impl Storage {
         .map_err(error)?;
         let stopped = tx
             .prepare(
-                "UPDATE jobs SET status='cancelled',answer=NULL,author=NULL
+                "UPDATE jobs SET status='cancelled',answer=NULL,error_code=NULL,error_provider=NULL,author=NULL
                  WHERE keyword=?2 AND status IN ('queued','running','ready','failed')
                  AND submission IN (SELECT id FROM submissions WHERE thread=?1 AND ts_key<?3)
                  RETURNING id",
@@ -382,8 +373,8 @@ impl Storage {
     pub fn fail(&self, job: &str, failure: &HookError) -> Result<(), String> {
         self.db
             .execute(
-                "UPDATE jobs SET status='failed',answer=?1 WHERE id=?2 AND status='running'",
-                params![failure.public().to_string(), job],
+                "UPDATE jobs SET status='failed',error_code=?1,error_provider=?2 WHERE id=?3 AND status='running'",
+                params![failure.code, failure.provider, job],
             )
             .map_err(error)?;
         Ok(())
@@ -425,7 +416,8 @@ impl Storage {
     pub fn claim(&self, job: &str) -> Result<bool, String> {
         self.db
             .execute(
-                "UPDATE jobs SET status='sending',answer=NULL,claimed_at=unixepoch() WHERE id=?1 AND status IN ('ready','failed')",
+                "UPDATE jobs SET status='sending',answer=NULL,error_code=NULL,error_provider=NULL,claimed_at=unixepoch()
+                 WHERE id=?1 AND status IN ('ready','failed')",
                 [job],
             )
             .map(|n| n == 1)

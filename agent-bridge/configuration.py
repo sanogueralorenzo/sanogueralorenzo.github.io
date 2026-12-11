@@ -1,7 +1,6 @@
 """Configure and validate Agent Bridge settings."""
 
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -16,7 +15,7 @@ def validate(home, binary):
             result.stderr.strip().removeprefix("Agent Bridge: ")
             or "Invalid configuration. Edit config.json and run agent-bridge setup."
         )
-    return json.loads(result.stdout)["keywords"]
+    return json.loads(result.stdout)
 
 
 def create_config(path, settings):
@@ -51,7 +50,7 @@ def configure(home, checkout, workspace, binary):
                 "Choose an existing directory with --workspace /path/to/project."
             )
         create_config(slack, {"workspace": str(workspace), "projects": {}})
-    return validate(home, binary)
+    return validate(home, binary)["keywords"]
 
 
 def report_status(home, integrations):
@@ -62,21 +61,15 @@ def report_status(home, integrations):
     if not path.is_file():
         raise ValueError("Agent Bridge is not configured. Run agent-bridge setup.")
     print(f"Configuration: {path}", flush=True)
-    keywords = validate(home, binary)
-    print("Keywords: " + " / ".join(keywords))
-    config = json.loads(path.read_text())
-    for name in ["codex", "claude"]:
-        if any(
-            Path(arg).name == f"{name}.py"
-            for entry in config["commands"].values()
-            for arg in entry["start"]
-        ):
-            detail = (
-                "installed (login checked when a request runs)"
-                if shutil.which(name)
-                else "not found. Install the CLI and run agent-bridge setup"
-            )
-            print(f"{name}: {detail}")
+    config = validate(home, binary)
+    print("Keywords: " + " / ".join(config["keywords"]))
+    for name in config["providers"]:
+        detail = (
+            "installed (login checked when a request runs)"
+            if shutil.which(name)
+            else "not found. Install the CLI and run agent-bridge setup"
+        )
+        print(f"{name}: {detail}")
     slack = integrations.get("slack", {})
     if slack.get("error"):
         print("Last Slack request: " + slack["error"]["message"])

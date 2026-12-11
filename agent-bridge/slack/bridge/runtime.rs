@@ -131,13 +131,7 @@ impl Runtime {
         self.inner.lock().unwrap().storage.status(job)
     }
     pub fn last_error(&self) -> Value {
-        self.inner
-            .lock()
-            .unwrap()
-            .last_error
-            .as_ref()
-            .map(HookError::public)
-            .unwrap_or(Value::Null)
+        json!(self.inner.lock().unwrap().last_error)
     }
     pub fn submit(self: &Arc<Self>, value: Value) -> Result<Submission, String> {
         let event: Event = serde_json::from_value(value).map_err(|_| "Invalid message envelope")?;
@@ -232,11 +226,11 @@ impl Runtime {
                 error
             };
             if !*item.cancel.borrow() || inner.closed {
-                eprintln!("{}", error.public()["message"].as_str().unwrap());
-                inner.last_error = Some(error.clone());
+                eprintln!("{}", error.message);
                 if let Err(message) = inner.storage.fail(&item.job.id, &error) {
                     eprintln!("{message}");
                 }
+                inner.last_error = Some(error);
             }
         }
         self.inner.lock().unwrap().cancels.remove(&item.job.id);

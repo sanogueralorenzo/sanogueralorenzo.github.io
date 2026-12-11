@@ -230,10 +230,10 @@
     page.clearTimeout(s.reconnect); page.clearInterval(s.heartbeat); page.clearTimeout(s.helloTimeout);
     s.socket?.close();
   }
-  async function connect(s) {
+  async function connect(s, identity) {
     if (!current(s)) return;
     try {
-      const auth = await api(s, "auth.test");
+      const auth = identity ?? await api(s, "auth.test");
       if (auth.user_id !== s.user || auth.bot_id) throw failure("Slack account changed.");
       assertCurrent(s);
       const query = new URLSearchParams({ token: s.token, gateway_server: `${s.gateway}-1`, slack_client: "desktop", batch_presence_aware: "1" });
@@ -288,7 +288,7 @@
         s.user = identity.user_id;
         s.gateway = (await api(s, "team.info")).team.id;
         await recover(s);
-        await connect(s);
+        await connect(s, identity);
         await held;
       } catch (error) {
         if (session === s) {

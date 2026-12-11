@@ -74,7 +74,10 @@ async fn run() -> Result<(), String> {
         github::Config::load(&home)?;
         println!(
             "{}",
-            serde_json::json!({"keywords": commands.keys().collect::<Vec<_>>()})
+            serde_json::json!({
+                "keywords": commands.keys().collect::<Vec<_>>(),
+                "providers": agent::providers(&commands),
+            })
         );
         Ok(())
     } else {

@@ -356,7 +356,8 @@ impl Runner {
             &pull.head.sha,
         )
         .await?;
-        let history = api::comments(&event.comment_endpoint()).await?;
+        let mut history = api::comments(&event.comment_endpoint()).await?;
+        history.sort_unstable_by_key(|comment| comment.id);
         Ok((pull, worktree, history))
     }
 
@@ -415,12 +416,7 @@ impl Runner {
                 );
                 quote_reply(&header, &reply.answer)
             }
-            Err(error) => format!(
-                "**{label}**\n\n⚠️ {}",
-                error.public()["message"]
-                    .as_str()
-                    .unwrap_or("Command failed")
-            ),
+            Err(error) => format!("**{label}**\n\n⚠️ {}", error.message),
         };
         if root == 0 {
             body.push_str(&format!(
@@ -471,13 +467,15 @@ impl Request<'_> {
         let mut unseen: Vec<_> = self
             .history
             .iter()
+            .rev()
             .filter(|comment| {
                 comment.id < self.comment.id
                     && !self.known.contains_key(&comment.id)
                     && (root == 0 || comment.in_reply_to_id.unwrap_or(comment.id) == root)
             })
+            .take(20)
             .collect();
-        unseen.sort_by_key(|comment| comment.id);
+        unseen.reverse();
         unseen
     }
 
@@ -527,7 +525,7 @@ impl Request<'_> {
         }
         if !unseen.is_empty() {
             prompt.push_str("\nEarlier comments:\n");
-            for comment in &unseen[unseen.len().saturating_sub(20)..] {
+            for comment in unseen {
                 let author = comment
                     .user
                     .as_ref()
