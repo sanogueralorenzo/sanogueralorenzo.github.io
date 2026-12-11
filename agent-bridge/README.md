@@ -17,7 +17,7 @@ curl -fsSL https://raw.githubusercontent.com/sanogueralorenzo/sanogueralorenzo.g
 
 Run `agent-bridge start`. Within ten minutes, open `chrome://extensions`, enable
 **Developer mode**, and use **Load unpacked** to select the folder printed during
-setup. Open Slack and send `chat Reply with hello` or `claude Reply with hello`
+setup. Open Slack and send `Chat Reply with hello` or `claude Reply with hello`
 in your self-DM. Keep Slack open while you want to receive replies.
 
 To update, rerun the installer, start the bridge, reload Agent Bridge on the

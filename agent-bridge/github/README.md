@@ -15,7 +15,7 @@ with the GitHub repositories and local checkouts you want to use.
 ```
 
 Restart the bridge, reload the extension, and open a pull request in that browser.
-Use the same configured keywords as Slack, such as `chat explain this` or
+Use the same configured keywords as Slack, such as `Chat explain this` or
 `claude review this`. A direct comment or reply runs when published. Pending
 review comments run in order when you submit the review.
 

@@ -3,12 +3,12 @@
 ![Slack thread with a quoted Codex reply](banner.png)
 
 Follow [Agent Bridge setup](../README.md#setup-or-update), then send
-`chat your request` for Codex or `claude your request` for Claude. Your own
+`Chat your request` for Codex or `claude your request` for Claude. Your own
 keyword-prefixed messages trigger work in channels and DMs, including messages
 sent from your phone. Listening is automatic and invisible while the bridge and Slack are open.
 
 **👀** marks an accepted request until it finishes or is canceled. Start with two
-configured keywords, such as `chat claude`, to run both in parallel. 👀 stays
+configured keywords, such as `Chat claude`, to run both in parallel. 👀 stays
 until both finish. Replies appear as you in the same thread, and errors identify
 the command. Each successful Codex or Claude reply is a block quote
 starting with a **Codex ↗** or **Claude ↗** link that opens the saved session on
@@ -16,10 +16,10 @@ the computer that ran the command. Follow-ups resume the session and include
 newer thread context.
 
 Send `<keyword> stop` in that thread to stop earlier requests sent with that keyword,
-including queued work and replies that have not started sending. `chat stop`
+including queued work and replies that have not started sending. `Chat stop`
 stops Codex; `claude stop` stops Claude. Other keywords are unaffected. The saved
 session and project remain available for follow-ups; stopping does not undo
-changes already made. Longer text such as `chat stop using polling` goes to the
+changes already made. Longer text such as `Chat stop using polling` goes to the
 agent normally.
 
 ## Configure
