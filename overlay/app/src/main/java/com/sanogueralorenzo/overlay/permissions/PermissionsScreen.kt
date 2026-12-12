@@ -406,7 +406,7 @@ fun ComponentActivity.requestAddTile(onAdded: () -> Unit) {
     requestQuickSettingsTile(
         component = component,
         label = getString(R.string.quick_settings_tile_label),
-        iconRes = R.drawable.ic_qs_black,
+        iconRes = R.drawable.ic_overlay,
         onAdded = onAdded
     )
 }

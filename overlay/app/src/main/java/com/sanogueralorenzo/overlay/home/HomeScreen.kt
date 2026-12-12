@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -29,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
@@ -100,7 +98,7 @@ private fun HomeHero() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                painter = painterResource(id = R.drawable.ic_qs_black),
+                imageVector = ImageVector.vectorResource(R.drawable.ic_overlay),
                 contentDescription = stringResource(R.string.app_name),
                 modifier = Modifier.size(96.dp)
             )
@@ -137,7 +135,7 @@ private fun HomeHowItWorksSection() {
             body = stringResource(R.string.step_two_body)
         )
         StepSection(
-            icon = Icons.Outlined.GridView,
+            icon = ImageVector.vectorResource(R.drawable.ic_overlay),
             chipLabel = stringResource(R.string.step_three_chip),
             title = stringResource(R.string.step_three_title),
             body = stringResource(R.string.step_three_body)

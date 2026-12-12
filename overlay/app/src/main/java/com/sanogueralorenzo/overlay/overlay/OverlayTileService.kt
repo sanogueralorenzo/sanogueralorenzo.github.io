@@ -1,7 +1,6 @@
 package com.sanogueralorenzo.overlay.overlay
 
 import android.content.Intent
-import android.graphics.drawable.Icon
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -79,11 +78,6 @@ class OverlayTileService : TileService() {
     private fun applyTileState(tileState: Int) {
         qsTile?.apply {
             state = tileState
-            val iconRes = when (tileState) {
-                Tile.STATE_ACTIVE -> R.drawable.ic_qs_black_active
-                else -> R.drawable.ic_qs_black
-            }
-            icon = Icon.createWithResource(this@OverlayTileService, iconRes)
             updateTile()
         }
     }

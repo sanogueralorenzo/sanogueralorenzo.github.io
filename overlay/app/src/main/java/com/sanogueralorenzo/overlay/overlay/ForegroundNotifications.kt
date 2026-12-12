@@ -29,7 +29,7 @@ fun buildOverlayNotification(
     stopAction: PendingIntent? = null
 ): Notification {
     val builder = NotificationCompat.Builder(context, FOREGROUND_CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_qs_black)
+        .setSmallIcon(R.drawable.ic_overlay)
         .setContentTitle(context.getString(R.string.overlay_notification_title))
         .setContentText(context.getString(R.string.overlay_notification_body))
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
