@@ -1,0 +1,18 @@
+config_version=5
+[application]
+config/name="Skate Me to the Station"
+config/icon="res://pip.png"
+config/version="1.0"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.14, 0.13, 0.25, 1)
+run/main_scene="res://rink.tscn"
+[display]
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/size/viewport_width=1152
+window/size/viewport_height=648
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+textures/vram_compression/import_etc2_astc=true
