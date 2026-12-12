@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "com.sanogueralorenzo.overlay"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
