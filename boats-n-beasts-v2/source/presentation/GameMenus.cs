@@ -4,235 +4,200 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
-    StyleBoxFlat Box(Color bg, int radius = 14, Color? border = null)
+    void Front()
     {
-        var s = new StyleBoxFlat { BgColor = bg, CornerRadiusTopLeft = radius, CornerRadiusTopRight = radius, CornerRadiusBottomLeft = radius, CornerRadiusBottomRight = radius, ContentMarginLeft = 22, ContentMarginRight = 22, ContentMarginTop = 15, ContentMarginBottom = 15 };
-        if (border != null) { s.BorderColor = border.Value; s.SetBorderWidthAll(2); } return s;
-    }
-    Label Label(string text, int size = 22, bool heading = false, Color? color = null)
-    {
-        var l = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        l.AddThemeFontOverride("font", heading ? titleFont : bodyFont); l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", color ?? NauticalPalette.Cream); return l;
-    }
-    Button Button(string text, Action action, bool primary = false, bool disabled = false, bool purchase = false)
-    {
-        var b = new Button { Text = text, CustomMinimumSize = new(0, 46), Disabled = disabled, MouseDefaultCursorShape = disabled ? Control.CursorShape.Arrow : Control.CursorShape.PointingHand };
-        b.AddThemeFontOverride("font", bodyFont); b.AddThemeFontSizeOverride("font_size", 19);
-        b.AddThemeColorOverride("font_color", primary ? NauticalPalette.Navy : NauticalPalette.Cream); b.AddThemeColorOverride("font_hover_color", NauticalPalette.Navy); b.AddThemeColorOverride("font_focus_color", primary ? NauticalPalette.Navy : NauticalPalette.Cream); b.AddThemeColorOverride("font_pressed_color", NauticalPalette.Navy); b.AddThemeColorOverride("font_disabled_color", new Color(NauticalPalette.Cream, .72f));
-        b.AddThemeStyleboxOverride("normal", Box(primary ? NauticalPalette.Aqua : new Color("1d4149"), 9, primary ? null : new Color("547774")));
-        b.AddThemeStyleboxOverride("hover", Box(NauticalPalette.Aqua, 9)); b.AddThemeStyleboxOverride("pressed", Box(NauticalPalette.Aqua, 9)); b.AddThemeStyleboxOverride("focus", Box(new Color(0, 0, 0, 0), 9, NauticalPalette.Aqua)); b.AddThemeStyleboxOverride("disabled", Box(new Color("102838"), 9));
-        if (purchase)
+        DrawPolygon([new(0,0), new(984,0), new(984,900), new(0,900)],
+            [Alpha(Ink,.93f), Alpha(Ink,0), Alpha(Ink,0), Alpha(Ink,.93f)]);
+        const float x = 369;
+        float y = 236 + 4 * Mathf.Sin(clock * 1.35f);
+        var center = new Vector2(x, y + 58);
+        for (int i = 0; i < 72; i++)
         {
-            b.AddThemeColorOverride("font_color", new Color("edc77e"));
-            b.AddThemeStyleboxOverride("normal", Box(new Color("1d4149"), 9, new Color("8c784e")));
+            float a = i * Mathf.Tau / 72;
+            if (i == 18) continue;
+            var d = Rad(a);
+            Line(center + d * 228, center + d * (i % 9 == 0 ? 252 : i % 3 == 0 ? 241 : 234), Alpha(Gold, .44f), 1.7f);
+            if (i % 9 == 0) Star(center + d * 261, 8, Gold);
         }
-        Tween? hover = null;
-        void AnimateHover(float scale)
+        Ring(center, 222, Alpha(Gold, .38f), 1);
+        Ring(center, 242, Alpha(Gold, .38f), 1);
+        void Word(string word, float offset, int size, Color c)
         {
-            if (b.Disabled) return;
-            hover?.Kill(); b.PivotOffset = b.Size / 2;
-            hover = b.CreateTween(); hover.TweenProperty(b, "scale", Vector2.One * scale, .12);
-        }
-        b.MouseEntered += () => AnimateHover(1.015f);
-        b.MouseExited += () => AnimateHover(1);
-        b.Pressed += () => { action(); }; return b;
-    }
-    VBoxContainer Panel(float width, string eyebrow, string heading, string detail)
-    {
-        var center = new CenterContainer(); center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); menuRoot.AddChild(center);
-        var panel = new PanelContainer { CustomMinimumSize = new(width, 0) };
-        var edge = Box(new Color("102f39"), 16, new Color("b69a66"));
-        edge.ShadowColor = new Color("061b26", .5f);
-        edge.ShadowSize = 12;
-        edge.ShadowOffset = new(0, 8);
-        edge.ContentMarginLeft = edge.ContentMarginRight = 32;
-        edge.ContentMarginTop = edge.ContentMarginBottom = 28;
-        panel.AddThemeStyleboxOverride("panel", edge);
-        center.AddChild(panel);
-        panel.Draw += () =>
-        {
-            var gold = new Color("e9c780");
-            foreach (float x in new[] { 14, panel.Size.X - 14 })
-            foreach (float y in new[] { 14, panel.Size.Y - 14 })
-                panel.DrawCircle(new(x, y), 2.5f, gold);
-            var at = new Vector2(panel.Size.X - 60, 55);
-            panel.DrawArc(at, 25, 0, Mathf.Tau, 48, new Color(gold, .45f), 1.2f, true);
-            for (int i = 0; i < 8; i++)
+            float width = serif.GetStringSize(word, fontSize: size).X;
+            float left = -width / 2;
+            foreach (char ch in word)
             {
-                var dir = Vector2.FromAngle(i * Mathf.Pi / 4);
-                float length = i % 2 == 0 ? 31 : 18;
-                panel.DrawColoredPolygon([at + dir * length, at + dir.Orthogonal() * 5, at], new Color(gold, .8f));
-                panel.DrawColoredPolygon([at + dir * length, at - dir.Orthogonal() * 5, at], new Color(gold, .32f));
+                float step = serif.GetStringSize(ch.ToString(), fontSize: size).X;
+                float pos = left + step / 2;
+                DrawSetTransform(new(x + pos, y + offset + pos * pos * .00042f), pos * .00084f);
+                Text(ch.ToString(), 0, 0, size, c, true, 7);
+                left += step;
             }
-        };
-        var column = new VBoxContainer(); column.AddThemeConstantOverride("separation", 14); panel.AddChild(column);
-        column.AddChild(Label(eyebrow.ToUpperInvariant(), 15, false, new Color("e7c381"))); column.AddChild(Label(heading, 32, true)); column.AddChild(Label(detail, 18));
-        return column;
-    }
-    MenuButton MenuAction(string text, MenuGlyph glyph, Action action, bool primary = false)
-    {
-        var button = new MenuButton { Text = text, Glyph = glyph, Primary = primary };
-        button.AddThemeFontOverride("font", bodyFont);
-        button.Pressed += action;
-        return button;
-    }
-    bool FocusFirst(Node root)
-    {
-        foreach (var child in root.GetChildren()) { if (child is Button { Disabled: false } b) { b.GrabFocus(); return true; } if (FocusFirst(child)) return true; }
-        return false;
-    }
-    void TitleMenu()
-    {
-        var shade = new ColorRect { Color = new(0.021f, .071f, .089f, .27f), MouseFilter = Control.MouseFilterEnum.Ignore };
-        shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); menuRoot.AddChild(shade);
-        var center = new CenterContainer(); center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); menuRoot.AddChild(center);
-        center.AnchorLeft = .15f;
-        var col = new VBoxContainer { CustomMinimumSize = new(380, 0) }; col.AddThemeConstantOverride("separation", 12); center.AddChild(col);
-        var logo = Label("BOATS ’n’\nBEASTS  II", 58, true); logo.HorizontalAlignment = HorizontalAlignment.Center;
-        logo.AddThemeColorOverride("font_shadow_color", new Color("061c29")); logo.AddThemeConstantOverride("shadow_offset_y", 3);
-        col.AddChild(logo);
-        var rule = new Control { CustomMinimumSize = new(0, 21), MouseFilter = Control.MouseFilterEnum.Ignore };
-        rule.Draw += () =>
+            DrawSetTransform(Vector2.Zero);
+        }
+        Word("BOATS", -56, 128, Ivory);
+        Word("BEASTS", 103, 123, Gold);
+        Text("’n’", x, y + 30, 49, Mint, true, 4);
+        Rule(x - 154, y + 41, 75, Gold);
+        Rule(x + 154, y + 41, 75, Gold);
+        Disc(new(x, y + 222), 48, Ink);
+        Ring(new(x, y + 222), 41, Gold, 2);
+        Text("II", x, y + 218, 46, Ivory, true);
+        Text("Circle the beasts. Cross your wake.", x, 562, 24, Ivory, false, 2);
+        Button(x, 636, 354, captain.Unlocked(Run.Boat) ? "Set sail" : $"Sail {selected}", () => Launch(false), true);
+        Button(x, 721, 354, "How to play", () => { help = true; Change(true); });
+        Text(captain.Returns > 0 ? $"BEST  {captain.Best:N0}     /     BIGGEST HAUL  {captain.Biggest}" : "T H R E E    T I D E S    •    O N E    V O Y A G E", x, 793, 15, Ivory, false, 1);
+        Plate(new(849, 697, 462, 132));
+        bool available = captain.Unlocked(Run.Boat);
+        string trait = Run.Boat switch
         {
-            var mid = rule.Size / 2;
-            var sand = new Color("e8c477");
-            for (int sign = -1; sign <= 1; sign += 2)
+            BoatKind.Trawler => "Wide net   /   Reinforced hull",
+            BoatKind.Mage => "Long chains   /   Up to ×6",
+            _ => "Fastest ship   /   Four hearts"
+        };
+        Button(896, 762, 60, "‹", () => Cycle(-1));
+        Button(1264, 762, 60, "›", () => Cycle(1));
+        Text((captain.Crowned(Run.Boat) ? "Royal " : "") + Run.Boat, 1080, 736, 30, available ? Ivory : Grey, true);
+        Text(available ? trait : $"Bank tide {(int)Run.Boat} to unlock", 1080, 777, 17, available ? Mint : Gold);
+        if (captain.Records[(int)Run.Boat] > 0) Text($"BEST    {captain.Records[(int)Run.Boat]:N0}", 1080, 804, 15, Gold);
+        else for (int i = 0; i < 3; i++) Disc(new(1056 + 24 * i, 805), 4, (int)Run.Boat == i ? Gold : Grey);
+        Button(1328, 61, 168, muted ? "Sound off" : "Sound on", ToggleSound);
+    }
+    void Cycle(int n)
+    {
+        var boat = (BoatKind)(((int)Run.Boat + n + 3) % 3);
+        Run = new(Run.World.Seed, boat);
+        ocean.Voyage = Run;
+        if (!captain.Unlocked(boat)) return;
+        selected = boat;
+        SaveProgress();
+    }
+    void Instructions()
+    {
+        Plate(new(327, 96, 786, 709));
+        Text("Captain’s guide", 720, 176, 50, Ivory, true);
+        Rule(720, 232, 277, Gold);
+        string[] lines = [
+            "Drag a loop on the sea. Release to sail it.",
+            "Or steer with WASD or arrows. Click to sail to a point.",
+            "Cross your glowing trail to net everything inside.",
+            "Pearls count for one, beasts for two. Big nets pay more.",
+            "Dash through danger with Space or right-click.",
+            "Dash across your wake for double points. Catches refill dash.",
+            "Fill the hold, then loop the guardian.",
+            "Bank at anchor or risk your score to double it next tide."
+        ];
+        for (int i = 0; i < lines.Length; i++)
+            Text(lines[i], 720, 291 + i / 2 * 100 + i % 2 * 33, i % 2 == 0 ? 24 : 20, i % 2 == 0 ? Mint : Ivory);
+        Button(720, 724, 264, "Back", Escape, true);
+    }
+    void PauseMenu()
+    {
+        Plate(new(439, 121, 562, 658));
+        Text("At rest", 720, 215, 58, Ivory, true);
+        Text($"{Run.Sea}    /    {Run.Score:N0} aboard", 720, 287, 22, Gold);
+        Rule(720, 336, 147, Gold);
+        Button(720, 415, 315, "Resume", Escape, true);
+        Button(720, 502, 315, "How to play", () => { help = true; Change(true); });
+        Button(720, 589, 315, muted ? "Sound off" : "Sound on", ToggleSound);
+        Button(720, 676, 315, "Abandon voyage", () => Launch(true));
+    }
+    static (string, string, string) Detail(Charm c) => c switch
+    {
+        Charm.Spool => ("Longline", "Your wake lasts about", "3 more sailing seconds."),
+        Charm.Wings => ("Tailwind", "Dash recharges in", "just 2.1 seconds."),
+        Charm.Shell => ("Conch guard", "Block one hit. Recharge", "with a haul of 7 or more."),
+        Charm.Magnet => ("Undertow", "Pull in targets just", "outside your loop."),
+        Charm.Fortune => ("Midas pearl", "Every haul scores", "50% more points."),
+        Charm.Hourglass => ("Borrowed time", "Keep your chain alive", "6 seconds longer."),
+        Charm.Surge => ("Gold rush", "Turn invincible every", "2 catches in a chain."),
+        Charm.Twin => ("Double claws", "Small beasts count", "for 4 instead of 2."),
+        _ => ("Heartwood", "Gain a heart slot", "and repair 2 hearts.")
+    };
+    void Draft()
+    {
+        Text(Run.Hauls == 1 ? "F I R S T   C A T C H" : $"T I D E    {Run.Tide}    /    3", 720, 135, 20, Mint);
+        Text("Choose a charm", 720, 214, 62, Ivory, true, 3);
+        Text("Yours for the rest of this voyage", 720, 282, 22, Ivory);
+        for (int i = 0; i < 3; i++)
+        {
+            int index = i;
+            var charm = Run.Choices[i];
+            var (name, a, b) = Detail(charm);
+            float x = 720 + (i - 1) * 362;
+            float y = 528 + 54 * Mathf.Pow(1 - Mathf.Clamp((clock - entered - i * .055f) * 3.6f, 0, 1), 3);
+            bool hot = Hot(new(x - 163, y - 186, 326, 386), () => { Run.Choose(index); sound.Play("treasure"); Change(); });
+            if (hot) y -= 10;
+            var rect = new Rect2(x - 163, y - 186, 326, 386);
+            Plate(rect);
+            if (hot) Frame(rect, Alpha(Mint, .08f), Mint, 15, 4);
+            Seal(new(x,y - 88), 59, charm);
+            Text(name, x, y + 14, 31, Gold, true);
+            Text(a, x, y + 69, 21, Ivory);
+            Text(b, x, y + 98, 21, Ivory);
+            Text($"[  {i + 1}  ]", x, y + 156, 18, Mint);
+        }
+    }
+    void Anchorage()
+    {
+        Plate(new(269, 121, 902, 658));
+        Text($"TIDE  {Run.Tide}   /   {Run.Guardian.ToUpperInvariant()} CAUGHT", 720, 206, 20, Mint);
+        Text("Bank or brave the tide?", 720, 290, 53, Ivory, true);
+        Rule(720, 355, 260, Gold);
+        Text($"{Run.Score:N0} aboard", 720, 424, 48, Gold, true);
+        Text(Run.Hull == Run.Capacity ? "Sail on at full health with a new charm." : "Sail on with one heart restored and a new charm.", 720, 506, 24, Ivory);
+        Text("Beat the next guardian to double it all. Sink and lose it all.", 720, 548, 22, Grey);
+        Button(532, 647, 326, $"Bank {Run.Score:N0}", () => { Run.Bank(); Finish(); Change(); }, true);
+        Button(912, 647, 326, $"Risk it   /   { (Run.Tide == 1 ? "Ghostwater" : "Storm Crown") }", () => { Run.Risk(); Change(); });
+        if (captain.Cleared < Run.Tide)
+        {
+            var unlock = captain.Cleared == 0 && Run.Tide == 2 ? "Trawler and Mage" : ((BoatKind)Run.Tide).ToString();
+            Text($"Bank to unlock {unlock}", 532, 717, 18, Mint);
+        }
+    }
+    void Result()
+    {
+        bool won = Run.Mode == VoyageMode.Returned;
+        Plate(new(320, 107, 800, 686));
+        if (won)
+        {
+            var p = new Vector2(720, 106);
+            for (int i = 0; i < 96; i++)
             {
-                var arm = Vector2.Right * sign;
-                rule.DrawLine(mid + arm * 19, mid + arm * 141, sand, 1.4f, true);
-                rule.DrawCircle(mid + arm * 148, 2, sand);
+                float speed = (i * 173 % 24) + 18;
+                float t = (clock - entered) * speed;
+                float x = (i * 137 % 1440) + 33 * Mathf.Sin(t * .054f + i);
+                float y = (i * 181 + t * 3) % 900;
+                if (x > 288 && x < 1152 && y > 74 && y < 825) continue;
+                Star(new(x,y), 3 + 6 * Mathf.Abs(Mathf.Cos(i + t * .08f)), i % 3 == 0 ? Mint : Gold);
             }
-            rule.DrawColoredPolygon([mid + Vector2.Up * 10, mid + Vector2.Right * 6, mid + Vector2.Down * 10, mid + Vector2.Left * 6], sand);
-            rule.DrawCircle(mid, 2, NauticalPalette.Navy);
-        };
-        col.AddChild(rule);
-        col.AddChild(MenuAction("New voyage", MenuGlyph.Sail, () => { choosingBoat = true; BuildMenu(); }, true));
-        col.AddChild(MenuAction($"Harbor    ·    {captain.Silver} silver", MenuGlyph.Harbor, () => Open(PortPage.Harbor)));
-        col.AddChild(MenuAction("Captain’s handbook", MenuGlyph.Book, () => { controls = true; BuildMenu(); }));
-    }
-    void BoatMenu()
-    {
-        var col = Panel(660, "New voyage", "Choose your boat", "One starting weapon. One open slot. Survive 16 minutes and defeat the Crownclaw.");
-        var choices = new HBoxContainer();
-        choices.AddThemeConstantOverride("separation", 10);
-        col.AddChild(choices);
-        foreach (var boat in Enum.GetValues<BoatKind>())
-        {
-            string name = BoatSpec.For(boat).Name;
-            bool owned = captain.Owns(boat);
-            var choice = Button(name + (owned ? "" : "   ·   Locked"), () =>
+            Disc(p, 52, Ink);
+            Ring(p, 46, Gold);
+            if (Run.Tide == 3)
             {
-                if (!owned) { Open(PortPage.Shipyard); return; }
-                SelectBoat(boat);
-                BuildMenu();
-            }, selectedBoat == boat);
-            choice.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            choices.AddChild(choice);
+                DrawColoredPolygon([p + new Vector2(-28,-14), p + new Vector2(-13,0), p + new Vector2(0,-22),
+                    p + new Vector2(13,0), p + new Vector2(28,-14), p + new Vector2(21,13), p + new Vector2(-21,13)], Gold);
+                Line(p + new Vector2(-21,19), p + new Vector2(21,19), Gold, 5);
+                Star(p, 7, Red);
+            }
+            else Pearl(p, 26);
         }
-        var spec = BoatSpec.For(selectedBoat);
-        col.AddChild(Label($"{spec.Ability}    ·    {spec.Hull} hull    ·    {spec.Speed} speed", 22, true, NauticalPalette.Aqua));
-        col.AddChild(Label(spec.Description, 19));
-        if (captain.Quest != Contract.None) col.AddChild(Label("Contract    ·    " + Captain.TaskName(captain.Quest), 18));
-        if (captain.Stores != Supply.None || captain.Rerolls > 0)
-        {
-            string pack = captain.Stores == Supply.None ? "" : $"Provision    ·    {captain.Stores}     /     ";
-            col.AddChild(Label($"{pack}Rerolls    ·    {captain.Rerolls}", 18));
-        }
-        var launch = MenuAction("Set sail", MenuGlyph.Sail, Start, true);
-        col.AddChild(launch);
-        launch.GrabFocus();
-        col.AddChild(Button("Back", () => { choosingBoat = false; BuildMenu(); }));
-    }
-    void UpgradeMenu()
-    {
-        string category = Run.UpgradeChoices.Count == 0 ? "All fitted"
-            : Run.UpgradeChoices[0] < Run.Weapons.Length ? "Weapons" : "Boat upgrades";
-        string hint = category == "Weapons" && Run.WeaponCount == 1
-            ? "A new weapon fills your last slot for this voyage." : Run.Evolution != "" ? $"Active evolution    ·    {Run.Evolution}" : "Choose one fitting for this voyage.";
-        var col = Panel(740, $"Level {Run.Level}    /    {Run.Spec.Name}", category, hint);
-        foreach (int option in Run.UpgradeChoices) AddUpgradeRow(col, option);
-        if (Run.CanReroll) col.AddChild(Button($"Reroll    ·    {Run.Rerolls} left", () => { Run.Reroll(); BuildMenu(); }));
-        if (Run.UpgradeChoices.Count == 0) col.AddChild(Button("Restore 25 health", () => { Run.TakeUpgradeHeal(); BuildMenu(); }, true));
-    }
-    void AddUpgradeRow(VBoxContainer column, int option)
-    {
-        var button = Button("", () => { if (Run.Upgrade(option)) BuildMenu(); });
-        string combo = Run.Rank(option) == 0 && option < 6 ? Run.Combo(option) : "";
-        button.CustomMinimumSize = new(0, combo == "" ? 106 : 132);
-        button.TooltipText = Voyage.UpgradeNames[option];
-        // Child content stays readable while the entire row handles mouse and keyboard input.
-        button.AddThemeStyleboxOverride("hover", Box(new Color("194454"), 9, NauticalPalette.Aqua));
-        button.AddThemeStyleboxOverride("pressed", Box(new Color("205463"), 9, NauticalPalette.Aqua));
-        column.AddChild(button);
-        var row = new HBoxContainer();
-        row.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        row.OffsetLeft = row.OffsetTop = 16; row.OffsetRight = row.OffsetBottom = -16;
-        row.AddThemeConstantOverride("separation", 18); button.AddChild(row);
-        row.AddChild(new UpgradeSymbol { Kind = option, CustomMinimumSize = new(40, 40), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
-        var text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-        text.AddThemeConstantOverride("separation", 6); row.AddChild(text);
-        string rank = Run.Rank(option) == 0 ? "New" : $"Level {Run.Rank(option)} → {Run.Rank(option) + 1}";
-        text.AddChild(Label($"{Voyage.UpgradeNames[option]} · {rank}", 23, true));
-        text.AddChild(Label(Run.UpgradeBenefit(option), 18));
-        if (combo != "") text.AddChild(Label(combo, 17, true, new Color("edc77e")));
-        ReleaseMenuInput(row);
-    }
-    void BuildMenu()
-    {
-        if (menuRoot != null) { layer.RemoveChild(menuRoot); menuRoot.QueueFree(); }
-        menuRoot = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-        menuRoot.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        layer.AddChild(menuRoot);
-        shownMode = Run.Mode;
-        if (!title && Run.IsActive && !controls) return;
-        if (!title || controls || choosingBoat || port != PortPage.None)
-        {
-            var shade = new ColorRect { Color = new(.01f, .065f, .12f, .61f), MouseFilter = Control.MouseFilterEnum.Stop };
-            shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            menuRoot.AddChild(shade);
-        }
-        if (controls) Handbook();
-        else if (port != PortPage.None) HarborMenu();
-        else if (title && choosingBoat) BoatMenu();
-        else if (title) TitleMenu();
-        else if (Run.Mode == VoyageMode.Upgrade) UpgradeMenu();
-        else if (Run.Mode == VoyageMode.Paused)
-        {
-            var col = Panel(600, "Paused", "At anchor", Run.BossSlain ? "Open seas  ·  the Crownclaw has fallen." :
-                Run.BossSpawned ? "Defeat the Crownclaw. Dodge while its shell is closed." : "Survive until 16:00, then defeat the Crownclaw.");
-            col.AddChild(MenuAction("Resume voyage", MenuGlyph.Sail, () => { Run.Mode = VoyageMode.Sailing; BuildMenu(); }, true));
-            col.AddChild(MenuAction("Captain’s handbook", MenuGlyph.Book, () => { controls = true; BuildMenu(); }));
-            col.AddChild(Button(muted ? "Sound off    ·    M" : "Sound on    ·    M", ToggleAudio));
-            col.AddChild(MenuAction("End voyage and dock", MenuGlyph.Harbor, () => BackToTitle(PortPage.Harbor)));
-        }
-        else
-        {
-            Record();
-            bool won = Run.BossSlain;
-            var col = Panel(630, won ? "Voyage complete" : "Voyage ended", won ? "The sea is yours" : "Lost to the deep",
-                $"{(int)Run.CombatTime / 60:00}:{(int)Run.CombatTime % 60:00}    ·    {Run.Kills} beasts    ·    Level {Run.Level}    ·    +{Run.SilverEarned + bounty} silver");
-            col.AddChild(Label($"Islands visited    {Run.IslandsVisited}     /     Chests    {Run.TreasureCollected}     /     Leagues    {Run.Distance / 1000:0.0}", 18));
-            if (won) col.AddChild(MenuAction("Keep exploring", MenuGlyph.Chart, () => { Run.Mode = VoyageMode.Sailing; BuildMenu(); }, true));
-            else col.AddChild(MenuAction("Sail again", MenuGlyph.Sail, Start, true));
-            col.AddChild(MenuAction("Return to harbor", MenuGlyph.Harbor, () => BackToTitle(PortPage.Harbor)));
-            col.AddChild(Button("Back to title", () => BackToTitle()));
-        }
-        if (!choosingBoat || !title || controls) FocusFirst(menuRoot);
-        menuRoot.Modulate = new Color(1, 1, 1, .65f);
-        menuRoot.CreateTween().TweenProperty(menuRoot, "modulate:a", 1f, .14);
-    }
-    void Handbook()
-    {
-        var col = Panel(850, "Captain’s handbook", "A life on the water", "Survive 16 minutes. Defeat the Crownclaw to claim the sea.");
-        void Entry(string title, string detail)
-        {
-            col.AddChild(Label(title, 22, true, NauticalPalette.Aqua));
-            col.AddChild(Label(detail, 18));
-        }
-        Entry("At the helm", "WASD or arrows to steer. Click the water or chart to plot a course. Hold Space or Shift to boost, then release to refill. E or right-click uses your ability every 14 seconds. Esc pauses. M toggles sound.");
-        Entry("Read the coast", "Approach beaches for treasure and visit landmarks for supplies. Ride turquoise currents, cross a whirlpool’s eye to warp, and collect marked barrels to repair 25 hull. Return to the dock and press H to end a voyage.");
-        Entry("Build your boat", "Weapons fire automatically. Pair Cannon with Lightning, Whirlpool with Harpoon or Lightning, or Orbs with Mines to evolve. Boat upgrades and weapon choices alternate. Your fittings reset each voyage.");
-        Entry("Bring it home", "Earn silver from beasts, special encounters and tavern contracts. Buy permanent licenses or pack supplies for one voyage in the Harbor.");
-        col.AddChild(Button("Understood", () => { controls = false; BuildMenu(); }, true));
+        Text(won ? record ? "N E W    R E C O R D" : "S A F E    I N    P O R T" : $"LOST TO   /   {Run.Loss.ToUpperInvariant()}", 720, 189, 21, won ? Mint : Red);
+        Text(won ? Run.Tide == 3 ? "Crownclaw caught" : "Home with the tide" : "Lost at sea", 720, 266, 54, Ivory, true);
+        var amount = won ? (int)Math.Round(Run.Score * (double)(1 - Mathf.Pow(1 - Mathf.Clamp((clock - entered) * 1.45f, 0, 1), 3))) : Run.Score;
+        Text($"{amount:N0} {(won ? "banked" : "lost")}", 720, 359, 49, won ? Gold : Red, true);
+        Rule(720, 426, 264, Gold);
+        Text($"Nets   {Run.Hauls}    /    Dash finishes   {Run.Finishes}    /    Best haul   {Run.Biggest}    /    Chain   {Run.Peak}", 720, 482, 22, Ivory);
+        string note = unlocked != "" ? unlocked :
+            won ? $"{Run.Boat} record    {captain.Records[(int)Run.Boat]:N0}" : Run.Loss switch
+            {
+                "Whirlpool" => "Dash away from the center to escape the current.",
+                "Crab" or "Ray" or "Serpent" or "The Wraith" => "Leave more room inside your loop for a moving beast.",
+                _ => "Dash when the white ring reaches the red rim."
+            };
+        Text(note, 720, 548, 23, Mint);
+        Button(548, 633, 306, "New voyage", () => Launch(false), true);
+        Button(892, 633, 306, "Retry this sea", () => Launch(false, true));
+        Button(720, 716, 314, "Harbor", () => Launch(true));
     }
 }

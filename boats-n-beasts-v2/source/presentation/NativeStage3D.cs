@@ -10,6 +10,7 @@ public partial class NativeStage3D : Node3D
     ShaderMaterial water = null!;
     readonly Vector4[] whirlpools = new Vector4[32];
     MeshInstance3D sea = null!;
+    public static Vector2 Plan(V2 p) => new(p.X, p.Y);
     public static Vector3 Point(V2 p, float height = 0) => new(p.X * Unit, height, p.Y * Unit);
     public override void _Ready()
     {
@@ -55,10 +56,11 @@ public partial class NativeStage3D : Node3D
         water.SetShaderParameter("whirlpools", whirlpools);
         water.SetShaderParameter("whirlpool_count", count);
     }
-    public void Advance(float clock, float dusk = 0)
+    public void Advance(float clock, float dusk = 0, float squall = 0)
     {
         water.SetShaderParameter("clock", clock);
         water.SetShaderParameter("dusk", dusk);
+        water.SetShaderParameter("squall", squall);
         DioramaSurface.Advance(clock);
         Whirlpool3D.Advance(clock);
     }

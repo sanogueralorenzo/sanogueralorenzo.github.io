@@ -42,26 +42,28 @@ public partial class SeaSound : Node
         wake = Voice("wake", 3, t => (rush += .16f * (Noise() - rush)) * (.7f + .15f * Wave(t * 3)), -60, true);
         void Note(string name, float start, float end, float seconds, float breath, float db = -21) =>
             Voice(name, seconds, t => MathF.Exp(-5 * t / seconds) * (Wave(t * (start + (end - start) * t / (2 * seconds))) * (1 - breath) + breath * Noise()), db);
-        Note("shot", 145, 38, .38f, .31f, -16);
-        Note("magic", 620, 1120, .29f, .03f, -28);
-        Note("arc", 950, 80, .14f, .54f, -26);
-        Note("mineDrop", 260, 58, .26f, .15f);
-        Note("harpoon", 400, 72, .20f, .36f);
-        Note("aura", 155, 310, .37f, .04f, -26);
-        Note("kill", 290, 90, .14f, .20f, -22);
+        Note("warn", 246, 196, .34f, .03f, -21);
+        Note("block", 392, 784, .48f, .08f);
+        Note("tie", 659, 880, .3f, .015f);
+        Note("select", 580, 610, .11f, .022f);
+        Note("splash", 300, 65, .44f, .48f, -22);
         Note("hurt", 120, 42, .48f, .33f, -12);
-        Note("boostStart", 80, 230, .55f, .58f, -20);
-        Note("explosion", 92, 28, .7f, .45f, -13);
-        Note("silver", 1420, 1780, .29f, .01f, -25);
+        Note("dash", 80, 230, .55f, .58f, -20);
+        Note("blast", 92, 28, .7f, .45f, -13);
         Note("bell", 665, 670, .9f, .01f, -20);
-        Note("warp", 90, 990, 1.2f, .13f);
         Voice("creak", .85f, t => Wave(182 * t + 2 * Wave(2 * t) + .06f * Wave(39 * t)) * Wave(.588f * t), -35);
         Voice("thunder", 3.5f, t => (rumble += .028f * (Noise() - rumble)) * 6 * MathF.Exp(-t) * (.85f + .25f * Wave(3 * t)), -9);
         void Chime(string name, float a, float b, float c) =>
             Voice(name, 1.4f, t => .33f * (Pluck(t, a) + Pluck(t - .09f, b) + Pluck(t - .18f, c)), -13);
-        Chime("level", 392, 494, 587);
+        Chime("haul", 294, 440, 587);
+        Voice("finish", 1.5f, t => .3f * (Pluck(t, 294) + Pluck(t - .04f, 440)
+            + Pluck(t - .08f, 587) + Pluck(t - .12f, 880) + Pluck(t - .17f, 1175)), -11);
+        Chime("steal", 880, 1175, 1319);
+        Chime("gold", 587, 784, 1175);
         Chime("treasure", 523, 659, 784);
-        Chime("victory", 294, 440, 587);
+        Voice("victory", 2.45f, t =>
+            .36f * (Pluck(t, 294) + Pluck(t - .13f, 370) + Pluck(t - .26f, 440) +
+            Pluck(t - .42f, 587) + Pluck(t - .46f, 294) + Pluck(t - .5f, 740) + Pluck(t - .56f, 880)), -11);
         Chime("defeat", 294, 233, 147);
         float[] roots = [146.83f, 116.54f, 174.61f, 130.81f, 146.83f, 196, 116.54f, 130.81f];
         float[] notes = [1, 1.5f, 2, 0, 3, 2, 1.5f, 0, 1, 2, 1.5f, 2, 0, 3, 4, 0];
@@ -91,20 +93,13 @@ public partial class SeaSound : Node
     }
     static float Pluck(float t, float hz) => t <= 0 ? 0 :
         MathF.Min(1, t * 80) * MathF.Exp(-5.5f * t) * (.7f * Wave(t * hz) + .20f * Wave(t * hz * 2) + .1f * Wave(t * hz * 3));
-    public void Play(string cue)
+    public void Play(string cue, int chain = 1)
     {
         if (muted) return;
-        string key = cue switch
-        {
-            "pufferExplosion" or "bossExplosion" => "explosion",
-            "upgrade" or "heal" or "discovery" => "treasure",
-            "bulwark" => "aura",
-            "boss" => "thunder",
-            _ => cue
-        };
+        string key = cue == "boss" ? "thunder" : cue;
         if (!voices.TryGetValue(key, out var player)) return;
         if (player.Playing && player.GetPlaybackPosition() < .11f) return;
-        player.PitchScale = key is "kill" or "shot" or "arc" ? .92f + random.NextSingle() * .16f : 1;
+        player.PitchScale = key is "haul" or "finish" ? chain switch { 1 => 1, 2 => 1.125f, 3 => 1.33f, 4 => 1.5f, _ => 2 } : 1;
         player.Play();
     }
     public void Mix(float dt, Voyage r, bool menu, bool silent)
@@ -116,12 +111,13 @@ public partial class SeaSound : Node
             foreach (var voice in voices.Values) voice.StreamPaused = muted;
         }
         if (muted) return;
-        bool sailing = r.IsActive && !menu;
-        float target = sailing ? Math.Min(1, r.Enemies.Count * .05f + (r.FightingBoss ? .65f : 0)) : 0;
+        bool sailing = r.Sailing && !menu;
+        float target = sailing ? Math.Min(1, r.Tide * .12f + r.Chain * .08f + (r.Boss != null ? .55f : 0)) : 0;
         intensity = Mathf.Lerp(intensity, target, dt * 1.6f);
+        strings.PitchScale = Mathf.Lerp(strings.PitchScale, r.Tide == 2 && sailing ? .89f : 1, dt);
         drums.VolumeDb = Mathf.LinearToDb(.001f + intensity * .17f);
         strings.VolumeDb = menu ? -20 : -21 + intensity * 5;
-        sea.VolumeDb = r.Weather == SeaEvent.Storm ? -9 : -17;
+        sea.VolumeDb = r.Tide == 3 ? -9 : -17;
         float speed = sailing ? Math.Min(1, r.Velocity.Length() / 470) : 0;
         wake.VolumeDb = Mathf.LinearToDb(.001f + speed * .115f);
         if (sailing && (creakIn -= dt) <= 0) { Play("creak"); creakIn = 6 + random.NextSingle() * 9; }

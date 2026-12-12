@@ -26,6 +26,7 @@ float stroke(vec2 p, float span, float width, float bend, float aa) {
 
 void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
 uniform float dusk = 0.0;
+uniform float squall = 0.0;
 void fragment() {
     for (int i = 0; i < whirlpool_count; i++) {
         if (distance(world.xz, whirlpools[i].xy) < whirlpools[i].z) discard;
@@ -57,7 +58,22 @@ void fragment() {
     float presence = smoothstep(.48,.64,seed);
     float shimmer = .98 + .02*sin(clock*.52+seed*9.0);
     vec3 ivory = vec3(.965,.965,.918);
-    color = mix(color, color * vec3(.45,.46,.85) + vec3(.035,.0,.09), dusk);
+    vec2 current = water*.38 + .16*vec2(sin(water.y*.67+clock*.32),sin(water.x*.96-clock*.4));
+    float sand = smoothstep(.44,.91,field(water*.19+9.4));
+    float light = field(current+field(current*2.8-clock*.12)*.45);
+    float caustic = 1.0 - smoothstep(.01,.046,abs(light-.52));
+    color += vec3(.012,.14,.135)*sand*(.6+.3*bristle+.28*caustic);
+    float cloud = smoothstep(.31,.77,field(water*.154+vec2(clock*.074,0.0)+52.3));
+    color *= .92 + cloud*.14;
+    vec3 ghost = color*vec3(.48,.59,.98) + vec3(.038,.0,.11);
+    color = mix(color,ghost,dusk);
+    color = mix(color,color*vec3(.86,.81,.8)+vec3(.074,.005,.022)*cloud,squall);
+    float glitter = pow(max(0.0,sin(seed*132.0+clock*1.8)),12.0);
+    vec2 offset = p - vec2(.48,.38);
+    vec2 shine = abs(offset);
+    float star = max(1.0-smoothstep(.0,.02,shine.x+.11*shine.y),1.0-smoothstep(.0,.02,shine.y+.17*shine.x));
+    color += mix(vec3(.6,.55,.36),vec3(.24,.92,.86),dusk)*star*glitter*cloud;
+    glint *= .6+.25*sin(clock*1.7+seed*135.0);
     ALBEDO = linear_color(mix(color, ivory, glint * presence * shimmer * .52));
 }
 

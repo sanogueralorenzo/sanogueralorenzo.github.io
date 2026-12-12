@@ -57,8 +57,7 @@ public sealed class OceanWorld(uint seed)
     public const float BarrelSpacing = 900;
     public uint Seed { get; } = seed;
     public Dictionary<ChunkKey, OceanChunk> Loaded { get; } = new();
-    public Dictionary<string, int> Depletion { get; } = new();
-    public HashSet<string> Discovered { get; } = new();
+    public HashSet<string> Depletion { get; } = new();
     private ChunkKey? lastCenter;
     private Place[] activePlaces = [];
     public static ChunkKey KeyAt(Vector2 p) => new((int)MathF.Floor((p.X + 600) / ChunkSize), (int)MathF.Floor((p.Y + 600) / ChunkSize));
@@ -259,7 +258,7 @@ public sealed class OceanWorld(uint seed)
         return depth > 0;
     }
     public bool IsWater(Vector2 position, float clearance = 24) => !Places.Any(p => IsSolid(p) && Overlap(p, position, clearance, out _, out _));
-    public Vector2 Slide(Vector2 old, Vector2 target, float radius)
+    public Vector2 Slide(Vector2 target, float radius)
     {
         foreach (var p in Places)
         {
@@ -267,23 +266,6 @@ public sealed class OceanWorld(uint seed)
             if (Overlap(p, target, radius, out var normal, out float depth)) target += normal * depth;
         }
         return target;
-    }
-    public Vector2 Avoid(Vector2 position, Vector2 motion, float radius, int id)
-    {
-        // Choose a stable tangent before contact so chasing enemies can round an island.
-        float length = motion.Length(); if (length < .01f) return motion;
-        var forward = motion / length;
-        foreach (var p in Places)
-        {
-            if (!IsSolid(p)) continue;
-            var to = p.Position - position; float distance = to.Length();
-            if (distance > p.Radius * 1.04f + radius + 90 || Vector2.Dot(to, forward) < 0) continue;
-            if (p.Shape != null && !Overlap(p, position + forward * 90, radius, out _, out _)) continue;
-            var normal = Unit(to); float cross = forward.X * normal.Y - forward.Y * normal.X;
-            float side = Math.Abs(cross) < .08f ? (id % 2 == 0 ? 1 : -1) : -MathF.Sign(cross);
-            return Unit(forward * .35f + new Vector2(-normal.Y, normal.X) * side) * length;
-        }
-        return motion;
     }
     public static Vector2 Unit(Vector2 v, Vector2 fallback = default) => v.LengthSquared() > .0001f ? Vector2.Normalize(v) : fallback;
 }

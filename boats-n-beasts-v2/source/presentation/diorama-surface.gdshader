@@ -57,10 +57,15 @@ float sail_ink(vec2 point) {
 void fragment() {
     vec3 shell=mix(COLOR.rgb,vec3(.94,.25,.14),swelling*.8);
     if (sail_motion) {
-        shell = mix(shell, vec3(.10,.17,.19), sail_ink(pigment_position.xy));
+        if (tint == 5) {
+            float trim = step(.25, abs(pigment_position.x));
+            shell = mix(vec3(.11,.19,.29), vec3(.99,.72,.22), max(trim, sail_ink(pigment_position.xy)));
+        } else {
+            shell = mix(shell, vec3(.10,.17,.19), sail_ink(pigment_position.xy));
+        }
     }
     if (tint == 1) shell = mix(shell,vec3(1.0,.74,.14),.78);
-    if (tint == 2) shell = mix(shell,vec3(.30,.98,.92),.8);
+    if (tint == 2) shell = mix(shell,vec3(.30,.98,.92),.55);
     if (tint == 3) shell = mix(shell,vec3(.39,.55,.72),.85);
     if (tint == 4) shell *= vec3(1.2,.60,.52);
     shell = mix(shell,vec3(1.0,.95,.80),flash*.65);

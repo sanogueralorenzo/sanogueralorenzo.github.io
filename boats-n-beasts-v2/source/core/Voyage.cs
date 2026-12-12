@@ -1,347 +1,248 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum VoyageMode { Sailing, Upgrade, Paused, Defeat, Victory }
-public enum BoatKind { Cutter, Trawler, Mage }
-public enum EnemyKind { Crab, Puffer, Serpent, Ray, Leviathan }
-public enum WeaponKind { Cannon, Harpoon, Mine, Coil, Undertow, Arcane }
-public sealed class Enemy
-{
-    public Role Role;
-    public int Id; public EnemyKind Kind; public Vector2 Position, Direction;
-    public float Health, MaxHealth, Time, AttackClock, Telegraph, Dash, HitFlash, Pull, Fuse;
-    public float SpeedMultiplier = 1, Shell;
-    public int Phase;
-    public const float PufferFuseDuration = 1.05f, PufferTriggerRadius = 125, PufferBlastRadius = 155;
-    public const float EmergenceDuration = .45f;
-    public bool Emerging => Time < EmergenceDuration;
-    public float Radius => Role == Role.Admiral ? 55 : Role == Role.Guard ? 40 : Kind == EnemyKind.Leviathan ? 74 : Kind == EnemyKind.Serpent ? 31 : 27;
-    public float SwimSpeed => (Kind == EnemyKind.Crab ? 83 : Kind == EnemyKind.Puffer ? 105
-        : Kind == EnemyKind.Serpent ? 111 : Kind == EnemyKind.Ray ? 135 : 73) * SpeedMultiplier;
-}
-public sealed class Shot
-{
-    public Vector2 Position, Previous, Velocity, Target;
-    public float Damage, Life, Radius, Age, FlightDuration; public bool Hostile;
-    public WeaponKind Kind; public int Pierce, Bounces;
-    public HashSet<int> Hit = new();
-}
-public readonly record struct GameEvent(string Kind, Vector2 Position, float Value = 0, Vector2 End = default, string Message = "");
-public readonly record struct SailInput(Vector2 Move, bool Boost, bool Ability = false);
+public enum VoyageMode { Sailing, Draft, Anchorage, Returned, Sunk }
+public readonly record struct GameEvent(string Kind, Vector2 Position, int Value = 0, Vector2[]? Loop = null);
+
 public sealed partial class Voyage
 {
-    public OceanWorld World { get; }
-    public SeedRandom Random;
-    SeedRandom buildRandom;
-    SeedRandom silverRandom;
-    public int SilverEarned { get; private set; }
-    public float NextSilverTime { get; private set; }
-    float SilverInterval() => 30 + silverRandom.Unit() * 20;
-    public SpawnDirector Director { get; } = new();
-    public VoyageMode Mode = VoyageMode.Sailing;
-    public bool IsActive => Mode == VoyageMode.Sailing;
-    public BoatKind Boat { get; }
-    public Vector2 Position, Velocity;
-    public float Heading, Health, Boost = 100, CombatTime, Invulnerable, Distance, MaxDistance;
-    public int Kills, Level = 1, Xp, HullRank, EngineRank, ReloadRank, AreaRank;
-    public float AbilityCharge;
-    public float FireRateMultiplier => (Overdrive > 0 ? 2.6f : Boat == BoatKind.Cutter && IsBoosting ? 1.65f : 1) *
-        (1 + .08f * Crew) * (Rally > 0 ? 1.35f : 1);
-    public readonly List<int> UpgradeChoices = new();
-    public bool BossSpawned, BossSlain;
-    public bool FightingBoss => BossSpawned && !BossSlain;
-    public bool BoostExhausted { get; private set; }
-    public const int WeaponSlots = 2;
-    public int WeaponCount => Weapons.Count(rank => rank > 0);
-    public readonly int[] Weapons = new int[6];
-    public readonly float[] Cooldowns = new float[6];
-    public readonly List<Enemy> Enemies = new();
-    public readonly List<Shot> Shots = new();
+    public readonly OceanWorld World;
+    public readonly BoatKind Boat;
+    public readonly Wake Wake = new();
     public readonly List<GameEvent> Events = new();
-    public int BeastsSeen { get; private set; }
-    int NextEnemyId;
-    public BoatSpec Spec => BoatSpec.For(Boat);
-    public float MaxHealth => Spec.Hull + HullRank * 25;
-    public float Speed => Spec.Speed * (1 + EngineRank * .1f);
-    public int PendingUpgrades { get; private set; }
-    public float WhirlpoolRadius => (182 + Math.Max(0, Weapons[4] - 1) * 30) * Area;
-    public int NextXp => Level switch { 1 => 4, 2 => 8, 3 => 12, _ => 7 + Level * 3 };
-    public float Area => 1 + AreaRank * .15f;
-    public Voyage(uint seed, BoatKind boat, Supply supply = Supply.None, int rerolls = 0)
+    public readonly HashSet<Charm> Charms = new();
+    public readonly List<Charm> Choices = new();
+    public readonly List<Vector2> Pearls = new();
+    public Vector2 Position { get; private set; } = StartingArea.Spawn;
+    public Vector2 Velocity { get; private set; }
+    public float Heading { get; private set; } = MathF.PI;
+    public VoyageMode Mode { get; private set; }
+    public int Tide { get; private set; } = 1;
+    public int Score { get; private set; }
+    public int Cargo { get; private set; }
+    public int Hull { get; private set; }
+    public int Finishes { get; private set; }
+    public int Hauls { get; private set; }
+    public int Biggest { get; private set; }
+    public int Stolen { get; private set; }
+    public int Chain { get; private set; }
+    public int Peak { get; private set; }
+    public float ChainLeft { get; private set; }
+    public float Shield { get; private set; }
+    public float Dash { get; private set; }
+    public float Cooldown { get; private set; }
+    public float Gold { get; private set; }
+    public bool Plated { get; private set; }
+    public string Loss { get; private set; } = "";
+    public int Target => Tide switch { 1 => 16, 2 => 29, _ => 43 };
+    public string Sea => Tide switch { 1 => "Sunlit Bay", 2 => "Ghostwater", _ => "Storm Crown" };
+    public string Guardian => Tide switch { 1 => "Red Admiral", 2 => "The Wraith", _ => "Crownclaw" };
+    public int Capacity => (Boat == BoatKind.Trawler ? 5 : Boat == BoatKind.Mage ? 3 : 4) + (Has(Charm.Heart) ? 1 : 0);
+    public float Reach => (Boat == BoatKind.Trawler ? 2700 : 2150) + (Has(Charm.Spool) ? 850 : 0);
+    public float Margin => (Boat == BoatKind.Trawler ? 65 : 36) + (Has(Charm.Magnet) ? 80 : 0);
+    public float ChainWindow => (Boat == BoatKind.Mage ? 14 : 10) + (Has(Charm.Hourglass) ? 6 : 0);
+    public const float GoldDuration = 3.25f;
+    public float DashDelay => Has(Charm.Wings) ? 2.1f : 4;
+    public float Speed => Boat switch { BoatKind.Cutter => 322, BoatKind.Trawler => 262, _ => 304 };
+    public bool Safe => Shield > 0 || Gold > 0 || Dash > 0;
+    public int Multiplier => Math.Clamp(Chain, 1, Boat == BoatKind.Mage ? 6 : 4);
+    SeedRandom rng, charms;
+    float transition;
+    VoyageMode pending;
+    public bool Sailing => Mode == VoyageMode.Sailing && transition <= 0;
+    bool Has(Charm charm) => Charms.Contains(charm);
+    public Voyage(uint seed, BoatKind boat)
     {
-        World = new(seed); Random = new(seed ^ 0xa129f); buildRandom = new(seed ^ 0x77291); Boat = boat; Health = MaxHealth;
-        silverRandom = new(seed ^ 0xfaa79);
-        Rerolls = rerolls;
-        if (supply == Supply.Chart) ChartTime = 90;
-        if (supply == Supply.Wind) Tailwind = 60;
-        if (supply == Supply.Crew) Crew = 1;
-        Weapons[boat == BoatKind.Cutter ? 0 : boat == BoatKind.Trawler ? 4 : 5] = 1;
-        NextSilverTime = SilverInterval();
-        Position = StartingArea.Spawn;
-        Heading = MathF.PI;
+        World = new(seed);
         World.Stream(Position);
+        Boat = boat;
+        rng = new(seed);
+        charms = new(seed ^ 0x8df72u);
+        Hull = Capacity;
+        Wake.Reset(Position);
+        Shoal(First, true);
     }
-    public void Tick(float dt, SailInput input)
+    void Settle(VoyageMode mode)
     {
-        dt = Math.Clamp(dt, 0, .05f);
-        if (!IsActive) return;
-        CombatTime += dt; Invulnerable = Math.Max(0, Invulnerable - dt);
-        AbilityCooldown = Math.Max(0, AbilityCooldown - dt);
-        Ward = Math.Max(0, Ward - dt);
-        Overdrive = Math.Max(0, Overdrive - dt);
-        if (input.Ability) Activate();
-        UpdateMovement(dt, input);
+        transition = .82f;
+        pending = mode;
+    }
+    void Draft()
+    {
+        Choices.Clear();
+        void Offer(params Charm[] group)
+        {
+            var pool = group.Where(c => !Has(c)).ToArray();
+            Choices.Add(pool[charms.Index(pool.Length)]);
+        }
+        Offer(Charm.Heart, Charm.Shell, Charm.Surge);
+        Offer(Charm.Magnet, Charm.Spool, Charm.Wings);
+        Offer(Charm.Fortune, Charm.Hourglass, Charm.Twin);
+        Mode = VoyageMode.Draft;
+    }
+    public void Choose(int slot)
+    {
+        if (Mode != VoyageMode.Draft || slot < 0 || slot >= Choices.Count) return;
+        Charms.Add(Choices[slot]);
+        if (Choices[slot] == Charm.Heart) Hull = Math.Min(Capacity, Hull + 2);
+        Plated = Has(Charm.Shell);
+        Shield = 2;
+        Mode = VoyageMode.Sailing;
+        if (Cargo >= Target) Summon();
+        else Refill();
+    }
+    public void Bank()
+    {
+        if (Mode == VoyageMode.Anchorage) Mode = VoyageMode.Returned;
+    }
+    public void Risk()
+    {
+        if (Mode != VoyageMode.Anchorage || Tide >= 3) return;
+        Tide++;
+        Cargo = Chain = 0;
+        Dash = Cooldown = Gold = ChainLeft = 0;
+        Hull = Math.Min(Capacity, Hull + 1);
+        Wake.Reset(Position);
+        Draft();
+    }
+    public void Tick(float dt, Vector2 steer, bool dash)
+    {
+        if (Mode != VoyageMode.Sailing) return;
+        if (transition > 0)
+        {
+            transition -= dt;
+            if (transition <= 0)
+            {
+                if (pending == VoyageMode.Draft) Draft();
+                else Mode = pending;
+            }
+            return;
+        }
+        Shield = Math.Max(0, Shield - dt);
+        Gold = Math.Max(0, Gold - dt);
+        Dash = Math.Max(0, Dash - dt);
+        Cooldown = Math.Max(0, Cooldown - dt);
+        if (dash && Cooldown == 0)
+        {
+            Dash = .58f;
+            Cooldown = DashDelay;
+            Events.Add(new("dash", Position));
+        }
+        ChainLeft = Math.Max(0, ChainLeft - dt);
+        if (ChainLeft <= 0) Chain = 0;
+        var target = OceanWorld.Unit(steer) * Speed * (Dash > 0 ? 1.86f : Gold > 0 ? 1.15f : 1);
+        Velocity = Vector2.Lerp(Velocity, target, 1 - MathF.Exp(-dt * (steer == default ? 14 : 10)));
+        if (Velocity.LengthSquared() > 100)
+        {
+            float angle = MathF.Atan2(Velocity.X, -Velocity.Y) - Heading;
+            Heading += MathF.Atan2(MathF.Sin(angle), MathF.Cos(angle)) * (1 - MathF.Exp(-dt * 16));
+        }
+        Position = World.Slide(Position + (Velocity + World.FlowAt(Position)) * dt, 36);
+        World.Stream(Position);
         Explore(dt);
-        UpdateEvents(dt);
-        CollectEncounters();
-        int spawn = Director.Tick(dt, CombatTime, Enemies.Count(e => e.Kind != EnemyKind.Leviathan), BossSpawned || Weather == SeaEvent.Admiral);
-        if (!BossSlain && spawn > 0 && Spawn())
-        {
-            var newcomer = Enemies[^1];
-            if (Weather == SeaEvent.Ghosts && Random.Unit() < .4f)
-            {
-                newcomer.Role = Role.Phantom;
-                newcomer.SpeedMultiplier *= 1.25f;
-            }
-            else if (!BossSpawned && CombatTime > 180 && NextEnemyId % 11 == 0)
-            {
-                newcomer.Role = Role.Armored;
-                newcomer.Health = newcomer.MaxHealth *= 2.4f;
-                newcomer.SpeedMultiplier *= 1.32f;
-            }
-        }
-        if (CombatTime >= SpawnDirector.BossArrivalSeconds && !BossSpawned)
-        {
-            if (Spawn(EnemyKind.Leviathan))
-            {
-                BossSpawned = true;
-                Boost = 100;
-                AbilityCooldown = 0;
-                Heal(30);
-                foreach (var escort in Enemies.Where(e => e.Kind != EnemyKind.Leviathan && e.Health > 0).OrderBy(e => Vector2.DistanceSquared(e.Position, Position)).Skip(SpawnDirector.BossEscortCount)) escort.Health = 0;
-                Events.Add(new("boss", Enemies[^1].Position));
-            }
-        }
-        UpdateAbility(dt);
-        UpdateEnemies(dt);
-        if (Health > 0 && IsActive)
-        {
-            UpdateWeapons(dt);
-            UpdateShots(dt);
-        }
-        Enemies.RemoveAll(e => e.Health <= 0 || (e.Kind != EnemyKind.Leviathan && e.Role != Role.Admiral && Vector2.DistanceSquared(e.Position, Position) > 1600 * 1600));
-        Shots.RemoveAll(s => s.Life <= 0);
-        if (Mode == VoyageMode.Victory) return;
-        if (Health <= 0) { Health = 0; Mode = VoyageMode.Defeat; Events.Add(new("defeat", Position)); }
-        else
-        {
-            while (Xp >= NextXp) { Xp -= NextXp; Level++; PendingUpgrades++; Events.Add(new("level", Position)); }
-            if (PendingUpgrades > 0) PrepareNextUpgrade();
-        }
+        if (!Sailing) return;
+        if (Wake.Extend(Position, Reach, Speed * .89f) is { } loop) Haul(loop);
+        if (Sailing) Encounter(dt);
     }
-    static float ApproachAngle(float from, float to, float amount) => from + MathF.Atan2(MathF.Sin(to - from), MathF.Cos(to - from)) * Math.Min(1, amount);
-    bool Spawn(EnemyKind? forced = null)
+    void Explore(float dt)
     {
-        if (Enemies.Count >= 80) return false;
-        var kind = forced ?? Director.Kind(CombatTime, Random.Unit());
-        Vector2 p = default;
-        for (int attempt = 0; attempt < 20; attempt++)
+        foreach (var place in World.Places)
         {
-            float angle = Random.Range(0, MathF.Tau);
-            if (forced == null && CombatTime > 60 && attempt == 0 && Velocity.LengthSquared() > 10000 && NextEnemyId % 3 == 0)
-                angle = MathF.Atan2(Velocity.Y, Velocity.X) + Random.Range(-.60f, .60f);
-            p = Position + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * Random.Range(760, 940);
-            if (World.IsWater(p, 80)) break;
-            if (attempt == 19) return false;
+            float distance = Vector2.Distance(place.Position, Position);
+            if (place.Kind == PlaceKind.Whirlpool && distance < place.Radius)
+            {
+                Position += OceanWorld.Unit(place.Position - Position) * dt * 120;
+                if (distance < 86) Hurt("Whirlpool");
+            }
+            if (place.Kind is not (PlaceKind.Barrel or PlaceKind.Treasure) || World.Depletion.Contains(place.Id)) continue;
+            if (distance > (place.Kind == PlaceKind.Barrel ? 82 : 125)) continue;
+            World.Depletion.Add(place.Id);
+            Hull = Math.Min(Capacity, Hull + 1);
+            int bonus = place.Kind == PlaceKind.Treasure ? 250 : 50;
+            Score += bonus;
+            Events.Add(new("treasure", place.Position, bonus));
         }
-        float hp = kind == EnemyKind.Leviathan ? 2050 : kind == EnemyKind.Crab ? 27 : kind == EnemyKind.Puffer ? 38 : kind == EnemyKind.Ray ? 43 : 52;
-        if (kind != EnemyKind.Leviathan) hp *= 1 + .75f * Math.Clamp((CombatTime - 120) / 810, 0, 1);
-        BeastsSeen |= 1 << (int)kind;
-        Enemies.Add(new() { Id = ++NextEnemyId, Kind = kind, Position = p, Health = hp, MaxHealth = hp, AttackClock = Random.Range(1, 3), SpeedMultiplier = Random.Range(.85f, 1.4f) });
-        return true;
     }
-    void UpdateEnemies(float dt)
+    void Hurt(string cause)
     {
-        // Pairwise separation keeps nearby silhouettes legible.
-        foreach (var e in Enemies)
+        if (Safe || !Sailing) return;
+        Shield = 1.65f;
+        if (Plated)
         {
-            if (e.Health <= 0) continue;
-            e.Time += dt;
-            if (e.Emerging) continue;
-            e.Shell = Math.Max(0, e.Shell - dt);
-            e.AttackClock -= dt; e.HitFlash = Math.Max(0, e.HitFlash - dt);
-            Vector2 d = Position - e.Position; float distance = d.Length(); Vector2 dir = OceanWorld.Unit(d, Vector2.UnitY);
-            float speed = e.SwimSpeed;
-            Vector2 motion = dir;
-            if (e.Kind == EnemyKind.Puffer)
-            {
-                // Once armed, hold still and commit to the blast; sailing away avoids it.
-                if (e.Fuse > 0)
-                {
-                    e.Fuse = Math.Max(0, e.Fuse - dt);
-                    if (e.Fuse <= 0)
-                    {
-                        e.Health = 0;
-                        Events.Add(new("pufferExplosion", e.Position, Enemy.PufferBlastRadius));
-                        if (distance < Enemy.PufferBlastRadius + 23)
-                            DamagePlayer(22);
-                    }
-                    continue;
-                }
-                else if (distance <= Enemy.PufferTriggerRadius)
-                {
-                    e.Fuse = Enemy.PufferFuseDuration;
-                    continue;
-                }
-            }
-            if (e.Kind == EnemyKind.Serpent)
-            {
-                if (e.AttackClock <= 0 && e.Dash <= 0) { e.Telegraph = .85f; e.Direction = dir; e.AttackClock = 4.3f; }
-                if (e.Telegraph > 0) { e.Telegraph -= dt; motion *= .1f; if (e.Telegraph <= 0) e.Dash = .7f; }
-                if (e.Dash > 0) { e.Dash -= dt; motion = e.Direction; speed *= 3.4f; }
-            }
-            if (e.Kind == EnemyKind.Ray)
-            {
-                // Weave toward the boat and attack by contact, never by firing.
-                var side = new Vector2(-dir.Y, dir.X);
-                motion = OceanWorld.Unit(dir + side * (.4f * MathF.Sin(e.Time * 2 + e.Id)));
-            }
-            if (e.Role == Role.Migrant) motion = e.Direction;
-            if (e.Role == Role.Golden) motion = -dir;
-            if (e.Kind == EnemyKind.Leviathan || e.Role == Role.Admiral)
-            {
-                if (distance > 1200) e.Position = World.Slide(Position, Position - dir * 1000, e.Radius);
-                if (e.AttackClock <= 0)
-                {
-                    ThrowBossBombs(e);
-                    e.AttackClock = e.Role == Role.Admiral ? 4.5f : 4.1f - e.Phase * .6f;
-                }
-                if (distance < 220) motion *= .2f;
-            }
-            foreach (var other in Enemies)
-            {
-                if (other == e || other.Health <= 0) continue;
-                var sep = e.Position - other.Position; float len = sep.Length();
-                if (len > .1f && len < e.Radius + other.Radius) motion += sep / len * .65f;
-            }
-            if (e.Pull > 0)
-            {
-                e.Pull = Math.Max(0, e.Pull - dt);
-                if (distance > 110) motion += dir * ((320 + (Weapons[1] - 1) * 160) / speed) * (e.Kind == EnemyKind.Leviathan ? .25f : 1);
-            }
-            motion = World.Avoid(e.Position, motion, e.Radius, e.Id);
-            e.Position = World.Slide(e.Position, e.Position + motion * speed * dt, e.Radius);
-            if (e.Kind != EnemyKind.Puffer && distance < e.Radius + 23) DamagePlayer(e.Kind == EnemyKind.Leviathan ? 24 : 11);
+            Plated = false;
+            Events.Add(new("block", Position));
+            return;
         }
+        Chain = 0;
+        ChainLeft = 0;
+        Events.Add(new("hurt", Position));
+        if (--Hull > 0) return;
+        Loss = cause;
+        Settle(VoyageMode.Sunk);
     }
-    void ThrowBossBombs(Enemy boss)
+    int Value(int pearls, int beasts, bool boss) => pearls + beasts * (Has(Charm.Twin) ? 4 : 2) + (boss ? 5 : 0);
+    public int Estimate(Vector2[] loop)
     {
-        var center = Position;
-        int count = boss.Role == Role.Admiral ? 1 : 3 + boss.Phase;
-        float phase = Random.Range(0, MathF.Tau);
-        for (int i = 0; i < count && Shots.Count < 360; i++)
+        int pearls = Pearls.Count(p => Wake.Contains(loop, p, Margin));
+        int beasts = Enemies.Count(e => e != Boss && Wake.Contains(loop, e.Position, Margin + e.Radius));
+        return Value(pearls, beasts, CaughtBoss(loop));
+    }
+    bool CaughtBoss(Vector2[] loop) => Boss is { } boss && Wake.Contains(loop, boss.Position, Margin + boss.Radius);
+    void Haul(Vector2[] loop)
+    {
+        int pearls = 0;
+        for (int i = Pearls.Count - 1; i >= 0; --i)
         {
-            var target = center;
-            if (i > 0)
-            {
-                float angle = phase + (i - 1) * MathF.Tau / (count - 1);
-                target += new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * Random.Range(150, 240);
-                if (!World.IsWater(target, 20)) continue;
-            }
-            float flight = 1.25f + i * .18f;
-            Shots.Add(new() { Hostile = true, Position = boss.Position, Previous = boss.Position,
-                Target = target, Velocity = (target - boss.Position) / flight, FlightDuration = flight,
-                Damage = boss.Role == Role.Admiral ? 22 : 30, Life = flight, Radius = 140 });
+            if (!Wake.Contains(loop, Pearls[i], Margin)) continue;
+            Events.Add(new("pearl", Pearls[i]));
+            Pearls.RemoveAt(i);
+            pearls++;
         }
-    }
-    void DamagePlayer(float damage)
-    {
-        if (Invulnerable > 0 || !IsActive) return;
-        Health -= damage; Invulnerable = .8f; Events.Add(new("hurt", Position, damage));
-    }
-    void Hit(Enemy e, float damage)
-    {
-        if (e.Health <= 0 || e.Shell > 0 || Health <= 0) return;
-        if (e.Kind == EnemyKind.Leviathan)
+        int beasts = 0;
+        bool caughtBoss = CaughtBoss(loop);
+        foreach (var enemy in Enemies.ToArray())
         {
-            damage *= .65f;
-            float threshold = e.MaxHealth * (2 - e.Phase) / 3;
-            if (e.Phase < 2 && e.Health - damage <= threshold)
+            if (enemy == Boss || !Wake.Contains(loop, enemy.Position, Margin + enemy.Radius)) continue;
+            Events.Add(new("splash", enemy.Position));
+            Enemies.Remove(enemy);
+            beasts++;
+        }
+        int haul = Value(pearls, beasts, caughtBoss);
+        if (haul > 0)
+        {
+            int stolen = Dangers.RemoveAll(d => Wake.Contains(loop, d.Position, Margin));
+            if (stolen > 0)
             {
-                e.Health = threshold;
-                e.Shell = 4;
-                e.AttackClock = .1f;
-                e.Phase++;
-                Notice("Shell closed  ·  dodge the barrage");
-                Events.Add(new("thunder", e.Position));
-                return;
+                Stolen += stolen;
+                haul += 2 * stolen;
+                Events.Add(new("steal", Position, stolen));
             }
         }
-        e.Health -= damage; e.HitFlash = .12f; Events.Add(new("hit", e.Position, damage));
-        if (e.Health > 0) return;
-        Kills++; Xp += e.Kind == EnemyKind.Leviathan ? 25 : 1;
-        switch (e.Role)
+        Events.Add(new("net", Position, haul, loop));
+        if (haul == 0) return;
+        Hauls++;
+        Biggest = Math.Max(Biggest, haul);
+        Cargo += haul;
+        Peak = Math.Max(Peak, ++Chain);
+        ChainLeft = ChainWindow;
+        int gain = (10 * haul + 5 * haul * (haul - 1)) * Multiplier;
+        if (Has(Charm.Fortune)) gain += gain / 2;
+        if (Dash > 0)
         {
-            case Role.Admiral:
-                AdmiralSlain = true;
-                Xp += 28; Earn(5);
-                Notice("Red Admiral defeated  ·  +5 silver");
-                break;
-            case Role.Guard:
-                Xp += 17; Earn(2);
-                Notice("Cave treasure  ·  +18 XP and 2 silver");
-                Events.Add(new("treasure", e.Position, 18));
-                break;
-            case Role.Golden:
-                Xp += 24; Earn(4);
-                Notice("Golden quarry  ·  +25 XP and 4 silver");
-                break;
-            case Role.Phantom: case Role.Armored: Xp += 2; break;
+            Finishes++;
+            gain *= 2;
         }
-        if (CombatTime >= NextSilverTime)
+        Score += gain;
+        Events.Add(new(Dash > 0 ? "finish" : "haul", Position, gain));
+        Cooldown = 0;
+        if (Chain % (Has(Charm.Surge) ? 2 : 3) == 0)
         {
-            Earn(1);
-            NextSilverTime = CombatTime + SilverInterval();
+            Gold = GoldDuration;
+            Events.Add(new("gold", Position));
         }
-        Events.Add(new("kill", e.Position, e.Kind == EnemyKind.Leviathan ? 2 : 1));
-        if (e.Kind == EnemyKind.Leviathan)
-        {
-            Earn(10); BossSlain = true; Mode = VoyageMode.Victory;
-            // Mark dead/expired rather than mutate lists being traversed by the current attack.
-            foreach (var other in Enemies) other.Health = 0;
-            foreach (var shot in Shots) shot.Life = 0;
-            Events.Add(new("victory", Position)); Events.Add(new("calm", Position, 1000));
-        }
+        if (Has(Charm.Shell) && haul >= 7) Plated = true;
+        if (caughtBoss) PullBoss();
+        else if (Hauls == 1) Settle(VoyageMode.Draft);
+        else if (Cargo >= Target && Boss == null) Summon();
     }
-    void Heal(float amount)
-    {
-        float restored = Math.Min(amount, MaxHealth - Health);
-        Health += restored;
-        if (restored > 0) Events.Add(new("heal", Position, restored));
-    }
-    void UpdateAbility(float dt)
-    {
-        if (Boat != BoatKind.Trawler) return;
-        AbilityCharge += dt / 6;
-        if (AbilityCharge < 1) return;
-        AbilityCharge -= 1;
-        Events.Add(new("bulwark", Position, 270));
-        foreach (var shot in Shots) if (shot.Hostile && Vector2.Distance(shot.Position, Position) < 270) shot.Life = 0;
-        foreach (var e in Enemies)
-            if (e.Health > 0 && Vector2.Distance(e.Position, Position) < 270 + e.Radius)
-            {
-                Hit(e, 14);
-                e.Position = World.Slide(e.Position, e.Position + OceanWorld.Unit(e.Position - Position) * 65, e.Radius);
-            }
-    }
-}
-
-public sealed record BoatSpec(string Name, float Hull, float Speed, string Ability, string Description)
-{
-    public static readonly BoatSpec[] All = [
-        new("Gunboat", 100, 235, "Overdrive", "Bouncing cannonballs. Boost for 65% faster fire. E refills boost and unleashes a 4s barrage."),
-        new("Aura", 155, 185, "Aegis", "Whirlpool and a pulse every 6s that repels beasts and clears shots. E shields you for 4s."),
-        new("Mage", 115, 215, "Starfall", "Homing orbs seek the nearest beast. E casts a nova of twelve seeking stars.")
-    ];
-    public static BoatSpec For(BoatKind kind) => All[(int)kind];
 }

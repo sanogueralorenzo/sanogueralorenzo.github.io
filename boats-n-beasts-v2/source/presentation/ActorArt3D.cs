@@ -9,44 +9,37 @@ namespace BoatsNBeasts;
 public static partial class ActorArt3D
 {
     static readonly Dictionary<string, ArrayMesh> Cache = new();
-    public static void ResetCache() => Cache.Clear();
     static Material Material => DioramaSurface.Material;
     static readonly Color Cream = new("f7ddab"), Wood = new("a36a40"), Deck = new("c68c53"),
         DarkWood = new("704429"), Brass = new("d5a664"), Glass = new("284958"),
         Coral = new("e65b3c"), Shell = new("f77b49"), DarkCoral = new("a43434"),
         Eye = new("fff1c7"), Pupil = new("192e31"), Teal = new("438d88"), Purple = new("9358bd");
 
-    public static Node3D Boat(BoatKind kind, int[] weapons)
+    static readonly Vector3 BoatScale = new(1.40f, 1.32f, 1.5f);
+
+    public static Node3D Boat(BoatKind kind)
     {
-        var ranks = new int[6];
-        for (int i = 0; i < Math.Min(6, weapons.Length); i++) ranks[i] = Math.Clamp(weapons[i], 0, 8);
-        string key = $"boat-{kind}-{string.Join('-', ranks)}";
+        string key = $"boat-{kind}";
         if (!Cache.TryGetValue(key, out var mesh))
         {
             var b = new ActorGeometry();
-            BuildBoat(b, kind, ranks);
+            BuildBoat(b, kind);
             // The visual hull is larger than its simulation collider.
             b.Scale(BoatScale);
             Cache[key] = mesh = b.Mesh(Material);
         }
         var root = Instance(mesh, key);
-        if (!Cache.TryGetValue("main-sail", out var sailMesh))
+        string cloth = $"sail-{kind}";
+        if (!Cache.TryGetValue(cloth, out var sailMesh))
         {
-            var sailGeometry = new ActorGeometry(); MainSail(sailGeometry);
-            Cache["main-sail"] = sailMesh = sailGeometry.Mesh(Material);
+            var sailGeometry = new ActorGeometry(); MainSail(sailGeometry, kind);
+            Cache[cloth] = sailMesh = sailGeometry.Mesh(Material);
         }
         var sail = new MeshInstance3D { Name = "MainSail", Mesh = sailMesh, Scale = BoatScale * new Vector3(SailWidth, 1, 1),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
         sail.SetInstanceShaderParameter("sail_motion", true);
         sail.SetInstanceShaderParameter("light_through_surface", .72f);
         root.GetChild(0).AddChild(sail);
-        int starter = Starter(kind);
-        if (starter == 0) AddAimedWeapon(root, 0, Math.Max(1, ranks[0]), new(0, .26f, -.325f), 1, "AimPrimary");
-        for (int i = 0; i < ranks.Length; i++) if (i != starter && ranks[i] > 0)
-        {
-            if (i is 0 or 1) AddAimedWeapon(root, i, ranks[i], SecondaryMount, SecondarySize, "AimSecondary");
-            break;
-        }
         return root;
     }
 
@@ -83,8 +76,9 @@ public static partial class ActorArt3D
         if (root.GetChildCount() == 0) return;
         var sculpture = root.GetChild<Node3D>(0);
         bool boat = root.Name.ToString().StartsWith("boat-", StringComparison.Ordinal);
-        sculpture.Position = new Vector3(0, MathF.Sin(clock * (boat ? 2.4f : 3.5f)) * .009f, 0);
-        sculpture.Rotation = new Vector3(MathF.Sin(clock * 2.1f) * .012f,
+        float swell = boat ? .018f + .005f * speed : .024f;
+        sculpture.Position = new Vector3(0, MathF.Sin(clock * (boat ? 2.4f : 3.5f)) * swell, 0);
+        sculpture.Rotation = new Vector3(MathF.Sin(clock * 2.1f) * .012f + (boat ? speed * .011f : 0),
             0, MathF.Sin(clock * 2.7f) * (boat ? .018f : .035f));
     }
 
@@ -118,7 +112,7 @@ public static partial class ActorArt3D
         return points;
     }
 
-    static void BuildBoat(ActorGeometry b, BoatKind kind, int[] ranks)
+    static void BuildBoat(ActorGeometry b, BoatKind kind)
     {
         Color stripe = new(kind == BoatKind.Mage ? "644980" : kind == BoatKind.Trawler ? "307f78" : "205f69");
         Color gunwale = new("cc8252"), topPlank = new("b87543");
@@ -152,13 +146,13 @@ public static partial class ActorArt3D
         BoatCrew(b);
         PirateRig(b);
         RamFigurehead(b);
-        int starter = Starter(kind);
-        if (starter != 0) Equipment(b, starter, Math.Max(1, ranks[starter]), new(0, .25f, -.34f), starter == 5 ? .95f : 1);
-        // One compact stern fitting represents the second weapon slot.
-        for (int i = 0; i < ranks.Length; i++) if (i != starter && ranks[i] > 0)
+        var mount = new Vector3(0, .25f, -.34f);
+        if (kind == BoatKind.Mage) Crystal(b, mount, .94f);
+        else
         {
-            if (i is not (0 or 1)) Equipment(b, i, ranks[i], SecondaryMount, SecondarySize);
-            break;
+            for (int i = 0; i < (kind == BoatKind.Cutter ? 3 : 6); i++)
+                b.Ring(mount + Vector3.Up * .028f * i, .11f - i * .006f, .019f, Brass);
+            b.Sphere(mount + Vector3.Up * .14f, new(.065f, .082f, .065f), Coral);
         }
     }
 
@@ -193,7 +187,6 @@ public static partial class ActorArt3D
     }
 
     const float MastHeight = 1.62f, SailWidth = 1.19f;
-    public static float BoatHudHeight => (MastHeight + .025f) * BoatScale.Y;
 
     static void PirateRig(ActorGeometry b)
     {
@@ -209,7 +202,7 @@ public static partial class ActorArt3D
         b.Polygon(pennant, Coral, Vector3.Back);
     }
 
-    static void MainSail(ActorGeometry b)
+    static void MainSail(ActorGeometry b, BoatKind kind)
     {
         float WidthAt(float v) => Mathf.Lerp(.60f, .72f, v) + .16f * Mathf.Sin(v * Mathf.Pi);
         Vector3 Cloth(float u, float v) => new(
@@ -220,7 +213,8 @@ public static partial class ActorArt3D
         {
             var patch = new[] { Cloth(x / 8f, y / 8f), Cloth((x + 1) / 8f, y / 8f),
                 Cloth((x + 1) / 8f, (y + 1) / 8f), Cloth(x / 8f, (y + 1) / 8f) };
-            Color cloth = x is 0 or 7 ? Cream : new Color("f5e5be");
+            Color trim = kind switch { BoatKind.Mage => Purple, BoatKind.Trawler => Teal, _ => Coral };
+            Color cloth = x is 0 or 7 || y == 7 ? trim : new Color("fff0cc");
             b.Polygon(patch, cloth, Vector3.Forward);
         }
     }

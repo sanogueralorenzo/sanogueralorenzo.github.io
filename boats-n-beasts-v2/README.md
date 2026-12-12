@@ -1,9 +1,9 @@
 # Boats ’n’ Beasts II
 
-Sail the islands, earn silver and face the Crownclaw after 16 minutes. The Harbor offers contracts, supplies and ship licenses. V2 keeps its own captain’s log.
+Draw a loop on the sea and release to sail it, or steer with WASD or arrows. Cross your glowing wake to net pearls and beasts. Bigger catches score more. Include the center of a red warning in a catch to steal two pearls before it bursts.
 
-## Play
+Dash with Space or right-click. Cross your wake during a dash to double your catch score. Every catch restores your dash. Chain three catches to turn invincible for a few seconds. Click to sail to a point, press Escape to pause or M to toggle sound.
 
-Use .NET 10 and Godot 4.7.2 .NET with Forward+. Run `./run.command` or set `GODOT_BIN` to the engine executable. For one art preview run `./run.command --preview --once`.
+Fill the hold and circle the guardian. Bank to unlock ships or risk your score for a double payout at the next guardian. Beat Crownclaw with each ship to earn its royal sail.
 
-Steer with WASD or arrows, or click the water or chart. Hold Space or Shift to boost. Press E or right-click for your ability. Weapons aim automatically. Escape pauses, M toggles sound and H ends a voyage near the home dock.
+Run `./run.command` with .NET 10 and Godot 4.7.2 .NET with Forward+. Set `GODOT_BIN` if needed. Use `./run.command --preview --once` for an art preview.

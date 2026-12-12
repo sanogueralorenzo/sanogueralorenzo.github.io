@@ -5,226 +5,186 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    public Voyage Run = null!;
+    Voyage Run = null!;
     OceanView3D ocean = null!;
     SeaSound sound = null!;
     readonly SailingRoute route = new();
-    Vector2 uiPointer = new(-1000, -1000);
-    bool closing;
-    int gameSpeed = 1;
-    Hud hud = null!;
-    CanvasLayer layer = null!;
-    Control menuRoot = null!;
-    Font titleFont = null!, bodyFont = null!;
-    bool title = true, choosingBoat, controls, activate;
-    BoatKind selectedBoat;
-    VoyageMode shownMode;
-    uint selectedSeed = NewSeed();
-    int creditedSilver, bounty;
-    float toastTime, lootNoticeTime;
-    string toast = "", lootNotice = "";
-    V2 lootNoticePosition;
-    static uint NewSeed() => (uint)Random.Shared.NextInt64(1, 1L << 32);
-
+    readonly List<(Rect2 Rect, Action Act)> buttons = new();
+    readonly List<(GameEvent Event, float Time)> notices = new();
+    bool title = true, paused, help, muted, closing, dash;
+    float clock, entered, freeze;
+    Vector2 pointer = new(-1, -1), pressed;
+    int focus, down = -1;
+    bool keyboard, dragged;
+    bool Playing => !title && !paused && !help && Run.Mode == VoyageMode.Sailing;
+    static uint Seed() => (uint)Random.Shared.NextInt64(1, 1L << 32);
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit = false;
-        bodyFont = ThemeDB.FallbackFont;
-        titleFont = new SystemFont { FontNames = ["Georgia", "Palatino", "DejaVu Serif"], FontWeight = 650 };
         LoadProgress();
-        Run = new(selectedSeed, selectedBoat);
-        ocean = new() { Voyage = Run, Menu = true };
+        Run = new(Seed(), selected);
+        ocean = new() { Voyage = Run, Menu = true, Log = captain };
         AddChild(ocean);
         sound = new();
         AddChild(sound);
-        layer = new();
-        AddChild(layer);
-        hud = new() { Game = this, TitleFont = titleFont, BodyFont = bodyFont };
-        layer.AddChild(hud);
+        sound.Mix(0, Run, true, muted);
         GetWindow().Title = "Boats ’n’ Beasts II";
-        BuildMenu();
+        ZIndex = 5;
     }
-
-    public override void _Process(double delta)
+    void Change(bool keepCourse = false)
     {
-        if (closing) return;
-        float dt = (float)Math.Min(delta, .05);
-        if (Run.IsActive && !title)
-        {
-            toastTime = Math.Max(0, toastTime - dt);
-            lootNoticeTime = Math.Max(0, lootNoticeTime - dt);
-            for (int step = 0; step < gameSpeed && Run.IsActive; step++)
-            {
-                V2 move = new((Down(Key.D) || Down(Key.Right) ? 1 : 0) - (Down(Key.A) || Down(Key.Left) ? 1 : 0),
-                    (Down(Key.S) || Down(Key.Down) ? 1 : 0) - (Down(Key.W) || Down(Key.Up) ? 1 : 0));
-                if (move != V2.Zero) route.Clear();
-                else move = route.Steer(Run.Position, dt);
-                Run.Tick(dt, new(move, Down(Key.Space) || Down(Key.Shift), activate));
-                activate = false;
-                foreach (var ev in Run.Events) Present(ev);
-                Run.Events.Clear();
-            }
-            int reward = captain.CompleteContract(Run);
-            if (reward > 0)
-            {
-                bounty += reward;
-                Toast($"Contract complete  ·  +{reward} silver");
-                sound.Play("treasure");
-            }
-            if (Run.SilverEarned > creditedSilver || reward > 0)
-            {
-                captain.Silver += Run.SilverEarned - creditedSilver;
-                creditedSilver = Run.SilverEarned;
-                SaveProgress();
-            }
-        }
-        ocean.Destination = route.Destination;
-        ocean.Advance(dt * (Run.IsActive && !title ? gameSpeed : 1));
-        sound.Mix(dt, Run, title, muted);
-        hud.QueueRedraw();
-        if (!title && !controls && shownMode != Run.Mode) BuildMenu();
+        entered = clock;
+        buttons.Clear();
+        down = -1;
+        focus = 0;
+        dash = false;
+        if (route.Drawing || !keepCourse) route.Clear();
+        QueueRedraw();
     }
-
-    void Present(GameEvent ev)
+    void Launch(bool home, bool replay = false)
     {
-        ocean.Effect(ev);
-        sound.Play(ev.Kind);
-        switch (ev.Kind)
-        {
-            case "notice": Toast(ev.Message); break;
-            case "boss": Toast("The Crownclaw rises  ·  stay clear of the red circles"); break;
-            case "warp": route.Clear(); break;
-            case "treasure": case "heal": case "landfall": case "silver":
-                lootNotice = $"+{ev.Value:0} {(ev.Kind == "heal" ? "hull" : ev.Kind == "silver" ? "silver" : "XP")}";
-                lootNoticePosition = ev.Position;
-                lootNoticeTime = 1.35f;
-                break;
-        }
+        title = home;
+        paused = help = false;
+        Run = new(replay ? Run.World.Seed : Seed(), selected);
+        notices.Clear();
+        ocean.Menu = title;
+        ocean.Voyage = Run;
+        ocean.Reset();
+        freeze = 0;
+        if (!home) sound.Play("bell");
+        Change();
     }
-    public override void _Input(InputEvent input)
-    {
-        if (input is InputEventMouseMotion motion) uiPointer = motion.Position;
-        if (input is InputEventMouseButton mouse)
-        {
-            uiPointer = mouse.Position;
-            if (!title && Run.IsActive && mouse.Pressed && hud.EquipmentAt(mouse.Position) >= 0)
-            { GetViewport().SetInputAsHandled(); return; }
-        }
-        if (!title && input is InputEventKey key && key.PhysicalKeycode == Key.Space && !Run.IsActive)
-            GetViewport().SetInputAsHandled();
-    }
-    public override void _UnhandledInput(InputEvent input)
-    {
-        if (input is not InputEventMouseButton { Pressed: true } click || title || !Run.IsActive) return;
-        if (click.ButtonIndex == MouseButton.Left)
-        {
-            var offset = click.Position - new Vector2(GetViewportRect().Size.X - 100, 140);
-            var target = offset.Length() <= 80 ? Run.Position + new V2(offset.X, offset.Y) * Run.ChartScale : ocean.WorldPoint(click.Position);
-            route.Plot(Run.World, Run.Position, target);
-            if (route.Destination == null) Toast("No clear passage  ·  try a nearer point");
-        }
-        else if (click.ButtonIndex == MouseButton.Right) activate = true;
-        GetViewport().SetInputAsHandled();
-    }
-    static bool Down(Key key) => Input.IsPhysicalKeyPressed(key);
-    public override void _UnhandledKeyInput(InputEvent @event)
-    {
-        if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
-        if (key.Keycode == Key.Escape)
-        {
-            if (controls) controls = false;
-            else if (port != PortPage.None) port = port == PortPage.Harbor ? PortPage.None : PortPage.Harbor;
-            else if (title) choosingBoat = false;
-            else if (Run.Mode == VoyageMode.Paused) Run.Mode = VoyageMode.Sailing;
-            else if (Run.IsActive) Pause();
-            BuildMenu();
-        }
-        else if (key.Keycode == Key.M) ToggleAudio();
-        else if (!title && Run.IsActive)
-        {
-            if (key.PhysicalKeycode == Key.E) activate = true;
-            if (key.PhysicalKeycode == Key.H && Run.AtDock) { BackToTitle(PortPage.Harbor); }
-            if (key.Keycode == Key.F8 && OS.IsDebugBuild())
-            {
-                gameSpeed = gameSpeed switch { 1 => 10, 10 => 20, _ => 1 };
-                Toast($"Developer speed  ×{gameSpeed}");
-            }
-        }
-    }
-    void ToggleAudio()
+    void ToggleSound()
     {
         muted = !muted;
         SaveProgress();
-        if (!title && Run.IsActive) Toast(muted ? "Sound off" : "Sound on");
-        else BuildMenu();
     }
-    void Pause()
+    void Escape()
     {
-        route.Clear();
-        activate = false;
-        Run.Mode = VoyageMode.Paused;
+        if (help) help = false;
+        else if (title) return;
+        else if (Run.Mode == VoyageMode.Sailing) paused = !paused;
+        else if (Run.Mode is VoyageMode.Returned or VoyageMode.Sunk) Launch(true);
+        else return;
+        Change(true);
+    }
+    static bool Down(Key key) => Input.IsPhysicalKeyPressed(key);
+    public override void _Process(double delta)
+    {
+        if (closing) return;
+        var dt = (float)Math.Min(delta, .06);
+        clock += dt;
+        float elapsed = paused || help ? 0 : dt;
+        if (Playing)
+        {
+            V2 move = new((Down(Key.D) || Down(Key.Right) ? 1 : 0) - (Down(Key.A) || Down(Key.Left) ? 1 : 0),
+                (Down(Key.S) || Down(Key.Down) ? 1 : 0) - (Down(Key.W) || Down(Key.Up) ? 1 : 0));
+            if (move != default) route.Clear();
+            if (route.Drawing) elapsed *= .15f;
+            if (freeze > 0) { freeze -= dt; elapsed *= .12f; }
+            for (float left = elapsed; left > 0 && Playing;)
+            {
+                float step = Math.Min(left, 1f / 60);
+                left -= step;
+                var steer = move != default || route.Drawing ? move : route.Steer(Run.Position, step);
+                Run.Tick(step, steer, dash);
+                dash = false;
+                foreach (var ev in Run.Events) Present(ev);
+                Run.Events.Clear();
+                if (!Playing)
+                {
+                    if (Run.Mode is VoyageMode.Returned or VoyageMode.Sunk) Finish();
+                    Change();
+                }
+            }
+        }
+        ocean.Drawing = route.Drawing;
+        ocean.Advance(elapsed);
+        sound.Mix(dt, Run, !Playing, muted);
+        notices.RemoveAll(n => clock - n.Time > 1.5f);
+        QueueRedraw();
+    }
+    void Present(GameEvent ev)
+    {
+        if (ev.Kind != "victory" || Run.Tide < 3) sound.Play(ev.Kind, Run.Multiplier);
+        ocean.Effect(ev);
+        if (ev.Kind == "boss") freeze = .16f;
+        if (ev.Kind is "haul" or "finish")
+        {
+            freeze = .084f;
+            if (!route.Drawing && route.Closed) route.Clear();
+        }
+        if (ev.Kind is "haul" or "finish" or "treasure" or "hurt" or "block" or "steal" or "boss" || ev.Kind == "net" && ev.Value == 0)
+            notices.Add((ev, clock));
+    }
+    public override void _Input(InputEvent ev)
+    {
+        if (closing || Run == null) return;
+        if (ev is InputEventMouseMotion motion)
+        {
+            pointer = motion.Position;
+            keyboard = false;
+            if (pointer.DistanceTo(pressed) > 9) dragged = true;
+            if (route.Drawing && !route.Closed)
+            {
+                route.Draw(Run, ocean.WorldPoint(pointer));
+                if (route.Closed) sound.Play("tie");
+            }
+        }
+        if (ev is InputEventMouseButton mouse)
+        {
+            pointer = mouse.Position;
+            keyboard = false;
+            if (mouse.ButtonIndex == MouseButton.Right && mouse.Pressed && Playing) dash = true;
+            if (mouse.ButtonIndex != MouseButton.Left) return;
+            int hit = buttons.FindIndex(b => b.Rect.HasPoint(pointer));
+            if (mouse.Pressed)
+            {
+                pressed = pointer;
+                dragged = false;
+                down = hit;
+                if (hit < 0 && Playing && Run.Sailing) route.Begin(Run, ocean.WorldPoint(pointer));
+            }
+            else if (route.Drawing)
+            {
+                if (!dragged && !route.Closed) route.Plot(Run.World, Run.Position, ocean.WorldPoint(pointer));
+                else route.Release();
+            }
+            else if (hit >= 0 && hit == down) Activate(hit);
+        }
+        if (ev is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (key.Keycode == Key.M) ToggleSound();
+        else if (key.Keycode == Key.Escape) Escape();
+        else if (Playing)
+        {
+            if (key.Keycode is Key.Space or Key.Shift) dash = true;
+        }
+        else if (buttons.Count != 0)
+        {
+            keyboard = true;
+            if (key.Keycode is Key.Right or Key.Down or Key.Tab) focus = (focus + 1) % buttons.Count;
+            if (key.Keycode is Key.Left or Key.Up) focus = (focus + buttons.Count - 1) % buttons.Count;
+            if (key.Keycode is Key.Enter or Key.Space) Activate(focus);
+            if (Run.Mode == VoyageMode.Draft && key.Keycode is >= Key.Key1 and <= Key.Key3)
+                Activate((int)key.Keycode - (int)Key.Key1);
+        }
+    }
+    void Activate(int index)
+    {
+        if (index < 0 || index >= buttons.Count || clock - entered < .16f) return;
+        sound.Play("select");
+        down = -1;
+        buttons[index].Act();
     }
     public override void _Notification(int what)
     {
+        if (Run == null) return;
+        if (what == NotificationWMWindowFocusOut && Playing) Escape();
         if (what == NotificationWMCloseRequest && !closing)
         {
             closing = true;
-            Record();
             sound.StopAll();
-            GetTree().Paused = true;
             GetTree().CreateTimer(.12, true, false, true).Timeout += () => GetTree().Quit();
         }
-        if (!closing && what == NotificationApplicationFocusOut && Run != null && !title && Run.IsActive)
-        {
-            Pause();
-            Callable.From(BuildMenu).CallDeferred();
-        }
     }
-    void SelectBoat(BoatKind boat)
-    {
-        selectedBoat = boat;
-        Run = new(selectedSeed, boat);
-        ocean.Voyage = Run;
-    }
-    void Start()
-    {
-        lootNoticeTime = toastTime = 0;
-        creditedSilver = bounty = 0;
-        gameSpeed = 1;
-        route.Clear();
-        if (!title) { selectedSeed = NewSeed(); ocean.Reset(); }
-        Run = new(selectedSeed, selectedBoat, captain.Stores, captain.Rerolls);
-        ocean.Voyage = Run;
-        captain.Depart();
-        SaveProgress();
-        title = choosingBoat = controls = activate = false;
-        port = PortPage.None;
-        ocean.BeginSailing();
-        sound.Play("bell");
-        BuildMenu();
-    }
-    static void ReleaseMenuInput(Node node)
-    {
-        if (node is Control control) { control.MouseFilter = Control.MouseFilterEnum.Ignore; control.FocusMode = Control.FocusModeEnum.None; }
-        foreach (var child in node.GetChildren()) ReleaseMenuInput(child);
-    }
-    void BackToTitle(PortPage page = PortPage.None)
-    {
-        Record();
-        title = true;
-        choosingBoat = controls = false;
-        route.Clear();
-        ocean.Menu = true;
-        selectedSeed = NewSeed();
-        SelectBoat(selectedBoat);
-        ocean.Reset();
-        Open(page);
-    }
-    void Record()
-    {
-        if (title) return;
-        captain.Log(Run);
-        SaveProgress();
-    }
-    void Toast(string text) { toast = text; toastTime = 4; }
 }

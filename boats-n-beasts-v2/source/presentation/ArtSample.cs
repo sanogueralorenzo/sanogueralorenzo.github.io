@@ -42,7 +42,7 @@ public partial class ArtSample : Node3D
         stage = new(); AddChild(stage);
         home = EnvironmentArt3D.Build(new Place("sample", PlaceKind.Harbor, default, 140, 147));
         AddChild(home); home.Position = new(-3.2f, 0, -1.4f);
-        boat = ActorArt3D.Boat(BoatKind.Mage, [0,0,0,0,0,1]);
+        boat = ActorArt3D.Boat(BoatKind.Mage);
         AddChild(boat); boat.Rotation = new(0, -.7f, 0);
         crab = ActorArt3D.Creature(EnemyKind.Crab); AddChild(crab); crab.Position = new(-2,0,1.6f); crab.Rotation = new(0,2.2f,0);
         var overlay = new CanvasLayer(); AddChild(overlay);
@@ -66,7 +66,7 @@ public partial class ArtSample : Node3D
             center = new Vector2(deck.X, deck.Z - .4f) * 100;
         }
         stage.Follow(center, boatDetail ? 1.7f : close ? detailSize : 0); stage.Advance(clock);
-        ActorArt3D.AnimateBoat(boat, clock, 0, 0);
+        ActorArt3D.Animate(boat, clock, 0);
     }
     void ShowIsland()
     {
@@ -99,7 +99,7 @@ public partial class ArtSample : Node3D
         if (boatDetail && key.Keycode == Key.L)
         {
             boatKind = (BoatKind)(((int)boatKind + 1) % 3);
-            var replacement = ActorArt3D.Boat(boatKind, [8, 8, 0, 0, 8, 8]);
+            var replacement = ActorArt3D.Boat(boatKind);
             replacement.Transform = boat.Transform;
             RemoveChild(boat); boat.QueueFree(); boat = replacement; AddChild(boat); return;
         }

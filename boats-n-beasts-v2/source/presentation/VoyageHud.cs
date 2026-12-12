@@ -1,301 +1,174 @@
-using Godot;
 using BoatsNBeasts.Core;
+using Godot;
+using V2 = System.Numerics.Vector2;
 namespace BoatsNBeasts;
 
 public partial class Game
 {
-    public partial class Hud : Node2D
+    Input.CursorShape cursor;
+    public override void _Draw()
     {
-        StyleBoxFlat plate = null!, labelPlate = null!, gearPlate = null!, tipPlate = null!;
-        public override void _Ready()
+        buttons.Clear();
+        if (title && !help) Front();
+        else if (Playing) Sailing();
+        else
         {
-            plate = Game.Box(new Color(NauticalPalette.Navy, .55f), 8);
-            labelPlate = Game.Box(new Color(NauticalPalette.Navy, .86f), 7);
-            gearPlate = Game.Box(new Color(NauticalPalette.Navy, .65f), 6);
-            tipPlate = Game.Box(new Color(NauticalPalette.Navy, .95f), 8);
+            DrawRect(new(0, 0, 1440, 900), Alpha(Ink, .66f));
+            if (help) Instructions();
+            else if (paused) PauseMenu();
+            else if (Run.Mode == VoyageMode.Draft) Draft();
+            else if (Run.Mode == VoyageMode.Anchorage) Anchorage();
+            else Result();
         }
-        public Game Game = null!; public Font TitleFont = null!, BodyFont = null!;
-        void Text(Vector2 p, string text, int size = 22, bool heading = false, Color? color = null) => DrawString(heading ? TitleFont : BodyFont, p, text, HorizontalAlignment.Left, -1, size, color ?? NauticalPalette.Cream);
-        void Bar(Vector2 p, Vector2 size, float value, Color color)
-        {
-            DrawRect(new(p, size), new Color(NauticalPalette.Navy, .92f));
-            float width = (size.X - 2) * Math.Clamp(value, 0, 1);
-            if (width > 0) DrawRect(new(p + Vector2.One, new Vector2(width, size.Y - 2)), color);
-        }
-        Rect2 EquipmentBounds(int slot, int count)
-        {
-            var size = GetViewportRect().Size;
-            float rowWidth = count * 56 - 8;
-            return new(new Vector2((size.X - rowWidth) / 2 + slot * 56, size.Y - 62), new Vector2(48, 48));
-        }
-        public int EquipmentAt(Vector2 pointer)
-        {
-            var equipped = Enumerable.Range(0, Voyage.UpgradeNames.Length).Where(i => Game.Run.Rank(i) > 0).ToArray();
-            for (int slot = 0; slot < equipped.Length; slot++)
-                if (EquipmentBounds(slot, equipped.Length).HasPoint(pointer)) return equipped[slot];
-            return -1;
-        }
-        public override void _Draw()
-        {
-            if (Game.title) return; var r = Game.Run; var size = GetViewportRect().Size;
-            Conditions(r, size);
-            string level = $"LVL {r.Level}    ·    {r.Xp}/{r.NextXp} XP";
-            var levelPosition = new Vector2(size.X - 14 - TitleFont.GetStringSize(level, fontSize: 20).X, 30);
-            Text(levelPosition, level, 20, true, NauticalPalette.Cream);
-            int seconds = (int)r.CombatTime;
-            string[] counters = [$"{seconds / 60:00}:{seconds % 60:00}", Game.captain.Silver.ToString(), r.Kills.ToString()];
-            float countersWidth = counters.Sum(value => BodyFont.GetStringSize(value, fontSize: 21).X + 48) + 12;
-            DrawStyleBox(plate, new Rect2(14, 16, countersWidth, 44));
-            float counterX = 38;
-            for (int i = 0; i < counters.Length; i++)
+        var desired = buttons.Any(b => b.Rect.HasPoint(pointer)) ? Input.CursorShape.PointingHand : Input.CursorShape.Arrow;
+        if (desired != cursor) Input.SetDefaultCursorShape(cursor = desired);
+    }
+    void Sailing()
+    {
+        if (Run.Tide == 3)
+            for (int i = 0; i < 145; i++)
             {
-                CounterIcon(new(counterX, 38), i);
-                Text(new(counterX + 20, 45), counters[i], 21);
-                counterX += BodyFont.GetStringSize(counters[i], fontSize: 21).X + 48;
+                var at = new Vector2((i * 431 + 1440 - clock * 330 % 1440) % 1440, (i * i * 149 + clock * 839) % 900);
+                Line(at, at + new Vector2(-7, 17), Alpha(Grey, .24f), 1);
             }
-            var healthPosition = Game.ocean.ElevatedScreen(r.Position, ActorArt3D.BoatHudHeight) + new Vector2(-34, -13);
-            DrawRect(new(healthPosition - Vector2.One, new(70, 10)), NauticalPalette.Cream);
-            Bar(healthPosition, new(68, 8), r.Health / r.MaxHealth, r.Health < .25f * r.MaxHealth ? new Color("ffba55") : new Color("42dfbd"));
-            DrawStatus(r, size);
-            foreach (var enemy in r.Enemies.Where(e => e.Health < e.MaxHealth && e.Kind != EnemyKind.Leviathan))
+        if (ocean.Impact > 0) DrawRect(new(0, 0, 1440, 900), Alpha(Red, ocean.Impact * .22f));
+        if (Run.Tutorial) Tutorial();
+        if (Run.Guide is { } goal) Guide(goal);
+        Course();
+        if (!route.Drawing && Run.Sailing && Run.Cooldown == 0 && Run.Wake.Knot is { } knot)
+        {
+            var point = ocean.Screen(knot);
+            Ring(point, 26 + 4 * Mathf.Sin(clock * 12), Gold, 3);
+            Star(point, 18, Gold);
+            var tag = point + new Vector2(0, 54);
+            Frame(new(tag - new Vector2(66, 18), new Vector2(132, 36)), Ink, Gold, 9);
+            Text("DASH   ×2", tag.X, tag.Y, 18, Gold);
+        }
+        Plate(new(26, 25, 277, 93));
+        for (int i = 0; i < Run.Capacity; i++)
+            Heart(new(64 + 39 * i, 56), 14, i < Run.Hull ? Red : Alpha(Grey, .28f));
+        Text(Run.Gold > 0 ? "GOLD" : "DASH", 76, 91, 15, Run.Gold > 0 ? Gold : Ivory);
+        var bar = new Rect2(117, 87, 156, 9);
+        DrawRect(bar, Ink);
+        bar.Size *= new Vector2(Run.Gold > 0 ? Run.Gold / Voyage.GoldDuration : 1 - Run.Cooldown / Run.DashDelay, 1);
+        DrawRect(bar, Run.Gold > 0 ? Gold : Mint);
+        Plate(new(515, 23, 410, 96));
+        Text($"TIDE {Run.Tide}   /   {Run.Sea.ToUpperInvariant()}", 720, 51, 16, Mint);
+        if (Run.Boss == null)
+        {
+            Pearl(new(631, 87), 14);
+            Text($"{Run.Cargo} / {Run.Target} pearls", 741, 85, 25, Ivory, true);
+        }
+        else
+        {
+            Text(Run.Guardian, 676, 85, 26, Gold, true);
+            for (int i = 0; i < Run.Tide; ++i)
             {
-                var at = Game.ocean.ElevatedScreen(enemy.Position, enemy.Kind == EnemyKind.Serpent ? 1.1f : .55f) + new Vector2(-17, -8);
-                Bar(at, new(34, 4), enemy.Health / enemy.MaxHealth, NauticalPalette.Coral);
+                var at = new Vector2(830 + (i - (Run.Tide - 1) / 2f) * 30, 87);
+                Ring(at, 10, Gold);
+                if (i < Run.Knots) Star(at, 8, Gold);
             }
-            if (Game.lootNoticeTime > 0 && r.IsActive)
+        }
+        Plate(new(1116, 25, 210, 93));
+        Text("A B O A R D", 1221, 51, 15, Mint);
+        Text($"{Run.Score:N0}", 1221, 84, 31, Gold, true);
+        Button(1378, 70, 68, "Ⅱ", Escape);
+        if (Run.Chain > 0)
+        {
+            Frame(new(1128, 131, 186, 46), Ink, Gold);
+            Text($"×{Run.Multiplier}   CHAIN   {Run.Chain}", 1221, 151, 17, Gold);
+            Line(new(1142, 171), new(1142 + Run.ChainLeft / Run.ChainWindow * 158, 171), Mint, 3);
+        }
+        int n = 0;
+        foreach (var charm in Run.Charms) Seal(new(57 + n++ * 62, 159), 23, charm);
+        foreach (var (ev, time) in notices)
+        {
+            if (ev.Kind == "boss")
             {
-                float alpha = Math.Min(1, Game.lootNoticeTime / .4f);
-                float width = BodyFont.GetStringSize(Game.lootNotice, fontSize: 21).X;
-                var at = Game.ocean.Screen(Game.lootNoticePosition) + new Vector2(-width / 2, -35 - (1.2f - Game.lootNoticeTime) * 24);
-                Text(at + Vector2.One, Game.lootNotice, 21, true, new Color(NauticalPalette.Navy, alpha));
-                Text(at, Game.lootNotice, 21, true, new Color(NauticalPalette.Cream, alpha));
-            }
-            if (r.IsBoosting || r.Boost < 100)
-            {
-                var boostAt = Game.ocean.Screen(r.Position) + new Vector2(0, 36);
-                DrawArc(boostAt, 16, .15f, Mathf.Pi - .15f, 24, r.BoostExhausted ? new Color(NauticalPalette.Coral, .7f) : new Color(NauticalPalette.Navy, .9f), 5, true);
-                DrawArc(boostAt, 16, .15f, .15f + (Mathf.Pi - .3f) * Math.Max(.015f, r.Boost / 100), 24, r.BoostExhausted ? NauticalPalette.Coral : NauticalPalette.Aqua, 3, true);
-                if (r.BoostExhausted)
+                if (Run.Boss != null)
                 {
-                    DrawStyleBox(labelPlate, new(boostAt + new Vector2(-55, 20), new Vector2(110, 23)));
-                    Text(boostAt + new Vector2(-46, 36), "Release boost", 13);
+                    float age = clock - time;
+                    var mark = ocean.Screen(ev.Position);
+                    mark.X = Math.Clamp(mark.X, 156, 1284);
+                    mark.Y = Math.Clamp(mark.Y - 129 - age * 21, 193, 746);
+                    Text(Run.Guardian, mark.X, mark.Y, 31, Gold, true, 3);
                 }
+                continue;
             }
-            var equipped = Enumerable.Range(0, Voyage.UpgradeNames.Length).Where(i => r.Rank(i) > 0).ToArray();
-            for (int slot = 0; slot < equipped.Length; slot++)
-            {
-                int item = equipped[slot];
-                var bounds = EquipmentBounds(slot, equipped.Length);
-                var p = bounds.Position;
-                DrawStyleBox(gearPlate, bounds);
-                DrawSetTransform(p + new Vector2(4, 2));
-                UpgradeSymbol.DrawSymbol(this, item, NauticalPalette.Aqua);
-                DrawSetTransform(Vector2.Zero);
-                DrawCircle(p + new Vector2(42, 40), 10, NauticalPalette.Navy);
-                Text(p + new Vector2(38, 45), r.Rank(item).ToString(), 13, true);
-                if (bounds.HasPoint(Game.uiPointer))
-                {
-                    string name = $"{Voyage.UpgradeNames[item]} · Rank {r.Rank(item)}";
-                    string detail = Voyage.UpgradeDescriptions[item];
-                    float width = Math.Max(BodyFont.GetStringSize(detail, fontSize: 16).X, 220) + 28;
-                    var at = new Vector2(Math.Clamp(p.X + 24 - width / 2, 12, size.X - width - 12), p.Y - 75);
-                    DrawStyleBox(tipPlate, new(at, new Vector2(width, 64)));
-                    Text(at + new Vector2(14, 24), name, 17, true);
-                    Text(at + new Vector2(14, 48), detail, 16);
-                }
-            }
-            Bar(Vector2.Zero, new(size.X, 8), r.Xp / (float)r.NextXp, NauticalPalette.Aqua);
-            DrawCompass(size);
-            if (Game.toastTime > 0 && r.IsActive) Tag(new(size.X / 2, 146), Game.toast, NauticalPalette.Cream, 19);
-            var boss = r.Enemies.FirstOrDefault(e => e.Kind == EnemyKind.Leviathan && e.Health > 0);
-            if (boss != null)
-            {
-                Tag(new(size.X / 2, 55), boss.Shell > 0 ? "CROWNCLAW    /    SHIELDED" : "THE CROWNCLAW", NauticalPalette.Cream);
-                Bar(new(size.X / 2 - 200, 80), new(400, 9), boss.Health / boss.MaxHealth, boss.Shell > 0 ? NauticalPalette.Aqua : NauticalPalette.Coral);
-            }
+            var pos = ocean.Screen(ev.Position);
+            if (ev.Kind == "steal") pos.Y -= 42;
+            float t = clock - time;
+            var label = ev.Kind switch { "finish" => $"Dash ×2   +{ev.Value:N0}", "net" => "Empty net", "block" => "Blocked", "steal" => $"Stolen   +{ev.Value * 2}", "hurt" => "−1", _ => $"+{ev.Value:N0}" };
+            Text(label, pos.X, pos.Y - 122 - t * 63, 32, Alpha(ev.Kind == "hurt" ? Red : Gold, (1.5f - t) * 2), true, 3);
         }
-        void Tag(Vector2 center, string value, Color color, int fontSize = 17)
+        string hint = route.Drawing ? route.Blocked ? "Course blocked   /   Draw around the shore" :
+            route.Loop is { } preview ? Forecast(preview) : "Bring the line back across your wake" :
+            route.Destination != null && Run.Finishes == 0 && Run.Cooldown == 0 && route.Closed ? "Dash across your wake for double points   •   Space or right-click" :
+            Run.Hauls == 0 ? "Drag a loop around the pearls   •   Or steer with WASD and cross your wake" :
+            Run.Gold > 0 ? "Golden wake   •   Invincible" :
+            Run.Boss != null ? "Loop the guardian   •   Dash through danger with Space" :
+            Run.Dangers.Count > 0 && Run.Stolen == 0 ? "Catch a beast and a red center together to steal 2 pearls" :
+            Run.Hauls < 3 ? $"Chain {(Run.Charms.Contains(Charm.Surge) ? 2 : 3)} catches for invincibility   •   Space or right-click to dash" : "";
+        if (hint != "")
         {
-            float width = BodyFont.GetStringSize(value, fontSize: fontSize).X;
-            var origin = center - new Vector2(width / 2, 0);
-            DrawStyleBox(labelPlate, new(origin - new Vector2(12, 15), new Vector2(width + 24, 31)));
-            Text(origin + new Vector2(0, 6), value, fontSize, false, color);
+            float w = sans.GetStringSize(hint, fontSize: 20).X + 70;
+            Frame(new(720 - w / 2, 799, w, 61), Alpha(Ink, .95f), route.Closed && route.Drawing ? Gold : Mint);
+            Text(hint, 720, 829, 20, Ivory);
         }
-        void DrawStatus(Voyage r, Vector2 size)
+    }
+    string Forecast(V2[] loop)
+    {
+        int count = Run.Estimate(loop);
+        return count == 0 ? "Empty loop   /   Redraw to catch a beast or pearl" :
+            $"{count} {(count == 1 ? "pearl" : "pearls")} inside now   /   Release to sail";
+    }
+    void Guide(V2 goal)
+    {
+        var point = ocean.Screen(goal);
+        if (new Rect2(50, 144, 1340, 661).HasPoint(point)) return;
+        var dir = (point - new Vector2(720, 450)).Normalized();
+        var edge = new Vector2(720,450) + dir * Math.Min(642 / Math.Max(.01f, Math.Abs(dir.X)), 279 / Math.Max(.01f, Math.Abs(dir.Y)));
+        Disc(edge, 23, Ink);
+        Ring(edge, 22, Gold);
+        DrawColoredPolygon([edge + dir * 14, edge - dir * 8 + dir.Orthogonal() * 10, edge - dir * 8 - dir.Orthogonal() * 10], Gold);
+    }
+    void Tutorial()
+    {
+        if (route.Drawing || route.Destination != null) return;
+        Vector2 At(float a) => ocean.Screen(Voyage.First + new V2(-Mathf.Cos(a), Mathf.Sin(a)) * 234);
+        for (int i = 0; i < 40; i++)
         {
-            var gold = new Color("ffd78f");
-            if (!r.BossSpawned)
-            {
-                int left = (int)Math.Ceiling(SpawnDirector.BossArrivalSeconds - r.CombatTime);
-                Tag(new(size.X / 2, 38), $"Crownclaw   ·   {left / 60:00}:{left % 60:00}", NauticalPalette.Cream);
-            }
-            if (r.Weather != SeaEvent.Calm) Tag(new(size.X / 2, 78), $"{r.EventTitle}   ·   {Math.Ceiling(r.EventLeft)}s", gold);
-            if (Game.captain.Quest != Contract.None)
-                Tag(new(144, 85), $"{Captain.TaskName(Game.captain.Quest)}   ·   {Game.captain.Progress(r)}/{Game.captain.Target}", gold, 15);
-            string ability = r.AbilityCooldown <= 0 ? "Ready" : $"{Math.Ceiling(r.AbilityCooldown)}s";
-            Tag(new(125, size.Y - 34), $"E    {r.Spec.Ability}    ·    {ability}", r.AbilityCooldown <= 0 ? NauticalPalette.Aqua : NauticalPalette.Cream);
-            Bar(new(36, size.Y - 15), new(178, 4), 1 - r.AbilityCooldown / Voyage.AbilityInterval, NauticalPalette.Aqua);
-            if (r.Ward > 0 || r.Overdrive > 0)
-                DrawArc(Game.ocean.Screen(r.Position), 62, 0, Mathf.Tau * Math.Max(r.Ward, r.Overdrive) / 4, 52, r.Ward > 0 ? NauticalPalette.Aqua : gold, 3, true);
-            if (r.Evolution != "") Tag(new(size.X - 125, size.Y - 34), r.Evolution, gold);
-            if (r.AtDock) Tag(new(size.X / 2, size.Y - 103), "H   ·   End voyage and dock", gold);
-            else if (r.CombatTime < 10 && Game.captain.Voyages == 0 && r.Level == 1)
-                Tag(new(size.X / 2, size.Y - 103), "WASD or click to sail     ·     Space to boost     ·     Weapons aim automatically", NauticalPalette.Cream);
-            else if (r.CombatTime < 24 && r.Level > 1 && r.IslandsVisited == 1 && Game.captain.Voyages == 0 && Game.toastTime <= 0)
-                Tag(new(size.X / 2, size.Y - 103), "Sail southeast to the lighthouse to reveal more of the chart", gold);
-            float y = 122;
-            foreach (var (label, duration) in new[] { ("Wide chart", r.ChartTime), ("Free boost", r.Tailwind), ("Rapid fire", r.Rally) })
-                if (duration > 0) { Tag(new(106, y), $"{label}   ·   {Math.Ceiling(duration)}s", NauticalPalette.Aqua, 15); y += 35; }
-            foreach (var p in r.World.Places)
-            {
-                if (!r.Fresh(p) || (p.Kind == PlaceKind.Whirlpool && (r.FightingBoss || r.Weather == SeaEvent.Admiral))) continue;
-                bool first = p.Id == StartingArea.FirstChest.Id;
-                var at = Game.ocean.Screen(p.Position);
-                if (first && r.CombatTime < 22 && r.Level == 1 && at.X > 0 && at.X < size.X && at.Y > 0 && at.Y < size.Y)
-                {
-                    var point = (at + Vector2.Up * 56).Clamp(new(110, 110), size - new Vector2(110, 160));
-                    Tag(point, "Beach chest   ·   Level up", gold);
-                    DrawColoredPolygon([point + new Vector2(-6, 20), point + new Vector2(6, 20), point + new Vector2(0, 28)], gold);
-                }
-                else if (p.Kind is PlaceKind.Island or PlaceKind.Whirlpool && r.Charted(p) && Voyage.Service(p) != "" &&
-                    at.X > 124 && at.X < size.X - 124 && at.Y > 160 && at.Y < size.Y - 50)
-                    Tag(at + Vector2.Up * 55, Voyage.Service(p), gold, 15);
-            }
-            foreach (var enemy in r.Enemies)
-            {
-                string name = enemy.Role switch { Role.Admiral => "Red Admiral", Role.Guard => "Guardian", Role.Golden => "Golden quarry", _ => "" };
-                if (name != "") Tag(Game.ocean.Screen(enemy.Position) + Vector2.Up * 82, name, gold, 15);
-            }
+            float angle = Mathf.Tau * i / 40;
+            Line(At(angle), At(angle + .083f), Alpha(Ivory, .85f), 3);
         }
-        void Conditions(Voyage r, Vector2 size)
+        var p = clock * 1.62f;
+        var dir = (At(p + .02f) - At(p)).Normalized();
+        var center = At(p);
+        for (int s = -1; s <= 1; s += 2)
+            Line(center + dir * 9, center - dir * 8 + dir.Orthogonal() * s * 9, Ivory, 5);
+    }
+    void Course()
+    {
+        if (route.Destination is not { } end) return;
+        if (route.Drawing && route.Loop is { } loop)
         {
-            float time = Game.ocean.Clock;
-            if (r.Weather == SeaEvent.Ghosts)
-                DrawRect(new(Vector2.Zero, size), new Color(.08f, .03f, .28f, .28f));
-            if (r.Weather == SeaEvent.Storm)
-            {
-                DrawRect(new(Vector2.Zero, size), new Color(.06f, .11f, .22f, .34f));
-                for (int i = 0; i < 170; i++)
-                {
-                    var drop = new Vector2(Mathf.PosMod(i * 319 - time * 235, size.X), (i * 177 + time * (670 + i % 23 * 7)) % size.Y);
-                    DrawLine(drop, drop + new Vector2(-5, 17), new Color(.75f, .9f, 1, .26f), 1.4f);
-                }
-            }
-            if (Game.ocean.Impact > 0) DrawRect(new(Vector2.Zero, size), new Color(NauticalPalette.Coral, Game.ocean.Impact * .23f));
+            foreach (var pearl in Run.Pearls)
+                if (Wake.Contains(loop, pearl, Run.Margin)) Ring(ocean.Screen(pearl), 27, Gold, 2);
+            foreach (var enemy in Run.Enemies)
+                if (Wake.Contains(loop, enemy.Position, Run.Margin + enemy.Radius))
+                    Ring(ocean.Screen(enemy.Position), enemy == Run.Boss ? 92 : 48, Gold, 2);
         }
-        void CounterIcon(Vector2 center, int kind)
+        var previous = ocean.Screen(Run.Position);
+        var c = route.Blocked ? Red : route.Closed ? Gold : Ivory;
+        foreach (var point in route.Points)
         {
-            var ink = NauticalPalette.Navy;
-            if (kind == 0)
-            {
-                DrawCircle(center, 11, NauticalPalette.Cream, false, 2, true);
-                DrawLine(center, center + new Vector2(0, -7), NauticalPalette.Cream, 2, true);
-                DrawLine(center, center + new Vector2(5, 3), NauticalPalette.Cream, 2, true);
-                DrawCircle(center, 2, NauticalPalette.Cream);
-            }
-            else if (kind == 1)
-            {
-                Color metal = new("c5d4e2");
-                Vector2[] rim = Enumerable.Range(0, 6).Select(i => center + Vector2.FromAngle(i * Mathf.Tau / 6) * 12).ToArray();
-                DrawColoredPolygon(rim, metal);
-                DrawCircle(center, 8, metal.Darkened(.3f), false, 1.5f, true);
-                DrawColoredPolygon([center + new Vector2(0, -5), center + new Vector2(3, 0), center + new Vector2(0, 5), center + new Vector2(-3, 0)], ink);
-                DrawArc(center, 10, Mathf.Pi, Mathf.Pi * 1.5f, 8, metal.Lightened(.3f), 1.5f, true);
-            }
-            else
-            {
-                DrawCircle(center + new Vector2(0, -2), 10, NauticalPalette.Cream);
-                DrawRect(new Rect2(center + new Vector2(-6, 4), new Vector2(12, 7)), NauticalPalette.Cream);
-                DrawCircle(center + new Vector2(-4, -2), 3, ink);
-                DrawCircle(center + new Vector2(4, -2), 3, ink);
-                DrawColoredPolygon([center + new Vector2(0, 1), center + new Vector2(-2, 5), center + new Vector2(2, 5)], ink);
-                for (int x = -2; x <= 2; x += 4) DrawLine(center + new Vector2(x, 8), center + new Vector2(x, 11), ink, 1.5f);
-            }
+            var p = ocean.Screen(point);
+            var to = route.Drawing ? p : previous.Lerp(p, .68f);
+            Line(previous, to, Alpha(Ink, .44f), 6);
+            Line(previous, to, Alpha(c, route.Drawing ? .98f : .84f), 3);
+            previous = p;
         }
-        void DrawCompass(Vector2 size)
-        {
-            var r = Game.Run;
-            var center = new Vector2(size.X - 100, 140);
-            Color paper = new("e1d1a5"), ink = new("526963"), coast = new("a8ad7e");
-            DrawCircle(center + new Vector2(0, 3), 82, new Color(NauticalPalette.Navy, .3f));
-            DrawCircle(center, 80, paper);
-            DrawArc(center, 77, 0, Mathf.Tau, 64, ink, 1.5f, true);
-            DrawArc(center, 63, 0, Mathf.Tau, 64, new Color(ink, .22f), 1, true);
-            for (int i = 0; i < 8; i++)
-            {
-                var direction = Vector2.FromAngle(i * Mathf.Tau / 8);
-                DrawLine(center + direction * 12, center + direction * 59, new Color(ink, .15f), 1, true);
-                DrawLine(center + direction * 71, center + direction * 75, ink, 1, true);
-            }
-            Text(center + new Vector2(-5, -64), "N", 13, true, ink);
-            foreach (var place in r.World.Places)
-            {
-                if (!r.Charted(place) && place.Id != StartingArea.FirstChest.Id && place.Id != "home:light") continue;
-                if (place.Kind is PlaceKind.Barrel or PlaceKind.Treasure or PlaceKind.Whirlpool && !r.Fresh(place)) continue;
-                var offset = NauticalPalette.G(place.Position - r.Position) / r.ChartScale;
-                if (offset.Length() > 56)
-                {
-                    if (place.Id == "home:light" && r.Fresh(place) && r.CombatTime < 24 && r.Level > 1)
-                    {
-                        var beacon = center + offset.Normalized() * 57;
-                        DrawCircle(beacon, 6, ink);
-                        DrawCircle(beacon, 4, new Color("ffe386"));
-                    }
-                    continue;
-                }
-                var at = center + offset;
-                if (place.Kind == PlaceKind.Harbor) ChartAnchor(at, ink);
-                else if (place.Kind == PlaceKind.Barrel)
-                {
-                    if (r.Health >= r.MaxHealth) continue;
-                    DrawLine(at + Vector2.Left * 4, at + Vector2.Right * 4, new Color("107960"), 3);
-                    DrawLine(at + Vector2.Up * 4, at + Vector2.Down * 4, new Color("107960"), 3);
-                }
-                else if (place.Kind == PlaceKind.Whirlpool) DrawArc(at, 4, 0, 5.5f, 18, new Color("535491"), 2);
-                else if (place.Kind == PlaceKind.Treasure)
-                {
-                    DrawLine(at - new Vector2(4,4), at + new Vector2(4,4), new Color("993934"), 2.5f);
-                    DrawLine(at - new Vector2(4,-4), at + new Vector2(4,-4), new Color("993934"), 2.5f);
-                }
-                else if (place.Kind == PlaceKind.Current) { var d=NauticalPalette.G(OceanWorld.FlowDirection(place)); DrawLine(at-d*5,at+d*5,ink,1.5f); DrawLine(at+d*5,at+d.Orthogonal()*3,ink,1.5f); }
-                else
-                {
-                    float radius = Math.Clamp(place.Radius / r.ChartScale, 3, 11);
-                    var outline = place.Shape is { } shape
-                        ? shape.Shore.Select(p => at + NauticalPalette.G(p) / place.Radius * radius).ToArray()
-                        : Enumerable.Range(0, 7).Select(i => at + Vector2.FromAngle(i * Mathf.Tau / 7) * radius * (i % 2 == 0 ? 1 : .8f)).ToArray();
-                    DrawColoredPolygon(outline, coast);
-                    DrawPolyline(outline.Append(outline[0]).ToArray(), ink, 1, true);
-                    if (r.Fresh(place) && place.Landmark != LandmarkKind.None)
-                    {
-                        DrawCircle(at, 4, ink);
-                        DrawCircle(at, 2.5f, new Color("ffe386"));
-                    }
-                }
-            }
-            var boss = r.Enemies.FirstOrDefault(e => e.Kind == EnemyKind.Leviathan && e.Health > 0);
-            if (boss != null)
-            {
-                var d = NauticalPalette.G(boss.Position - r.Position) / r.ChartScale;
-                if (d.Length() > 59) d = d.Normalized() * 59;
-                DrawCircle(center + d, 4, new Color("b45143"));
-            }
-            foreach (var target in r.Fleet.Select(p => p.Position).Concat(r.Enemies.Where(e => e.Role is Role.Admiral or Role.Guard or Role.Golden).Select(e => e.Position)))
-            {
-                var d = NauticalPalette.G(target - r.Position) / r.ChartScale;
-                var marker = center + d.LimitLength(58);
-                DrawCircle(marker, 5, ink);
-                DrawCircle(marker, 3.5f, new Color("ffc345"));
-            }
-            Vector2[] pointer = [new(0, -8), new(-5, 6), new(0, 3), new(5, 6)];
-            DrawColoredPolygon(pointer.Select(p => center + p.Rotated(r.Heading)).ToArray(), NauticalPalette.Navy);
-        }
-        void ChartAnchor(Vector2 at, Color ink)
-        {
-            DrawCircle(at + new Vector2(0, -5), 2, ink, false, 1.5f, true);
-            DrawLine(at + new Vector2(0, -3), at + new Vector2(0, 6), ink, 1.5f, true);
-            DrawLine(at + new Vector2(-3, -1), at + new Vector2(3, -1), ink, 1.5f, true);
-            DrawArc(at + new Vector2(0, 1), 5, 0, Mathf.Pi, 12, ink, 1.5f, true);
-        }
+        Ring(ocean.Screen(end), 12, c, 3);
+        if (route.Closed) Star(ocean.Screen(end), 8, c);
     }
 }

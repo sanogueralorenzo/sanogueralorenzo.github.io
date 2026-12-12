@@ -23,7 +23,7 @@ public static partial class EnvironmentArt3D
         {
             float angle = i * Mathf.Tau / count;
             Vector2 outline = shape is { } island
-                ? NauticalPalette.G(island.Shore[i]) * .01f
+                ? NativeStage3D.Plan(island.Shore[i]) * .01f
                 : Vector2.FromAngle(angle) * (radius * Coast(angle, seed));
             Vector2 line = outline * (DryCoast / sandRim);
             Vector3 Rim(float ratio, float y) => new(line.X * ratio, y, line.Y * ratio);

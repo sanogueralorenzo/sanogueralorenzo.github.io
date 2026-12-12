@@ -4,10 +4,56 @@ namespace BoatsNBeasts.Core;
 public sealed class SailingRoute
 {
     readonly Queue<Vector2> course = new();
+    public IEnumerable<Vector2> Points => course;
+    public bool Drawing { get; private set; }
+    public Vector2[]? Loop { get; private set; }
+    public bool Closed => Loop != null;
+    public bool Blocked { get; private set; }
+    Vector2 anchor;
+    Wake preview = new();
+    float budget;
+    public void Begin(Voyage run, Vector2 p)
+    {
+        Clear();
+        anchor = run.Position;
+        preview = run.Wake.Copy();
+        budget = run.Reach + 1050;
+        Drawing = true;
+        Draw(run, p);
+    }
+    public void Draw(Voyage run, Vector2 p)
+    {
+        if (!Drawing || Closed) return;
+        Blocked = false;
+        while (Vector2.Distance(anchor, p) >= 30)
+        {
+            var direction = OceanWorld.Unit(p - anchor);
+            var next = anchor + direction * 30;
+            if (budget < 30 || !run.World.IsWater(next, 35))
+            {
+                Blocked = true;
+                return;
+            }
+            budget -= 30;
+            anchor = next;
+            course.Enqueue(next);
+            Loop = preview.Extend(next, run.Reach);
+            if (!Closed) continue;
+            var finish = next + direction * 58;
+            if (run.World.IsWater(finish, 36)) course.Enqueue(finish);
+            break;
+        }
+    }
+    public void Release()
+    {
+        Drawing = Blocked = false;
+    }
     float stalled, lastDistance;
     public Vector2? Destination => course.Count == 0 ? null : course.Last();
     public void Clear()
     {
+        Drawing = Blocked = false;
+        Loop = null;
         course.Clear();
         stalled = 0;
         lastDistance = float.PositiveInfinity;
@@ -18,7 +64,7 @@ public sealed class SailingRoute
         {
             var offset = next - position;
             float distance = offset.Length();
-            if (distance < (course.Count > 1 ? 60 : 42))
+            if (distance < (course.Count > 1 ? 46 : 23))
             {
                 course.Dequeue();
                 lastDistance = float.PositiveInfinity;
@@ -26,7 +72,7 @@ public sealed class SailingRoute
             }
             if (distance < lastDistance - 3) { lastDistance = distance; stalled = 0; }
             else stalled += dt;
-            if (stalled < 1.2f) return offset;
+            if (stalled < 0.6f) return offset;
             Clear();
         }
         return Vector2.Zero;
@@ -35,7 +81,7 @@ public sealed class SailingRoute
     {
         Clear();
         const int step = 80;
-        goal = sea.Slide(from, goal, 78);
+        goal = sea.Slide(goal, 78);
         bool ClearLine(Vector2 a, Vector2 b)
         {
             int n = (int)Math.Ceiling(Vector2.Distance(a, b) / 32);

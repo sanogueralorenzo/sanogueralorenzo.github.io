@@ -7,32 +7,19 @@ namespace BoatsNBeasts;
 public partial class Effects3D : Node3D
 {
     static readonly Color Foam = new("f5ebcd"), Aqua = new("82dcca"), Coral = new("ff765a"),
-        Cream = new("ffd382"), Magic = new("b59aed"), Ink = new("163742");
+        Cream = new("ffd382"), Gold = new("ffb238");
     readonly List<Sample> wake = new(80);
-    readonly Dictionary<Shot, List<Sample>> trails = new();
-    readonly Dictionary<int, List<Sample>> creatureWakes = new();
     readonly Dictionary<string, Encounter> encounters = new();
-    readonly List<Burst> bursts = new(192);
-    readonly List<Spark> sparks = new(512);
-    readonly HashSet<Shot> liveShots = new();
-    readonly HashSet<int> liveEnemies = new();
     readonly HashSet<string> livePlaces = new();
-    readonly RandomNumberGenerator random = new() { Seed = 3819 };
-    EffectsGeometry foam = null!, solid = null!;
     MultiMesh balls = null!;
+    EffectsGeometry foam = null!;
     Mesh box = null!, sphere = null!, barrelMesh = null!;
     StandardMaterial3D barrelMaterial = null!;
     StandardMaterial3D wood = null!, woodDark = null!, brass = null!;
     float time, sampleClock;
     int ballCount;
     bool initialized;
-    public V2? Destination { get; set; }
-    public int CachedEncounters => encounters.Count;
-    public int TrailSamples => wake.Count + trails.Values.Sum(t => t.Count) + creatureWakes.Values.Sum(t => t.Count);
-    public int ActiveParticles => sparks.Count + bursts.Count;
-    readonly record struct Sample(Vector3 P, Vector3 Forward, float Born, float Speed);
-    sealed class Burst { public string Kind = ""; public Vector3 P, End; public float Age, Life, Size; }
-    sealed class Spark { public Vector3 P, V; public Color Color; public float Age, Life, Size; }
+    readonly record struct Sample(Vector3 P, Vector3 Forward, float Born);
     sealed class Encounter { public Node3D Root = null!; public Place Place = null!; }
     static Vector3 World(V2 p, float height = .035f) => new(p.X * .01f, height, p.Y * .01f);
     static Color Fade(Color color, float alpha) => new(color, Mathf.Clamp(alpha, 0, 1));
@@ -40,7 +27,7 @@ public partial class Effects3D : Node3D
     void EnsureReady()
     {
         if (initialized) return;
-        initialized = true; foam = new(this, true); solid = new(this, false);
+        initialized = true; foam = new(this, true);
         box = EffectsGeometry.BeveledBox();
         sphere = new SphereMesh { Radius = .5f, Height = 1, RadialSegments = 12, Rings = 6 };
         balls = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = sphere, InstanceCount = 1024, VisibleInstanceCount = 0 };
@@ -48,89 +35,6 @@ public partial class Effects3D : Node3D
         wood = EffectsGeometry.Matte("a36a43"); woodDark = EffectsGeometry.Matte("6d4335"); brass = EffectsGeometry.Matte("f0c477");
         barrelMesh = BuildBarrelMesh();
         barrelMaterial = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .9f };
-    }
-    public void Reset()
-    {
-        wake.Clear(); trails.Clear(); creatureWakes.Clear(); bursts.Clear(); sparks.Clear();
-        foreach (var e in encounters.Values) e.Root.QueueFree(); encounters.Clear();
-        time = sampleClock = 0; Destination = null;
-        if (initialized) { foam.Begin(); foam.End(); solid.Begin(); solid.End(); balls.VisibleInstanceCount = 0; }
-    }
-    public void Sync(Voyage voyage, float clock, float dt)
-    {
-        EnsureReady();
-        // Use voyage time for transient effects so menus pause them.
-        bool active = voyage.IsActive;
-        float step = active ? Mathf.Clamp(dt, 0, .1f) : 0;
-        time += step;
-        if (step > 0)
-        {
-            foreach (var p in sparks) { p.Age += step; p.P += p.V * step; p.V *= MathF.Exp(-step * 2); p.V.Y -= step * 2.4f; }
-            sparks.RemoveAll(p => p.Age >= p.Life);
-            foreach (var b in bursts) b.Age += step;
-            bursts.RemoveAll(b => b.Age >= b.Life);
-            SampleTrails(voyage, step);
-        }
-        SyncEncounters(voyage);
-        foam.Begin(); solid.Begin(); ballCount = 0;
-        DrawWake(wake, .34f, 1.9f, 1);
-        DrawWhirlpool(voyage);
-        if (voyage.StrikeIn > 0)
-            DrawBlastWarning(World(voyage.StrikePoint, .064f), Voyage.StrikeRadius * .01f, 1 - voyage.StrikeIn / Voyage.StrikeWarning);
-        foreach (var enemy in voyage.Enemies)
-        {
-            if (enemy.Health <= 0) continue;
-            if (creatureWakes.TryGetValue(enemy.Id, out var history)) DrawWake(history, enemy.Radius * .006f, .72f, .24f);
-            DrawEmergence(enemy);
-            DrawEnemyWarning(enemy);
-        }
-        foreach (var shot in voyage.Shots) if (shot.Life > 0) DrawShot(shot);
-        foreach (var b in bursts) DrawBurst(b);
-        foreach (var p in sparks) Ball(p.P, Vector3.One * p.Size * (1 - p.Age / p.Life), p.Color);
-        DrawEncounters(voyage);
-        if (Destination is V2 destination)
-        {
-            var p = World(destination, .05f);
-            foam.Arc(p, .12f, -.4f, 2.1f, .012f, Fade(Cream,.55f),10);
-            foam.Arc(p, .12f, 2.8f, 1.9f, .012f, Fade(Cream,.55f),10);
-        }
-        foam.End(); solid.End(); balls.VisibleInstanceCount = ballCount;
-    }
-    void SampleTrails(Voyage v, float dt)
-    {
-        wake.RemoveAll(s => time - s.Born > 2.15f);
-        liveShots.Clear(); foreach (var s in v.Shots) if (!s.Hostile && s.Kind == WeaponKind.Arcane && s.Life > 0) liveShots.Add(s);
-        foreach (var shot in trails.Keys.ToArray()) if (!liveShots.Contains(shot)) trails.Remove(shot);
-        liveEnemies.Clear(); foreach (var e in v.Enemies) if (e.Health > 0) liveEnemies.Add(e.Id);
-        foreach (var id in creatureWakes.Keys.ToArray()) if (!liveEnemies.Contains(id)) creatureWakes.Remove(id);
-        sampleClock += dt; if (sampleClock < .045f) return; sampleClock %= .045f;
-        var forward = new Vector3(Mathf.Sin(v.Heading), 0, -Mathf.Cos(v.Heading));
-        if (v.Velocity.Length() > 20)
-            AddSample(wake, new(World(v.Position) - forward * .64f, forward, time, v.Velocity.Length() * .01f), 64);
-        foreach (var shot in liveShots)
-        {
-            if (!trails.TryGetValue(shot, out var history)) trails[shot] = history = new(20);
-            AddSample(history, new(World(shot.Position,.21f), default, time, 0), 18);
-        }
-        foreach (var enemy in v.Enemies)
-        {
-            if (enemy.Health <= 0) continue;
-            if (!creatureWakes.TryGetValue(enemy.Id,out var history)) creatureWakes[enemy.Id] = history = new(24);
-            var p = World(enemy.Position); var d = history.Count > 0 ? p - history[^1].P : Vector3.Zero;
-            if (d.LengthSquared() > .0001f)
-            {
-                var heading=d.Normalized();
-                if(history.Count>0)
-                {
-                    // A dash reversal starts a new trail rather than folding two banks together.
-                    if(history[^1].Forward.Dot(heading)<-.2f) history.Clear();
-                    else heading=history[^1].Forward.Lerp(heading,.3f).Normalized();
-                }
-                AddSample(history,new(p,heading,time,1),24);
-            }
-            else if (history.Count == 0) AddSample(history, new(p, forward, time, 1), 24);
-            history.RemoveAll(s => time - s.Born > 1);
-        }
     }
     static void AddSample(List<Sample> history, Sample sample, int max)
     {
@@ -165,204 +69,19 @@ public partial class Effects3D : Node3D
         }
     }
 
-    void DrawEnemyWarning(Enemy enemy)
-    {
-        if (enemy.Fuse > 0)
-        {
-            DrawBlastWarning(World(enemy.Position, .064f), Enemy.PufferBlastRadius * .01f, 1 - enemy.Fuse / Enemy.PufferFuseDuration);
-        }
-        else if (enemy.Kind == EnemyKind.Serpent && enemy.Telegraph > 0)
-        {
-            var at = World(enemy.Position, .072f);
-            var direction = new Vector3(enemy.Direction.X, 0, enemy.Direction.Y);
-            var side = new Vector3(-direction.Z, 0, direction.X);
-            for (int i = 0; i < 2; i++)
-            {
-                var start = at + direction * (.55f + i * .34f);
-                var tip = start + direction * .21f;
-                for (int sign = -1; sign <= 1; sign += 2)
-                {
-                    var wing = start + side * sign * .16f;
-                    foam.Ribbon(wing, tip, .043f, .039f, Fade(Ink, .83f));
-                    foam.Ribbon(wing + Vector3.Up * .002f, tip + Vector3.Up * .002f, .024f, .020f, Coral);
-                }
-            }
-        }
-    }
-
-    void DrawBlastWarning(Vector3 center, float radius, float progress)
-    {
-        foam.Arc(center, radius, 0, Mathf.Tau, .048f, Fade(Ink, .80f), 36);
-        center.Y += .003f;
-        foam.Arc(center, radius, 0, Mathf.Tau, .024f, Fade(Coral, .68f + progress * .23f), 36);
-        if (progress > .05f)
-            foam.Arc(center, radius - .076f, -Mathf.Pi * .5f, Mathf.Tau * progress, .024f, Fade(Cream, .74f), 32);
-    }
-
-    void DrawShot(Shot s)
-    {
-        var p = World(s.Position, s.Kind == WeaponKind.Mine ? .1f : .24f);
-        var dir = World(OceanWorld.Unit(s.Velocity),0)*100;
-        if (s.Hostile)
-        {
-            float flight = Mathf.Clamp(s.Age / s.FlightDuration, 0, 1);
-            DrawBlastWarning(World(s.Target, .066f), s.Radius * .01f, flight);
-            p.Y = .12f + .4f * (1 - flight) + Mathf.Sin(flight * Mathf.Pi) * 1.8f;
-            Ball(p, Vector3.One * .27f, new("733b3c"));
-            Ball(p + new Vector3(-.025f, .07f, -.025f), Vector3.One * .20f, Coral);
-            Ball(p + Vector3.Up * .17f, Vector3.One * .055f, Cream);
-            return;
-        }
-        if (s.Kind == WeaponKind.Arcane)
-        {
-            if (trails.TryGetValue(s,out var trail))
-            {
-                for (int i = 1; i < trail.Count; i++)
-                {
-                    float alpha = i/(float)trail.Count; var a = trail[i-1].P; var b = trail[i].P;
-                    foam.Ribbon(a,b,.012f*alpha,.022f*alpha,Fade(Magic,alpha*.55f));
-                    if (i%4 == 0) Ball(a+new Vector3(.018f,.015f,0),Vector3.One*.025f*alpha,Magic);
-                }
-                if(trail.Count>0) foam.Ribbon(trail[^1].P,p,.019f,.027f,Fade(Magic,.55f));
-            }
-            Ball(p,Vector3.One*.17f,new("7958ad")); Ball(p+new Vector3(-.02f,.043f,-.015f),Vector3.One*.1f,Magic);
-            Ball(p+new Vector3(-.034f,.077f,-.025f),Vector3.One*.04f,new("e5d5fa"));
-        }
-        else if (s.Kind == WeaponKind.Mine)
-        {
-            Ball(p,Vector3.One*.25f,new("304a50"));
-            for (int i=0;i<4;i++) { float a=i*Mathf.Pi*.5f; Ball(p+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*.14f,Vector3.One*.062f,brass.AlbedoColor); }
-            Ball(p+Vector3.Up*.12f,Vector3.One*.065f,s.Age>=.5f?Coral:Cream);
-        }
-        else if (s.Kind == WeaponKind.Cannon)
-        {
-            Ball(p,Vector3.One*.13f,Ink); Ball(p+new Vector3(-.022f,.033f,-.017f),Vector3.One*.066f,Cream);
-            foam.Ribbon(p-dir*.35f,p-dir*.06f,.009f,.026f,Fade(Cream,.56f));
-        }
-        else if (s.Kind == WeaponKind.Harpoon)
-        {
-            var side=new Vector3(-dir.Z,0,dir.X); solid.Ribbon(p-dir*.29f,p,.019f,.026f,brass.AlbedoColor);
-            solid.Triangle(p+dir*.075f,p-dir*.09f+side*.065f,p-dir*.06f-side*.065f,Cream);
-        }
-    }
-    void DrawWhirlpool(Voyage v)
-    {
-        if (v.Weapons[(int)WeaponKind.Undertow] <= 0) return;
-        var center = World(v.Position, .046f); float radius = v.WhirlpoolRadius * .01f;
-        // Five separated curls keep the actual attack extent visible without a solid HUD circle.
-        for (int arm = 0; arm < 5; arm++)
-        {
-            float start = time * .7f + arm * Mathf.Tau / 5;
-            var last = center + new Vector3(Mathf.Cos(start),0,Mathf.Sin(start)) * radius * .94f;
-            for (int i=1;i<=14;i++)
-            {
-                float t=i/14f, angle=start+t*.67f;
-                float r=radius*(.94f+.06f*Mathf.Sin(t*Mathf.Pi*.5f));
-                var next=center+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*r;
-                float fade=Mathf.Sin(t*Mathf.Pi);
-                foam.Ribbon(last,next,.012f,.014f,Fade(Aqua,.25f*fade)); last=next;
-            }
-        }
-    }
-    void DrawEmergence(Enemy e)
-    {
-        if (!e.Emerging) return;
-        var p = World(e.Position, .065f);
-        float t = e.Time / Enemy.EmergenceDuration;
-        float radius = e.Radius * .01f * (.7f + t * .5f);
-        foam.Arc(p, radius, e.Id, 1.2f, .016f, Fade(Foam, (1 - t) * .6f));
-        foam.Arc(p, radius, e.Id + 3.1f, 1.7f, .016f, Fade(Foam, (1 - t) * .5f));
-    }
     void Ball(Vector3 p, Vector3 scale, Color color)
     {
         if(ballCount>=1024 || scale.X<.002f) return;
         balls.SetInstanceTransform(ballCount,new Transform3D(Basis.Identity.Scaled(scale),p));
         balls.SetInstanceColor(ballCount++,color);
     }
-    public void Effect(GameEvent ev)
-    {
-        if (ev.Kind == "barrel" && bursts.Count < 192)
-            bursts.Add(new() { Kind = "barrel", P = World(ev.Position, .06f), Life = .55f });
-        if(ev.Kind is "arc" or "pull" or "aura" or "bulwark" or "explosion" or "calm" or "pufferExplosion" or "bossExplosion")
-        {
-            if(bursts.Count<192) bursts.Add(new() {Kind=ev.Kind,P=World(ev.Position,ev.Kind is "arc" or "pull"?.3f:.05f),End=World(ev.End,.3f),Life=ev.Kind is "arc" or "pull"?.2f:ev.Kind=="calm"?1.3f:ev.Kind is "pufferExplosion" or "bossExplosion"?.6f:.48f,Size=ev.Value*.01f});
-        }
-        int count=ev.Kind switch {"hit"=>2,"kill"=>7,"explosion"=>15,"hurt"=>5,"shot"=>3,"ricochet"=>4,"barrel"=>3,"heal" or "treasure" or "silver"=>6,"boostStart"=>9,_=>0};
-        for(int i=0;i<count && sparks.Count<512;i++)
-        {
-            float a=random.RandfRange(0,Mathf.Tau), speed=random.RandfRange(.25f,ev.Kind=="explosion"?2.5f:1.2f);
-            sparks.Add(new() {P=World(ev.Position,.18f),V=new(Mathf.Cos(a)*speed,random.RandfRange(.35f,1.1f),Mathf.Sin(a)*speed),Life=random.RandfRange(.16f,.4f),Size=random.RandfRange(.025f,.065f),Color=ev.Kind=="hurt"?Coral:ev.Kind=="boostStart"?Foam:Cream});
-        }
-    }
-    void DrawBurst(Burst b)
-    {
-        float t=b.Age/b.Life, alpha=1-t;
-        if (b.Kind == "barrel")
-        {
-            for (int i = 0; i < 6; i++)
-            {
-                float angle = i * Mathf.Tau / 6 + .3f;
-                var direction = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
-                var p = b.P + direction * (.15f + t * .42f) + Vector3.Up * Mathf.Sin(t * Mathf.Pi) * .25f;
-                var edge = new Vector3(-direction.Z, .6f, direction.X) * .04f * alpha;
-                var tip = direction * .11f * alpha;
-                solid.Triangle(p - edge - tip, p + edge - tip, p + edge + tip, new Color("986039"));
-                solid.Triangle(p - edge - tip, p + edge + tip, p - edge + tip, new Color("986039"));
-            }
-            foam.Arc(b.P, .28f + t * .48f, .3f, 4.8f, .02f, Fade(Foam, alpha * .45f));
-            return;
-        }
-        if (b.Kind is "pufferExplosion" or "bossExplosion")
-        {
-            float blastRadius = b.Size;
-            const int rings = 6, sides = 24;
-            Vector3 Point(int ring, int side)
-            {
-                float latitude = ring * Mathf.Pi * .5f / rings, longitude = side * Mathf.Tau / sides;
-                return b.P + new Vector3(Mathf.Cos(latitude) * Mathf.Cos(longitude), Mathf.Sin(latitude), Mathf.Cos(latitude) * Mathf.Sin(longitude)) * blastRadius;
-            }
-            for (int ring = 0; ring < rings; ring++)
-                for (int side = 0; side < sides; side++)
-                {
-                    var a = Point(ring, side); var c = Point(ring + 1, side + 1);
-                    var normal = ((a + c) * .5f - b.P).Normalized();
-                    float light = .68f + .32f * Mathf.Max(0, normal.Dot(new Vector3(-.45f, .8f, -.4f).Normalized()));
-                    var blastColor = Fade(new Color("ed4939") * light, alpha * .52f);
-                    foam.Triangle(a, Point(ring, side + 1), c, blastColor);
-                    foam.Triangle(a, c, Point(ring + 1, side), blastColor);
-                }
-            return;
-        }
-        if(b.Kind is "arc" or "pull")
-        {
-            var delta=b.End-b.P; var side=new Vector3(-delta.Z,0,delta.X).Normalized(); var last=b.P;
-            int segments=b.Kind=="arc"?7:4;
-            for(int i=1;i<=segments;i++)
-            {
-                var p=b.P.Lerp(b.End,i/(float)segments);
-                if(i<segments) p+=side*(b.Kind=="arc"?(i%2==0?-.12f:.12f):.025f);
-                foam.Ribbon(last,p,b.Kind=="arc"?.021f:.012f,b.Kind=="arc"?.021f:.012f,Fade(b.Kind=="arc"?Aqua:Cream,alpha*.85f)); last=p;
-            }
-            return;
-        }
-        float radius=b.Size>0?b.Size:1.3f;
-        bool aura=b.Kind=="aura"; float r=radius*(aura?.82f+t*.18f:.3f+t*.7f);
-        var color=b.Kind=="explosion"?Cream:Aqua;
-        int arms=aura?3:5;
-        for(int i=0;i<arms;i++)
-        {
-            float start=i*Mathf.Tau/arms+t*(aura?1.5f:.2f);
-            foam.Arc(b.P,r,start,aura?1.45f:.68f,aura?.018f:.025f,Fade(color,alpha*(aura?.38f:.65f)),18);
-        }
-    }
-
     void SyncEncounters(Voyage v)
     {
         livePlaces.Clear();
         foreach(var p in v.World.Places)
         {
             if(p.Kind is not (PlaceKind.Treasure or PlaceKind.Barrel)) continue;
-            if(v.World.Depletion.GetValueOrDefault(p.Id)>0) continue;
+            if(v.World.Depletion.Contains(p.Id)) continue;
             if(V2.DistanceSquared(v.Position,p.Position)>1800*1800) continue;
             livePlaces.Add(p.Id);
             if(!encounters.TryGetValue(p.Id,out var encounter))
@@ -498,6 +217,186 @@ public partial class Effects3D : Node3D
                     foam.Ribbon(last,next,width,width,Fade(Aqua,alpha));last=next;
                 }
             }
+        }
+    }
+    readonly List<(GameEvent Effect, float Born)> bursts = new();
+    public static V2 Demo(float t) => Voyage.First + new V2(-Mathf.Cos(t * .42f), Mathf.Sin(t * .42f)) * 236;
+    public void Reset()
+    {
+        wake.Clear();
+        bursts.Clear();
+        foreach (var e in encounters.Values) e.Root.QueueFree();
+        encounters.Clear();
+        time = sampleClock = 0;
+    }
+    public void Effect(GameEvent ev) => bursts.Add((ev, time));
+    public void Sync(Voyage v, float clock, float dt, bool menu)
+    {
+        EnsureReady();
+        time = clock;
+        foam.Begin();
+        ballCount = 0;
+        if (!menu)
+        {
+            SyncEncounters(v);
+            DrawEncounters(v);
+        }
+        var ship = World(menu ? Demo(time) : v.Position);
+        Minnows(ship, menu ? World(Voyage.First) : ship);
+        if ((sampleClock -= dt) <= 0)
+        {
+            sampleClock = .035f;
+            var f = menu ? Demo(time + .01f) - Demo(time) : v.Velocity;
+            AddSample(wake, new(ship, World(f, 0).Normalized(), time), 52);
+        }
+        DrawWake(wake, .33f, 1.45f, .9f);
+        var line = v.Wake.Points;
+        int count = menu ? 76 : line.Count;
+        var color = v.Gold > 0 ? Cream : new Color("77ffe4");
+        Vector3 At(int i) => World(menu ? Demo(time - (count - 1 - i) * .162f) : line[i], .052f);
+        for (int i = 1; i < count; ++i)
+        {
+            float opacity = .48f + .5f * Math.Min(1, i / 20f);
+            var a = At(i - 1);
+            var b = At(i);
+            foam.Ribbon(a, b, .13f, .13f, Fade(color, opacity * .23f));
+            foam.Ribbon(a, b, .039f, .039f, Fade(color, opacity));
+            if ((count - i) % 6 == 0) Ball(b, Vector3.One * .112f, Foam);
+        }
+        if (count > 4)
+        {
+            var p = At(0);
+            foam.Arc(p, .21f + .045f * Mathf.Sin(time * 5), 0, Mathf.Tau, .018f, color);
+            Ball(p, Vector3.One * .25f, Gold);
+        }
+        if (v.Safe || v.Plated)
+        {
+            for (int i = 0; i < 3; i++)
+                foam.Arc(ship, .87f, time * 2 + i * Mathf.Tau / 3, 1.85f, v.Safe ? .052f : .022f, v.Plated ? Cream : color);
+        }
+        foreach (var p in v.Pearls) Pearl(p);
+        foreach (var e in v.Enemies)
+        {
+            var p = World(e.Position);
+            bool boss = e == v.Boss;
+            float radius = boss ? 1.6f : .56f;
+            for (int i = 0; i < 3; i++)
+                foam.Arc(p, radius + .06f * Mathf.Cos(time * 3 + i), i * 2.1f + time * .56f, 1.6f,
+                    boss ? .042f : .018f, boss ? Cream : Fade(Foam, .52f));
+            if (e.Warning > 0)
+            {
+                var end = World(e.Position + e.Aim * (boss ? 269 : 403));
+                foam.Ribbon(p, end, .7f, .7f, Fade(Coral, .48f));
+                var dir = (end - p).Normalized();
+                var side = new Vector3(-dir.Z, 0, dir.X);
+                for (int i = 0; i < 3; ++i)
+                {
+                    var tip = p.Lerp(end, ((1 - e.Warning) + i) / 3);
+                    foam.Ribbon(tip - dir * .18f + side * .24f, tip, .043f, .043f, Foam);
+                    foam.Ribbon(tip - dir * .18f - side * .24f, tip, .043f, .043f, Foam);
+                }
+            }
+        }
+        foreach (var d in v.Dangers)
+        {
+            var p = World(d.Position);
+            float radius = d.Radius * .01f;
+            float phase = 1 - d.Remaining / d.Duration;
+            for (int i = 0; i < 44; ++i)
+            {
+                Vector3 Point(float a) => p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * radius;
+                foam.Triangle(p, Point(i * Mathf.Tau / 44), Point((i + 1) * Mathf.Tau / 44), Fade(Coral, .16f + phase * .34f));
+            }
+            Ball(p, Vector3.One * .2f, Coral);
+            foam.Arc(p, .20f, 0, Mathf.Tau, .026f, Cream);
+            foam.Arc(p, radius, 0, Mathf.Tau, .044f, Coral, 48);
+            foam.Arc(p, radius * phase, 0, Mathf.Tau, .024f, Foam, 48);
+        }
+        bursts.RemoveAll(b => time - b.Born > .8f);
+        foreach (var (ev, born) in bursts) Burst(ev, (time - born) / .8f, ship);
+        foam.End();
+        balls.VisibleInstanceCount = ballCount;
+    }
+    void Minnows(Vector3 ship, Vector3 center)
+    {
+        for (int x = -2; x <= 2; ++x)
+        for (int y = -1; y <= 1; ++y)
+        {
+            int a = Mathf.RoundToInt(center.X / 7) + x, b = Mathf.RoundToInt(center.Z / 7) + y;
+            uint seed = SeedRandom.Hash(711, a, b);
+            if (seed % 3 != 0) continue;
+            float angle = time * .18f + seed % 160;
+            var dir = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+            var side = new Vector3(-dir.Z, 0, dir.X);
+            var group = new Vector3(a * 7, .023f, b * 7) - side * 2.8f;
+            for (int i = 0; i < 8; i++)
+            {
+                var p = group - dir * (i % 4 * .54f + Mathf.Sin(angle * 2 + i) * .16f)
+                    + side * (.22f * (i % 4) + (i / 4) * .54f);
+                var away = p - ship;
+                p += away.Normalized() * Math.Max(0, 2.2f - away.Length());
+                var tail = p - dir * .18f + side * (.047f * Mathf.Sin(time * 12 + i));
+                var c = new Color(.03f, .14f, .22f, .36f);
+                foam.Triangle(p + dir * .16f, p + side * .055f, p - side * .055f, c);
+                foam.Triangle(tail, p + side * .055f, p - side * .055f, c);
+                foam.Triangle(tail.Lerp(p, .3f), tail + side * .067f, tail - side * .067f, c);
+            }
+        }
+    }
+    void Pearl(V2 at)
+    {
+        float phase = time * 3 + at.X * .02f;
+        var p = World(at);
+        foam.Arc(p, .32f, 0, Mathf.Tau, .022f, Fade(Cream, .64f));
+        foam.Arc(p, .33f, 0, Mathf.Tau, .098f, Fade(Gold, .14f));
+        p.Y = .22f + .052f * Mathf.Sin(phase);
+        Ball(p, Vector3.One * .39f, Gold);
+        Ball(p + new Vector3(-.036f, .056f, .033f), Vector3.One * .334f, Cream);
+        Ball(p + new Vector3(-.073f, .16f, .085f), Vector3.One * .115f, Foam);
+        float shimmer = Mathf.Pow(Math.Max(0, Mathf.Sin(phase * .6f)), 6);
+        var center = p + new Vector3(.18f, .19f, 0);
+        foam.Ribbon(center - Vector3.Right * .19f, center + Vector3.Right * .19f, .027f, .027f, Fade(Foam, shimmer));
+        foam.Ribbon(center - Vector3.Back * .24f, center + Vector3.Back * .24f, .031f, .031f, Fade(Foam, shimmer));
+    }
+    void Burst(GameEvent ev, float t, Vector3 ship)
+    {
+        var p = World(ev.Position);
+        float alpha = 1 - t;
+        if (ev.Kind == "pearl")
+        {
+            var bead = p.Lerp(ship, Mathf.SmoothStep(.08f, .87f, t));
+            bead.Y += .23f + t * alpha * 7;
+            Ball(bead, Vector3.One * .42f * Mathf.SmoothStep(0, .45f, alpha), Gold);
+            return;
+        }
+        if (ev.Loop is { } loop)
+        {
+            float pull = Mathf.SmoothStep(.1f, .96f, t);
+            var prev = World(loop[^1]).Lerp(ship, pull);
+            for (int i = 0; i < loop.Length; i++)
+            {
+                var next = World(loop[i]).Lerp(ship, pull);
+                foam.Ribbon(prev, next, .08f, .08f, Fade(ev.Value > 0 ? Cream : Foam, alpha));
+                if (ev.Value > 0 && i % 4 == 0)
+                {
+                    var cross = World(loop[(i + loop.Length / 2) % loop.Length]).Lerp(ship, pull);
+                    foam.Ribbon(prev, cross, .016f, .016f, Fade(Foam, alpha * .65f));
+                }
+                prev = next;
+            }
+        }
+        if (ev.Kind is not ("splash" or "haul" or "finish" or "hurt" or "blast" or "treasure" or "boss" or "dash")) return;
+        bool red = ev.Kind is "hurt" or "blast";
+        var color = red ? Coral : ev.Kind == "finish" ? Gold : ev.Kind is "haul" or "treasure" ? Cream : Aqua;
+        if (ev.Kind == "finish") foam.Arc(p, 3 * (1 - alpha * alpha), 0, Mathf.Tau, .04f * alpha, Fade(Foam, alpha), 64);
+        foam.Arc(p, ev.Kind == "blast" ? ev.Value * .01f : 2 * (1 - alpha * alpha), 0, Mathf.Tau, .072f * alpha, Fade(color, alpha), 42);
+        for (int i = 0; i < 22; i++)
+        {
+            float a = i * 2.4f;
+            var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+            var dot = p + dir * ((.55f + .3f * (i % 6)) * (1 - alpha * alpha));
+            dot.Y += t * alpha * (3 + i % 7);
+            Ball(dot, Vector3.One * (.14f * alpha), i % 3 == 0 ? Foam : color);
         }
     }
 }

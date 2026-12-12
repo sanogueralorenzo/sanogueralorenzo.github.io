@@ -7,25 +7,20 @@ namespace BoatsNBeasts;
 public partial class OceanView3D : Node3D
 {
     public Voyage Voyage = null!;
+    public Captain Log = null!;
     public bool Menu;
     public Vector2 Camera;
     public float Clock;
-    public float DepartureTime { get; private set; }
-    public double DrawMs;
-    public V2? Destination;
+    public float Impact { get; private set; }
+    public bool Drawing;
     public Vector2 Projection => new(NativeStage3D.Zoom, NativeStage3D.Zoom * NativeStage3D.Foreshortening);
-    public int CachedScenery => scenery.Count;
-    public int CachedEncounters => effects.CachedEncounters;
-    public int TrailSamples => effects.TrailSamples;
     readonly Dictionary<string, Node3D> scenery = new();
     readonly Dictionary<int, Node3D> creatures = new();
     NativeStage3D stage = null!;
     Effects3D effects = null!;
-    readonly Dictionary<Prize, Node3D> prizes = new();
-    public float Impact { get; private set; }
-    float dusk;
+    float dusk, sinking;
     Node3D? boat;
-    string boatSignature = "";
+    BoatKind kind;
     public override void _Ready()
     {
         stage = new(); AddChild(stage);
@@ -33,56 +28,50 @@ public partial class OceanView3D : Node3D
         Reset();
     }
     public Vector2 Screen(V2 p) => stage.Screen(p);
-    public Vector2 ElevatedScreen(V2 p, float height) => stage.Screen(p, height);
     public V2 WorldPoint(Vector2 screen) => stage.WorldPoint(screen);
     public void Reset()
     {
         foreach (var root in scenery.Values) root.QueueFree(); scenery.Clear();
         foreach (var root in creatures.Values) root.QueueFree(); creatures.Clear();
-        foreach (var root in prizes.Values) root.QueueFree();
-        prizes.Clear();
-        Impact = dusk = 0;
-        boat?.QueueFree(); boat = null; boatSignature = "";
-        ActorArt3D.ResetCache();
-        effects.Reset(); Clock = 0; DepartureTime = 0; Camera = HomeCamera();
-        stage.Follow(Camera); stage.SetWhirlpools(System.Array.Empty<Whirlpool3D>());
+        Impact = dusk = sinking = 0;
+        boat?.QueueFree();
+        boat = null;
+        effects.Reset();
+        Clock = 0;
+        Camera = Menu ? HomeCamera() : NativeStage3D.Plan(Voyage.Position);
+        stage.Follow(Camera);
     }
-    Vector2 HomeCamera() => new Vector2(StartingArea.Harbor.X, StartingArea.Harbor.Y) +
-        GetViewport().GetVisibleRect().Size * new Vector2(.28f, .19f) / Projection;
-    public void BeginSailing() { Menu = false; DepartureTime = 0; }
+    Vector2 HomeCamera() => new(12, -172);
     public void Effect(GameEvent ev)
     {
         if (ev.Kind == "hurt") Impact = 1;
-        if (ev.Kind == "warp") { Camera = NauticalPalette.G(ev.Position); effects.Reset(); }
         effects.Effect(ev);
     }
     public void Advance(float dt)
     {
-        var start = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (Menu || Voyage.IsActive) Clock += dt;
+        Clock += dt;
+        if (Voyage.Hull == 0) sinking = Mathf.MoveToward(sinking, 1, dt * 1.4f);
         if (Menu) Camera = HomeCamera();
-        else if (Voyage.Mode == VoyageMode.Sailing && (Voyage.Velocity.LengthSquared() > .01f || DepartureTime > 0))
+        else if (!Drawing)
         {
-            DepartureTime += dt;
-            var target = new Vector2(Voyage.Position.X + Voyage.Velocity.X * .16f, Voyage.Position.Y + Voyage.Velocity.Y * .16f);
-            // Keep the dock framing until the player moves, then ease into tracking.
-            float follow = Mathf.SmoothStep(0, 1, Mathf.Clamp((DepartureTime - .8f) / 2, 0, 1));
-            Camera = Camera.Lerp(target, 1 - Mathf.Exp(-dt * 5 * follow));
+            var target = NativeStage3D.Plan(Voyage.Position + Voyage.Velocity * .13f);
+            if (Voyage.Boss is { } boss) target += NativeStage3D.Plan((boss.Position - Voyage.Position) * .16f);
+            if (Voyage.Tutorial) target += new Vector2(94, -16);
+            Camera = Camera.Lerp(target, 1 - Mathf.Exp(-dt * 6));
         }
-        Impact = Mathf.MoveToward(Impact, 0, dt * 4);
-        var shake = new Vector2(Mathf.Sin(Clock * 95), Mathf.Cos(Clock * 113)) * Impact * 7;
-        dusk = Mathf.MoveToward(dusk, Voyage.Weather == SeaEvent.Ghosts ? 1 : Voyage.Weather == SeaEvent.Storm ? .65f : 0, dt * .55f);
-        stage.Follow(Camera + shake);
-        stage.Advance(Clock, dusk);
-        SyncScenery(); SyncActors();
-        effects.Destination = Destination;
-        effects.Sync(Voyage, Clock, dt);
-        DrawMs = DrawMs * .95 + System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds * .05;
+        Impact = Mathf.MoveToward(Impact, 0, dt * 3.7f);
+        var shake = new Vector2(Mathf.Sin(Clock * 95), Mathf.Cos(Clock * 113)) * Impact * 6;
+        dusk = Mathf.MoveToward(dusk, Voyage.Tide switch { 2 => .74f, 3 => 1, _ => 0 }, dt);
+        stage.Follow(Camera + shake, Menu ? 9.7f : 0);
+        stage.Advance(Clock, dusk, Mathf.SmoothStep(.75f, 1, dusk));
+        SyncScenery();
+        SyncActors();
+        effects.Sync(Voyage, Clock, dt, Menu);
     }
     void SyncScenery()
     {
         var size = GetViewport().GetVisibleRect().Size / Projection;
-        var visible = Voyage.World.Places.Where(p => (OceanWorld.IsSolid(p) || p.Kind == PlaceKind.Whirlpool) &&
+        var visible = Voyage.World.Places.Where(p => (!Menu || p.Kind == PlaceKind.Harbor) && (OceanWorld.IsSolid(p) || p.Kind == PlaceKind.Whirlpool) &&
             Math.Abs(p.Position.X - Camera.X) < size.X * .5f + p.Radius + 400 &&
             Math.Abs(p.Position.Y - Camera.Y) < size.Y * .5f + p.Radius + 500).ToArray();
         var keep = visible.Select(p => p.Id).ToHashSet();
@@ -92,67 +81,56 @@ public partial class OceanView3D : Node3D
         if (incoming != null)
         {
             var root = EnvironmentArt3D.Build(incoming); AddChild(root);
-            root.Position = NativeStage3D.Point(incoming.Position); scenery.Add(incoming.Id, root);
+            root.Position = NativeStage3D.Point(Menu && incoming.Kind == PlaceKind.Harbor ? new V2(119, -569) : incoming.Position);
+            if (Menu) root.Scale = Vector3.One * .48f;
+            scenery.Add(incoming.Id, root);
         }
         stage.SetWhirlpools(scenery.Values.OfType<Whirlpool3D>());
     }
     void SyncActors()
     {
-        foreach (var prize in prizes.Keys.Where(p => !Voyage.Fleet.Contains(p)).ToArray())
+        if (boat == null || kind != Voyage.Boat)
         {
-            prizes[prize].QueueFree();
-            prizes.Remove(prize);
+            kind = Voyage.Boat;
+            boat?.QueueFree();
+            boat = ActorArt3D.Boat(kind);
+            AddChild(boat);
         }
-        foreach (var prize in Voyage.Fleet)
+        var pos = Menu ? Effects3D.Demo(Clock) : Voyage.Position;
+        boat.Scale = Vector3.One * (Menu ? 1.28f : 1);
+        boat.Position = NativeStage3D.Point(pos, -1.58f * sinking * sinking);
+        boat.Rotation = new(0, Menu ? Clock * .42f - Mathf.Pi : -Voyage.Heading, sinking * .93f);
+        boat.GetNode<MeshInstance3D>("Sculpture/MainSail").SetInstanceShaderParameter("tint", Voyage.Gold > 0 ? 1 : Log.Crowned(kind) ? 5 : 0);
+        ActorArt3D.Animate(boat, Clock, Voyage.Velocity.Length() * .01f);
+        foreach (var id in creatures.Keys.Where(id => !Voyage.Enemies.Any(e => e.Id == id)).ToArray())
         {
-            if (!prizes.TryGetValue(prize, out var ship))
-            {
-                prizes[prize] = ship = ActorArt3D.Boat(BoatKind.Cutter, new int[6]);
-                AddChild(ship);
-                ship.Scale = Vector3.One * .8f;
-                ship.GetNode<MeshInstance3D>("Sculpture/MainSail").SetInstanceShaderParameter("tint", 1);
-            }
-            ship.Position = NativeStage3D.Point(prize.Position);
-            ship.Rotation = new(0, -MathF.Atan2(prize.Direction.X, -prize.Direction.Y), 0);
-            ActorArt3D.Animate(ship, Clock, 1);
+            creatures[id].QueueFree();
+            creatures.Remove(id);
         }
-        string signature = Voyage.Boat + ":" + string.Join(',', Voyage.Weapons);
-        if (signature != boatSignature)
-        {
-            boat?.QueueFree(); boat = ActorArt3D.Boat(Voyage.Boat, Voyage.Weapons); AddChild(boat); boatSignature = signature;
-        }
-        boat!.Position = NativeStage3D.Point(Voyage.Position);
-        boat.Rotation = new(0, -Voyage.Heading, 0);
-        var target = Voyage.Enemies.Where(e => e.Health > 0 && V2.DistanceSquared(e.Position, Voyage.Position) < 570 * 570).OrderBy(e => V2.DistanceSquared(e.Position, Voyage.Position)).FirstOrDefault();
-        var aim = target == null ? 0 : Voyage.Heading - MathF.Atan2(target.Position.X - Voyage.Position.X, Voyage.Position.Y - target.Position.Y);
-        ActorArt3D.AnimateBoat(boat, Clock, Voyage.Velocity.Length() * .01f, aim);
-        var live = Voyage.Enemies.Select(e => e.Id).ToHashSet();
-        foreach (var id in creatures.Keys.Where(id => !live.Contains(id)).ToArray()) { creatures[id].QueueFree(); creatures.Remove(id); }
         foreach (var enemy in Voyage.Enemies)
         {
+            bool boss = enemy == Voyage.Boss;
             if (!creatures.TryGetValue(enemy.Id, out var root))
             {
-                root = ActorArt3D.Creature(enemy.Kind); AddChild(root); creatures.Add(enemy.Id, root);
+                root = ActorArt3D.Creature(enemy.Kind);
+                AddChild(root);
+                creatures.Add(enemy.Id, root);
                 var mesh = root.GetChild<MeshInstance3D>(0);
                 mesh.SetInstanceShaderParameter("creature_kind", enemy.Kind switch { EnemyKind.Crab or EnemyKind.Leviathan => 1, EnemyKind.Puffer => 2, EnemyKind.Serpent => 3, _ => 4 });
                 mesh.SetInstanceShaderParameter("creature_scale", enemy.Kind == EnemyKind.Leviathan ? 2.65f : 1);
                 mesh.SetInstanceShaderParameter("phase", enemy.Id * .73f);
-                mesh.SetInstanceShaderParameter("movement_rate", enemy.SpeedMultiplier);
+                mesh.SetInstanceShaderParameter("tint", Voyage.Tide == 2 ? 2 : boss && Voyage.Tide == 1 ? 4 : 0);
             }
-            float swelling = enemy.Fuse > 0 ? 1 - enemy.Fuse / Enemy.PufferFuseDuration : 0;
-            float scale = enemy.Role switch { Role.Admiral => 2, Role.Guard => 1.5f, Role.Armored => 1.23f, Role.Golden => 1.35f, _ => 1 };
-            root.Scale = Vector3.One * scale * (1 + swelling * .55f);
             var skin = root.GetChild<MeshInstance3D>(0);
-            skin.SetInstanceShaderParameter("flash", enemy.HitFlash / .12f);
-            skin.SetInstanceShaderParameter("tint", enemy.Shell > 0 ? 3 : enemy.Role switch
-                { Role.Golden => 1, Role.Phantom => 2, Role.Admiral or Role.Guard => 4, Role.Armored => 3, _ => 0 });
-            root.GetChild<MeshInstance3D>(0).SetInstanceShaderParameter("swelling", swelling);
-            float emergence = Mathf.Clamp(enemy.Time / Enemy.EmergenceDuration, 0, 1);
-            root.Position = NativeStage3D.Point(enemy.Position, -(1 - emergence) * (enemy.Kind == EnemyKind.Leviathan ? 1.2f : .6f));
-            var toward = enemy.Role == Role.Migrant ? enemy.Direction : Voyage.Position - enemy.Position;
-            if (enemy.Role == Role.Golden) toward = -toward;
+            float size = Menu ? 1.53f : boss ? (Voyage.Tide == 3 ? 1.35f : 2.3f) : 1.17f;
+            float warn = enemy.Warning > 0 || Voyage.Dangers.Any(d => d.Cause == "Puffer" && V2.Distance(d.Position, enemy.Position) < 96) ? 1 : 0;
+            skin.SetInstanceShaderParameter("swelling", warn * (.65f + .3f * Mathf.Sin(Clock * 18)));
+            root.Scale = Vector3.One * size * (1 + warn * .16f);
+            float rise = Menu || enemy.Id == 1 ? 1 : Mathf.SmoothStep(0, .54f, enemy.Age);
+            root.Position = NativeStage3D.Point(enemy.Position, -(1 - rise) * size * .8f);
+            var toward = Menu ? new V2(.3f * Mathf.Sin(Clock), 1) : enemy.Charge > 0 || enemy.Warning > 0 ? enemy.Aim : Voyage.Position - enemy.Position;
             root.Rotation = new(0, -MathF.Atan2(toward.X, -toward.Y), 0);
-            ActorArt3D.Animate(root, Clock + enemy.Id * .73f, enemy.Dash > 0 ? 3 : 1);
+            ActorArt3D.Animate(root, Clock + enemy.Id * .73f, enemy.Charge > 0 ? 3 : 1);
         }
     }
 }
