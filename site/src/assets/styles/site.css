@@ -7,10 +7,10 @@
 
 :root {
   color-scheme: light dark;
-  --paper: #fafafa;
-  --ink: #101011;
-  --muted: #66686d;
-  --line: #d9dadd;
+  --paper: #eeeeed;
+  --ink: #050505;
+  --muted: #595853;
+  --line: #c6c6c4;
   --blue: #1549ff;
 }
 
