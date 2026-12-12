@@ -4,7 +4,7 @@
 
 The website follows the visitor's system light or dark mode preference.
 The profile portrait keeps a black shirt in light mode and switches to a white shirt in dark mode.
-The favicon and social share thumbnail use a minimal full-frame portrait mark.
+The social share image pairs the homepage title with the light mode portrait.
 
 ## Quickstart
 
@@ -21,5 +21,4 @@ npm run dev
 - Layouts: `site/src/_includes`
 - Assets: `site/src/assets`
 - Static files: `site/src/static`
-- Favicons and social share image: `site/src/static`
 - Output: `site/_site`

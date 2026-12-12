@@ -71,20 +71,22 @@ a[target] .arrow path {
 
 .profile, .index {
   display: grid;
-  gap: clamp(5%, 10vw - 44px, 7%);
+  column-gap: clamp(5%, 10vw - 44px, 7%);
 }
 
 .profile {
-  grid-template-columns: 1fr 40%;
+  grid-template-columns: minmax(0, 1fr) 40%;
+  grid-template-rows: 1fr auto;
   align-items: end;
 }
 
-.profile h1, nav a {
-  transform-origin: top left;
+.profile h1 {
+  grid-area: 1 / 1 / 2 / -1;
+  font-size: min(9vw, 7rem);
 }
 
 picture {
-  transform-origin: top right;
+  grid-area: 1 / 2 / 3 / 3;
 }
 
 .profile img {
@@ -94,7 +96,6 @@ picture {
 }
 
 h1 {
-  font-size: min(9vw, 7rem);
   line-height: 0.94;
   font-weight: 575;
   letter-spacing: -0.051em;
@@ -106,9 +107,14 @@ h1 span, .intro h2 span {
 }
 
 nav {
-  display: flex;
-  gap: clamp(14px, 5vw - 18px, 38px);
+  display: grid;
+  grid-area: 2 / 1;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1.18fr) 1fr;
+  grid-template-rows: repeat(3, 0px) 44px;
+  place-items: start;
+  max-width: 398px;
   margin: clamp(10px, 4vw - 18px, 32px) 0 clamp(10px, 3vw - 12px, 25px);
+  font-size: clamp(0.875rem, 2vw, 1.1rem);
 }
 
 nav a, .home-link {
@@ -120,7 +126,7 @@ nav a, .home-link {
 }
 
 nav a {
-  font-size: clamp(0.875rem, 2vw, 1.1rem);
+  width: max-content;
   color: var(--blue);
 }
 
@@ -141,18 +147,26 @@ nav .arrow {
 }
 
 .index h2 {
-  font-weight: 475;
+  font-weight: 545;
   font-size: clamp(1.65rem, 3vw, 1.875rem);
   letter-spacing: -0.045em;
   margin: 10px 0 6px;
 }
 
 .intro p {
-  max-width: 34ch;
+  max-width: 37ch;
   margin-top: 1em;
-  font-size: clamp(1.1rem, 1.5vw, 1.3rem);
-  line-height: 1.5;
+  font-size: clamp(1.05rem, 1.5vw, 1.175rem);
+  line-height: 1.55;
   text-wrap: pretty;
+}
+
+.intro p:first-of-type {
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 460;
+  line-height: 1.35;
+  letter-spacing: -0.033em;
+  margin-top: 0.75em;
 }
 
 .entry {
@@ -170,7 +184,7 @@ nav .arrow {
 
 .entry h3 {
   font-size: clamp(1.2rem, 2.2vw, 1.35rem);
-  font-weight: 520;
+  font-weight: 550;
   letter-spacing: -0.04em;
 }
 
@@ -179,6 +193,7 @@ nav .arrow {
   align-self: end;
   margin: 0 0 0.3em min(52%, 100% - 12.5rem);
   font-size: clamp(0.9rem, 1.6vw, 0.96rem);
+  letter-spacing: -0.01em;
   color: var(--muted);
 }
 
@@ -188,7 +203,10 @@ nav .arrow {
 
 .mark {
   width: 100%;
-  fill: currentColor;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
 }
 
 .entry .arrow {
@@ -220,6 +238,19 @@ nav .arrow {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .profile {
+    transition: grid-template-columns 240ms ease-out;
+  }
+
+  nav a {
+    transition: min-height 240ms ease-out;
+  }
+
+  nav {
+    transition: grid-template-columns 240ms ease-out, grid-template-rows 240ms ease-out,
+                margin 240ms ease-out, font-size 240ms ease-out;
+  }
+
   .arrow {
     transition: translate 180ms ease-out;
   }
@@ -260,33 +291,32 @@ nav .arrow {
   }
 }
 
+@media (480px <= width <= 820px) and (prefers-reduced-motion: no-preference) {
+  .profile h1 {
+    transition: font-size 240ms ease-out;
+  }
+}
+
 @media (max-width: 680px) {
   .profile {
-    grid-template-columns: 1fr min(58%, 260px);
-    gap: 22px 8%;
+    grid-template-columns: minmax(0, 1fr) min(58%, 260px);
   }
 
-  .identity {
-    display: contents;
-  }
-
-  h1 {
-    grid-area: 1 / 1 / 2 / -1;
+  .profile h1 {
     font-size: min(17vw, 4.5rem);
   }
 
   nav {
-    align-self: center;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    margin: 0;
+    --row: clamp(40px, 13.05vw, 65px);
+    grid-template-columns: minmax(0, 0fr) minmax(0, 0fr) minmax(0, 0fr) 1fr;
+    grid-template-rows: repeat(3, var(--row)) var(--row);
+    font-size: clamp(0.94rem, 4vw, 1.15rem);
+    margin: 22px 0 0;
   }
 
   nav a {
-    font-size: clamp(0.94rem, 4vw, 1.15rem);
     gap: 6px;
-    min-height: clamp(40px, 11vw, 58px);
+    min-height: var(--row);
   }
 
   .index {

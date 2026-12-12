@@ -3,19 +3,18 @@ layout: base.njk
 ---
 <main class="page-shell">
   <header class="profile">
-    <div class="identity">
-      <h1>{{ site.name | join("<br>") | safe }}<span aria-hidden="true">.</span></h1>
-      <nav aria-label="Profile links">
-        {% for link in site.links %}
-          <a href="{{ link.url }}" target="_blank" rel="noreferrer">
-            {{ link.label }} {% include "arrow.njk" %}
-          </a>
-        {% endfor %}
-      </nav>
-    </div>
+    <h1>{{ site.name | join("<br>") | safe }}<span aria-hidden="true">.</span></h1>
+    <nav aria-label="Profile links">
+      {% for link in site.links %}
+        <a style="grid-area: {{ loop.index }} / {{ loop.index }}" href="{{ link.url }}" target="_blank" rel="noreferrer">
+          {{ link.label }} {% include "arrow.njk" %}
+        </a>
+      {% endfor %}
+    </nav>
     <picture>
-      <source srcset="{{ site.profile.darkImage }}" media="(prefers-color-scheme: dark)">
-      <img src="{{ site.profile.image }}" alt="{{ site.profile.imageAlt }}" width="1254" height="1254">
+      <source media="(prefers-color-scheme: dark)" srcset="{{ site.profile.dark }}" sizes="{{ site.profile.sizes }}">
+      <img src="/assets/images/mario-light-640.webp" srcset="{{ site.profile.light }}" sizes="{{ site.profile.sizes }}"
+           alt="{{ site.profile.imageAlt }}" width="1254" height="1254" fetchpriority="high">
     </picture>
   </header>
 
@@ -42,4 +41,3 @@ layout: base.njk
     </section>
   </div>
 </main>
-<script type="module" src="/resize.js"></script>
