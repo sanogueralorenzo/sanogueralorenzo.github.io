@@ -12,12 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,12 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.airbnb.mvrx.compose.collectAsStateWithLifecycle
 import com.airbnb.mvrx.compose.mavericksViewModel
 import com.sanogueralorenzo.overlay.R
-import com.sanogueralorenzo.overlay.ui.components.RefreshOnResume
 import com.sanogueralorenzo.overlay.ui.components.SectionCard
 import com.sanogueralorenzo.overlay.ui.components.StepSection
 
@@ -48,7 +43,7 @@ fun NavGraphBuilder.homeRoute(
     composable(route) {
         val viewModel: HomeViewModel = mavericksViewModel()
         val state by viewModel.collectAsStateWithLifecycle()
-        RefreshOnResume(viewModel::refreshPermissions)
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPermissions() }
         HomeScreen(
             state = state,
             onOpenPermissions = onOpenPermissions
@@ -123,13 +118,13 @@ private fun HomeHero() {
 private fun HomeHowItWorksSection() {
     SectionCard(title = stringResource(R.string.home_next_steps_title)) {
         StepSection(
-            icon = Icons.Outlined.PlayArrow,
+            icon = ImageVector.vectorResource(R.drawable.ic_play),
             chipLabel = stringResource(R.string.step_one_chip),
             title = stringResource(R.string.step_one_title),
             body = stringResource(R.string.step_one_body)
         )
         StepSection(
-            icon = Icons.Outlined.KeyboardArrowDown,
+            icon = ImageVector.vectorResource(R.drawable.ic_chevron_down),
             chipLabel = stringResource(R.string.step_two_chip),
             title = stringResource(R.string.step_two_title),
             body = stringResource(R.string.step_two_body)
@@ -157,13 +152,13 @@ private fun HomePermissionsSection(
     val status = if (allRequirementsGranted) {
         HomePermissionStatus(
             subtitle = stringResource(R.string.home_permissions_all_granted),
-            icon = Icons.Rounded.Check,
+            icon = ImageVector.vectorResource(R.drawable.ic_check),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     } else {
         HomePermissionStatus(
             subtitle = stringResource(R.string.overlay_setup_title),
-            icon = Icons.Outlined.ErrorOutline,
+            icon = ImageVector.vectorResource(R.drawable.ic_error),
             color = MaterialTheme.colorScheme.error
         )
     }
@@ -206,7 +201,7 @@ private fun HomePermissionsSection(
                     )
                 }
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)

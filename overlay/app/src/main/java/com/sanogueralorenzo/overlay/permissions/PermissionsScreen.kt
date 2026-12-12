@@ -1,6 +1,7 @@
 package com.sanogueralorenzo.overlay.permissions
 
 import android.Manifest
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
@@ -35,16 +34,21 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.airbnb.mvrx.compose.collectAsStateWithLifecycle
@@ -53,7 +57,7 @@ import com.sanogueralorenzo.overlay.R
 import com.sanogueralorenzo.overlay.overlay.OverlayTileService
 import com.sanogueralorenzo.overlay.tiles.requestQuickSettingsTile
 import com.sanogueralorenzo.overlay.ui.components.DesktopOsOption
-import com.sanogueralorenzo.overlay.ui.components.RefreshOnResume
+import kotlinx.coroutines.launch
 
 fun NavGraphBuilder.permissionsRoute(
     route: String,
@@ -85,7 +89,8 @@ fun PermissionsScreen(
     onRequestTile: () -> Unit
 ) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val commandCopiedMessage = stringResource(R.string.adb_command_copied_message)
     var showSecureSettingsDialog by rememberSaveable { mutableStateOf(false) }
     var selectedDesktopOs by rememberSaveable { mutableStateOf(DesktopOsOption.Windows) }
@@ -95,18 +100,7 @@ fun PermissionsScreen(
         onRefreshPermissions()
     }
 
-    RefreshOnResume {
-        onRefreshPermissions()
-    }
-
-    val copyCommandAndNotify: (String) -> Unit = { command ->
-        clipboardManager.setText(AnnotatedString(command))
-        Toast.makeText(
-            context,
-            commandCopiedMessage,
-            Toast.LENGTH_SHORT
-        ).show()
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefreshPermissions() }
 
     val isOverlayGranted = state.overlayPermission() == true
     val isTileAdded = state.tileAdded() == true
@@ -121,7 +115,7 @@ fun PermissionsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_back),
                             contentDescription = stringResource(R.string.back_button)
                         )
                     }
@@ -278,7 +272,11 @@ fun PermissionsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        copyCommandAndNotify(state.secureSettingsCommands.forOption(selectedDesktopOs))
+                        val command = state.secureSettingsCommands.forOption(selectedDesktopOs)
+                        scope.launch {
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, command)))
+                            Toast.makeText(context, commandCopiedMessage, Toast.LENGTH_SHORT).show()
+                        }
                         showSecureSettingsDialog = false
                     }
                 ) {
