@@ -21,9 +21,8 @@ export default {
     imageAlt: "Black and white side portrait of Mario Sanoguera de Lorenzo",
   },
   intro: [
-    "I’m a software engineer. I build things for the platforms I use, mostly Android, macOS, and the web.",
-    "Most of these projects started as things I wanted for myself. You might find a few useful too.",
-    "Lately I’ve been building AI tools that fit into the way you already work. You shouldn’t have to become an expert in yet another thing.",
+    "I build things I wish existed.",
+    "Mostly for Android, macOS, and the web. Lately, I’ve been exploring how to make AI easier to use in everyday work.",
   ],
   projects: [
     {
