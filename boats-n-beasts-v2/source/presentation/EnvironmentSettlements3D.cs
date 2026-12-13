@@ -67,14 +67,14 @@ public static partial class EnvironmentArt3D
             _ => MathF.Min(art.Sizes.ForKind(kind), best / footprint)
         };
         var old = art.PlaceProp(anchor, footprint * scale);
-        float yaw = kind switch { LandmarkKind.Prison => -.32f, LandmarkKind.Windmill => .12f, _ => -.55f };
+        float yaw = kind switch { LandmarkKind.Prison => -.32f, LandmarkKind.Windmill => .12f, LandmarkKind.Tavern => -.31f, _ => -.55f };
         art.Transform *= new Transform3D(new Basis(Vector3.Up, yaw).Scaled(Vector3.One * scale), Vector3.Zero);
         var building = art.Transform;
         switch (kind)
         {
             case LandmarkKind.Prison: Prison(art); break;
             case LandmarkKind.Watchtower: Watchtower(art); break;
-            case LandmarkKind.Tavern: PirateTavern(art); break;
+            case LandmarkKind.Tavern: LanternTavern(art); break;
             case LandmarkKind.SeaCave: SeaCave(art, seed); break;
             case LandmarkKind.AncientArch: AncientArch(art, seed); break;
             case LandmarkKind.MarketStall: MarketStall(art); break;
@@ -94,7 +94,7 @@ public static partial class EnvironmentArt3D
             float reach = r * (i % 2 == 0 ? .55f : .72f);
             var at = new Vector3(MathF.Cos(angle) * reach, .14f, MathF.Sin(angle) * reach);
             Rock(art, at, new(r * .27f, r * (i % 3 == 0 ? .85f : .25f), r * .25f), rng.Next(), moss: true);
-            if (i % 2 == 0) Palm(art, at + new Vector3(-r * .07f, 0, -r * .06f), r * .46f, rng.Next());
+            if (i % 2 == 0) TreeAt(art, at + new Vector3(-r * .07f, 0, -r * .06f), r * .46f, rng.Next());
         }
         return size;
     }

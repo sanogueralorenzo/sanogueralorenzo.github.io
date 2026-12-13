@@ -58,6 +58,7 @@ public partial class SeaSound : Node
         Chime("haul", 294, 440, 587);
         Voice("finish", 1.5f, t => .3f * (Pluck(t, 294) + Pluck(t - .04f, 440)
             + Pluck(t - .08f, 587) + Pluck(t - .12f, 880) + Pluck(t - .17f, 1175)), -11);
+        Chime("lantern", 659, 988, 1319);
         Chime("steal", 880, 1175, 1319);
         Chime("gold", 587, 784, 1175);
         Chime("treasure", 523, 659, 784);

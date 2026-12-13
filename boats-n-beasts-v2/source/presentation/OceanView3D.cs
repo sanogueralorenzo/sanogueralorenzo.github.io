@@ -15,6 +15,7 @@ public partial class OceanView3D : Node3D
     public bool Drawing;
     public Vector2 Projection => new(NativeStage3D.Zoom, NativeStage3D.Zoom * NativeStage3D.Foreshortening);
     readonly Dictionary<string, Node3D> scenery = new();
+    readonly Dictionary<Place, Node3D> shrines = new();
     readonly Dictionary<int, Node3D> creatures = new();
     NativeStage3D stage = null!;
     Effects3D effects = null!;
@@ -31,6 +32,7 @@ public partial class OceanView3D : Node3D
     public V2 WorldPoint(Vector2 screen) => stage.WorldPoint(screen);
     public void Reset()
     {
+        shrines.Clear();
         foreach (var root in scenery.Values) root.QueueFree(); scenery.Clear();
         foreach (var root in creatures.Values) root.QueueFree(); creatures.Clear();
         Impact = dusk = sinking = 0;
@@ -56,14 +58,14 @@ public partial class OceanView3D : Node3D
         {
             var target = NativeStage3D.Plan(Voyage.Position + Voyage.Velocity * .13f);
             if (Voyage.Boss is { } boss) target += NativeStage3D.Plan((boss.Position - Voyage.Position) * .16f);
-            if (Voyage.Tutorial) target += new Vector2(94, -16);
+            if (Voyage.Tutorial) target += new Vector2(94, -105);
             Camera = Camera.Lerp(target, 1 - Mathf.Exp(-dt * 6));
         }
         Impact = Mathf.MoveToward(Impact, 0, dt * 3.7f);
         var shake = new Vector2(Mathf.Sin(Clock * 95), Mathf.Cos(Clock * 113)) * Impact * 6;
         dusk = Mathf.MoveToward(dusk, Voyage.Tide switch { 2 => .74f, 3 => 1, _ => 0 }, dt);
         stage.Follow(Camera + shake, Menu ? 9.7f : 0);
-        stage.Advance(Clock, dusk, Mathf.SmoothStep(.75f, 1, dusk));
+        stage.Advance(Clock, Menu ? .49f : dusk, Mathf.SmoothStep(.75f, 1, dusk));
         SyncScenery();
         SyncActors();
         effects.Sync(Voyage, Clock, dt, Menu);
@@ -74,6 +76,8 @@ public partial class OceanView3D : Node3D
         var visible = Voyage.World.Places.Where(p => (!Menu || p.Kind == PlaceKind.Harbor) && (OceanWorld.IsSolid(p) || p.Kind == PlaceKind.Whirlpool) &&
             Math.Abs(p.Position.X - Camera.X) < size.X * .5f + p.Radius + 400 &&
             Math.Abs(p.Position.Y - Camera.Y) < size.Y * .5f + p.Radius + 500).ToArray();
+        foreach (var shrine in shrines.Keys.Where(p => !visible.Contains(p)).ToArray()) shrines.Remove(shrine);
+        foreach (var (p, lights) in shrines) lights.Visible = !Voyage.Unlit(p);
         var keep = visible.Select(p => p.Id).ToHashSet();
         foreach (var id in scenery.Keys.Where(id => !keep.Contains(id)).ToArray()) { scenery[id].QueueFree(); scenery.Remove(id); }
         // Build at most one incoming island per frame, ahead of the visible edge during sailing.
@@ -81,9 +85,15 @@ public partial class OceanView3D : Node3D
         if (incoming != null)
         {
             var root = EnvironmentArt3D.Build(incoming); AddChild(root);
-            root.Position = NativeStage3D.Point(Menu && incoming.Kind == PlaceKind.Harbor ? new V2(119, -569) : incoming.Position);
-            if (Menu) root.Scale = Vector3.One * .48f;
+            root.Position = NativeStage3D.Point(Menu && incoming.Kind == PlaceKind.Harbor ? new V2(132, -548) : incoming.Position);
+            if (Menu) root.Scale = Vector3.One * .548f;
             scenery.Add(incoming.Id, root);
+            if (incoming.Shrine)
+            {
+                var lights = root.GetNode<Node3D>("Flame");
+                lights.Visible = !Voyage.Unlit(incoming);
+                shrines.Add(incoming, lights);
+            }
         }
         stage.SetWhirlpools(scenery.Values.OfType<Whirlpool3D>());
     }

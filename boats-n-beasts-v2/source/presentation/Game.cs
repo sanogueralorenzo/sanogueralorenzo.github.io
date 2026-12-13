@@ -114,7 +114,7 @@ public partial class Game : Node2D
             freeze = .084f;
             if (!route.Drawing && route.Closed) route.Clear();
         }
-        if (ev.Kind is "haul" or "finish" or "treasure" or "hurt" or "block" or "steal" or "boss" || ev.Kind == "net" && ev.Value == 0)
+        if (ev.Kind is "haul" or "finish" or "treasure" or "hurt" or "block" or "steal" or "boss" or "lantern" || ev.Kind == "net" && ev.Value == 0)
             notices.Add((ev, clock));
     }
     public override void _Input(InputEvent ev)

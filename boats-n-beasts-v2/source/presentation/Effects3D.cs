@@ -259,9 +259,16 @@ public partial class Effects3D : Node3D
             float opacity = .48f + .5f * Math.Min(1, i / 20f);
             var a = At(i - 1);
             var b = At(i);
-            foam.Ribbon(a, b, .13f, .13f, Fade(color, opacity * .23f));
+            float pulse = .5f + .5f * Mathf.Sin(time * 4.7f - i * .38f);
+            float width = .13f + .036f * pulse;
+            foam.Ribbon(a, b, width, width, Fade(color, opacity * .22f));
             foam.Ribbon(a, b, .039f, .039f, Fade(color, opacity));
-            if ((count - i) % 6 == 0) Ball(b, Vector3.One * .112f, Foam);
+            if ((count - i) % 6 == 0)
+            {
+                Ball(b, Vector3.One * .106f, Foam);
+                float glint = .136f * pulse * pulse;
+                foam.Ribbon(b-Vector3.Back*glint,b+Vector3.Back*glint,.025f,.025f,Fade(Foam,pulse));
+            }
         }
         if (count > 4)
         {
@@ -349,10 +356,12 @@ public partial class Effects3D : Node3D
         var p = World(at);
         foam.Arc(p, .32f, 0, Mathf.Tau, .022f, Fade(Cream, .64f));
         foam.Arc(p, .33f, 0, Mathf.Tau, .098f, Fade(Gold, .14f));
+        foam.Arc(p, .38f, phase * .6f, 1.26f, .016f, Fade(Foam, .87f), 8);
         p.Y = .22f + .052f * Mathf.Sin(phase);
         Ball(p, Vector3.One * .39f, Gold);
         Ball(p + new Vector3(-.036f, .056f, .033f), Vector3.One * .334f, Cream);
         Ball(p + new Vector3(-.073f, .16f, .085f), Vector3.One * .115f, Foam);
+        Ball(p + new Vector3(.062f, .118f, .14f), Vector3.One * .067f, new("ffeeca"));
         float shimmer = Mathf.Pow(Math.Max(0, Mathf.Sin(phase * .6f)), 6);
         var center = p + new Vector3(.18f, .19f, 0);
         foam.Ribbon(center - Vector3.Right * .19f, center + Vector3.Right * .19f, .027f, .027f, Fade(Foam, shimmer));
@@ -385,11 +394,28 @@ public partial class Effects3D : Node3D
                 prev = next;
             }
         }
-        if (ev.Kind is not ("splash" or "haul" or "finish" or "hurt" or "blast" or "treasure" or "boss" or "dash")) return;
+        if (ev.Kind == "thunder" && t < .34f)
+        {
+            var last = p;
+            float power = 1 - t / .34f;
+            for (int i=1; i<=14; i++)
+            {
+                var next = p + new Vector3(.12f*i+.29f*Mathf.Sin(i*14.8f+p.X),i*.83f,-.19f*i);
+                var side = Vector3.Right * (.039f * power);
+                foam.Triangle(last-side, last+side, next+side, Fade(Foam,power));
+                foam.Triangle(last-side, next+side, next-side, Fade(Foam,power));
+                side *= 6;
+                var aura = Fade(new("94baff"),.27f * power);
+                foam.Triangle(last-side,last+side,next+side,aura);
+                foam.Triangle(last-side,next+side,next-side,aura);
+                last = next;
+            }
+        }
+        if (ev.Kind is not ("splash" or "lantern" or "haul" or "finish" or "hurt" or "blast" or "thunder" or "treasure" or "boss" or "dash")) return;
         bool red = ev.Kind is "hurt" or "blast";
-        var color = red ? Coral : ev.Kind == "finish" ? Gold : ev.Kind is "haul" or "treasure" ? Cream : Aqua;
+        var color = red ? Coral : ev.Kind is "finish" or "lantern" ? Gold : ev.Kind is "haul" or "treasure" ? Cream : Aqua;
         if (ev.Kind == "finish") foam.Arc(p, 3 * (1 - alpha * alpha), 0, Mathf.Tau, .04f * alpha, Fade(Foam, alpha), 64);
-        foam.Arc(p, ev.Kind == "blast" ? ev.Value * .01f : 2 * (1 - alpha * alpha), 0, Mathf.Tau, .072f * alpha, Fade(color, alpha), 42);
+        foam.Arc(p, ev.Kind is "blast" or "thunder" ? ev.Value * .01f : 2 * (1 - alpha * alpha), 0, Mathf.Tau, .072f * alpha, Fade(color, alpha), 42);
         for (int i = 0; i < 22; i++)
         {
             float a = i * 2.4f;

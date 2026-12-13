@@ -6,7 +6,6 @@ namespace BoatsNBeasts;
 public static partial class EnvironmentArt3D
 {
     private const float LighthouseFootprint = .86f;
-    private static readonly Color Terracotta = new("c65941");
     private static ArrayMesh? lighthouseMesh;
 
     private readonly record struct LighthouseSite(Vector2 Center, Vector2 Seaward, float Scale, bool Cove);
@@ -19,6 +18,7 @@ public static partial class EnvironmentArt3D
         var facing = new Basis(Vector3.Up, Mathf.Clamp(Mathf.Atan2(site.Seaward.X, site.Seaward.Y), -.65f, .65f));
         var placement = new Transform3D(facing.Scaled(Vector3.One * site.Scale), P(site.Center.X, .205f, site.Center.Y));
         art.Append(lighthouseMesh ??= BuildLighthouse(), placement);
+        art.Lights.Add((placement * P(0,2.72f,0),site.Scale*1.32f,true));
         art.LandmarkSpace = (site.Center, LighthouseFootprint * site.Scale);
         LighthouseGrounds(art, site, radius, ref rng);
         return new(site.Cove ? "Cove lighthouse" : "Headland lighthouse", LandmarkKind.Lighthouse, site.Scale);
@@ -101,11 +101,42 @@ public static partial class EnvironmentArt3D
         for (int i = 0; i < 3; i++)
         {
             var at = grove + flank * (spacing * (i - 1) * .54f) + inland * (i == 1 ? spacing * -.19f : 0);
-            Palm(art, P(at.X, .19f, at.Y), radius * rng.Range(.48f, .71f), rng.Next(), worldSpace: true);
+            TreeAt(art, P(at.X, .19f, at.Y), radius * rng.Range(.48f, .71f), rng.Next(), worldSpace: true);
         }
 
         var rock = grove + inland * spacing * .70f;
         Rock(art, P(rock.X, .19f, rock.Y), new Vector3(.36f, .18f, .29f) * radius, rng.Next(), worldSpace: true);
+        for (int i=0;i<12;i++)
+        {
+            float a = i*2.4f;
+            var q = Vector2.FromAngle(a) * radius * (.52f + .12f*Mathf.Sin(i));
+            if (LandmarkRoom(art,q)<.22f || q.DistanceTo(tower)<baseRadius+.32f) continue;
+            var point=P(q.X,.15f,q.Y);
+            if (q.Y<.22f)
+            {
+                Rock(art,point,P(.84f,.79f,.84f),rng.Next(),true,true);
+                TreeAt(art,point+Vector3.Up*.35f,rng.Range(1.45f,2.36f),rng.Next(),true, i%3==0?Tree.Blossom:Tree.Cypress);
+            }
+            else TreeAt(art,point,1.12f,rng.Next(),true,Tree.Bay);
+        }
+        var saved = art.BeginWorldProp();
+        var trail = -tower.Normalized();
+        Vector3 last=default;
+        for(int i=0;i<18;i++)
+        {
+            var step=tower+trail*(baseRadius+.12f+.22f*i)+trail.Orthogonal()*.26f*MathF.Sin(i*.43f);
+            float room = LandmarkRoom(art,step);
+            if(room < .22f) break;
+            var p=P(step.X,.20f,step.Y);
+            art.Boulder(p,P(.39f,.05f,.30f),Pale,rng.Next());
+            if(room > .65f && i > 10) last=p;
+        }
+        if(last!=default)
+        {
+            House(art,last,.46f,.4f,true);
+            art.Lights.Add((last+P(.12f,.57f,.46f),.67f,false));
+        }
+        art.EndProp(saved);
         if (!site.Cove) return;
 
         var facing = new Basis(Vector3.Up, Mathf.Atan2(seaward.X, seaward.Y));
@@ -128,28 +159,32 @@ public static partial class EnvironmentArt3D
             float a = (i + .5f) * Mathf.Tau / 12;
             return P(Mathf.Cos(a) * radius, height, Mathf.Sin(a) * radius);
         }).ToArray();
-        b.Loft([Rim(LighthouseFootprint, 0), Rim(.78f, .19f), Rim(.69f, .35f), Rim(.65f, .78f), Rim(.59f, 1.28f),
-            Rim(.54f, 1.75f), Rim(.48f, 2.22f), Rim(.65f, 2.24f), Rim(.68f, 2.37f)],
-            [Ochre, Sand, Terracotta, Linen, Terracotta, Linen, Wood, Brass]);
-        b.Polygon(Rim(.68f, 2.37f), Wood, Vector3.Up);
-        b.Loft([Rim(.46f, 2.36f), Rim(.46f, 2.92f), Rim(.57f, 2.96f), Rim(.31f, 3.24f), Rim(.14f, 3.29f)],
-            [new Color("64c6b4"), Brass, Terracotta, Roof]);
-        b.Polygon(Rim(.14f, 3.29f), Roof, Vector3.Up);
-        for (int i = 0; i < 8; i++)
+        b.Loft([Rim(.86f,0),Rim(.79f,.31f),Rim(.63f,.37f),Rim(.55f,1.57f),Rim(.51f,2.17f)],
+            [Stone,Brass,Linen,Linen]);
+        for(int i=0;i<8;i++)
         {
-            float a = i * Mathf.Tau / 8;
-            var beam = P(Mathf.Cos(a), 0, Mathf.Sin(a)) * .448f;
-            b.Tube([beam + P(0, 2.38f, 0), beam + P(0, 2.94f, 0)], .033f, Ink, 6);
-            var balcony = beam * 1.38f;
-            b.Tube([balcony + P(0, 2.37f, 0), balcony + P(0, 2.52f, 0)], .022f, Wood, 5);
+            var dir=P(Mathf.Sin(i*Mathf.Pi/4),0,Mathf.Cos(i*Mathf.Pi/4));
+            b.Tube([dir*.65f+Vector3.Up*.25f,dir*.52f+Vector3.Up*2.2f],.069f,Jade,6);
+            if (i is 1 or 7)
+            {
+                b.Sphere(dir*.58f+Vector3.Up*1.33f,P(.14f,.23f,.14f),Nightwood);
+                b.Sphere(dir*.65f+Vector3.Up*1.33f,P(.099f,.185f,.099f),Lamp);
+            }
+            b.Tube([dir*.54f+Vector3.Up*2.29f,dir*.54f+Vector3.Up*3.13f],.04f,Nightwood,6);
         }
-        b.ClosedTube(Rim(.63f, 2.52f), .025f, Brass, 6);
-        Box(b, P(.021f, .36f, .655f), .27f, .54f, .092f, Ink);
-        b.Sphere(P(.021f, .62f, .622f), P(.137f, .144f, .055f), Ink, 10, 5);
-        Box(b, P(-.13f, 1.53f, .522f), .13f, .28f, .065f, Ink);
-        b.Tube([P(0, 3.25f, 0), P(0, 3.78f, 0)], .028f, Wood, 6);
-        b.Polygon([P(0, 3.76f, 0), P(.31f, 3.78f, .07f), P(.64f, 3.64f, .025f),
-            P(.26f, 3.54f, .082f), P(0, 3.56f, 0)], Terracotta, Vector3.Back);
+        b.ClosedTube(Rim(.66f,.5f),.055f,Coral,6);
+        b.Loft([Rim(.56f,1.83f),Rim(.92f,2.01f),Rim(.92f,2.10f),Rim(.58f,2.28f),Rim(.61f,2.38f)],
+            [Nightwood,Brass,Jade,Nightwood]);
+        b.Polygon(Rim(.61f,2.38f),Brass,Vector3.Up);
+        b.Sphere(P(0,2.72f,0),P(.43f,.45f,.43f),Lamp);
+        b.ClosedTube(Rim(.54f,2.69f),.026f,Brass,5);
+        b.Loft([Rim(.60f,3.03f),Rim(.86f,3.12f),Rim(.85f,3.21f),Rim(.57f,3.32f),Rim(.35f,3.47f),Rim(.15f,3.73f)],
+            [Nightwood,Brass,Jade,new Color("218c91"),Jade]);
+        b.Tube([P(0,3.66f,0),P(0,4.03f,0)],.082f,Brass,6);
+        b.Sphere(P(0,3.82f,0),P(.156f,.17f,.156f),Brass);
+        b.Polygon([P(0,4.02f,0),P(.39f,4.11f,.08f),P(.88f,3.99f,.035f),P(.58f,3.92f,.055f),P(.72f,3.8f,.02f),P(0,3.74f,0)],Coral,Vector3.Back);
+        Box(b,P(0,.58f,.663f),.32f,.56f,.075f,Nightwood);
+        b.Sphere(P(0,.86f,.62f),P(.165f,.16f,.08f),Nightwood);
         return b.Mesh(DioramaSurface.Material);
     }
 }

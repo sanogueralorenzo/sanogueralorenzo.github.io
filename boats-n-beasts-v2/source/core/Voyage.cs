@@ -24,6 +24,8 @@ public sealed partial class Voyage
     public int Finishes { get; private set; }
     public int Hauls { get; private set; }
     public int Biggest { get; private set; }
+    public const int ShrinePearls = 5;
+    public int Lit { get; private set; }
     public int Stolen { get; private set; }
     public int Chain { get; private set; }
     public int Peak { get; private set; }
@@ -99,6 +101,10 @@ public sealed partial class Voyage
     {
         if (Mode != VoyageMode.Anchorage || Tide >= 3) return;
         Tide++;
+        Position = StartingArea.Departure(Tide);
+        World.Stream(Position);
+        Velocity = Vector2.Zero;
+        Heading = MathF.PI;
         Cargo = Chain = 0;
         Dash = Cooldown = Gold = ChainLeft = 0;
         Hull = Math.Min(Capacity, Hull + 1);
@@ -185,8 +191,10 @@ public sealed partial class Voyage
     {
         int pearls = Pearls.Count(p => Wake.Contains(loop, p, Margin));
         int beasts = Enemies.Count(e => e != Boss && Wake.Contains(loop, e.Position, Margin + e.Radius));
-        return Value(pearls, beasts, CaughtBoss(loop));
+        return Value(pearls, beasts, CaughtBoss(loop)) + ShrinePearls * World.Places.Count(p => EnclosesShrine(loop, p));
     }
+    public bool Unlit(Place p) => p.Shrine && !World.Depletion.Contains(p.Id);
+    bool EnclosesShrine(Vector2[] loop, Place p) => Unlit(p) && Wake.Contains(loop, p.Position, 0);
     bool CaughtBoss(Vector2[] loop) => Boss is { } boss && Wake.Contains(loop, boss.Position, Margin + boss.Radius);
     void Haul(Vector2[] loop)
     {
@@ -208,6 +216,15 @@ public sealed partial class Voyage
             beasts++;
         }
         int haul = Value(pearls, beasts, caughtBoss);
+        foreach (var p in World.Places)
+        {
+            if (!EnclosesShrine(loop, p)) continue;
+            World.Depletion.Add(p.Id);
+            Lit++;
+            Hull = Math.Min(Capacity, Hull + 1);
+            haul += ShrinePearls;
+            Events.Add(new("lantern", p.Position, ShrinePearls));
+        }
         if (haul > 0)
         {
             int stolen = Dangers.RemoveAll(d => Wake.Contains(loop, d.Position, Margin));

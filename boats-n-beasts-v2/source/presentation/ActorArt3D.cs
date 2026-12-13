@@ -12,7 +12,7 @@ public static partial class ActorArt3D
     static Material Material => DioramaSurface.Material;
     static readonly Color Cream = new("f7ddab"), Wood = new("a36a40"), Deck = new("c68c53"),
         DarkWood = new("704429"), Brass = new("d5a664"), Glass = new("284958"),
-        Coral = new("e65b3c"), Shell = new("f77b49"), DarkCoral = new("a43434"),
+        Coral = new("e63d34"), Shell = new("f77b49"), DarkCoral = new("a43434"),
         Eye = new("fff1c7"), Pupil = new("192e31"), Teal = new("438d88"), Purple = new("9358bd");
 
     static readonly Vector3 BoatScale = new(1.40f, 1.32f, 1.5f);
@@ -40,6 +40,7 @@ public static partial class ActorArt3D
         sail.SetInstanceShaderParameter("sail_motion", true);
         sail.SetInstanceShaderParameter("light_through_surface", .72f);
         root.GetChild(0).AddChild(sail);
+        Lantern.Mount(root.GetChild<Node3D>(0), new Vector3(0, .62f, .50f) * BoatScale, .36f, false);
         return root;
     }
 
@@ -115,7 +116,7 @@ public static partial class ActorArt3D
     static void BuildBoat(ActorGeometry b, BoatKind kind)
     {
         Color stripe = new(kind == BoatKind.Mage ? "644980" : kind == BoatKind.Trawler ? "307f78" : "205f69");
-        Color gunwale = new("cc8252"), topPlank = new("b87543");
+        Color gunwale = new("ffc662"), topPlank = new("dd5738");
         b.Loft([HullRing(-.055f, .67f), HullRing(.022f, .86f), HullRing(.147f, .977f),
             HullRing(.181f, .991f), HullRing(.205f, 1)], [stripe.Darkened(.42f), stripe, stripe.Lightened(.08f), topPlank]);
         b.Polygon(HullRing(.206f, 1), Deck, Vector3.Up);
@@ -144,7 +145,7 @@ public static partial class ActorArt3D
         for (int i = 0; i < 2; i++)
             b.RoundBox(new(0, .237f + i * .044f, .23f + i * .035f), new(.13f, .04f, .05f), .004f, Deck);
         BoatCrew(b);
-        PirateRig(b);
+        LanternRig(b);
         RamFigurehead(b);
         var mount = new Vector3(0, .25f, -.34f);
         if (kind == BoatKind.Mage) Crystal(b, mount, .94f);
@@ -188,7 +189,7 @@ public static partial class ActorArt3D
 
     const float MastHeight = 1.62f, SailWidth = 1.19f;
 
-    static void PirateRig(ActorGeometry b)
+    static void LanternRig(ActorGeometry b)
     {
         b.Tube(new[] { new Vector3(0, .22f, .015f), new Vector3(0, MastHeight, .015f) }, new[] { .024f, .014f }, DarkWood, 8);
         b.Tube(new[] { new Vector3(-.375f * SailWidth, 1.41f, .015f), new Vector3(.375f * SailWidth, 1.41f, .015f) }, .015f, Wood, 8);
@@ -199,7 +200,24 @@ public static partial class ActorArt3D
 
         Vector3[] pennant = [new(0, 1.60f, .015f), new(-.12f, 1.58f, .04f), new(-.26f, 1.62f, .02f),
             new(-.20f, 1.56f, .025f), new(-.29f, 1.50f, 0), new(-.12f, 1.47f, .04f), new(0, 1.48f, .015f)];
-        b.Polygon(pennant, Coral, Vector3.Back);
+        b.Polygon(pennant, new(Coral,.56f), Vector3.Back);
+        b.Sphere(new(-.09f,1.54f,.048f), new(.036f,.036f,.014f), Cream, 9, 5);
+        foreach (int side in new[] { -1, 1 })
+        {
+            var tip = new Vector3(.44f * side, 1.41f, .015f);
+            b.Tube([tip,tip - Vector3.Up*.24f], .009f, DarkWood, 5);
+            b.Sphere(tip, Vector3.One*.026f, Brass);
+            Lamp(tip - Vector3.Up*.18f);
+            b.Tube([tip - Vector3.Up*.25f,tip + new Vector3(.02f*side,-.385f,.03f)], [.01f,.023f], Coral, 5);
+        }
+        b.Tube([new(0,.34f,.5f),new(0,.73f,.5f)], .015f, DarkWood, 5);
+        Lamp(new(0,.62f,.50f));
+        void Lamp(Vector3 center)
+        {
+            b.Sphere(center, new(.051f,.074f,.051f), new("ffb44840"), 10, 6);
+            foreach (int side in new[] {-1,1})
+                b.Sphere(center + Vector3.Up*.065f*side, new(.037f,.015f,.037f), Brass, 8, 4);
+        }
     }
 
     static void MainSail(ActorGeometry b, BoatKind kind)
@@ -214,8 +232,7 @@ public static partial class ActorArt3D
             var patch = new[] { Cloth(x / 8f, y / 8f), Cloth((x + 1) / 8f, y / 8f),
                 Cloth((x + 1) / 8f, (y + 1) / 8f), Cloth(x / 8f, (y + 1) / 8f) };
             Color trim = kind switch { BoatKind.Mage => Purple, BoatKind.Trawler => Teal, _ => Coral };
-            Color cloth = x is 0 or 7 || y == 7 ? trim : new Color("fff0cc");
-            b.Polygon(patch, cloth, Vector3.Forward);
+            b.Polygon(patch, trim, Vector3.Forward);
         }
     }
 
@@ -284,7 +301,17 @@ public static partial class ActorArt3D
             float a = .14f + i * .7f;
             b.Sphere(P(MathF.Cos(a) * .209f, .22f, .04f + MathF.Sin(a) * .199f), P(.04f, .019f, .031f), Coral, 10, 6);
         }
-        if (s > 2)
+        if (s <= 2)
+        {
+            for(int i=0; i<8; i++)
+            {
+                float a=i*Mathf.Tau/8;
+                b.Sphere(P(.13f*Mathf.Sin(a),.303f,.04f+.13f*Mathf.Cos(a)),P(.029f,.012f,.029f),Cream,7,4);
+            }
+            b.Sphere(P(0,.32f,.04f),P(.085f,.027f,.085f),new("9e303d"),12,6);
+            b.Crystal(P(0,.35f,.04f),P(.055f,.044f,.055f),new("ffbd4d40"));
+        }
+        else
         {
             var gold = new Color("e5a636");
             var bright = new Color("ffce69");
@@ -356,7 +383,7 @@ public static partial class ActorArt3D
 
     static void Puffer(ActorGeometry b)
     {
-        Color gold = new("dfa35d");
+        Color gold = new("ff9b26");
         b.Sphere(new(0, .18f, 0), new(.265f, .235f, .25f), gold, 20, 12);
         b.Sphere(new(0, .10f, -.11f), new(.205f, .135f, .17f), Cream);
         for (int j = 0; j < 12; j++)
@@ -364,7 +391,7 @@ public static partial class ActorArt3D
             float y = .15f + .8f * (j + .5f) / 12, a = j * 2.39996f;
             var n = new Vector3(MathF.Sqrt(1 - y * y) * MathF.Cos(a), y, MathF.Sqrt(1 - y * y) * MathF.Sin(a));
             var p = new Vector3(0, .18f, 0) + n * new Vector3(.25f, .22f, .24f);
-            b.Tube(new[] { p, p + n * .066f }, new[] { .025f, .002f }, Cream, 7);
+            b.Tube(new[] { p, p + n * .066f }, new[] { .034f, .002f }, new("fff59640"), 7);
         }
         foreach (int side in new[] { -1, 1 })
         {
@@ -377,13 +404,15 @@ public static partial class ActorArt3D
 
     static void Serpent(ActorGeometry b)
     {
-        Color skin=new("65b8a1"), fin=new("f49a6a");
+        Color skin=new("299990"), fin=new("ff795440");
         var path=new[] { new Vector3(.04f,-.025f,.90f),new Vector3(-.08f,.04f,.65f),new Vector3(-.12f,.12f,.40f),new Vector3(-.06f,.20f,.16f),new Vector3(0,.17f,-.08f),new Vector3(0,.13f,-.30f) };
         b.Tube(path,new[] { .014f,.055f,.09f,.12f,.16f,.17f },skin,8);
         b.Sphere(new(0,.14f,-.33f),new(.18f,.145f,.24f),skin,10,6);
         b.Sphere(new(0,.07f,-.40f),new(.14f,.04f,.17f),Cream,8,4);
         foreach(int side in new[] {-1,1})
         {
+            b.Tube([new(side*.125f,.135f,-.519f), new(side*.273f,.16f,-.455f), new(side*.324f,.193f,-.25f)], [.013f,.012f,.004f], Cream, 6);
+            b.Tube([new(side*.084f,.245f,-.249f), new(side*.129f,.36f,-.21f), new(side*.179f,.418f,-.091f)], [.046f,.024f,.004f], Brass, 7);
             Eyes(b,new(side*.126f,.245f,-.425f),.05f);
             b.Crystal(new(side*.16f,.09f,-.07f),new(.095f,.055f,.09f),fin);
         }
@@ -393,7 +422,7 @@ public static partial class ActorArt3D
 
     static void Ray(ActorGeometry b)
     {
-        Color skin = new("7e739e"), edge = new("a6a2bf");
+        Color skin = new("6745a4"), edge = new("ff98c040");
         b.Sphere(new(0, .068f, 0), new(.19f, .098f, .29f), skin);
         foreach (int side in new[] { -1, 1 })
         {
@@ -402,6 +431,8 @@ public static partial class ActorArt3D
                 new[] { new Vector3(side*.10f,.044f,-.23f), new Vector3(side*.39f,.009f,.05f), new Vector3(side*.24f,.015f,.22f), new Vector3(side*.10f,.044f,.18f) }
             }, new[] { edge });
             b.Polygon(new[] { new Vector3(side*.10f,.10f,-.23f), new Vector3(side*.39f,.025f,.05f), new Vector3(side*.24f,.035f,.22f), new Vector3(side*.10f,.10f,.18f) }, skin, Vector3.Up);
+            for(int i=0;i<4;i++)
+                b.Sphere(new(side*(.147f+i*.049f),.111f-i*.019f,-.075f+i*.041f),new(.019f,.012f,.026f),new("96faff40"),7,4);
             Eyes(b, new(side * .071f, .143f, -.17f), .034f);
         }
         b.Tube(new[] { new Vector3(0, .05f, .2f), new Vector3(.035f, .025f, .42f), new Vector3(.11f, .06f, .62f) }, new[] { .041f, .018f, .002f }, skin, 10);

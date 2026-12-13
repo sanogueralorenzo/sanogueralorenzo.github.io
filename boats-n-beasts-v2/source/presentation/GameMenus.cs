@@ -4,23 +4,53 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
+    void Festival()
+    {
+        Vector2 Cable(float t) => new(t * 1440, -165 + 263 * MathF.Pow(MathF.Abs(t * 2 - 1), 2));
+        for (int i = 0; i < 60; i++)
+            Line(Cable(i/60f), Cable((i+1)/60f), Ink, 4);
+        for (int i = 0; i < 4; i++)
+        {
+            float size = i % 3 == 0 ? 1.16f : i % 3 == 1 ? .78f : .62f;
+            var at = Cable(i < 3 ? .038f + i * .044f : .962f - (i-3) * .051f);
+            DrawSetTransform(at, .093f * Mathf.Sin(clock*1.72f+i), Vector2.One * size);
+            var top = new Vector2(0, i == 3 ? 93 : 63);
+            Line(Vector2.Zero, top, Ink, 3);
+            for(int j=0; j<5; j++) Disc(top,43+j*10,Alpha(Red,.045f));
+            Line(top,top+Vector2.Down*62,Ink,4);
+            Disc(top+Vector2.Down*48,5,Gold);
+            DrawColoredPolygon([top+new Vector2(-3,53),top+new Vector2(3,53),top+new Vector2(6,74),top+new Vector2(-6,74)],Red);
+            for(int j=-2;j<=2;j++)
+                DrawArc(top+new Vector2(j*5,0),24-Math.Abs(j),0,Mathf.Tau,32,new("9b2e3d"),7,true);
+            for(int j=-2;j<=2;j++)
+                Disc(top+new Vector2(j*5,0),23-Math.Abs(j),Red.Lerp(Gold,.9f-.36f*Math.Abs(j)));
+            for(int j=-1;j<=1;j+=2)
+            {
+                DrawRect(new(-13,top.Y+j*23-4,26,8),Ink);
+                Line(top+new Vector2(-12,j*23),top+new Vector2(12,j*23),Gold,2);
+            }
+            Star(top,13,Ivory);
+        }
+        DrawSetTransform(Vector2.Zero);
+    }
     void Front()
     {
         DrawPolygon([new(0,0), new(984,0), new(984,900), new(0,900)],
             [Alpha(Ink,.93f), Alpha(Ink,0), Alpha(Ink,0), Alpha(Ink,.93f)]);
+        Festival();
         const float x = 369;
-        float y = 236 + 4 * Mathf.Sin(clock * 1.35f);
+        float y = 226 + 4 * Mathf.Sin(clock * 1.35f);
         var center = new Vector2(x, y + 58);
         for (int i = 0; i < 72; i++)
         {
             float a = i * Mathf.Tau / 72;
-            if (i == 18) continue;
+            if (i is >= 14 and <= 22) continue;
             var d = Rad(a);
             Line(center + d * 228, center + d * (i % 9 == 0 ? 252 : i % 3 == 0 ? 241 : 234), Alpha(Gold, .44f), 1.7f);
             if (i % 9 == 0) Star(center + d * 261, 8, Gold);
         }
         Ring(center, 222, Alpha(Gold, .38f), 1);
-        Ring(center, 242, Alpha(Gold, .38f), 1);
+        DrawArc(center, 242, 1.93f, 7.49f, 92, Alpha(Gold, .38f), 1, true);
         void Word(string word, float offset, int size, Color c)
         {
             float width = serif.GetStringSize(word, fontSize: size).X;
@@ -43,7 +73,10 @@ public partial class Game
         Disc(new(x, y + 222), 48, Ink);
         Ring(new(x, y + 222), 41, Gold, 2);
         Text("II", x, y + 218, 46, Ivory, true);
-        Text("Circle the beasts. Cross your wake.", x, 562, 24, Ivory, false, 2);
+        Rule(x-199, 538, 48, Gold);
+        Rule(x+199, 538, 48, Gold);
+        Text("L A N T E R N    I S L E S", x, 538, 23, Mint, false, 2);
+        Text("Circle the beasts. Cross your wake.", x, 577, 21, Ivory, false, 2);
         Button(x, 636, 354, captain.Unlocked(Run.Boat) ? "Set sail" : $"Sail {selected}", () => Launch(false), true);
         Button(x, 721, 354, "How to play", () => { help = true; Change(true); });
         Text(captain.Returns > 0 ? $"BEST  {captain.Best:N0}     /     BIGGEST HAUL  {captain.Biggest}" : "T H R E E    T I D E S    •    O N E    V O Y A G E", x, 793, 15, Ivory, false, 1);
@@ -61,7 +94,7 @@ public partial class Game
         Text(available ? trait : $"Bank tide {(int)Run.Boat} to unlock", 1080, 777, 17, available ? Mint : Gold);
         if (captain.Records[(int)Run.Boat] > 0) Text($"BEST    {captain.Records[(int)Run.Boat]:N0}", 1080, 804, 15, Gold);
         else for (int i = 0; i < 3; i++) Disc(new(1056 + 24 * i, 805), 4, (int)Run.Boat == i ? Gold : Grey);
-        Button(1328, 61, 168, muted ? "Sound off" : "Sound on", ToggleSound);
+        Button(1246, 61, 166, muted ? "Sound off" : "Sound on", ToggleSound);
     }
     void Cycle(int n)
     {
@@ -84,11 +117,13 @@ public partial class Game
             "Pearls count for one, beasts for two. Big nets pay more.",
             "Dash through danger with Space or right-click.",
             "Dash across your wake for double points. Catches refill dash.",
+            "Circle a star shrine to light its lantern.",
+            "Each shrine restores one heart and gives five pearls once.",
             "Fill the hold, then loop the guardian.",
             "Bank at anchor or risk your score to double it next tide."
         ];
         for (int i = 0; i < lines.Length; i++)
-            Text(lines[i], 720, 291 + i / 2 * 100 + i % 2 * 33, i % 2 == 0 ? 24 : 20, i % 2 == 0 ? Mint : Ivory);
+            Text(lines[i], 720, 268 + i / 2 * 85 + i % 2 * 32, i % 2 == 0 ? 24 : 20, i % 2 == 0 ? Mint : Ivory);
         Button(720, 724, 264, "Back", Escape, true);
     }
     void PauseMenu()
@@ -187,7 +222,7 @@ public partial class Game
         var amount = won ? (int)Math.Round(Run.Score * (double)(1 - Mathf.Pow(1 - Mathf.Clamp((clock - entered) * 1.45f, 0, 1), 3))) : Run.Score;
         Text($"{amount:N0} {(won ? "banked" : "lost")}", 720, 359, 49, won ? Gold : Red, true);
         Rule(720, 426, 264, Gold);
-        Text($"Nets   {Run.Hauls}    /    Dash finishes   {Run.Finishes}    /    Best haul   {Run.Biggest}    /    Chain   {Run.Peak}", 720, 482, 22, Ivory);
+        Text($"Nets  {Run.Hauls}   /   Dash finishes  {Run.Finishes}   /   Best haul  {Run.Biggest}   /   Chain  {Run.Peak}   /   Shrines  {Run.Lit}", 720, 482, 20, Ivory);
         string note = unlocked != "" ? unlocked :
             won ? $"{Run.Boat} record    {captain.Records[(int)Run.Boat]:N0}" : Run.Loss switch
             {

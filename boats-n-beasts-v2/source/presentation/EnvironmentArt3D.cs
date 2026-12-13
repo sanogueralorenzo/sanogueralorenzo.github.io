@@ -6,7 +6,7 @@ namespace BoatsNBeasts;
 /// <summary>Seeded coastal terrain and island compositions. One world unit is 100 simulation units.</summary>
 public static partial class EnvironmentArt3D
 {
-    private static readonly Color Stone = new("c28163"), Leaf = new("778c44");
+    private static readonly Color Stone = new("536079"), Leaf = new("2f9773");
     private static readonly LandmarkSizes DefaultLandmarkSizes = new();
     internal readonly record struct IslandScenery(string Name, LandmarkKind Landmark = LandmarkKind.None, float Scale = 0);
 
@@ -35,34 +35,18 @@ public static partial class EnvironmentArt3D
                 art.TreasureSpace = (treasure.Position - place.Position) * .01f;
             if (place.Kind == PlaceKind.Harbor)
             {
-                AddCottage(art, new(-r * .15f, .18f, -r * .06f), r * .67f, -.20f);
-                Dock(art, r);
-                for (int i = 0; i < 4; i++)
-                {
-                    var at = new Vector3((-.56f + i * .29f) * r, .14f, (-.51f - .10f * Mathf.Sin(i * 2)) * r);
-                    Rock(art, at, new(r * .52f, r * (.38f + i % 2 * .25f), r * .46f), place.Style + (uint)i * 21);
-                    Palm(art, at + new Vector3(-r * .055f, r * .17f, -r * .045f), r * (.75f + i % 3 * .14f), place.Style + (uint)i * 33);
-                    Shrub(art, at + new Vector3(r * .08f, .10f, r * .17f), r * .21f, place.Style + (uint)i);
-                }
-                Palm(art, new(-r * .64f, .17f, r * .12f), r * .73f, place.Style + 88);
-                Rock(art, new(-r * .58f, .09f, r * .50f), new(r * .39f, r * .27f, r * .36f), place.Style + 2);
-                Barrel(art, new(r * .35f, .18f, r * .32f), r * .16f);
-                Barrel(art, new(r * .55f, .16f, r * .25f), r * .13f);
-                HarborDetails(art, r);
+                Port(art, r);
+                return art.Finish("LanternPort");
             }
-            else
-            {
-                scenery = IslandInterior(art, r, place.Style, place.Landmark);
-                if (scenery.Landmark == LandmarkKind.Lighthouse) return art.Finish("Environment_" + place.Kind);
-            }
+            if (place.Shrine) return Shrine(art,place);
+            scenery = IslandInterior(art, r, place.Style, place.Landmark);
             for (int i = 0; i < 12; i++)
             {
                 float angle = rng.Range(0, Mathf.Tau), reach = rng.Range(.4f, .7f) * r;
                 var at = new Vector3(Mathf.Cos(angle) * reach, .13f, Mathf.Sin(angle) * reach);
-                if (place.Kind == PlaceKind.Harbor && at.Z > -.36f * r && at.X > -.50f * r) continue;
                 Shrub(art, at, rng.Range(.12f, .20f) * r, rng.Next());
             }
-            ShoreRocks(art, r, place.Style, place.Kind == PlaceKind.Harbor);
+            ShoreGarden(art, place);
         }
         return art.Finish("Environment_" + place.Kind);
     }
@@ -80,19 +64,40 @@ public static partial class EnvironmentArt3D
             ? depth * .01f * DryCoast : 0;
     }
 
-    private static void ShoreRocks(Sculptor art, float r, uint seed, bool harbor)
+    static void ShoreGarden(Sculptor art, Place place)
     {
-        var rng = new SeedRandom(seed + 709);
-        int count = harbor ? 11 : Math.Max(11, (int)MathF.Ceiling(r / 3.6f * 11));
+        var rng = new SeedRandom(place.Style + 709);
+        float scale = Math.Min(1.4f, place.Radius * .005f);
+        var old = art.BeginWorldProp();
+        var shore = place.Shape!.Shore;
+        int count = Math.Clamp((int)(place.Radius / 11), 14, 42);
         for (int i = 0; i < count; i++)
         {
-            float a = rng.Range(0, Mathf.Tau);
-            // The working waterfront stays open between cottage, barrels and dock.
-            if (harbor && Mathf.Cos(a) > -.25f && Mathf.Sin(a) > -.3f) continue;
-            float reach = Coast(a, seed) * r * .85f, size = rng.Range(.20f, .38f) * r;
-            var at = new Vector3(Mathf.Cos(a) * reach, .018f, Mathf.Sin(a) * reach);
-            Rock(art, at, new(size, size * rng.Range(.6f, 1.2f), size * .82f), rng.Next(), moss: i % 3 == 0);
+            int index = (i * shore.Length / count + (int)(place.Style % 53)) % shore.Length;
+            var point = NativeStage3D.Plan(shore[index]) * .01f;
+            var inner = point * rng.Range(.68f, .82f);
+            if (InlandClearance(place.Shape, inner) < .065f) continue;
+            if (art.TreasureSpace is { } beach && (inner - NativeStage3D.Plan(beach)).Length() < .65f) continue;
+            if (art.JettySpace is { } jetty && inner.DistanceTo(Geometry2D.GetClosestPointToSegment(inner, jetty.Start, jetty.End)) < jetty.Width + .34f) continue;
+            float size = scale * rng.Range(.38f, .64f);
+            float rear = 1 - Mathf.SmoothStep(-.55f, .35f, point.Normalized().Y);
+            if (rear < .2f && MathF.Sin(i * .74f + place.Style % 9) > .18f) continue;
+            float height = size * rng.Range(.52f, 1.08f) * (1 + rear * 1.54f);
+            if (art.LandmarkSpace is { } land && inner.DistanceTo(land.Center) < land.Radius * .77f) continue;
+            var at = P(inner.X, .075f, inner.Y);
+            if (rear > .2f || i % 4 == 0)
+            {
+                Rock(art, at, P(size, height, size * .88f), rng.Next());
+                at.Y += .87f * height;
+            }
+            else at.Y = .145f;
+            if (i % 3 == 0 && rear > .12f)
+                TreeAt(art, at, scale * rng.Range(.81f, 1.36f), rng.Next(), style: i % 2 == 0 ? Tree.Cypress : (Tree)(place.Style % 4));
+            else if (i % 4 != 1) Shrub(art, at, size * .55f, rng.Next());
+            if (i % 2 == 0)
+                Rock(art, P(point.X, .002f, point.Y) * .923f, P(.51f,.37f,.42f) * size, rng.Next());
         }
+        art.EndProp(old);
     }
 
     private static IslandScenery IslandInterior(Sculptor art, float r, uint seed, LandmarkKind landmark)
@@ -124,13 +129,13 @@ public static partial class EnvironmentArt3D
                 art.EndProp(old);
             }
         }
-        int palms = kind == 0 ? 3 : kind == 1 ? 7 : 4;
-        for (int i = 0; i < palms; i++)
+        int trees = kind == 0 ? 3 : kind == 1 ? 7 : 4;
+        for (int i = 0; i < trees; i++)
         {
             float a = kind == 0 ? -.68f - i * 2.05f : .10f + i * 1.83f;
             float reach = r * (kind == 0 ? .55f : i % 2 == 0 ? .56f : .35f);
             var at = new Vector3(Mathf.Cos(a) * reach, .16f, Mathf.Sin(a) * reach);
-            Palm(art, at, r * (kind == 0 ? rng.Range(.58f, .76f) : rng.Range(.64f, 1.03f)), rng.Next());
+            TreeAt(art, at, r * (kind == 0 ? rng.Range(.58f, .76f) : rng.Range(.64f, 1.03f)), rng.Next());
             Shrub(art, at + new Vector3(-r * .07f, 0, r * .02f), r * .19f, rng.Next());
         }
         // Keep tree and rock scale familiar; add planted groups across the extra land.
@@ -140,8 +145,8 @@ public static partial class EnvironmentArt3D
             float a = i * 2.39996f + rng.Range(-.25f, .25f), reach = r * rng.Range(.36f, .78f);
             var at = new Vector3(MathF.Cos(a) * reach, .14f, MathF.Sin(a) * reach);
             Rock(art, at, new(r * .30f, r * rng.Range(.30f, .58f), r * .28f), rng.Next(), moss: true);
-            Palm(art, at + new Vector3(r * .05f, .01f, -r * .03f), r * rng.Range(.60f, .86f), rng.Next());
-            if (kind == 1) Palm(art, at + new Vector3(-r * .04f, .01f, r * .05f), r * .60f, rng.Next());
+            TreeAt(art, at + new Vector3(r * .05f, .01f, -r * .03f), r * rng.Range(.60f, .86f), rng.Next());
+            if (kind == 1) TreeAt(art, at + new Vector3(-r * .04f, .01f, r * .05f), r * .60f, rng.Next());
             Shrub(art, at + new Vector3(r * .045f, 0, r * .055f), r * .22f, rng.Next());
             Shrub(art, at + new Vector3(-r * .04f, 0, -r * .055f), r * .18f, rng.Next());
         }
@@ -167,19 +172,10 @@ public static partial class EnvironmentArt3D
         art.EndProp(old);
     }
 
-    private static void HarborDetails(Sculptor art, float r)
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            var p = new Vector3((.08f + i * .12f) * r, .18f - i * .015f, (.20f + i * .06f) * r);
-            art.Boulder(p, new(r * .15f, .04f, r * .11f), new("c4b994"), (uint)(31 + i));
-        }
-    }
-
     private static void Rock(Sculptor art, Vector3 at, Vector3 size, uint seed, bool moss = false, bool worldSpace = false)
     {
         var rng = new SeedRandom(seed);
-        Color color = Stone.Lerp(new Color("935f68"), (seed % 13) * .024f).Lightened((seed % 7) * .019f);
+        Color color = Stone.Lerp(new Color("725064"), (seed % 13) * .024f).Lightened((seed % 7) * .019f);
         var old = art.PlaceProp(at, MathF.Max(size.X, size.Z) * .80f, worldSpace);
         art.Transform *= new Transform3D(Basis.FromEuler(new(0, rng.Range(-.55f, .55f), 0)), Vector3.Zero);
         CoastRock(art, size, color, ref rng);
@@ -220,66 +216,6 @@ public static partial class EnvironmentArt3D
         art.Tube(at + new Vector3(0, size * 1.36f, 0), at + new Vector3(0, size * 1.41f, 0), size * .45f, size * .45f, new("b18b57"), 12);
     }
 
-    private static void Palm(Sculptor art, Vector3 at, float height, uint seed, bool worldSpace = false)
-    {
-        var old = art.PlaceProp(at, height * .90f, worldSpace);
-        var rng = new SeedRandom(seed);
-        var lean = Vector2.FromAngle(rng.Range(0, Mathf.Tau)) * height * .22f;
-        var bend = new Vector3(lean.X, 0, lean.Y);
-        var crown = bend + Vector3.Up * height;
-        Vector3 Trunk(float t) => crown * t - bend * (Mathf.Sin(t * Mathf.Pi) * .65f);
-        for (int i = 0; i < 10; i++)
-        {
-            float t = i / 10f;
-            art.Tube(Trunk(t), Trunk(t + .1f), .080f * height * (1 - t * .58f), .073f * height * (1 - t * .58f),
-                i % 2 == 0 ? new("87513c") : new("a26845"), 7);
-        }
-
-        for (int i = 0; i < 11; i++)
-        {
-            float angle = i * 2.39996f + seed % 17;
-            var axis = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
-            var across = axis.Cross(Vector3.Up);
-            float length = height * rng.Range(.36f, .57f);
-            var root = crown + Vector3.Up * ((i % 2) * MathF.Min(.072f, height * .15f));
-            Vector3 Spine(float t) => root + axis * (t * length)
-                + Vector3.Up * (height * (.24f * Mathf.Sin(Mathf.Pi * t) - .19f * t * t));
-            Vector3 Edge(Vector3 center, float width, int sign) =>
-                center + across * (width * sign) - Vector3.Up * (width * .47f) + axis * (width * .54f);
-            var tint = new Color(i % 2 == 0 ? "6f8537" : "a4a945").Lerp(new("d8b54b"), rng.Range(0, .26f));
-            for (int segment = 0; segment < 6; segment++)
-            {
-                float t = segment / 6f, next = (segment + 1) / 6f;
-                float width = length * .215f * Mathf.Sin(t * Mathf.Pi), taper = length * .215f * Mathf.Sin(next * Mathf.Pi);
-                var a = Spine(t); var b = Spine(next);
-                art.Quad(a, b, Edge(b, taper, 1), Edge(a, width, 1), tint.Lightened(.13f), Vector3.Up);
-                art.Quad(a, Edge(a, width, -1), Edge(b, taper, -1), b, tint, Vector3.Up);
-                if (segment is > 0 and < 5)
-                {
-                    float fold = Mathf.Lerp(t, next, .54f);
-                    var shade = tint.Darkened(.17f);
-                    var lift = Vector3.Up * .005f;
-                    art.Triangle(Spine(fold) + lift, Edge(b, taper, 1) + lift, Spine(fold + .06f) + lift,
-                        shade, shade, shade, Vector3.Up, Vector3.Up, Vector3.Up);
-                }
-            }
-        }
-        art.Ellipsoid(crown - Vector3.Up * (height * .055f), new Vector3(.086f, .10f, .086f) * height, Leaf.Darkened(.24f), 8, 5);
-        art.EndProp(old);
-    }
-
-    private static void Shrub(Sculptor art, Vector3 at, float size, uint seed)
-    {
-        var old = art.PlaceProp(at, size * 1.25f);
-        at = Vector3.Zero;
-        var green = Leaf.Lerp(new Color("b0a34d"), seed % 5 * .11f);
-        art.Boulder(at+Vector3.Up*size*.35f,new(size*1.4f,size,size),green,seed);
-        art.Boulder(at+new Vector3(size*.4f,size*.2f,size*.15f),new(size,size*.7f,size),green.Lightened(.1f),seed+7);
-        for (int i = 0; i < 4; i++) Frond(art, at + Vector3.Up * size * .18f, i * 2.4f + seed % 13,
-            size * .84f, size * .19f, size * .6f, green.Lightened(i % 2 * .13f));
-        art.EndProp(old);
-    }
-
     private static void Frond(Sculptor art, Vector3 at, float angle, float length, float width, float lift, Color color)
     {
         Vector3 forward=new(Mathf.Cos(angle),0,Mathf.Sin(angle)), side=new(-forward.Z,0,forward.X);
@@ -298,16 +234,18 @@ public static partial class EnvironmentArt3D
 
     private sealed class Sculptor
     {
-        private readonly SurfaceTool surface = new();
+        private readonly ActorGeometry surface = new();
+        private readonly List<MeshInstance3D> parts = new();
         private bool hasGeometry;
 
         public Sculptor(LandmarkSizes sizes)
         {
             Sizes = sizes;
-            surface.Begin(Mesh.PrimitiveType.Triangles);
         }
         public Transform3D Transform = Transform3D.Identity;
         // Fit props after terrain; nested details inherit the fitted parent transform.
+        public readonly List<(Vector3 At, float Size, bool Sweep)> Lights = new();
+        public ArrayMesh? Reef;
         public IslandShape? Footprint;
         public LandmarkSizes Sizes { get; }
         public float HeightScale = 1;
@@ -363,11 +301,12 @@ public static partial class EnvironmentArt3D
             return new(shore.X * .01f, p.Y, shore.Y * .01f);
         }
 
-        public void Append(ArrayMesh mesh, Transform3D placement)
+        public void Append(ArrayMesh mesh, Transform3D placement, bool rotor = false)
         {
             if (hiddenPropDepth > 0) return;
-            surface.AppendFrom(mesh, 0, placement);
-            hasGeometry = true;
+            var part = new MeshInstance3D { Mesh = mesh, Transform = placement };
+            if (rotor) part.SetInstanceShaderParameter("rotor", true);
+            parts.Add(part);
         }
 
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color ca, Color cb, Color cc, Vector3 na, Vector3 nb, Vector3 nc)
@@ -380,9 +319,7 @@ public static partial class EnvironmentArt3D
             var face = (placedB - placedA).Cross(placedC - placedA).Normalized();
             void Vertex(Vector3 placed, Color color, Vector3 normal)
             {
-                surface.SetColor(color);
-                surface.SetNormal(Footprint == null || propDepth > 0 ? (Transform.Basis * normal).Normalized() : face);
-                surface.AddVertex(placed);
+                surface.Vertex(placed, Footprint == null || propDepth > 0 ? (Transform.Basis * normal).Normalized() : face, color);
             }
             // Godot front faces use clockwise winding. Our geometric normals are explicit.
             Vertex(placedA, ca, na); Vertex(placedC, cc, nc); Vertex(placedB, cb, nb);
@@ -479,16 +416,20 @@ public static partial class EnvironmentArt3D
                 Face(a, a + m * ra, a + n * ra, color); Face(b, b + n * rb, b + m * rb, color);
             }
         }
+        public ArrayMesh Mesh() => surface.Mesh(DioramaSurface.Material);
         public Node3D Finish(string name)
         {
             var root = new Node3D { Name = name };
-            if (hasGeometry)
+            if (Reef != null)
             {
-                surface.SetMaterial(DioramaSurface.Material);
-                surface.Index();
-                root.AddChild(new MeshInstance3D { Name = "matte", Mesh = surface.Commit() });
+                var reef = new MeshInstance3D { Mesh = Reef, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                reef.SetInstanceShaderParameter("reef", true);
+                root.AddChild(reef);
             }
-            surface.Dispose();
+            if (hasGeometry)
+                root.AddChild(new MeshInstance3D { Name = "matte", Mesh = Mesh() });
+            foreach (var part in parts) root.AddChild(part);
+            foreach (var light in Lights) Lantern.Mount(root,light.At,light.Size,light.Sweep);
             return root;
         }
     }

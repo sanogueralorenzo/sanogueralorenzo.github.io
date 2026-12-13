@@ -4,8 +4,8 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
-    static readonly Color Ink = new("092436"), Panel = new("103549"), Gold = new("ffc865"),
-        Ivory = new("fff2d1"), Mint = new("8eefd9"), Red = new("ff8564"), Grey = new("afcbd0");
+    static readonly Color Ink = new("101d34"), Panel = new("154055"), Gold = new("ffd174"),
+        Ivory = new("fff2d1"), Mint = new("8eefd9"), Red = new("ff725a"), Grey = new("afcbd0");
     readonly Font serif = new SystemFont { FontNames = ["Georgia", "Palatino", "DejaVu Serif"], FontWeight = 700 };
     readonly Font sans = new SystemFont { FontNames = ["Avenir Next", "Trebuchet MS", "DejaVu Sans"], FontWeight = 650 };
     static Color Alpha(Color c, float a) => new(c, Math.Clamp(a, 0, 1));
@@ -41,14 +41,24 @@ public partial class Game
         var q = box.End;
         Vector2[] outline = [new(p.X + r, p.Y), new(q.X - r, p.Y), new(q.X, p.Y + r), new(q.X, q.Y - r),
             new(q.X - r, q.Y), new(p.X + r, q.Y), new(p.X, q.Y - r), new(p.X, p.Y + r), new(p.X + r, p.Y)];
-        DrawColoredPolygon(outline, fill);
+        var light = Alpha(fill.Lerp(Ivory, .064f), fill.A);
+        var shade = Alpha(fill.Lerp(Ink, fill == Gold || fill == Ivory ? .17f : .35f), fill.A);
+        DrawPolygon(outline, [light, light, light, shade, shade, shade, shade, light, light]);
         if (weight > 0) DrawPolyline(outline, edge, weight, true);
     }
     void Plate(Rect2 box)
     {
         Frame(new(box.Position + new Vector2(0, 5), box.Size), Alpha(Ink, .46f), Ink, 15, 0);
         Frame(box, Ink, new("c49758"), 15);
-        Frame(box.Grow(-5), Panel, Alpha(Gold, .32f), 12, 1);
+        Frame(box.Grow(-5), Panel, Alpha(Gold, .38f), 12, 1);
+        foreach(int side in new[]{-1,1})
+        {
+            var p = box.GetCenter() + Vector2.Right * side * (box.Size.X * .5f - 5);
+            Disc(p, 8, Ink);
+            Star(p, 6, Gold);
+            for (int i = -1; i <= 1; i += 2)
+                Disc(p + Vector2.Down * i * 13, 1.7f, Gold);
+        }
     }
     bool Hot(Rect2 box, Action act)
     {
@@ -86,6 +96,7 @@ public partial class Game
         Disc(p + new Vector2(.43f, -.26f) * r, r * .57f, c);
         DrawColoredPolygon([p + new Vector2(-.91f, .04f) * r, p + Vector2.Down * r,
             p + new Vector2(.91f, .04f) * r, p + Vector2.Up * .3f * r], c);
+        Disc(p + new Vector2(-.48f, -.46f) * r, .146f*r, Alpha(Ivory, c.A*.64f));
     }
     void Seal(Vector2 p, float r, Charm charm)
     {

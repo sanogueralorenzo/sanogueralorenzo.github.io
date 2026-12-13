@@ -5,9 +5,9 @@ namespace BoatsNBeasts;
 // Central coordinate conversion; simulation retains its own units.
 public partial class NativeStage3D : Node3D
 {
-    public const float Unit = .01f, Zoom = .70f, Foreshortening = .78f;
+    public const float Unit = .01f, Zoom = .70f, Foreshortening = .71f;
     public Camera3D Lens { get; private set; } = null!;
-    ShaderMaterial water = null!;
+    DirectionalLight3D sun = null!;
     readonly Vector4[] whirlpools = new Vector4[32];
     MeshInstance3D sea = null!;
     public static Vector2 Plan(V2 p) => new(p.X, p.Y);
@@ -21,20 +21,22 @@ public partial class NativeStage3D : Node3D
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
             AmbientLightColor = new("c1b3df"), AmbientLightEnergy = .6f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
+            SsaoEnabled = true, SsaoRadius = .46f, SsaoIntensity = 2.4f, SsaoLightAffect = .78f,
+            GlowEnabled = true, GlowIntensity = .74f, GlowStrength = .94f, GlowBloom = .05f,
+            GlowHdrThreshold = 1.14f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
             TonemapMode = Godot.Environment.ToneMapper.Linear
         };
         AddChild(new WorldEnvironment { Environment = environment });
-        var sun = new DirectionalLight3D
+        sun = new DirectionalLight3D
         {
-            LightColor = new("fff1de"), LightEnergy = 1.11f, ShadowEnabled = true,
+            LightColor = new("fff0cc"), LightEnergy = 1.3f, ShadowEnabled = true,
             DirectionalShadowMaxDistance = 65, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
             ShadowBlur = .70f, ShadowBias = .065f, ShadowNormalBias = .48f
         };
-        AddChild(sun); sun.Position = new(-9, 14, 6); sun.LookAt(Vector3.Zero);
+        AddChild(sun); sun.Position = new(-11, 15, 5); sun.LookAt(Vector3.Zero);
         Lens = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, KeepAspect = Camera3D.KeepAspectEnum.Height, Near = .1f, Far = 100, Current = true };
         AddChild(Lens);
-        water = new ShaderMaterial { Shader = GD.Load<Shader>("res://source/presentation/native-water.gdshader") };
-        sea = new MeshInstance3D { Mesh = new PlaneMesh { Size = new(160, 160) }, MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        sea = new MeshInstance3D { Mesh = new PlaneMesh { Size = new(160, 160) }, MaterialOverride = DioramaSurface.Water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(sea); Follow(Vector2.Zero);
     }
     public void Follow(Vector2 center, float sizeOverride = 0)
@@ -53,15 +55,15 @@ public partial class NativeStage3D : Node3D
             var p = vortex.GlobalPosition;
             whirlpools[count++] = new(p.X, p.Z, vortex.Radius * Whirlpool3D.WaterCutout, 0);
         }
-        water.SetShaderParameter("whirlpools", whirlpools);
-        water.SetShaderParameter("whirlpool_count", count);
+        DioramaSurface.Water.SetShaderParameter("whirlpools", whirlpools);
+        DioramaSurface.Water.SetShaderParameter("whirlpool_count", count);
     }
     public void Advance(float clock, float dusk = 0, float squall = 0)
     {
-        water.SetShaderParameter("clock", clock);
-        water.SetShaderParameter("dusk", dusk);
-        water.SetShaderParameter("squall", squall);
-        DioramaSurface.Advance(clock);
+        float night = Mathf.SmoothStep(0, .74f, dusk);
+        sun.LightColor = new Color("fff0cc").Lerp(new("b8d7ff"), night).Lerp(new("ffc4e9"), squall);
+        sun.LightEnergy = 1.32f - .39f * night;
+        DioramaSurface.Advance(clock, dusk, squall);
         Whirlpool3D.Advance(clock);
     }
     public Vector2 Screen(V2 p, float height = 0) => Lens.UnprojectPosition(Point(p, height));

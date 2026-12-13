@@ -191,7 +191,7 @@ public sealed partial class Voyage
             var danger = Dangers[i];
             if ((danger.Remaining -= dt) > 0) continue;
             Dangers.RemoveAt(i);
-            Events.Add(new("blast", danger.Position, (int)danger.Radius));
+            Events.Add(new(danger.Cause == "Lightning" ? "thunder" : "blast", danger.Position, (int)danger.Radius));
             if (Vector2.Distance(Position, danger.Position) < danger.Radius) Hurt(danger.Cause);
         }
     }

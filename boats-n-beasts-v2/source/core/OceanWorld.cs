@@ -22,6 +22,7 @@ public enum PlaceKind { Island, Rock, Harbor, Treasure, Current, Barrel, Whirlpo
 public sealed record Place(string Id, PlaceKind Kind, Vector2 Position, float Radius, uint Style, float Heading = 0)
 {
     internal LandmarkKind Landmark { get; } = Kind == PlaceKind.Island ? OceanWorld.SelectLandmark(Radius, Style) : LandmarkKind.None;
+    public bool Shrine => Kind == PlaceKind.Island && Radius <= 130;
     IslandShape? shape;
     public IslandShape? Shape => Kind == PlaceKind.Island ? shape ??= new(Radius, Style) : null;
 }
@@ -110,6 +111,7 @@ public sealed class OceanWorld(uint seed)
             else if (other.Style < land.Style || (other.Style == land.Style && (y < 0 || (y == 0 && x < 0)))) yield break;
         }
         yield return land;
+        if (land.Shrine) yield break;
         foreach (var rock in ShoreRocks(land)) yield return rock;
     }
     static IEnumerable<Place> ShoreRocks(Place land)
@@ -127,12 +129,12 @@ public sealed class OceanWorld(uint seed)
     // The same shore anchor reserves a clear patch in the procedural island art.
     public static Place? IslandTreasure(Place island)
     {
-        if (island.Kind != PlaceKind.Island || island.Id is "home:light" or "home:tavern") return null;
+        if (island.Kind != PlaceKind.Island || island.Shrine || island.Id.StartsWith("home:")) return null;
         var rng = new SeedRandom(island.Style ^ 0x4ba173u);
-        if (rng.Unit() >= IslandTreasureChance && island.Id != "home:island") return null;
+        if (rng.Unit() >= IslandTreasureChance) return null;
         var shape = island.Shape!;
         var rocks = ShoreRocks(island).ToArray();
-        int start = island.Id == "home:island" ? 110 : rng.Index(IslandShape.Sides);
+        int start = rng.Index(IslandShape.Sides);
         for (int attempt = 0; attempt < 32; attempt++)
         {
             int side = (start + attempt * 6) % IslandShape.Sides;
