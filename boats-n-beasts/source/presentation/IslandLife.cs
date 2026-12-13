@@ -133,13 +133,9 @@ public partial class Game
             case "hunter": Say("Pike","I’ll pull them close. Watch for my harpoon."); break;
             case "sal": Say("Sal",Received(7) ? "They’ve asked for first watch again. Float this one at the overlook." :
                 "Lost my crew out there. Float this lantern for them at the overlook.",5); break;
-            case "watch":
-                Say("Sal",run.Beach! switch
-                {
-                    { Guarded:false } => "That’s our watch over. You’re up, Captain.",
-                    { Clear:true } => "First time in years I can turn in before dawn.",
-                    _ => "They’ve got first watch. They’ll take the first hit."
-                },4);
+            case "watch" when run.Beach is { Guarded:true } shore:
+                Say("Sal",shore.Clear ? "First time in years I can turn in before dawn." :
+                    "They’ve got first watch. They’ll take the first hit.",4);
                 break;
             case "shell" or "conch" or "pearl":
                 Say("Mara",run.Beach!.Lights switch
@@ -349,8 +345,9 @@ public partial class Game
         string tap = Pad ? "[ A ]" : "[ E ] or click";
         bool early = (shore.CoinTime%2<1)==(shore.Coin<shore.Ring);
         string action = shore.Slide==CoinSlide.Missed ? $"{(early ? "Too soon!" : "Too late!")}   ·   {tap} to retry" :
-            $"{tap}   {(shore.InsideRing ? "Stop now!" : "Stop the coin in the ring")}";
-        Label($"{action}   ·   Move to leave",720,838,20,shore.InsideRing ? Brass : Paper,bold,600);
+            $"{tap}   {(shore.InsideRing ? "Stop now!" : "Stop on gold")}";
+        string leave = Pad ? "[ B ] to leave" : "Space or right-click exits";
+        Label($"{action}   ·   {leave}",720,838,20,shore.InsideRing ? Brass : Paper,bold,630);
     }
 
     static readonly Rect2 BerthPanel = new(365,759,710,118);

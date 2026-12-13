@@ -50,7 +50,7 @@ public partial class Game : Node2D
         Input.JoyConnectionChanged -= ConnectionChanged;
     }
     Voyage NewRun() => new((uint)Random.Shared.NextInt64(1, 1L << 32), log.Weapon, log.Charm) { Assist = log.Assist };
-    bool homeReply;
+    bool homeReply, homePending;
     void Home() => ReturnToHarbor(false);
     void ReturnToHarbor(bool readLetter)
     {
@@ -62,17 +62,14 @@ public partial class Game : Node2D
         outOfRangeTime = messageLife = healLife = rechargeLife = counterLife = freeze = 0;
         history.Clear();
         paused = false;
-        ShowPage(Page.Harbor,readLetter ? 3 : 0);
+        homePending = true;
         if (readLetter)
         {
-            Open(Page.Journal);
+            history.Push((Page.Harbor,3));
+            ShowPage(Page.Journal);
             ShowLetter();
         }
-        else
-        {
-            sound.Cue("return");
-            homeReply = log.Wins > 0;
-        }
+        else ShowPage(Page.Harbor);
     }
 
     Keepsake[] lockedAtLaunch = [];
@@ -95,7 +92,12 @@ public partial class Game : Node2D
     void ShowPage(Page next, int index = 0)
     {
         page = next;
-        homeReply = false;
+        homeReply = homePending && next == Page.Harbor && log.Wins > 0;
+        if (homePending && next == Page.Harbor)
+        {
+            homePending = false;
+            sound.Cue("return");
+        }
         if (next == Page.Play) controllerLost = false;
         screenAge = 0;
         focus = index;
@@ -166,7 +168,11 @@ public partial class Game : Node2D
                 if (run.Stage == 0) Say("Nell", "Double arrows? Dodge with {dash} and {strike} to counter!", 4);
                 else if (run.Stage == 1) Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
                     "Fill the circle to stun the choir. Dodge out and back!", 4);
-                else Say("Vesper", run.Beach!.Chorus ? "Your last note for Mara." : "Give me the last note and you can go home.");
+                else
+                {
+                    sound.Cue("imitation");
+                    Say("Vesper","Listen. Every note in place.");
+                }
                 break;
             case "choice":
                 Say("Pip",run.PipsBell ? "That’s my bell! Did Dad send you? Help me find my lanterns." : "Over here! The choir scattered my lanterns.");
@@ -201,7 +207,10 @@ public partial class Game : Node2D
                 },2);
                 break;
             case "burrow":
-                Say("Mara", ev.Value == 1 ? "Don’t listen. That’s my voice, but it isn’t me." : "I can see your sail!");
+                if (run.Beach!.Chorus)
+                    Say("Mara", ev.Value == 1 ? "Too perfect. You always rush the fourth." : "I can see your sail!");
+                else if (ev.Value == 1) Say("Vesper   ·   in Mara’s voice","I’m home. Nell’s put the kettle on.");
+                else Say("Vesper","Did I get her right?");
                 break;
             case "squall":
                 Say("Nell", "Look for a gap between the falling stars.");

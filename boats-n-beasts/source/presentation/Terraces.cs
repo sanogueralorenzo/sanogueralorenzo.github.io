@@ -92,6 +92,11 @@ public static partial class EnvironmentArt3D
             {
                 float size = rng.Range(.17f,.47f);
                 uint key = rng.Next();
+                if (island==Isle.Orchard && index==0 && p.Z>3 && p.X>0)
+                {
+                    p.Z -= .46f;
+                    size *= .65f;
+                }
                 if (exposure<-.39f) Shrub(art,p,size,key);
                 else if (exposure<1.08f)
                 {

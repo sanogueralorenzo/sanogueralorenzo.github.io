@@ -289,5 +289,7 @@ public partial class VoyageAudio
         Add("tap", .27f, -15, t => Pluck(t,880));
         Add("rim", .46f, -15, t => Timber(t)+Timber(t-.15f));
         Add("coin", 1.2f, -12, t => Pluck(t,659)+Bell(988,t-.1f)+Bell(1318,t-.23f));
+        Add("imitation",1.46f,-10,t => Bell(440,t) + Bell(523.25f,t-.28f) +
+            Bell(587.33f,t-.56f) + Bell(698.46f,t-.84f));
     }
 }

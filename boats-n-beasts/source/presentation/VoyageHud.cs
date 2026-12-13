@@ -55,6 +55,8 @@ public partial class Game
                 string leg = shore.Climbing ? Pad ? "Stick down to descend" : "[ S ]   Descend" : $"Lantern run   ·   {shore.Recovered}/3";
                 return $"{leg}   ·   {Mathf.CeilToInt(Shore.RelayTime-shore.SearchTime)}s";
             }
+            if (shore.Ladder is { From:2, To:3 } && CacheKnown(shore))
+                return Pad ? $"Up   {CacheName(shore)}   ·   Down   Cove" : $"[ W ]   {CacheName(shore)}   ·   [ S ]   Cove";
             if (shore.Climbing && shore.DeliveryStop==Stop.Silk) return Pad ? "Stick up to the red sails" : "[ W ]   Climb to the red sails";
             if (shore.Climbing && shore.DeliveryStop==Stop.Weaver) return Pad ? "Stick down to reach Lark" : "[ S ]   Descend to Lark";
             if (shore.Climbing && shore.GuideToFlag) return Pad ? "Up-right to the ghost flag" : "[ W + D ]   Climb to the ghost flag";
@@ -196,6 +198,9 @@ public partial class Game
     void SeaWarning()
     {
         V2? dodge = run.Mode == VoyageMode.Sailing ? run.DiveEscape(destination) : null;
+        if (dodge == V2.Zero && destination.HasValue && run.Invulnerable > 0 &&
+            run.Warnings is [{ Shape:CueShape.Lane } lane] && !lane.Contains(run.Position+run.Velocity*run.Invulnerable) &&
+            !run.Shots.Any(s => s.Hostile)) dodge = null;
         bool pulse = run.Mode == VoyageMode.Sailing && !dodge.HasValue && run.CanInterrupt;
         if (dodge.HasValue && !escape.HasValue) sound.Cue("brace");
         if (pulse && !pulseWindow) sound.Cue("pulseReady");
@@ -493,22 +498,14 @@ public partial class Game
         float wait = beach?.CounterIn ?? float.PositiveInfinity;
         bool clearing = beach==null && (run.IsBoosting || run.BoostExhausted) &&
             run.Warnings.Any(c => c.Owner.Kind==EnemyKind.Vesper && c.Shape==CueShape.Ring && c.Contains(run.Position));
-        bool evade = clearing || escape.HasValue || wait<=0;
-        bool brace = wait is >0 and <=Shore.BraceLead;
+        bool evade = clearing || escape.HasValue || wait<=Shore.BraceLead;
         string mobile = beach != null ? (evade ? "Dodge now" : "Dodge") : run.BrineTow>0 ? "Free boost" : run.Tailwind ? "Wind boost" : "Boost";
         string movement = clearing ? "Keep steering out" : escape.HasValue && run.Warnings.Any(c => c.Owner.Kind == EnemyKind.Vesper && c.Shape == CueShape.Fan)
             ? $"Hold [ {Steer(escape.Value)} + {Dash} ]" : escape.HasValue ? $"[ {Steer(escape.Value)} + {Dash} ]   Dodge" :
             beach == null && (run.BoostExhausted || BoostHeld && !boostArmed && !mouseBoost) ? "Release to boost again" :
             beach == null && !run.CanBoost ? "Boost recharging" : $"[ {Dash} ]   {mobile}";
         bool overBoost = !Pad && BoostPanel.HasPoint(GetLocalMousePosition());
-        Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost || brace ? Paper : new(Brass,.5f),13);
-        if (brace)
-            for (int side=-1;side<=1;side+=2)
-            {
-                var tip = new Vector2(186+side*109,820);
-                DrawLine(tip+new Vector2(side*13,-12),tip,Paper,6,true);
-                DrawLine(tip+new Vector2(side*13,12),tip,Paper,6,true);
-            }
+        Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost ? Paper : new(Brass,.5f),13);
         Label(movement,186,819,20,evade ? Dark : Paper,bold,282);
         Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,beach == null && run.Tailwind ? Brass : SeaGlass);
         if (beach is { Riposte:>0, Enemies.Count:>0 })
@@ -649,10 +646,12 @@ public partial class Game
                 "   ·   Ship fires automatically",720,834,21,Paper,bold,680,true);
         else if (beach == null && run.Stage == 0 && run.Wave == 2 && Battle)
         {
-            string hint = run.PulseCooldown > 0 ? $"Pulse in {Mathf.CeilToInt(run.PulseCooldown)}s   ·   Steer or boost to dodge" :
-                Pad ? "Pulse stops close attacks   ·   Steer and boost to dodge" : "Click Pulse to stop close attacks   ·   Boost to dodge";
-            Frame(new(379,810,682,49),new(Dark,.86f),new(SeaGlass,.46f),12);
-            Label(hint,720,834,20,Paper,bold,650);
+            string dodge = run.CanBoost ? "Steer or boost to dodge" : "Steer clear of the red zone";
+            string hint = pulseWindow ? $"Gold arcs   ·   Tap [ {Strike} ] to interrupt" :
+                run.PulseCooldown > 0 ? $"Pulse in {Mathf.CeilToInt(run.PulseCooldown)}s   ·   {dodge}" :
+                $"Pulse stops close attacks   ·   {dodge}";
+            Frame(new(379,810,682,49),new(Dark,.86f),new(pulseWindow ? Brass : SeaGlass,.46f),12);
+            Label(hint,720,834,20,pulseWindow ? Brass : Paper,bold,650);
         }
         else if (run.Gift != Blessing.None && beach == null)
             Label($"{ShipGear}   ·   {GiftName}",720,834,20,Brass,bold,580,true);

@@ -133,6 +133,11 @@ public sealed partial class Shore
         if (Flying) { Glide(dt); return; }
         if (Map.Cable is { } cable && Ride(cable,dt)) return;
         if (interacting) { StandStill(move); return; }
+        if (PlayingSlide && dash)
+        {
+            Slide = CoinSlide.Idle;
+            return;
+        }
         if (LookingBack) visitedOverlook = true;
         if (Watch(dt,move)) return;
         Move(dt, move);
@@ -385,6 +390,7 @@ public sealed partial class Shore
         comboTime = .78f;
         strikeBuffer = Riposte = 0;
         Strike = .22f;
+        if (counter) Invulnerable = Math.Max(Invulnerable, Strike);
         recovery = Combo == 3 && !echo ? .48f : .32f;
         if (strikingSignal && !echo) Heading = Angle(Unit(Signal!.Value - Position, Forward));
         else if (target != null)
@@ -395,7 +401,7 @@ public sealed partial class Shore
         }
         if (strikingSignal) ChargeSignal(1);
         var aim = Forward;
-        bool connected = false;
+        bool connected = strikingSignal;
         foreach (var e in Enemies)
         {
             if (e.Health <= 0 || e.Emerging) continue;

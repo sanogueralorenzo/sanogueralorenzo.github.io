@@ -151,6 +151,7 @@ public sealed partial class Voyage
         if (toVillage || toWreck)
             input = input with { Move = Bearing(toWreck ? Itinerary.Wreck : Itinerary.Village) - Position };
         if (Stage == 0) Departure(dt,input.Interact);
+        var beforeMove = Position;
         if (!input.Interact || !CanDock) UpdateMovement(dt, input);
         CollectEncounters();
         if (Choosing)
@@ -184,7 +185,7 @@ public sealed partial class Voyage
         }
         bool tapped = input.Attack && !attacking;
         if (Enemies.Count == 0) pulseQueued = false;
-        else if (tapped && PulseCooldown <= .12f) pulseQueued = true;
+        else if (tapped && PulseCooldown <= .12f + .0001f) pulseQueued = true;
         PulseCooldown -= dt;
         if (PulseCooldown < .0001f) PulseCooldown = 0;
         if ((tapped || pulseQueued) && PulseCooldown <= 0 && (!MarasPulse || Enemies.Count > 0))
@@ -203,7 +204,7 @@ public sealed partial class Voyage
             if (MarasPulse) Events.Add(new("chord", Position, PulseRadius));
             foreach (var e in Enemies)
             {
-                if (!InPulse(e)) continue;
+                if (!InPulse(e) && Vector2.Distance(beforeMove,e.Position) > PulseRadius + e.Radius) continue;
                 connected = true;
                 Hit(e, MarasPulse ? 40 : 25 + Stage * 6);
                 if (e.Kind == EnemyKind.Vesper) continue;
