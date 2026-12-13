@@ -23,18 +23,18 @@ public partial class Game
     string Use => Pad ? "A" : "E";
     string Dash => Pad ? "B" : "Space";
     string Strike => Pad ? "X" : "F";
-    string Steer(V2 direction) => direction switch
-    {
-        { X: < 0, Y: < 0 } => Pad ? "Up-left" : "W+A",
-        { X: > 0, Y: < 0 } => Pad ? "Up-right" : "W+D",
-        { X: < 0, Y: > 0 } => Pad ? "Down-left" : "S+A",
-        { X: > 0, Y: > 0 } => Pad ? "Down-right" : "S+D",
-        { X: > 0 } => Pad ? "Right" : "D",
-        { X: < 0 } => Pad ? "Left" : "A",
-        { Y: > 0 } => Pad ? "Down" : "S",
-        { Y: < 0 } => Pad ? "Up" : "W",
-        _ => Pad ? "Stick" : "WASD"
-    };
+    string Steer(V2 direction) => direction==default ? Pad ? "Stick" : "WASD" :
+        (int)MathF.Round(MathF.Atan2(direction.Y,direction.X)*4/MathF.PI) switch
+        {
+            -3 => Pad ? "Up-left" : "W+A",
+            -2 => Pad ? "Up" : "W",
+            -1 => Pad ? "Up-right" : "W+D",
+            0 => Pad ? "Right" : "D",
+            1 => Pad ? "Down-right" : "S+D",
+            2 => Pad ? "Down" : "S",
+            3 => Pad ? "Down-left" : "S+A",
+            _ => Pad ? "Left" : "A"
+        };
     string Goal()
     {
         if (run.Choosing) return "Sail to a marker to choose";
@@ -63,6 +63,7 @@ public partial class Game
                 };
                 return $"{task}   ·   {shore.Recovered}/3";
             }
+            if (shore.DeliveryStop==Stop.Silk && shore.Nearby is Stop.None or Stop.Weaver) return "Find the silk under the red sails";
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
             if (shore.Candidate==Stop.Diver) return "Meet Minnow at the tide pools";
@@ -91,6 +92,7 @@ public partial class Game
         if (run.CanAnswer) return (Pad ? "Left stick" : "WASD") + $" to sail   ·   [ {Use} ] Answer Nell";
         if (run.Wave == 0 && destination == run.Dock) return $"Sailing to {Port}";
         if (run.Wave == 0) return run.Stage == 0 ? (Pad ? "Left stick" : "WASD") + "   ·   Follow the gold" : "Cross the channel";
+        if (!Battle) return $"Wave {run.Wave} of {run.Waves} cleared";
         return $"Clear the channel   ·   {run.Wave}/{run.Waves}";
     }
 
@@ -468,7 +470,7 @@ public partial class Game
         string mobile = beach != null ? (evade ? "Dodge now" : brace ? "Ready" : "Dodge") : run.Tailwind ? "Wind boost" : "Boost";
         string movement = clearing ? "Keep steering out" : escape.HasValue && run.Warnings.Any(c => c.Owner.Kind == EnemyKind.Vesper && c.Shape == CueShape.Fan)
             ? $"Hold [ {Steer(escape.Value)} + {Dash} ]" : escape.HasValue ? $"[ {Steer(escape.Value)} + {Dash} ]   Dodge" :
-            beach == null && run.BoostExhausted ? "Release to boost again" :
+            beach == null && (run.BoostExhausted || waitBoostRelease) ? "Release to boost again" :
             beach == null && !run.CanBoost ? "Boost recharging" : $"[ {Dash} ]   {mobile}";
         bool overBoost = !Pad && BoostPanel.HasPoint(GetLocalMousePosition());
         Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost || brace ? Paper : new(Brass,.5f),13);
@@ -503,10 +505,15 @@ public partial class Game
         else if (ShowPulse)
         {
             bool restored = rechargeLife > 0 && run.PulseCooldown <= 0;
-            bool ready = pulseWindow || run.MarasPulse && Battle;
+            bool ready = pulseWindow || ShowChord;
             string action = run.MarasPulse ? "Mara’s Pulse" : pulseWindow ? "Pulse to interrupt" :
                 run.Stage==0 && run.Answered && run.Notes<3 && !run.SeaClear ? $"Pulse   ·   Notes {run.Notes}/3" :
                 restored ? "Pulse recharged" : "Pulse";
+            if (!ready && run.Gull && run.PulseCooldown <= 0 && run.Boost <= Voyage.GullBoost)
+            {
+                action = $"Pulse +{Voyage.GullBoost} boost";
+                ready = run.BoostExhausted;
+            }
             bool overPulse = !Pad && ActionPanel.HasPoint(GetLocalMousePosition());
             Frame(ActionPanel,ready ? Brass : overPulse ? Ink : new(Dark,.87f),overPulse ? Paper : new(Brass,.5f),13);
             string prompt = run.MarasPulse && !Battle ? "Mara’s Pulse saved" :
@@ -514,13 +521,17 @@ public partial class Game
             Label(prompt,1254,819,20,ready ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
             Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,ready ? Dark : restored ? SeaGlass : Brass);
         }
-        if (run.MarasPulse && Battle)
-            Label($"[ {Strike} ]   Send Mara’s Pulse across the channel",720,834,21,Paper,bold,680,true);
+        if (ShowChord)
+        {
+            bool hoverChord = !Pad && ChordPanel.HasPoint(GetLocalMousePosition());
+            Frame(ChordPanel,hoverChord ? Ink : new(Dark,.87f),hoverChord ? Paper : Brass,13);
+            Label($"[ {Strike} ]   Send Mara’s Pulse across the channel",720,834,21,Paper,bold,636);
+        }
         else if (messageLife > 0) DrawDialogue();
         else if (beach is { Exploring:true, Secret:Secret.Chimes, Lights:>0 and <3 } song &&
             song.Position is { X:>1800, Y:>-2040 and <760 })
             SongTrail(song);
-        else if (beach is { Nearby:Stop.Charter } or { Charter:true, Hired:false, Nearby:Stop.Diver or Stop.Hunter })
+        else if (beach!=null && ShowingBerth(beach))
             Berth(beach);
         else if (beach is { Exploring:true, Searching:false } map && map.Available(Stop.Hoard) &&
             V2.Distance(map.Position,map.Site(Stop.Hoard))<980) TreasureMap();
@@ -597,8 +608,13 @@ public partial class Game
         else if (beach == null && run.Stage == 0 && run.Wave < 2)
             Label((Pad || run.Wave > 0 ? "Keep moving" : destination.HasValue ? "Click the sea to steer" : "Click a marker to set course") +
                 "   ·   Ship fires automatically",720,834,21,Paper,bold,680,true);
-        else if (beach == null && run.Stage == 0 && run.Wave == 2)
-            Label(Pad ? "Pulse stops close attacks   ·   Steer and boost to dodge" : "Click Pulse to stop close attacks   ·   Boost to dodge",720,834,21,Paper,bold,680,true);
+        else if (beach == null && run.Stage == 0 && run.Wave == 2 && Battle)
+        {
+            string hint = run.PulseCooldown > 0 ? $"Pulse in {Mathf.CeilToInt(run.PulseCooldown)}s   ·   Steer or boost to dodge" :
+                Pad ? "Pulse stops close attacks   ·   Steer and boost to dodge" : "Click Pulse to stop close attacks   ·   Boost to dodge";
+            Frame(new(379,810,682,49),new(Dark,.86f),new(SeaGlass,.46f),12);
+            Label(hint,720,834,20,Paper,bold,650);
+        }
         else if (run.Gift != Blessing.None && beach == null)
             Label($"{ShipGear}   ·   {GiftName}",720,834,20,Brass,bold,580,true);
     }

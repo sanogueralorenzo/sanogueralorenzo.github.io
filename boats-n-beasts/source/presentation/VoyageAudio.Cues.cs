@@ -226,7 +226,6 @@ public partial class VoyageAudio
         cues["missed"] = cues["offbeat"] = cues["miss"];
         cues["supper"] = cues["treasure"];
         cues["charter"] = cues["letter"];
-        cues["diver"] = cues["hunter"] = cues["fitted"];
         cues["sal"] = cues["watch"];
         cues["bloomExplosion"] = cues["bossExplosion"] = cues["explosion"];
         cues["relic"] = cues["treasure"];
@@ -269,5 +268,16 @@ public partial class VoyageAudio
             .21f*Wood(219,t-.024f)*Decay(t,16) + .32f*Timber(t-.038f),.13f,65);
         float Drop(float t, float hz) => t<=0 ? 0 : Math.Min(1,t*560) * Decay(t,32) * Sin(hz*t*(1+3*t));
         Add("bob",.34f,-16,t => .86f*Drop(t,346) + .4f*Drop(t-.065f,623) + spray*Decay(t,25));
+        Add("refill",.64f,-19,t => Gull((t-.18f)*1.32f,798));
+        float Spoon(float hz,float t) => t<=0 ? 0 : Math.Min(1,t*920)*(
+            .53f*Sin(hz*t)*Decay(t,8)+.34f*Sin(2.36f*hz*t)*Decay(t,15)+.19f*spray*Decay(t,74));
+        float Minnow(float t) => Spoon(880,t)+.71f*Spoon(880,t-.078f)+Spoon(1174.66f,t-.29f)+
+            .82f*Pluck(t-.29f,293.66f)+.65f*Bell(587.33f,t-.48f);
+        float Pike(float t) => Wood(220,t)+.74f*Wood(146.83f,t-.25f)+Pluck(t-.34f,220)+
+            .88f*Pluck(t-.55f,293.66f)+.73f*Organ(146.83f,t-.55f);
+        Add("diver",1.77f,-13,Minnow);
+        Add("hunter",1.95f,-12,Pike);
+        Add("minnowPost",2,-14,t => Paper(t)+.81f*Minnow(t-.22f));
+        Add("pikePost",2.17f,-14,t => Paper(t)+.85f*Pike(t-.22f));
     }
 }

@@ -49,7 +49,7 @@ public sealed class Headlands
     public readonly Crossing[] Trails;
     public readonly (int Area, Terrace Hill)[] Slopes;
 
-    readonly int[] ascent, uphill, downhill, shrine;
+    readonly int[] ascent, uphill, downhill, shrine, loom;
     public Vector2 Pine { get; }
 
     public Headlands(uint style)
@@ -224,6 +224,8 @@ public sealed class Headlands
             downhill[ascent[i]] = ascent[i-1];
         }
         if (style==1) downhill[13] = 8;
+        loom = style==1 ? [.. downhill] : [];
+        if (style==1) loom[7] = 14;
         shrine = style==0 ? [.. uphill] : [];
         if (style==0) shrine[7] = 8;
     }
@@ -305,12 +307,21 @@ public sealed class Headlands
     }
 
     public int UphillArea(Vector2 point) => Locate(point,uphill).Area;
+    public int LoomArea(Vector2 point) => Locate(point,loom).Area;
 
     public Stop CrewTrail(Vector2 point) => Locate(point,downhill).Area switch
     {
         7 => Stop.Diver,
         9 when UphillArea(point)!=10 => Stop.Hunter,
         _ => Stop.None
+    };
+
+    int[] Route(bool back,Stop delivery) => delivery switch
+    {
+        Stop.Letter => shrine,
+        Stop.Weaver => loom,
+        Stop.Kite or Stop.Silk => uphill,
+        _ => back ? downhill : uphill
     };
 
     public IEnumerable<Vector2> WalkingRoute(Shore shore)
@@ -334,9 +345,9 @@ public sealed class Headlands
         var point = shore.Flying ? shore.Destination : shore.Position;
         var delivery = shore.DeliveryStop;
         bool back = shore.BeaconLit || delivery is Stop.Cook or Stop.Weaver;
-        var next = delivery==Stop.Letter ? shrine : back ? downhill : uphill;
+        var next = Route(back,delivery);
         var (area,onTrail) = Locate(point,next);
-        int end = delivery switch { Stop.Letter => 8, Stop.Kite => 7, Stop.Canvas => 12, Stop.Weaver => 14, _ => back ? 0 : 5 };
+        int end = delivery switch { Stop.Letter => 8, Stop.Kite => 7, Stop.Canvas => 12, Stop.Weaver => 14, Stop.Silk => 15, _ => back ? 0 : 5 };
         while (area != end)
         {
             if (area==Summit.From && !back)
@@ -373,7 +384,7 @@ public sealed class Headlands
 
     Vector2 TrailGoal(Vector2 point,bool back,bool cargoLine,Stop delivery)
     {
-        var next = delivery==Stop.Letter ? shrine : back ? downhill : uphill;
+        var next = Route(back,delivery);
         var (area,onTrail) = Locate(point,next);
         if (onTrail) return Areas[area].Center;
         if (cargoLine && area==Summit.From) return RunnerStart;

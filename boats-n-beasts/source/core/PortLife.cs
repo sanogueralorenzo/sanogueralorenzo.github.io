@@ -63,7 +63,7 @@ public sealed partial class Shore
     }
     public bool Available(Stop stop) => stop switch
     {
-        Stop.Diver or Stop.Hunter => risky && (!Hired || AtGallery && stop==Crew),
+        Stop.Diver or Stop.Hunter => risky && (stop!=Crew || AtGallery),
         Stop.Charter => risky && !Charter,
         Stop.Tea => island==0 && !Tea,
         Stop.Canvas => island==0 && (!Sailcloth || BeaconLit && !Flying),
@@ -86,7 +86,7 @@ public sealed partial class Shore
         Stop.Cache => !Dug, Stop.Rigger => !Rigged, Stop.Lookout => true,
         _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
-    public bool HasSilk, Sewn;
+    public bool AskedLark, HasSilk, Sewn;
     public bool SalvagedFlag, FreedGull, FoundMap, Unearthed, Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
     public bool LetterReturned, Oiled, Released, Guarded;
     public bool Lantern { get; private set; }
@@ -244,7 +244,11 @@ public sealed partial class Voyage
                 Tell("silk");
                 break;
             case Stop.Weaver:
-                if (!shore.HasSilk) Tell("loom");
+                if (!shore.HasSilk)
+                {
+                    shore.AskedLark = true;
+                    Tell("loom");
+                }
                 else
                 {
                     Veil = shore.Sewn = true;

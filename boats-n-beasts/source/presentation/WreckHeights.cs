@@ -92,7 +92,7 @@ public static partial class EnvironmentArt3D
         Vector3 Hull(float i,float h) => Around(1.21f-i*.072f,5.74f-.19f*h,top+h+.01f*i*i);
         for (int i=0;i<=10;i++)
         {
-            float tall = (i==0 ? .38f : .92f)+.28f*Mathf.Sin(i*1.75f);
+            float tall = i<3 ? .23f+.12f*i : .92f+.28f*Mathf.Sin(i*1.75f);
             var rib = Hull(i,tall);
             art.Tube(Hull(i,-.42f),rib,.113f,.071f,Nightwood,7);
             art.Tube(Hull(i,tall-.11f),rib,.08f,.074f,Brass,7);

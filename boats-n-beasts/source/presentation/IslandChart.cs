@@ -45,7 +45,7 @@ public partial class Game
         float span = areas.Max(a=>a.Center.X+a.Radius)-areas.Min(a=>a.Center.X-a.Radius);
         float scale = Math.Min(683/span,636/(south-north));
         Vector2 At(V2 p) => ChartBounds.GetCenter()+new Vector2(p.X-map.MidpointX,p.Y-(north+south)*.5f)*scale;
-        DrawChartLand(shore,At,scale,ref rng);
+        var destination = DrawChartLand(shore,At,scale,ref rng);
         bool launch = shore.BeaconLit && shore.Sailcloth && !shore.Flying && run.AtBell;
         bool showRide = shore.Flying || shore.CanSlide || launch;
         if (showRide)
@@ -67,10 +67,10 @@ public partial class Game
                 DrawColoredPolygon([tip-dir*5,tip-dir*21+wing*.62f,tip-dir*21-wing*.62f],SeaGlass);
             }
         }
-        ChartKey(shore,At,showRide);
+        ChartKey(shore,At,showRide,destination);
     }
 
-    void DrawChartLand(Shore shore,Func<V2,Vector2> At,float scale,ref SeedRandom rng)
+    V2? DrawChartLand(Shore shore,Func<V2,Vector2> At,float scale,ref SeedRandom rng)
     {
         var map = shore.Map;
         var areas = map.Areas;
@@ -235,25 +235,28 @@ public partial class Game
         {
             DrawDashedLine(last,Point(7),Paper,4,6);
             DrawDashedLine(last,Point(9),Paper,4,6);
-            return;
+            return null;
         }
+        V2 destination = start;
         foreach (var place in map.WalkingRoute(shore))
         {
+            destination = place;
             var at = At(place);
             if (last.DistanceTo(at)<1) continue;
             DrawLine(last,at,new("664533"),8,true);
             DrawDashedLine(last,at,Paper,4,6);
             last = at;
         }
+        return destination;
     }
 
-    void ChartKey(Shore shore,Func<V2,Vector2> At,bool showRide)
+    void ChartKey(Shore shore,Func<V2,Vector2> At,bool showRide,V2? destination)
     {
         Label(shore.Exploring ? "I S L A N D   C H A R T" : ClosedTrails,1130,119,17,SeaGlass,bold,380);
         Label(Port,1130,170,43,Paper,title,391);
         Divider(1130,220,351);
         var captain = At(shore.Position);
-        var seals = new List<(Vector2 Point,string Name)>();
+        var seals = new List<(Vector2 Point,string Name,bool Active)>();
         void KeyLabel(string name,float y,Color color)
         {
             float width = Math.Min(294,bold.GetStringSize(name,fontSize:log.Large ? 24 : 21).X);
@@ -262,11 +265,12 @@ public partial class Game
         void Seal(Vector2 center,int number,float radius=15)
         {
             DrawCircle(center,radius+3,Dark,true,-1,true);
-            DrawCircle(center,radius,Brass,true,-1,true);
+            DrawCircle(center,radius,seals[number-1].Active ? SeaGlass : Brass,true,-1,true);
             Label(number.ToString(),center.X,center.Y,18,Dark,bold);
         }
         void Mark(V2 p,string name)
         {
+            bool active = destination.HasValue ? p==destination : p==shore.Site(Stop.Diver) || p==shore.Site(Stop.Hunter);
             var site=At(p);
             bool Clear(Vector2 point) => ChartBounds.Grow(-19).HasPoint(point) && point.DistanceTo(captain)>=34 &&
                 seals.All(s=>s.Point.DistanceTo(point)>=39) && shore.Map.Trails.All(path=>
@@ -278,9 +282,9 @@ public partial class Game
             {
                 DrawLine(site,at,Dark,4,true);
                 DrawCircle(site,5,Dark,true,-1,true);
-                DrawCircle(site,3,Brass,true,-1,true);
+                DrawCircle(site,3,active ? SeaGlass : Brass,true,-1,true);
             }
-            seals.Add((at,name));
+            seals.Add((at,name,active));
             Seal(at,seals.Count);
         }
         Mark(Headlands.Jetty,"Ship at the pier");
@@ -351,7 +355,8 @@ public partial class Game
         {
             float y = 255+i*spacing;
             Seal(new(978,y),i+1,Math.Min(15,spacing*.5f-2));
-            KeyLabel(seals[i].Name,y,Paper);
+            if (seals[i].Active) Jewel(new(942,y),7,SeaGlass);
+            KeyLabel(seals[i].Name,y,seals[i].Active ? SeaGlass : Paper);
         }
 
         void Captain(Vector2 p)
@@ -370,6 +375,7 @@ public partial class Game
             shore.ChoosingCrew ? "Choose a deckhand" :
             shore.Candidate==Stop.Diver ? "Meet Minnow" : shore.Candidate==Stop.Hunter ? "Meet Pike" :
             shore.Seeking ? "Recover the scrap" : shore.DeliveryStop==Stop.Letter ? "Trail to the shrine" :
+            shore.DeliveryStop==Stop.Silk ? "Silk ladder" :
             shore.DeliveryStop==Stop.Weaver ? "Silk delivery" :
             shore.DeliveryStop!=Stop.None ? shore.Delivering ? "Letter delivery" : "Fish delivery" :
             shore.BeaconLit ? "Walk to the pier" : shore.Exploring && shore.GuideToOverlook(false) ? "Beacon via overlook" : "Beacon trail";

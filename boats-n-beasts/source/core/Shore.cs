@@ -36,15 +36,16 @@ public sealed partial class Shore
         get
         {
             if (!Exploring) return Stop.None;
-            bool shrine = AskedWren && !Mail && !BeaconLit && !Flying;
+            bool shrine = AskedWren && !Mail && !Flying;
             bool cook = (Delivering || HasCatch) && !passedCook;
-            bool loom = HasSilk && !Sewn;
+            bool loom = (AskedLark || HasSilk) && !Sewn;
             if (!shrine && !cook && !loom) return Stop.None;
-            return Map.UphillArea(Flying ? Destination : Position) switch
+            var point = Flying ? Destination : Position;
+            return (loom && HasSilk ? Map.LoomArea(point) : Map.UphillArea(point)) switch
             {
-                14 or 15 when loom => Stop.Weaver,
+                14 or 15 when loom => HasSilk ? Stop.Weaver : Stop.Silk,
                 6 or 7 or 8 or 9 when shrine => Stop.Letter,
-                7 or 8 when Delivering && !BeaconLit && !visitedKite => Stop.Kite,
+                7 or 8 when Delivering && !visitedKite => Stop.Kite,
                 15 or 12 when Delivering && !BeaconLit && !Sailcloth && !passedCloth => Stop.Canvas,
                 0 or 2 when cook => Stop.Cook,
                 _ => Stop.None
@@ -67,6 +68,8 @@ public sealed partial class Shore
             var overlook = Map.Areas[Map.Summit.From];
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
         }
+        if (delivery==Stop.Silk && Vector2.Distance(Position,Map.Areas[15].Center)<Map.Areas[15].Radius)
+            return Site(Stop.Silk);
         if (delivery==Stop.Weaver && Vector2.Distance(Position,Map.Areas[14].Center)<Map.Areas[14].Radius)
             return Site(Stop.Weaver);
         if (delivery==Stop.Letter && Vector2.Distance(Position,Map.Areas[8].Center)<Map.Areas[8].Radius)
@@ -107,6 +110,8 @@ public sealed partial class Shore
         if (dt == 0) return;
         Invulnerable = Math.Max(0, Invulnerable) - dt;
         Hurt = Math.Max(0, Hurt - dt);
+        bool pending = (attack || strikeBuffer > 0) && Riposte <= 0 && counterWindow > 0 &&
+            Warnings.Any(hit => hit.Remaining <= counterWindow && hit.Contains(dashStart));
         counterWindow -= dt;
         Strike = Math.Max(0, Strike - dt);
         DashCooldown = Math.Max(0, DashCooldown - dt);
@@ -120,7 +125,7 @@ public sealed partial class Shore
         }
         dashHeld = dash;
         if (attack) strikeBuffer = .12f;
-        else if (Riposte<=0 || DashTime<=0) strikeBuffer -= dt;
+        else if (!pending && (Riposte<=0 || DashTime<=0)) strikeBuffer -= dt;
         if (Hired && !AtGallery && Vector2.DistanceSquared(Position,Site(Crew))>1200*1200) AtGallery = true;
         if (Flying) { Glide(dt); return; }
         if (Map.Cable is { } cable && Ride(cable,dt)) return;
@@ -148,7 +153,7 @@ public sealed partial class Shore
             events.Add(new("summit",Position));
             return;
         }
-        if (strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && (Enemies.Count > 0 || risky && Signal.HasValue)) Slash();
+        if (!pending && strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && (Enemies.Count > 0 || risky && Signal.HasValue)) Slash();
         if (DashTime <= 0 || strikeBuffer <= 0) Riposte = Math.Max(0, Riposte - dt);
         if (!risky && InSignal) ChargeSignal(dt);
         if (gift.HasFlag(Blessing.Ember)) Burn(dt);
@@ -285,7 +290,8 @@ public sealed partial class Shore
         if (dashBuffer > 0 && DashCooldown <= 0)
         {
             dashStart = Position;
-            counterWindow = CounterWindow;
+            float lead = CounterIn;
+            counterWindow = CounterWindow + (lead <= BraceLead ? lead : 0);
             Heading = Angle(dashVector);
             DashTime = DashDuration;
             DashCooldown = DodgeDelay;

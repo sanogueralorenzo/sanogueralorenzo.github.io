@@ -31,6 +31,7 @@ public sealed partial class Voyage
         Array.Clear(Cooldowns);
     }
 
+    public const int GullBoost = 35;
     float PulseRadius => MarasPulse ? 1060 : 340;
     bool InPulse(Enemy enemy) => Vector2.Distance(Position,enemy.Position) <= PulseRadius + enemy.Radius;
     public Vector2? DiveEscape(Vector2? course)
@@ -40,7 +41,17 @@ public sealed partial class Voyage
         {
             if (cue.Remaining <= Invulnerable || !cue.Contains(Position)) continue;
             if (cue.Owner.Kind != EnemyKind.Vesper && PulseCooldown <= 0 && InPulse(cue.Owner)) continue;
-            if (cue.Shape == CueShape.Ring) course = null;
+            if (cue.Shape == CueShape.Ring)
+            {
+                course = null;
+                if (cue.Owner.Kind == EnemyKind.Cantor)
+                {
+                    var radial = Position - cue.Position;
+                    bool inner = Warnings.Any(other => other.Owner==cue.Owner && other.Length==cue.Radius);
+                    float reach = inner ? radial.Length() - 68 : cue.Radius + 72 - radial.Length();
+                    return Escape(inner ? -radial : radial,reach,ring:cue);
+                }
+            }
             var escape = cue.Shape is CueShape.Lane or CueShape.Fan ? new Vector2(-cue.Direction.Y, cue.Direction.X) : Position - cue.Position;
             if (cue.Owner.Kind == EnemyKind.Vesper && cue.Shape == CueShape.Fan)
             {
@@ -56,13 +67,14 @@ public sealed partial class Voyage
                     return Escape(Position - shot.Target,260);
         return null;
 
-        Vector2 Escape(Vector2 escape, float reach, AttackCue? sweep = null, Vector2 drift = default)
+        Vector2 Escape(Vector2 escape, float reach, AttackCue? sweep = null, Vector2 drift = default, AttackCue? ring = null)
         {
             if (course is Vector2 target)
             {
                 var line = CourseTurn(target) - Position;
                 if (Clear(line / Math.Max(reach, line.Length())).HasValue) return Vector2.Zero;
             }
+            if (ring != null && Clear(Vector2.Normalize(escape)) is Vector2 direct) return direct;
             var side = MathF.Abs(escape.X) > MathF.Abs(escape.Y) ? Vector2.UnitX : Vector2.UnitY;
             var other = new Vector2(side.Y,side.X);
             var diagonal = Vector2.Normalize(Vector2.One);
@@ -91,7 +103,7 @@ public sealed partial class Voyage
                 foreach (var cue in Warnings)
                 {
                     if (cue.Contains(end)) return null;
-                    if (cue.Shape != CueShape.Ring) continue;
+                    if (cue.Shape != CueShape.Ring || cue.Owner == ring?.Owner) continue;
                     if (cue.Owner == sweep?.Owner ? SegmentDistance(cue.Position,end,end+drift) < cue.Radius+20 : cue.Contains(near)) return null;
                 }
                 if (!World.IsWater(near,55) || !World.IsWater(end,55)) return null;
@@ -162,8 +174,9 @@ public sealed partial class Voyage
             PulseCooldown = PulseDelay;
             if (Gull && Boost < 100)
             {
-                float gain = Math.Min(35,100-Boost);
+                float gain = Math.Min(GullBoost,100-Boost);
                 Boost += gain;
+                BoostExhausted = false;
                 Events.Add(new("refill",Position,gain));
             }
             Events.Add(new("pulse", Position, PulseRadius));

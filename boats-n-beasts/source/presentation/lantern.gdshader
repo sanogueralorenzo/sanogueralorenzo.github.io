@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabl
 uniform float clock;
 uniform float night;
 instance uniform bool sweep = false;
+instance uniform vec3 tint = vec3(1.,.41,.088);
 instance uniform float phase = 0.;
 void vertex() {
     if (sweep) {
@@ -24,6 +25,6 @@ void fragment() {
         a=pow(max(0.,1.-d),3.)*.89+pow(max(0.,1.-d),12.)*2.;
         a*=(.49+.65*night)*(.88+.12*sin(clock*3.+phase));
     }
-    ALBEDO=vec3(1.,.41,.088);
+    ALBEDO=tint;
     ALPHA=a;
 }

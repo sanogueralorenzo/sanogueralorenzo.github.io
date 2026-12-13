@@ -4,27 +4,33 @@ namespace BoatsNBeasts.Core;
 
 public sealed partial class Shore
 {
-    int bells;
+    int lastBell = -1;
     void RingSpan(Crossing span)
     {
-        if (bells==7 || Vector2.DistanceSquared(Position,span.Nearest(Position))>span.Width*span.Width) return;
+        if (Vector2.DistanceSquared(Position,span.Nearest(Position))>span.Width*span.Width) return;
         float t = span.Progress(Position);
+        if (lastBell>=0)
+        {
+            if (Math.Abs(t-Headlands.BellProgress(lastBell))*span.Length<100) return;
+            lastBell = -1;
+        }
         for (int i=0;i<3;i++)
         {
             float key = Headlands.BellProgress(i);
-            if ((bells & 1<<i)!=0 || Math.Abs(t-key)*span.Length>29) continue;
-            bells |= 1<<i;
+            if (Math.Abs(t-key)*span.Length>29) continue;
+            lastBell = i;
             events.Add(new("carillon",Vector2.Lerp(span.Start,span.End,key),i+1));
+            return;
         }
     }
 
     readonly HashSet<Stop> lights = [];
     public int Lights => lights.Count;
-    public bool Charter, BeaconLit, UsedLine;
+    public bool Charter, LateCharter, BeaconLit, UsedLine;
     public Stop Crew;
     public bool AtGallery { get; private set; }
     public bool Hired => Crew!=Stop.None;
-    bool Recruiting => Charter && !Hired && Exploring && !BeaconLit;
+    bool Recruiting => Charter && !Hired && Exploring && (!BeaconLit || LateCharter);
     public bool ChoosingCrew => Recruiting && Map.UphillArea(Position)==8 && Candidate==Stop.None;
     public Stop Candidate => Recruiting ? Map.CrewTrail(Position) : Stop.None;
     public bool CanSlide => risky && BeaconLit && !UsedLine && (Hired || Dug) && !Flying && Elevation >= Map.Areas[Map.Summit.From].Height;
@@ -76,6 +82,7 @@ public sealed partial class Voyage
                 break;
             case Stop.Charter:
                 shore.Charter = true;
+                shore.LateCharter = shore.BeaconLit;
                 Tell("charter");
                 break;
             case Stop.Diver or Stop.Hunter:

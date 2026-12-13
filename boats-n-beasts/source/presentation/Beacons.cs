@@ -12,6 +12,8 @@ public partial class Beacons : Node3D
     readonly Node3D[] lanterns = new Node3D[3];
     float release, lastWatch, offered;
     Vector3 handoff;
+    float lastCarry;
+    Vector3 carried;
     Vector3 lanternOrigin;
     Node3D watch = null!, relay = null!;
     Node3D car = null!, village = null!, wreck = null!, pip = null!, chart = null!, mara = null!;
@@ -31,6 +33,7 @@ public partial class Beacons : Node3D
         AddChild(pickle);
         foreach (var gull in gulls) AddChild(gull);
         AddChild(relay = SalvageArt.Signal(true));
+        Lantern.Mount(relay,new(0,.36f,.17f),1.42f,false,new Color("21ffc4"));
         AddChild(watch = SalvageArt.Signal(false));
         AddChild(car = SalvageArt.Gondola());
         AddChild(village = SalvageArt.Signal(true));
@@ -75,8 +78,11 @@ public partial class Beacons : Node3D
             relay.Visible = race.Searching || race.Dug;
             if (race.Dug)
             {
-                relay.Position = NativeStage3D.Point(v.Island.Position+race.Site(Stop.Inn),.6f);
-                relay.Scale = Vector3.One;
+                var porch = NativeStage3D.Point(v.Island.Position+race.Site(Stop.Inn),.6f);
+                float arrival = still ? 1 : Mathf.SmoothStep(0,.44f,t-lastCarry);
+                float arc = 4*arrival*(1-arrival);
+                relay.Position = carried.Lerp(porch,arrival)+Vector3.Up*(arc*.57f);
+                relay.Scale = Vector3.One*(.62f+.38f*arrival+.27f*arc);
             }
             else if (race.Searching)
             {
@@ -84,7 +90,8 @@ public partial class Beacons : Node3D
                 var hand = NativeStage3D.Point(v.Island.Position+race.Position,.87f+race.Elevation*.01f)
                     + new Vector3(.46f,still ? 0 : .055f*Mathf.Sin(5*t),.12f);
                 float progress = still ? 1 : Mathf.SmoothStep(0,.28f,race.SearchTime);
-                relay.Position = origin.Lerp(hand,progress);
+                lastCarry = t;
+                relay.Position = carried = origin.Lerp(hand,progress);
                 relay.Scale = Vector3.One*(.15f+progress*.47f);
             }
         }

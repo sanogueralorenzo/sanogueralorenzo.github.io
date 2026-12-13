@@ -108,6 +108,7 @@ public partial class Game
             case "minnowLine":
                 Say("Minnow",run.Beach! switch
                 {
+                    { Crew:Stop.Hunter } => "Pike’s second ship is still tied up below. I check the knot on every dive.",
                     { UsedLine:true } => "Sling’s down at the pier. The ratlines still hold, Captain.",
                     { BeaconLit:true } => "I’ve rigged the sling! Ride down from the golden figurehead.",
                     _ => "I’ve rigged the cargo sling. Light the bell, then ride it down."
@@ -116,6 +117,7 @@ public partial class Game
             case "pikeLine":
                 Say("Pike",run.Beach! switch
                 {
+                    { Crew:Stop.Diver } => "Watch your spoons. Minnow can hear the tide in one. I just hear soup.",
                     { UsedLine:true } => "You got the only sling. Meet you down the ratlines!",
                     { BeaconLit:true } => "See that golden figurehead? Your ride to the rigger starts there.",
                     _ => "I owe you a shortcut. Try the cargo line once the bell’s lit."
@@ -142,8 +144,8 @@ public partial class Game
             case "canvas": Say("Sailmaker’s loft","Keep this sailcloth. Light the beacon, then glide from there to the pier.",5); break;
             case "bottle": Say("Mara’s map","“Past the tea house, before the loft.”",6,sketch:true); break;
             case "gull":
-                Say("Nell",Received(5) ? "She knew your bell before I did. Each Pulse brings back 35 boost." :
-                    "Pickle! You found my lookout. She’ll bring back 35 boost with each Pulse.",5);
+                Say("Nell",Received(5) ? $"She knew your bell before I did. Each Pulse brings back {Voyage.GullBoost} boost." :
+                    $"Pickle! You found my lookout. She’ll bring back {Voyage.GullBoost} boost with each Pulse.",5);
                 break;
             case "hoard": Say("Two silver","“Our first haul! Keep my half safe.”  — Mara",6); break;
             case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
@@ -267,15 +269,26 @@ public partial class Game
         DrawArc(here,14,0,Mathf.Tau,32,Paper,3,true);
     }
 
+    static readonly Rect2 BerthPanel = new(365,759,710,118);
+    bool ShowingBerth(Shore? beach) => messageLife<=0 && beach is
+        { Nearby:Stop.Charter } or { Charter:true, Hired:false, Nearby:Stop.Diver or Stop.Hunter };
+    static Rect2 HireButton(Stop crew) => new(crew==Stop.Diver ? 376 : 730,797,334,70);
+
     void Berth(Shore beach)
     {
-        Frame(new(365,759,710,118),new(Dark,.93f),new(Brass,.45f),13);
+        Frame(BerthPanel,new(Dark,.93f),new(Brass,.45f),13);
         Label("O N E   B E R T H",720,781,15,Brass,bold);
         DrawLine(new(720,803),new(720,858),new(Brass,.45f),1.5f);
         void Offer(Stop candidate,float x,string name,string benefit)
         {
             bool near = beach.Nearby==candidate;
-            if (near) Jewel(new(x-71,817),6,Brass);
+            if (near)
+            {
+                var button = HireButton(candidate);
+                bool hover = !Pad && button.HasPoint(GetLocalMousePosition());
+                Frame(button,hover ? Ink : Dark,hover ? Paper : Brass,9);
+                name = $"[ {Use} ]   Hire {name}";
+            }
             Label(name,x,817,23,near ? Brass : Paper,title,300);
             Label(benefit,x,848,18,SeaGlass,bold,323);
         }
@@ -431,7 +444,11 @@ public partial class Game
             return;
         }
         var nearby = shore.Nearby;
-        if (run.LitHere || nearby==Stop.None && !shore.ChoosingCrew || nearby is Stop.Vista or Stop.Lookout ||
+        var candidate = shore.Candidate;
+        bool atCrew = candidate!=Stop.None && V2.DistanceSquared(shore.Position,shore.Site(candidate))<280*280;
+        if ((run.LitHere || nearby==Stop.None) && !shore.ChoosingCrew && !atCrew || nearby is Stop.Vista or Stop.Lookout ||
+            nearby is Stop.Diver or Stop.Hunter && shore.Hired && nearby!=shore.Crew ||
+            nearby==Stop.Weaver && shore.DeliveryStop==Stop.Silk ||
             nearby==Stop.Kite && shore.Delivering && shore.DeliveryStop!=Stop.Kite ||
             nearby==Stop.Cook && (shore.Delivering || shore.HasCatch) && shore.DeliveryStop!=Stop.Cook)
         {
@@ -552,7 +569,7 @@ public partial class Game
         {
             if (!shore.Available(stop) || stop==nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
-            float height = stop switch { Stop.Market => 2.29f, Stop.Keeper or Stop.Inn or Stop.Cook => 1.65f, Stop.GhostFlag => 2.45f, Stop.Hoard => 1.88f, _ => 1.32f };
+            float height = stop switch { Stop.Market => 2.29f, Stop.Diver or Stop.Hunter => 1.98f, Stop.Keeper or Stop.Inn or Stop.Cook => 1.65f, Stop.GhostFlag => 2.45f, Stop.Hoard => 1.88f, _ => 1.32f };
             var at = ocean.Screen(run.Island.Position+p,height+shore.Map.Height(p)*.01f);
             if (arrow is { } pointer)
             {

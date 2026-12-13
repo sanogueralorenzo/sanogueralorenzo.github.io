@@ -509,7 +509,7 @@ public partial class ShoreEffects : Node3D
                 float size = 1.22f*(1-Mathf.SmoothStep(.64f,1,t));
                 for (int side=-1;side<=1;side+=2)
                 {
-                    var pipe = center+new Vector3(side*(1.72f+lift*.67f),3.26f-ev.Value*.43f+lift*.88f,0);
+                    var pipe = center+new Vector3(side*(1.96f+lift*.78f),3.02f-ev.Value*.43f+lift*.54f,0);
                     Note(pipe,0,size,Gold,carried:true);
                 }
                 continue;

@@ -24,7 +24,7 @@ internal static class Lantern
         Edge(0,-1); Edge(1,1); Edge(0,1);
         return tool.Commit();
     }
-    public static void Mount(Node3D owner, Vector3 at, float scale, bool sweep)
+    public static void Mount(Node3D owner, Vector3 at, float scale, bool sweep, Color? light = null)
     {
         aura ??= GD.Load<ShaderMaterial>("res://source/presentation/lantern.tres");
         void Add(Mesh mesh, bool ray)
@@ -33,11 +33,12 @@ internal static class Lantern
                 MaterialOverride=aura, CastShadow=GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = ray ? 10 : 2 };
             sprite.SetInstanceShaderParameter("phase", at.X*6);
             sprite.SetInstanceShaderParameter("sweep",ray);
+            if (light is { } tint) sprite.SetInstanceShaderParameter("tint",new Vector3(tint.R,tint.G,tint.B));
             owner.AddChild(sprite);
         }
         Add(Halo,false);
         if (sweep) Add(beam ??= Shaft(),true);
-        owner.AddChild(new OmniLight3D { Position=at, LightColor=new("ff973f"), LightEnergy=.68f,
+        owner.AddChild(new OmniLight3D { Position=at, LightColor=light ?? new Color("ff973f"), LightEnergy=.68f,
             OmniRange=scale*2.75f, OmniAttenuation=1.36f, LightSpecular=0 });
     }
 }

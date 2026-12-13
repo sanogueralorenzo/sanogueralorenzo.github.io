@@ -13,7 +13,7 @@ public partial class Game : Node2D
     Page page;
     readonly Stack<(Page Page,int Focus)> history = new();
     int banked, focus, device = -1;
-    bool closing, backgrounded, paused, interact, confirmHeld, attackTapped, backHeld, stickHeld;
+    bool closing, backgrounded, paused, interact, confirmHeld, attackTapped, waitBoostRelease, stickHeld;
     V2? destination, dashInput;
     float clock, screenAge, messageLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
     string recovery = "", meal = "", message = "", firstLine = "", speaker = "";
@@ -98,7 +98,7 @@ public partial class Game : Node2D
         dashInput = null;
         mouseBoost = boostAhead = false;
         heldSteering = default;
-        backHeld = Button(JoyButton.B);
+        waitBoostRelease = BoostHeld;
         stickHeld = Stick.LengthSquared() > .23f;
         stickDelay = 0;
         confirmHeld = Down(Key.F) || Input.IsMouseButtonPressed(MouseButton.Left) || Pad && Button(JoyButton.X);
@@ -337,6 +337,7 @@ public partial class Game : Node2D
         }
         else if (run.Mode == VoyageMode.Sailing)
         {
+            waitBoostRelease = BoostHeld;
             if (run.Deckhand == Stop.Diver) Say("Minnow","My spoon says the tide’s turning. Keep moving so I can lay mines.",5);
             else if (run.Deckhand == Stop.Hunter) Say("Pike","Lights in the storm, Captain. I’ll pull them in close.",5);
             else if (run.Choosing && log.Wins > 0)
@@ -347,8 +348,13 @@ public partial class Game : Node2D
         }
         else if (run.Mode == VoyageMode.Landing) messageLife = counterLife = 0;
         else if (run.Mode == VoyageMode.Ashore)
-            Say("Nell", run.Stage==2 ? "Sal’s up the trail. Listen for Mara in the shells." :
-                "Golden lamps mark the climb. The other paths are yours.", 4);
+            Say("Nell", run.Stage switch
+            {
+                0 => "Golden lamps mark the climb. The other paths are yours.",
+                1 when run.Risky => "Hiring a hand? Sign the articles under the red pennant.",
+                1 => "Light two lanterns. Wick saves his wind oil for lamplighters.",
+                _ => "Sal’s up the trail. Listen for Mara in the shells."
+            }, 4);
     }
 
     public override void _Notification(int what)

@@ -60,7 +60,7 @@ public partial class Game
         if (!IsNew(letter)) return;
         readingTime += dt;
         if (readingTime < .5f) return;
-        sound.Cue(letter==4 ? "fourth" : "unseal");
+        sound.Cue(letter switch { 2 => "minnowPost", 3 => "pikePost", 4 => "fourth", _ => "unseal" });
         log.ReadPost |= 1 << letter;
         log.Save();
     }

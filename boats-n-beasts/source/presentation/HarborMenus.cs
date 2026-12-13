@@ -150,7 +150,7 @@ public partial class Game
             Entry(run.Lanterns.Count>0 ? "Pip’s stew   ·   Bring in all three lanterns" : "Fig’s stew   ·   Pip’s bowl is aboard");
         if (run.Ambush)
             Entry(run.Cover>=1 ? "Pip covered   ·   Finish the fight" : $"Pip’s cover   ·   {(int)(run.Cover*100)}%   ·   Stay in the ring");
-        if (run.Gull) Entry("Pickle   ·   Pulse restores 35 boost");
+        if (run.Gull) Entry($"Pickle   ·   Pulse restores {Voyage.GullBoost} boost");
         if (run.PipsBell) Entry($"Pip’s bell   ·   Pulse every {run.PulseDelay}s");
         if (run.Rigging > 0) Entry($"Rigging +{run.Rigging}   ·   Faster sailing and reload");
         if (run.Tailwind || run.Veil) Entry((run.Tailwind,run.Veil) switch
