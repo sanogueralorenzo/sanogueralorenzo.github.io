@@ -292,7 +292,7 @@ public partial class Game
             if (run.Stage==0)
             {
                 Frame(new(419,757,602,47),new(Dark,.91f),new(Brass,.53f),11);
-                Label(run.BrineTow>0 ? "Brine will tow you for two seconds of free boost" :
+                Label(run.BrineTow>0 ? "At sea, hold boost for Brine’s two-second tow" :
                     "A spout by the ship! Take a look through the glass.",720,779,22,Paper,title,580);
             }
             Frame(new(465,831,249,44),new(Dark,.87f),new(Brass,.53f),11);
@@ -499,11 +499,13 @@ public partial class Game
         bool clearing = beach==null && (run.IsBoosting || run.BoostExhausted) &&
             run.Warnings.Any(c => c.Owner.Kind==EnemyKind.Vesper && c.Shape==CueShape.Ring && c.Contains(run.Position));
         bool evade = clearing || escape.HasValue || wait<=Shore.BraceLead;
-        string mobile = beach != null ? (evade ? "Dodge now" : "Dodge") : run.BrineTow>0 ? "Free boost" : run.Tailwind ? "Wind boost" : "Boost";
+        string mobile = beach != null ? (evade ? "Dodge now" : "Dodge") : run.Tailwind ? "Wind boost" : "Boost";
         string movement = clearing ? "Keep steering out" : escape.HasValue && run.Warnings.Any(c => c.Owner.Kind == EnemyKind.Vesper && c.Shape == CueShape.Fan)
             ? $"Hold [ {Steer(escape.Value)} + {Dash} ]" : escape.HasValue ? $"[ {Steer(escape.Value)} + {Dash} ]   Dodge" :
             beach == null && (run.BoostExhausted || BoostHeld && !boostArmed && !mouseBoost) ? "Release to boost again" :
-            beach == null && !run.CanBoost ? "Boost recharging" : $"[ {Dash} ]   {mobile}";
+            beach == null && !run.CanBoost ? "Boost recharging" :
+            beach == null && run.BrineTow==Voyage.TowDuration ? $"Hold [ {Dash} ]   Free boost" :
+            beach == null && run.BrineTow>0 ? $"[ {Dash} ]   {Mathf.Max(.1f,run.BrineTow):0.0}s free" : $"[ {Dash} ]   {mobile}";
         bool overBoost = !Pad && BoostPanel.HasPoint(GetLocalMousePosition());
         Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost ? Paper : new(Brass,.5f),13);
         Label(movement,186,819,20,evade ? Dark : Paper,bold,282);

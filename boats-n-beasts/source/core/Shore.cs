@@ -92,7 +92,7 @@ public sealed partial class Shore
     SeedRandom random;
     float recovery, comboTime, dashBuffer, strikeBuffer, burnTick, counterWindow;
     Vector2 dashVector, dashStart;
-    bool dashHeld;
+    bool dashHeld, strikeHeld, freeSwing;
     public int Combo { get; private set; }
 
     public Shore(int island, bool risky, Blessing gift, uint seed, List<GameEvent> events)
@@ -127,8 +127,13 @@ public sealed partial class Shore
         }
         dashHeld = dash;
         if (dashBuffer > 0 && CounterIn <= BraceLead) pending = true;
-        if (attack) strikeBuffer = .12f;
+        if (attack)
+        {
+            freeSwing = !strikeHeld;
+            strikeBuffer = .12f;
+        }
         else if (!pending && (Riposte<=0 || DashTime<=0)) strikeBuffer -= dt;
+        strikeHeld = attack;
         if (Hired && !AtGallery && Vector2.DistanceSquared(Position,Site(Crew))>1200*1200) AtGallery = true;
         if (Flying) { Glide(dt); return; }
         if (Map.Cable is { } cable && Ride(cable,dt)) return;
@@ -385,7 +390,7 @@ public sealed partial class Shore
         var (target,landing) = StrikeTarget(reach,strikingSignal,counter);
         bool echo = counter && target == null && CanEcho;
         if (echo) target = riposteSource;
-        if (counter && target == null && !strikingSignal) return;
+        if (target == null && !strikingSignal && (counter || !freeSwing)) return;
         Combo = next;
         comboTime = .78f;
         strikeBuffer = Riposte = 0;

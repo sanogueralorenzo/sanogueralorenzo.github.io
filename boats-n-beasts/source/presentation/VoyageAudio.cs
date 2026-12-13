@@ -72,6 +72,15 @@ public partial class VoyageAudio : Node
         float blossom = shore is { Secret: Secret.Chest, Exploring: true, Flying: false, LookingBack: false }
             ? .32f + .68f * shore.Elevation / shore.Map.Peak : 0;
         score.Blossom = Mathf.Lerp(score.Blossom, blossom, ease);
+        var cascade = Vector2.Zero;
+        if (blossom>0)
+        {
+            var water = EnvironmentArt3D.BlossomSpring(Itinerary.Islands[0].Shape!) - shore!.Position;
+            float pan = .55f*Mathf.Clamp(water.X/520,-1,1);
+            float near = 1-Mathf.SmoothStep(300,1200,water.Length());
+            cascade = new Vector2(1-pan,1+pan)*near;
+        }
+        score.Cascade = score.Cascade.Lerp(cascade,ease);
         float wreck = shore is { Secret: Secret.Salvage, Exploring:true, Flying:false } ? .48f+.52f*shore.Elevation/shore.Map.Peak : 0;
         float crown = shore is { Secret: Secret.Chimes, Exploring: true }
             ? .28f + .72f * Math.Min(1, shore.Elevation / shore.Map.Peak) : 0;

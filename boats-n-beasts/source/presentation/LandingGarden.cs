@@ -99,9 +99,11 @@ public static partial class EnvironmentArt3D
         if (place==Isle.Orchard) BlossomFalls(art,coast,depth,ref rng);
     }
 
+    public static System.Numerics.Vector2 BlossomSpring(IslandShape coast) => coast.Point(1.94f);
+
     static void BlossomFalls(Sculptor art, IslandShape coast, float depth, ref SeedRandom rng)
     {
-        var lip = NativeStage3D.Point(coast.Point(1.94f),.17f);
+        var lip = NativeStage3D.Point(BlossomSpring(coast),.17f);
         foreach (int side in new[]{-1,1})
         {
             for (int i=0;i<4;i++)

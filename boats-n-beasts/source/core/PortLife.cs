@@ -53,7 +53,7 @@ public sealed partial class Shore
             for (var stop=Stop.Cook;stop<=Stop.Lookout;stop++)
             {
                 if (!Available(stop)) continue;
-                float reach = stop==Stop.Vista && island==0 ? 238 : 114;
+                float reach = stop==Stop.Vista && island==0 ? 238 : AtGallery && stop==Crew ? 180 : 114;
                 if (Vector2.DistanceSquared(Position,Site(stop)) < reach*reach) return stop;
             }
             return Stop.None;

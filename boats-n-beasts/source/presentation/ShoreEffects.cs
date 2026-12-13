@@ -43,6 +43,7 @@ public partial class ShoreEffects : Node3D
             "slash" or "lightning" or "dash" => .23f,
             "kill" or "bell" or "relic" or "fitted" or "buried" => .85f,
             "hoard" => 1.23f,
+            "summit" => VoyageAudio.ImitationLength,
             "ghostFlag" => 2.1f,
             "hit" or "ember" => .27f,
             _ => 0
@@ -551,6 +552,19 @@ public partial class ShoreEffects : Node3D
                     for (int i=1;i<=3;i++)
                         Disc(Lift(t-i*.11f),(.08f-.017f*i)*size,new(Foam,.88f*(1-t)));
                 Note(Lift(still ? .37f : t),0,size,Foam,carried:true);
+                continue;
+            }
+            if (ev.Kind=="summit")
+            {
+                if (shore?.Crown is not { } crown) continue;
+                for (int i=0;i<4;i++)
+                {
+                    float beat = time-at-i*VoyageAudio.ImitationBeat;
+                    if (beat<0) break;
+                    var note = Point(crown.Position,3.14f+i*.14f)+Vector3.Right*((i-1.5f)*.79f);
+                    float size = still ? 1.22f : 1.22f+.44f*(1-Mathf.SmoothStep(0,.18f,beat));
+                    Note(note,0,size*(1-Mathf.SmoothStep(.84f,1,t)),Red,carried:true);
+                }
                 continue;
             }
             if (ev.Kind=="carillon" && shore!=null)

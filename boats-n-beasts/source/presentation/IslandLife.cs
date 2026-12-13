@@ -16,6 +16,10 @@ public partial class Game
         _ => ("The Quiet Bell","Moonflower cider")
     };
     string Cook => run.Stage switch { 0 => "Fig", 1 => run.Risky ? "Old Salt" : "Dot", _ => "Echo" };
+    string CrewAction(Shore shore,string name,WeaponKind gear) => shore.Charter && !shore.Hired
+        ? $"Hire {name}   ·   {Arms[(int)gear]}{(run.Weapon==(int)gear ? " +1" : "")}"
+        : $"Talk to {name}";
+
     string PortAction(Shore shore) => shore.Nearby switch
     {
         Stop.Angler => "Cast a line",
@@ -46,8 +50,8 @@ public partial class Game
         Stop.Roof => "Light the rooftop lantern",
         Stop.Garden => "Light the garden lantern",
         Stop.WestGate => "Light the west gate lantern",
-        Stop.Diver => shore.Charter && !shore.Hired ? "Hire Minnow   ·   Mines" : "Talk to Minnow",
-        Stop.Hunter => shore.Charter && !shore.Hired ? "Hire Pike   ·   Harpoon" : "Talk to Pike",
+        Stop.Diver => CrewAction(shore,"Minnow",WeaponKind.Mine),
+        Stop.Hunter => CrewAction(shore,"Pike",WeaponKind.Harpoon),
         Stop.GhostFlag => "Fly the ghost flag",
         Stop.Charter => "Sign the ship’s articles",
         Stop.Shell or Stop.Conch or Stop.Pearl => shore.Chorus ? "Ride the song to the beacon trail" : "Listen to the shell",
@@ -129,8 +133,14 @@ public partial class Game
                     _ => "I owe you a shortcut. Try the cargo line once the bell’s lit."
                 },5);
                 break;
-            case "diver": Say("Minnow","I’ll lay mines off the stern. Keep her moving, Captain."); break;
-            case "hunter": Say("Pike","I’ll pull them close. Watch for my harpoon."); break;
+            case "diver":
+                Say("Minnow",run.Weapon==(int)WeaponKind.Mine ? "Mines already? Good. They’ll hear ours two coves over." :
+                    "I’ll lay mines off the stern. Keep her moving, Captain.");
+                break;
+            case "hunter":
+                Say("Pike",run.Weapon==(int)WeaponKind.Harpoon ? "That’s a fine harpoon. Wait till we pull together." :
+                    "I’ll pull them close. Watch for my harpoon.");
+                break;
             case "sal": Say("Sal",Received(7) ? "They’ve asked for first watch again. Float this one at the overlook." :
                 "Lost my crew out there. Float this lantern for them at the overlook.",5); break;
             case "watch" when run.Beach is { Guarded:true } shore:

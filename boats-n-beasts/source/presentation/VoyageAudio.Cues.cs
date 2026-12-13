@@ -12,6 +12,8 @@ public partial class VoyageAudio
         public ulong Next;
     }
 
+    public const float ImitationBeat = .28f, ImitationLength = 1.46f;
+
     static float Bell(float hz, float t)
     {
         if (t <= 0) return 0;
@@ -289,7 +291,7 @@ public partial class VoyageAudio
         Add("tap", .27f, -15, t => Pluck(t,880));
         Add("rim", .46f, -15, t => Timber(t)+Timber(t-.15f));
         Add("coin", 1.2f, -12, t => Pluck(t,659)+Bell(988,t-.1f)+Bell(1318,t-.23f));
-        Add("imitation",1.46f,-10,t => Bell(440,t) + Bell(523.25f,t-.28f) +
-            Bell(587.33f,t-.56f) + Bell(698.46f,t-.84f));
+        Add("imitation",ImitationLength,-10,t => Bell(440,t) + Bell(523.25f,t-ImitationBeat) +
+            Bell(587.33f,t-2*ImitationBeat) + Bell(698.46f,t-3*ImitationBeat));
     }
 }

@@ -42,6 +42,7 @@ public partial class VoyageAudio
         float musicGain, seaGain, tide;
         readonly Random wind = new(1023);
         Vector2 swell, foam, breakwater;
+        public Vector2 Cascade;
 
         public float Motion, Land, Danger, Storm, Glide, Blossom, Village, Wreck, Crown, Lanterns, Relay;
 
@@ -195,6 +196,7 @@ public partial class VoyageAudio
             float wash = (.049f + .026f * Sin(tide) + .013f * Sin(tide * 1.51f)) * (1 - .56f * Land);
             float wake = Motion * (1 - Land);
             float gust = Glide * (.096f + .038f * Sin(tide * 2.1f) + .017f * Sin(tide * 4.7f));
+            var rush = Cascade*(1+.12f*Sin(tide*3.3f)+.06f*Sin(tide*8.2f));
             tide += output.Length / (5.2f * Rate);
             for (int i = 0; i < output.Length; i++)
             {
@@ -206,6 +208,7 @@ public partial class VoyageAudio
                 musicGain += (music - musicGain) * .0014f;
                 seaGain += (effects - seaGain) * .0014f;
                 coast += gust * (2.4f * (swell - breakwater) + .38f * (foam - swell));
+                coast += rush*(.24f*(swell-breakwater)+.07f*(foam-swell)+.16f*breakwater);
                 output[i] = musicGain * Band() + seaGain * coast;
             }
         }

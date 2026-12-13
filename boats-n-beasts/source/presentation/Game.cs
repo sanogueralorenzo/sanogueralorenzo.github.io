@@ -162,7 +162,7 @@ public partial class Game : Node2D
             case "wave" when run.Stage == 0 && run.Beach != null && log.Lit == 0:
                 if (ev.Value == 2) Say("Nell", "Out of the circle before it bursts!", 3);
                 if (ev.Value == 3) Say("Nell", "Dodge sideways across the narrow lanes.", 3);
-                if (ev.Value == 5) Say("Nell", "Get close to the singer. It’s safe inside the rings.", 3.5f);
+                if (ev.Value == 5) Say("Nell", "Dodge toward the singer, inside the rings!", 3.5f);
                 break;
             case "summit":
                 if (run.Stage == 0) Say("Nell", "Double arrows? Dodge with {dash} and {strike} to counter!", 4);
@@ -376,7 +376,7 @@ public partial class Game : Node2D
                 Say("Mara   ·   back home", ForkStory() ?? (!Received(1) ? "Did you light all four lamps in Lantern Village?" :
                     !Received(6) ? "Try Lantern Village. Lark hid her silk under the red sails." :
                     "Pick a course, Captain. I’ll put the kettle on."), 5);
-            else Say("Nell", run.Choosing ? "The wreck has crew for hire. You’ll reload faster on the last crossing." : "Those lights in the storm are moving.");
+            else Say("Nell", run.Choosing ? "The village has oil for longer boosts. The wreck has crew and faster reloads." : "Those lights in the storm are moving.");
         }
         else if (run.Mode == VoyageMode.Landing) messageLife = counterLife = 0;
         else if (run.Mode == VoyageMode.Ashore)

@@ -149,7 +149,7 @@ public partial class Game
                 y += 45;
             }
             Label(value,945,y,20,local ? SeaGlass : Paper,text,463);
-            y += 29;
+            y += chart ? 27 : 29;
         }
         Entry(ShipGear);
         string protection = run.CompassGuard > 0 ? $"   ·   Protected {Mathf.CeilToInt(run.CompassGuard)}s" : run.Rescued ? "   ·   Used" : "";
@@ -160,6 +160,8 @@ public partial class Game
             Entry(run.Lanterns.Count>0 ? "Pip’s stew   ·   Bring in all three lanterns" : "Fig’s stew   ·   Pip’s bowl is aboard");
         if (run.Ambush)
             Entry(run.Cover>=1 ? "Pip covered   ·   Finish the fight" : $"Pip’s cover   ·   {(int)(run.Cover*100)}%   ·   Stay in the ring");
+        if (run.BrineTow>0 && (run.Stage==0 || run.Beach==null))
+            Entry(run.BrineTow==Voyage.TowDuration ? $"Brine   ·   Next boost starts a {Voyage.TowDuration}s tow" : $"Brine   ·   {Mathf.Max(.1f,run.BrineTow):0.0}s of free boost left");
         if (run.Gull) Entry($"Pickle   ·   Pulse restores {Voyage.GullBoost} boost");
         if (run.PipsBell) Entry($"Pip’s bell   ·   Pulse every {run.PulseDelay}s");
         if (run.Rigging > 0) Entry($"Rigging +{run.Rigging}   ·   Faster sailing and reload");
