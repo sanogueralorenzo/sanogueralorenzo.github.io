@@ -1,0 +1,142 @@
+using Godot;
+namespace BoatsNBeasts;
+
+public partial class VoyageAudio
+{
+    sealed class Sound(AudioStreamWav clip, float db, ulong gap, float variation)
+    {
+        public readonly AudioStreamWav Clip = clip;
+        public readonly float Db = db, Variation = variation;
+        public readonly ulong Gap = gap;
+        public ulong Next;
+    }
+
+    static float Bell(float hz, float t)
+    {
+        if (t <= 0) return 0;
+        float x = hz * t;
+        float bronze = .24f * Sin(x * 2.67f) + .115f * Sin(x * 3.89f) + .04f * Sin(x * 5.41f);
+        return Math.Min(t * 720, 1) * (.42f * Sin(x) * Decay(t, 2.1f) +
+            bronze * Decay(t, 5) + .17f * Sin(x * .5f) * Decay(t, 3.6f));
+    }
+
+    static float Mara(float t) => Bell(440, t) + Bell(523.25f, t - .34f) + Bell(587.33f, t - .56f);
+
+    static float Organ(float hz, float t)
+    {
+        if (t <= 0) return 0;
+        float phase = hz * t + .043f * Sin(4.9f * t);
+        return Math.Min(1, t * 10) * Decay(t, 2.7f) * (.46f * Sin(phase) + .31f * Sin(phase * 1.007f)
+            + .22f * Sin(phase * 2) + .17f * Sin(phase * 3) + .091f * Sin(phase * 5));
+    }
+
+    void CreateCues()
+    {
+        var random = new Random(529);
+        float rumble = 0, spray = 0;
+
+        void Add(string name, float seconds, float db, Func<float, float> waveform, float variation = 0, ulong gap = 84)
+        {
+            int count = (int)(seconds * Rate);
+            byte[] pcm = new byte[count * 2];
+            rumble = spray = 0;
+            for (int i = 0; i < count; i++)
+            {
+                float noise = 2 * random.NextSingle() - 1;
+                rumble += .045f * (noise - rumble);
+                spray += .45f * (noise - spray);
+                float fade = Math.Min(1, Math.Min(i / 24f, (count - i) / 350f));
+                float x = waveform((float)i / Rate) * fade;
+                short sample = (short)(MathF.Tanh(x) * 32000);
+                pcm[i * 2] = (byte)sample;
+                pcm[i * 2 + 1] = (byte)(sample >> 8);
+            }
+            var clip = new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Rate, Data = pcm };
+            cues.Add(name, new Sound(clip, db, gap, variation));
+        }
+
+        float Impact(float t, float hz) =>
+            (.62f * Sin(t * hz + .96f * (1 - Decay(t, 77))) + .56f * rumble) * Decay(t, 16) + spray * Decay(t, 70);
+        float Swish(float t, float hz) =>
+            (.85f * spray + 1.24f * rumble + .19f * Sin(t * hz / (1 + 1.8f * t))) * Math.Min(1, t * 21) * Decay(t, 9);
+        float Blast(float t) => Impact(t, 93) + (1.58f * rumble + .36f * Sin(t * 47)) * Decay(t, 5.6f);
+        float Spark(float t) => (.33f * Sin(780 * t + 4 * Sin(119 * t)) + spray) * Decay(t, 20);
+        float Timber(float t) => (.33f * Sin(184 * t) + .18f * Sin(327 * t) + .66f * spray) * Decay(t, 41);
+
+        Add("click", .17f, -15, t => Pluck(t, 659) * Decay(t, 12) + .34f * Timber(t));
+        Add("choice", .68f, -15, t => Pluck(t, 440) + Pluck(t - .068f, 659));
+        Add("signal", 2.72f, -10, t => Mara(t) + .21f * Mara(t - .85f), gap: 1250);
+        Add("note1", 1.63f, -10, t => Bell(440, t));
+        Add("note2", 1.63f, -10, t => Bell(523.25f, t));
+        Add("note3", 1.83f, -10, t => Bell(587.33f, t));
+        Add("distress", 1.62f, -12, t => Bell(440, t) + Bell(440, t - .21f) + Bell(440, t - .42f));
+        Add("bell", 1.83f, -13, t => Bell(587.33f, t));
+        Add("dock", 1.44f, -12, t => Impact(t, 125) + .7f * Swish(t, 200) +
+            (t > .119f ? Timber(t - .119f) : 0) + Bell(440, t - .23f));
+        Add("return", 3.22f, -11, t => .57f * Mara(t) + Pluck(t, 146.83f) + Pluck(t - .56f, 220) +
+            Pluck(t - 1.16f, 293.66f) + Pluck(t - 1.48f, 349.23f) + Pluck(t - 1.73f, 440));
+        Add("wave", 1.22f, -12, t => (rumble * 2 + spray * .55f) * Math.Min(1, t * 4) * Decay(t, 2.65f));
+        Add("step", .16f, -24, t => Timber(t) * .66f + .54f * Impact(t, 102), .14f);
+        Add("dash", .51f, -14, t => Swish(t, 180) + .43f * Impact(t, 81), .085f);
+        Add("slash", .34f, -13, t => Swish(t, 520) + .29f * Bell(970, t - .043f) * Decay(t, 14), .19f, 105);
+        Add("riposte", .89f, -14, t => Spark(t) + Bell(880, t) + Bell(1174.66f, t - .052f));
+        Add("slam", .8f, -11, t => Blast(t) + .63f * Swish(t, 230), .12f);
+        Add("knell", .84f, -15, t => Bell(174.61f, t) + .71f * Bell(146.83f, t - .4f), gap: 240);
+        Add("bloom", 1.06f, -15, t => Pluck(t,293.66f) + Pluck(t - .21f,440) + Pluck(t - .42f,587.33f)
+            + .64f * Organ(698.46f,t - .64f), gap: 240);
+        Add("quill", .75f, -15, t => .7f * Swish(t,720) + .44f * Bell(880,t)
+            + .33f * Sin(329.63f*t + 314*t*t) * Sin(t*.67f), gap: 205);
+        Add("cantor", 1.46f, -15, t => Organ(220,t) + Organ(261.63f,t - .28f) + Organ(329.63f,t - .88f), gap: 240);
+        Add("vesper", 1.49f, -13, t => Organ(146.83f,t) + Organ(130.81f,t - .22f) + Organ(110,t - .56f)
+            + .81f * rumble * Sin(.36f*t), gap: 400);
+        Add("note", .49f, -16, t => Bell(329.63f,t) + .41f * Blast(t), gap: 154);
+        Add("swipe", .45f, -14, t => Swish(t,367) + .73f * Impact(t, 94), .08f, 120);
+        Add("arc", .28f, -18, Spark, .14f, 115);
+        Add("arcane", .56f, -15, t => Swish(t, 290) + Decay(t, 6) *
+            (.28f * Sin(380 * t + 420 * t * t) + .16f * Sin(570 * t + 630 * t * t)), .08f);
+        Add("lightning", .54f, -12, t => Spark(t) + .4f * Blast(t) + (t > .069f ? Spark(t - .069f) : 0), .12f, 190);
+        Add("ember", .63f, -12, t => Swish(t, 245) + spray * Decay(t, 7) * Sin(27 * t), .1f, 210);
+        Add("tide", .92f, -11, t => Swish(t, 316) + (.51f * rumble + .22f * Sin(121 * t + 134 * t * t)) * Decay(t, 4), .08f, 200);
+        Add("pulse", .84f, -12, t => Impact(t, 132) + Decay(t, 4) *
+            (.33f * Sin(293.66f * t + .87f * Sin(11 * t)) + .23f * Sin(t * 440) + .7f * rumble));
+        Add("shot", .39f, -14, t => Impact(t, 82) + .29f * Blast(t), .14f, 115);
+        Add("harpoon", .38f, -15, t => Timber(t) + Swish(t, 860), .08f);
+        Add("ricochet", .31f, -19, t => .65f * Bell(1198, t) * Decay(t, 12), .18f);
+        Add("mineDrop", .42f, -15, t => Swish(t, 330) + .42f * Timber(t), .14f);
+        Add("hit", .18f, -19, t => Impact(t, 172) + .66f * Timber(t), .19f, 100);
+        Add("kill", .65f, -16, t => Impact(t, 116) + Swish(t, 492) + .55f * Pluck(t - .07f, 392), .1f, 130);
+        Add("hurt", .56f, -10, t => Blast(t) + .38f * Sin(152 * t - 131 * t * t) * Decay(t, 7), .05f);
+        Add("explosion", .84f, -12, Blast, .12f, 160);
+        Add("boss", 2.16f, -11, t => Blast(t) + 1.27f * rumble * Decay(t, 1.72f) +
+            (.36f * Sin(73 * t) + .19f * Sin(109.4f * t)) * Sin(t * .23f) * Decay(t, .86f));
+        Add("surge", 1.66f, -12, t => (1.73f * rumble + .36f * Sin(71 * t + 11 * t * t) +
+            .21f * Sin(108 * t + 16 * t * t)) * Sin(t * .31f) * Decay(t, .59f));
+        Add("burrow", 1.13f, -12, t => Blast(t) + (.42f * Sin(116 * t - 42 * t * t) +
+            1.18f * rumble) * Decay(t, 2.8f) * (.72f + .27f * Sin(15 * t)));
+        Add("rise", 1.13f, -12, t => Swish(t, 95) + .72f * Swish(t, 320) +
+            (t > .18f ? Blast(t - .18f) : 0));
+        Add("silver", .62f, -18, t => Bell(880, t) + Bell(1318.51f, t - .058f));
+        Add("treasure", 1.16f, -13, t => Pluck(t, 392) + Pluck(t - .08f, 587.33f) + Pluck(t - .16f, 880));
+        Add("heal", 1.1f, -13, t => Pluck(t, 349.23f) + Bell(523.25f, t - .12f));
+        Add("clear", 1.85f, -12, t => Pluck(t, 146.83f) + Pluck(t - .07f, 220) +
+            Pluck(t - .14f, 293.66f) + Bell(880, t - .31f));
+        Add("rescue", 2.65f, -10, t => Blast(t) + Mara(t - .18f));
+        Add("victory", 3.45f, -11, t => Mara(t) + Pluck(t, 174.61f) + Pluck(t - .34f, 261.63f) +
+            Pluck(t - .56f, 293.66f) + .62f * Bell(880,t - 1.18f) + .62f * Bell(1046.5f,t - 1.52f)
+            + .62f * Bell(1174.66f,t - 1.74f) + Organ(146.83f,t - 1.74f));
+        Add("defeat", 2.84f, -11, t => .56f * Blast(t) + Bell(293.66f, t) + Bell(261.63f, t - .42f) +
+            Bell(220, t - .87f) + Pluck(t - 1.24f, 146.83f));
+
+        cues["boostStart"] = cues["dash"];
+        cues["aura"] = cues["bulwark"] = cues["pulse"];
+        cues["bloomExplosion"] = cues["bossExplosion"] = cues["explosion"];
+        cues["relic"] = cues["treasure"];
+        cues["squall"] = cues["surge"];
+        cues["ambush"] = cues["rise"];
+        cues["saved"] = cues["clear"];
+        cues["pip"] = cues["silver"];
+        cues["calm"] = cues["wave"];
+        cues["pull"] = cues["mineDrop"];
+        cues["barrel"] = cues["heal"];
+    }
+}

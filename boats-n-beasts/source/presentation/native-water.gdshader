@@ -63,6 +63,12 @@ void fragment() {
     vec3 sea=mix(deep,middle,smoothstep(.0,.78,wash));
     sea=mix(sea,rim,smoothstep(.65,1.,wash)*.76);
     sea*=daylight+.06*streak+.115*wave;
+    float sheet = field(brush * vec2(.39, 1.24) - flow * .74 + swell * .53);
+    float facet = smoothstep(.43,.46, sheet + streak*.24) + .62*smoothstep(.66,.69,sheet + wave*.18);
+    sea *= .9 + .09*facet;
+    vec3 sky = mix(vec3(.1,.65,.72),vec3(.46,.24,.61),night);
+    float reflection = smoothstep(.52,.98,shafts) * smoothstep(.35,.71,cloud);
+    sea = mix(sea,sky,reflection*.37);
     float light=0.;
     if (reef) {
         float cells=lace(p*2.5+swell*1.38);
@@ -89,6 +95,8 @@ void fragment() {
     float spark=pow(max(0.,sin(t*2.8+seed*99.)),6.);
     float shine=(1.-smoothstep(.015,.07,abs(q.y)+abs(q.x)*.19))*(.04+spark)*smoothstep(.62,.97,seed);
     vec3 gleam=mix(vec3(1.,.97,.70),vec3(.45,.84,1.),night);
+    float glint = smoothstep(.68,.76,streak)*smoothstep(.57,.76,wave);
+    shine += glint * (reflection+.052) * (.42+.20*sin(t*2.7+wind.x*4.));
     light*=1.-.26*squall;
     sea=mix(sea,mix(vec3(.98,1.,.91),vec3(.68,1.,1.),night),clamp(light,0.,1.));
     ALBEDO=pow(max(sea,vec3(.0)),vec3(2.2));

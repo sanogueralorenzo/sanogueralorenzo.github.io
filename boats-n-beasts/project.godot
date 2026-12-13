@@ -10,8 +10,13 @@ config_version=5
 
 [application]
 
-config/name="Boats n Beasts V4"
-config/description="Sail. Fish. Upgrade. An ocean of possibility."
+config/name="Boats ’n’ Beasts"
+config/description="The Last Light • Demo"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Boats n Beasts/The Last Light Demo"
+config/icon="res://last-light.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.027, 0.094, 0.157, 1)
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 run/max_fps=120

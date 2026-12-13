@@ -1,0 +1,198 @@
+using Godot;
+using BoatsNBeasts.Core;
+
+namespace BoatsNBeasts;
+
+public static partial class EnvironmentArt3D
+{
+    static void IslandGarden(Sculptor art, Isle place, ref SeedRandom rng)
+    {
+        bool stone = place is Isle.Wreck or Isle.Crown;
+        float phase = rng.Range(0, Mathf.Tau);
+        for (int i = 0; i < 61; ++i)
+        {
+            float a = i * Mathf.Tau / 61 + rng.Range(-.022f,.022f);
+            float back = 1-Mathf.SmoothStep(-.69f,.39f,Mathf.Sin(a));
+            float bank = .51f + .33f*Mathf.Sin(6*a+phase) + .16f*Mathf.Cos(13*a);
+            var p = Around(a,rng.Range(5.68f,5.85f)+.17f*bank,.055f);
+            if (p.Z > 4 && Mathf.Abs(p.X) < 1.17f) continue;
+            float width = rng.Range(.32f,.64f) + bank*.45f;
+            float height = rng.Range(.18f,.35f) + back*back*rng.Range(.32f,1.05f) + .24f*bank;
+            if (place == Isle.Crown) height += .39f * (.56f + back) * rng.Unit();
+            bool ridge = bank > .47f || back > .26f || stone;
+            bool town = place == Isle.Village && (Mathf.Abs(p.X) < 4f && p.Z<0 || Mathf.Abs(p.Z+2.3f)<.83f);
+            if (ridge && !town) Rock(art,p,P(width,height,width*.88f),rng.Next());
+            for (int shard=0; shard<3; shard++)
+            {
+                var chip = Around(a + rng.Range(-.06f,.06f),rng.Range(5.57f,6.16f)+bank*.23f,.064f);
+                float size = rng.Range(.052f,.138f);
+                art.Tube(chip-Vector3.Up*.09f,chip+Vector3.Up*size,size,size*.58f,stone ? Stone : Sand,5);
+            }
+            if (bank > .66f && !town)
+            {
+                var shelf = Around(a-.032f,6.11f,.056f);
+                Rock(art,shelf,P(.81f,height*.64f,.84f),rng.Next());
+                if(!stone) Shrub(art,shelf+Vector3.Up*(height*.56f),rng.Range(.14f,.31f),rng.Next());
+            }
+            if (place == Isle.Crown)
+            {
+                if (i%4 == 0) TideCrystal(art,p+Vector3.Up*(height*.69f),.5f+back*.55f);
+                continue;
+            }
+            if (back > .25f && Mathf.Abs(p.X) > 3.28f && i%2 == 0 && !stone && !town)
+            {
+                var kind = i%4 == 0 ? Tree.Cypress : place == Isle.Orchard ? Tree.Blossom : Tree.Citrus;
+                TreeAt(art,p+Vector3.Up*(height*.72f),(.71f+back)*rng.Range(.69f,1.18f),rng.Next(),style:kind);
+            }
+            if (stone)
+            {
+                if (i%3==0) DriftCoral(art,p*.939f+Vector3.Up*.12f,ref rng);
+                continue;
+            }
+            if (ridge || bank>.29f) Shrub(art,p*.958f+Vector3.Up*.128f,rng.Range(.21f,.41f),rng.Next());
+            for(int j=0;j<4;j++)
+            {
+                var tuft = Around(a+rng.Range(-.11f,.11f),rng.Range(5.32f,5.55f)-bank*bank*.65f,.174f);
+                if (j==0 && bank>.44f) Shrub(art,tuft,rng.Range(.08f,.18f),rng.Next());
+                else Frond(art,tuft,rng.Range(-Mathf.Pi,Mathf.Pi),rng.Range(.13f,.52f),.08f,.17f,Leaves(Fern.Lerp(Leaf,rng.Unit())));
+            }
+        }
+        if (place != Isle.Orchard) return;
+        for (int i=0;i<18;i++)
+        {
+            var cluster = Around(rng.Range(-Mathf.Pi,Mathf.Pi),rng.Range(2.65f,5.17f),Plateau+.007f);
+            for (int j=0;j<9;j++)
+            {
+                var p = cluster + Around(rng.Range(0,Mathf.Tau),rng.Range(0,.41f),0);
+                var petal = Around(rng.Range(0,Mathf.Tau),rng.Range(.019f,.05f),0);
+                var d = petal.Cross(Vector3.Up)*.52f;
+                art.Quad(p-petal,p-d,p+petal,p+d, Blossom.Lerp(Linen,rng.Unit()*.69f),Vector3.Up);
+            }
+        }
+    }
+
+    static void DriftCoral(Sculptor art, Vector3 p, ref SeedRandom rng)
+    {
+        var pigment = Coral.Lerp(Blossom,rng.Unit());
+        for (int i=-1;i<=1;i++)
+        {
+            var fork = p+P(i*.13f,rng.Range(.11f,.21f),rng.Range(-.075f,.075f));
+            art.Tube(p,fork,.041f,.033f,pigment,5);
+            for (int j=0;j<2;j++)
+            {
+                var tip = fork+P(j*.12f-.042f,rng.Range(.071f,.137f),j*.059f);
+                art.Tube(fork,tip,.025f,.016f,pigment.Lightened(.21f),5);
+            }
+        }
+    }
+
+    static void Outcrop(Sculptor art, Isle place, Vector3 spot, float radius, ref SeedRandom rng)
+    {
+        var old = art.Transform;
+        art.Transform = new Transform3D(new Basis(Vector3.Up,rng.Range(-.52f,.42f)).Scaled(Vector3.One*radius),spot);
+        if (place == Isle.Village)
+        {
+            SupplyCrate(art,P(-.28f,0,-.16f),.95f);
+            Barrel(art,P(.41f,.02f,.31f),.65f);
+            Barrel(art,P(-.44f,.01f,.48f),.43f);
+        }
+        else
+        {
+            Rock(art,P(0,-.07f,-.13f),P(1.62f,.96f,1.46f),rng.Next());
+            Rock(art,P(-.46f,-.04f,.43f),P(.8f,.61f,.83f),rng.Next());
+            if (place == Isle.Orchard)
+            {
+                Shrub(art,P(.21f,.77f,-.09f),.37f,rng.Next());
+                Shrub(art,P(.43f,0,.39f),.38f,rng.Next());
+            }
+            else if (place == Isle.Crown)
+            {
+                TideCrystal(art,P(0,.68f,-.12f),1.04f);
+                TideCrystal(art,P(.49f,.12f,.35f),.91f);
+            }
+            else
+            {
+                art.Tube(P(-.48f,.08f,.17f),P(.36f,1.3f,.19f),.23f,.14f,Wood,7);
+                art.Tube(P(.16f,1.03f,.19f),P(.24f,1.16f,.19f),.194f,.19f,Brass,7);
+                Barrel(art,P(.44f,0,.38f),.61f);
+            }
+        }
+        art.Transform = old;
+    }
+
+    static void TideCrystal(Sculptor art, Vector3 p, float size)
+    {
+        for (int i = -1; i <= 1; ++i)
+        {
+            var middle = p+P(.12f*i,.25f,.06f*i)*size;
+            var tip = p+P(.27f*i,i==0?.73f:.44f,.14f*i)*size;
+            art.Tube(p,middle,.068f*size,.107f*size,new("136b82"),5);
+            art.Tube(middle,tip,.107f*size,0,new("4acfb854"),5);
+        }
+    }
+
+    static void LandingPier(Sculptor art)
+    {
+        var rng = new SeedRandom(174);
+        foreach (int sign in new[] { -1, 1 })
+        {
+            art.RoundedBox(P(.387f*sign,.06f,6.15f),P(.11f,.19f,2.58f),.022f,Nightwood);
+            foreach (float z in new[] { 5.11f, 6.17f, 7.29f })
+            {
+                var p = P(.468f*sign,0,z);
+                art.Tube(p-Vector3.Up*.18f,p+Vector3.Up*.42f,.067f,.062f,Wood,7);
+                art.Tube(p+Vector3.Up*.32f,p+Vector3.Up*.374f,.081f,.081f,Brass,8);
+                art.Tube(p+Vector3.Up*.398f,p+Vector3.Up*.442f,.078f,.071f,Nightwood,7);
+            }
+            var lamp = P(sign*.51f,.38f,5.11f);
+            art.Tube(lamp,lamp+Vector3.Up*.63f,.068f,.045f,Nightwood,6);
+            art.Tube(lamp+Vector3.Up*.29f,lamp+Vector3.Up*.365f,.167f,.107f,Brass,7);
+            art.Ellipsoid(lamp+Vector3.Up*.52f,P(.14f,.219f,.14f),Lamp,8,5);
+            art.Tube(lamp+Vector3.Up*.7f,lamp+Vector3.Up*.845f,.203f,.022f,Jade,7);
+            art.Lights.Add((lamp+Vector3.Up*.52f,.97f,false));
+        }
+        for (int i=0;i<16;i++)
+        {
+            float z = 4.834f+i*.166f;
+            var p = P(0,.181f,z);
+            art.RoundedBox(p,P(rng.Range(.93f,1.03f),.061f,.157f),.01f,Plank.Lerp(Brass,rng.Range(.06f,.39f)));
+            for(int j=0;j<3;j++)
+            {
+                var grain = p+P(rng.Range(-.29f,.29f),.032f,rng.Range(-.063f,.063f));
+                art.Face(grain-P(.14f,0,0),grain+P(.09f,0,.01f),grain+P(.052f,0,.023f),Wood);
+            }
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                var nail = p+P(.36f*sign,.03f,0);
+                art.Tube(nail,nail+Vector3.Up*.006f,.019f,.019f,Nightwood,5);
+            }
+        }
+    }
+
+    static Node3D BellStand(Sculptor art, Isle place)
+    {
+        Vector3 At(float y) => NativeStage3D.Point(Shore.Beacon,Plateau+y);
+        art.Tube(At(-.02f),At(.114f),.39f,.344f,Stone,8);
+        art.Tube(At(.114f),At(.147f),.327f,.327f,Brass,8);
+        art.Tube(At(.147f),At(.27f),.235f,.17f,Jade,8);
+        art.Tube(At(.27f),At(.358f),.17f,.25f,Brass,8);
+        art.Tube(At(.358f),At(.38f),.246f,.24f,Nightwood,8);
+        for(int i=-1;i<=1;i+=2)
+        {
+            var side = Vector3.Right*i;
+            var left = At(.16f)+side*.212f;
+            var bend = At(.49f)+side*.301f;
+            art.Tube(left,bend,.034f,.043f,place == Isle.Crown ? Jade : Brass,6);
+            art.Tube(bend,At(.7f)+side*.219f,.043f,.004f,Brass,6);
+        }
+        var root = art.Finish(place.ToString());
+        var fire = new Sculptor(DefaultLandmarkSizes);
+        fire.Ellipsoid(At(.531f),P(.152f,.223f,.152f),new("ffcf4840"),10,7);
+        fire.Tube(At(.62f),At(.926f)+P(.078f,0,.021f),.132f,0,Lamp,7);
+        fire.Lights.Add((At(.593f),1.47f,false));
+        var flame = fire.Finish("Flame");
+        root.AddChild(flame);
+        flame.Visible = false;
+        return root;
+    }
+}

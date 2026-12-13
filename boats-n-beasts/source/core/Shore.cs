@@ -1,0 +1,209 @@
+using System.Numerics;
+namespace BoatsNBeasts.Core;
+
+public enum Blessing { None, Storm, Tide, Ember }
+
+public sealed partial class Shore
+{
+    public const float Reach = 115, DashDelay = .85f;
+    const float DashDuration = .18f, DashRange = 156;
+    public static readonly Vector2 Beacon = new(0, -340);
+    static readonly (Vector2 Position, float Radius)[][] Rocks =
+    [
+        [(new(-232, 80), 52), (new(215, -112), 48)],
+        [(new(-254, -155), 48), (new(230, -80), 55), (new(-80, 172), 50)],
+        [(new(-295, 130), 45), (new(295, 130), 45)]
+    ];
+    public static IReadOnlyList<(Vector2 Position, float Radius)> Obstacles(int island) => Rocks[island];
+
+    public Vector2 Position = new(0, 475), Velocity;
+    public float Heading, Invulnerable, DashCooldown, DashTime, Strike, Hurt, Riposte;
+    public float DamageTaken { get; private set; }
+    public int Kills { get; private set; }
+    public bool Clear { get; private set; }
+    public readonly List<Enemy> Enemies = new();
+    public readonly List<AttackCue> Warnings = new();
+    readonly int island;
+    readonly bool risky;
+    readonly Blessing gift;
+    readonly List<GameEvent> events;
+    SeedRandom random;
+    float recovery, comboTime, dashBuffer, strikeBuffer, burnTick, counterWindow;
+    Vector2 dashVector, dashStart;
+    bool dashHeld;
+    int combo;
+
+    public Shore(int island, bool risky, Blessing gift, uint seed, List<GameEvent> events)
+    {
+        this.island = island;
+        this.risky = risky && island == 1;
+        this.gift = gift;
+        this.events = events;
+        random = new(seed ^ (uint)(2307 + island));
+        StartWave();
+    }
+
+    public void Tick(float dt, Vector2 move, bool dash, bool attack)
+    {
+        dt = Math.Clamp(dt, 0, .05f);
+        if (dt == 0) return;
+        Invulnerable = Math.Max(0, Invulnerable - dt);
+        Hurt = Math.Max(0, Hurt - dt);
+        Riposte = Math.Max(0, Riposte - dt);
+        counterWindow -= dt;
+        Strike = Math.Max(0, Strike - dt);
+        DashCooldown = Math.Max(0, DashCooldown - dt);
+        recovery -= dt;
+        comboTime -= dt;
+        dashBuffer = dash && !dashHeld ? .12f : dashBuffer - dt;
+        dashHeld = dash;
+        strikeBuffer = attack ? .12f : strikeBuffer - dt;
+        Move(dt, move);
+        if (Clear) return;
+        if (strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && Enemies.Count > 0) Slash();
+        if (gift == Blessing.Ember) Burn(dt);
+        AdvanceEncounter(dt);
+    }
+
+    static Vector2 Unit(Vector2 v, Vector2 fallback) => v.LengthSquared() > .0001f ? Vector2.Normalize(v) : fallback;
+    static float Angle(Vector2 v) => MathF.Atan2(v.X, -v.Y);
+    Vector2 Forward => new(MathF.Sin(Heading), -MathF.Cos(Heading));
+
+    Vector2 OnLand(Vector2 p, float radius)
+    {
+        float rim = 552 - radius;
+        if (p.LengthSquared() > rim * rim) p = Vector2.Normalize(p) * rim;
+        p = Outside(p, Beacon, 35 + radius);
+        foreach (var (center, size) in Rocks[island]) p = Outside(p, center, size + radius);
+        return p;
+    }
+
+    static Vector2 Outside(Vector2 p, Vector2 center, float radius)
+    {
+        var d = p - center;
+        return d.LengthSquared() < radius * radius ? center + Unit(d, Vector2.UnitY) * radius : p;
+    }
+
+    void Move(float dt, Vector2 move)
+    {
+        if (move.LengthSquared() > 1) move = Vector2.Normalize(move);
+        if (dashBuffer > 0 && DashCooldown <= 0)
+        {
+            dashVector = Unit(move, Forward);
+            dashStart = Position;
+            counterWindow = .22f;
+            Heading = Angle(dashVector);
+            DashTime = DashDuration;
+            DashCooldown = DashDelay;
+            dashBuffer = Strike = 0;
+            Invulnerable = Math.Max(Invulnerable, .27f);
+            events.Add(new("dash", Position, DashRange, OnLand(Position + dashVector * DashRange, 17)));
+        }
+        if (DashTime > 0)
+        {
+            Velocity = dashVector * (DashRange / DashDuration);
+            Position = OnLand(Position + Velocity * Math.Min(dt, DashTime), 17);
+            DashTime = Math.Max(0, DashTime - dt);
+            if (DashTime == 0)
+            {
+                Velocity = dashVector * 190;
+                if (!Clear && gift == Blessing.Tide)
+                {
+                    events.Add(new("tide", Position, 160));
+                    foreach (var enemy in Enemies)
+                        if (!enemy.Emerging && Vector2.Distance(enemy.Position, Position) < 160 + enemy.Radius) Hit(enemy, 32);
+                }
+            }
+            return;
+        }
+        if (move.LengthSquared() > .01f && Strike <= 0) Heading = Angle(move);
+        Velocity = Vector2.Lerp(Velocity, move * (Strike > 0 ? 165 : 235), 1 - MathF.Exp(-23 * dt));
+        Position = OnLand(Position + Velocity * dt, 17);
+    }
+
+    void Slash()
+    {
+        bool counter = Riposte > 0;
+        int next = counter ? 3 : comboTime <= 0 ? 1 : combo % 3 + 1;
+        float reach = next == 3 ? Reach + 35 : Reach;
+        Enemy? target = null;
+        float best = float.MaxValue;
+        foreach (var e in Enemies)
+        {
+            if (e.Health <= 0 || e.Emerging) continue;
+            var to = e.Position - Position;
+            float gap = to.Length() - e.Radius;
+            float score = gap - 25 * Vector2.Dot(Unit(to, Forward), Forward);
+            if (gap > reach + 18 || score >= best) continue;
+            best = score;
+            target = e;
+        }
+        if (counter && target == null) return;
+        combo = next;
+        comboTime = .78f;
+        strikeBuffer = Riposte = 0;
+        Strike = .22f;
+        recovery = combo == 3 ? .48f : .32f;
+        if (target != null)
+        {
+            var to = target.Position - Position;
+            var dir = Unit(to, Forward);
+            Heading = Angle(dir);
+            Position = OnLand(Position + dir * Math.Clamp(to.Length() - target.Radius - reach + 12, 0, 20), 17);
+        }
+        var aim = Forward;
+        events.Add(new("slash", Position, combo, Position + aim * reach));
+        foreach (var e in Enemies)
+        {
+            if (e.Health <= 0 || e.Emerging) continue;
+            var to = e.Position - Position;
+            if (to.Length() > reach + e.Radius || combo != 3 && Vector2.Dot(to, aim) < -e.Radius) continue;
+            Hit(e, counter ? 54 : combo == 3 ? 32 : 16);
+            if (gift == Blessing.Ember) e.Burn = 1.8f;
+            if (e.Kind != EnemyKind.Vesper && e.Telegraph <= 0)
+                e.Position = OnLand(e.Position + Unit(to, aim) * (combo == 3 ? 24 : 6), e.Radius);
+        }
+        if (gift == Blessing.Storm && target != null)
+        {
+            Enemy? other = null;
+            float distance = 350;
+            foreach (var e in Enemies)
+            {
+                if (e == target || e.Health <= 0 || e.Emerging) continue;
+                float gap = Vector2.Distance(target.Position, e.Position);
+                if (gap >= distance) continue;
+                other = e;
+                distance = gap;
+            }
+            if (other != null)
+            {
+                events.Add(new("lightning", target.Position, 0, other.Position));
+                Hit(other, 18);
+            }
+        }
+    }
+
+    void Burn(float dt)
+    {
+        burnTick -= dt;
+        if (burnTick > 0) return;
+        burnTick += .45f;
+        foreach (var e in Enemies)
+        {
+            if (e.Health <= 0 || e.Burn <= 0) continue;
+            e.Burn = Math.Max(0, e.Burn - .45f);
+            events.Add(new("ember", e.Position));
+            Hit(e, 7);
+        }
+    }
+
+    void Hit(Enemy e, float damage)
+    {
+        e.Health -= damage;
+        e.HitFlash = .12f;
+        events.Add(new("hit", e.Position, damage));
+        if (e.Health > 0) return;
+        Kills++;
+        events.Add(new("kill", e.Position, e.Kind == EnemyKind.Vesper ? 2 : 1));
+    }
+}

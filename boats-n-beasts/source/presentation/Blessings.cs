@@ -1,0 +1,105 @@
+using Godot;
+using BoatsNBeasts.Core;
+namespace BoatsNBeasts;
+
+public partial class Game
+{
+    static readonly Color[] GiftTints = [new("c2a2ff"),new("52e3db"),new("ff8961")];
+    static readonly string[] GiftMoves = ["Your hits chain lightning", "Your boosts and dodges", "Your hits ignite foes"];
+    static readonly string[] GiftResults = ["to another enemy.", "release a tidal wave.", "for lingering damage."];
+
+    void Blessings()
+    {
+        DrawRect(new(0,0,1440,900),new(Dark,.77f));
+        Label("T H E   F I R S T   L I G H T",720,110,18,Brass,bold);
+        Label("A gift from the tide",720,171,51,Paper,title,950,true);
+        Label("Choose a blessing to carry at sea and ashore.",720,230,23,Paper);
+        for (int i=0;i<3;i++)
+        {
+            var gift = (Blessing)(i+1);
+            bool active = focus == i;
+            float x = 354+i*366, y = active ? 495 : 513;
+            var tint = GiftTints[i];
+            var r = new Rect2(x-164,y-196,328,451);
+            buttons.Add((r,() =>
+            {
+                run.Choose(gift);
+                sound.Cue("choice");
+                ShowPage(Page.Play);
+                Say("Nell", "Back to the boat. Your gift travels with you.");
+            },null));
+            Frame(r.Grow(5),Dark,active ? Brass : new(tint,.4f),33);
+            Frame(r,Ink.Lerp(tint,pressed == i ? .34f : active ? .14f : .04f),active ? Paper : new(tint,.4f),30);
+            Frame(r.Grow(-9),Colors.Transparent,new(tint,.37f),23);
+            for (int k=-1;k<=1;k+=2)
+            {
+                Jewel(new(x+142*k,y+32),7,tint);
+                Jewel(new(x+142*k,y-153),3,Brass);
+                Jewel(new(x+142*k,y+212),3,Brass);
+            }
+            Sigil(new(x,y-61),gift,tint,active);
+            Label(gift.ToString(),x,y+71,38,Paper,title,280);
+            Divider(x,y+115,197);
+            Label(GiftMoves[i],x,y+153,21,Paper,bold,284);
+            Label(GiftResults[i],x,y+186,21,Paper,bold,284);
+            if (active)
+            {
+                Jewel(new(x,y+258),18,Dark);
+                Jewel(new(x,y+258),13,Brass);
+                Jewel(new(x,y+258),7,Paper);
+            }
+        }
+    }
+
+    void Sigil(Vector2 p, Blessing gift, Color tint, bool active)
+    {
+        float time = active && !log.Still ? clock : 0;
+        DrawCircle(p,99,Dark);
+        for (int i=0;i<16;i++)
+        {
+            var axis = Vector2.FromAngle(i*Mathf.Pi/8+time*.16f);
+            var side = axis.Orthogonal()*5;
+            var at = p+axis*93;
+            DrawColoredPolygon([at-side,p+axis*(i%2==0?119:105),at+side],i%2==0 ? Brass : tint);
+            DrawLine(p+axis*65,p+axis*89,new(tint,.35f),2,true);
+        }
+        DrawArc(p,97,0,Mathf.Tau,96,Brass,2,true);
+        DrawArc(p,89,0,Mathf.Tau,96,new(tint,.45f),1.5f,true);
+        for (int i=8;i>0;i--) DrawCircle(p,i*10,new(tint,.037f));
+        void Shape(Color color, params Vector2[] points)
+        {
+            for (int i=0;i<points.Length;i++) points[i]+=p;
+            DrawColoredPolygon(points,color);
+        }
+        switch (gift)
+        {
+            case Blessing.Storm:
+                Shape(tint,new(0,-65),new(43,-65),new(10,-8),new(47,-8),new(-27,73),new(-7,14),new(-46,14));
+                Shape(Paper,new(0,-65),new(20,-65),new(-12,-2),new(18,-2),new(-27,73),new(-7,14),new(-46,14));
+                Jewel(p+new Vector2(53,32),6,Brass);
+                Jewel(p+new Vector2(-47,-39),9,Paper);
+                break;
+            case Blessing.Tide:
+                for (int k=0;k<3;k++)
+                {
+                    var origin = p+Vector2.FromAngle(k*Mathf.Tau/3)*29;
+                    var last = origin;
+                    for (int j=1;j<=44;j++)
+                    {
+                        float f=j/44f;
+                        var q = origin+Vector2.FromAngle(k*Mathf.Tau/3+5*f-4.1f)*f*55;
+                        DrawLine(last,q,k==1 ? Paper : tint,3+Mathf.Sin(f*Mathf.Pi)*12,true);
+                        last=q;
+                    }
+                    DrawCircle(origin,6,Brass);
+                }
+                break;
+            case Blessing.Ember:
+                Shape(tint,new(-44,32),new(-52,-20),new(-26,-4),new(-9,-75),new(21,-5),new(43,-38),new(50,13),new(35,48),new(0,65));
+                Shape(Brass,new(-35,17),new(-16,22),new(-4,-30),new(14,19),new(34,-4),new(29,38),new(0,65));
+                Shape(Paper,new(0,9),new(16,43),new(0,65),new(-16,43));
+                Jewel(p+new Vector2(21,-59),6,Brass);
+                break;
+        }
+    }
+}

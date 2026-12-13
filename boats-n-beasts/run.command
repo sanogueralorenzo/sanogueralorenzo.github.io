@@ -19,6 +19,25 @@ if [[ -z "$engine" ]]; then
   print -u2 'Install Godot 4.7.2 .NET or set GODOT_BIN to its executable.'
   exit 1
 fi
+if [[ "${1:-}" == --export ]]; then
+  package="$PWD/build/Boats n Beasts - The Last Light Demo"
+  app="$package/Boats n Beasts.app"
+  mkdir -p "$package"
+  "$engine" --headless --path "$PWD" --export-release macOS "$app"
+  codesign --verify --deep --strict "$app"
+  packages=$(dotnet nuget locals global-packages --list --force-english-output)
+  version=$(plutil -extract runtimeOptions.includedFrameworks.0.version raw -o - "$app/Contents/Resources/data_BoatsNBeasts_macos_arm64/BoatsNBeasts.runtimeconfig.json")
+  runtime="${packages#*: }/microsoft.netcore.app.runtime.osx-arm64/$version"
+  notices="$package/Licenses"
+  mkdir -p "$notices"
+  cp ../LICENSE "$notices/Boats n Beasts.txt"
+  install -m 644 "$runtime/LICENSE.TXT" "$notices/Dotnet.txt"
+  install -m 644 "$runtime/THIRD-PARTY-NOTICES.TXT" "$notices/Dotnet-Third-Party.txt"
+  "$engine" --headless --path "$PWD" --script tools/notices.gd -- "$notices/Godot.txt"
+  ditto -c -k --keepParent "$package" "$package.zip"
+  print -r -- "$package.zip"
+  exit 0
+fi
 preview_mode=false
 import_resources=false
 preview_once=false
@@ -33,7 +52,7 @@ done
 dotnet build --nologo --verbosity quiet
 # A fresh checkout needs resource discovery; ordinary code/shader edits do not.
 if $import_resources || [[ ! -f .godot/uid_cache.bin ]]; then
-  "$engine" --headless --path "$PWD" --editor --import --quit
+  "$engine" --headless --path "$PWD" --import
 fi
 if $preview_mode; then
   if ! $preview_once; then exec python3 tools/preview.py "$engine" "$@"; fi

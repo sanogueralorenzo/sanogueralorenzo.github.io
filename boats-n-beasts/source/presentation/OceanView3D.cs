@@ -3,128 +3,224 @@ using BoatsNBeasts.Core;
 using V2 = System.Numerics.Vector2;
 namespace BoatsNBeasts;
 
-// Read-only voyage presentation; owns bounded native scene resources.
 public partial class OceanView3D : Node3D
 {
     public Voyage Voyage = null!;
-    public bool Menu;
-    public Vector2 Camera;
-    public float Clock;
-    float clearing;
-    public float DepartureTime { get; private set; }
-    public double DrawMs;
-    public V2? Destination;
-    public Vector2 Projection => new(NativeStage3D.Zoom, NativeStage3D.Zoom * NativeStage3D.Foreshortening);
-    public int CachedScenery => scenery.Count;
-    public int CachedEncounters => effects.CachedEncounters;
-    public int TrailSamples => effects.TrailSamples;
+    public bool Menu, ReducedMotion;
+    public float Clock { get; private set; }
+    public float Impact { get; private set; }
+    public float LandZoom { get; private set; }
+    public Vector2 Camera { get; private set; }
     readonly Dictionary<string, Node3D> scenery = new();
-    readonly Dictionary<int, Node3D> creatures = new();
-    NativeStage3D stage = null!;
-    Effects3D effects = null!;
-    Node3D? boat;
-    string boatSignature = "";
+    readonly Dictionary<Enemy, Node3D> creatures = new();
+    readonly NativeStage3D stage = new();
+    readonly Effects3D effects = new();
+    readonly Beacons beacons = new();
+    readonly ShoreEffects shoreEffects = new();
+    Node3D boat = null!, hero = null!, skipper = null!;
+    int fitting = -1;
+    public float Finale { get; private set; }
+    float arrival, night = .64f, squall;
+    public V2? Destination { set => effects.Destination = value; }
+
     public override void _Ready()
     {
-        stage = new(); AddChild(stage);
-        effects = new(); AddChild(effects);
+        AddChild(stage);
+        AddChild(effects);
+        AddChild(shoreEffects);
+        AddChild(beacons);
+        hero = CaptainArt.Build();
+        AddChild(hero);
         Reset();
     }
-    public Vector2 Screen(V2 p) => stage.Screen(p);
-    public Vector2 ElevatedScreen(V2 p, float height) => stage.Screen(p, height);
+    public Vector2 Screen(V2 p, float height = 0) => stage.Screen(p, height);
     public V2 WorldPoint(Vector2 screen) => stage.WorldPoint(screen);
     public void Reset()
     {
-        foreach (var root in scenery.Values) root.QueueFree(); scenery.Clear();
-        foreach (var root in creatures.Values) root.QueueFree(); creatures.Clear();
-        boat?.QueueFree(); boat = null; boatSignature = "";
-        ActorArt3D.ResetCache();
-        effects.Reset(); Clock = clearing = 0; DepartureTime = 0; Camera = HomeCamera();
-        stage.Follow(Camera); stage.SetWhirlpools(System.Array.Empty<Whirlpool3D>());
+        foreach (var root in scenery.Values) root.QueueFree();
+        scenery.Clear();
+        foreach (var root in creatures.Values) root.QueueFree();
+        creatures.Clear();
+        effects.Reset();
+        shoreEffects.Reset();
+        Finale = Impact = LandZoom = arrival = squall = 0;
+        night = .64f;
+        Camera = Home;
+        stage.Follow(Camera, 9.38f);
     }
-    Vector2 HomeCamera() => new Vector2(StartingArea.Harbor.X, StartingArea.Harbor.Y) +
-        GetViewport().GetVisibleRect().Size * new Vector2(.28f, .19f) / Projection;
-    public void BeginSailing() { Menu = false; DepartureTime = 0; }
-    public void Effect(GameEvent ev) => effects.Effect(ev);
+    static Vector2 Home => new(-412, -382);
+    public void Effect(GameEvent ev)
+    {
+        if (ev.Kind == "hurt") Impact = 1;
+        if (Voyage.Beach != null || ev.Kind is "swipe" or "note" or "slam") shoreEffects.Play(ev);
+        else effects.Effect(ev);
+    }
+
     public void Advance(float dt)
     {
-        var start = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (Menu || Voyage.IsActive) Clock += dt;
-        if (Menu) Camera = HomeCamera();
-        else if (Voyage.Mode == VoyageMode.Sailing && (Voyage.Velocity.LengthSquared() > .01f || DepartureTime > 0))
+        Clock += dt;
+        Impact = Mathf.MoveToward(Impact, 0, dt * 3.2f);
+        if (!Menu) arrival = Math.Min(1, arrival + dt * .85f);
+        var shore = Voyage.Beach;
+        float crossing = Voyage.Mode switch
         {
-            DepartureTime += dt;
-            var target = new Vector2(Voyage.Position.X + Voyage.Velocity.X * .16f, Voyage.Position.Y + Voyage.Velocity.Y * .16f);
-            // Keep the dock framing until the player moves, then ease into tracking.
-            float follow = Mathf.SmoothStep(0, 1, Mathf.Clamp((DepartureTime - .8f) / 2, 0, 1));
-            Camera = Camera.Lerp(target, 1 - Mathf.Exp(-dt * 5 * follow));
+            VoyageMode.Landing => Mathf.SmoothStep(.30f, 1, Voyage.Transition),
+            VoyageMode.Returning => 1 - Mathf.SmoothStep(0, 1, Voyage.Transition),
+            _ => shore == null ? 0 : 1
+        };
+        LandZoom = crossing;
+        var focus = NauticalPalette.G(Voyage.Position + Voyage.Velocity * .19f);
+        var view = GetViewport().GetVisibleRect().Size;
+        float seaSize = view.Y / 74;
+        float size = Mathf.Lerp(9.38f, seaSize, Mathf.SmoothStep(0, 1, arrival));
+        if (shore != null)
+        {
+            var center = NauticalPalette.G(Voyage.Island.Position);
+            var track = NauticalPalette.G(shore.Position) * new Vector2(.19f, .49f);
+            focus = focus.Lerp(center + track + new Vector2(0, -15), crossing);
+            size = Mathf.Lerp(seaSize, 8.9f, crossing);
         }
-        stage.Follow(Camera);
-        AdvanceLight(dt);
-        SyncScenery(); SyncActors();
-        effects.Destination = Destination;
+        bool victory = Voyage.Mode == VoyageMode.Victory;
+        if (victory)
+        {
+            Finale += dt;
+            float reveal = ReducedMotion ? 1 : Mathf.SmoothStep(0, 2.3f, Finale);
+            focus = focus.Lerp(NauticalPalette.G(Voyage.Island.Position + Shore.Beacon + new V2(0, 64)), reveal);
+            size = Mathf.Lerp(size, 4.8f, reveal);
+        }
+        if (Menu)
+        {
+            focus = Home;
+            if (!ReducedMotion) focus += new Vector2(11 * Mathf.Sin(Clock * .22f), 7 * Mathf.Cos(Clock * .18f));
+        }
+        Camera = Camera.Lerp(focus, 1 - Mathf.Exp(-dt * (Menu ? 3 : 7)));
+        var shake = ReducedMotion ? Vector2.Zero : new Vector2(Mathf.Sin(Clock * 98), Mathf.Cos(Clock * 112)) * Impact * 6;
+        stage.Follow(Camera + shake, size);
+        float shade = victory ? .34f : Menu ? .64f : Voyage.Stage switch { 0 => .04f, 1 => .60f, _ => 1 };
+        night = Mathf.MoveToward(night, shade, dt * .17f);
+        squall = Mathf.MoveToward(squall, !Menu && Voyage.Stage == 2 && !Voyage.Ended ? 1 : 0, dt * .26f);
+        stage.Advance(Clock, night, squall);
+        SyncScenery();
+        beacons.Sync(Voyage, Clock, Finale);
+        SyncBoat();
+        SyncEnemies();
         effects.Sync(Voyage, Clock, dt);
-        DrawMs = DrawMs * .95 + System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds * .05;
+        shoreEffects.Sync(Voyage, Clock, dt);
     }
-    void AdvanceLight(float dt)
-    {
-        if (Voyage.BossSlain && Voyage.IsActive) clearing = Mathf.MoveToward(clearing, 1, dt / 12);
-        float time = Voyage.CombatTime;
-        float dawn = .68f * (1 - Mathf.SmoothStep(0, 15, time));
-        float night = Mathf.SmoothStep(8 * 60, 16 * 60, time);
-        float squall = Mathf.SmoothStep(SpawnDirector.BossArrivalSeconds - 90, SpawnDirector.BossArrivalSeconds, time);
-        stage.Advance(Clock, dawn + night * (1 - clearing), squall * (1 - clearing));
-    }
+
     void SyncScenery()
     {
-        var size = GetViewport().GetVisibleRect().Size / Projection;
         var visible = Voyage.World.Places.Where(p => (OceanWorld.IsSolid(p) || p.Kind == PlaceKind.Whirlpool) &&
-            Math.Abs(p.Position.X - Camera.X) < size.X * .5f + p.Radius + 400 &&
-            Math.Abs(p.Position.Y - Camera.Y) < size.Y * .5f + p.Radius + 500).ToArray();
-        var keep = visible.Select(p => p.Id).ToHashSet();
-        foreach (var id in scenery.Keys.Where(id => !keep.Contains(id)).ToArray()) { scenery[id].QueueFree(); scenery.Remove(id); }
-        // Build at most one incoming island per frame, ahead of the visible edge during sailing.
-        var incoming = visible.Where(p => !scenery.ContainsKey(p.Id)).OrderBy(p => V2.DistanceSquared(p.Position, new(Camera.X, Camera.Y))).FirstOrDefault();
+            Math.Abs(p.Position.X - Camera.X) < 1550 + p.Radius &&
+            Math.Abs(p.Position.Y - Camera.Y) < 1480 + p.Radius).ToArray();
+        foreach (var id in scenery.Keys.Where(id => !visible.Any(p => p.Id == id)).ToArray())
+        {
+            scenery[id].QueueFree();
+            scenery.Remove(id);
+        }
+        var incoming = visible.Where(p => !scenery.ContainsKey(p.Id))
+            .MinBy(p => V2.DistanceSquared(p.Position, new(Camera.X, Camera.Y)));
         if (incoming != null)
         {
-            var root = EnvironmentArt3D.Build(incoming); AddChild(root);
-            root.Position = NativeStage3D.Point(incoming.Position); scenery.Add(incoming.Id, root);
+            var root = incoming.Kind == PlaceKind.Landing
+                ? EnvironmentArt3D.Landing(incoming.Style switch { 0 => 0, 3 => 2, _ => 1 }, incoming.Style == 2, Voyage.World.Seed)
+                : EnvironmentArt3D.Build(incoming);
+            AddChild(root);
+            root.Position = NativeStage3D.Point(incoming.Position);
+            scenery.Add(incoming.Id, root);
         }
+        foreach (var island in Itinerary.Islands)
+            if (scenery.TryGetValue(island.Id, out var ground))
+                ground.GetNode<Node3D>("Flame").Visible = island.Style switch
+                {
+                    0 => Voyage.Lit > 0, 3 => Voyage.Lit > 2, _ => Voyage.Lit > 1 && (island.Style == 2) == Voyage.Risky
+                };
         stage.SetWhirlpools(scenery.Values.OfType<Whirlpool3D>());
     }
-    void SyncActors()
+
+    void SyncBoat()
     {
-        string signature = Voyage.Boat + ":" + string.Join(',', Voyage.Weapons);
-        if (signature != boatSignature)
+        int signature = Voyage.Weapon + Voyage.Stage * 6;
+        if (fitting != signature)
         {
-            boat?.QueueFree(); boat = ActorArt3D.Boat(Voyage.Boat, Voyage.Weapons); AddChild(boat); boatSignature = signature;
+            fitting = signature;
+            boat?.QueueFree();
+            boat = ActorArt3D.Boat(Voyage.Weapon, Voyage.Weapons[Voyage.Weapon]);
+            skipper = boat.GetNode<Node3D>("Sculpture/Skipper");
+            AddChild(boat);
         }
-        boat!.Position = NativeStage3D.Point(Voyage.Position);
+        boat.Position = NativeStage3D.Point(Voyage.Position);
         boat.Rotation = new(0, -Voyage.Heading, 0);
-        var target = Voyage.Enemies.Where(e => e.Health > 0 && V2.DistanceSquared(e.Position, Voyage.Position) < 570 * 570).OrderBy(e => V2.DistanceSquared(e.Position, Voyage.Position)).FirstOrDefault();
+        var target = Voyage.Enemies.MinBy(e => V2.DistanceSquared(e.Position, Voyage.Position));
         var aim = target == null ? 0 : Voyage.Heading - MathF.Atan2(target.Position.X - Voyage.Position.X, Voyage.Position.Y - target.Position.Y);
         ActorArt3D.AnimateBoat(boat, Clock, Voyage.Velocity.Length() * .01f, aim);
-        var live = Voyage.Enemies.Select(e => e.Id).ToHashSet();
-        foreach (var id in creatures.Keys.Where(id => !live.Contains(id)).ToArray()) { creatures[id].QueueFree(); creatures.Remove(id); }
-        foreach (var enemy in Voyage.Enemies)
+        var shore = Voyage.Beach;
+        hero.Visible = shore != null && (Voyage.Mode != VoyageMode.Landing || Voyage.Transition >= .40f);
+        skipper.Visible = !hero.Visible;
+        if (shore == null || !hero.Visible) return;
+        var local = shore.Position;
+        float height = .205f;
+        float scale = 1;
+        float heading = shore.Heading;
+        float speed = Math.Min(1, shore.Velocity.Length() / 200);
+        if (Voyage.Mode is VoyageMode.Landing or VoyageMode.Returning)
         {
-            if (!creatures.TryGetValue(enemy.Id, out var root))
+            bool arrive = Voyage.Mode == VoyageMode.Landing;
+            float t = arrive ? (Voyage.Transition - .40f) / .60f : 1 - Voyage.Transition;
+            float jump = Math.Min(1, t * 2);
+            var plank = new V2(0, 688);
+            local = t < .5f ? V2.Lerp(Itinerary.Pier + new V2(-8, 47), plank, jump) : V2.Lerp(plank, local, t * 2 - 1);
+            height += .24f * (1 - jump) + .78f * Mathf.Sin(jump * Mathf.Pi);
+            scale = .60f + jump * .40f;
+            heading = (arrive ? 0 : Mathf.Pi) - (1 - Mathf.SmoothStep(.35f, .6f, t)) * 1.25f;
+            speed = 1;
+        }
+        if (Voyage.Mode == VoyageMode.Victory)
+        {
+            float approach = Mathf.SmoothStep(.1f, 1.4f, Finale);
+            local = V2.Lerp(local, Shore.Beacon + new V2(-52, 66), approach);
+            heading = 1.35f;
+            speed = approach < 1 ? .6f : 0;
+        }
+        hero.Position = NativeStage3D.Point(Voyage.Island.Position + local, height);
+        hero.Scale = Vector3.One * scale;
+        hero.Rotation = new(0, -heading, 0);
+        CaptainArt.Animate(hero, Clock, speed, shore.Strike / .22f, shore.DashTime / .18f, shore.Hurt / .23f);
+    }
+
+    void SyncEnemies()
+    {
+        var land = Voyage.Beach;
+        var active = land?.Enemies ?? Voyage.Enemies;
+        foreach (var e in creatures.Keys.Where(e => !active.Contains(e)).ToArray())
+        {
+            creatures[e].QueueFree();
+            creatures.Remove(e);
+        }
+        foreach (var e in active)
+        {
+            if (!creatures.TryGetValue(e, out var root))
             {
-                root = ActorArt3D.Creature(enemy.Kind); AddChild(root); creatures.Add(enemy.Id, root);
-                var mesh = root.GetChild<MeshInstance3D>(0);
-                mesh.SetInstanceShaderParameter("creature_kind", enemy.Kind switch { EnemyKind.Crab or EnemyKind.Leviathan => 1, EnemyKind.Puffer => 2, EnemyKind.Serpent => 3, _ => 4 });
-                mesh.SetInstanceShaderParameter("creature_scale", enemy.Kind == EnemyKind.Leviathan ? 2.65f : 1);
-                mesh.SetInstanceShaderParameter("phase", enemy.Id * .73f);
-                mesh.SetInstanceShaderParameter("movement_rate", enemy.SpeedMultiplier);
+                root = land == null ? SeaChoir.Build(e.Kind) : ShoreChoir.Build(e.Kind);
+                AddChild(root);
+                creatures.Add(e, root);
             }
-            float swelling = enemy.Fuse > 0 ? 1 - enemy.Fuse / Enemy.PufferFuseDuration : 0;
-            root.Scale = Vector3.One * (1 + swelling * .55f);
-            root.GetChild<MeshInstance3D>(0).SetInstanceShaderParameter("swelling", swelling);
-            float emergence = Mathf.Clamp(enemy.Time / Enemy.EmergenceDuration, 0, 1);
-            root.Position = NativeStage3D.Point(enemy.Position, -(1 - emergence) * (enemy.Kind == EnemyKind.Leviathan ? 1.2f : .6f));
-            var toward = Voyage.Position - enemy.Position;
+            var toward = e.Direction;
+            if (toward == V2.Zero) toward = Voyage.Position - e.Position;
             root.Rotation = new(0, -MathF.Atan2(toward.X, -toward.Y), 0);
-            ActorArt3D.Animate(root, Clock + enemy.Id * .73f, enemy.Dash > 0 ? 3 : 1);
+            float rise = Mathf.SmoothStep(0, Enemy.EmergenceDuration, e.Time);
+            if (land == null)
+            {
+                float depth = e.Kind == EnemyKind.Vesper ? 2.2f : .92f;
+                root.Position = NativeStage3D.Point(e.Position, -(1 - rise) * depth);
+                SeaChoir.Animate(root, e, Clock);
+            }
+            else
+            {
+                root.Scale = Vector3.One * Math.Max(.001f, rise);
+                root.Position = NativeStage3D.Point(Voyage.Island.Position + e.Position, .215f);
+                ShoreChoir.Animate(root, e, Clock);
+            }
         }
     }
 }

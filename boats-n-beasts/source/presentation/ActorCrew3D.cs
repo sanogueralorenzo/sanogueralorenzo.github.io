@@ -8,7 +8,6 @@ public static partial class ActorArt3D
     // Crew shares the cached boat mesh, so every member follows its rocking deck.
     static void BoatCrew(ActorGeometry b)
     {
-        Crewmate(b, new(-.055f, .34f, .325f), 0);
         Crewmate(b, new(.157f, .222f, .115f), 1);
         Crewmate(b, new(-.162f, .222f, .145f), 2);
         // A small upright helm in front of the navigator.

@@ -7,16 +7,13 @@ namespace BoatsNBeasts;
 public static partial class ActorArt3D
 {
     static readonly Vector3 BoatScale = new Vector3(1.22f, 1.15f, 1.30f) * 1.15f;
-    static readonly Vector3 SecondaryMount = new(.17f, .35f, .425f);
-    const float SecondarySize = .45f;
-    static int Starter(BoatKind kind) => kind == BoatKind.Cutter ? 0 : kind == BoatKind.Trawler ? 4 : 5;
-
     /// <summary>relativeAimAngle is a Godot Y rotation in radians relative to the boat's -Z bow.</summary>
     public static void AnimateBoat(Node3D root, float clock, float speed, float relativeAimAngle)
     {
-        Animate(root, clock, speed);
-        if (root.GetChildCount() == 0) return;
-        foreach (Node child in root.GetChild(0).GetChildren())
+        var deck = root.GetChild<Node3D>(0);
+        deck.Position = new(0, MathF.Sin(clock * 2.4f) * .012f, 0);
+        deck.Rotation = new(MathF.Sin(clock * 2.1f) * .016f - speed * .012f, 0, MathF.Sin(clock * 2.7f) * .024f);
+        foreach (Node child in deck.GetChildren())
             if (child is Node3D fitting && fitting.Name.ToString().StartsWith("Aim", StringComparison.Ordinal))
                 fitting.Rotation = new(0, relativeAimAngle, 0);
     }

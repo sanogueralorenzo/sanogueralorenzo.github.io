@@ -30,11 +30,22 @@ public partial class NativeStage3D : Node3D
         {
             LightColor = new("fff0cc"), LightEnergy = 1.3f, ShadowEnabled = true,
             DirectionalShadowMaxDistance = 65, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
-            ShadowBlur = .70f, ShadowBias = .065f, ShadowNormalBias = .48f
+            ShadowBlur = .54f, ShadowBias = .065f, ShadowNormalBias = .48f
         };
-        AddChild(sun); sun.Position = new(-11, 15, 5); sun.LookAt(Vector3.Zero);
+        AddChild(sun); sun.Position = new(-12, 13, 5); sun.LookAt(Vector3.Zero);
         Lens = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, KeepAspect = Camera3D.KeepAspectEnum.Height, Near = .1f, Far = 100, Current = true };
         AddChild(Lens);
+        var lines = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://source/presentation/etching.gdshader"),
+            RenderPriority = -120
+        };
+        Lens.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = Vector2.One * 2 },
+            MaterialOverride = lines, ExtraCullMargin = 100,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
         sea = new MeshInstance3D { Mesh = new PlaneMesh { Size = new(160, 160) }, MaterialOverride = DioramaSurface.Water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(sea); Follow(Vector2.Zero);
     }

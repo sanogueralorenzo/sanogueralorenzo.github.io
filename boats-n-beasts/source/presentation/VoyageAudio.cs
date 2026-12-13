@@ -1,0 +1,112 @@
+using Godot;
+namespace BoatsNBeasts;
+
+public partial class VoyageAudio : Node
+{
+    const int Rate = 24000;
+    readonly Random variation = new(841);
+    readonly Dictionary<string, Sound> cues = new();
+    AudioStreamPlayer effectsPlayer = null!;
+    AudioStreamPlaybackPolyphonic? effectsPlayback;
+    AudioStreamGeneratorPlayback? backing;
+    readonly Vector2[] buffer = new Vector2[1024];
+    readonly Score score = new();
+    float musicLevel, effectsLevel, duck, stride;
+    bool paused;
+    int limiter = -1;
+
+    public override void _Ready()
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        CreateCues();
+        limiter = AudioServer.GetBusEffectCount(0);
+        AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1.25f });
+        effectsPlayer = Start(new AudioStreamPolyphonic { Polyphony = 20 });
+        effectsPlayback = (AudioStreamPlaybackPolyphonic)effectsPlayer.GetStreamPlayback();
+        var music = Start(new AudioStreamGenerator { MixRate = Rate, BufferLength = .16f });
+        backing = (AudioStreamGeneratorPlayback)music.GetStreamPlayback();
+    }
+
+    public override void _ExitTree()
+    {
+        if (limiter >= 0) AudioServer.RemoveBusEffect(0, limiter);
+    }
+
+    AudioStreamPlayer Start(AudioStream stream)
+    {
+        var player = new AudioStreamPlayer { Stream = stream };
+        AddChild(player);
+        player.Play();
+        return player;
+    }
+
+    public void Mix(float dt, float speed, bool ashore, bool battle, bool boss, bool paused, float music, float effects)
+    {
+        if (backing == null) return;
+        this.paused = paused;
+        effectsPlayer.VolumeLinear = effects;
+        float ease = 1 - MathF.Exp(-dt * 2.7f);
+        score.Land = Mathf.Lerp(score.Land, ashore ? 1 : 0, ease);
+        score.Motion = Mathf.Lerp(score.Motion, Mathf.Clamp(speed, 0, 1), ease);
+        score.Danger = Mathf.Lerp(score.Danger, battle || boss ? 1 : 0, ease);
+        score.Storm = Mathf.Lerp(score.Storm, boss ? 1 : 0, ease);
+        musicLevel = music;
+        effectsLevel = effects;
+        if (!ashore || speed < .1f) stride = 0;
+        else if (!paused && (stride += speed * dt) >= .28f)
+        {
+            stride %= .28f;
+            Cue("step");
+        }
+    }
+
+    public void Cue(string kind)
+    {
+        if (effectsPlayback == null || !cues.TryGetValue(kind, out var cue)) return;
+        ulong now = Time.GetTicksMsec();
+        if (now < cue.Next) return;
+        cue.Next = now + cue.Gap;
+        if (kind is "signal" or "return" or "rescue" or "defeat" or "victory") duck = 2.3f;
+        float pitch = 1 + cue.Variation * (variation.NextSingle() * 2 - 1);
+        effectsPlayback.PlayStream(cue.Clip, 0, cue.Db, pitch);
+    }
+
+    public void StopAll()
+    {
+        backing = null;
+        effectsPlayback = null;
+        foreach (AudioStreamPlayer player in GetChildren())
+        {
+            player.Stop();
+            player.Stream = null;
+        }
+        cues.Clear();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (backing == null) return;
+        duck = Math.Max(0, duck - (float)delta);
+        int available = backing.GetFramesAvailable();
+        float gain = musicLevel * (paused ? .34f : 1 - .65f * Math.Min(duck, 1));
+        while (available > 0)
+        {
+            int count = Math.Min(buffer.Length, available);
+            var block = buffer.AsSpan(0, count);
+            score.Render(block, gain, effectsLevel * (paused ? .42f : 1));
+            backing.PushBuffer(block);
+            available -= count;
+        }
+    }
+
+    static float Sin(float turns) => MathF.Sin(MathF.Tau * turns);
+    static float Decay(float t, float rate) => MathF.Exp(-rate * t);
+    static float Pluck(float t, float hz)
+    {
+        if (t < 0) return 0;
+        float x = t * hz;
+        float tone = .55f * Sin(x) + .21f * Sin(x * 1.997f);
+        float pick = .14f * Sin(x * 3.004f) + .1f * Sin(x * 5.012f);
+        return Math.Min(t * 350, 1) * Decay(t, 3.25f) * (tone + pick * Decay(t, 10));
+    }
+}

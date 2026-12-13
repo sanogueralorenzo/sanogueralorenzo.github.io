@@ -1,0 +1,151 @@
+using Godot;
+using BoatsNBeasts.Core;
+using V2 = System.Numerics.Vector2;
+namespace BoatsNBeasts;
+
+public partial class ShoreEffects : Node3D
+{
+    static readonly Color Gold = new("ffce4e"), Pearl = new("fff5cc"), Foam = new("6affed"), Red = new("ff4737"), Navy = new("271933");
+    readonly List<(GameEvent Ev, float At, float Life)> sparks = new();
+    EffectsGeometry paint = null!;
+    float time;
+    public override void _Ready() => paint = new(this, true);
+    public void Reset() => sparks.Clear();
+    public void Play(GameEvent ev)
+    {
+        float life = ev.Kind switch
+        {
+            "swipe" or "note" => .27f,
+            "slam" or "bloomExplosion" or "tide" or "riposte" => .42f,
+            "slash" or "lightning" or "dash" => .23f,
+            "kill" or "bell" or "relic" => .85f,
+            "hit" or "ember" => .27f,
+            _ => 0
+        };
+        if (life > 0) sparks.Add((ev, time, life));
+    }
+    static Vector3 Point(V2 p, float y = .235f) => NativeStage3D.Point(p, y);
+    static Vector3 Polar(float a, float r) => new(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
+    void Disc(Vector3 p, float radius, Color tint)
+    {
+        for (int i = 0; i < 36; i++) paint.Triangle(p, p + Polar(i * Mathf.Tau / 36, radius), p + Polar((i+1) * Mathf.Tau / 36, radius), tint);
+    }
+    void Mark(Vector3 p, Color color)
+    {
+        for (int i = 0; i < 4; i++) paint.Arc(p, .47f + .04f * Mathf.Sin(time * 4), time + i * Mathf.Pi / 2, 1.15f, .022f, color);
+        for (int i = 0; i < 10; i++)
+        {
+            float t = (time * .64f + i * .1f) % 1;
+            var a = p + Polar(i * 2.4f + time, .3f) + Vector3.Up * t * 1.2f;
+            paint.Ribbon(a, a + Vector3.Up * .10f + Vector3.Right * .02f, .023f, 0, new(color, 1-t));
+        }
+    }
+    public void Sync(Voyage v, float clock, float dt)
+    {
+        time = clock;
+        paint.Begin();
+        var shore = v.Beach;
+        if (shore == null)
+        {
+            Position = Vector3.Zero;
+            foreach (var cue in v.Warnings) Warn(cue,.066f);
+            foreach (var lantern in v.Lanterns) Mark(Point(lantern,.078f), Gold);
+            if (v.Skiff is { } pip && v.Stage == 2 && v.PipTarget.HasValue)
+            {
+                var at = Point(pip,.071f);
+                float radius = Voyage.EscortRadius * .01f;
+                for (int i=0;i<24;i++)
+                    paint.Arc(at,radius,i*Mathf.Tau/24,.215f,.022f,new(Foam,.72f),5);
+                paint.Arc(at,radius-.064f,-Mathf.Pi/2,Mathf.Tau*v.Cover,.037f,Gold,72);
+            }
+            if (v.Choosing)
+            {
+                Mark(Point(Itinerary.Village, .05f), Foam);
+                Mark(Point(Itinerary.Wreck, .05f), Gold);
+            }
+            else if (v.SeaClear) Mark(Point(v.Dock, .05f), Gold);
+        }
+        else Land(v, shore);
+        Sparks(shore == null);
+        paint.End();
+    }
+    void Land(Voyage v, Shore shore)
+    {
+        Position = Point(v.Island.Position, 0);
+        if (v.Mode == VoyageMode.Ashore)
+        {
+            var foot = Point(shore.Position);
+            Disc(foot, .235f, new(Navy, .34f));
+            paint.Arc(foot, .266f, 0, Mathf.Tau, .015f, shore.Riposte > 0 ? Pearl : Gold, 28);
+            if (shore.Seeking) Mark(Point(shore.Relic), Gold);
+            if (shore.Clear) Mark(Point(v.LitHere ? new(0,470) : Shore.Beacon), Foam);
+        }
+        foreach (var e in shore.Enemies)
+        {
+            var p = Point(e.Position);
+            Disc(p, e.Radius * .009f, new(Navy,.28f));
+            if (e.Emerging)
+            {
+                for (int i=0;i<3;i++) paint.Arc(p,.45f+i*.05f,time*5+i*2.1f,1.9f,.036f,Ruby);
+            }
+        }
+        foreach (var cue in shore.Warnings) Warn(cue,.25f);
+    }
+    void Sparks(bool atSea)
+    {
+        sparks.RemoveAll(s => time >= s.At + s.Life);
+        foreach (var (ev, at, life) in sparks)
+        {
+            float t = (time - at) / life;
+            if (ev.Kind is "swipe" or "note")
+            {
+                Impact(ev,t,atSea ? .17f : .46f);
+                continue;
+            }
+            var p = Point(ev.Position, atSea ? .17f : .42f);
+            var target = Point(ev.End, .42f);
+            var color = ev.Kind switch
+            {
+                "slam" or "bloomExplosion" or "ember" => Red, "lightning" or "dash" or "tide" => Foam, _ => Gold
+            };
+            if (ev.Kind == "slash")
+            {
+                float angle = Mathf.Atan2(target.Z-p.Z, target.X-p.X);
+                float sweep = ev.Value == 3 ? Mathf.Tau : Mathf.Pi;
+                int sign = ev.Value == 2 ? -1 : 1;
+                float r = (target - p).Length();
+                for (int i = 0; i < 30; ++i)
+                {
+                    float f = i / 30f;
+                    float a = angle + sign * (f - .5f + .4f * (t-.5f)) * sweep;
+                    float width = .095f * Mathf.Sin(f * Mathf.Pi) * (1-t);
+                    paint.Ribbon(p + Polar(a, r), p + Polar(a+sign*sweep/30, r), width, width, new(Pearl, 1-t*t));
+                    paint.Ribbon(p + Polar(a, r*.89f), p + Polar(a+sign*sweep/30, r*.89f), width, width, new(Gold,.7f*(1-t)));
+                }
+            }
+            else if (ev.Kind is "dash" or "lightning")
+            {
+                var last = p;
+                for (int i = 1; i <= 10; i++)
+                {
+                    var tip = p.Lerp(target, i * .10f);
+                    if (i < 10 && ev.Kind == "lightning") tip += Polar(i * 2.8f, .087f);
+                    paint.Ribbon(last, tip, .026f, .048f, new(Foam,1-t));
+                    last = tip;
+                }
+            }
+            else
+            {
+                float r = ev.Kind is "slam" or "bloomExplosion" or "tide" ? ev.Value * .01f : ev.Kind is "hit" or "ember" ? .28f : 1;
+                for (int i = 0; i < 15; i++)
+                {
+                    float a = i * 2.4f;
+                    float d = r * (.41f + .58f * Mathf.Sin(i*22) * Mathf.Sin(i*22)) * Mathf.Sqrt(t);
+                    var tip = p + Polar(a,d) + Vector3.Up * Mathf.Sin(t * Mathf.Pi) * (r * .36f);
+                    paint.Ribbon(tip, tip + Polar(a, .17f), .037f, 0, new(i % 3 == 0 ? Pearl : color, 1-t));
+                }
+                paint.Arc(p with { Y = .28f }, r * Mathf.Sqrt(t), 0, Mathf.Tau, .033f, new(color, 1-t), 40);
+            }
+        }
+    }
+}

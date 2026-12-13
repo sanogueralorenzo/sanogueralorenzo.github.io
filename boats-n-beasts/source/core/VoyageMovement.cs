@@ -10,7 +10,7 @@ public sealed partial class Voyage
     public int BarrelsBroken { get; private set; }
     public float CurrentRideTime { get; private set; }
 
-    bool UpdateMovement(float dt, SailInput input)
+    void UpdateMovement(float dt, SailInput input)
     {
         var direction = OceanWorld.Unit(input.Move);
         if (!input.Boost) BoostExhausted = false;
@@ -20,6 +20,7 @@ public sealed partial class Voyage
         var forward = new Vector2(MathF.Sin(Heading), -MathF.Cos(Heading));
         if (boosting && !IsBoosting)
         {
+            Invulnerable = Math.Max(Invulnerable, .22f);
             Boost = Math.Max(0, Boost - 8);
             Velocity = Vector2.Lerp(Velocity, forward * Speed * 2.05f, .65f);
             BoostStarts++; Events.Add(new("boostStart", Position));
@@ -33,7 +34,7 @@ public sealed partial class Voyage
         var wanted = (direction == Vector2.Zero ? Vector2.Zero : forward * Speed * (boosting ? 2.05f : 1)) + CurrentFlow;
         Velocity = Vector2.Lerp(Velocity, wanted, 1 - MathF.Exp(-dt * (direction == Vector2.Zero ? 4.5f : boosting ? 7 : 4)));
         var old = Position;
-        float hullRadius = Boat == BoatKind.Cutter ? 30 : 37;
+        const float hullRadius = 30;
         Position = World.Slide(old, Position + Velocity * dt, hullRadius);
         var bow = forward * 35;
         for (int pass = 0; pass < 2; pass++)
@@ -44,7 +45,7 @@ public sealed partial class Voyage
         Distance += Vector2.Distance(old, Position); MaxDistance = Math.Max(MaxDistance, Position.Length());
         World.Stream(Position);
         foreach (var p in World.Places) if (Vector2.Distance(Position, p.Position) < 680) World.Discovered.Add(p.Id);
-        return boosting;
+
     }
     void CollectEncounters()
     {
@@ -56,13 +57,13 @@ public sealed partial class Voyage
             {
                 var forward = new Vector2(MathF.Sin(Heading), -MathF.Cos(Heading));
                 var alongHull = Position + forward * Math.Clamp(Vector2.Dot(place.Position - Position, forward), -35, 35);
-                if (Vector2.Distance(alongHull, place.Position) > place.Radius + (Boat == BoatKind.Cutter ? 30 : 37)) continue;
+                if (Vector2.Distance(alongHull, place.Position) > place.Radius + 30) continue;
             }
             else if (Vector2.Distance(Position, place.Position) > 140) continue;
             if (barrel && Health >= MaxHealth) continue;
             World.Depletion[place.Id] = 1;
-            int reward = barrel ? 25 : 12;
-            if (barrel) Heal(reward); else Xp += reward;
+            int reward = barrel ? 25 : 2;
+            if (barrel) Heal(reward); else SilverEarned += reward;
             if (barrel) BarrelsBroken++; else TreasureCollected++;
             Events.Add(new(barrel ? "barrel" : "treasure", place.Position, reward));
         }

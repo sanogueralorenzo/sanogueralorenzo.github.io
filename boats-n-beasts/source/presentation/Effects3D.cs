@@ -74,13 +74,12 @@ public partial class Effects3D : Node3D
         SyncEncounters(voyage);
         foam.Begin(); solid.Begin(); ballCount = 0;
         DrawWake(wake, .34f, 1.9f, 1);
-        DrawWhirlpool(voyage);
+        if (voyage.Beach == null) DrawWhirlpool(voyage);
         foreach (var enemy in voyage.Enemies)
         {
             if (enemy.Health <= 0) continue;
             if (creatureWakes.TryGetValue(enemy.Id, out var history)) DrawWake(history, enemy.Radius * .006f, .72f, .24f);
             DrawEmergence(enemy);
-            DrawEnemyWarning(enemy);
         }
         foreach (var shot in voyage.Shots) if (shot.Life > 0) DrawShot(shot);
         foreach (var b in bursts) DrawBurst(b);
@@ -137,53 +136,36 @@ public partial class Effects3D : Node3D
     }
     void DrawWake(List<Sample> history, float width, float life, float strength)
     {
-        for (int i = 1; i < history.Count; i++)
+        for (int sign = -1; sign <= 1; sign += 2)
         {
-            var previous = history[i - 1]; var sample = history[i];
-            float age = (time - sample.Born) / life;
-            if (age >= 1) continue;
-            var side = new Vector3(-sample.Forward.Z, 0, sample.Forward.X);
-            float travel = sample.P.DistanceTo(previous.P);
-            if (travel < .015f) continue;
-            float opacity = MathF.Pow(1 - age, 1.6f) * strength;
-            for (int sign = -1; sign <= 1; sign += 2)
+            Vector3 prior = default;
+            float last = 0;
+            for (int i = 0; i < history.Count; i++)
             {
-                float angle = sample.P.X * 13.1f + sample.P.Z * 11.7f + sign * 2;
-                float bias = .5f + .37f * MathF.Sin(angle) + .13f * MathF.Sin(angle * 1.52f);
-                if (bias < .24f) continue;
-                var start = sample.P + side * sign * (width + .39f * age + .20f * bias);
-                var end = start - sample.Forward * (travel * (.95f + 1.05f * bias) + .10f * age)
-                    + side * sign * (.055f + age * .13f);
-                var ridge = start.Lerp(end, .52f) - side * sign * (.03f + bias * .051f);
-                float edge = (.024f + bias * .039f) * Mathf.Lerp(.7f, 1, strength);
-                var color = Fade(Aqua.Lerp(Foam, bias * strength), opacity * (.56f + .30f * bias));
-                foam.Triangle(start, ridge + side * edge, end, color);
-                foam.Triangle(start, end, ridge - side * edge, color);
-            }
-        }
-    }
-
-    void DrawEnemyWarning(Enemy enemy)
-    {
-        if (enemy.Fuse > 0)
-        {
-            DrawBlastWarning(World(enemy.Position, .064f), Enemy.PufferBlastRadius * .01f, 1 - enemy.Fuse / Enemy.PufferFuseDuration);
-        }
-        else if (enemy.Kind == EnemyKind.Serpent && enemy.Telegraph > 0)
-        {
-            var at = World(enemy.Position, .072f);
-            var direction = new Vector3(enemy.Direction.X, 0, enemy.Direction.Y);
-            var side = new Vector3(-direction.Z, 0, direction.X);
-            for (int i = 0; i < 2; i++)
-            {
-                var start = at + direction * (.55f + i * .34f);
-                var tip = start + direction * .21f;
-                for (int sign = -1; sign <= 1; sign += 2)
+                var sample = history[i];
+                float age = (time - sample.Born) / life;
+                if (age >= 1) continue;
+                var side = new Vector3(-sample.Forward.Z, 0, sample.Forward.X) * sign;
+                float crest = .5f + .5f * MathF.Sin(sample.Born * 15 + sign * 2 + age * 9);
+                float speed = Math.Min(1, sample.Speed * .39f);
+                float spread = width * (.84f + 2.1f * Mathf.Sqrt(age) + .18f * crest);
+                var p = sample.P + side * spread;
+                float alpha = (1-age) * strength * speed;
+                float weight = (.016f + .042f * crest) * strength * (1-age);
+                if (last > 0 && prior.DistanceSquaredTo(p) < .36f)
                 {
-                    var wing = start + side * sign * .16f;
-                    foam.Ribbon(wing, tip, .043f, .039f, Fade(Ink, .83f));
-                    foam.Ribbon(wing + Vector3.Up * .002f, tip + Vector3.Up * .002f, .024f, .020f, Coral);
+                    foam.Ribbon(prior,p,last*2.4f,weight*2.4f,Fade(Aqua,alpha*.31f));
+                    foam.Ribbon(prior,p,last,weight,Fade(Foam,alpha*.87f));
+                    var offset = side * (.14f + .13f * age);
+                    if (crest > .27f) foam.Ribbon(prior+offset,p+offset,.003f,weight*.55f,Fade(Foam,alpha*.79f));
+                    if (strength == 1 && age < .49f)
+                    {
+                        var fleck = p - side * (.16f + crest * .24f);
+                        foam.Ribbon(fleck,fleck+sample.Forward*.15f,.028f,.009f,Fade(Aqua,alpha*.69f));
+                    }
                 }
+                prior = p;
+                last = weight;
             }
         }
     }
@@ -281,9 +263,10 @@ public partial class Effects3D : Node3D
     {
         if (ev.Kind == "barrel" && bursts.Count < 192)
             bursts.Add(new() { Kind = "barrel", P = World(ev.Position, .06f), Life = .55f });
-        if(ev.Kind is "arc" or "pull" or "aura" or "bulwark" or "explosion" or "calm" or "pufferExplosion" or "bossExplosion")
+        if (ev.Kind == "pulse") ev = ev with { Kind = "bulwark" };
+        if(ev.Kind is "arc" or "pull" or "aura" or "bulwark" or "explosion" or "calm" or "bloomExplosion" or "bossExplosion")
         {
-            if(bursts.Count<192) bursts.Add(new() {Kind=ev.Kind,P=World(ev.Position,ev.Kind is "arc" or "pull"?.3f:.05f),End=World(ev.End,.3f),Life=ev.Kind is "arc" or "pull"?.2f:ev.Kind=="calm"?1.3f:ev.Kind is "pufferExplosion" or "bossExplosion"?.6f:.48f,Size=ev.Value*.01f});
+            if(bursts.Count<192) bursts.Add(new() {Kind=ev.Kind,P=World(ev.Position,ev.Kind is "arc" or "pull"?.3f:.05f),End=World(ev.End,.3f),Life=ev.Kind is "arc" or "pull"?.2f:ev.Kind=="calm"?1.3f:ev.Kind is "bloomExplosion" or "bossExplosion"?.6f:.48f,Size=ev.Value*.01f});
         }
         int count=ev.Kind switch {"hit"=>2,"kill"=>7,"explosion"=>15,"hurt"=>5,"shot"=>3,"ricochet"=>4,"barrel"=>3,"heal" or "treasure" or "silver"=>6,"boostStart"=>9,_=>0};
         for(int i=0;i<count && sparks.Count<512;i++)
@@ -310,7 +293,7 @@ public partial class Effects3D : Node3D
             foam.Arc(b.P, .28f + t * .48f, .3f, 4.8f, .02f, Fade(Foam, alpha * .45f));
             return;
         }
-        if (b.Kind is "pufferExplosion" or "bossExplosion")
+        if (b.Kind is "bloomExplosion" or "bossExplosion")
         {
             float blastRadius = b.Size;
             const int rings = 6, sides = 24;

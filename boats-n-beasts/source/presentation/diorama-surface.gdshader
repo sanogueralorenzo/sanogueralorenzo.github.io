@@ -1,13 +1,10 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
-#include "coastal-light.gdshaderinc"
 uniform float clock=0.0;
-instance uniform int creature_kind=0;
-instance uniform float creature_scale=1.0;
-instance uniform float phase=0.0;
-instance uniform float movement_rate=1.0;
-instance uniform float swelling=0.0;
+#include "coastal-light.gdshaderinc"
+instance uniform float hit = 0.;
 instance uniform bool sail_motion=false;
+instance uniform bool ink_trail=false;
 instance uniform bool rotor=false;
 vec3 linear_color(vec3 srgb) { return mix(srgb/12.92,pow((srgb+vec3(.055))/1.055,vec3(2.4)),step(vec3(.04045),srgb)); }
 float sail_offset(vec2 p) {
@@ -17,6 +14,11 @@ float sail_offset(vec2 p) {
     return weight*(.018*sin(clock*1.6)+.004*sin(clock*2.7+p.x*12.0-v*3.0));
 }
 void vertex() {
+    if (ink_trail) {
+        float wave = clock * 5.0 - VERTEX.z * 9.0;
+        VERTEX.x += .11 * sin(wave) * VERTEX.z;
+        VERTEX.y += .036 * cos(wave) * VERTEX.z;
+    }
     if (rotor) {
         float t = clock * (.57+.49*squall);
         mat2 turn = mat2(vec2(cos(t),sin(t)),vec2(-sin(t),cos(t)));
@@ -24,11 +26,11 @@ void vertex() {
         NORMAL.xy = turn * NORMAL.xy;
     }
     pigment_position = VERTEX;
+    coast_position = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     if(COLOR.a>.42 && COLOR.a<.7){
-        vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-        float gust=sin(clock*1.8+world.x*1.5+world.z*.6)+.28*sin(3.7*clock+VERTEX.y*4.);
+        float gust=sin(clock*1.8+coast_position.x*1.5+coast_position.z*.6)+.28*sin(3.7*clock+VERTEX.y*4.);
         VERTEX.x+=gust*(.021+.025*squall);
-        VERTEX.y+=.011*sin(clock*2.1+world.x*3.);
+        VERTEX.y+=.011*sin(clock*2.1+coast_position.x*3.);
     }
     if (COLOR.a > .85 && COLOR.a < .91) {
         float phase_offset = MODEL_MATRIX[3].x*4.1 + MODEL_MATRIX[3].z*8. + floor(VERTEX.y*8.);
@@ -43,19 +45,6 @@ void vertex() {
         float dy=(sail_offset(VERTEX.xy+vec2(0,.001))-motion)/.001;
         VERTEX.z+=motion;
         NORMAL=normalize(vec3(NORMAL.x-NORMAL.z*dx,NORMAL.y-NORMAL.z*dy,NORMAL.z));
-    }
-    vec3 p=VERTEX/creature_scale;
-    float t=clock*movement_rate+phase;
-    if(creature_kind==1) {
-        float leg=smoothstep(.21,.34,abs(p.x))*(1.0-smoothstep(.20,.26,p.y));
-        VERTEX.z+=sin(t*8.0+p.z*27.0+sign(p.x)*1.7)*.022*leg*creature_scale;
-        VERTEX.y+=sin(t*8.0+p.z*27.0)*.011*leg*creature_scale;
-    } else if(creature_kind==2) {
-        VERTEX.z+=sin(t*7.0+p.x*9.0)*smoothstep(.18,.3,abs(p.x))*.024;
-    } else if(creature_kind==3) {
-        VERTEX.x+=sin(t*3.5+p.z*8.0)*smoothstep(.0,.65,p.z)*.045;
-    } else if(creature_kind==4) {
-        VERTEX.y+=sin(t*3.8+abs(p.x)*5.0)*smoothstep(.15,.47,abs(p.x))*.055;
     }
 }
 float sail_ink(vec2 point) {
@@ -73,14 +62,14 @@ float sail_ink(vec2 point) {
     return 1.0 - smoothstep(-edge, edge, mark);
 }
 void fragment() {
-    vec3 shell=mix(COLOR.rgb,vec3(.94,.25,.14),swelling*.8);
+    vec3 shell=COLOR.rgb;
     if (sail_motion) {
         shell = mix(shell, vec3(.10,.17,.19), sail_ink(pigment_position.xy));
     }
     vec3 p = pigment_position;
     float grain = sin(dot(p, vec3(5.4,7.1,3.7)) + 1.3*sin(dot(p,vec3(6.9,-2.1,4.4))));
     float dry = smoothstep(.13,.78,grain) * (.51 + .49*sin(dot(p,vec3(11.0,16.1,-3.2))));
-    ALBEDO = linear_color(shell * mix(vec3(.985,.975,.982),vec3(1.024,1.018,1.008),dry));
+    ALBEDO = linear_color(shell * mix(vec3(.968,.96,.983),vec3(1.053,1.036,1.019),dry));
     if(COLOR.a>.42 && COLOR.a<.7) {
         vec2 leaf=vec2(p.x+.43*p.z,p.z-p.y*.74)*13.;
         vec2 site=fract(leaf)-.5;
@@ -96,5 +85,6 @@ void fragment() {
     }
     if (COLOR.a > .85 && COLOR.a < .91) EMISSION = linear_color(shell)*(.26+2.3*night);
     if(COLOR.a<.35) EMISSION=linear_color(shell)*(.94+2.6*night);
+    EMISSION += vec3(1.,.65,.40)*hit;
     ROUGHNESS=1.0; SPECULAR=0.0;
 }

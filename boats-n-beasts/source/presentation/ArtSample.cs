@@ -9,14 +9,15 @@ public partial class ArtSample : Node3D
     float clock;
     bool close;
     bool boatDetail;
-    BoatKind boatKind = BoatKind.Mage;
+    int weapon = 5;
     float detailSize = 6.2f;
     bool beachReference = true;
     bool whirlpool;
     const string SettingsPath = "user://art-preview.cfg";
     Label status = null!;
     Node3D rocky = null!;
-    Node3D home = null!, boat = null!, crab = null!;
+    Node3D home = null!, boat = null!, knell = null!;
+    readonly Enemy sample = new() { Kind = EnemyKind.Knell, Health = 1, MaxHealth = 1 };
     int islandStyle;
     int islandSize = 1;
     uint variant;
@@ -42,9 +43,9 @@ public partial class ArtSample : Node3D
         stage = new(); AddChild(stage);
         home = EnvironmentArt3D.Build(new Place("sample", PlaceKind.Harbor, default, 140, 147));
         AddChild(home); home.Position = new(-3.2f, 0, -1.4f);
-        boat = ActorArt3D.Boat(BoatKind.Mage, [0,0,0,0,0,1]);
+        boat = ActorArt3D.Boat(weapon, 1);
         AddChild(boat); boat.Rotation = new(0, -.7f, 0);
-        crab = ActorArt3D.Creature(EnemyKind.Crab); AddChild(crab); crab.Position = new(-2,0,1.6f); crab.Rotation = new(0,2.2f,0);
+        knell = SeaChoir.Build(sample.Kind); AddChild(knell); knell.Position = new(-2,0,1.6f); knell.Rotation = new(0,2.2f,0);
         var overlay = new CanvasLayer(); AddChild(overlay);
         status = new Label { Position = new(16, 12), MouseFilter = Control.MouseFilterEnum.Ignore };
         status.AddThemeColorOverride("font_color", new Color("fff0d6"));
@@ -66,6 +67,8 @@ public partial class ArtSample : Node3D
             center = new Vector2(deck.X, deck.Z - .4f) * 100;
         }
         stage.Follow(center, boatDetail ? 1.7f : close ? detailSize : 0); stage.Advance(clock);
+        sample.Time = clock;
+        SeaChoir.Animate(knell, sample, clock);
         ActorArt3D.AnimateBoat(boat, clock, 0, 0);
     }
     void ShowIsland()
@@ -82,10 +85,10 @@ public partial class ArtSample : Node3D
         rocky.Position = giant ? new(1, 0, 0) : new(4, 0, .4f);
         stage.SetWhirlpools(rocky is Whirlpool3D vortex ? new[] { vortex } : System.Array.Empty<Whirlpool3D>());
         boat.Position = giant ? new(-6.3f, 0, 4.6f) : Vector3.Zero;
-        home.Visible = crab.Visible = !giant;
+        home.Visible = knell.Visible = !giant;
         string sizeLabel = scenery.Scale > 0 ? $" · size {scenery.Scale:0.00}" : "";
         status.Text = $"{scenery.Name}{sizeLabel} · {place.Shape?.Profile.ToString() ?? "Open water"} · radius {place.Radius:0.#} · seed {place.Style} · {(close ? "detail" : "gameplay scale")}\n"
-            + "Q islands · W prison · E tower · R cycle lighthouses · T tavern · Y market · U mill · O cave · P arch\nA reference · S whirlpool · F island size · G seed · H smaller · J larger · K crew · L boat\nZ turn left · X turn right · C view · V refresh";
+            + "Q islands · W prison · E tower · R cycle lighthouses · T tavern · Y market · U mill · O cave · P arch\nA reference · S whirlpool · F island size · G seed · H smaller · J larger · K crew · L equipment\nZ turn left · X turn right · C view · V refresh";
         GD.Print($"ISLAND SAMPLE scenery={scenery.Name} profile={place.Shape?.Profile.ToString() ?? "Open water"} radius={place.Radius} style={place.Style}");
     }
     public override void _UnhandledKeyInput(InputEvent ev)
@@ -98,8 +101,8 @@ public partial class ArtSample : Node3D
         }
         if (boatDetail && key.Keycode == Key.L)
         {
-            boatKind = (BoatKind)(((int)boatKind + 1) % 3);
-            var replacement = ActorArt3D.Boat(boatKind, [8, 8, 0, 0, 8, 8]);
+            weapon = (weapon + 1) % 6;
+            var replacement = ActorArt3D.Boat(weapon, 3);
             replacement.Transform = boat.Transform;
             RemoveChild(boat); boat.QueueFree(); boat = replacement; AddChild(boat); return;
         }

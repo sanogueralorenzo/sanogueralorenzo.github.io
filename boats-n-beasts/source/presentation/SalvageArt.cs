@@ -1,0 +1,146 @@
+using Godot;
+
+namespace BoatsNBeasts;
+
+public static class SalvageArt
+{
+    static readonly Color Ink = new("282339"), Jade = new("17605f"), Red = new("eb362f"), Gold = new("ffbd36");
+    static readonly Color Timber = new("673c37"), Oak = new("b5693f"), Straw = new("db9a58"), Ivory = new("ffe6aa");
+    static readonly Color Brass = new("b36029"), Skin = new("dd8851"), Light = new("fff49138");
+
+    static Node3D Model(ActorGeometry b, string name) => new MeshInstance3D
+    {
+        Name = name, Mesh = b.Mesh(DioramaSurface.Material)
+    };
+
+    public static Node3D Chart()
+    {
+        var b = new ActorGeometry();
+        var tilt = Basis.FromEuler(new(.59f, -.2f, -.18f));
+        Vector3 P(float x, float z, float h = 0) => tilt * new Vector3(x, h, z);
+        var normal = tilt * Vector3.Up;
+        b.Polygon([P(-.24f,-.186f),P(.24f,-.186f),P(.24f,.186f),P(-.24f,.186f)], Brass, normal);
+        b.Polygon([P(-.24f,-.167f,.004f),P(.24f,-.167f,.004f),P(.24f,.167f,.004f),P(-.24f,.167f,.004f)], Ivory, normal);
+        foreach (int side in new[] { -1, 1 })
+        {
+            float x = side * .223f;
+            b.Tube([P(x,-.22f,.023f),P(x,.22f,.023f)], .052f, Straw);
+            b.Tube([P(x,-.198f,.023f),P(x,.198f,.023f)], .055f, Ivory);
+            b.Tube([P(x,-.222f,.023f),P(x,.222f,.023f)], .029f, Timber);
+            b.Tube([P(-.018f,side*.115f,.018f),P(.138f,-side*.091f,.018f)], .024f, Red, 6);
+        }
+        for (int i = 0; i < 6; i++)
+            b.Sphere(P(-.146f+.021f*i,.112f-.043f*i,.012f), Vector3.One*.012f, Timber, 6, 4);
+        var star = P(.26f,-.17f,.104f);
+        b.Tube([star-Vector3.Up*.148f,star,star+Vector3.Up*.148f],[.001f,.027f,.001f],Light,5);
+        b.Tube([star-Vector3.Right*.084f,star,star+Vector3.Right*.084f],[.001f,.019f,.001f],Light,5);
+        return Model(b, "Chart");
+    }
+
+    public static Node3D Signal(bool green)
+    {
+        var b = new ActorGeometry();
+        Color paper = green ? new("14d77c38") : new("f9921f38");
+        Color glow = green ? new("48ffb142") : new("ffce5232");
+        Color trim = green ? Jade : Red;
+        b.RoundBox(new(0,.028f,0),new(.48f,.112f,.48f),.044f,Timber);
+        b.RoundBox(new(0,.092f,0),new(.49f,.049f,.49f),.014f,Straw);
+        Vector3[] Ring(float y, float r) => Enumerable.Range(0, 8).Select(i =>
+        {
+            float a = i * Mathf.Pi / 4;
+            return new Vector3(r * Mathf.Cos(a), y, r * Mathf.Sin(a));
+        }).ToArray();
+        var paperRings = new[] { Ring(.136f,.158f), Ring(.235f,.207f), Ring(.4f,.207f), Ring(.49f,.155f) };
+        b.Loft(paperRings, [paper, glow, paper]);
+        for (int i = 0; i < 8; i++)
+            b.Tube(paperRings.Select(r => r[i]).ToArray(), .011f, Brass, 5);
+        b.Tube([new(0,.102f,0),new(0,.151f,0)], .179f, trim);
+        b.Loft([Ring(.473f,.165f),Ring(.5f,.238f),Ring(.523f,.24f),Ring(.576f,.086f)], [Ink, Gold, trim]);
+        b.Tube([new(0,.56f,0),new(0,.601f,0)], .096f, Ink);
+        b.Crystal(new(0,.615f,0),new(.065f,.062f,.065f),glow);
+        return Model(b, green ? "Jade" : "Amber");
+    }
+
+    public static Node3D Skiff()
+    {
+        var b = new ActorGeometry();
+        Vector3[] Hull(float y, float scale)
+        {
+            Vector3 P(float x, float z) => new(x * scale, y + .094f*z*z, z * scale);
+            return [P(0,-.86f),P(.214f,-.62f),P(.321f,-.26f),P(.338f,.21f),P(.273f,.77f),
+                P(-.273f,.77f),P(-.338f,.21f),P(-.321f,-.26f),P(-.214f,-.62f)];
+        }
+        b.Loft([Hull(-.091f,.62f),Hull(.044f,.83f),Hull(.092f,.874f),Hull(.174f,.95f),
+            Hull(.204f,.97f),Hull(.223f,1),Hull(.25f,1),Hull(.25f,.89f),Hull(.087f,.75f)],
+            [Timber,Jade,Ivory,Jade,Timber,Oak,Straw,Timber]);
+        b.Polygon(Hull(.087f,.75f), Oak, Vector3.Up);
+        for (int i = -1; i <= 1; i++)
+            b.RoundBox(new(0,.215f,i*.38f),new(.56f-Mathf.Abs(i)*.1f,.048f,.163f),.012f,Straw);
+        foreach (int side in new[] { -1, 1 })
+        {
+            Vector3 Oar(float x, float z) => new(side*x, .416f-x*.495f, z+x*.75f-.42f);
+            b.Tube([Oar(.099f,0),Oar(.737f,0)], .023f, Oak);
+            b.Tube([Oar(.28f,0),Oar(.35f,0)], .029f, Ivory);
+            b.Polygon([Oar(.505f,0),Oar(.58f,-.09f),Oar(.777f,-.074f),Oar(.777f,.074f),Oar(.58f,.09f)], Straw, Vector3.Up);
+            b.Tube([new(.335f*side,.14f,-.14f),new(.339f*side,.27f,-.14f)], .031f, Ink);
+            for (int i = 0; i < 4; i++)
+                b.Sphere(new(.32f*side,.195f,-.25f+.17f*i),new(.024f,.014f,.015f),Brass,6,4);
+        }
+        b.Tube([new(0,.175f,-.708f),new(0,.449f,-.82f)],[.068f,.041f],Timber);
+        b.Sphere(new(0,.463f,-.82f),Vector3.One*.052f,Gold);
+        for (int i = 0; i < 3; i++) b.Ring(new(0,.258f+.023f*i,-.385f),.127f-.018f*i,.014f,Ivory);
+        Traveler(b, new(0,.236f,.33f), .675f, false);
+        return Model(b, "Pip");
+    }
+
+    public static Node3D Mara()
+    {
+        var b = new ActorGeometry();
+        Traveler(b, Vector3.Zero, 1, true);
+        return Model(b, "Mara");
+    }
+
+    static void Traveler(ActorGeometry b, Vector3 feet, float size, bool mara)
+    {
+        Vector3 P(float x, float y, float z = 0) => feet + size * new Vector3(x,y,z);
+        void Oval(Vector3 center, Vector3 radii, Color color) => b.Sphere(center, radii*size, color);
+        Color coat = mara ? Gold : Jade;
+        foreach (int side in new[] { -1, 1 })
+        {
+            float x = side*.069f;
+            b.Tube([P(x,.036f),P(x,.21f)], .052f*size, Ink);
+            b.RoundBox(P(x,.044f,-.018f),new Vector3(.105f,.078f,.162f)*size,.023f*size,Timber);
+            var hand = side > 0 ? P(.237f,.607f,-.102f) : P(-.178f,.243f,-.099f);
+            var elbow = side > 0 ? P(.224f,.435f) : P(-.193f,.322f);
+            b.Tube([P(.098f*side,.382f),elbow,hand],[.062f*size,.05f*size,.039f*size],coat);
+            b.Tube([elbow.Lerp(hand,.72f),elbow.Lerp(hand,.9f)],.05f*size,Ivory);
+            Oval(hand,Vector3.One*.046f,Skin);
+        }
+        b.Tube([P(0,.141f),P(0,.173f)],[.163f*size,.159f*size],Ink,12);
+        b.Tube([P(0,.17f),P(0,.404f)],[.163f*size,.117f*size],coat,12);
+        for (int i=0;i<3;i++) Oval(P(0,.224f+.057f*i,-.15f+.011f*i),Vector3.One*.015f,Ink);
+        Oval(P(0,.433f),new(.14f,.045f,.137f),Red);
+        Oval(P(0,.541f,.02f),new(.167f,.151f,.16f),mara ? Gold : Ivory);
+        Oval(P(0,.528f,-.054f),new(.125f,.121f,.122f),Skin);
+        foreach (int side in new[] { -1, 1 })
+            Oval(P(.052f*side,.531f,-.165f),new(.014f,.024f,.012f),Ink);
+        Oval(P(0,.498f,-.172f),new(.022f,.018f,.018f),Skin);
+        if (mara)
+        {
+            Oval(P(0,.609f,-.058f),new(.175f,.036f,.168f),Gold);
+            for (int side = -1; side <= 1; side += 2)
+                Oval(P(.106f*side,.564f,-.123f),new(.034f,.05f,.031f),Timber);
+            b.Tube([P(-.048f,.425f,.054f),P(-.197f,.399f,.143f),P(-.284f,.283f,.269f)],
+                [.039f*size,.057f*size,.023f*size],Red,6);
+            b.Crystal(P(0,.623f,-.22f),new Vector3(.027f,.038f,.018f)*size,Light);
+        }
+        else
+        {
+            Oval(P(0,.627f),new(.17f,.104f,.17f),Red);
+            b.Tube([P(0,.559f),P(0,.61f)], .178f*size, Red, 14);
+            Oval(P(0,.736f),Vector3.One*.048f,Ivory);
+            Oval(P(0,.437f,-.084f),new(.137f,.098f,.091f),Ivory);
+            Oval(P(0,.469f,-.176f),new(.048f,.017f,.012f),Ink);
+        }
+    }
+}

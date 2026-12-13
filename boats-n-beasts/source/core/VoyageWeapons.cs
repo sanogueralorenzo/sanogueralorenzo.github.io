@@ -25,13 +25,13 @@ public sealed partial class Voyage
                 if (Velocity.Length() < Speed * .2f || Shots.Count(s => !s.Hostile && s.Kind == WeaponKind.Mine && s.Life > 0) >= 8) continue;
                 var stern = Position - forward * 70;
                 if (!World.IsWater(stern, 12)) continue;
-                Shots.Add(new() { Kind = WeaponKind.Mine, Position = stern, Previous = stern, Damage = 38, Life = 10, Radius = (109+(rank-1)*30)*Area });
+                Shots.Add(new() { Kind = WeaponKind.Mine, Position = stern, Previous = stern, Damage = 48 * rank, Life = 10, Radius = (109+(rank-1)*30)*Area });
                 MinesDropped++; Events.Add(new("mineDrop",stern));
             }
             else
             {
                 if (target == null) continue;
-                float damage = (w == 0 ? 15 : w == 1 ? 13 : w == 4 ? 7 : w == 5 ? 20 : 18);
+                float damage = w switch { 0 => 15, 1 => 23 * rank, 4 => 12 * rank, 5 => 26, _ => 23 * rank };
                 if (w == 5)
                 {
                     var aim = OceanWorld.Unit(target.Position-Position);
@@ -43,6 +43,7 @@ public sealed partial class Voyage
                         Shots.Add(new() { Kind=WeaponKind.Arcane, Position=start, Previous=start, Velocity=dir*400, Damage=damage, Life=2.4f, Radius=9 });
                     }
                     ArcaneCasts++;
+                    Events.Add(new("arcane", Position));
                 }
                 else if (w == 4)
                 {
@@ -72,7 +73,7 @@ public sealed partial class Voyage
                     Events.Add(new(w==0?"shot":"harpoon",mount));
                 }
             }
-            Cooldowns[w] = (w==0?.85f:w==1?1.3f:w==2?2.4f:w==4?.6f:w==5?1.65f:1.55f)
+            Cooldowns[w] = (w==0?.85f:w==1?1.3f:w==2?1.65f:w==4?.6f:w==5?1.3f:1.25f)
                 / (1+ReloadRank*.12f);
         }
     }

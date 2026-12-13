@@ -1,14 +1,17 @@
-# Boats ’n’ Beasts
+# Boats ’n’ Beasts · The Last Light
 
-A procedural pirate sailing game with lantern-lit ports, animated reefs and a changing sky. Upgrade your ship and survive until the Crownclaw arrives.
+Follow your sister’s signal through three passages. Fight the drowned choir at sea and on foot, choose a blessing and face Vesper. Silver, equipment and recovered charts carry over between voyages.
 
-## Play
+## Play on macOS
 
-Requires .NET 10 and Godot 4.7.2 .NET with Forward+. Set `GODOT_BIN` if the launcher cannot find the engine.
+Use .NET 10 and Godot 4.7.2 .NET with Forward+. Set `GODOT_BIN` if the launcher cannot find the engine.
 
 ```sh
 ./run.command
 ./run.command --preview --once
+./run.command --export
 ```
 
-Use WASD or the arrow keys to steer, Space or Shift to boost, and Escape to pause. Weapons fire automatically. In the art preview, press R to cycle through lighthouse layouts and C to switch between gameplay and detail zoom. Omit `--once` for the Python 3 live watcher.
+Move with WASD, arrows or the left stick. Use Space or B to boost or dodge, F or X to pulse or strike, E or A to interact, and Esc or Start to pause. Your ship fires automatically.
+
+The preview uses R for lighthouses and C for zoom. Export requires the macOS .NET templates and creates a locally signed demo ZIP under `build/`.
