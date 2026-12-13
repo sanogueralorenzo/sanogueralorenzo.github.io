@@ -167,7 +167,11 @@ public partial class Game
                 else if (run.Beach.Delivering) Say("Wren","Fig’s at the striped stall, east of here.");
                 break;
             case "search":
-                if (run.Stage==2) Say("Mara", "Hear the tap? Ring on the white diamond.");
+                if (run.Stage==2)
+                {
+                    heldSteering = Steering();
+                    Say("Mara", "Hear the tap? Ring on the white diamond.");
+                }
                 else if (run.Risky) Say("Old Salt","Cut the three glowing knots. The cargo’s yours.");
                 else Say("Dot","Take my light down the ladder to the inn. Quick!");
                 break;

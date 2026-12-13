@@ -13,7 +13,7 @@ public partial class Game : Node2D
     Page page;
     readonly Stack<(Page Page,int Focus)> history = new();
     int banked, focus, device = -1;
-    bool closing, backgrounded, paused, interact, confirmHeld, attackTapped, waitBoostRelease, stickHeld;
+    bool closing, backgrounded, paused, interact, attackArmed, attackTapped, boostArmed, stickHeld;
     V2? destination, dashInput;
     float clock, screenAge, messageLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
     string recovery = "", meal = "", message = "", firstLine = "", speaker = "";
@@ -94,14 +94,13 @@ public partial class Game : Node2D
         focus = index;
         buttons.Clear();
         pressed = -1;
-        interact = attackTapped = mouseStrike = false;
+        interact = attackTapped = attackArmed = mouseStrike = false;
         dashInput = null;
         mouseBoost = boostAhead = false;
         heldSteering = default;
-        waitBoostRelease = BoostHeld;
+        boostArmed = false;
         stickHeld = Stick.LengthSquared() > .23f;
         stickDelay = 0;
-        confirmHeld = Down(Key.F) || Input.IsMouseButtonPressed(MouseButton.Left) || Pad && Button(JoyButton.X);
         QueueRedraw();
     }
 
@@ -156,7 +155,7 @@ public partial class Game : Node2D
                 if (ev.Value == 5) Say("Nell", "Get close to the singer. It’s safe inside the rings.", 3.5f);
                 break;
             case "summit":
-                if (run.Stage == 0) Say("Nell", $"Double arrows? Tap {Dash} to dodge, then {Strike} to counter!", 4);
+                if (run.Stage == 0) Say("Nell", "Double arrows? Dodge with {dash} and {strike} to counter!", 4);
                 else if (run.Stage == 1) Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
                     "Fill the circle to stun the choir. Dodge out and back!", 4);
                 else Say("Vesper", run.Beach!.Chorus ? "Your last note for Mara." : "Give me the last note and you can go home.");
@@ -223,7 +222,7 @@ public partial class Game : Node2D
             case "hurt":
                 freeze = .045f;
                 if (log.Lit==0 && run.Stage==0 && run.Beach is { Wave:1 } shore && shore.DamageTaken==ev.Value)
-                    Say("Nell",$"Listen for the chime. Tap {Dash} as the arrows double!",4);
+                    Say("Nell","Listen for the chime. Tap {dash} as the arrows double!",4);
                 break;
             case "kill" when run.Beach != null: freeze = .035f; break;
             case "interrupt": counterLife = .88f; break;
@@ -337,7 +336,7 @@ public partial class Game : Node2D
         }
         else if (run.Mode == VoyageMode.Sailing)
         {
-            waitBoostRelease = BoostHeld;
+            boostArmed = false;
             if (run.Deckhand == Stop.Diver) Say("Minnow","My spoon says the tide’s turning. Keep moving so I can lay mines.",5);
             else if (run.Deckhand == Stop.Hunter) Say("Pike","Lights in the storm, Captain. I’ll pull them in close.",5);
             else if (run.Choosing && log.Wins > 0)

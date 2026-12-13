@@ -171,11 +171,12 @@ public partial class Game
             TreasureMap();
             return;
         }
+        string WithControls(string line) => line.Replace("{dash}",Dash).Replace("{strike}",log.Hold ? $"hold {Strike}" : $"tap {Strike}");
         int lift = firstLine.Length > 0 ? 30 : 0;
         Frame(new(365,789-lift,710,88+lift),new(Dark,.93f),new(Brass,.45f),13);
         Label(speaker,720,812-lift,15,Brass,bold,636);
-        Label(firstLine,720,817,21,Paper,title,664);
-        Label(message,720,847,21,Paper,title,664);
+        Label(WithControls(firstLine),720,817,21,Paper,title,664);
+        Label(WithControls(message),720,847,21,Paper,title,664);
     }
 
     V2? escape;
@@ -472,7 +473,7 @@ public partial class Game
         string mobile = beach != null ? (evade ? "Dodge now" : "Dodge") : run.Tailwind ? "Wind boost" : "Boost";
         string movement = clearing ? "Keep steering out" : escape.HasValue && run.Warnings.Any(c => c.Owner.Kind == EnemyKind.Vesper && c.Shape == CueShape.Fan)
             ? $"Hold [ {Steer(escape.Value)} + {Dash} ]" : escape.HasValue ? $"[ {Steer(escape.Value)} + {Dash} ]   Dodge" :
-            beach == null && (run.BoostExhausted || waitBoostRelease) ? "Release to boost again" :
+            beach == null && (run.BoostExhausted || BoostHeld && !boostArmed && !mouseBoost) ? "Release to boost again" :
             beach == null && !run.CanBoost ? "Boost recharging" : $"[ {Dash} ]   {mobile}";
         bool overBoost = !Pad && BoostPanel.HasPoint(GetLocalMousePosition());
         Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost || brace ? Paper : new(Brass,.5f),13);
@@ -527,7 +528,8 @@ public partial class Game
         {
             bool hoverChord = !Pad && ChordPanel.HasPoint(GetLocalMousePosition());
             Frame(ChordPanel,hoverChord ? Ink : new(Dark,.87f),hoverChord ? Paper : Brass,13);
-            Label($"[ {Strike} ]   Send Mara’s Pulse across the channel",720,834,21,Paper,bold,636);
+            string cue = attackArmed ? $"Tap [ {Strike} ] again to send Mara’s Pulse" : $"[ {Strike} ]   Send Mara’s Pulse across the channel";
+            Label(cue,720,834,21,Paper,bold,636);
         }
         else if (messageLife > 0) DrawDialogue();
         else if (beach is { Exploring:true, Secret:Secret.Chimes, Lights:>0 and <3 } song &&

@@ -115,11 +115,11 @@ public sealed partial class Shore
             Warnings.Any(hit => hit.Remaining <= counterWindow && hit.Contains(dashStart));
         counterWindow -= dt;
         Strike = Math.Max(0, Strike - dt);
+        if (DashCooldown <= 0 || dashBuffer < DashCooldown) dashBuffer -= dt;
         DashCooldown = Math.Max(0, DashCooldown - dt);
         recovery -= dt;
         comboTime -= dt;
-        dashBuffer -= dt;
-        if (dash && !dashHeld && DashTime <= 0 && !Watching)
+        if (dash && !dashHeld && DashTime <= 0 && !Watching && !Flying)
         {
             dashBuffer = CounterIn <= BraceLead ? BraceLead + .0001f : .12f;
             dashVector = Unit(move, Forward);
