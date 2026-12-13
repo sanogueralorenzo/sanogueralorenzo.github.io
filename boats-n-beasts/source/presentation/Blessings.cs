@@ -26,6 +26,11 @@ public partial class Game
         DrawRect(Canvas,new(Dark,.77f));
         bool link = run.Gift != Blessing.None;
         Label(link ? "T H E   S E C O N D   L I G H T" : "T H E   F I R S T   L I G H T",720,49,18,Brass,bold);
+        var reward = run.BeaconReward;
+        string health = reward.Healing > 0 ? $"+{reward.Healing:0.#} HP" : "Full health";
+        if (reward.Bonus > 0) health += $"   ·   {reward.Bonus:0.#} from Nell’s bell";
+        Label(health,228,49,19,SeaGlass,bold,394,true);
+        Label($"+{reward.Silver} silver   ·   {log.Silver} in purse",1212,49,19,Brass,bold,394,true);
         string signal = link ? "Two lights burning. One more to bring me home." : "Meet me at the last light.";
         Label($"“{signal}”  — Mara",720,98,26,SeaGlass,title,1020,true);
         Label(link ? $"Bind a gift to {run.Gift}" : "A gift from the tide",720,171,51,Paper,title,950,true);

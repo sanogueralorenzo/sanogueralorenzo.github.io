@@ -37,7 +37,7 @@ public sealed partial class Voyage
         IsBoosting = boosting;
         CurrentFlow = World.FlowAt(Position);
         if (CurrentFlow.LengthSquared() > 100) CurrentRideTime += dt;
-        var wanted = (boosting ? direction * Speed * 2.05f : direction == Vector2.Zero ? Vector2.Zero : forward * Speed) + CurrentFlow;
+        var wanted = (boosting ? direction * Speed * 2.05f : forward * (Speed * Math.Min(1, input.Move.Length()))) + CurrentFlow;
         Velocity = Vector2.Lerp(Velocity, wanted, 1 - MathF.Exp(-dt * (direction == Vector2.Zero ? 4.5f : boosting ? 7 : 4)));
         var old = Position;
         const float hullRadius = 30;

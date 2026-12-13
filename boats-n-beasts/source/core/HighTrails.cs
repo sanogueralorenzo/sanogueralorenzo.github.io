@@ -13,7 +13,7 @@ public sealed partial class Shore
     public bool HasLight(Stop stop) => lights.Contains(stop);
     public bool Present(Stop stop) => Exploring && stop switch
     {
-        Stop.Cook or Stop.Rigger => true,
+        Stop.Cook or Stop.Inn or Stop.Rigger => true,
         Stop.Sal => island==2,
         Stop.Weaver or Stop.Keeper or Stop.Market => Secret==Secret.Relay,
         Stop.Tea => island==0,

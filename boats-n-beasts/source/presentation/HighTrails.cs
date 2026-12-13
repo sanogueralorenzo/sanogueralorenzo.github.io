@@ -234,7 +234,12 @@ public static partial class EnvironmentArt3D
         {
             float h=.92f+(3-Math.Abs(i))*(index==8 ? .7f : .36f);
             var offset=P(i*.46f,0,-1.83f+.061f*i*i);
-            var foot=center+(index switch { 7=>P(offset.Z+.42f,0,offset.X),9=>P(-offset.Z,0,offset.X),_=>offset });
+            var foot=index switch
+            {
+                7 => P(1.12f,top,.63f)+offset.Rotated(Vector3.Up,-2.34f),
+                8 => center+offset.Rotated(Vector3.Up,-.56f),
+                _ => center+P(-offset.Z,0,offset.X)
+            };
             var peak=foot+Vector3.Up*h;
             art.Tube(foot,peak,.26f,.203f,Nightwood,7);
             art.Tube(peak-Vector3.Up*.32f,peak-Vector3.Up*.23f,.222f,.22f,Brass,7);

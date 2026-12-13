@@ -46,7 +46,8 @@ public partial class Game
         float scale = Math.Min(683/span,636/(south-north));
         Vector2 At(V2 p) => ChartBounds.GetCenter()+new Vector2(p.X-map.MidpointX,p.Y-(north+south)*.5f)*scale;
         DrawChartLand(shore,At,scale,ref rng);
-        if (shore.Flying)
+        bool showRide = shore.Flying || shore.CanSlide;
+        if (showRide)
         {
             var route = new Vector2[33];
             for (int i=0;i<route.Length;i++) route[i]=At(shore.FlightPoint(i/32f));
@@ -61,7 +62,7 @@ public partial class Game
                 DrawColoredPolygon([tip-dir*5,tip-dir*21+wing*.62f,tip-dir*21-wing*.62f],SeaGlass);
             }
         }
-        ChartKey(shore,At);
+        ChartKey(shore,At,showRide);
     }
 
     void DrawChartLand(Shore shore,Func<V2,Vector2> At,float scale,ref SeedRandom rng)
@@ -78,7 +79,8 @@ public partial class Game
             shapes[id]=place.Shape!.Shore.Where((_,i)=>i%6==0).Select(p=>Point(id)+NauticalPalette.G(p)*scale).ToArray();
         }
         shapes[5]=run.Island.Shape!.Shore.Where((_,i)=>i%6==0).Select(p=>Point(5)+NauticalPalette.G(p)*scale).ToArray();
-        void Land(float border,Color pigment)
+        float Cliff(int i) => 19*areas[i].Height/map.Peak;
+        void Land(float border,Color pigment,bool shadow=false)
         {
             foreach (var path in map.Trails)
             {
@@ -90,6 +92,7 @@ public partial class Game
                 {
                     float t=j/12f;
                     var p=a.Lerp(b,t);
+                    if (shadow) p.Y += Mathf.Lerp(Cliff(path.From),Cliff(path.To),t);
                     var edge=normal*((path.WidthAt(t)+43)*scale+border);
                     coast[j]=p+edge;
                     coast[25-j]=p-edge;
@@ -100,11 +103,25 @@ public partial class Game
             {
                 var center=Point(i);
                 var coast=shapes[i];
-                DrawColoredPolygon(coast.Select(p=>p+center.DirectionTo(p)*border).ToArray(),pigment);
+                var offset=shadow ? Vector2.Down*Cliff(i) : Vector2.Zero;
+                DrawColoredPolygon(coast.Select(p=>p+center.DirectionTo(p)*border+offset).ToArray(),pigment);
             }
         }
-        Land(14,new("286572"));
-        Land(9,new("46948a"));
+        Land(14,new("286572"),true);
+        Land(9,new("46948a"),true);
+        Land(5,outline,true);
+        Land(2,new("99543c"),true);
+        for(int i=0;i<areas.Length;i++)
+        {
+            var center=Point(i);
+            float height=Cliff(i);
+            foreach (var p in shapes[i])
+            {
+                if (p.Y<center.Y) continue;
+                var bottom=p+Vector2.Down*height;
+                DrawLine(p,bottom,p.X<center.X ? new("d79151") : new("653f36"),3,true);
+            }
+        }
         Land(4,outline);
         Land(2,new("fbd58e"));
         Land(-4,new("dbad6c"));
@@ -127,10 +144,32 @@ public partial class Game
         foreach(var path in map.Trails)
         {
             var a=Point(path.From); var b=Point(path.To);
-            if(!path.Ridge)
+            if (path.Lift)
+            {
+                var cable=a.DirectionTo(b).Orthogonal()*8;
+                foreach (int side in new[]{-1,1})
+                    DrawLine(At(path.Start)+side*cable,At(path.End)+side*cable,Paper,2,true);
+                var car=At(path.Start).Lerp(At(path.End),.5f)-cable*2.7f;
+                DrawLine(car,car+cable*1.7f,Paper,3,true);
+                Frame(new(car-new Vector2(13,14),new(26,28)),new("ae3530"),Dark,4);
+                DrawRect(new(car-new Vector2(9,8),new(18,11)),Brass);
+                DrawLine(car+Vector2.Up*9,car+Vector2.Down*4,Dark,3);
+            }
+            else if (!path.Ridge)
             {
                 DrawLine(At(path.Start),At(path.End),outline,13,true);
                 DrawLine(At(path.Start),At(path.End),new("c38152"),9,true);
+                if (path.Ladder)
+                {
+                    var side=a.DirectionTo(b).Orthogonal()*10;
+                    var middle=At(path.Start).Lerp(At(path.End),.5f);
+                    for(int i=-1;i<=1;i++)
+                    {
+                        var rung=middle+a.DirectionTo(b)*i*9;
+                        DrawLine(rung-side,rung+side,outline,6,true);
+                        DrawLine(rung-side,rung+side,Brass,3,true);
+                    }
+                }
             }
             DrawLine(a,b,new("664533"),3,true);
         }
@@ -149,7 +188,7 @@ public partial class Game
         }
     }
 
-    void ChartKey(Shore shore,Func<V2,Vector2> At)
+    void ChartKey(Shore shore,Func<V2,Vector2> At,bool showRide)
     {
         Label(shore.Exploring ? "I S L A N D   C H A R T" : ClosedTrails,1130,119,17,SeaGlass,bold,380);
         Label(Port,1130,170,43,Paper,title,391);
@@ -163,7 +202,7 @@ public partial class Game
         }
         void Mark(V2 p,string name)
         {
-            float y=263+45*seals.Count;
+            float y=259+40*seals.Count;
             string number=(seals.Count+1).ToString();
             void Seal(Vector2 center)
             {
@@ -192,6 +231,7 @@ public partial class Game
         Mark(Headlands.Jetty,"Ship at the pier");
         Mark(Shore.Beacon,shore.BeaconLit ? "Beacon lit" : "Beacon");
         Mark(shore.Site(Stop.Lookout),"Spyglass");
+        Mark(shore.Site(Stop.Vista),shore.Lantern && !shore.Released ? "Overlook   ·   Sal’s lantern" : "Overlook   ·   Ship view");
         if (shore.Available(Stop.Silk)) Mark(shore.Site(Stop.Silk),"Smugglers’ silk");
         else if (shore.Available(Stop.Weaver)) Mark(shore.Site(Stop.Weaver),"Lark’s loom");
         if (shore.Available(Stop.Hoard)) Mark(shore.Site(Stop.Hoard),"Mara’s red flag");
@@ -218,14 +258,21 @@ public partial class Game
         if (shore.BeaconLit && shore.Available(Stop.Canvas))
             Mark(shore.Site(Stop.Canvas),"Glide from the loft");
         if (shore.CanSlide) Mark(shore.Site(Stop.Runner),"Cargo line");
-        if (shore.Available(Stop.GhostFlag) && seals.Count<8) Mark(shore.Site(Stop.GhostFlag),"Ghost flag");
+        if (shore.Available(Stop.GhostFlag) && seals.Count<9) Mark(shore.Site(Stop.GhostFlag),"Ghost flag");
         if (shore.Secret==Secret.Relay && shore.Lights is >0 and <4)
             foreach (var (lamp,name) in new[]{(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop")})
-                if (!shore.HasLight(lamp) && seals.Count<8) Mark(shore.Site(lamp),name+" lantern");
-        if (shore.Lantern && !shore.Released) Mark(shore.Site(Stop.Vista),"Overlook");
-        if (shore.Secret==Secret.Chimes && shore.Lights is >0 and <3)
-            foreach (var stop in new[]{Stop.Pearl,Stop.Conch,Stop.Shell})
+                if (!shore.HasLight(lamp) && seals.Count<9) Mark(shore.Site(lamp),name+" lantern");
+        if (shore.Secret==Secret.Chimes && shore.Lights>0)
+        {
+            Stop[] shells = [Stop.Pearl,Stop.Conch,Stop.Shell];
+            if (shore.Chorus && shore.Exploring && !shore.Flying)
+            {
+                var near = shells.MinBy(stop=>V2.DistanceSquared(shore.Position,shore.Site(stop)));
+                Mark(shore.Site(near),$"Fly from {near}");
+            }
+            else foreach (var stop in shells)
                 if (!shore.HasLight(stop)) Mark(shore.Site(stop),stop.ToString());
+        }
 
         void Captain(Vector2 p)
         {
@@ -240,11 +287,11 @@ public partial class Game
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
         KeyLabel(shore.BeaconLit ? "Walk to the pier" : "Beacon trail",697,SeaGlass);
-        if (shore.Flying)
+        if (showRide)
         {
             DrawLine(new(958,739),new(998,739),SeaGlass,4,true);
-            KeyLabel(shore.Sliding ? "Cargo line" : shore.Chorus ? "Song flight" : shore.ToPort ? "Glide to port" : "Kite to cove",739,SeaGlass);
+            KeyLabel(shore.Sliding || shore.CanSlide ? "Ride to the rigger" : shore.Chorus ? "Song flight" : shore.ToPort ? "Glide to port" : "Kite to cove",739,SeaGlass);
         }
-        Row("Back",1130,shore.Flying ? 795 : 775,342,Back);
+        Row(history.Count==0 ? "Resume" : "Back",1130,showRide ? 795 : 775,342,Back);
     }
 }

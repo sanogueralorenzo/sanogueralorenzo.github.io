@@ -160,7 +160,8 @@ public sealed partial class Voyage
             if (interrupted || scattered > 0) Events.Add(new("interrupt",Position));
         }
         attacking = input.Attack;
-        if (Gift.HasFlag(Blessing.Tide) && IsBoosting && (tideClock -= dt) <= 0)
+        if (tideClock > 0) tideClock -= dt;
+        if (Gift.HasFlag(Blessing.Tide) && IsBoosting && tideClock <= 0)
         {
             tideClock = .34f;
             Events.Add(new("tidalWave", Position, 210));

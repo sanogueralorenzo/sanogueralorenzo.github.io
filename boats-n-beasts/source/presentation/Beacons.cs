@@ -12,7 +12,7 @@ public partial class Beacons : Node3D
     readonly Node3D[] lanterns = new Node3D[3];
     float release, lastWatch;
     Vector3 lanternOrigin;
-    Node3D watch = null!;
+    Node3D watch = null!, relay = null!;
     Node3D car = null!, village = null!, wreck = null!, pip = null!, chart = null!, mara = null!;
 
     public override void _Ready()
@@ -29,6 +29,7 @@ public partial class Beacons : Node3D
         AddChild(secrets[Secret.Chimes] = SalvageArt.Chimes());
         AddChild(pickle);
         foreach (var gull in gulls) AddChild(gull);
+        AddChild(relay = SalvageArt.Signal(true));
         AddChild(watch = SalvageArt.Signal(false));
         AddChild(car = SalvageArt.Gondola());
         AddChild(village = SalvageArt.Signal(true));
@@ -46,10 +47,10 @@ public partial class Beacons : Node3D
         root.Rotation = new(.06f * Mathf.Sin(t * 2.5f), heading, .097f * Mathf.Sin(t * 2));
     }
 
-    public void Sync(Voyage v, float t, float finale, bool still)
+    public void Sync(Voyage v, float t, float finale, bool still, float vistaAge)
     {
         PierGulls(v,t,still);
-        LookoutGull(v,t,still);
+        LookoutGull(v,t,still,vistaAge);
         car.Visible = v.Beach?.Map.Cable != null;
         if (v.Beach?.Map.Cable is { } cable)
         {
@@ -66,6 +67,25 @@ public partial class Beacons : Node3D
             var beach = v.Beach!;
             var site = beach.Site(Stop.Cache);
             prop.Position = NativeStage3D.Point(v.Island.Position+site,.22f+beach.Map.Height(site)*.01f);
+        }
+        relay.Visible = false;
+        if (v.Beach is { Exploring:true, Secret:Secret.Relay } race)
+        {
+            relay.Visible = race.Searching || race.Dug;
+            if (race.Dug)
+            {
+                relay.Position = NativeStage3D.Point(v.Island.Position+race.Site(Stop.Inn),.6f);
+                relay.Scale = Vector3.One;
+            }
+            else if (race.Searching)
+            {
+                var origin = secrets[Secret.Relay].Position+Vector3.Up*.43f;
+                var hand = NativeStage3D.Point(v.Island.Position+race.Position,.87f+race.Elevation*.01f)
+                    + new Vector3(.46f,still ? 0 : .055f*Mathf.Sin(5*t),.12f);
+                float progress = still ? 1 : Mathf.SmoothStep(0,.28f,race.SearchTime);
+                relay.Position = origin.Lerp(hand,progress);
+                relay.Scale = Vector3.One*(.15f+progress*.47f);
+            }
         }
         foreach (var (stop,actor) in locals)
         {
@@ -92,10 +112,10 @@ public partial class Beacons : Node3D
             actor.Position = NativeStage3D.Point(v.Island.Position+site,.219f + shore.Map.Height(site)*.01f);
             if (stop==Stop.Kite)
             {
-                actor.Rotation = new(.28f,0,.05f*Mathf.Sin(t*2));
+                actor.Rotation = new(.28f,0,still ? 0 : .05f*Mathf.Sin(t*2));
                 actor.Scale = Vector3.One*Mathf.Lerp(.36f,1,Mathf.SmoothStep(96,222,V2.Distance(shore.Position,site)));
             }
-            if (stop==Stop.Charter) actor.Position += Vector3.Up*(.44f+.065f*Mathf.Sin(t*3));
+            if (stop==Stop.Charter) actor.Position += Vector3.Up*(still ? .44f : .44f+.065f*Mathf.Sin(t*3));
             if (stop is >=Stop.EastGate and <=Stop.WestGate && actor is MeshInstance3D paper)
             {
                 int i = stop-Stop.EastGate;
@@ -116,11 +136,19 @@ public partial class Beacons : Node3D
             }
             if (stop is Stop.Shell or Stop.Conch or Stop.Pearl)
                 actor.Scale = Vector3.One*(shore.HasLight(stop) && !shore.Chorus ? .55f : 1);
-            if (stop==Stop.Letter) actor.Position += Vector3.Up*(.18f+.067f*Mathf.Sin(t*3));
-            if (stop is Stop.Weaver or Stop.Sal or Stop.Cook or Stop.Keeper or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
+            if (stop==Stop.Letter) actor.Position += Vector3.Up*(still ? .18f : .18f+.067f*Mathf.Sin(t*3));
+            if (SalvageArt.Resident(stop))
             {
                 var d = shore.Position-site;
-                actor.Rotation = new(.04f*Mathf.Sin(t*2),d.Length()<250 ? -Mathf.Atan2(d.X,-d.Y) : Mathf.Pi,0);
+                float near = 1-Mathf.SmoothStep(180,320,d.Length());
+                float time = still ? 0 : t+(int)stop;
+                float heading = Mathf.LerpAngle(Mathf.Pi,-Mathf.Atan2(d.X,-d.Y),near);
+                actor.Rotation = new(.045f*Mathf.Sin(time*2),heading,0);
+                actor.Scale = Vector3.One*1.24f;
+                float wave = stop==Stop.Inn ? -.62f+near*(.53f+.11f*Mathf.Sin(time*4)) :
+                    stop is Stop.Hunter or Stop.Tea ? .09f*Mathf.Sin(time*3) :
+                    Mathf.Lerp(-1.65f,-.31f+.39f*Mathf.Sin(time*9),near);
+                actor.GetChild<Node3D>(0).Rotation = new(0,0,wave);
             }
         }
         bool carrying = v.Beach is { Lantern:true } bearer && (bearer.Guarded || bearer.Exploring && !bearer.Released);
@@ -130,9 +158,9 @@ public partial class Beacons : Node3D
             var captain = v.Beach!;
             var point = NativeStage3D.Point(v.Island.Position+captain.Position,.79f+captain.Elevation*.01f);
             var drift = NativeStage3D.Point(Itinerary.Pier-captain.Position).Normalized();
-            float lift = Mathf.Sin(t*2)*.072f;
+            float lift = still ? 0 : Mathf.Sin(t*2)*.072f;
             if (!captain.Released) release = t;
-            float age = Mathf.Min(1,(t-release)*.25f);
+            float age = still ? .42f : Mathf.Min(1,(t-release)*.25f);
             if (captain.LookingBack)
             {
                 watch.Position = point + drift*(.58f+age*7) + Vector3.Up*(lift+age*1.61f)

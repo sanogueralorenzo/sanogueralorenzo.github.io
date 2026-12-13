@@ -8,7 +8,19 @@ public partial class ShoreEffects : Node3D
     static readonly Color Gold = new("ffce4e"), Pearl = new("fff5cc"), Foam = new("6affed"), Red = new("ff4737"), Navy = new("271933");
     readonly List<(GameEvent Ev, float At, float Life)> sparks = new();
     EffectsGeometry paint = null!;
+    readonly List<(Vector3 Head,Vector3 Tip)> notes = new(3);
     float time, lastBattle;
+
+    public bool OverNote(Camera3D lens,Vector2 cursor)
+    {
+        foreach (var (head,tip) in notes)
+        {
+            var nearest = Geometry2D.GetClosestPointToSegment(cursor,lens.UnprojectPosition(head),lens.UnprojectPosition(tip));
+            if (cursor.DistanceSquaredTo(nearest)<30*30) return true;
+        }
+        return false;
+    }
+
     public override void _Ready()
     {
         paint = new(this,true);
@@ -28,6 +40,7 @@ public partial class ShoreEffects : Node3D
             "slash" or "lightning" or "dash" => .23f,
             "kill" or "bell" or "relic" or "fitted" or "buried" => .85f,
             "hoard" => 1.23f,
+            "ghostFlag" => 2.1f,
             "hit" or "ember" => .27f,
             _ => 0
         };
@@ -76,6 +89,7 @@ public partial class ShoreEffects : Node3D
     }
     public void Sync(Voyage v, float clock, float finale, bool still)
     {
+        notes.Clear();
         time = clock;
         if (!v.SeaClear) lastBattle = time;
         paint.Begin();
@@ -138,13 +152,14 @@ public partial class ShoreEffects : Node3D
         var path = Point(v.ChannelMarker-v.Position,0).LimitLength(10);
         if (path.Length()<3) return;
         var side = path.Normalized().Cross(Vector3.Up);
+        float spacing = Mathf.Lerp(.235f,.064f,Mathf.SmoothStep(4,9,Mathf.Abs(path.Z)));
         for (int i=0;i<3;i++)
         {
             float age = time-lastBattle-.4f-i*.5f;
             if (age<0) break;
             float wave = still ? 0 : Mathf.Sin(age*3);
             float scale = Mathf.SmoothStep(3,5,path.Length())*(still ? 1 : Mathf.SmoothStep(0,.2f,age));
-            var p = Point(v.Position,.08f)+path*(.31f+i*.235f)+side*(i==1 ? -.26f : .26f);
+            var p = Point(v.Position,.08f)+path*(.31f+i*spacing)+side*(i==1 ? -.68f : i==2 ? .84f : .26f);
             Note(p,wave,scale,Foam);
         }
     }
@@ -157,8 +172,30 @@ public partial class ShoreEffects : Node3D
         Disc(p,.082f*scale,Pearl);
         var stem = p+new Vector3(.087f,0,0)*scale;
         var top = stem+new Vector3(.048f,.33f,-.26f)*scale;
+        if (scale>.35f) notes.Add((p,top));
         paint.Ribbon(stem,top,.028f*scale,.028f*scale,Pearl);
         paint.Ribbon(top,top+new Vector3(.17f,-.11f,.07f)*scale,.062f*scale,.008f*scale,Gold);
+    }
+
+    void DrownedCrew(Shore shore,float age,bool still)
+    {
+        var site = shore.Site(Stop.GhostFlag);
+        var origin = Point(site,1.62f+(shore.Map.Height(site)-shore.Elevation)*.01f);
+        for (int i=0;i<3;i++)
+        {
+            float t = (age-(i==0 ? 0 : i==1 ? .32f : .54f))/1.54f;
+            if (t<=0 || t>=1) continue;
+            float size = Mathf.SmoothStep(0,.143f,t)*(1-Mathf.SmoothStep(.64f,1,t));
+            Vector3 Drift(float u) => origin+new Vector3(.64f+(i-1)*(.46f+u*1.33f),u*1.68f+.26f*Mathf.Sin(u*Mathf.Pi),u*.47f);
+            var note = Drift(still ? .36f : t);
+            if (!still)
+                for (int j=0;j<8;j++)
+                {
+                    float u = Mathf.Max(0,t-j*.039f);
+                    paint.Ribbon(Drift(u),Drift(Mathf.Max(0,u-.039f)),.007f*(8-j),.007f*(7-j),new(Foam,.1f*(8-j)*size));
+                }
+            Note(note,0,1.26f*size,Foam);
+        }
     }
 
     void Compass(Vector3 center, float radius, float remaining, bool still)
@@ -211,7 +248,6 @@ public partial class ShoreEffects : Node3D
             {
                 var at = Point(shore.SearchPoint,.26f+(shore.Map.Height(shore.SearchPoint)-shore.Elevation)*.01f);
                 Mark(at,shore.Secret==Secret.Relay ? Foam : Gold);
-                if (shore.Secret==Secret.Relay) Mark(foot,Foam);
                 if (shore.Secret==Secret.Salvage)
                 {
                     for (int i=0;i<3;i++) paint.Arc(at+Vector3.Up*i*.057f,.23f,0,Mathf.Tau,.032f,Pearl);
@@ -276,8 +312,19 @@ public partial class ShoreEffects : Node3D
                 var color = v.Risky ? Gold : Foam;
                 Mark(at, color);
                 paint.Arc(at, radius, 0, Mathf.Tau, .046f, Navy, 64);
-                paint.Arc(at, radius, 0, Mathf.Tau, .021f, color, 64);
-                if (shore.SignalProgress > 0)
+                paint.Arc(at, radius, 0, Mathf.Tau, shore.InSignal && v.Risky ? .043f : .021f, color, 64);
+                if (v.Risky)
+                {
+                    float segment = Mathf.Tau/Shore.SignalCost;
+                    for (int i=0;i<Shore.SignalCost;i++)
+                    {
+                        float start = i*segment-Mathf.Pi/2+.10f;
+                        paint.Arc(at,radius-.13f,start,segment-.20f,.088f,Navy,20);
+                        if (i<shore.SignalProgress*Shore.SignalCost)
+                            paint.Arc(at,radius-.13f,start,segment-.20f,.064f,Pearl,20);
+                    }
+                }
+                else if (shore.SignalProgress > 0)
                     paint.Arc(at, radius - .09f, -Mathf.Pi / 2, Mathf.Tau * shore.SignalProgress, .044f, Pearl, 64);
             }
             if (shore.Seeking) Mark(Point(shore.Relic), Gold);
@@ -343,6 +390,36 @@ public partial class ShoreEffects : Node3D
         }
     }
 
+    void FreeVoices(Vector3 origin,float t,bool still)
+    {
+        float burst = still ? .42f : Mathf.Sqrt(t);
+        float fade = 1-t*t;
+        for (int i=0;i<12;i++)
+        {
+            float a = i*Mathf.Tau/12;
+            float r = .85f+burst*(i%2==0 ? 1.52f : 1.13f);
+            var foot = origin+Polar(a,r);
+            var wing = Polar(a+Mathf.Pi/2,.094f*fade);
+            var tip = foot+Polar(a,.41f*fade)+Vector3.Up*.24f;
+            paint.Triangle(foot-wing,foot,tip,new(Gold,fade));
+            paint.Triangle(foot,foot+wing,tip,new(Pearl,fade));
+            paint.Arc(origin,r,a-.17f,.34f,.034f*fade,new(Gold,fade),6);
+        }
+        for (int i=-1;i<=1;i++)
+        {
+            var bend = new Vector3(i*1.42f,i==0 ? 1.71f : .77f,0);
+            Vector3 Path(float u) => origin.Lerp(Point(Shore.Beacon,.53f),u)+bend*Mathf.Sin(u*Mathf.Pi);
+            float size = Mathf.SmoothStep(0,.17f,t)*(1-Mathf.SmoothStep(.78f,1,t));
+            if (!still)
+                for (int j=0;j<10;j++)
+                {
+                    float u = Mathf.Max(0,t-.026f*j);
+                    paint.Ribbon(Path(u),Path(Mathf.Max(0,u-.026f)),.005f*(10-j),.005f*(9-j),new(Foam,.09f*(10-j)*size));
+                }
+            Note(Path(still ? .45f : t),0,1.38f*size,Foam);
+        }
+    }
+
     void SilverPair(Vector3 origin,float age,bool still)
     {
         for (int side=-1;side<=1;side+=2)
@@ -380,6 +457,11 @@ public partial class ShoreEffects : Node3D
         sparks.RemoveAll(s => time >= s.At + s.Life);
         foreach (var (ev, at, life) in sparks)
         {
+            if (ev.Kind=="ghostFlag")
+            {
+                if (shore!=null) DrownedCrew(shore,time-at,still);
+                continue;
+            }
             if (ev.Kind=="hoard")
             {
                 if (shore!=null) SilverPair(Point(shore.Position),time-at,still);
@@ -423,6 +505,8 @@ public partial class ShoreEffects : Node3D
                     paint.Ribbon(p + Polar(a, r*.89f), p + Polar(a+sign*sweep/30, r*.89f), width, width, new(counter ? Foam : Gold,.7f*(1-t)));
                 }
             }
+            else if (!atSea && ev.Kind=="kill" && ev.Value==2)
+                FreeVoices(p,t,still);
             else if (ev.Kind is "burrow" or "rise")
             {
                 float spread = ev.Kind=="rise" ? t : 1-t;

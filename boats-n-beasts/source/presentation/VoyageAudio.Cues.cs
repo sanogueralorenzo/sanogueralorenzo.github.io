@@ -260,5 +260,6 @@ public partial class VoyageAudio
             1.24f*(Answer(220,t-.4f) + Answer(261.63f,t-.9f) + Answer(293.66f,t-1.4f)) +
             .4f*Bell(587.33f,t-1.48f));
         Add("ghostFlag",2.5f,-13,t => FillSail(t) + Answer(196,t-.22f) + Answer(293.66f,t-.54f) + .5f*Bell(587.33f,t-.76f));
+        Add("mend",1.56f,-14,t => Answer(174.61f,t-.07f) + Answer(261.63f,t-.22f));
     }
 }

@@ -38,7 +38,6 @@ public partial class Game
         if (i < 0 || Received(i)) return;
         log.Letters |= 1 << i;
         letter = i;
-        log.Save();
     }
 
     float readingTime;
@@ -54,10 +53,16 @@ public partial class Game
 
     void OpenPost()
     {
-        readingTime = 0;
-        if (Unread != 0 && !IsNew(letter)) letter = BitOperations.TrailingZeroCount((uint)Unread);
+        if (log.Wins > 0 && IsNew(4)) letter = 4;
+        else if (Unread != 0 && !IsNew(letter)) letter = BitOperations.TrailingZeroCount((uint)Unread);
         else if (!Received(letter) && log.Letters != 0)
             letter = BitOperations.TrailingZeroCount((uint)log.Letters);
+        ShowLetter();
+    }
+
+    void ShowLetter()
+    {
+        readingTime = 0;
         Open(Page.Post);
     }
 

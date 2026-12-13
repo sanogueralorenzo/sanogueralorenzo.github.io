@@ -19,6 +19,7 @@ public sealed partial class Voyage
     public OceanWorld World { get; }
     public SeedRandom Random;
     public int SilverEarned { get; private set; }
+    public (int Silver, float Healing, float Bonus) BeaconReward { get; private set; }
     public VoyageMode Mode { get; private set; } = VoyageMode.Sailing;
     public bool IsActive => Mode is VoyageMode.Sailing or VoyageMode.Ashore or VoyageMode.Landing or VoyageMode.Returning;
     public bool Ended => Mode is VoyageMode.Defeat or VoyageMode.Victory;
@@ -144,10 +145,16 @@ public sealed partial class Voyage
         {
             Lit++;
             shore.BeaconLit = true;
-            SilverEarned += Stage == 1 && Risky ? 5 : 3;
+            int silver = Stage == 1 && Risky ? 5 : 3;
+            SilverEarned += silver;
             Events.Add(new("bell", Shore.Beacon));
             Mode = Stage == 2 ? VoyageMode.Victory : VoyageMode.Blessing;
-            if (Stage<2) Heal(20 + (Stage == 1 && !Risky ? 25 : 0) + (Charm == Keepsake.Bell ? 15 : 0));
+            if (Mode == VoyageMode.Blessing)
+            {
+                int healing = Stage == 1 && !Risky ? 45 : 20;
+                float restored = Heal(healing + (Charm == Keepsake.Bell ? 15 : 0));
+                BeaconReward = (silver, restored, Math.Max(0,restored-healing));
+            }
         }
         else if (AtBell && shore.Sailcloth) shore.TakeFlight(true);
         else if (LitHere && AtPier)

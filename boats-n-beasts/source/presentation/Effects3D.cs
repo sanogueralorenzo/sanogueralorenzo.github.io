@@ -80,8 +80,19 @@ public partial class Effects3D : Node3D
             var bow = World(voyage.Position,.19f);
             float angle = voyage.Heading-Mathf.Pi*.5f;
             float glow = Mathf.Min(1,voyage.VeilGuard*9);
-            foam.Arc(bow,1.09f,angle-1.22f,2.44f,.14f,Fade(Aqua,.64f*glow),28);
-            foam.Arc(bow,1.16f,angle-1.22f,2.44f,.034f,Fade(Cream,glow),28);
+            foam.Arc(bow,1.28f,angle-1.26f,2.52f,.15f,Fade(Ink,.82f*glow),28);
+            foam.Arc(bow,1.28f,angle-1.24f,2.48f,.123f,Fade(Aqua,.85f*glow),28);
+            foam.Arc(bow,1.39f,angle-1.24f,2.48f,.027f,Fade(Cream,glow),28);
+            for (int i=-1;i<=1;i++)
+            {
+                float a = angle+i*.73f;
+                var ray = new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                var hem = bow+ray*1.35f;
+                var along = ray.Cross(Vector3.Up)*.09f;
+                var point = ray*(i==0 ? .16f : .11f);
+                foam.Triangle(hem-along,hem+point,hem+along,Fade(Foam,glow));
+                foam.Triangle(hem-along,hem-point,hem+along,Fade(Cream,glow));
+            }
         }
         if (voyage.Beach == null) DrawWhirlpool(voyage);
         if (voyage.Weapon == (int)WeaponKind.Coil && voyage.Enemies.Count > 0) DrawCoil(voyage);

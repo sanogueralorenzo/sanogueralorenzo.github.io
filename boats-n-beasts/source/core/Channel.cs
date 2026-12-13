@@ -27,30 +27,56 @@ public sealed partial class Voyage
         }
     }
 
-    static readonly Dictionary<ChunkKey,Place[]> chart = StartingArea.Places.Where(OceanWorld.IsSolid)
-        .GroupBy(p=>OceanWorld.KeyAt(p.Position)).ToDictionary(g=>g.Key,g=>g.ToArray());
+    const float ChannelGap = 101, CellSize = 240;
+    static readonly Dictionary<ChunkKey,List<Place>> chart = Chart();
+    static ChunkKey Cell(Vector2 point) => new((int)MathF.Floor(point.X/CellSize),(int)MathF.Floor(point.Y/CellSize));
 
-    Vector2 plottedFrom, plottedTarget, turn;
+    static Dictionary<ChunkKey,List<Place>> Chart()
+    {
+        var cells = new Dictionary<ChunkKey,List<Place>>();
+        foreach (var place in StartingArea.Places.Where(OceanWorld.IsSolid))
+        {
+            float extent = place.Kind==PlaceKind.Harbor ? OceanWorld.ChunkSize : place.Shape?.Bounds ?? place.Radius;
+            var reach = new Vector2(extent+ChannelGap);
+            var low = Cell(place.Position-reach);
+            var high = Cell(place.Position+reach);
+            for (int x=low.X;x<=high.X;x++)
+            for (int y=low.Y;y<=high.Y;y++)
+            {
+                var key = new ChunkKey(x,y);
+                if (!cells.TryGetValue(key,out var coast)) cells[key] = coast = [];
+                coast.Add(place);
+            }
+        }
+        return cells;
+    }
+
+    readonly List<Place> offshore = [];
+    readonly Dictionary<Vector2,bool> water = new();
+    readonly Dictionary<Vector2,(Vector2 From,Vector2 Turn)> bearings = new();
+    readonly PriorityQueue<Vector2,float> frontier = new();
+    readonly Dictionary<Vector2,(Vector2 Previous,float Cost)> route = new();
 
     public Vector2 Channel => Bearing(Dock);
 
     Vector2 Bearing(Vector2 target)
     {
         if (Vector2.DistanceSquared(Position,target)<275*275) return target;
-        if (plottedTarget!=target || Vector2.DistanceSquared(Position,plottedFrom)>72*72)
-        {
-            plottedFrom = Position;
-            plottedTarget = target;
-            turn = PlotChannel(target);
-        }
-        return turn;
+        if (!bearings.TryGetValue(target,out var course) || Vector2.DistanceSquared(Position,course.From)>72*72)
+            bearings[target] = course = (Position,PlotChannel(target));
+        return course.Turn;
     }
 
     Vector2 PlotChannel(Vector2 target)
     {
-        var offshore = World.Loaded.Values.Where(c=>!StartingArea.Contains(c.Key))
-            .SelectMany(c=>c.Places).Where(OceanWorld.IsSolid).ToArray();
-        static bool Passable(Place[] coast,Vector2 point,float gap)
+        offshore.Clear();
+        foreach (var chunk in World.Loaded.Values)
+        {
+            if (StartingArea.Contains(chunk.Key)) continue;
+            foreach (var place in chunk.Places)
+                if (OceanWorld.IsSolid(place)) offshore.Add(place);
+        }
+        static bool Passable(List<Place> coast,Vector2 point,float gap)
         {
             foreach (var p in coast)
             {
@@ -61,11 +87,10 @@ public sealed partial class Voyage
         }
         bool Open(Vector2 point,float gap)
         {
-            var key = OceanWorld.KeyAt(point);
-            for (int y=key.Y-1;y<=key.Y+1;y++)
-            for (int x=key.X-1;x<=key.X+1;x++)
-                if (chart.TryGetValue(new(x,y),out var coast) && !Passable(coast,point,gap)) return false;
-            return Passable(offshore,point,gap);
+            if (!chart.TryGetValue(Cell(point),out var coast)) return Passable(offshore,point,gap);
+            if (gap!=ChannelGap) return Passable(coast,point,gap) && Passable(offshore,point,gap);
+            if (!water.TryGetValue(point,out bool clear)) water[point] = clear = Passable(coast,point,gap);
+            return clear && Passable(offshore,point,gap);
         }
         bool Clear(Vector2 end)
         {
@@ -75,30 +100,30 @@ public sealed partial class Voyage
             return true;
         }
         if (Clear(target)) return target;
-        var queue = new PriorityQueue<Vector2,float>();
-        var previous = new Dictionary<Vector2,Vector2>();
+        frontier.Clear();
+        route.Clear();
         const float step = 105;
         var origin = Vector2.Round(Position/step)*step;
-        var cost = new Dictionary<Vector2,float> { [origin]=0 };
-        queue.Enqueue(origin,0);
-        while (queue.TryDequeue(out var point,out _) && cost.Count<3000)
+        route[origin] = (origin,0);
+        frontier.Enqueue(origin,0);
+        while (frontier.TryDequeue(out var point,out _) && route.Count<3000)
         {
             if (Vector2.DistanceSquared(point,target)<155*155)
             {
-                while (previous[point]!=origin && !Clear(point)) point = previous[point];
+                while (route[point].Previous!=origin && !Clear(point)) point = route[point].Previous;
                 return point;
             }
+            float traveled = route[point].Cost;
             for (int x=-1;x<=1;x++)
             for (int y=-1;y<=1;y++)
             {
                 if (x==0 && y==0) continue;
                 var next = point + new Vector2(x,y)*step;
-                float distance = cost[point]+(x*y==0 ? step : step*MathF.Sqrt(2));
-                if (cost.TryGetValue(next,out float known) && known<=distance) continue;
-                if (!Open(next,point==origin ? 64 : 101) || point==origin && !Clear(next)) continue;
-                previous[next] = point;
-                cost[next] = distance;
-                queue.Enqueue(next,distance+Vector2.Distance(next,target));
+                float distance = traveled+(x*y==0 ? step : step*MathF.Sqrt(2));
+                if (route.TryGetValue(next,out var known) && known.Cost<=distance) continue;
+                if (!Open(next,point==origin ? 64 : ChannelGap) || point==origin && !Clear(next)) continue;
+                route[next] = (point,distance);
+                frontier.Enqueue(next,distance+Vector2.Distance(next,target));
             }
         }
         return target;

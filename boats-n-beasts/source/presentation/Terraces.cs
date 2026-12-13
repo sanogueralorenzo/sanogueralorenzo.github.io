@@ -148,7 +148,7 @@ public static partial class EnvironmentArt3D
                 n=n.Normalized();
                 art.Triangle(last[i],last[k],row[i],color,color,cap,n,n,n);
                 art.Triangle(last[k],row[k],row[i],color,cap,cap,n,n,n);
-                if (cliff || i%2==1 || j>=5 && i%4==0) continue;
+                if (cliff || i%2==1 || j>=5 && i%4==0 || hill.Height<200 && (i+j)%4==0) continue;
                 var p=last[i].Lerp(row[i],rng.Range(.2f,.75f));
                 var point=origin+new V2(p.X,p.Z)*100;
                 if (map.Areas.Any(t=>V2.Distance(point,t.Center)<t.Radius+31) ||

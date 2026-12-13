@@ -88,6 +88,13 @@ public partial class Game
             case Page.Help: Help(); break;
             case Page.Pause: AtAnchor(); break;
             case Page.Chart: IslandChart(run.Beach!); return;
+            case Page.Quit:
+                Panel(log.Unsaved ? "Quit without saving?" : "Progress saved", "L A N T E R N   H A R B O R",720,468);
+                Label(log.Unsaved ? "Quitting now will lose your latest changes." : "Your captain’s log is up to date.",720,402,22,Paper,text,648);
+                Label(log.Unsaved ? "We’ll keep trying while you wait." : AtHome || run.Ended ? "Ready to quit." : "You’ll start a new voyage next time.",720,443,20,SeaGlass,bold,648);
+                Row("Back",720,510,460,Back);
+                Row(log.Unsaved ? "Quit without saving" : "Quit",720,584,460,CloseGame);
+                break;
             case Page.Leave:
                 Panel("End this voyage?","L A N T E R N   H A R B O R",720,468);
                 Label("Your next voyage starts at the first passage.",720,402,22,Paper,text,648);
@@ -114,7 +121,7 @@ public partial class Game
         Bar(294,391,314,12,run.Health/Voyage.MaxHealth,SeaGlass);
         bool chart = run.Mode==VoyageMode.Ashore;
         Row("Resume",451,chart ? 449 : 470,342,Resume);
-        if (chart) Row("Island chart",451,514,342,() => Open(Page.Chart));
+        if (chart) Row(Pad ? "Island chart   ·   View" : "Island chart   ·   M",451,514,342,() => Open(Page.Chart));
         Row("Controls",451,chart ? 579 : 542,342,() => Open(Page.Help));
         Row("Options",451,chart ? 644 : 614,342,() => Open(Page.Settings));
         Row("Return to harbor",451,chart ? 709 : 686,342,() => Open(Page.Leave));
@@ -168,7 +175,7 @@ public partial class Game
                     3 => $"Last lantern   ·   {LastLantern(shore)}",
                     4 => "Festival   ·   3 silver earned",
                     _ => $"Lanterns   {shore.Lights}/4   ·   Light all for 3 silver"
-                } : $"Lanterns × {shore.Lights}   ·   Faster circle charge",true);
+                } : $"Lanterns {shore.Lights}/4   ·   Circles start {shore.SignalStart*100:0}% full",true);
             if (shore.Lantern && !shore.Released) Entry("Float Sal’s lantern at the overlook",true);
             if (shore.Secret == Secret.Chimes && shore.Lights is > 0 and < 3)
                 Entry($"Mara’s song   ·   Find {MissingNotes(shore)}",true);
@@ -208,7 +215,7 @@ public partial class Game
         Row("Keepsakes",x,582,390,() => Open(Page.Keepsakes,(int)log.Charm));
         Row(Unread != 0 ? "Captain’s log   ·   New post" : log.Letters == 0 ? "Captain’s log" : $"Captain’s log   ·   {LetterCount} / {Postbag.Length} letters",x,649,390,() => Open(Page.Journal));
         Row("Options",x,716,390,() => Open(Page.Settings));
-        Row("Quit",x,783,390,CloseGame);
+        Row("Quit",x,783,390,RequestQuit);
         Label("D E M O     /     O N E   V O Y A G E",x,856,15,Mist,bold,450,true);
         Frame(new(808,745,560,99),new(Dark,.85f),new(Brass,.58f),15);
         if (offer)
@@ -336,12 +343,12 @@ public partial class Game
     void Help()
     {
         Panel("At the helm","C O N T R O L S",854,760);
-        string[] inputs = ["Move", "Boost at sea / dodge ashore", "Ring pulse / strike", "Dock, ring bell or board", "Pause"];
-        string[] keys = ["WASD or arrows", "Space", "F", "E", "Esc"];
-        string[] pad = ["Left stick", "B", "X", "A", "Start"];
+        string[] inputs = ["Move", "Boost at sea / dodge ashore", "Ring pulse / strike", "Dock, ring bell or board", "Island chart ashore", "Pause"];
+        string[] keys = ["WASD or arrows", "Space", "F", "E", "M", "Esc"];
+        string[] pad = ["Left stick", "B", "X", "A", "View", "Start"];
         for (int i=0;i<inputs.Length;i++)
         {
-            float y=255+i*55;
+            float y=246+i*47;
             Label(inputs[i],526,y,20,Paper,bold,365);
             Label(keys[i],865,y,20,SeaGlass,bold,180);
             Label(pad[i],1032,y,20,Brass,bold,148);
@@ -381,8 +388,9 @@ public partial class Game
         int next = NextFitting();
         if (next < 0) return "You own every fitting in the shipyard";
         int gap = Price[next] - log.Silver;
-        return gap > 0 ? $"Shipyard   ·   {log.Silver} silver saved   ·   {gap} more for {Arms[next]}"
-            : $"Shipyard   ·   {log.Silver} silver saved   ·   Fit {Arms[next]} for {Price[next]} silver";
+        string balance = log.Unsaved ? $"{log.Silver} silver in your purse" : $"{log.Silver} silver saved";
+        return gap > 0 ? $"Shipyard   ·   {balance}   ·   {gap} more for {Arms[next]}"
+            : $"Shipyard   ·   {balance}   ·   Fit {Arms[next]} for {Price[next]} silver";
     }
 
     void Result()

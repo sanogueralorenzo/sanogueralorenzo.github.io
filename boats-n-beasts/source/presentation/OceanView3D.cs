@@ -21,12 +21,13 @@ public partial class OceanView3D : Node3D
     readonly Beacons beacons = new();
     readonly ShoreEffects shoreEffects = new();
     Node3D boat = null!, hero = null!, skipper = null!, mastLight = null!;
+    static readonly StringName MendParameter = "mend_start";
     static readonly StringName WindParameter = "canvas_wind";
     MeshInstance3D mainsail = null!;
     Vector2 canvasWind;
     float vistaStart;
     public int? PreviewFitting;
-    (int Weapon,int Rank,int Rigging,Stop Hand,bool Flag)? fitting;
+    (int Weapon,int Rank,int Rigging,Stop Hand,bool Flag,bool Veil)? fitting;
     public float Finale { get; private set; }
     V2 diveTravel;
     float diveEnd, pitch, arrival, night = .64f, squall, panorama, soaring;
@@ -65,6 +66,7 @@ public partial class OceanView3D : Node3D
     }
     public Vector2 Screen(V2 p, float height = 0) => stage.Screen(p,height) - (GetViewport().GetVisibleRect().Size-new Vector2(1440,900))*.5f;
     HarborLife? Harbor => scenery.GetValueOrDefault("home:harbor") as HarborLife;
+    public bool OverNote(Vector2 screen) => shoreEffects.OverNote(stage.Lens,screen);
     public bool OverNell(Vector2 screen) => Harbor is { Visible:true } port && port.OverNell(stage.Lens,screen);
     public V2 WorldPoint(Vector2 screen)
     {
@@ -89,6 +91,7 @@ public partial class OceanView3D : Node3D
     {
         if (ev.Kind == "vista") vistaStart = Clock;
         if (ev.Kind == "pulse") beacons.Pulse(Clock);
+        if (ev.Kind == "mend") mainsail.SetInstanceShaderParameter(MendParameter,Clock);
         if (ev.Kind == "hurt") Impact = 1;
         if (ev.Kind == "calm")
         {
@@ -195,7 +198,7 @@ public partial class OceanView3D : Node3D
         squall = Mathf.MoveToward(squall, !Menu && Voyage.Stage == 2 && !Voyage.Ended ? 1 : 0, dt * .26f);
         stage.Advance(Clock, night, squall);
         SyncScenery();
-        beacons.Sync(Voyage, Clock, Finale, ReducedMotion);
+        beacons.Sync(Voyage, Clock, Finale, ReducedMotion, Clock-vistaStart);
         SyncBoat(dt);
         shoreEffects.Visible = shore is not { LookingBack:true };
         if (!shoreEffects.Visible) stage.Overlook(hero.Position,boat.Position);
@@ -308,12 +311,12 @@ public partial class OceanView3D : Node3D
         int weapon = PreviewFitting ?? Voyage.Weapon;
         int rank = Math.Max(1,Voyage.Weapons[weapon]);
         var crew = Voyage.Stage==2 || Voyage.Mode==VoyageMode.Returning ? Voyage.Deckhand : Stop.None;
-        var signature = (weapon,rank,Voyage.Rigging,crew,Voyage.GhostFlag);
+        var signature = (weapon,rank,Voyage.Rigging,crew,Voyage.GhostFlag,Voyage.Veil);
         if (fitting != signature)
         {
             fitting = signature;
             boat?.QueueFree();
-            boat = ActorArt3D.Boat(weapon,rank,Voyage.Rigging,Voyage.GhostFlag);
+            boat = ActorArt3D.Boat(weapon,rank,Voyage.Rigging,Voyage.GhostFlag,Voyage.Veil);
             skipper = boat.GetNode<Node3D>("Sculpture/Skipper");
             mainsail = boat.GetNode<MeshInstance3D>("Sculpture/MainSail");
             canvasWind = default;

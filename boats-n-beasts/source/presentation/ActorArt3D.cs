@@ -14,13 +14,14 @@ public static partial class ActorArt3D
         DarkWood = new("704429"), Brass = new("d5a664"), Glass = new("284958"),
         Coral = new("e65b3c"), Pupil = new("192e31"), Teal = new("28bdc441"), Purple = new("8146ba");
 
-    public static Node3D Boat(int weapon, int rank, int rigging, bool ghostFlag = false)
+    public static Node3D Boat(int weapon, int rank, int rigging, bool ghostFlag = false, bool veil = false)
     {
-        string key = $"boat-{weapon}-{rank}";
+        string key = $"boat-{weapon}-{rank}-{veil}";
         if (!Cache.TryGetValue(key, out var mesh))
         {
             var b = new ActorGeometry();
             BuildBoat(b, weapon, rank);
+            if (veil) BowSilk(b);
             // The visual hull is larger than its simulation collider.
             b.Scale(BoatScale);
             Cache[key] = mesh = b.Mesh(Material);
@@ -205,7 +206,7 @@ public static partial class ActorArt3D
             }
         }
         Vector3 Flag(float u, float v) => new((rigging==2 ? .63f : .45f)*u,1.55f+.088f*v,.015f+.18f*u);
-        if (ghostFlag) SalvageArt.GhostFlag(b,Flag(0,0)+Vector3.Up*.05f,true);
+        if (ghostFlag) SalvageArt.GhostFlag(b,Flag(0,0)+Vector3.Up*.07f,true);
         else for (int i=0;i<10;i++)
         {
             float u=i*.1f, end=u+.1f;
@@ -236,6 +237,34 @@ public static partial class ActorArt3D
                 for (int j=0;j<=4;j++) strand[j] = Cloth(i,j/4f);
                 b.Tube(strand,.012f,sun,5);
             }
+        }
+    }
+
+    static void BowSilk(ActorGeometry b)
+    {
+        Color jade = new("1ca99b"), sun = new("ffcd66");
+        b.Sphere(new(0,.329f,-.632f),new(.082f,.052f,.067f),jade);
+        b.Crystal(new(0,.329f,-.699f),new(.037f,.046f,.018f),sun);
+        foreach (int side in new[]{-1,1})
+        {
+            Vector3 Edge(float t,float hem)
+            {
+                float drape = Mathf.Sin(t*Mathf.Pi);
+                return new(side*(.05f+.228f*t+.082f*drape+hem*(.018f+.032f*drape)),
+                    .336f-.115f*drape-hem*(.022f+.049f*drape),-.638f+.42f*t);
+            }
+            var normal = new Vector3(side,1,-1);
+            for (int i=0;i<10;i++)
+            {
+                float a=i*.1f,z=a+.1f;
+                void Strip(float top,float bottom,Color color) =>
+                    b.Polygon([Edge(a,top),Edge(z,top),Edge(z,bottom),Edge(a,bottom)],color,normal);
+                Strip(-1,-.78f,sun);
+                Strip(-.78f,.50f,jade);
+                Strip(.50f,.73f,Cream);
+                Strip(.73f,1,Glass);
+            }
+            b.Sphere(Edge(1,0),new(.042f,.048f,.043f),sun);
         }
     }
 

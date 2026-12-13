@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Harbor, Gear, Keepsakes, Journal, Post, Settings, Help, Pause, Chart, Leave, Blessing, Reunion, Result, Play }
+    enum Page { Harbor, Gear, Keepsakes, Journal, Post, Settings, Help, Pause, Chart, Leave, Quit, Blessing, Reunion, Result, Play }
     readonly CaptainLog log = new();
     readonly VoyageAudio sound = new();
     readonly OceanView3D ocean = new();
@@ -64,7 +64,7 @@ public partial class Game : Node2D
         if (readLetter)
         {
             Open(Page.Journal);
-            OpenPost();
+            ShowLetter();
         }
         else sound.Cue("return");
     }
@@ -142,7 +142,8 @@ public partial class Game : Node2D
                 sound.Cue("gulls");
                 break;
             case "answer":
-                Say("Nell", "Mara knows that tune. Follow the gold to Blossom Key!", 4);
+                Say("Nell", log.Runs==1 ? "Mara heard you! Light three beacons to bring her home." :
+                    "Mara knows that tune. Follow the gold to Blossom Key!", 4);
                 break;
             case "wave" when run.Stage == 0 && run.Beach != null && log.Lit == 0:
                 if (ev.Value == 2) Say("Nell", "Out of the circle before it bursts!", 3);
@@ -152,7 +153,7 @@ public partial class Game : Node2D
             case "summit":
                 if (run.Stage == 0) Say("Nell", "When the arrows close, dodge. Then strike!", 4);
                 else if (run.Stage == 1) Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
-                    "Stay in the lit circle. Its light will stun the choir.", 4);
+                    "Fill the circle to stun the choir. Dodge out and back!", 4);
                 else Say("Vesper", run.Beach!.Chorus ? "Your last note for Mara." : "Give me the last note and you can go home.");
                 break;
             case "choice":
@@ -193,7 +194,6 @@ public partial class Game : Node2D
                 break;
             case "relic":
                 log.Charts |= 1 << (run.Stage == 0 ? 0 : run.Risky ? 2 : 1);
-                log.Save();
                 Say("Mara’s log", run.Stage == 0 ? "I tied my red scarf to the bell. You’ll know it’s mine." :
                     run.Risky ? "Vesper sang in your voice. I followed it onto the rocks." :
                     "Vesper took my voice. I can still ring the bells.", Shore.ReadingTime);
@@ -204,7 +204,7 @@ public partial class Game : Node2D
             case "clear":
                 if (run.Beach == null) Say("Channel clear", run.Stage == 2 ? "Vesper fled ashore. Follow the stolen voices." :
                     run.CanDock ? "The bell is high above the pier. Follow the lamps." : "Bring the ship alongside the pier.");
-                else if (run.Stage==2) Say("Mara", "I’m here. Ring the last bell and I’ll answer.");
+                else if (run.Stage==2) Say("Mara", "Ring it. I’ll answer.");
                 else Say("Shore clear", "Ring the bell beneath the lantern.");
                 break;
             case "surge":
@@ -255,6 +255,7 @@ public partial class Game : Node2D
     {
         if (closing) return;
         float dt = (float)Math.Min(delta,.05);
+        bool wasUnsaved = log.Unsaved;
         log.Retry(dt);
         clock += dt;
         screenAge += dt;
@@ -285,7 +286,7 @@ public partial class Game : Node2D
         }
         float speed = !Playing ? 0 : run.Beach is { } shore ? shore.Velocity.Length() / 235 : run.Velocity.Length() / run.Speed;
         sound.Mix(dt, speed, run.Beach, Playing && Battle, Playing && Guardian, paused, log.Music * .1f, log.Effects * .1f);
-        if (page!=Page.Chart) QueueRedraw();
+        if (page!=Page.Chart || wasUnsaved!=log.Unsaved) QueueRedraw();
     }
 
     void Tick(float dt)
@@ -293,25 +294,27 @@ public partial class Game : Node2D
         var input = ReadSail();
         ocean.Destination = destination;
         var prior = run.Mode;
+        var discoveries = (log.Charts, log.Letters, log.Lit);
         run.Tick(dt, input);
         SeaWarning();
         foreach (var ev in run.Events) Dispatch(ev);
         run.Events.Clear();
-        if (run.SilverEarned > banked)
+        bool earned = run.SilverEarned > banked;
+        if (earned)
         {
             log.Silver += run.SilverEarned - banked;
             banked = run.SilverEarned;
-            log.Save();
         }
+        bool ended = prior != run.Mode && run.Ended;
+        bool won = ended && run.Mode == VoyageMode.Victory;
+        if (won) log.Wins++;
+        if (earned || ended || discoveries != (log.Charts, log.Letters, log.Lit)) log.Save();
         if (prior == run.Mode) return;
         destination = null;
         if (run.Mode == VoyageMode.Blessing) ShowPage(Page.Blessing);
-        else if (run.Ended)
+        else if (ended)
         {
-            bool won = run.Mode == VoyageMode.Victory;
             newKeepsakes = string.Join("   ·   ", lockedAtLaunch.Where(log.Owns).Select(k => Charms[(int)k]));
-            if (won) log.Wins++;
-            log.Save();
             if (won) sound.Cue("victory");
             ShowPage(won ? Page.Reunion : Page.Result);
         }
@@ -324,7 +327,7 @@ public partial class Game : Node2D
                     "Did you light all four lamps in Lantern Village?"), 5);
             else Say("Nell", run.Choosing ? "The wreck has crew for hire. You’ll reload faster on the last crossing." : "Those lights in the storm are moving.");
         }
-        else if (run.Mode == VoyageMode.Landing) messageLife = 0;
+        else if (run.Mode == VoyageMode.Landing) messageLife = counterLife = 0;
         else if (run.Mode == VoyageMode.Ashore)
             Say("Nell", run.Stage==2 ? "Sal’s up the trail. Listen for Mara in the shells." :
                 "Golden lamps mark the climb. The other paths are yours.", 4);
@@ -332,14 +335,30 @@ public partial class Game : Node2D
 
     public override void _Notification(int what)
     {
-        if (what == NotificationWMCloseRequest) CloseGame();
-        if (what == NotificationApplicationFocusIn) backgrounded = false;
+        if (what == NotificationWMCloseRequest) RequestQuit();
+        if (what == NotificationApplicationFocusIn)
+        {
+            backgrounded = false;
+            stickHeld = Stick.LengthSquared() > .23f;
+        }
         if (what == NotificationApplicationFocusOut)
         {
             backgrounded = true;
             pressed = -1;
             if (Playing) Pause();
         }
+    }
+    void RequestQuit()
+    {
+        if (closing || page == Page.Quit) return;
+        if (log.Unsaved) log.Save();
+        if (!log.Unsaved)
+        {
+            CloseGame();
+            return;
+        }
+        if (Playing) Pause();
+        Open(Page.Quit);
     }
     async void CloseGame()
     {
@@ -363,6 +382,15 @@ public partial class Game : Node2D
         if (id != device) return;
         device = -1;
         if (Playing) Pause(true);
+        else if (paused)
+        {
+            controllerLost = true;
+            if (page == Page.Chart && history.Count == 0)
+            {
+                history.Push((Page.Pause,0));
+                QueueRedraw();
+            }
+        }
     }
     void Pause(bool disconnected = false)
     {

@@ -59,6 +59,8 @@ public sealed class Headlands
         ];
         MidpointX = (Areas.Min(a=>a.Center.X-a.Radius)+Areas.Max(a=>a.Center.X+a.Radius))*.5f;
         Slopes = style==0 ? [
+            (0,new(new(-529,1720),553,179)),
+            (1,new(new(694,1770),471,158)),
             (10,new(new(-776,-213),768,495)),
             (11,new(new(-653,-1454),1050,698)),
             (12,new(new(326,-1005),843,801)),
@@ -178,7 +180,7 @@ public sealed class Headlands
         };
         int approach = ascent[^2];
         float meadow = style switch { 0 => 338, 1 => 127, 2 => 310, _ => 212 };
-        Trails = [Join(0,1,94,Trail.Ridge),Join(approach,5,85),Join(0,2,68),Join(2,3,60,Trail.Ladder),
+        Trails = [Join(0,1,94,Trail.Ridge,style==0 ? 172 : 0),Join(approach,5,85),Join(0,2,68),Join(2,3,60,Trail.Ladder),
                   Join(1,3,87,Trail.Ridge,meadow),Join(0,4,71),Join(4,1,64,style==1 ? Trail.Bridge : Trail.Ridge),.. spur];
         if (style==1) Cable = Trails.Single(t=>t.Lift);
         uphill = new int[Areas.Length];
@@ -308,9 +310,9 @@ public sealed class Headlands
             var offset = center-point;
             if (offset.LengthSquared() > (radius+65)*(radius+65)) continue;
             var face = OceanWorld.Unit(offset);
-            if (Vector2.Dot(direction,face)<.60f) continue;
+            if (Vector2.Dot(direction,face)<.5f) continue;
             var tangent = new Vector2(-face.Y,face.X);
-            var side = tangent*MathF.CopySign(116,Vector2.Dot(direction,tangent));
+            var side = tangent*MathF.CopySign(50,Vector2.Dot(direction,tangent));
             var detour = point + side;
             return Vector2.DistanceSquared(detour,Walk(point,detour))>45*45 ? point-side : detour;
         }

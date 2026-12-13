@@ -73,13 +73,11 @@ public partial class Game
             if (run.CanAnswer) interact = true;
             return;
         }
-        if (run.Answered)
-            for (int i=0;i<StartingArea.Chimes.Length;i++)
-                if (run.ChimeActive(i) && ocean.Screen(StartingArea.Chimes[i],.36f).DistanceSquaredTo(cursor)<34*34)
-                {
-                    destination = run.Dock;
-                    return;
-                }
+        if (ocean.OverNote(screen))
+        {
+            destination = run.Dock;
+            return;
+        }
         var point = ocean.WorldPoint(screen);
         foreach (var marker in seaMarkers)
             if (marker.Bounds.HasPoint(cursor) || marker.Arrow.DistanceSquaredTo(cursor) <= 26*26)
@@ -173,7 +171,7 @@ public partial class Game
     }
     void Step(int direction)
     {
-        if (buttons.Count == 0) return;
+        if (buttons.Count < 2) return;
         pressed = -1;
         focus = (focus + direction + buttons.Count) % buttons.Count;
         sound.Cue("click");
@@ -187,7 +185,7 @@ public partial class Game
     {
         if (history.TryPop(out var previous)) ShowPage(previous.Page,previous.Focus);
         else if (page==Page.Play) Pause();
-        else if (page==Page.Pause) Resume();
+        else if (page is Page.Pause or Page.Chart) Resume();
         else if (page==Page.Result && screenAge >= .12f) Home();
     }
 
@@ -262,6 +260,17 @@ public partial class Game
         {
             if (screenAge >= .35f && (k is Key.Enter or Key.KpEnter or Key.Escape || joy is JoyButton.A or JoyButton.B or JoyButton.Start))
                 ShowPage(Page.Result);
+            return;
+        }
+        if ((k == Key.M || joy == JoyButton.Back) && run.Mode==VoyageMode.Ashore)
+        {
+            if (page==Page.Chart) Back();
+            else if (page==Page.Pause) Open(Page.Chart);
+            else if (Playing)
+            {
+                paused = true;
+                ShowPage(Page.Chart);
+            }
             return;
         }
         if (k == Key.Escape || joy == JoyButton.Start)

@@ -10,16 +10,21 @@ public sealed partial class Shore
     ];
 
     public Vector2? Signal { get; private set; }
+    public const int SignalCost = 3;
+    public float SignalStart => risky ? 0 : Lights*.16f;
     public float SignalProgress { get; private set; }
     public float SignalRadius => risky ? Reach : 135;
-    bool InSignal => Signal is { } point && Vector2.Distance(Position, point) <= SignalRadius;
+    public bool InSignal => Signal is { } point && Vector2.Distance(Position, point) <= SignalRadius;
     public CueShape LastHit { get; private set; }
     public int Wave { get; private set; }
     public const float ReadingTime = 4.8f;
     public int WaveCount => island == 2 ? 1 : Packs[island].Length;
     public string Objective => Wave == 0 ? "Climb to the beacon" : Clear ? "Reach the beacon" : Seeking ? "Recover the chart scrap"
         : Wave == 2 && Relic != default ? "Mara’s chart recovered"
-        : Signal.HasValue ? risky ? $"Strike the lantern  ·  {(int)(SignalProgress * 3)}/3" : "Stay in the lantern circle"
+        : risky && Signal.HasValue && !InSignal ? "Enter the gold ring"
+        : Signal.HasValue && risky ? $"Strike the lantern  ·  {(int)(SignalProgress * SignalCost)}/{SignalCost}"
+        : InSignal ? $"Hold the circle  ·  {MathF.Max(.1f,(1-SignalProgress)*SignalCost):0.0}s"
+        : Signal.HasValue ? "Reach the lantern circle"
         : Buried ? $"Defeat the guards   ·   {Enemies.Count} left"
         : Silenced ? Vector2.Distance(Position, Crown!.Position) <= Reach + Lunge + Crown.Radius
             ? "Vesper silenced   ·   Strike!" : "Vesper silenced   ·   Close in"
@@ -60,7 +65,7 @@ public sealed partial class Shore
         events.Add(new("wave", Position, Wave));
         if (island == 1)
         {
-            SignalProgress = risky ? 0 : Lights*.16f;
+            SignalProgress = SignalStart;
             Signal = Wave switch
             {
                 1 => new(233, 234),
@@ -113,7 +118,7 @@ public sealed partial class Shore
 
     void ChargeSignal(float amount)
     {
-        SignalProgress = Math.Min(1, SignalProgress + amount / 3);
+        SignalProgress = Math.Min(1, SignalProgress + amount / SignalCost);
         var point = Signal!.Value;
         if (risky) events.Add(new("hit", point));
         if (SignalProgress < 1) return;

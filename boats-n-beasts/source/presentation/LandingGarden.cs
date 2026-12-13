@@ -286,12 +286,35 @@ public partial class Beacons
 
     public void Pulse(float clock) => pulseAt = clock;
 
-    void LookoutGull(Voyage v,float clock,bool still)
+    void LookoutGull(Voyage v,float clock,bool still,float vistaAge)
     {
         pickle.Visible = false;
         if (!v.Gull) freed = clock;
         float spread = 1;
-        if (v.Beach is { Secret:Secret.Chest, Exploring:true } beach)
+        if (v.Gull && v.Beach is { LookingBack:true } hill)
+        {
+            var start = NativeStage3D.Point(v.Island.Position+hill.Position,1.42f+hill.Elevation*.01f);
+            var end = NativeStage3D.Point(v.Position,5.8f);
+            var forward = (end-start) with { Y=0 };
+            forward = forward.Normalized();
+            var left = Vector3.Up.Cross(forward);
+            Vector3 Course(float age)
+            {
+                if (age>=6)
+                {
+                    float a = (age-6)*1.2f;
+                    return end+left*(8-4*Mathf.Cos(a))+forward*4*Mathf.Sin(a);
+                }
+                return (start+left*1.2f).BezierInterpolate(start+left*10+forward*2+Vector3.Up*3,
+                    end+left*4-forward*9.6f+Vector3.Up*2,end+left*4,age/6);
+            }
+            float t = still ? .34f : vistaAge;
+            pickle.Position = Course(t);
+            var flight = (Course(t+.01f)-pickle.Position).Normalized();
+            float roll = Mathf.SmoothStep(0,1,t)*.37f-.54f*Mathf.SmoothStep(4.8f,6,t);
+            pickle.Rotation = new(Mathf.Asin(flight.Y),Mathf.Atan2(-flight.X,-flight.Z),roll);
+        }
+        else if (v.Beach is { Secret:Secret.Chest, Exploring:true } beach)
         {
             float age = clock-freed;
             if (v.Gull && (still || age>3)) return;

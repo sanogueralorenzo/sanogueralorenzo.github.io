@@ -5,6 +5,8 @@ public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, 
 
 public sealed partial class Shore
 {
+    public const int CiderHealing = 22;
+
     public Vector2 Site(Stop stop)
     {
         int side = island == 0 || risky ? 1 : -1;
@@ -14,6 +16,7 @@ public sealed partial class Shore
             Stop.Inn => Headlands.Port + new Vector2(-side*176,-88),
             Stop.Angler => Map.Areas[2].Center + new Vector2(0,278),
             Stop.Cache => Map.Areas[3].Center + new Vector2(-side*155,40),
+            Stop.Rigger when risky && Dug => Map.RunnerEnd + new Vector2(72,80),
             Stop.Rigger => Map.Areas[4].Center + new Vector2(0,-42),
             Stop.Post => Map.Areas[6].Center + new Vector2(-136,96),
             Stop.Market => new(465,-1415),
@@ -50,7 +53,11 @@ public sealed partial class Shore
         {
             if (!Exploring || Searching || Riding || Flying || Climbing) return Stop.None;
             for (var stop=Stop.Cook;stop<=Stop.Lookout;stop++)
-                if (Available(stop) && Vector2.DistanceSquared(Position,Site(stop)) < 114*114) return stop;
+            {
+                if (!Available(stop)) continue;
+                float reach = stop==Stop.Vista && island==0 ? 238 : 114;
+                if (Vector2.DistanceSquared(Position,Site(stop)) < reach*reach) return stop;
+            }
             return Stop.None;
         }
     }
@@ -191,7 +198,7 @@ public sealed partial class Voyage
                 break;
             case Stop.Inn:
                 shore.Drank = true;
-                Heal(22);
+                Heal(Shore.CiderHealing);
                 Tell("drink");
                 break;
             case Stop.Cache:

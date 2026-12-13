@@ -413,7 +413,7 @@ public partial class Game
         {
             bool interact = beach.Exploring && !(beach.Searching && beach.Secret==Secret.Salvage);
             string action = interact ? $"[ {Use} ]   Interact" : log.Hold ? $"[ {Strike} ]   Hold to strike" : $"[ {Strike} ]   Strike";
-            string hint = beach.Exploring ? (Pad ? "Left stick to walk" : "WASD to walk") :
+            string hint = beach.Exploring ? (Pad ? "Left stick   ·   View for chart" : "WASD   ·   M for chart") :
                 run.Gift == Blessing.None ? "Dodge as arrows close" : GiftHint;
             bool overAction = !Pad && (!interact || run.CanInteractAshore) && ActionPanel.HasPoint(GetLocalMousePosition());
             Frame(ActionPanel,overAction ? Ink : new(Dark,.87f),overAction ? Paper : new(Brass,.5f),13);
@@ -439,9 +439,16 @@ public partial class Game
             V2.Distance(map.Position,map.Site(Stop.Hoard))<980) TreasureMap();
         else if (beach is { Exploring:true, Searching:false } area)
         {
-            string errand = area.Nearby==Stop.Canvas && area.BeaconLit ? "Glide to the pier or take the trail on foot" :
+            string errand = area.Nearby==Stop.Inn ? $"{Inn.Name}   ·   {Inn.Cider}   ·   {(area.Rigged ? "Rigger’s treat" : "On the house")}" :
+                area.Nearby==Stop.Canvas && area.BeaconLit ? "Glide to the pier or take the trail on foot" :
                 area.Nearby==Stop.Runner ? "Ride to the rigger or take the trail on foot" :
+                area.Secret==Secret.Salvage && !area.CanSlide && V2.Distance(area.Position,area.Map.RunnerStart)<130 ?
+                    area.UsedLine ? "The sling is down by the rigger. Take the trail back." :
+                    area.Present(Stop.Runner) ? "Light the beacon to ride the cargo line down" :
+                    "Hire a hand or salvage the lost cargo to rig this line" :
+                area.Nearby==Stop.Rigger && area.Dug && area.Clear && run.Stage<2 ? "Sail and reload faster for the rest of the voyage" :
                 area.HasSilk && !area.Sewn ? "Take the silk to Lark at the foot of the ladder" :
+                area.Nearby is Stop.Silk or Stop.Weaver ? "Lark’s silk   ·   Double the shield time when you boost" :
                 area.GuideToLine ? "Ride the cargo line from the golden figurehead to the rigger" :
                 area.Dug && !area.Rigged && V2.Distance(area.Position,area.Site(Stop.Rigger)) < 420 ? "Take the brass block to the rigger under the torn sail" :
                 area.Available(Stop.GhostFlag) && V2.Distance(area.Position,area.Site(Stop.GhostFlag))<560 ? "Ghost flag   ·   Hit a foe with Pulse to restore 4 HP" :
@@ -468,13 +475,15 @@ public partial class Game
                 Label(errand,720,834,20,SeaGlass,bold,650);
             }
         }
-        else if (beach == null && !run.SeaClear && !run.Choosing && run.Weapon == (int)WeaponKind.Mine &&
-            (run.Wave <= 1 || run.TooSlowForMines))
+        else if (beach == null && !run.SeaClear && !run.Choosing &&
+            (run.Weapon == (int)WeaponKind.Mine && (run.Wave <= 1 || run.TooSlowForMines) ||
+             run.Deckhand == Stop.Diver && Battle && run.TooSlowForMines))
         {
             bool stopped = Battle && run.TooSlowForMines;
             var color = stopped ? Brass : SeaGlass;
             string hint = "Keep moving to drop mines   ·   Draw beasts into your wake";
-            if (stopped) hint = Pad ? "Mines paused   ·   Circle with the left stick" :
+            if (stopped && run.Deckhand==Stop.Diver) hint = "Minnow   ·   Keep moving so I can drop mines!";
+            else if (stopped) hint = Pad ? "Mines paused   ·   Circle with the left stick" :
                 "Mines paused   ·   Click the sea or steer with WASD";
             Frame(new(379,810,682,49),new(Dark,.86f),new(color,.46f),12);
             Label(hint,720,834,20,color,bold,650);

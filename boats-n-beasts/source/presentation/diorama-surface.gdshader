@@ -4,6 +4,7 @@ uniform float clock=0.0;
 #include "coastal-light.gdshaderinc"
 instance uniform float hit = 0.;
 instance uniform bool sail_motion=false;
+instance uniform float mend_start=-2.;
 instance uniform vec2 canvas_wind=vec2(0.);
 instance uniform bool ink_trail=false;
 instance uniform bool rotor=false;
@@ -91,6 +92,13 @@ void fragment() {
             EMISSION = vec3(1.,.48,.055)*lamp*(.14+.38*hem+.75*braid);
         }
         shell = mix(shell, vec3(.10,.17,.19), ink);
+        float age=clock-mend_start;
+        if(age<1.) {
+            float glow=smoothstep(0.,.16,age)*(1.-smoothstep(.34,1.,age));
+            float crest=max(ink,step(1.45,pigment_position.y));
+            shell=mix(shell,vec3(.04,.31,.44),glow);
+            EMISSION+=glow*mix(vec3(.005,.15,.19),vec3(.17,1.,.81),crest);
+        }
     }
     vec3 p = pigment_position;
     vec3 stroke = p + .19*sin(p.zxy*3.6 + sin(p.yzx*5.1));

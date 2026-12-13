@@ -187,6 +187,7 @@ public sealed partial class Shore
                 Pass(Stop.Hunter,64);
             }
             Pass(Stop.Cook,69);
+            Pass(Stop.Inn,69);
             Pass(Stop.Rigger,69);
             if (!Dug && Secret!=Secret.Chest) Pass(Stop.Cache,64);
             if (p.LengthSquared() > 552*552) return p;

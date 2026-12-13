@@ -62,8 +62,8 @@ public static partial class ShoreChoir
             float call = SmoothStep(0, .82f, e.Windup);
             float release = Max(rig.Beat, e.Recovery * e.Recovery);
             float drift = Sin(t * 2.3f);
-            body.Position = new(0, 1.092f + .068f * drift + .207f * call - .264f * release, .195f * call - .244f * release);
-            body.Rotation = new(.426f + .14f * call - .287f * release, .067f * Sin(t * 1.67f), .069f * Sin(t * 1.43f));
+            body.Position = new(0, 1.092f + .068f * drift + .207f * call - .264f * release, .195f * call - .244f * release + .61f * Max(0,-e.Direction.Y));
+            body.Rotation = new(.426f + .14f * call - .287f * release, Pi - rig.Rotation.Y + .51f * e.Direction.X + .067f * Sin(t * 1.67f), .069f * Sin(t * 1.43f));
             halo.Position = new(0, .169f, .358f);
             halo.Rotation = new(.121f, 0, t * (.15f + .088f * phase) + .22f * call);
             eclipse.Visible = phase == 2;
