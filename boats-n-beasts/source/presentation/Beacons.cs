@@ -10,7 +10,7 @@ public partial class Beacons : Node3D
     readonly float[] lanternLaunch = new float[4];
     readonly ArrayMesh silk = SalvageArt.SkyLantern(false), flame = SalvageArt.SkyLantern(true);
     readonly Node3D[] lanterns = new Node3D[3];
-    float release, lastWatch, offered;
+    float release, offered;
     Vector3 handoff;
     float lastCarry;
     Vector3 carried;
@@ -163,7 +163,7 @@ public partial class Beacons : Node3D
         bool carrying = v.Beach is { Lantern:true } bearer && (bearer.Guarded || bearer.Exploring && !bearer.Released);
         var sal = locals[Stop.Sal];
         bool offering = sal.Visible && v.Beach is { Lantern:false };
-        watch.Visible = v.Mode==VoyageMode.Ashore && (offering || carrying || v.Beach is { Released:true } && t-lastWatch < .76f);
+        watch.Visible = v.Mode==VoyageMode.Ashore && (offering || carrying || v.Beach is { WatchLeft:>0 });
         if (offering)
         {
             offered = t;
@@ -192,12 +192,11 @@ public partial class Beacons : Node3D
                 watch.Position = handoff.Lerp(hand,pass)+Vector3.Up*(1.4f*pass*(1-pass));
                 watch.Scale = Vector3.One*.51f;
             }
-            lastWatch = t;
             lanternOrigin = watch.Position;
         }
         else if (watch.Visible)
         {
-            float age = (t-lastWatch)/.76f;
+            float age = 1-v.Beach!.WatchLeft;
             watch.Position = lanternOrigin + (still ? Vector3.Zero : new Vector3(-.9f,1.7f,0)*age);
             float size = still ? .51f : .51f+.22f*Mathf.Sin(age*Mathf.Pi);
             watch.Scale = Vector3.One*size*(1-Mathf.SmoothStep(.48f,1,age));
@@ -226,8 +225,23 @@ public partial class Beacons : Node3D
         }
         for (int i = 0; i < lanterns.Length; i++)
         {
-            lanterns[i].Visible = i < v.Lanterns.Count;
-            if (lanterns[i].Visible) Float(lanterns[i], v.Lanterns[i], t + i * .56f);
+            var light = lanterns[i];
+            if (v.Beach is { WatchLeft:>0 } crew)
+            {
+                float age = 1-crew.WatchLeft;
+                float swell = still ? 0 : Mathf.Sin(Mathf.Pi*Mathf.Clamp((age-.14f*i)*1.6f,0,1));
+                float a = Mathf.Pi*.5f+(i-1)*1.66f;
+                light.Visible = true;
+                light.Scale = Vector3.One*(.73f+.16f*swell)*Mathf.SmoothStep(0,.23f,crew.WatchLeft);
+                light.Rotation = new(.04f*swell,a,.14f*(i-1)*swell);
+                light.Position = NativeStage3D.Point(v.Island.Position+crew.Position,crew.Elevation*.01f+.26f)
+                    + new Vector3(Mathf.Cos(a)*1.18f,.27f*swell,Mathf.Sin(a)*1.18f);
+            }
+            else
+            {
+                light.Visible = i < v.Lanterns.Count;
+                if (light.Visible) Float(light,v.Lanterns[i],t+i*.56f);
+            }
         }
         chart.Visible = v.Beach is { Seeking: true };
         if (chart.Visible)

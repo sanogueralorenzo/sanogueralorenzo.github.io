@@ -187,9 +187,22 @@ public static partial class EnvironmentArt3D
                     }
             }
             var mast=P(.62f,top,-3.51f);
-            var tip=mast+P(-1.56f,3.82f,0);
+            var tip=mast+P(-1.94f,3.04f,0);
             art.Tube(mast,tip,.17f,.069f,Nightwood,8);
-            art.Face(tip,tip+P(2.07f,-.16f,.42f),tip+P(.39f,-.96f,0),Leaves(WineCloth));
+            art.Tube(tip-Vector3.Up*.14f,tip+Vector3.Up*.11f,.097f,.088f,Brass,8);
+            Vector3 Flag(float u,float v) => tip+P(2.76f*u+.77f*v*(1-.66f*u),
+                -.26f*u-v*(1.21f-.8f*u)+.12f*Mathf.Sin(6*u),.48f*u+.26f*Mathf.Sin(8*u));
+            for (int i=0;i<16;i++)
+            {
+                float a=i/16f,b=(i+1)/16f;
+                var cloth = i==1 ? Brass : new Color("ff2d3d").Lerp(WineCloth,.17f+.15f*Mathf.Cos(8*a));
+                art.Quad(Flag(a,0),Flag(b,0),Flag(b,1),Flag(a,1),Leaves(cloth),Vector3.Back);
+                art.Tube(Flag(a,1),Flag(b,1),.019f,.019f,Leaves(Brass),5);
+            }
+            var point = Flag(.38f,.51f)+Vector3.Back*.096f;
+            var span = Vector3.Right*.22f;
+            art.Face(point-span,point+span,point+Vector3.Up*.36f,Lamp);
+            art.Face(point-span,point+span,point-Vector3.Up*.36f,Leaves(Brass));
             SupplyCrate(art,P(0,top,-1.96f),.71f);
             Barrel(art,P(-.79f,top,-2.17f),.51f);
         }

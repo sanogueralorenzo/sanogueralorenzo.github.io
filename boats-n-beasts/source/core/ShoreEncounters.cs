@@ -33,6 +33,9 @@ public sealed partial class Shore
     public Vector2 Relic { get; private set; }
     public Enemy? Crown { get; private set; }
     Enemy? riposteSource;
+    const float HitGrace = .82f;
+    float guardTime;
+    public float WatchLeft => guardTime/HitGrace;
     public const float SilenceDuration = 2.4f;
     public const float SecondVerse = .68f, LastVerse = .32f;
     enum Song { Ready, Playing, Spent }
@@ -185,12 +188,13 @@ public sealed partial class Shore
                 continue;
             }
             if (!caught || Invulnerable > hit.Remaining) continue;
-            Invulnerable = .82f;
+            Invulnerable = HitGrace;
             if (Guarded)
             {
                 Guarded = false;
+                guardTime = HitGrace;
                 events.Add(new("watch",Position));
-                events.Add(new("tide",Position,155));
+                events.Add(new("firstWatch",Position));
                 continue;
             }
             LastHit = hit.Shape;

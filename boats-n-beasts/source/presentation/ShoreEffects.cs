@@ -173,6 +173,15 @@ public partial class ShoreEffects : Node3D
             Land(v,shore,still);
             if (finale>0) LastLight(finale);
         }
+        if (shore is { WatchLeft:>0 })
+        {
+            var p = Point(shore.Position,.29f);
+            float fade = Mathf.SmoothStep(0,.23f,shore.WatchLeft);
+            paint.Arc(p,1.18f,0,Mathf.Tau,.06f,new(Navy,fade),48);
+            paint.Arc(p,1.18f,-Mathf.Pi/2,Mathf.Tau*shore.WatchLeft,.034f,new(Foam,fade),48);
+            for (int i=-1;i<=1;i++)
+                paint.Arc(p,1.3f,Mathf.Pi*.5f+i*1.66f-.48f,.96f,.024f,new(Pearl,fade));
+        }
         if (v.CompassGuard > 0 && v.Mode is VoyageMode.Sailing or VoyageMode.Ashore)
             Compass(shore == null ? Point(v.Position,.1f) : Point(shore.Position,.28f),
                 shore == null ? 1.19f : .72f, v.CompassGuard/Voyage.RescueDuration, still);

@@ -115,7 +115,14 @@ public partial class Game
     {
         string location = run.Choosing ? "The Fork" : run.Beach == null ? $"Sailing to {Port}" : Port;
         Panel("At anchor",controllerLost && !Pad ? "Controller disconnected   ·   Reconnect or use the keyboard" : location,1030,690);
-        Label(run.Beach is { Exploring:false } ? $"{Goal()}   ·   {ClosedTrails}" : Goal(),720,282,24,Paper,bold,870);
+        string order = run.Beach switch
+        {
+            { Searching:true, Secret:Secret.Relay } relay =>
+                $"Lantern run   ·   {relay.Recovered}/3   ·   Next stop   {RelayTarget(relay)}   ·   {Mathf.CeilToInt(Shore.RelayTime-relay.SearchTime)}s",
+            { Exploring:false } => $"{Goal()}   ·   {ClosedTrails}",
+            _ => Goal()
+        };
+        Label(order,720,282,24,Paper,bold,870);
         DrawLine(new(678,338),new(678,724),new(Brass,.4f),1.5f);
         Label($"{Mathf.CeilToInt(run.Health)} HP   ·   {banked} silver earned",451,363,20,SeaGlass,bold,360);
         Bar(294,391,314,12,run.Health/Voyage.MaxHealth,SeaGlass);
@@ -162,6 +169,7 @@ public partial class Game
         if (run.GhostFlag) Entry("Ghost flag   ·   Pulse hits restore 4 HP");
         if (run.Beach is { } shore)
         {
+            if (shore.AskedLark && !shore.HasSilk) Entry("Find Lark’s silk under the red sails",true);
             if (shore.HasSilk && !shore.Sewn) Entry("Bring the silk down the ladder to Lark",true);
             if (shore.Available(Stop.Hoard)) Entry("Dig by the red flag past the tea house",true);
             if (shore.Delivering) Entry(shore.HasCatch ? "Take Pip’s letter and trout to Fig" : "Take Pip’s letter to Fig by the pier",true);

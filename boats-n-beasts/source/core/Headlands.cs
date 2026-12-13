@@ -350,9 +350,14 @@ public sealed class Headlands
         int end = delivery switch { Stop.Letter => 8, Stop.Kite => 7, Stop.Canvas => 12, Stop.Weaver => 14, Stop.Silk => 15, _ => back ? 0 : 5 };
         while (area != end)
         {
-            if (area==Summit.From && !back)
+            if (area==Summit.From && (!back || shore.GuideToLine))
             {
                 if (onTrail) yield return Areas[area].Center;
+                if (shore.GuideToLine)
+                {
+                    yield return RunnerStart;
+                    yield break;
+                }
                 if (shore.GuideToOverlook(back)) yield return shore.Site(Stop.Vista);
                 yield return Summit.Start;
             }

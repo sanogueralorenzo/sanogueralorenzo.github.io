@@ -374,13 +374,14 @@ public partial class Game : Node2D
     }
     void RequestQuit()
     {
-        if (closing || page == Page.Quit) return;
+        if (closing) return;
         if (log.Unsaved) log.Save();
         if (!log.Unsaved)
         {
             CloseGame();
             return;
         }
+        if (page == Page.Quit) return;
         if (Playing) Pause();
         Open(Page.Quit);
     }

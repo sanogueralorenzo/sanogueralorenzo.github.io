@@ -47,9 +47,14 @@ public sealed partial class Voyage
                 if (cue.Owner.Kind == EnemyKind.Cantor)
                 {
                     var radial = Position - cue.Position;
-                    bool inner = Warnings.Any(other => other.Owner==cue.Owner && other.Length==cue.Radius);
-                    float reach = inner ? radial.Length() - 68 : cue.Radius + 72 - radial.Length();
-                    return Escape(inner ? -radial : radial,reach,ring:cue);
+                    var outer = Warnings.Find(other => other.Owner==cue.Owner && other.Length==cue.Radius);
+                    float gap = radial.Length();
+                    if (outer != null && gap > 320)
+                    {
+                        var outwards = Escape(radial,outer.Radius+72-gap,ring:cue);
+                        if (outwards!=default) return outwards;
+                    }
+                    return outer != null ? Escape(-radial,gap-68,ring:cue) : Escape(radial,cue.Radius+72-gap,ring:cue);
                 }
             }
             var escape = cue.Shape is CueShape.Lane or CueShape.Fan ? new Vector2(-cue.Direction.Y, cue.Direction.X) : Position - cue.Position;

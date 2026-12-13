@@ -378,6 +378,7 @@ public partial class Game
             shore.DeliveryStop==Stop.Silk ? "Silk ladder" :
             shore.DeliveryStop==Stop.Weaver ? "Silk delivery" :
             shore.DeliveryStop!=Stop.None ? shore.Delivering ? "Letter delivery" : "Fish delivery" :
+            shore.GuideToLine ? "Walk to the cargo line" :
             shore.BeaconLit ? "Walk to the pier" : shore.Exploring && shore.GuideToOverlook(false) ? "Beacon via overlook" : "Beacon trail";
         KeyLabel(trail,697,SeaGlass);
         if (showRide)

@@ -109,6 +109,7 @@ public sealed partial class Shore
         dt = Math.Clamp(dt, 0, .05f);
         if (dt == 0) return;
         Invulnerable = Math.Max(0, Invulnerable) - dt;
+        guardTime = Math.Max(0,guardTime-dt);
         Hurt = Math.Max(0, Hurt - dt);
         bool pending = (attack || strikeBuffer > 0) && Riposte <= 0 && counterWindow > 0 &&
             Warnings.Any(hit => hit.Remaining <= counterWindow && hit.Contains(dashStart));
@@ -120,10 +121,11 @@ public sealed partial class Shore
         dashBuffer -= dt;
         if (dash && !dashHeld && DashTime <= 0 && !Watching)
         {
-            dashBuffer = .12f;
+            dashBuffer = CounterIn <= BraceLead ? BraceLead + .0001f : .12f;
             dashVector = Unit(move, Forward);
         }
         dashHeld = dash;
+        if (dashBuffer > 0 && CounterIn <= BraceLead) pending = true;
         if (attack) strikeBuffer = .12f;
         else if (!pending && (Riposte<=0 || DashTime<=0)) strikeBuffer -= dt;
         if (Hired && !AtGallery && Vector2.DistanceSquared(Position,Site(Crew))>1200*1200) AtGallery = true;

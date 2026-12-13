@@ -279,5 +279,7 @@ public partial class VoyageAudio
         Add("hunter",1.95f,-12,Pike);
         Add("minnowPost",2,-14,t => Paper(t)+.81f*Minnow(t-.22f));
         Add("pikePost",2.17f,-14,t => Paper(t)+.85f*Pike(t-.22f));
+        Add("firstWatch",1.44f,-14,t => .6f*Swish(t,246) + Answer(220,t-.026f) +
+            .9f*Answer(293.66f,t-.145f) + .7f*Answer(349.23f,t-.264f));
     }
 }

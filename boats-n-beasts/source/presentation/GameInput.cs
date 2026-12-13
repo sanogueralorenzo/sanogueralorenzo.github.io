@@ -223,7 +223,7 @@ public partial class Game
         }
         if (ev is InputEventMouseMotion motion)
         {
-            if (!Playing && motion.Relative.LengthSquared() > 1)
+            if (!Playing && page!=Page.Chart && motion.Relative.LengthSquared() > 1)
             {
                 device = -1;
                 int hover = buttons.FindIndex(b => b.Rect.HasPoint(motion.Position-Position));
@@ -233,7 +233,7 @@ public partial class Game
         }
         if (ev is InputEventMouseButton mouse)
         {
-            if (mouse.Pressed && (!Playing || PadMove() == default || run.Beach == null && mouse.ButtonIndex == MouseButton.Left))
+            if (mouse.Pressed && page!=Page.Chart && (!Playing || PadMove() == default || run.Beach == null && mouse.ButtonIndex == MouseButton.Left))
                 device = -1;
             if (Playing)
             {
@@ -269,6 +269,7 @@ public partial class Game
                             SelectLetter(hover-buttons.Count);
                             return;
                         }
+                        device = -1;
                         var row = buttons[hover];
                         float x = (mouse.Position.X-Position.X-row.Rect.Position.X)/row.Rect.Size.X;
                         bool action = row.Adjust == null || page == Page.Post && x <= .53f;

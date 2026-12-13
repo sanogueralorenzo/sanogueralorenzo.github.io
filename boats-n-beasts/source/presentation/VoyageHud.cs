@@ -52,6 +52,7 @@ public partial class Game
                 string leg = shore.Climbing ? Pad ? "Stick down to descend" : "[ S ]   Descend" : $"Lantern run   ·   {shore.Recovered}/3";
                 return $"{leg}   ·   {Mathf.CeilToInt(Shore.RelayTime-shore.SearchTime)}s";
             }
+            if (shore.Climbing && shore.DeliveryStop==Stop.Silk) return Pad ? "Stick up to the red sails" : "[ W ]   Climb to the red sails";
             if (shore.Climbing && shore.DeliveryStop==Stop.Weaver) return Pad ? "Stick down to reach Lark" : "[ S ]   Descend to Lark";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
@@ -74,6 +75,7 @@ public partial class Game
             if (shore.DeliveryStop==Stop.Kite) return "Kite to the fishing cove";
             if (shore.DeliveryStop==Stop.Canvas) return "Sailcloth at the loft";
             if (shore.DeliveryStop==Stop.Cook) return shore.Delivering ? "Deliver Pip’s letter to Fig" : $"Bring the {Fish} to {Cook}";
+            if (shore.GuideToLine) return "Return via the cargo line";
             if (run.LitHere && run.AtBell && shore.Sailcloth) return $"[ {Use} ]   Glide to the pier";
             if (shore.GuideToLoft && !shore.Sailcloth && shore.Elevation>=shore.Map.Areas[12].Height)
                 return "Glide from the sailmaker’s loft";
@@ -467,7 +469,7 @@ public partial class Game
             run.Warnings.Any(c => c.Owner.Kind==EnemyKind.Vesper && c.Shape==CueShape.Ring && c.Contains(run.Position));
         bool evade = clearing || escape.HasValue || wait<=0;
         bool brace = wait is >0 and <=Shore.BraceLead;
-        string mobile = beach != null ? (evade ? "Dodge now" : brace ? "Ready" : "Dodge") : run.Tailwind ? "Wind boost" : "Boost";
+        string mobile = beach != null ? (evade ? "Dodge now" : "Dodge") : run.Tailwind ? "Wind boost" : "Boost";
         string movement = clearing ? "Keep steering out" : escape.HasValue && run.Warnings.Any(c => c.Owner.Kind == EnemyKind.Vesper && c.Shape == CueShape.Fan)
             ? $"Hold [ {Steer(escape.Value)} + {Dash} ]" : escape.HasValue ? $"[ {Steer(escape.Value)} + {Dash} ]   Dodge" :
             beach == null && (run.BoostExhausted || waitBoostRelease) ? "Release to boost again" :
@@ -555,7 +557,7 @@ public partial class Game
                     _ => "Faster sailing and reload   ·   +15% strike damage here"
                 } :
                 area.HasSilk && !area.Sewn ? "Take the silk to Lark at the foot of the ladder" :
-                area.Nearby is Stop.Silk or Stop.Weaver ? "Lark’s silk   ·   Double the shield time when you boost" :
+                area.Nearby is Stop.Silk or Stop.Weaver || area.DeliveryStop==Stop.Silk ? "Lark’s silk   ·   Double the shield time when you boost" :
                 area.GuideToLine ? "Ride the cargo line from the golden figurehead to the rigger" :
                 area.Dug && !area.Rigged && V2.Distance(area.Position,area.Site(Stop.Rigger)) < 420 ? "Take the brass block to the rigger under the torn sail" :
                 area.Available(Stop.GhostFlag) && V2.Distance(area.Position,area.Site(Stop.GhostFlag))<560 ? "Ghost flag   ·   Hit a foe with Pulse to restore 4 HP" :
