@@ -5,6 +5,60 @@ namespace BoatsNBeasts;
 
 public static partial class EnvironmentArt3D
 {
+    static void GhostMast(Sculptor art,Crossing path,System.Numerics.Vector2 origin)
+    {
+        var along = NativeStage3D.Point(path.End-path.Start).Normalized();
+        var side = along.Cross(Vector3.Up);
+        var deck = NativeStage3D.Point(path.Start-origin,Plateau+path.Bottom*.01f);
+        var mast = deck+along*(path.LadderStart*.01f+1.56f);
+        var yard = mast+Vector3.Up*((path.Top-path.Bottom)*.01f-.21f);
+        Vector3 Spar(float x) => yard+side*x+Vector3.Up*(.12f*x);
+        var keel = mast-Vector3.Up*(mast.Y+.25f);
+        art.Tube(keel,yard,.41f,.23f,Nightwood,10);
+        Rock(art,keel,P(1.74f,1.26f,1.31f),208);
+        Rock(art,keel+side*.86f,P(.88f,.78f,.83f),432);
+        for (int i=0;i<3;i++)
+        {
+            var band = mast-Vector3.Up*(1.14f+i*.22f);
+            art.Tube(band,band+Vector3.Up*.13f,.37f,.37f,i==1 ? Brass : Wood,10);
+        }
+        art.Tube(mast-Vector3.Up*1.42f,mast-along*1.62f-Vector3.Up*.25f,.21f,.14f,Wood,8);
+        art.Tube(Spar(-4.4f),Spar(4.4f),.143f,.111f,Wood,9);
+        foreach (int sign in new[]{-1,1})
+        {
+            var end = Spar(sign*4.18f);
+            var bollard = deck+side*sign*.84f;
+            art.Tube(bollard-Vector3.Up*.41f,bollard+Vector3.Up*.85f,.11f,.094f,Nightwood,8);
+            art.Tube(bollard+Vector3.Up*.57f,end,.025f,.025f,Linen,6);
+            art.Tube(bollard+Vector3.Up*.71f,bollard+Vector3.Up*.85f,.117f,.111f,Brass,7);
+            art.Tube(Spar(sign*3.95f),end,.17f,.16f,Brass,8);
+            var lamp = end-Vector3.Up*.73f;
+            art.Tube(end,lamp,.021f,.021f,Nightwood,5);
+            art.Ellipsoid(lamp,P(.15f,.26f,.15f),new("62fff633"),8,5);
+            art.Tube(lamp+Vector3.Up*.21f,lamp+Vector3.Up*.36f,.21f,.054f,Brass,8);
+            art.Lights.Add((lamp,1.27f,false));
+        }
+        Vector3 Cloth(int i,int j)
+        {
+            float u=i*.25f, v=j*.24f;
+            float swell=Mathf.Sin(v*.54f)*(.57f+.12f*Mathf.Cos(4*u));
+            return Spar(u*(1-.023f*v))-Vector3.Up*v+along*(.13f+swell);
+        }
+        for (int i=-15;i<15;i++)
+        {
+            int rows = i switch { -12 or 7 => 6, -11 or -10 or 8 => 13, -5 or 4 or 11 => 18, _ => 22 };
+            for (int j=0;j<rows;j++)
+            {
+                var tint = j is 1 or 18 ? new Color("58e5da4d") : i%4==0 ? new Color("173378") : new Color("1d4297");
+                var a=Cloth(i,j);
+                var b=Cloth(i+1,j);
+                if (j==rows-1 && i%3!=0)
+                    art.Face(a,b,Cloth(i+1,j+1+i*i%5),tint);
+                else art.Quad(a,b,Cloth(i+1,j+1),Cloth(i,j+1),tint);
+            }
+        }
+    }
+
     static void SignalFlags(Sculptor art,Crossing path,System.Numerics.Vector2 origin)
     {
         var along = NativeStage3D.Point(path.End-path.Start).Normalized();
@@ -30,6 +84,85 @@ public static partial class EnvironmentArt3D
             }
             CliffGull(art,foot+Vector3.Up*.52f,sign);
         }
+    }
+
+    static void BrokenBow(Sculptor art,float top)
+    {
+        var glow = new Color("62fff633");
+        Vector3 Hull(float i,float h) => Around(1.21f-i*.072f,5.74f-.19f*h,top+h+.01f*i*i);
+        for (int i=0;i<=10;i++)
+        {
+            float tall = (i==0 ? .38f : .92f)+.28f*Mathf.Sin(i*1.75f);
+            var rib = Hull(i,tall);
+            art.Tube(Hull(i,-.42f),rib,.113f,.071f,Nightwood,7);
+            art.Tube(Hull(i,tall-.11f),rib,.08f,.074f,Brass,7);
+            if (i==10) break;
+            for (int j=0;j<6;j++)
+            {
+                if (i<3 && j>i || i==6 && j>3) continue;
+                float h = j*.18f-.32f;
+                var color = j switch { 2 => Nightwood, 4 => WineCloth, 5 => Coral, _ => Plank };
+                art.Quad(Hull(i,h),Hull(i+1,h),Hull(i+1,h+.17f),Hull(i,h+.17f),color);
+            }
+            if (i>1)
+            {
+                var left = Hull(i,.12f);
+                var right = Hull(i+1,.12f);
+                var plank = Around(1.21f-i*.072f,.34f,.23f);
+                art.Quad(left,right,right+plank,left+plank,i%2==0 ? Wood : Plank,Vector3.Up);
+                art.Tube(left+plank,Hull(i,tall-.12f),.06f,.048f,Wood,6);
+                art.Tube(left+plank,right+plank,.043f,.043f,i%3==0 ? Brass : WineCloth,6);
+            }
+            if (i>=3 && i!=6)
+                art.Tube(Hull(i,.76f),Hull(i+1,.76f),.05f,.05f,Brass,6);
+            if (i is 3 or 5 or 8)
+            {
+                var face = Around(1.21f-(i+.5f)*.072f,1,0);
+                var port = Hull(i+.5f,.23f);
+                art.Tube(port,port+face*.07f,.187f,.183f,Brass,9);
+                art.Tube(port+face*.07f,port+face*.08f,.127f,.127f,glow,9);
+            }
+        }
+        var spar = Hull(10,.61f)+P(.95f,1.21f,-.96f);
+        art.Tube(Hull(8,.56f),spar,.126f,.042f,Wood,7);
+        art.Tube(Hull(10,-.27f),spar,.024f,.024f,Linen,5);
+        CliffGull(art,spar,1);
+
+        var root = P(-3.52f,top-.44f,4.87f);
+        var peak = root+P(-.94f,4.23f,-2.64f);
+        art.Tube(root,peak,.213f,.108f,Nightwood,9);
+        Vector3 Sail(float u,float v) => root+P(-1.75f+3.38f*u+.15f*v,2.41f+1.45f*u-v*2.29f,
+            -2.63f+2.19f*u+.46f*Mathf.Sin(v*Mathf.Pi)+.09f*Mathf.Sin(11*u));
+        art.Tube(root.Lerp(peak,.67f),Sail(.33f,0),.13f,.09f,Wood,7);
+        art.Tube(Sail(-.05f,0),Sail(1.05f,0),.098f,.085f,Wood,7);
+        for (int side=0;side<=1;side++) art.Tube(peak,Sail(side,0),.025f,.025f,Linen,5);
+        for (int i=0;i<20;i++)
+        {
+            float u=i*.05f,v=u+.05f;
+            var color = Leaves(i is 0 or 19 ? Brass : WineCloth.Lerp(Coral,.66f+.21f*Mathf.Sin(13*u)));
+            for (int j=0;j<3;j++)
+            {
+                float h = j*.15f;
+                art.Quad(Sail(u,h),Sail(v,h),Sail(v,h+.15f),Sail(u,h+.15f),color,Vector3.Back);
+            }
+            float drop = .7f+.18f*Mathf.Sin(i*1.7f)-.13f*Mathf.Cos(6*u);
+            art.Face(Sail(u,.45f),Sail(v,.45f),Sail(u+.075f,drop),color);
+        }
+        Vector3 Moon(int j,float r)
+        {
+            float a = -.32f+j*.27f;
+            return Sail(.67f-.17f*r*Mathf.Cos(a),.24f+.145f*r*Mathf.Sin(a))+Vector3.Back*.062f;
+        }
+        float Inner(int j) => 1-.59f*Mathf.Sin(j*Mathf.Pi/18);
+        for (int i=0;i<18;i++)
+            art.Quad(Moon(i,1),Moon(i+1,1),Moon(i+1,Inner(i+1)),Moon(i,Inner(i)),Leaves(Linen),Vector3.Back);
+        var star = Sail(.716f,.19f)+Vector3.Back*.09f;
+        var span = Vector3.Right*.09f;
+        art.Face(star-span,star+span,star+Vector3.Up*.19f,glow);
+        art.Face(star-span,star+span,star-Vector3.Up*.19f,glow);
+        art.Tube(peak-Vector3.Up*.24f,peak,.143f,.131f,Brass,7);
+        art.Ellipsoid(peak+Vector3.Up*.13f,P(.15f,.24f,.15f),glow,8,5);
+        art.Face(peak,peak-P(0,.63f,0),peak+P(-1.94f,-.27f,.17f),Leaves(WineCloth));
     }
 
     static void WreckHeights(Sculptor art,int index,float top,ref SeedRandom rng)

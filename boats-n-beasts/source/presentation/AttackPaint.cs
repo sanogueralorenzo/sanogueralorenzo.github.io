@@ -11,7 +11,7 @@ public partial class ShoreEffects
         if (wait>.55f) return;
         var p = Point(shore.Position,.29f);
         bool ready = wait<=0;
-        float close = 1-Mathf.SmoothStep(0, Shore.BraceLead, wait);
+        bool paired = wait<=Shore.BraceLead;
         float gap = .32f+.43f*wait/.55f;
         if (ready)
         {
@@ -22,18 +22,16 @@ public partial class ShoreEffects
         for (int side=-1;side<=1;side+=2)
         {
             var axis=Vector3.Right*side;
-            var tip=p+axis*gap;
-            for (int sign=-1;sign<=1;sign+=2)
+            for (int i=0;i<(paired ? 2 : 1);i++)
             {
-                var wing=Vector3.Back*((.138f+.042f*close)*sign);
-                var end=tip+axis*.128f+wing;
-                paint.Ribbon(tip-axis*.02f,end,.058f,.037f,Navy);
-                paint.Ribbon(tip,end,.034f+.012f*close,.014f+.012f*close,ready ? Gold : Pearl);
-                if (wait>Shore.BraceLead) continue;
-                var tail=tip+axis*.32f;
-                paint.Triangle(tip,end,tail,Navy);
-                paint.Triangle(tip+axis*.025f,end-wing*.28f,tail-axis*.043f,ready ? Gold : Pearl);
-                paint.Triangle(tip+axis*.025f,end-wing*.68f,tail-axis*.118f,Pearl);
+                var tip=p+axis*(gap+.21f*i);
+                for (int sign=-1;sign<=1;sign+=2)
+                {
+                    var wing=Vector3.Back*((paired ? .22f : .138f)*sign);
+                    var end=tip+axis*.14f+wing;
+                    paint.Ribbon(tip-axis*.02f,end+wing*.09f,.073f,.051f,Navy);
+                    paint.Ribbon(tip,end,paired ? .049f : .034f,paired ? .032f : .014f,ready ? Gold : Pearl);
+                }
             }
         }
     }

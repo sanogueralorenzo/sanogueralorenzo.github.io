@@ -13,7 +13,7 @@ public partial class Game
     bool ShowPulse => run.Beach == null && (counterLife > 0 || !run.SeaClear && !run.Choosing);
 
     (V2 Point,float Until)? diversion;
-    V2? mouseBoost;
+    bool mouseBoost, boostAhead;
     bool mouseStrike;
 
     bool ClickedStop(Shore shore,Vector2 cursor)
@@ -62,8 +62,8 @@ public partial class Game
         }
         if (BoostPanel.HasPoint(cursor))
         {
-            mouseBoost = destination.HasValue || Steering() != default ? V2.Zero : new V2(MathF.Sin(run.Heading),-MathF.Cos(run.Heading));
-            dashInput = mouseBoost;
+            mouseBoost = true;
+            dashInput = Steering();
             return;
         }
         if (ShowPulse && ActionPanel.HasPoint(cursor))
@@ -137,10 +137,10 @@ public partial class Game
                     diversion = null;
                     destination = evade;
                 }
-                if (mouseBoost.HasValue) mouseBoost = V2.Zero;
             }
         }
         if (run.CombatTime >= diversion?.Until || destination == null) diversion = null;
+        if (dashInput.HasValue) boostAhead = !destination.HasValue;
         if (destination is V2 point)
         {
             bool dock = point == run.Dock;
@@ -153,13 +153,14 @@ public partial class Game
             }
             else move = run.CourseTurn(point) - run.Position;
         }
-        if (run.Beach == null && move == default) move = mouseBoost ?? dashInput ?? default;
         bool fire = Down(Key.F) || Button(JoyButton.X) || mouseStrike && Input.IsMouseButtonPressed(MouseButton.Left);
         if (!fire) confirmHeld = false;
         bool back = Button(JoyButton.B);
         if (!back) backHeld = false;
         bool boost = dashInput.HasValue || run.Beach == null &&
-            (mouseBoost.HasValue || Down(Key.Space) || Down(Key.Shift) || back && !backHeld || Input.IsMouseButtonPressed(MouseButton.Right));
+            (mouseBoost || Down(Key.Space) || Down(Key.Shift) || back && !backHeld || Input.IsMouseButtonPressed(MouseButton.Right));
+        if (run.Beach != null || !boost || move != default || destination.HasValue) boostAhead = false;
+        if (boostAhead) move = dashInput is V2 tap && tap != default ? tap : new V2(MathF.Sin(run.Heading),-MathF.Cos(run.Heading));
         var input = new SailInput(move, boost, !confirmHeld && (attackTapped || run.Beach!=null && fire && log.Hold), interact, destination);
         interact = attackTapped = false;
         dashInput = null;
@@ -233,7 +234,7 @@ public partial class Game
                 {
                     if (mouse.ButtonIndex == MouseButton.Left)
                     {
-                        mouseBoost = null;
+                        mouseBoost = false;
                         mouseStrike = false;
                     }
                     return;

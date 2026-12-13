@@ -35,7 +35,7 @@ public partial class ShoreEffects : Node3D
         float life = ev.Kind switch
         {
             "burrow" or "rise" => .72f,
-            "chord" => .8f,
+            "chord" or "carillon" => .8f,
             "counter" or "echo" => .32f,
             "swipe" or "note" => .27f,
             "slam" or "bloomExplosion" or "tide" or "tidalWave" or "riposte" => .42f,
@@ -502,6 +502,18 @@ public partial class ShoreEffects : Node3D
                 continue;
             }
             float t = (time - at) / life;
+            if (ev.Kind=="carillon" && shore!=null)
+            {
+                var center = Point(ev.Position,.29f+(shore.Map.Height(ev.Position)-shore.Elevation)*.01f);
+                float lift = still ? .44f : 1-(1-t)*(1-t);
+                float size = 1.22f*(1-Mathf.SmoothStep(.64f,1,t));
+                for (int side=-1;side<=1;side+=2)
+                {
+                    var pipe = center+new Vector3(side*(1.72f+lift*.67f),3.26f-ev.Value*.43f+lift*.88f,0);
+                    Note(pipe,0,size,Gold,carried:true);
+                }
+                continue;
+            }
             if (ev.Kind=="chord")
             {
                 if (atSea && !still)

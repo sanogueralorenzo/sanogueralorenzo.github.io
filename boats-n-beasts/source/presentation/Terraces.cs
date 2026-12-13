@@ -67,14 +67,38 @@ public static partial class EnvironmentArt3D
             if (island==Isle.Orchard && index>=10 && (u.Z<-.42f || index==14)) continue;
             if (index==2 && u.Z>0 && Mathf.Abs(u.X)<1.35f || Trail(u)<clearance || index==0 && u.Z>0 && Mathf.Abs(u.X)<1.6f) continue;
             var p = u*.944f + Vector3.Up*top;
-            if (i%4==0) Rock(art,p-Vector3.Up*.12f,P(.83f,.48f,.69f),rng.Next());
+            float exposure = Mathf.Sin(4*a+index*1.9f)+.58f*Mathf.Cos(7*a-index*.6f);
+            if (i%4==0)
+            {
+                var stone = new SeedRandom(rng.Next());
+                if (exposure>.26f)
+                {
+                    var outward = u.Normalized();
+                    float scale = stone.Range(.55f,1.24f)+.25f*exposure;
+                    float height = stone.Range(.86f,1.57f);
+                    Rock(art,p+outward*.26f-Vector3.Up*.87f,P(1.22f*scale,height,scale),stone.Next());
+                    var companion = p+outward.Cross(Vector3.Up)*(.42f*scale);
+                    Rock(art,companion-Vector3.Up*.31f,P(.72f,.55f,.68f),stone.Next());
+                    Grasses(art,companion-outward*.31f,grass,stone.Next());
+                }
+            }
             if (i%6==0 && u.Z<-.42f && Trail(u)>2.06f)
             {
                 if (island==Isle.Crown) TideCrystal(art,p,1.74f);
                 else if (island==Isle.Wreck) DriftCoral(art,p,ref rng);
                 else TreeAt(art,p,rng.Range(1.28f,2.14f),rng.Next(),style:i%12==0 ? Tree.Cypress : island==Isle.Orchard ? Tree.Blossom : Tree.Citrus);
             }
-            else if (i%3!=0) Shrub(art,p,rng.Range(.17f,.47f),rng.Next());
+            else if (i%3!=0)
+            {
+                float size = rng.Range(.17f,.47f);
+                uint key = rng.Next();
+                if (exposure<-.39f) Shrub(art,p,size,key);
+                else if (exposure<1.08f)
+                {
+                    Grasses(art,p,grass,key);
+                    Grasses(art,p-u.Normalized()*size,grass,key+1);
+                }
+            }
         }
         bool fork = nearby.Count() >= 3;
         foreach (var crossing in nearby)
@@ -84,6 +108,8 @@ public static partial class EnvironmentArt3D
             if (crossing.From == index)
             {
                 if (island==Isle.Wreck && index==12) SignalFlags(art,crossing,area.Center);
+                if (island==Isle.Wreck && index==8) GhostMast(art,crossing,area.Center);
+                if (crossing==map.BellSpan) BellPipes(art,crossing,area.Center);
                 if (crossing.Suspended) Suspension(art,crossing,area.Center);
                 if (crossing.Lift) LiftCable(art,crossing,area.Center);
                 else if (crossing.Ridge) Ridge(art,crossing,area.Center,grass,path,climb,island,ref rng);
@@ -469,22 +495,7 @@ public static partial class EnvironmentArt3D
                 Lanterns(art,roof,P(-2.75f,top+1.57f,-2.07f),19);
                 House(art,spot+P(.85f,0,-1.65f),1.56f,.29f,false);
             }
-            if (isle==Isle.Wreck)
-            {
-                for (int i=0;i<8;i++)
-                {
-                    var keel = P(1.99f+.42f*i,top-.35f,5.25f-.33f*i);
-                    var rib = keel+P(.34f,.62f,.33f);
-                    var tip = rib+P(-.31f,rng.Range(.28f,1.05f),.11f);
-                    art.Tube(keel,rib,.143f,.118f,Nightwood,6);
-                    art.Tube(rib,tip,.121f,.072f,Wood,6);
-                    art.Tube(rib,rib+P(.42f,0,-.33f),.095f,.095f,Plank,5);
-                }
-                var mast = P(-3.05f,top-.12f,4.83f);
-                art.Tube(mast,mast+P(-1.3f,3.24f,-.72f),.19f,.093f,Nightwood);
-                art.Tube(mast+P(-1.86f,1.69f,-.38f),mast+P(.24f,2.53f,-.38f),.09f,.066f,Wood);
-                art.Face(mast+P(-1.28f,3.2f,-.72f),mast+P(-1.07f,2.63f,-.66f),mast+P(-2.65f,2.93f,-.71f),Leaves(WineCloth));
-            }
+            if (isle==Isle.Wreck) BrokenBow(art,top);
             if (isle==Isle.Crown)
                 foreach (int bank in new[]{-1,1})
                     TideCrystal(art,P(bank*3.14f,top,4.41f),2.12f);

@@ -376,7 +376,7 @@ public partial class Game
         }
         Divider(720,528,635);
         Label("Your ship fires automatically. With mines, keep moving to deploy them.",720,576,20,Paper,text,775);
-        Label("White arrows warn you. Dodge on gold, then strike to counter.",720,614,20,Paper,text,775);
+        Label("The arrows double just before gold. Dodge, then strike to counter.",720,614,20,Paper,text,775);
         Label("Pulse repels enemies and clears blasts.",720,652,20,Paper,text,775);
         Label("Click markers to steer, the pier to land or action panels to use them.",720,690,20,Paper,text,775);
         Row("Back",720,750,390,Back);

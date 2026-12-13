@@ -52,6 +52,7 @@ public partial class Game
                 string leg = shore.Climbing ? Pad ? "Stick down to descend" : "[ S ]   Descend" : $"Lantern run   ·   {shore.Recovered}/3";
                 return $"{leg}   ·   {Mathf.CeilToInt(Shore.RelayTime-shore.SearchTime)}s";
             }
+            if (shore.Climbing && shore.DeliveryStop==Stop.Weaver) return Pad ? "Stick down to reach Lark" : "[ S ]   Descend to Lark";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
@@ -64,6 +65,10 @@ public partial class Game
             }
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
+            if (shore.Candidate==Stop.Diver) return "Meet Minnow at the tide pools";
+            if (shore.Candidate==Stop.Hunter) return "Meet Pike on the ridge";
+            if (shore.ChoosingCrew) return "Choose a deckhand";
+            if (shore.DeliveryStop==Stop.Weaver) return "Bring the silk to Lark";
             if (shore.DeliveryStop==Stop.Letter) return "Find Fig’s letter at the shrine";
             if (shore.DeliveryStop==Stop.Kite) return "Kite to the fishing cove";
             if (shore.DeliveryStop==Stop.Canvas) return "Sailcloth at the loft";
@@ -402,6 +407,13 @@ public partial class Game
                 Marker(StartingArea.Salvage.Position,run.PulseCooldown>0 ? "+2 silver  ·  Recharge" : "+2 silver",SeaGlass);
             else if (Battle && !run.Ambush && !Guardian && !run.InPort) Marker(run.ChannelMarker,"",Brass,run.Dock);
             else if (!run.InPort && !Battle && !run.Ambush) Marker(run.ChannelMarker,run.ChannelMarker!=run.Dock ? "Channel" : run.SeaClear ? "Pier" : "Bell",Brass,run.Dock);
+            if (run.Stage==0 && run.Notes==2 && !run.InPort)
+                for (int i=0;i<StartingArea.Chimes.Length;i++)
+                {
+                    if (!run.ChimeActive(i)) continue;
+                    var note = StartingArea.Chimes[i];
+                    if (ocean.Screen(note,.35f).X<18) Marker(note,"Last note",SeaGlass);
+                }
         }
         else if (run.Mode == VoyageMode.Ashore)
         {
@@ -449,11 +461,15 @@ public partial class Game
         }
         if (beach == null) HelmSignal(hull);
         float wait = beach?.CounterIn ?? float.PositiveInfinity;
-        bool evade = escape.HasValue || wait<=0;
+        bool clearing = beach==null && (run.IsBoosting || run.BoostExhausted) &&
+            run.Warnings.Any(c => c.Owner.Kind==EnemyKind.Vesper && c.Shape==CueShape.Ring && c.Contains(run.Position));
+        bool evade = clearing || escape.HasValue || wait<=0;
         bool brace = wait is >0 and <=Shore.BraceLead;
         string mobile = beach != null ? (evade ? "Dodge now" : brace ? "Ready" : "Dodge") : run.Tailwind ? "Wind boost" : "Boost";
-        string movement = escape.HasValue ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" :
-            beach == null && run.BoostExhausted ? "Release to boost again" : $"[ {Dash} ]   {mobile}";
+        string movement = clearing ? "Keep steering out" : escape.HasValue && run.Warnings.Any(c => c.Owner.Kind == EnemyKind.Vesper && c.Shape == CueShape.Fan)
+            ? $"Hold [ {Steer(escape.Value)} + {Dash} ]" : escape.HasValue ? $"[ {Steer(escape.Value)} + {Dash} ]   Dodge" :
+            beach == null && run.BoostExhausted ? "Release to boost again" :
+            beach == null && !run.CanBoost ? "Boost recharging" : $"[ {Dash} ]   {mobile}";
         bool overBoost = !Pad && BoostPanel.HasPoint(GetLocalMousePosition());
         Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost || brace ? Paper : new(Brass,.5f),13);
         if (brace)
@@ -489,11 +505,13 @@ public partial class Game
             bool restored = rechargeLife > 0 && run.PulseCooldown <= 0;
             bool ready = pulseWindow || run.MarasPulse && Battle;
             string action = run.MarasPulse ? "Mara’s Pulse" : pulseWindow ? "Pulse to interrupt" :
-                run.Stage==0 && run.Answered && run.Notes<3 && run.Wave<=1 ? $"Pulse   ·   Notes {run.Notes}/3" :
+                run.Stage==0 && run.Answered && run.Notes<3 && !run.SeaClear ? $"Pulse   ·   Notes {run.Notes}/3" :
                 restored ? "Pulse recharged" : "Pulse";
             bool overPulse = !Pad && ActionPanel.HasPoint(GetLocalMousePosition());
             Frame(ActionPanel,ready ? Brass : overPulse ? Ink : new(Dark,.87f),overPulse ? Paper : new(Brass,.5f),13);
-            Label(counterLife > 0 && !ready ? "Interrupted!" : $"[ {Strike} ]   {action}",1254,819,20,ready ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
+            string prompt = run.MarasPulse && !Battle ? "Mara’s Pulse saved" :
+                counterLife > 0 && !ready ? "Interrupted!" : $"[ {Strike} ]   {action}";
+            Label(prompt,1254,819,20,ready ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
             Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,ready ? Dark : restored ? SeaGlass : Brass);
         }
         if (run.MarasPulse && Battle)
@@ -587,6 +605,8 @@ public partial class Game
 
     void Marker(V2 target, string name, Color color, V2? course = null, string detail = "")
     {
+        bool melody = run.Stage==0 && run.Answered && !run.SeaClear && run.Notes<3 && course==run.Dock;
+        if (melody && run.Wave==0) target = run.Dock;
         var p = ocean.Screen(target,run.Beach is { } shore ? .5f + shore.Map.Height(target-run.Island.Position)*.01f : .1f);
         Vector2 center = new(720,450);
         var delta = p-center;
@@ -600,6 +620,17 @@ public partial class Game
         {
             dir = target == StartingArea.Salvage.Position && p.Y < 655 ? Vector2.Up : new Vector2(-side*sign,1-side).Normalized();
             pos -= dir*46;
+        }
+        if (melody)
+        {
+            foreach (var chime in StartingArea.Chimes)
+            {
+                var note = ocean.Screen(chime,.35f);
+                float near = 1-Mathf.SmoothStep(130,260,Mathf.Abs(note.X-pos.X));
+                near *= 1-Mathf.SmoothStep(88,175,Mathf.Abs(note.Y-pos.Y));
+                float clear = Mathf.Min(pos.Y,Mathf.Max(190,note.Y-110));
+                pos.Y = Mathf.Lerp(pos.Y,clear,near*Mathf.SmoothStep(0,.48f,run.ReplyAge));
+            }
         }
         bool fork = detail.Length>0;
         float width = fork ? 264 : 202;

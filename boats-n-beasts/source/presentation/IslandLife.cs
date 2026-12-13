@@ -87,7 +87,7 @@ public partial class Game
             case "loom": Say("Lark",Received(6) ? "The inspector’s back. Same hiding place, under the red sails." :
                 "Customs came calling. I hid my silk up the ladder, under the red sails.",5); break;
             case "silk": Say("Smuggler’s tag","For Lark. Take the right bridge and climb down. Customs saw nothing.",5); break;
-            case "veil": Say("Lark","My veil doubles your boost shield time. Watch for the arc at the bow!",5); break;
+            case "veil": Say("Lark","Twice the shield time! Boost refills once the glow fades.",5); break;
             case "oil": Say("Wick","Rub this into the canvas. Your boost lasts a third longer.",5); break;
             case "kindle":
                 Say("Dot",run.Beach! switch
@@ -139,7 +139,7 @@ public partial class Game
             case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
             case "tea": Say("Clover",run.Beach!.Honey ? "Wild honey! Now you can dodge early and still counter." :
                 "Steady hands, Captain. Dodge early and you can still counter.",5); break;
-            case "canvas": Say("Sailmaker’s loft","Enough silk for a kite. Glide to the pier after lighting the bell.",5); break;
+            case "canvas": Say("Sailmaker’s loft","Keep this sailcloth. Light the beacon, then glide from there to the pier.",5); break;
             case "bottle": Say("Mara’s map","“Past the tea house, before the loft.”",6,sketch:true); break;
             case "gull":
                 Say("Nell",Received(5) ? "She knew your bell before I did. Each Pulse brings back 35 boost." :
@@ -431,7 +431,7 @@ public partial class Game
             return;
         }
         var nearby = shore.Nearby;
-        if (run.LitHere || nearby is Stop.None or Stop.Vista or Stop.Lookout ||
+        if (run.LitHere || nearby==Stop.None && !shore.ChoosingCrew || nearby is Stop.Vista or Stop.Lookout ||
             nearby==Stop.Kite && shore.Delivering && shore.DeliveryStop!=Stop.Kite ||
             nearby==Stop.Cook && (shore.Delivering || shore.HasCatch) && shore.DeliveryStop!=Stop.Cook)
         {
@@ -698,9 +698,6 @@ public static partial class SalvageArt
                 b.Sphere(new(0,.748f,0),new(.184f,.104f,.16f),Ink);
                 b.Sphere(new(0,.719f,-.158f),new(.064f,.066f,.031f),Gold);
                 b.Sphere(new(0,.44f,-.131f),new(.17f,.144f,.109f),Ivory);
-                b.Tube([new(-.242f,.281f,0),new(-.242f,.476f,0)],.091f,Light,7);
-                foreach(float h in new[]{.261f,.485f})
-                    b.Tube([new(-.242f,h,0),new(-.242f,h+.025f,0)],.109f,Brass,7);
             }
             else if (stop==Stop.Keeper)
             {

@@ -10,7 +10,8 @@ public partial class Beacons : Node3D
     readonly float[] lanternLaunch = new float[4];
     readonly ArrayMesh silk = SalvageArt.SkyLantern(false), flame = SalvageArt.SkyLantern(true);
     readonly Node3D[] lanterns = new Node3D[3];
-    float release, lastWatch;
+    float release, lastWatch, offered;
+    Vector3 handoff;
     Vector3 lanternOrigin;
     Node3D watch = null!, relay = null!;
     Node3D car = null!, village = null!, wreck = null!, pip = null!, chart = null!, mara = null!;
@@ -145,15 +146,25 @@ public partial class Beacons : Node3D
                 float heading = Mathf.LerpAngle(Mathf.Pi,-Mathf.Atan2(d.X,-d.Y),near);
                 actor.Rotation = new(.045f*Mathf.Sin(time*2),heading,0);
                 actor.Scale = Vector3.One*1.24f;
-                float wave = stop==Stop.Inn ? -.62f+near*(.53f+.11f*Mathf.Sin(time*4)) :
+                float wave = stop==Stop.Sal && shore.Lantern ? .52f*near :
+                    stop==Stop.Inn ? -.62f+near*(.53f+.11f*Mathf.Sin(time*4)) :
                     stop is Stop.Hunter or Stop.Tea ? .09f*Mathf.Sin(time*3) :
                     Mathf.Lerp(-1.65f,-.31f+.39f*Mathf.Sin(time*9),near);
                 actor.GetChild<Node3D>(0).Rotation = new(0,0,wave);
             }
         }
         bool carrying = v.Beach is { Lantern:true } bearer && (bearer.Guarded || bearer.Exploring && !bearer.Released);
-        watch.Visible = v.Mode==VoyageMode.Ashore && (carrying || v.Beach is { Released:true } && t-lastWatch < .76f);
-        if (watch.Visible && carrying)
+        var sal = locals[Stop.Sal];
+        bool offering = sal.Visible && v.Beach is { Lantern:false };
+        watch.Visible = v.Mode==VoyageMode.Ashore && (offering || carrying || v.Beach is { Released:true } && t-lastWatch < .76f);
+        if (offering)
+        {
+            offered = t;
+            handoff = sal.Transform*new Vector3(-.29f,.24f,-.13f);
+            watch.Position = handoff;
+            watch.Scale = Vector3.One*.51f;
+        }
+        else if (watch.Visible && carrying)
         {
             var captain = v.Beach!;
             var point = NativeStage3D.Point(v.Island.Position+captain.Position,.79f+captain.Elevation*.01f);
@@ -169,7 +180,9 @@ public partial class Beacons : Node3D
             }
             else
             {
-                watch.Position = point + new Vector3(-.43f,lift+.22f,.15f);
+                var hand = point + new Vector3(-.43f,lift+.22f,.15f);
+                float pass = still ? 1 : Mathf.SmoothStep(0,.46f,t-offered);
+                watch.Position = handoff.Lerp(hand,pass)+Vector3.Up*(1.4f*pass*(1-pass));
                 watch.Scale = Vector3.One*.51f;
             }
             lastWatch = t;

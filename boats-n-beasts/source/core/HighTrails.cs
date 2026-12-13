@@ -1,13 +1,32 @@
+using System.Numerics;
+
 namespace BoatsNBeasts.Core;
 
 public sealed partial class Shore
 {
+    int bells;
+    void RingSpan(Crossing span)
+    {
+        if (bells==7 || Vector2.DistanceSquared(Position,span.Nearest(Position))>span.Width*span.Width) return;
+        float t = span.Progress(Position);
+        for (int i=0;i<3;i++)
+        {
+            float key = Headlands.BellProgress(i);
+            if ((bells & 1<<i)!=0 || Math.Abs(t-key)*span.Length>29) continue;
+            bells |= 1<<i;
+            events.Add(new("carillon",Vector2.Lerp(span.Start,span.End,key),i+1));
+        }
+    }
+
     readonly HashSet<Stop> lights = [];
     public int Lights => lights.Count;
     public bool Charter, BeaconLit, UsedLine;
     public Stop Crew;
     public bool AtGallery { get; private set; }
     public bool Hired => Crew!=Stop.None;
+    bool Recruiting => Charter && !Hired && Exploring && !BeaconLit;
+    public bool ChoosingCrew => Recruiting && Map.UphillArea(Position)==8 && Candidate==Stop.None;
+    public Stop Candidate => Recruiting ? Map.CrewTrail(Position) : Stop.None;
     public bool CanSlide => risky && BeaconLit && !UsedLine && (Hired || Dug) && !Flying && Elevation >= Map.Areas[Map.Summit.From].Height;
     public bool Chorus => island==2 && Lights==3;
     public bool HasLight(Stop stop) => lights.Contains(stop);

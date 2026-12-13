@@ -164,7 +164,14 @@ public static partial class EnvironmentArt3D
         {
             float angle = -.12f+i*.12f;
             var bed = Around(angle,rng.Range(2.79f,2.92f),top);
-            if (i%6!=4) Shrub(art,bed,rng.Range(.18f,.31f),rng.Next());
+            if (i is <6 or >17) Shrub(art,bed,rng.Range(.18f,.31f),rng.Next());
+            else
+            {
+                Grasses(art,bed,new("b9bc57"),rng.Next());
+                Grasses(art,bed-Around(angle,.21f,0),new("efb75d"),rng.Next());
+                if (i is 8 or 9 or 16)
+                    Rock(art,bed+Around(angle,.23f,-.15f),P(.73f,.43f,.65f),rng.Next());
+            }
             for (int j=0;j<4;j++)
             {
                 var p=bed+Around(rng.Range(0,Mathf.Tau),rng.Range(.21f,.65f),.013f);

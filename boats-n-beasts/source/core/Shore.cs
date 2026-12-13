@@ -38,9 +38,11 @@ public sealed partial class Shore
             if (!Exploring) return Stop.None;
             bool shrine = AskedWren && !Mail && !BeaconLit && !Flying;
             bool cook = (Delivering || HasCatch) && !passedCook;
-            if (!shrine && !cook) return Stop.None;
+            bool loom = HasSilk && !Sewn;
+            if (!shrine && !cook && !loom) return Stop.None;
             return Map.UphillArea(Flying ? Destination : Position) switch
             {
+                14 or 15 when loom => Stop.Weaver,
                 6 or 7 or 8 or 9 when shrine => Stop.Letter,
                 7 or 8 when Delivering && !BeaconLit && !visitedKite => Stop.Kite,
                 15 or 12 when Delivering && !BeaconLit && !Sailcloth && !passedCloth => Stop.Canvas,
@@ -55,6 +57,8 @@ public sealed partial class Shore
         var offset = Position-Beacon;
         if (back && offset.Y<0 && MathF.Abs(offset.X)<75 && offset.LengthSquared()<150*150)
             return Beacon + new Vector2(MathF.CopySign(120,offset.X),0);
+        var candidate = Candidate;
+        if (candidate!=Stop.None) return Site(candidate);
         var delivery = DeliveryStop;
         if ((back && GuideToLoft || delivery==Stop.Canvas) && Vector2.Distance(Position,Map.Areas[12].Center)<Map.Areas[12].Radius)
             return Site(Stop.Canvas);
@@ -63,6 +67,8 @@ public sealed partial class Shore
             var overlook = Map.Areas[Map.Summit.From];
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
         }
+        if (delivery==Stop.Weaver && Vector2.Distance(Position,Map.Areas[14].Center)<Map.Areas[14].Radius)
+            return Site(Stop.Weaver);
         if (delivery==Stop.Letter && Vector2.Distance(Position,Map.Areas[8].Center)<Map.Areas[8].Radius)
             return Site(Stop.Letter);
         if (delivery==Stop.Kite && Vector2.Distance(Position,Map.Areas[7].Center)<Map.Areas[7].Radius)
@@ -134,6 +140,7 @@ public sealed partial class Shore
         if (Exploring)
         {
             Riposte = 0;
+            if (Map.BellSpan is { } span) RingSpan(span);
             if (Clear || Position.Length() > 449) return;
             passedCook = false;
             StartWave();

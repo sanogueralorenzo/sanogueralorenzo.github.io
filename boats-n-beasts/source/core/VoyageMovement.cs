@@ -32,7 +32,8 @@ public sealed partial class Voyage
             Velocity = Vector2.Lerp(Velocity, direction * Speed * 2.05f, .75f);
             BoostStarts++; Events.Add(new("boostStart", Position));
         }
-        Boost = Math.Clamp(Boost + dt * (boosting ? Tailwind ? -28 : -38 : 23), 0, 100);
+        float recovery = VeilGuard > 0 ? 0 : 23;
+        Boost = Math.Clamp(Boost + dt * (boosting ? Tailwind ? -28 : -38 : recovery), 0, 100);
         if (boosting && Boost <= 0) { BoostExhausted = true; boosting = false; }
         IsBoosting = boosting;
         CurrentFlow = World.FlowAt(Position);

@@ -190,6 +190,7 @@ public sealed class Headlands
         float meadow = style switch { 0 => 338, 1 => 127, 2 => 310, _ => 212 };
         Trails = [Join(0,1,94,Trail.Ridge,style==0 ? 172 : 0),Join(approach,5,85),Join(0,2,68),Join(2,3,60,Trail.Ladder),
                   Join(1,3,87,Trail.Ridge,meadow),Join(0,4,71),Join(4,1,64,style==1 ? Trail.Bridge : Trail.Ridge),.. spur];
+        if (style==3) BellSpan = Trails.Single(t=>t.From==13 && t.To==14);
         if (style==1) Cable = Trails.Single(t=>t.Lift);
         uphill = new int[Areas.Length];
         downhill = new int[Areas.Length];
@@ -258,6 +259,8 @@ public sealed class Headlands
         float level = float.Lerp(Areas[13].Height,Areas[4].Height,Math.Clamp((t-.10f)/.79f,0,1));
         return level + 80*Math.Min(1,Math.Min(t/.10f,(1-t)/.11f));
     }
+    public Crossing? BellSpan { get; }
+    public static float BellProgress(int index) => .29f+.21f*index;
     public Crossing? Cable { get; }
     public Crossing Summit => Trails[1];
     public bool BeaconTrail(Crossing trail)
@@ -292,7 +295,9 @@ public sealed class Headlands
             foreach (var crossing in Trails)
             {
                 if (Vector2.Distance(point,crossing.Nearest(point)) > crossing.WidthAt(crossing.Progress(point))) continue;
-                bool forward = next[crossing.From]==crossing.To || next==uphill && (crossing.Ladder || crossing is { From:8, To:15 });
+                bool forward = next[crossing.From]==crossing.To ||
+                    next==shrine && crossing is { From:6, To:9 } ||
+                    next==uphill && (crossing.Ladder || crossing is { From:8, To:15 });
                 return (forward ? crossing.To : crossing.From,true);
             }
         }
@@ -301,8 +306,26 @@ public sealed class Headlands
 
     public int UphillArea(Vector2 point) => Locate(point,uphill).Area;
 
+    public Stop CrewTrail(Vector2 point) => Locate(point,downhill).Area switch
+    {
+        7 => Stop.Diver,
+        9 when UphillArea(point)!=10 => Stop.Hunter,
+        _ => Stop.None
+    };
+
     public IEnumerable<Vector2> WalkingRoute(Shore shore)
     {
+        var candidate = shore.Candidate;
+        if (candidate!=Stop.None)
+        {
+            yield return shore.Site(candidate);
+            yield break;
+        }
+        if (shore.Searching && shore.Secret==Secret.Relay)
+        {
+            yield return shore.SearchPoint;
+            yield break;
+        }
         if (shore.Seeking)
         {
             yield return shore.Relic;
@@ -310,10 +333,10 @@ public sealed class Headlands
         }
         var point = shore.Flying ? shore.Destination : shore.Position;
         var delivery = shore.DeliveryStop;
-        bool back = shore.BeaconLit || delivery==Stop.Cook;
+        bool back = shore.BeaconLit || delivery is Stop.Cook or Stop.Weaver;
         var next = delivery==Stop.Letter ? shrine : back ? downhill : uphill;
         var (area,onTrail) = Locate(point,next);
-        int end = delivery switch { Stop.Letter => 8, Stop.Kite => 7, Stop.Canvas => 12, _ => back ? 0 : 5 };
+        int end = delivery switch { Stop.Letter => 8, Stop.Kite => 7, Stop.Canvas => 12, Stop.Weaver => 14, _ => back ? 0 : 5 };
         while (area != end)
         {
             if (area==Summit.From && !back)
@@ -332,7 +355,7 @@ public sealed class Headlands
 
     public Vector2 Guide(Vector2 point,bool back,bool cargoLine,Stop delivery)
     {
-        var goal = TrailGoal(point,back || delivery==Stop.Cook,cargoLine,delivery);
+        var goal = TrailGoal(point,back || delivery is Stop.Cook or Stop.Weaver,cargoLine,delivery);
         var direction = OceanWorld.Unit(goal-point);
         foreach (var (center,radius) in landmarks)
         {

@@ -95,7 +95,8 @@ public partial class Game : Node2D
         buttons.Clear();
         pressed = -1;
         interact = attackTapped = mouseStrike = false;
-        dashInput = mouseBoost = null;
+        dashInput = null;
+        mouseBoost = boostAhead = false;
         heldSteering = default;
         backHeld = Button(JoyButton.B);
         stickHeld = Stick.LengthSquared() > .23f;
@@ -131,7 +132,7 @@ public partial class Game : Node2D
                 "boostStart" when run.Tailwind => "windBoost",
                 "tidalWave" => run.Beach == null ? "aura" : "tide",
                 "lightning" when run.Beach == null => "arc",
-                "lantern" or "chime" => $"note{(int)ev.Value}",
+                "lantern" or "chime" or "carillon" => $"note{(int)ev.Value}",
                 "slash" when ev.Value == 3 => "finish",
                 "slash" when ev.Value == 2 => "backhand",
                 _ => ev.Kind
@@ -155,7 +156,7 @@ public partial class Game : Node2D
                 if (ev.Value == 5) Say("Nell", "Get close to the singer. It’s safe inside the rings.", 3.5f);
                 break;
             case "summit":
-                if (run.Stage == 0) Say("Nell", "White arrows? Get ready. Dodge on gold, then strike!", 4);
+                if (run.Stage == 0) Say("Nell", $"Double arrows? Tap {Dash} to dodge, then {Strike} to counter!", 4);
                 else if (run.Stage == 1) Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
                     "Fill the circle to stun the choir. Dodge out and back!", 4);
                 else Say("Vesper", run.Beach!.Chorus ? "Your last note for Mara." : "Give me the last note and you can go home.");
@@ -222,7 +223,7 @@ public partial class Game : Node2D
             case "hurt":
                 freeze = .045f;
                 if (log.Lit==0 && run.Stage==0 && run.Beach is { Wave:1 } shore && shore.DamageTaken==ev.Value)
-                    Say("Nell",$"Watch your feet. Tap {Dash} as the arrows turn gold, then {Strike} to counter.",4);
+                    Say("Nell",$"Listen for the chime. Tap {Dash} as the arrows double!",4);
                 break;
             case "kill" when run.Beach != null: freeze = .035f; break;
             case "interrupt": counterLife = .88f; break;

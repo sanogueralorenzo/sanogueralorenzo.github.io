@@ -4,6 +4,37 @@ namespace BoatsNBeasts;
 
 public static partial class EnvironmentArt3D
 {
+    static void BellPipes(Sculptor art,Core.Crossing span,System.Numerics.Vector2 origin)
+    {
+        var along = NativeStage3D.Point(span.End-span.Start);
+        var forward = along.Normalized();
+        var side = forward.Cross(Vector3.Up);
+        var slate = new Color("39365c");
+        for (int i=0;i<3;i++)
+        {
+            float t = Core.Headlands.BellProgress(i);
+            var center = NativeStage3D.Point(span.Start-origin,Plateau+.055f+span.Rise(t)*.01f)+along*t;
+            var edge = side*span.Width*.01f;
+            art.Quad(center-edge-forward*.12f,center-edge+forward*.12f,center+edge+forward*.12f,center+edge-forward*.12f,Brass,Vector3.Up);
+            for (int j=-i;j<=i;j+=2)
+                art.Ellipsoid(center+side*(.19f*j),P(.092f,.038f,.09f),Lamp,8,4);
+            foreach (int sign in new[]{-1,1})
+            {
+                var basePoint = center+side*sign*1.54f;
+                for (int j=-1;j<=1;j++)
+                {
+                    var root = basePoint+forward*(j*.48f)+side*sign*.23f*Mathf.Abs(j);
+                    var lip = root+Vector3.Up*(2.21f-i*.43f-.84f*Mathf.Abs(j)+.16f*j);
+                    art.Tube(root with { Y=0 },root,.68f,.46f,slate,6);
+                    art.Tube(root,lip,.31f,.22f,Jade,8);
+                    art.Tube(lip,lip+Vector3.Up*.16f,.25f,.32f,Brass,8);
+                    art.Tube(lip+Vector3.Up*.16f,lip+Vector3.Up*.17f,.235f,.235f,Nightwood,8);
+                    if (j==0) TideCrystal(art,lip+Vector3.Up*.15f,1.09f);
+                }
+            }
+        }
+    }
+
     static void CrownHeights(Sculptor art,int index,float top)
     {
         if (index==14)

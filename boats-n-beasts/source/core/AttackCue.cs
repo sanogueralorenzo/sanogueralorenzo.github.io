@@ -15,6 +15,7 @@ public sealed class AttackCue(Enemy owner, Vector2 position, float radius, float
     public float HalfAngle => halfAngle;
     public float Progress => Math.Min(elapsed / duration, 1);
     public float Remaining => duration-elapsed;
+    internal float Elapsed => elapsed;
     internal float Damage => damage;
     float elapsed;
 

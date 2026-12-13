@@ -42,6 +42,12 @@ public sealed partial class Voyage
             if (cue.Owner.Kind != EnemyKind.Vesper && PulseCooldown <= 0 && InPulse(cue.Owner)) continue;
             if (cue.Shape == CueShape.Ring) course = null;
             var escape = cue.Shape is CueShape.Lane or CueShape.Fan ? new Vector2(-cue.Direction.Y, cue.Direction.X) : Position - cue.Position;
+            if (cue.Owner.Kind == EnemyKind.Vesper && cue.Shape == CueShape.Fan)
+            {
+                var drift = Velocity * Math.Max(0,.3f-cue.Elapsed);
+                var route = Escape(escape,215,cue,drift);
+                return route != default || drift == default ? route : Escape(escape,215,cue);
+            }
             return Escape(escape, cue.Shape is CueShape.Fan or CueShape.Disc ? 215 : 140);
         }
         if (PulseCooldown > 0)
@@ -50,7 +56,7 @@ public sealed partial class Voyage
                     return Escape(Position - shot.Target,260);
         return null;
 
-        Vector2 Escape(Vector2 escape, float reach)
+        Vector2 Escape(Vector2 escape, float reach, AttackCue? sweep = null, Vector2 drift = default)
         {
             if (course is Vector2 target)
             {
@@ -61,18 +67,36 @@ public sealed partial class Voyage
             var other = new Vector2(side.Y,side.X);
             var diagonal = Vector2.Normalize(Vector2.One);
             var across = new Vector2(-diagonal.X,diagonal.Y);
-            return Clear(side) ?? Clear(-side) ?? Clear(diagonal) ?? Clear(-diagonal) ??
-                Clear(across) ?? Clear(-across) ?? Clear(other) ?? Clear(-other) ?? Vector2.Zero;
+            do
+            {
+                var route = Either(side) ?? Either(diagonal) ?? Either(across) ?? Either(other);
+                if (route.HasValue) return route.Value;
+                reach += 70;
+            } while (sweep != null && reach <= 495);
+            return Vector2.Zero;
+
+            Vector2? Either(Vector2 axis)
+            {
+                if (sweep != null && Vector2.Dot(axis,Velocity) < -1) axis = -axis;
+                return Clear(axis) ?? Clear(-axis);
+            }
 
             Vector2? Clear(Vector2 side)
             {
                 var end = Position + side * reach;
                 var near = Position + side * 110;
-                if (!World.IsWater(near,55) || !World.IsWater(end,55)) return null;
+                if (sweep != null && sweep.Contains(Position + drift + side * Math.Min(reach-25,Speed*1.5f))) return null;
                 foreach (var shot in Shots)
                     if (shot.Hostile && Vector2.Distance(end,shot.Target) < shot.Radius + 30) return null;
                 foreach (var cue in Warnings)
-                    if (cue.Contains(end) || cue.Shape == CueShape.Ring && cue.Contains(near)) return null;
+                {
+                    if (cue.Contains(end)) return null;
+                    if (cue.Shape != CueShape.Ring) continue;
+                    if (cue.Owner == sweep?.Owner ? SegmentDistance(cue.Position,end,end+drift) < cue.Radius+20 : cue.Contains(near)) return null;
+                }
+                if (!World.IsWater(near,55) || !World.IsWater(end,55)) return null;
+                if (drift != default && !World.IsWater(end + drift,55)) return null;
+                if (reach > 300 && !World.IsWater((near+end)*.5f,55)) return null;
                 return side * reach;
             }
         }
@@ -132,7 +156,7 @@ public sealed partial class Voyage
         }
         PulseCooldown -= dt;
         if (PulseCooldown < .0001f) PulseCooldown = 0;
-        if (input.Attack && !attacking && PulseCooldown <= 0)
+        if (input.Attack && !attacking && PulseCooldown <= 0 && (!MarasPulse || Enemies.Count > 0))
         {
             bool interrupted = false, connected = false;
             PulseCooldown = PulseDelay;

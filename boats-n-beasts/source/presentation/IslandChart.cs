@@ -46,11 +46,16 @@ public partial class Game
         float scale = Math.Min(683/span,636/(south-north));
         Vector2 At(V2 p) => ChartBounds.GetCenter()+new Vector2(p.X-map.MidpointX,p.Y-(north+south)*.5f)*scale;
         DrawChartLand(shore,At,scale,ref rng);
-        bool showRide = shore.Flying || shore.CanSlide;
+        bool launch = shore.BeaconLit && shore.Sailcloth && !shore.Flying && run.AtBell;
+        bool showRide = shore.Flying || shore.CanSlide || launch;
         if (showRide)
         {
             var route = new Vector2[33];
-            for (int i=0;i<route.Length;i++) route[i]=At(shore.FlightPoint(i/32f));
+            for (int i=0;i<route.Length;i++)
+            {
+                float t = i/32f;
+                route[i] = At(launch ? V2.Lerp(shore.Position,Headlands.Port,t) : shore.FlightPoint(t));
+            }
             DrawPolyline(route,Dark,8,true);
             DrawPolyline(route,SeaGlass,4,true);
             for (int i=9;i<=23;i+=14)
@@ -226,6 +231,12 @@ public partial class Game
         DrawLine(Point(0),At(Headlands.Jetty),Brass,7,true);
         var start = shore.Flying ? shore.Destination : shore.Position;
         var last = At(start);
+        if (shore.ChoosingCrew)
+        {
+            DrawDashedLine(last,Point(7),Paper,4,6);
+            DrawDashedLine(last,Point(9),Paper,4,6);
+            return;
+        }
         foreach (var place in map.WalkingRoute(shore))
         {
             var at = At(place);
@@ -274,7 +285,7 @@ public partial class Game
         }
         Mark(Headlands.Jetty,"Ship at the pier");
         if (shore.Seeking) Mark(shore.Relic,"Mara’s chart scrap");
-        else Mark(Shore.Beacon,shore.BeaconLit ? "Beacon lit" : "Beacon");
+        else Mark(Shore.Beacon,shore.BeaconLit && shore.Sailcloth ? "Glide from the beacon" : shore.BeaconLit ? "Beacon lit" : "Beacon");
         Mark(shore.Site(Stop.Lookout),"Spyglass");
         Mark(shore.Site(Stop.Vista),shore.Lantern && !shore.Released ? "Overlook   ·   Sal’s lantern" : "Overlook   ·   Ship view");
         if (shore.Available(Stop.Silk)) Mark(shore.Site(Stop.Silk),"Smugglers’ silk");
@@ -284,10 +295,11 @@ public partial class Game
         if (shore.DeliveryStop==Stop.Kite) Mark(shore.Site(Stop.Kite),"Kite to the cove");
         if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),Cook+"’s stall");
         if (shore.Asked && !shore.Caught) Mark(shore.Site(Stop.Angler),"Fishing cove");
-        if (shore.Searching && shore.Secret==Secret.Relay)
+        bool relay = shore.Searching && shore.Secret==Secret.Relay;
+        if (relay)
             Mark(shore.SearchPoint,$"Lantern run   ·   {RelayTarget(shore)}");
         else if (CacheKnown(shore))
-            Mark(shore.Site(Stop.Cache),CacheName(shore));
+            Mark(shore.Site(Stop.Cache),shore.Secret==Secret.Chest ? "Red X   ·   Inn clue" : CacheName(shore));
         if (shore.Dug && !shore.Rigged) Mark(shore.Site(Stop.Rigger),"Rigger");
         if (shore.Available(Stop.Market) && shore.HasCatch) Mark(shore.Site(Stop.Market),"Lift market");
         if (shore.Available(Stop.Keeper) && shore.Lights>=2) Mark(shore.Site(Stop.Keeper),"Wick’s wind oil");
@@ -319,17 +331,18 @@ public partial class Game
 
         if (shore.Surveyed)
         {
+            const int SurveyLimit = 11;
             void Note(Stop stop,string name)
             {
-                if (seals.Count<9 && shore.Available(stop)) Mark(shore.Site(stop),name);
+                if (seals.Count<SurveyLimit && shore.Available(stop)) Mark(shore.Site(stop),name);
             }
             if (!shore.AskedWren) Note(Stop.Post,"Wren’s post");
             Note(Stop.Net,"Gull Rock");
             if (!shore.BeaconLit && shore.DeliveryStop!=Stop.Canvas) Note(Stop.Canvas,"Sailmaker’s loft");
             Note(Stop.Tea,"Tea house");
-            Note(Stop.Bottle,"Falls");
+            Note(Stop.Bottle,"Bottle at the falls");
             Note(Stop.Sal,"Sal");
-            if (shore.Secret==Secret.Salvage && seals.Count<9) Mark(shore.Map.Areas[11].Center,"Ratlines");
+            if (shore.Secret==Secret.Salvage && seals.Count<SurveyLimit) Mark(shore.Map.Areas[11].Center,"Ratlines");
             if (!shore.Asked) Note(Stop.Angler,"Fishing cove");
         }
 
@@ -353,14 +366,18 @@ public partial class Game
         KeyLabel("You are here",653,SeaGlass);
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
-        string trail = shore.Seeking ? "Recover the scrap" : shore.DeliveryStop==Stop.Letter ? "Trail to the shrine" :
+        string trail = relay ? $"Lantern run   ·   {Mathf.CeilToInt(Shore.RelayTime-shore.SearchTime)}s" :
+            shore.ChoosingCrew ? "Choose a deckhand" :
+            shore.Candidate==Stop.Diver ? "Meet Minnow" : shore.Candidate==Stop.Hunter ? "Meet Pike" :
+            shore.Seeking ? "Recover the scrap" : shore.DeliveryStop==Stop.Letter ? "Trail to the shrine" :
+            shore.DeliveryStop==Stop.Weaver ? "Silk delivery" :
             shore.DeliveryStop!=Stop.None ? shore.Delivering ? "Letter delivery" : "Fish delivery" :
             shore.BeaconLit ? "Walk to the pier" : shore.Exploring && shore.GuideToOverlook(false) ? "Beacon via overlook" : "Beacon trail";
         KeyLabel(trail,697,SeaGlass);
         if (showRide)
         {
             DrawLine(new(958,739),new(998,739),SeaGlass,4,true);
-            KeyLabel(shore.Sliding || shore.CanSlide ? "Ride to the rigger" : shore.Chorus ? "Song flight" : shore.ToPort ? "Glide to port" : "Kite to cove",739,SeaGlass);
+            KeyLabel(shore.Sliding || shore.CanSlide ? "Ride to the rigger" : shore.Chorus ? "Song flight" : shore.Flying && !shore.ToPort ? "Kite to cove" : "Glide to port",739,SeaGlass);
         }
         Row(history.Count==0 ? "Resume" : "Back",1130,showRide ? 795 : 775,342,Back);
     }
