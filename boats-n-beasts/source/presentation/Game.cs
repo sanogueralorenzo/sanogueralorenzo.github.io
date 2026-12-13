@@ -143,6 +143,7 @@ public partial class Game : Node2D
                 "wager" => "coin",
                 "boostStart" when run.Veil => "silkBoost",
                 "boostStart" when run.Tailwind => "windBoost",
+                "pulse" when run.PipsBell => "pipPulse",
                 "lanternBurst" => "tide",
                 "tidalWave" => run.Beach == null ? "aura" : "tide",
                 "lightning" when run.Beach == null => "arc",
@@ -392,7 +393,7 @@ public partial class Game : Node2D
             Say("Nell", run.Stage switch
             {
                 0 => "Golden lamps mark the climb. The other paths are yours.",
-                1 when run.Risky => "Hiring a hand? Sign the articles under the red pennant.",
+                1 when run.Risky => "Hiring a hand? Find Minnow or Pike uphill. They’ll show you where to sign.",
                 1 => "Light two lanterns. Wick saves his wind oil for lamplighters.",
                 _ => "Sal’s up the trail. Listen for Mara in the shells."
             }, 4);

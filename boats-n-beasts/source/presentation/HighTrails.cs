@@ -166,6 +166,45 @@ public static partial class EnvironmentArt3D
         art.Lights.Add((P(0,top+1.08f,-1.41f),1.5f,false));
     }
 
+    static void PikesSkiff(Sculptor art)
+    {
+        using var water = new SurfaceTool();
+        water.Begin(Mesh.PrimitiveType.Triangles);
+        water.SetMaterial(DioramaSurface.Water);
+        Vector3 Hull(float x,float z,float h) => P(-7.14f+.72f*x+.26f*z,h,-1.48f-.26f*x+.72f*z);
+        void Strip(Vector3 a,Vector3 b,Vector3 c,Vector3 d,float depth)
+        {
+            water.SetNormal(Vector3.Up);
+            water.SetUV(new(depth,1));
+            water.AddVertex(a); water.AddVertex(b); water.AddVertex(c);
+            water.AddVertex(a); water.AddVertex(c); water.AddVertex(d);
+        }
+        float[] ribs = [0,.41f,.68f,.84f,.93f,.96f,.94f,.86f,.77f,.66f];
+        for (int i=1;i<ribs.Length;i++)
+        {
+            float a=-2.16f+(i-1)*.48f,b=a+.48f;
+            float l=ribs[i-1],r=ribs[i];
+            Strip(Hull(-l,a,.022f),Hull(l,a,.022f),Hull(r,b,.022f),Hull(-r,b,.022f),.64f);
+            Strip(Hull(-r,b-.07f,.03f),Hull(r,b-.07f,.03f),Hull(r,b,.03f),Hull(-r,b,.03f),.43f);
+            for (int side=-1;side<=1;side+=2)
+            {
+                if (side<0 && i==6) continue;
+                Strip(Hull(side*l,a,.04f),Hull(side*r,b,.04f),Hull(side*(r+.085f),b,.04f),Hull(side*(l+.085f),a,.04f),.24f+.022f*i);
+            }
+        }
+        Strip(Hull(-.05f,-2.57f,.05f),Hull(.05f,-2.57f,.05f),Hull(.05f,2.16f,.05f),Hull(-.05f,2.16f,.05f),.41f);
+        Strip(Hull(-1.67f,-.86f,.06f),Hull(-1.72f,-.71f,.06f),Hull(.32f,.48f,.06f),Hull(.4f,.31f,.06f),.34f);
+        art.Reef=water.Commit();
+        var knot=Hull(-.13f,2.07f,-.04f);
+        var tie=P(-4.87f,1.76f,1.44f);
+        art.Tube(tie-Vector3.Up*1.81f,tie+Vector3.Up*.15f,.098f,.079f,Nightwood,7);
+        art.Tube(tie-Vector3.Up*.07f,tie+Vector3.Up*.04f,.108f,.106f,Linen,7);
+        art.Tube(knot,knot+Vector3.Up*.51f,.084f,.071f,Nightwood,7);
+        var sag=knot.Lerp(tie,.42f)+Vector3.Up*.04f;
+        art.Tube(knot+Vector3.Up*.44f,sag,.029f,.029f,Linen,6);
+        art.Tube(sag,tie,.029f,.029f,Linen,6);
+    }
+
     static void Breakers(Sculptor art,int index,float top,ref SeedRandom rng)
     {
         if (index==6)
@@ -176,6 +215,7 @@ public static partial class EnvironmentArt3D
         }
         if (index==7)
         {
+            PikesSkiff(art);
             for(int j=0;j<9;j++)
             {
                 var p=Around(2.81f+j*.245f,3.36f,top);

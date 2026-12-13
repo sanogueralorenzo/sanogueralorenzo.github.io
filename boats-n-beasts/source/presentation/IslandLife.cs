@@ -156,7 +156,7 @@ public partial class Game
                 },5);
                 break;
             case "post": Say("Wren",Received(0) ? "More post for Fig at the shrine. Pip’s getting good at writing." :
-                "Pip left Fig a letter at the shrine. West for honey, north for kites.",5); break;
+                "Pip left Fig a letter at the shrine. Both trails lead there.",5); break;
             case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
             case "tea": Say("Clover",run.Beach!.Honey ? "Honey in your tea! Beat the whistle. Dodge on double arrows!" :
                 "Beat my kettle for one silver. Dodge on double arrows!",3); break;
@@ -583,7 +583,7 @@ public partial class Game
             if (V2.DistanceSquared(shore.Position,start.Center)>start.Radius*start.Radius) return;
             if (V2.DistanceSquared(shore.Position,point)<150*150) return;
             var at = ocean.Screen(run.Island.Position+point,(from==0 ? .24f : 1.1f)+start.Height*.01f);
-            if (crew) at = at.Clamp(new Vector2(136,130),new Vector2(1304,742));
+            if (crew || from==6 && shore.AskedWren) at = at.Clamp(new Vector2(136,130),new Vector2(1304,742));
             Plaque(at+Vector2.Right*offset,name);
         }
         void Plaque(Vector2 at,string name)
@@ -607,11 +607,13 @@ public partial class Game
         }
         if (shore.Secret==Secret.Salvage && !shore.Hired)
         {
-            Sign(6,7,shore.Charter ? "Minnow" : "Wreck & crew");
+            const string minnow = "Minnow   ·   Mines", pike = "Pike   ·   Harpoon";
+            Sign(6,7,minnow);
+            Sign(6,9,pike,192);
             if (shore.Charter)
             {
-                Sign(8,7,"Minnow   ·   Mines");
-                Sign(8,9,"Pike   ·   Harpoon");
+                Sign(8,7,minnow);
+                Sign(8,9,pike);
             }
             else
             {

@@ -22,11 +22,11 @@ public partial class OceanView3D : Node3D
     readonly Effects3D effects = new();
     readonly Beacons beacons = new();
     readonly ShoreEffects shoreEffects = new();
-    Node3D? deckhand;
+    Node3D? deckhand, drowned;
     Node3D boat = null!, hero = null!, skipper = null!, mastLight = null!;
     static readonly StringName MendParameter = "mend_start";
     static readonly StringName WindParameter = "canvas_wind";
-    MeshInstance3D mainsail = null!;
+    MeshInstance3D mainsail = null!, pipsBell = null!;
     Vector2 canvasWind;
     float vistaStart;
     public bool Spyglass;
@@ -74,7 +74,7 @@ public partial class OceanView3D : Node3D
     public bool OverNell(Vector2 screen) => Harbor is { Visible:true } port && port.OverNell(stage.Lens,screen);
     public V2 WorldPoint(Vector2 screen)
     {
-        if (Voyage.Health < Voyage.MaxHealth && effects.SupplyAt(stage.Lens,screen) is V2 supply) return supply;
+        if (effects.SupplyAt(stage.Lens,screen,Voyage.Health < Voyage.MaxHealth) is V2 supply) return supply;
         return stage.WorldPoint(screen);
     }
     public void Reset()
@@ -368,6 +368,27 @@ public partial class OceanView3D : Node3D
         return stride * Mathf.Pi;
     }
 
+    void SyncWatch(float elapsed)
+    {
+        if (mastLight.Visible && Voyage.Stage==1 && Voyage.GhostFlag)
+        {
+            if (drowned==null) AddChild(drowned = SalvageArt.DrownedWatch());
+            drowned.Visible = true;
+            drowned.Position = boat.Position;
+            for (int i=0;i<3;i++)
+            {
+                var ghost = drowned.GetChild<Node3D>(i);
+                float t = elapsed-(i==0 ? 0 : i==1 ? .47f : .83f);
+                float wave = ReducedMotion ? 0 : Mathf.Sin(t*3);
+                float rise = ReducedMotion ? 1 : Mathf.SmoothStep(0,.58f,t);
+                ghost.Position = new(1.31f+.16f*(i-1),.45f+.06f*wave+(i==1 ? .22f : 0)-1.22f*(1-rise),.87f+(i-1)*.97f);
+                ghost.Rotation = new(.44f,-.40f+.17f*wave,.11f*wave);
+                ghost.Scale = Vector3.One*(i==1 ? 1.2f : .94f);
+            }
+        }
+        else if (drowned!=null) drowned.Visible = false;
+    }
+
     void SyncBoat(float dt)
     {
         Footfall = null;
@@ -382,6 +403,8 @@ public partial class OceanView3D : Node3D
             boat = ActorArt3D.Boat(weapon,rank,Voyage.Rigging,Voyage.GhostFlag,Voyage.Veil);
             skipper = boat.GetNode<Node3D>("Sculpture/Skipper");
             mainsail = boat.GetNode<MeshInstance3D>("Sculpture/MainSail");
+            pipsBell = SalvageArt.PipsBell();
+            mainsail.AddChild(pipsBell);
             canvasWind = default;
             mastLight = new Node3D { Position=Vector3.Up*ActorArt3D.BoatHudHeight };
             Lantern.Mount(mastLight,Vector3.Zero,1,false);
@@ -393,6 +416,13 @@ public partial class OceanView3D : Node3D
                 boat.GetChild(0).AddChild(deckhand);
             }
             AddChild(boat);
+        }
+        pipsBell.Visible = Voyage.PipsBell;
+        if (pipsBell.Visible)
+        {
+            float age = Voyage.PulseDelay-Voyage.PulseCooldown;
+            float swing = ReducedMotion ? 0 : Mathf.Sin(age*19)*Mathf.Exp(-age*4);
+            pipsBell.Rotation = new(0,0,Mathf.Pi+swing);
         }
         bool boosting = !Menu && Voyage.IsBoosting && Voyage.Mode==VoyageMode.Sailing;
         float pressure = Math.Max(canvasWind.X,canvasWind.Y);
@@ -413,14 +443,15 @@ public partial class OceanView3D : Node3D
         hero.Visible = shore != null && (!crossing || Voyage.PierProgress >= .4f);
         skipper.Visible = !hero.Visible;
         mastLight.Visible = shore is { LookingBack:true };
+        float elapsed = Clock-vistaStart;
         float pulse = 0;
         if (mastLight.Visible)
         {
-            float elapsed = Clock-vistaStart;
             float beat = elapsed >= .83f ? elapsed-.83f : elapsed >= .47f ? elapsed-.47f : elapsed;
             if (!ReducedMotion) pulse = 1-Mathf.SmoothStep(0,.34f,beat);
             mastLight.Scale = Vector3.One*(.78f+1.34f*pulse);
         }
+        SyncWatch(elapsed);
         if (deckhand!=null)
         {
             bool greeting = mastLight.Visible;

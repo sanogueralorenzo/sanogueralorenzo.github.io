@@ -71,7 +71,7 @@ public sealed partial class Shore
         if (GuideToOverlook(back))
         {
             var overlook = Map.Areas[Map.Summit.From];
-            if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
+            if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Map.Guide(Position,Site(Stop.Vista));
         }
         if (delivery==Stop.Market) return Site(delivery);
         if (delivery is Stop.Silk or Stop.Vista && Vector2.Distance(Position,Map.Areas[15].Center)<Map.Areas[15].Radius)

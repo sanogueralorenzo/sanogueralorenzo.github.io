@@ -233,12 +233,21 @@ public partial class Game
         bool affordable = next >= 0 && log.Silver >= Price[next];
         bool offer = affordable && focus == buttons.Count;
         Row(affordable ? "Shipyard   ·   Refit available" : "Shipyard",x,515,390,() => Open(Page.Gear,affordable ? next : log.Weapon));
-        Row("Keepsakes",x,582,390,() => Open(Page.Keepsakes,(int)log.Charm));
+        bool keepsakes = focus == buttons.Count;
+        bool unlocked = !lockedAtLaunch.Contains(log.Charm) && lockedAtLaunch.Any(log.Owns);
+        Row(unlocked ? "Keepsakes   ·   New" : "Keepsakes",x,582,390,() => Open(Page.Keepsakes,(int)log.Charm));
         Row(Unread != 0 ? "Captain’s log   ·   New post" : log.Letters == 0 ? "Captain’s log" : $"Captain’s log   ·   {LetterCount} / {Postbag.Length} letters",x,649,390,() => Open(Page.Journal));
         Row("Options",x,716,390,() => Open(Page.Settings));
         Row("Quit",x,783,390,RequestQuit);
         Label("D E M O     /     O N E   V O Y A G E",x,856,15,Mist,bold,450,true);
         Frame(new(808,745,560,99),new(Dark,.85f),new(Brass,.58f),15);
+        if (keepsakes)
+        {
+            int gift = (int)(unlocked ? lockedAtLaunch.First(log.Owns) : log.Charm);
+            Label($"{Charms[gift]}   ·   {(unlocked ? "New" : "Equipped")}",1088,774,19,Brass,bold,520);
+            Label(CharmDetails[gift],1088,811,21,Paper,title,520);
+            return;
+        }
         if (offer)
         {
             Label($"{Arms[next]}   ·   {Price[next]} silver",1088,774,19,Brass,bold,520);
@@ -289,7 +298,8 @@ public partial class Game
         {
             int pick = i;
             bool Owned() => charm ? log.Owns((Keepsake)pick) : log.Owns(pick);
-            string detail = selected == i ? "Equipped" : Owned() ? "Equip" : charm ?
+            bool found = charm && lockedAtLaunch.Contains((Keepsake)i) && Owned();
+            string detail = selected == i ? "Equipped" : found ? "New   ·   Equip" : Owned() ? "Equip" : charm ?
                 i == 1 ? "Blossom beacon" : "Chart scrap" :
                 log.Silver < Price[i] ? $"Locked   ·   {Price[i]} silver" : $"Buy   ·   {Price[i]} silver";
             Row(names[i],x,303+i*(charm ? 111 : 64),620,() =>
@@ -457,6 +467,8 @@ public partial class Game
             Label($"New in Keepsakes   ·   {newKeepsakes}",720,587,20,SeaGlass,bold,760);
         else if (!won && log.Wins==0 && log.Runs>1 && !log.Assist)
             Label("You can turn on Half damage in Options",720,582,19,SeaGlass,bold,760);
+        else if (!won && run.Stage==0 && run.Beach is { Tea:false })
+            Label("Practice dodging with Clover at Blossom’s tea house",720,582,19,SeaGlass,bold,760);
         float y = newKeepsakes.Length > 0 ? 651 : 636;
         Row("Return to harbor",720,y,458,Home);
         if (newLetters != 0)

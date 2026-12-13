@@ -186,11 +186,11 @@ public sealed partial class Voyage
         t *= t * (3 - 2 * t);
         if (landing)
         {
-            Position = Vector2.Lerp(Approach, Dock, t);
+            var target = Vector2.Lerp(Approach, Dock, t);
             float across = Math.Clamp((Dock.X - Approach.X - 60) / 140, 0, 1);
-            Position += Vector2.UnitY * (MathF.Sin(MathF.PI * t) * 178 * across);
-            if (t == 1) Position = Dock;
+            target += Vector2.UnitY * (MathF.Sin(MathF.PI * t) * 178 * across);
             Heading = ApproachHeading * (1 - t);
+            Position = t == 1 ? Dock : SlideHull(Position, target, new(MathF.Sin(Heading), -MathF.Cos(Heading)));
         }
         else Heading = MathF.PI * (1 - t);
         if (Transition < 1) return;

@@ -392,7 +392,8 @@ public partial class Game
         else if (shore.Available(Stop.Weaver)) Mark(shore.Site(Stop.Weaver),"Lark’s loom");
         if (shore.Available(Stop.Hoard)) Mark(shore.Site(Stop.Hoard),"Mara’s red flag");
         if (shore.AskedWren && !shore.Mail) Mark(shore.Site(Stop.Letter),"Fig’s letter");
-        if (delivery==Stop.Kite) Mark(shore.Site(Stop.Kite),"Kite to the cove");
+        if (delivery==Stop.Letter && !shore.Honey) Mark(shore.Site(Stop.Honey),"Wild honey");
+        if (delivery is Stop.Kite or Stop.Letter) Mark(shore.Site(Stop.Kite),"Kite to the cove");
         if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),shore.Secret==Secret.Relay ? "Dot at the pier" : Cook+"’s stall",ChartMark.Cook);
         if (shore.Asked && !shore.Caught) Mark(shore.Site(Stop.Angler),"Fishing cove");
         bool relay = shore.Searching && shore.Secret==Secret.Relay;

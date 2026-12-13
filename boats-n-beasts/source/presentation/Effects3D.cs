@@ -705,11 +705,16 @@ public partial class Effects3D : Node3D
     }
     static readonly Vector2[] HeartHalf = [new(0,.52f), new(.36f,.84f), new(.75f,.8f), new(1,.45f), new(.92f,0), new(0,-.96f)];
     static Vector3 SupplyCenter(Encounter e) => e.Root.Position + new Vector3(0,.58f,-.46f);
-    public V2? SupplyAt(Camera3D lens, Vector2 cursor)
+    public V2? SupplyAt(Camera3D lens, Vector2 cursor, bool hurt)
     {
         foreach (var e in encounters.Values)
-            if (e.Place.Kind == PlaceKind.Barrel && lens.UnprojectPosition(SupplyCenter(e)).DistanceSquaredTo(cursor) <= 20*20)
-                return e.Place.Position;
+        {
+            bool barrel = e.Place.Kind == PlaceKind.Barrel;
+            if (barrel && !hurt) continue;
+            if (barrel && lens.UnprojectPosition(SupplyCenter(e)).DistanceSquaredTo(cursor) <= 20*20) return e.Place.Position;
+            var center = e.Root.Position + Vector3.Up * (barrel ? .08f : .23f);
+            if (lens.UnprojectPosition(center).DistanceSquaredTo(cursor) <= 27*27) return e.Place.Position;
+        }
         return null;
     }
     void DrawSupply(Vector3 center)

@@ -49,7 +49,10 @@ public partial class SeaChoir : Node3D
         });
         switch (kind)
         {
-            case EnemyKind.Knell: Pair(Hand); break;
+            case EnemyKind.Knell:
+                Pair(Hand);
+                choir.Add(choir.body, Pennants).SetInstanceShaderParameter("ink_trail", true);
+                break;
             case EnemyKind.Bloom:
                 for (int i = 0; i < 6; i++) choir.Add(choir.body, Petal);
                 break;
@@ -72,10 +75,10 @@ public partial class SeaChoir : Node3D
     public static void Animate(Node3D root, Enemy e, float clock)
     {
         var choir = (SeaChoir)root;
-        float flash = e.Health > 0 ? e.HitFlash : 0;
+        float flash = e.Health > 0 ? e.HitFlash * (e.Kind==EnemyKind.Vesper ? 2 : 5) : 0;
         if (flash > 0 || choir.flashing)
         {
-            foreach (var part in choir.parts) part.SetInstanceShaderParameter(Hit, flash * 7);
+            foreach (var part in choir.parts) part.SetInstanceShaderParameter(Hit, flash);
             choir.flashing = flash > 0;
         }
         float t = clock * e.SpeedMultiplier + e.Id * 2.4f;
@@ -88,16 +91,18 @@ public partial class SeaChoir : Node3D
         switch (e.Kind)
         {
             case EnemyKind.Knell:
-                body.Position = new(0, lift + .08f * charge - .04f * release, .06f * charge);
-                body.Rotation = new(.24f * charge - .22f * release, 0, .19f * Sin(t * 4));
+                float clap = Mathf.SmoothStep(.86f,1,e.Windup)+e.Recovery*e.Recovery;
+                float spread = charge*(1-clap);
+                body.Position = new(0,lift+.12f*spread-.034f*clap,.08f*spread-.11f*clap);
+                body.Rotation = new(.23f*spread-.24f*clap,0,.14f*Sin(t*4)*(1-charge));
                 for (int i = 0; i < 2; i++)
                 {
-                    float s = i * 2 - 1;
-                    float row = s * Sin(t * 4) * (1 - charge);
-                    var hand = parts[i + 1];
-                    hand.Position = new(s * .18f, .29f, 0);
-                    hand.Rotation = new(.18f * row - .24f * release, s * (.65f * row - .95f * charge + .55f * release),
-                        s * (.31f * Cos(t * 4) + 1.18f * charge));
+                    float s = i*2-1;
+                    float row = s*Sin(t*4)*(1-charge);
+                    var hand = parts[i+1];
+                    hand.Position = new(s*(.21f+.044f*spread-.13f*clap),.34f+.071f*spread,-.15f*clap);
+                    hand.Rotation = new(.18f*row+.33f*clap,s*(.63f*row-.21f*spread+1.61f*clap),
+                        s*(.34f*Cos(t*4)*(1-charge)+1.16f*spread));
                 }
                 break;
             case EnemyKind.Bloom:
@@ -150,25 +155,45 @@ public partial class SeaChoir : Node3D
 
     static void Knell(ActorGeometry b, int _)
     {
-        b.Loft([Rim(-.08f,.18f), Rim(.065f,.21f), Rim(.1f,.295f), Rim(.16f,.295f), Rim(.185f,.26f),
-            Rim(.27f,.208f), Rim(.43f,.18f), Rim(.52f,.125f), Rim(.54f,.06f)],
-            [Ink, Wine, Gilt, Honey, Ink, Ink, Gilt, Ink]);
-        b.Sphere(new(0,.55f,0), new(.07f,.08f,.07f), Gilt);
-        for (int i = 0; i < 2; i++)
+        b.Loft([Rim(-.08f,.17f),Rim(.052f,.23f),Rim(.093f,.33f),Rim(.159f,.33f),Rim(.19f,.28f),
+            Rim(.33f,.237f),Rim(.49f,.2f),Rim(.55f,.108f)],[Ink,Wine,Gilt,Honey,Ink,Ink,Gilt]);
+        for (int i=0;i<12;i++)
         {
-            int sign = 2 * i - 1;
-            Vector3 P(float x, float y, float z) => new(x * sign, y, z);
-            b.Polygon([P(.02f,.54f,-.066f), P(.14f,.48f,-.104f), P(.199f,.335f,-.085f),
-                P(.12f,.28f,-.185f), P(.09f,.405f,-.17f)], Ivory, Vector3.Forward);
-            b.Polygon([P(.14f,.48f,-.104f), P(.199f,.335f,-.085f), P(.18f,.372f,.11f),
-                P(.079f,.51f,.129f)], Shade, sign * Vector3.Right);
-            b.Tube([P(.035f,.52f,-.065f), P(.09f,.41f,-.17f), P(.12f,.28f,-.185f)], .013f, Gilt, 5);
-            b.Tube([P(.06f,.54f,0), P(.1f,.66f,0), P(0,.71f,0)], .024f, Gilt, 6);
-            b.Tube([P(.03f,.58f,0), P(.145f,.59f,.105f), P(.21f,.44f,.23f), P(.13f,.27f,.35f)],
-                [.015f,.05f,.035f,.001f], Wine, 5);
+            float a = Tau*i/12;
+            Vector3 Tile(float u,float h,float r) => new(r*Sin(a+u),h,r*Cos(a+u));
+            float edge = i==6 ? .41f : .215f+.054f*(i%2);
+            var tip = Tile(0,edge,.366f-.29f*edge);
+            var normal = Tile(0,.54f,1);
+            var left = Tile(-.25f,edge+.037f,.343f-.29f*edge);
+            var right = Tile(.25f,edge+.037f,.343f-.29f*edge);
+            var crown = Tile(0,.54f,.17f);
+            b.Polygon([left,tip,crown,Tile(-.25f,.49f,.207f)],Ivory,normal);
+            b.Polygon([tip,right,Tile(.25f,.49f,.207f),crown],i%2==0 ? Shade : Ivory,normal);
+            b.Tube([left,tip,right],.012f,Gilt,4);
         }
-        b.Crystal(new(0,.355f,-.198f),new(.087f,.153f,.052f),Coral);
-        b.Crystal(new(0,.355f,-.241f),new(.034f,.1f,.022f),Honey);
+        b.Sphere(new(0,.383f,-.249f),new(.195f,.147f,.084f),Ink);
+        b.Sphere(new(0,.395f,-.301f),new(.135f,.094f,.057f),Coral);
+        b.Crystal(new(0,.416f,-.359f),new(.043f,.087f,.023f),Honey);
+        for (int side=-1;side<=1;side+=2)
+        {
+            Vector3 P(float x,float y,float z) => new(x*side,y,z);
+            b.Tube([P(.018f,.469f,-.311f),P(.136f,.533f,-.249f),P(.233f,.56f,-.114f)],
+                [.024f,.048f,.002f],Ivory,6);
+            b.Tube([P(.045f,.53f,0),P(.107f,.681f,0),P(0,.736f,0)],.029f,Gilt,6);
+        }
+        b.Crystal(new(0,.591f,.044f),new(.114f,.108f,.129f),Coral);
+    }
+
+    static void Pennants(ActorGeometry b, int _)
+    {
+        for (int side=-1;side<=1;side+=2)
+        {
+            Vector3 P(float x,float y,float z) => new(x*side,y,z);
+            b.Tube([P(0,.59f,.066f),P(.191f,.659f,.169f),P(.31f,.544f,.34f),P(.226f,.41f,.57f)],
+                [.025f,.087f,.069f,.002f],new("ef3447"),5);
+            b.Tube([P(.03f,.614f,.072f),P(.186f,.586f,.082f),P(.276f,.48f,.216f),P(.365f,.44f,.336f)],
+                [.018f,.063f,.042f,.001f],Wine,5);
+        }
     }
 
     static void Hand(ActorGeometry b, int s)
@@ -177,6 +202,8 @@ public partial class SeaChoir : Node3D
         b.Tube([P(-.04f,0,0), P(.096f,.016f,.034f), P(.195f,-.13f,0)], [.063f,.072f,.11f], Ink, 7);
         b.Tube([P(.161f,-.072f,.01f), P(.18f,-.107f,0)], .112f, Gilt, 8);
         b.Sphere(P(.239f,-.14f,-.02f),new(.105f,.06f,.123f),Ivory);
+        b.Crystal(P(.243f,-.081f,-.021f),new(.075f,.04f,.082f),Wine);
+        b.Crystal(P(.243f,-.063f,-.021f),new(.05f,.04f,.061f),Coral);
         for (int j = 0; j < 4; j++)
         {
             float z = (j - 1.5f) * .059f;

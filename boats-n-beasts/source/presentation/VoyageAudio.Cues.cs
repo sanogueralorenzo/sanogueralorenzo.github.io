@@ -176,8 +176,9 @@ public partial class VoyageAudio
         Add("ember", .63f, -12, t => Swish(t, 245) + spray * Decay(t, 7) * Sin(27 * t), .1f, 210);
         Add("tide", .92f, -11, t => Swish(t, 316) + (.51f * rumble + .22f * Sin(121 * t + 134 * t * t)) * Decay(t, 4), .08f, 200);
         Add("chord", 2.14f, -12, t => Bell(440, t) + Bell(523.25f, t-.07f) + Bell(587.33f, t-.14f));
-        Add("pulse", .84f, -12, t => Impact(t, 132) + Decay(t, 4) *
-            (.33f * Sin(293.66f * t + .87f * Sin(11 * t)) + .23f * Sin(t * 440) + .7f * rumble));
+        float Pulse(float t) => Impact(t, 132) + Decay(t, 4) *
+            (.33f * Sin(293.66f * t + .87f * Sin(11 * t)) + .23f * Sin(t * 440) + .7f * rumble);
+        Add("pulse", .84f, -12, Pulse);
         Add("interrupt", .68f, -12, t => Bell(1174.66f, t) + .84f * Bell(1760, t - .079f), gap: 320);
         Add("shot", .39f, -14, t => Impact(t, 82) + .29f * Blast(t), .14f, 115);
         Add("harpoon", .38f, -15, t => Timber(t) + Swish(t, 860), .08f);
@@ -306,5 +307,6 @@ public partial class VoyageAudio
             float swell = MathF.Sin(MathF.PI*u/2.23f);
             return breath+swell*(.48f*Sin(voice)+.26f*Sin(voice*2+.18f*Sin(u))+.085f*Sin(voice*3));
         },gap:2500);
+        Add("pipPulse",1.08f,-12,t => Pulse(t)+.74f*Bell(659.25f,t-.078f));
     }
 }

@@ -147,7 +147,8 @@ public partial class Game
             if (escape != default)
             {
                 var evade = run.Position + escape;
-                if (destination is V2 goal && (goal == run.Dock || goal == run.SignalPoint || StartingArea.Chimes.Contains(goal)))
+                if (destination is V2 goal && (goal == run.Dock || goal == run.SignalPoint || StartingArea.Chimes.Contains(goal) ||
+                    run.World.Places.Any(p => p.Position == goal && p.Kind is PlaceKind.Barrel or PlaceKind.Treasure && !run.World.Depletion.ContainsKey(p.Id))))
                 {
                     float delay = 0;
                     foreach (var cue in run.Warnings) delay = Math.Max(delay,cue.Remaining);

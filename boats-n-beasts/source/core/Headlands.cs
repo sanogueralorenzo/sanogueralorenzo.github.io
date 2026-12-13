@@ -307,6 +307,13 @@ public sealed class Headlands
             area = i;
             best = d;
         }
+        if (next==shrine && area==6)
+        {
+            var west = Vector2.Normalize(Areas[9].Center-Areas[6].Center);
+            var offset = point-Areas[6].Center;
+            if (Vector2.Dot(offset,west)>155 && MathF.Abs(Vector2.Dot(offset,new Vector2(-west.Y,west.X)))<95)
+                return (9,true);
+        }
         if (best > -80)
         {
             foreach (var crossing in Trails)
@@ -388,8 +395,10 @@ public sealed class Headlands
     }
 
     public Vector2 Guide(Vector2 point,bool back,bool cargoLine,Stop delivery)
+        => Guide(point,TrailGoal(point,back || delivery is Stop.Cook or Stop.Weaver,cargoLine,delivery));
+
+    internal Vector2 Guide(Vector2 point,Vector2 goal)
     {
-        var goal = TrailGoal(point,back || delivery is Stop.Cook or Stop.Weaver,cargoLine,delivery);
         var direction = OceanWorld.Unit(goal-point);
         foreach (var (center,radius) in landmarks)
         {

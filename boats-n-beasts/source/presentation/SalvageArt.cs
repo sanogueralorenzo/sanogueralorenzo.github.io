@@ -36,6 +36,46 @@ public static partial class SalvageArt
             b.Tube([skull+new Vector3(.038f*side,0,-.051f)*scale,skull+new Vector3(.038f*side,0,.051f)*scale],.021f*scale,Ink,7);
     }
 
+    internal static Node3D DrownedWatch()
+    {
+        var crew = new Node3D();
+        Color glow = new("51cfc733"), coat = new("104b6733"), hat = new("203859");
+        for (int i=0;i<3;i++)
+        {
+            var b = new ActorGeometry();
+            b.Tube([new(.22f,-.21f,.11f),new(.09f,-.26f,.04f),new(0,-.16f,0),new(0,0,0),new(0,.065f,0)],[.003f,.04f,.085f,.13f,.085f],coat,10);
+            b.Sphere(new(0,.164f,0),new(.134f,.124f,.118f),glow,12,7);
+            b.RoundBox(new(0,.081f,-.059f),new(.144f,.071f,.082f),.02f,glow);
+            foreach (int side in new[]{-1,1})
+            {
+                b.Sphere(new(side*.052f,.149f,-.109f),new(.026f,.036f,.017f),Ink,8,5);
+                var hand = new Vector3(side*.176f,side==1 ? .088f : -.026f,-.079f);
+                b.Tube([new(side*.086f,.016f,0),new(side*.154f,-.012f,-.022f),hand],.035f,coat,7);
+                b.Sphere(hand,new(.038f,.043f,.038f),glow,8,5);
+            }
+            b.Sphere(new(0,.085f,-.104f),new(.017f,.021f,.011f),Ink,7,4);
+            b.Tube([new(-.105f,.04f,-.07f),new(0,-.008f,-.139f),new(.105f,.04f,-.07f)],.015f,glow);
+            b.Sphere(new(.025f,-.112f,.012f),new(.109f,.024f,.11f),hat,10,4);
+            b.RoundBox(new(.025f,-.112f,-.10f),new(.063f,.044f,.02f),.005f,Gold);
+            b.Sphere(new(0,.247f,0),new(.139f,.07f,.135f),hat,10,5);
+            if (i==1)
+            {
+                b.Tube([new(-.22f,.34f,0),new(0,.271f,-.114f),new(.22f,.34f,0)],[.022f,.087f,.022f],hat);
+                b.Tube([new(-.22f,.36f,0),new(0,.353f,-.114f),new(.22f,.36f,0)],.013f,Gold);
+                b.Crystal(new(0,.311f,-.189f),new(.025f,.035f,.022f),Light);
+            }
+            else
+            {
+                b.Sphere(new(0,.225f,0),new(.144f,.032f,.143f),coat,12,5);
+                b.Tube([new((i-1)*.093f,.229f,0),new((i-1)*.204f,.186f,.08f),new((i-1)*.266f,.246f,.099f)],[.046f,.037f,.003f],glow);
+            }
+            var sailor = Model(b,"Watch"+i);
+            sailor.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            crew.AddChild(sailor);
+        }
+        return crew;
+    }
+
     public static Node3D ChestSeal()
     {
         var b = new ActorGeometry();
@@ -201,6 +241,17 @@ public static partial class SalvageArt
         b.Tube([At(.076f),At(.184f)],[.035f*size,.094f*size],Brass,10);
         b.Sphere(At(.182f),new Vector3(.094f,.026f,.094f)*size,Gold);
         b.Sphere(At(.209f),Vector3.One*(.031f*size),Light);
+    }
+
+    public static MeshInstance3D PipsBell()
+    {
+        var b = new ActorGeometry();
+        Handbell(b,Vector3.Zero,.94f);
+        b.Tube([Vector3.Zero,new(0,.052f,0)],.026f,Red);
+        b.Sphere(Vector3.Up*.072f,new(.06f,.024f,.06f),Gold);
+        var bell = Model(b,"PipsBell");
+        bell.Position = new(-.301f,.68f,.015f);
+        return bell;
     }
 
     public static MeshInstance3D Mara()

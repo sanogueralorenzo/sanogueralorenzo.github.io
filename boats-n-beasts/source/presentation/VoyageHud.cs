@@ -485,7 +485,8 @@ public partial class Game
             var p = ocean.Screen(e.Position + (beach == null ? V2.Zero : run.Island.Position),(beach == null ? 1.01f : beach.Map.Peak*.01f+1.28f) + (e.Kind == EnemyKind.Cantor ? .34f : 0));
             if (beach == null)
             {
-                p.Y = Mathf.Min(p.Y,ocean.Screen(e.Position).Y - (e.Kind == EnemyKind.Cantor ? 61 : 52));
+                float clearance = e.Kind switch { EnemyKind.Knell => 82, EnemyKind.Cantor => 61, _ => 52 };
+                p.Y = Mathf.Min(p.Y,ocean.Screen(e.Position).Y-clearance);
                 float near = Mathf.SmoothStep(112,62,Mathf.Abs(p.X-hull.X))*Mathf.SmoothStep(82,14,p.Y-hull.Y);
                 p.Y = Mathf.Lerp(p.Y,Mathf.Min(p.Y,mast-17),near);
             }
@@ -524,7 +525,13 @@ public partial class Game
         Label(movement,186,819,20,evade ? Dark : Paper,bold,282);
         Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,beach == null && run.Tailwind ? Brass : SeaGlass);
         if (beach == null && run.BrineTow>0) Bar(54,831,264,9,run.BrineTow/Voyage.TowDuration,Brass);
-        if (beach is { Riposte:>0, Enemies.Count:>0 })
+        if (beach is { Kettle:>0 })
+        {
+            Frame(ActionPanel,new(Dark,.87f),new(Brass,.5f),13);
+            Label("Clover’s tea",1254,819,20,Paper,bold,286);
+            Label("More time to counter",1254,850,17,SeaGlass,bold,286);
+        }
+        else if (beach is { Riposte:>0, Enemies.Count:>0 })
         {
             bool ready = beach.CounterReady;
             Frame(ActionPanel,ready ? Brass : Dark,ready ? Paper : Brass,13);
@@ -551,10 +558,12 @@ public partial class Game
             float repair = run.PulseRepair;
             string action = run.MarasPulse ? "Mara’s Pulse" : pulseWindow ? "Pulse to interrupt" :
                 run.Stage==0 && run.Answered && run.Notes<3 && !run.SeaClear ? $"Pulse   ·   Notes {run.Notes}/3" :
+                run.Stage>0 && run.PulseCooldown>0 ? $"Pulse in {Mathf.CeilToInt(run.PulseCooldown)}s" :
                 repair>0 ? $"Pulse   +{repair:0.#} HP" : restored ? "Pulse recharged" : "Pulse";
-            if (!ready && run.Gull && run.PulseCooldown <= 0 && run.Boost <= Voyage.GullBoost)
+            bool refill = !ready && run.Gull && run.PulseCooldown <= 0 && run.Boost <= Voyage.GullBoost;
+            if (refill)
             {
-                action = $"Pulse +{Voyage.GullBoost} boost";
+                action = repair>0 ? "Pulse" : $"Pulse +{Voyage.GullBoost} boost";
                 ready = run.BoostExhausted;
             }
             bool overPulse = !Pad && ActionPanel.HasPoint(GetLocalMousePosition());
@@ -562,7 +571,9 @@ public partial class Game
             string prompt = run.MarasPulse && !Battle ? "Mara’s Pulse saved" :
                 counterLife > 0 && !ready ? "Interrupted!" : $"[ {Strike} ]   {action}";
             Label(prompt,1254,819,20,ready ? Dark : counterLife > 0 || restored || repair>0 ? SeaGlass : Paper,bold,286);
-            Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,ready ? Dark : restored ? SeaGlass : Brass);
+            if (refill && repair>0)
+                Label($"+{repair:0.#} HP   ·   +{Voyage.GullBoost} boost",1254,846,19,ready ? Dark : SeaGlass,bold,286);
+            else Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,ready ? Dark : restored ? SeaGlass : Brass);
         }
         if (ShowChord)
         {

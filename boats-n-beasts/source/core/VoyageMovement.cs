@@ -58,20 +58,25 @@ public sealed partial class Voyage
         var wanted = (boosting ? direction * Speed * 2.05f : forward * (Speed * Math.Min(1, input.Move.Length()))) + CurrentFlow;
         Velocity = Vector2.Lerp(Velocity, wanted, 1 - MathF.Exp(-dt * (direction == Vector2.Zero ? 4.5f : boosting ? 7 : 4)));
         var old = Position;
-        const float hullRadius = 30;
-        Position = World.Slide(old, Position + Velocity * dt, hullRadius);
-        var bow = forward * 35;
-        for (int pass = 0; pass < 2; pass++)
-        {
-            Position += World.Slide(old + bow, Position + bow, hullRadius) - (Position + bow);
-            Position += World.Slide(old - bow, Position - bow, hullRadius) - (Position - bow);
-        }
+        Position = SlideHull(old, Position + Velocity * dt, forward);
         float travel = Vector2.Distance(old, Position);
         if (travel < Speed*dt*.05f && travel < Velocity.Length()*dt*.5f) Velocity = (Position-old)/dt;
         Distance += travel; MaxDistance = Math.Max(MaxDistance, Position.Length());
         World.Stream(Position);
         foreach (var p in World.Places) if (Vector2.Distance(Position, p.Position) < 680) World.Discovered.Add(p.Id);
 
+    }
+    Vector2 SlideHull(Vector2 old, Vector2 target, Vector2 forward)
+    {
+        const float hullRadius = 30;
+        var position = World.Slide(old, target, hullRadius);
+        var bow = forward * 35;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            position += World.Slide(old + bow, position + bow, hullRadius) - (position + bow);
+            position += World.Slide(old - bow, position - bow, hullRadius) - (position - bow);
+        }
+        return position;
     }
     void CollectEncounters()
     {
