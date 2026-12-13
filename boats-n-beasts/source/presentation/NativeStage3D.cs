@@ -52,7 +52,8 @@ public partial class NativeStage3D : Node3D
         forward = forward.Normalized();
         Lens.Projection = Camera3D.ProjectionType.Perspective;
         float distance = captain.DistanceTo(boat);
-        Lens.Fov = spyglass ? Mathf.RadToDeg(2*Mathf.Atan(2.62f/distance)) : 43;
+        float halfHeight = 2.62f * (GetViewport().GetVisibleRect().Size.Y / 900);
+        Lens.Fov = spyglass ? Mathf.RadToDeg(2*Mathf.Atan(halfHeight/distance)) : 43;
         Lens.Position = captain - forward*6.4f + Vector3.Up*7.4f + Vector3.Up.Cross(forward)*(stage==2 ? -2.4f : 2.2f);
         var target = boat + Vector3.Up*ActorArt3D.BoatHudHeight*.48f;
         if (stage==0) target += Vector3.Up.Cross(forward)*.58f;

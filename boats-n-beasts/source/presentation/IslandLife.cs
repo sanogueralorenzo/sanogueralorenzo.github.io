@@ -36,6 +36,9 @@ public partial class Game
         },
         Stop.Rigger when shore.Dug && shore.Clear && run.Stage==2 => "Return the brass block",
         Stop.Rigger => shore.Dug ? "Fit the brass tackle" : "Talk to the rigger",
+        Stop.Roe => shore.AskedRoe ? "Ask Roe about the trawl" : "Roe’s salvage job",
+        Stop.WestRope or Stop.EastRope => shore.CutRope==Stop.None ? "Cut the mooring rope" : "Cut the trawl free",
+        Stop.Corks => "Take the gold floats",
         Stop.Post => "Talk to Wren",
         Stop.Kite => "Fly to the cove",
         Stop.Letter => "Take the sealed letter",
@@ -93,6 +96,11 @@ public partial class Game
     {
         switch (ev.Kind)
         {
+            case "roe": Say("Roe", "You want a cut of the salvage? Climb past the fishing cove. Free my trawl.",5); break;
+            case "rope": Say("Roe’s trawl",run.Beach!.CutRope==Stop.EastRope ? "One rope left, on the west side." : "One rope left, on the east side."); break;
+            case "corks": Say("Gold floats",run.Trawl>0 ? "Your trawl will bring up two silver each crossing." :
+                "Double the haul! Fit these to the trawl across the high bridge.",5); break;
+            case "trawl": Say("Roe", $"The trawl’s yours. Beat a beast up close for {run.Trawl} silver each crossing.",5); break;
             case "wick": Say("Wick","Light two roofs for me. I’ll put some wind in your sails.",5); break;
             case "loom": Say("Lark",Received(6) ? "The inspector’s back. Same hiding place, under the red sails." :
                 "Customs came calling. I hid my silk up the ladder, under the red sails.",5); break;
@@ -449,6 +457,7 @@ public partial class Game
                 else if (!shore.Mail) Pin(shore.Site(Stop.Post),"Post",-1,SeaGlass,-39);
                 Pin(shore.Site(Stop.Vista),"Overlook",1,SeaGlass,-12);
                 Pin(shore.Site(Stop.Canvas),"Sailmaker’s loft",1,SeaGlass,-30);
+                if (!shore.WonTrawl) Pin(shore.Map.Areas[17].Center,"Trawlworks",-1,shore.AskedRoe ? Brass : SeaGlass,-38);
                 if (shore.Available(Stop.Net)) Pin(shore.Site(Stop.Net),"Gull Rock",-1,SeaGlass,-16);
                 if (shore.Available(Stop.Bottle)) Pin(shore.Site(Stop.Bottle),"Falls",1,SeaGlass,-32);
                 if (shore.Available(Stop.Hoard)) Pin(shore.Site(Stop.Hoard),"Red flag",1,Brass,-103);
@@ -592,6 +601,7 @@ public partial class Game
             float width = bold.GetStringSize(name,fontSize:log.Large ? 22 : 19).X+30;
             var bounds = new Rect2(at.X-width*.5f,at.Y-18,width,36);
             if (arrow.HasValue && bounds.Grow(25).HasPoint(arrow.Value)) return;
+            if (run.Stage==0 && bounds.Grow(29).HasPoint(ocean.Screen(run.Island.Position+shore.Position,.68f+shore.Elevation*.01f))) return;
             Frame(bounds,new(Dark,.87f),new(SeaGlass,.7f),8);
             Label(name,at.X,at.Y,19,SeaGlass,bold);
         }
@@ -665,6 +675,25 @@ public partial class Game
         }
         if (shore.Secret==Secret.Chest)
         {
+            if (!shore.WonTrawl)
+            {
+                if (shore.AskedRoe && !clue) Sign(0,2,"Roe’s trawl");
+                Sign(2,16,"Trawlworks");
+                Sign(16,17,"Trawl ladder");
+                Sign(6,17,"Trawlworks");
+                Sign(20,17,"Trawl bridge");
+            }
+            if (!shore.GoldCorks)
+            {
+                Sign(16,18,"Gold floats   ·   Double haul",-153);
+                Sign(17,20,"Gold floats",-60);
+                Sign(18,19,"Gold floats");
+                Sign(20,19,"Gold floats");
+            }
+            Sign(17,6,"Wren’s post");
+            Sign(17,16,"Cove ladder");
+            Sign(9,20,"High bridge");
+            Sign(20,9,"Wild honey");
             Sign(8,15,"Gull Rock");
             Sign(12,15,"Gull Rock");
             Sign(15,8,"Shrine");
@@ -683,6 +712,7 @@ public partial class Game
         if (shore.Delivering || shore.HasCatch) Sign(2,0,$"{Cook}’s stall");
         else if (brass) Sign(2,0,"Pier");
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
+            (Stop.Roe,"Roe"),(Stop.Corks,"Gold floats"),(Stop.WestRope,"Rope"),(Stop.EastRope,"Rope"),
             (Stop.Silk,"Silk"),(Stop.Weaver,"Lark"),(Stop.GhostFlag,"Ghost flag"),(Stop.Net,Received(5) ? "Pickle" : "Trapped gull"),(Stop.Bottle,"Bottle"),(Stop.Hoard,"Red flag"),(Stop.Market,"Dot’s stall"),(Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
             (Stop.Sal,"Sal"),(Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,shore.BeaconLit ? "Glide to pier" : "Sailcloth"),(Stop.Vista,"Ship view"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
         {
@@ -702,7 +732,7 @@ public partial class Game
                     Sign(8,14,name);
                     Sign(11,14,name);
                 }
-                if (!clue && stop==Stop.Angler) Sign(0,2,"Fishing cove");
+                if (!clue && stop==Stop.Angler && (!shore.AskedRoe || shore.WonTrawl)) Sign(0,2,"Fishing cove");
                 if (stop==Stop.Rigger) Sign(0,4,"Rigger");
                 continue;
             }
@@ -769,7 +799,7 @@ public static partial class SalvageArt
     }
 
     public static bool Resident(Stop stop) => stop is Stop.Cook or Stop.Inn or Stop.Rigger or Stop.Post or Stop.Weaver
-        or Stop.Sal or Stop.Keeper or Stop.Tea or Stop.Diver or Stop.Hunter;
+        or Stop.Sal or Stop.Keeper or Stop.Tea or Stop.Roe or Stop.Diver or Stop.Hunter;
 
     public static Node3D Local(Stop stop)
     {
@@ -799,6 +829,7 @@ public static partial class SalvageArt
         {
             var (coat,hair) = stop switch
             {
+                Stop.Roe => (new Color("117c92"),Ivory),
                 Stop.Cook => (Red,Timber),
                 Stop.Inn => (new Color("823049"),Straw),
                 Stop.Sal => (Ink,Ivory),
@@ -816,7 +847,16 @@ public static partial class SalvageArt
             sleeve.Tube([Vector3.Zero,elbow,hand],[.074f,.059f,.046f],coat);
             sleeve.Tube([elbow.Lerp(hand,.64f),elbow.Lerp(hand,.89f)],.062f,Ivory);
             sleeve.Sphere(hand,Vector3.One*.061f,Skin);
-            if (stop==Stop.Weaver)
+            if (stop==Stop.Roe)
+            {
+                b.Sphere(new(0,.71f,0),new(.29f,.057f,.26f),Gold);
+                b.Sphere(new(0,.78f,0),new(.193f,.111f,.174f),Gold);
+                b.Sphere(new(0,.731f,0),new(.197f,.049f,.178f),Red);
+                sleeve.Tube([hand,hand+Vector3.Down*.41f],.018f,Timber);
+                for (int i=0;i<3;i++)
+                    sleeve.Sphere(hand+Vector3.Down*(.087f+.126f*i),Vector3.One*.071f,i==1 ? Ivory : Red);
+            }
+            else if (stop==Stop.Weaver)
             {
                 b.Sphere(new(0,.69f,0),new(.229f,.127f,.218f),Jade);
                 b.Sphere(new(.14f,.79f,.109f),Vector3.One*.128f,Jade);
@@ -941,6 +981,23 @@ public static partial class SalvageArt
             GhostFlag(b,new(0,1.41f,0),false);
             b.Tube([Vector3.Zero,new(0,1.85f,0)],.038f,Timber);
             b.Sphere(new(0,1.85f,0),Vector3.One*.084f,Gold);
+        }
+        else if (stop is Stop.WestRope or Stop.EastRope)
+        {
+            float x = stop==Stop.WestRope ? 1.33f : -2.02f;
+            var knot = new Vector3(0,.61f,0);
+            b.Tube([Vector3.Zero,knot+Vector3.Up*.216f],.134f,Timber);
+            b.Tube([knot,knot+new Vector3(x*.52f,.55f,-1.26f),new(x,2.62f,-2.08f)],.041f,Ivory);
+            for (int i=0;i<4;i++)
+                b.Tube([knot-Vector3.Up*i*.089f,knot-Vector3.Up*(i*.089f+.081f)],.191f,i==1 ? Ivory : Red);
+            b.Sphere(knot+Vector3.Up*.22f,Vector3.One*.157f,Gold);
+        }
+        else if (stop==Stop.Corks)
+        {
+            b.RoundBox(new(0,.166f,0),new(.86f,.33f,.53f),.047f,Jade);
+            for (int i=-1;i<=1;i++)
+                b.Sphere(new(i*.257f,.394f+.071f*Mathf.Cos(i*2),0),new(.144f,.221f,.144f),new("ffc43f65"));
+            b.Sphere(new(0,.746f,0),Vector3.One*.084f,Light);
         }
         else if (stop==Stop.Net)
         {

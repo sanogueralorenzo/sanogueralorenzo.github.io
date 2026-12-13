@@ -40,6 +40,12 @@ public sealed partial class Shore
                 return Stop.Market;
             if (island==2 && !Released && !visitedOverlook &&
                 (Lantern ? Map.UphillArea(Position) is 13 or 14 or 15 : Map.OnOverlookTrail(Position))) return Stop.Vista;
+            if (island==0 && !WonTrawl && !Flying)
+            {
+                int area = Map.UphillArea(Position);
+                if (area>=16 || AskedRoe && area is 0 or 2 && !BeaconLit && !HasCatch && !Delivering)
+                    return CutRope==Stop.EastRope || CutRope==Stop.None && Position.X<Map.Areas[17].Center.X ? Stop.WestRope : Stop.EastRope;
+            }
             bool shrine = AskedWren && !Mail && !Flying;
             bool cook = (Delivering || HasCatch) && !passedCook;
             bool loom = (AskedLark || HasSilk) && !Sewn;
@@ -74,6 +80,8 @@ public sealed partial class Shore
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Map.Guide(Position,Site(Stop.Vista));
         }
         if (delivery==Stop.Market) return Site(delivery);
+        if (delivery is Stop.WestRope or Stop.EastRope && Vector2.Distance(Position,Map.Areas[17].Center)<Map.Areas[17].Radius)
+            return Site(delivery);
         if (delivery is Stop.Silk or Stop.Vista && Vector2.Distance(Position,Map.Areas[15].Center)<Map.Areas[15].Radius)
             return Site(delivery);
         if (delivery==Stop.Weaver && Vector2.Distance(Position,Map.Areas[14].Center)<Map.Areas[14].Radius)
@@ -252,6 +260,7 @@ public sealed partial class Shore
             if (island==2) Pass(Stop.Sal,59);
             if (island==0)
             {
+                Pass(Stop.Roe,59);
                 Pass(Stop.Post,68);
                 Pass(Stop.Tea,62);
             }
@@ -276,7 +285,7 @@ public sealed partial class Shore
         if (!Exploring && p.LengthSquared() > rim * rim) p = Vector2.Normalize(p) * rim;
         p = Outside(p, Beacon, 35 + radius);
         foreach (var (center, size) in Rocks[island])
-            if (Seeking) Slide(center,size+radius);
+            if (Seeking || Clear) Slide(center,size+radius);
             else p = Outside(p, center, size + radius);
         return p;
     }

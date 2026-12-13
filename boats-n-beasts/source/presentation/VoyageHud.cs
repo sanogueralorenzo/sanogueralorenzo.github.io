@@ -42,7 +42,8 @@ public partial class Game
     {
         Frame(new(465,831,249,44),new(Dark,.87f),new(Brass,.53f),11);
         Label(left,589,853,19,Paper,bold,231,true);
-        Frame(SpyglassPanel,new(Dark,.87f),new(Brass,.53f),11);
+        bool hover = !Pad && run.Beach is { LookingBack:true } && OverGlass(GetLocalMousePosition());
+        Frame(SpyglassPanel,hover ? Ink : new(Dark,.87f),hover ? Paper : new(Brass,.53f),11);
         Label(right,850,853,19,Paper,bold,231,true);
     }
 
@@ -66,6 +67,7 @@ public partial class Game
             }
             if (shore.Ladder is { From:2, To:3 } && CacheKnown(shore))
                 return Pad ? $"Up   {CacheName(shore)}   ·   Down   Cove" : $"[ W ]   {CacheName(shore)}   ·   [ S ]   Cove";
+            if (shore.Ladder is { From:16 }) return Pad ? "Up-left   Trawl   ·   Down-right   Cove" : "W + A   Trawl   ·   S + D   Cove";
             if (shore.Climbing && shore.DeliveryStop==Stop.Silk) return Pad ? "Stick up to the red sails" : "[ W ]   Climb to the red sails";
             if (shore.Climbing && shore.DeliveryStop==Stop.Weaver) return Pad ? "Stick down to reach Lark" : "[ S ]   Descend to Lark";
             if (shore.Climbing && shore.GuideToFlag) return Pad ? "Up-right to the ghost flag" : "[ W + D ]   Climb to the ghost flag";
@@ -89,6 +91,7 @@ public partial class Game
             if (shore.DeliveryStop==Stop.Silk && shore.Nearby is Stop.None or Stop.Weaver) return "Find the silk under the red sails";
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
+            if (shore.DeliveryStop is Stop.WestRope or Stop.EastRope) return shore.CutRope==Stop.None ? "Free Roe’s trawl   ·   Optional" : "Cut the last rope";
             if (shore.GuideToFlag) return "Ghost flag   ·   Optional";
             if (shore.GuideToArticles) return shore.Charter ? "Return to the crew" : "Find the ship’s articles";
             if (shore.Candidate==Stop.Diver) return "Meet Minnow at the tide pools";
@@ -253,7 +256,7 @@ public partial class Game
     GradientTexture2D? glassShade;
     void DrawSpyglass()
     {
-        var center = new Vector2(720,426);
+        var center = SpyglassCenter;
         float rim = Canvas.Size.Length()*.25f;
         DrawArc(center,369+rim,0,Mathf.Tau,160,new(Dark,.94f),2*rim);
         glassShade ??= new GradientTexture2D
@@ -304,11 +307,13 @@ public partial class Game
                 Label(beach.Clear ? "Sal’s crew will see you home" : "Sal’s crew takes the first hit for you",720,779,23,Paper,title,433);
             }
             if (ocean.Spyglass) DrawSpyglass();
-            if (run.Stage==0)
+            if (run.Stage==0 || run.Stage==1 && run.GhostFlag && !ocean.Spyglass)
             {
                 Frame(new(419,757,602,47),new(Dark,.91f),new(Brass,.53f),11);
-                Label(run.BrineTow>0 ? "At sea, hold boost for Brine’s two-second tow" :
-                    "A spout by the ship! Take a look through the glass.",720,779,22,Paper,title,580);
+                string clue = run.Stage==1 ? "Who’s waving from the water by our ship?" :
+                    run.BrineTow>0 ? "At sea, hold boost for Brine’s two-second tow" :
+                    Pad ? "A spout by the ship! Take a look through the glass." : "A whale! Click her or the ship for a closer look.";
+                Label(clue,720,779,22,Paper,title,580);
             }
             GlassControls(Goal(),$"[ {Strike} ]   {(ocean.Spyglass ? "Lower glass" : "Spyglass")}");
             return;
@@ -396,6 +401,13 @@ public partial class Game
         DrawCircle(new(coin,78),6,Ink);
         Jewel(new(coin,78),3,Paper);
         Label(purse,250,78,17,Paper,bold,69);
+        if (haulLife > 0)
+        {
+            float alpha = Mathf.Min(1,haulLife*4);
+            int y = run.CompassGuard>0 ? 176 : 127;
+            Frame(new(26,y-21,268,42),new(Dark,.88f*alpha),new(Brass,.8f*alpha),11);
+            Label($"Roe’s trawl   ·   +{run.Trawl} silver",160,y,19,new(Brass,alpha),bold,248);
+        }
         if (healLife > 0)
         {
             float alpha = Mathf.Min(1,healLife * 4);
@@ -445,8 +457,8 @@ public partial class Game
             if (run.Ambush && run.Cover < 1) Bar(602,105,236,12,run.Cover,SeaGlass);
             if (run.Choosing)
             {
-                Marker(Itinerary.Village,"Lantern Village",SeaGlass,detail:"Fewer foes   ·   Extra healing");
-                Marker(Itinerary.Wreck,"Red Wreck",Brass,detail:"More foes   ·   Extra silver");
+                Marker(Itinerary.Village,"Lantern Village   ·   Wind oil",SeaGlass,detail:"Fewer foes  ·  More healing");
+                Marker(Itinerary.Wreck,"Red Wreck   ·   Hire crew",Brass,detail:"More foes  ·  Extra silver");
             }
             else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1))
                 Marker(next,next!=run.SignalPoint ? "Channel" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass,run.SignalPoint);
@@ -593,7 +605,9 @@ public partial class Game
             V2.Distance(map.Position,map.Site(Stop.Hoard))<980) TreasureMap();
         else if (beach is { Exploring:true, Searching:false } area)
         {
-            string errand = area.Nearby==Stop.Tea ? "Clover’s tea   ·   More time to counter on Blossom" :
+            string errand = area.Nearby==Stop.Roe ? "West past the fishing cove   ·   Earn silver at sea" :
+                area.Nearby==Stop.Corks ? "Gold floats double your trawl’s catch" :
+                area.Nearby==Stop.Tea ? "Clover’s tea   ·   More time to counter on Blossom" :
                 area.Nearby==Stop.Inn && area.OffersSlide ? $"{Inn.Name}   ·   Stop the coin in the mug ring" :
                 area.Nearby==Stop.Inn && area.Drank ? $"{Inn.Name}   ·   The rigger’s round" :
                 area.Nearby==Stop.Inn ? $"{Inn.Name}   ·   {Inn.Cider}   ·   {(area.Rigged ? "Rigger’s treat" : "On the house")}" :

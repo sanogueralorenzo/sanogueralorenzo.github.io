@@ -123,8 +123,10 @@ public partial class VoyageAudio : Node
         effectsPlayback.PlayStream(side ?? cue.Clip, 0, cue.Db + (side == null ? 0 : 2), pitch);
     }
 
-    public void StopAll()
+    public async Task StopAll()
     {
+        var music = backing;
+        var effects = effectsPlayback;
         backing = null;
         effectsPlayback = null;
         foreach (AudioStreamPlayer player in GetChildren())
@@ -133,6 +135,11 @@ public partial class VoyageAudio : Node
             player.Stream = null;
         }
         cues.Clear();
+        var start = Time.GetTicksMsec();
+        while ((music?.GetReferenceCount()>1 || effects?.GetReferenceCount()>1) && Time.GetTicksMsec()-start<400)
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+        music?.Dispose();
+        effects?.Dispose();
     }
 
     public override void _Process(double delta)

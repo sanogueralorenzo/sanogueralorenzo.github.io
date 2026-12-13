@@ -17,7 +17,7 @@ public partial class Game : Node2D
     V2? destination, dashInput;
     int imitationStep = 4;
     float imitationStart;
-    float outOfRangeTime, clock, screenAge, messageLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
+    float outOfRangeTime, clock, screenAge, messageLife, haulLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
     string recovery = "", meal = "", message = "", firstLine = "", speaker = "";
     bool Pad => device >= 0;
     bool Playing => page == Page.Play;
@@ -61,7 +61,7 @@ public partial class Game : Node2D
         ocean.Reset();
         destination = null;
         diversion = null;
-        outOfRangeTime = messageLife = healLife = rechargeLife = counterLife = freeze = 0;
+        outOfRangeTime = messageLife = haulLife = healLife = rechargeLife = counterLife = freeze = 0;
         history.Clear();
         paused = false;
         homePending = true;
@@ -140,7 +140,9 @@ public partial class Game : Node2D
             {
                 "clear" when run.Stage==2 => run.Beach==null ? "voices" : "homeward",
                 "vista" when run.Stage==0 && run.BrineTow>0 => "brine",
-                "wager" => "coin",
+                "wager" or "haul" => "coin",
+                "trawl" => "hoard",
+                "corks" => "silk",
                 "boostStart" when run.Veil => "silkBoost",
                 "boostStart" when run.Tailwind => "windBoost",
                 "pulse" when run.PipsBell => "pipPulse",
@@ -271,6 +273,9 @@ public partial class Game : Node2D
                 recovery = ev.Value switch { 0 => "Ring clear", 1 => "1 foe hit", _ => $"{ev.Value} foes hit" };
                 healLife = 1.45f;
                 break;
+            case "haul":
+                haulLife = 2.2f;
+                break;
             case "coin" or "wager":
                 meal = ev.Kind=="coin" ? "Coin slide" : "Clover’s wager";
                 recovery = "+1 silver";
@@ -323,6 +328,7 @@ public partial class Game : Node2D
         if (Playing)
         {
             if (run.Beach is not { LookingBack:true, Guarded:true }) messageLife -= dt;
+            haulLife -= dt;
             healLife -= dt;
             rechargeLife -= dt;
             counterLife -= dt;
@@ -433,9 +439,8 @@ public partial class Game : Node2D
         if (closing) return;
         closing = true;
         if (log.Unsaved) log.Save();
-        sound.StopAll();
         SetProcessInput(false);
-        await Task.Delay(400);
+        await sound.StopAll();
         GetTree().Quit();
     }
 

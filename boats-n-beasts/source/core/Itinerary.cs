@@ -3,7 +3,7 @@ namespace BoatsNBeasts.Core;
 
 public static class Itinerary
 {
-    public const uint TerraceStride = 16;
+    public const uint TerraceStride = 32;
     public static uint TerraceSeed(uint style) => style/TerraceStride*10 + style%TerraceStride;
     public static readonly Vector2 Pier = Headlands.Port + new Vector2(138, 694);
     public static readonly Vector2 Village = new(4350, 950);

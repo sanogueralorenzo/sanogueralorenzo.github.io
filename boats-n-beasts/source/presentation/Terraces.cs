@@ -629,7 +629,8 @@ public static partial class EnvironmentArt3D
             TreeAt(art,P(x,top+.7f,-2.77f),2.24f,rng.Next(),style:Tree.Cypress);
         }
         if (index==4) SalvageCamp(art,P(side*1.14f,top,-1.87f));
-        if (isle==Isle.Orchard && index>=10) SkyOrchard(art,index,top,ref rng);
+        if (isle==Isle.Orchard && (index==2 || index>=16)) Trawlworks(art,index,top,ref rng);
+        else if (isle==Isle.Orchard && index>=10) SkyOrchard(art,index,top,ref rng);
         else if (isle==Isle.Orchard) OrchardPost(art,index,top,ref rng);
         else if (index>=6)
         {

@@ -3,7 +3,7 @@ namespace BoatsNBeasts.Core;
 
 public enum CoinSlide { Idle, Rolling, Missed, Won }
 
-public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Bottle, Hoard, Market, Net, Silk, Weaver, GhostFlag, Lookout }
+public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Bottle, Hoard, Market, Net, Silk, Weaver, GhostFlag, Roe, WestRope, EastRope, Corks, Lookout }
 
 public sealed partial class Shore
 {
@@ -16,6 +16,10 @@ public sealed partial class Shore
         {
             Stop.Cache => Map.Areas[3].Center + new Vector2(-side*155,40),
             Stop.Rigger when risky && Dug => Map.RunnerEnd + new Vector2(72,80),
+            Stop.Roe => Headlands.Port + new Vector2(-120,142),
+            Stop.WestRope => Map.Areas[17].Center + new Vector2(-169,21),
+            Stop.EastRope => Map.Areas[17].Center + new Vector2(166,21),
+            Stop.Corks => Map.Areas[19].Center + new Vector2(-50,-85),
             Stop.Post => Map.Areas[6].Center + new Vector2(-136,96),
             Stop.Market => new(465,-1415),
             Stop.Bottle => new(-574,950),
@@ -54,7 +58,7 @@ public sealed partial class Shore
             for (var stop=Stop.Cook;stop<=Stop.Lookout;stop++)
             {
                 if (!Available(stop)) continue;
-                bool offer = stop==Stop.Tea || AtGallery && stop==Crew || stop==Stop.Keeper && Lights>=2;
+                bool offer = stop is Stop.Tea or Stop.Roe or Stop.Corks || AtGallery && stop==Crew || stop==Stop.Keeper && Lights>=2;
                 float reach = stop==Stop.Vista && island==0 ? 238 : offer ? 180 : 114;
                 if (Vector2.DistanceSquared(Position,Site(stop)) < reach*reach) return stop;
             }
@@ -71,6 +75,9 @@ public sealed partial class Shore
         Stop.Sal => island==2 && !Lantern,
         Stop.Vista => true,
         Stop.Runner => CanSlide,
+        Stop.Roe => island==0 && !WonTrawl,
+        Stop.WestRope or Stop.EastRope => island==0 && !WonTrawl && CutRope!=stop,
+        Stop.Corks => island==0 && !GoldCorks,
         Stop.Post => island==0 && !Mail,
         Stop.Market => Secret==Secret.Relay && !Fed,
         Stop.Bottle => island==0 && !FoundMap,
@@ -110,6 +117,18 @@ public sealed partial class Shore
         if (Kettle>0) return;
         WonWager = counterWindow>Kettle;
         events.Add(new(WonWager ? "wager" : "whistle",Position));
+    }
+
+    public bool AskedRoe, GoldCorks;
+    public bool WonTrawl { get; private set; }
+    public Stop CutRope { get; private set; }
+    internal void Cut(Stop rope)
+    {
+        Strike = .22f;
+        Combo = 3;
+        events.Add(new("slash",Position,3,Site(rope)));
+        if (CutRope==Stop.None) CutRope = rope;
+        else WonTrawl = true;
     }
 
     public bool AskedLark, HasSilk, Sewn;
@@ -198,6 +217,9 @@ public sealed partial class Shore
 
 public sealed partial class Voyage
 {
+    public int Trawl { get; private set; }
+    public bool TrawlFull => haulStage==Stage && Trawl>0;
+    int haulStage = -1;
     public bool Veil { get; private set; }
     public bool Gull { get; private set; }
     public bool FirstHaul { get; private set; }
@@ -284,6 +306,20 @@ public sealed partial class Voyage
                     shore.Rigged = true;
                     Tell("fitted");
                 }
+                break;
+            case Stop.Roe:
+                shore.AskedRoe = true;
+                Tell("roe");
+                break;
+            case Stop.Corks:
+                shore.GoldCorks = true;
+                if (shore.WonTrawl) Trawl = 2;
+                Tell("corks");
+                break;
+            case Stop.WestRope or Stop.EastRope:
+                shore.Cut(stop);
+                if (shore.WonTrawl) Trawl = shore.GoldCorks ? 2 : 1;
+                Tell(shore.WonTrawl ? "trawl" : "rope");
                 break;
             case Stop.Post:
                 shore.AskedWren = true;

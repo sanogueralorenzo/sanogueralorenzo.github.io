@@ -11,6 +11,8 @@ public partial class Beacons : Node3D
     readonly ArrayMesh silk = SalvageArt.SkyLantern(false), flame = SalvageArt.SkyLantern(true);
     readonly Node3D[] lanterns = new Node3D[3];
     readonly MeshInstance3D[] festival = new MeshInstance3D[8];
+    readonly MeshInstance3D trawl = SalvageArt.Trawl(false,false);
+    float trawlDrop;
     float? festivalStart;
     float release, offered, toast;
     Vector3 handoff;
@@ -33,6 +35,7 @@ public partial class Beacons : Node3D
         AddChild(secrets[Secret.Salvage] = SalvageArt.Cargo());
         AddChild(secrets[Secret.Chimes] = SalvageArt.Chimes());
         for (int i=0;i<festival.Length;i++) AddChild(festival[i] = new MeshInstance3D { Mesh = flame, Visible = false });
+        AddChild(trawl);
         AddChild(brine);
         AddChild(pickle);
         foreach (var gull in gulls) AddChild(gull);
@@ -86,6 +89,18 @@ public partial class Beacons : Node3D
         {
             festivalStart = null;
             foreach (var lamp in festival) lamp.Visible = false;
+        }
+        trawl.Visible = v.Stage==0 && v.Beach!=null && (!v.Beach.WonTrawl || !still && t-trawlDrop<.91f);
+        if (trawl.Visible)
+        {
+            var hill = v.Beach!.Map.Areas[17];
+            if (!v.Beach.WonTrawl) trawlDrop = t;
+            float drop = Mathf.SmoothStep(0,.91f,t-trawlDrop);
+            var start = NativeStage3D.Point(v.Island.Position+hill.Center+new V2(-36,-171),2.88f+hill.Height*.01f);
+            var end = NativeStage3D.Point(v.Island.Position+v.Beach.Position,.88f+v.Beach.Elevation*.01f);
+            trawl.Position = start.Lerp(end,drop);
+            trawl.Scale = Vector3.One*(1.52f-1.51f*drop);
+            trawl.Rotation = new(0,0,still ? 0 : .058f*Mathf.Sin(t*2)+drop*.44f);
         }
         Whale(v,t,still);
         PierGulls(v,t,still);

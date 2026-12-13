@@ -4,7 +4,9 @@ namespace BoatsNBeasts.Core;
 public sealed partial class Voyage
 {
     public bool Answered { get; private set; }
-    public bool CanAnswer => Stage == 0 && !SeaClear && !Answered && Vector2.DistanceSquared(Position,StartingArea.Spawn) < 360*360;
+    public bool CanAnswer => Stage == 0 && !SeaClear && !Answered &&
+        (Vector2.DistanceSquared(Position,StartingArea.Spawn) < 360*360 ||
+         Position.X >= StartingArea.Spawn.X && Position.X <= StartingArea.Chimes[0].X && Math.Abs(Position.Y-StartingArea.Chimes[0].Y)<90);
     public Vector2 ReplyFrom { get; private set; }
     public float ReplyAge { get; private set; }
     int chimes;
@@ -21,7 +23,8 @@ public sealed partial class Voyage
             Events.Add(new("answer",Position));
         }
         if (!Answered) return;
-        ReplyAge += dt;
+        bool near = ReplyAge < .48f && Vector2.DistanceSquared(Position,StartingArea.Chimes[0]) <= 140*140;
+        ReplyAge += near ? 3*dt : dt;
         for (int i=0;i<StartingArea.Chimes.Length;i++)
         {
             var note = StartingArea.Chimes[i];
@@ -67,7 +70,21 @@ public sealed partial class Voyage
     readonly Dictionary<Vector2,(Vector2 Previous,float Cost)> route = new();
 
     public Vector2 Channel => Bearing(Dock);
-    public Vector2 CourseTurn(Vector2 target) => target == Dock ? Channel : target == SignalPoint && PipTarget is Vector2 next ? next : target;
+    public Vector2 CourseTurn(Vector2 target)
+    {
+        if (target != Dock) return target == SignalPoint && PipTarget is Vector2 next ? next : target;
+        if (Stage==0 && Wave==0 && Answered && Notes<3)
+        {
+            for (int i=0;i<StartingArea.Chimes.Length;i++)
+            {
+                var note = StartingArea.Chimes[i];
+                if (note.X<=Position.X || (chimes & 1<<i)!=0) continue;
+                if (Math.Abs(note.Y-Position.Y) is >60 and <600 && Position.X>0) return note;
+                break;
+            }
+        }
+        return Channel;
+    }
 
     Vector2 Bearing(Vector2 target)
     {

@@ -41,6 +41,7 @@ public static partial class EnvironmentArt3D
 
 public partial class Beacons
 {
+    public static readonly V2 BrineAtPier = new(139,68);
     readonly Node3D brine = EnvironmentArt3D.Brine();
 
     void Whale(Voyage v,float t,bool still)
@@ -50,7 +51,7 @@ public partial class Beacons
         if (!brine.Visible) return;
         float phase = still ? 0 : t*2.8f;
         float departure = sailing ? 1 : v.Mode==VoyageMode.Returning ? Mathf.SmoothStep(.26f,1,v.Transition) : 0;
-        var beside = v.Position + V2.Lerp(new(139,68),new(225,118),departure);
+        var beside = v.Position + V2.Lerp(BrineAtPier,new(225,118),departure);
         float depth = sailing ? 1-Mathf.SmoothStep(0,.6f,v.BrineTow) : 0;
         if (sailing && !v.World.IsWater(beside,75)) depth = 1;
         brine.Position = NativeStage3D.Point(beside,.078f+.058f*Mathf.Sin(phase)-depth);

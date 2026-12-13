@@ -6,6 +6,7 @@ namespace BoatsNBeasts;
 public partial class Game
 {
     readonly List<(Rect2 Bounds,Vector2 Arrow,V2 Target)> seaMarkers = new(2);
+    static readonly Vector2 SpyglassCenter = new(720,426);
     static readonly Rect2 SpyglassPanel = new(726,831,249,44);
     static readonly Rect2 OrderPanel = new(513,25,414,60);
     static readonly Rect2 BoostPanel = new(27,793,318,80);
@@ -59,6 +60,22 @@ public partial class Game
         return new Rect2(corner,foot-corner).Grow(10).HasPoint(cursor);
     }
 
+    bool OverGlass(Vector2 cursor)
+    {
+        if (SpyglassPanel.HasPoint(cursor)) return true;
+        if (ocean.Spyglass) return cursor.DistanceSquaredTo(SpyglassCenter)<=403*403;
+        float reach = Canvas.Size.Y/(run.Beach is { Guarded:true } ? 19 : 30);
+        var hull = ocean.Screen(run.Position);
+        var mast = ocean.Screen(run.Position,ActorArt3D.BoatHudHeight);
+        if (cursor.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(cursor,hull,mast))<=reach*reach) return true;
+        if (run.Stage!=0) return ocean.OverDrownedCrew(cursor+Position,reach*.65f);
+        reach *= 1.4f;
+        var whale = run.Position+Beacons.BrineAtPier;
+        var body = ocean.Screen(whale,.15f);
+        var jet = ocean.Screen(whale,1.3f);
+        return cursor.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(cursor,body,jet))<=reach*reach;
+    }
+
     void PlayClick(Vector2 screen)
     {
         var cursor = screen-Position;
@@ -71,7 +88,7 @@ public partial class Game
             }
             if (shore.Kettle>0 && OrderPanel.HasPoint(cursor)) dashInput = Steering();
             else if (shore.Surveying && SpyglassPanel.HasPoint(cursor)) ShowChart();
-            else if (shore.LookingBack && SpyglassPanel.HasPoint(cursor)) ToggleSpyglass();
+            else if (shore.LookingBack && OverGlass(cursor)) ToggleSpyglass();
             else if (shore.Watching || shore is { Searching:true, Secret:Secret.Chimes } ||
                 run.CanInteractAshore && (OrderPanel.HasPoint(cursor) || ActionPanel.HasPoint(cursor) || ClickedStop(shore,cursor))) interact = true;
             else if (BoostPanel.HasPoint(cursor)) dashInput = Steering();

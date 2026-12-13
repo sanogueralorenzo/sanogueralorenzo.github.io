@@ -18,14 +18,14 @@ public partial class Game
             DrawLine(new(88+i*62,78),new(88+i*62,822),new(SeaGlass,.1f),1);
         for (int j=1;j<12;j++)
             DrawLine(new(89,77+j*62),new(897,77+j*62),new(SeaGlass,.1f),1);
-        var rose = new Vector2(162,728);
+        var rose = new Vector2(162,run.Stage==0 ? 185 : 728);
         for (int i=0;i<=8;i++)
         {
             var axis = Vector2.FromAngle(i*Mathf.Pi/16);
-            DrawLine(rose,rose+axis*new Vector2(1,-1)*Math.Min(716/Math.Max(.001f,axis.X),629/Math.Max(.001f,axis.Y)),new(Brass,.15f),1.25f,true);
+            DrawLine(rose,rose+axis*new Vector2(1,run.Stage==0 ? 1 : -1)*Math.Min(716/Math.Max(.001f,axis.X),629/Math.Max(.001f,axis.Y)),new(Brass,.15f),1.25f,true);
         }
         Rose(rose,52,0);
-        Label("N",rose.X,651,17,Paper,bold);
+        Label("N",rose.X,rose.Y-77,17,Paper,bold);
         var rng = new SeedRandom(1427);
         for (int i=0;i<164;i++)
         {
@@ -388,6 +388,9 @@ public partial class Game
         else Mark(Shore.Beacon,shore.BeaconLit && shore.Sailcloth ? "Glide from the beacon" : shore.BeaconLit ? "Beacon lit" : "Beacon",ChartMark.Beacon);
         Mark(shore.Site(Stop.Lookout),"Spyglass",ChartMark.Glass);
         Mark(shore.Site(Stop.Vista),shore.Lantern && !shore.Released ? "Overlook   ·   Sal’s lantern" : "Overlook   ·   Ship view",ChartMark.Overlook);
+        if (delivery is Stop.EastRope or Stop.WestRope) Mark(shore.Site(delivery),"Roe’s trawl");
+        else if (shore.AskedRoe && !shore.WonTrawl) Mark(shore.Map.Areas[17].Center,"Roe’s trawl");
+        if (shore.Available(Stop.Corks) && (shore.AskedRoe || shore.WonTrawl || shore.Surveyed)) Mark(shore.Site(Stop.Corks),"Gold floats");
         if (shore.Available(Stop.Silk)) Mark(shore.Site(Stop.Silk),"Smugglers’ silk");
         else if (shore.Available(Stop.Weaver)) Mark(shore.Site(Stop.Weaver),"Lark’s loom");
         if (shore.Available(Stop.Hoard)) Mark(shore.Site(Stop.Hoard),"Mara’s red flag");
@@ -441,6 +444,7 @@ public partial class Game
             {
                 if (seals.Count<SurveyLimit && shore.Available(stop)) Mark(shore.Site(stop),name);
             }
+            if (delivery is not (Stop.EastRope or Stop.WestRope) && !shore.AskedRoe) Note(Stop.EastRope,"Trawlworks");
             if (!shore.AskedWren) Note(Stop.Post,"Wren’s post");
             Note(Stop.Net,"Gull Rock");
             if (!shore.BeaconLit && delivery!=Stop.Canvas) Note(Stop.Canvas,"Sailmaker’s loft");
@@ -474,6 +478,7 @@ public partial class Game
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
         string trail = relay ? $"Lantern run   ·   {Mathf.CeilToInt(Shore.RelayTime-shore.SearchTime)}s" :
+            delivery is Stop.EastRope or Stop.WestRope ? "Free Roe’s trawl" :
             shore.GuideToFlag ? "Ghost flag detour" :
             shore.GuideToArticles ? shore.Charter ? "Return to crew" : "Ship’s articles" :
             shore.ChoosingCrew ? "Choose a deckhand" :

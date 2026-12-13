@@ -521,6 +521,12 @@ public sealed partial class Voyage
     {
         pursuit.Remove(e);
         Kills++;
+        if (Trawl>0 && !TrawlFull && Vector2.DistanceSquared(Position,e.Position)<=340*340)
+        {
+            haulStage = Stage;
+            SilverEarned += Trawl;
+            Events.Add(new("haul",e.Position,Trawl,Position));
+        }
         Events.Add(new("kill", e.Position, e.Kind == EnemyKind.Vesper ? 2 : 1));
         if (e.Kind == EnemyKind.Vesper) Events.Add(new("calm", e.Position, 650));
     }

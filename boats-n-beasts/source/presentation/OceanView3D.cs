@@ -13,8 +13,9 @@ public partial class OceanView3D : Node3D
     public float TrailView { get; private set; }
     public float LandZoom { get; private set; }
     public Vector2 Camera { get; private set; }
-    static readonly Place[][] districts = Itinerary.Islands.Select(island =>
-        StartingArea.Places.Where(p=>p==island || p.Kind==PlaceKind.Terrace && p.Style/Itinerary.TerraceStride==island.Style).ToArray()).ToArray();
+    static bool Scenic(Place p) => p.Kind!=PlaceKind.Causeway && (OceanWorld.IsSolid(p) || p.Kind==PlaceKind.Whirlpool);
+    static readonly Place[] coast = StartingArea.Places.Where(Scenic).ToArray();
+    Place[] landmarks = [];
     IReadOnlyList<Place>? loaded;
     readonly Dictionary<string, Node3D> scenery = new();
     readonly Dictionary<Enemy, Node3D> creatures = new();
@@ -23,6 +24,7 @@ public partial class OceanView3D : Node3D
     readonly Beacons beacons = new();
     readonly ShoreEffects shoreEffects = new();
     Node3D? deckhand, drowned;
+    MeshInstance3D? trawl, catchFish;
     Node3D boat = null!, hero = null!, skipper = null!, mastLight = null!;
     static readonly StringName MendParameter = "mend_start";
     static readonly StringName WindParameter = "canvas_wind";
@@ -31,7 +33,7 @@ public partial class OceanView3D : Node3D
     float vistaStart;
     public bool Spyglass;
     public int? PreviewFitting;
-    (int Weapon,int Rank,int Rigging,Stop Hand,bool Flag,bool Veil)? fitting;
+    (int Weapon,int Rank,int Rigging,Stop Hand,bool Flag,bool Veil,int Trawl)? fitting;
     public float Finale { get; private set; }
     V2 diveTravel;
     float diveEnd, pitch, arrival, night = .64f, squall, panorama, soaring, portView;
@@ -72,6 +74,16 @@ public partial class OceanView3D : Node3D
     HarborLife? Harbor => scenery.GetValueOrDefault("home:harbor") as HarborLife;
     public V2? NoteTarget(Vector2 screen) => shoreEffects.NoteTarget(stage.Lens,screen,Voyage.Dock);
     public bool OverNell(Vector2 screen) => Harbor is { Visible:true } port && port.OverNell(stage.Lens,screen);
+    public bool OverDrownedCrew(Vector2 screen,float radius)
+    {
+        if (drowned is not { Visible:true }) return false;
+        for (int i=0;i<drowned.GetChildCount();i++)
+        {
+            var sailor = drowned.GetChild<Node3D>(i);
+            if (stage.Lens.UnprojectPosition(sailor.GlobalPosition).DistanceSquaredTo(screen)<=radius*radius) return true;
+        }
+        return false;
+    }
     public V2 WorldPoint(Vector2 screen)
     {
         if (effects.SupplyAt(stage.Lens,screen,Voyage.Health < Voyage.MaxHealth) is V2 supply) return supply;
@@ -115,7 +127,7 @@ public partial class OceanView3D : Node3D
                 offset.X = MathF.CopySign(102,offset.X)+offset.X*.6f;
             shoreEffects.Play(ev with { Kind="voice", Position=Voyage.Position+offset });
         }
-        if (Voyage.Beach != null || ev.Kind is "chord" or "swipe" or "note" or "slam" or "tidalWave" or "lightning") shoreEffects.Play(ev);
+        if (Voyage.Beach != null || ev.Kind is "haul" or "chord" or "swipe" or "note" or "slam" or "tidalWave" or "lightning") shoreEffects.Play(ev);
         else effects.Effect(ev);
     }
 
@@ -170,6 +182,10 @@ public partial class OceanView3D : Node3D
                     float tea = 1-Mathf.SmoothStep(170,595,V2.Distance(shore.Position,shore.Site(Stop.Tea)));
                     track.Y -= 695*falls + 162*tea;
                     size += 16.5f*falls;
+                    float west = Mathf.SmoothStep(1570,2330,-player.X)*Mathf.SmoothStep(180,860,player.Y);
+                    float quay = 1-Mathf.SmoothStep(135,865,V2.Distance(shore.Position,shore.Map.Areas[16].Center));
+                    track += new Vector2(-296,-375)*quay;
+                    size += 5.7f*west+9.14f*quay;
                 }
                 if (shore.Map.Cable is { } cable && shore.Exploring)
                 {
@@ -195,10 +211,15 @@ public partial class OceanView3D : Node3D
             var to = Project(shore.Destination);
             float headroom = shore.Chorus ? 720 : 240;
             var middle = (from + to - V2.UnitY * headroom) * .5f;
-            if (shore.FromLoft) middle.X = shore.Map.MidpointX;
+            float width = Math.Abs(from.X-to.X);
+            if (shore.FromLoft)
+            {
+                width = Shore.LoftFlight(shore.Launch,.5f).X-to.X;
+                middle.X = to.X+width*.5f;
+            }
             focus = NauticalPalette.G(Voyage.Island.Position + middle);
             size = Math.Max(19, Math.Max((Math.Abs(from.Y-to.Y)+headroom+600)*.0092f,
-                (Math.Abs(from.X-to.X)+580)*.01f*height/view.X));
+                (width+580)*.01f*height/view.X));
         }
         else if (!ReducedMotion && soaring>0)
         {
@@ -245,7 +266,7 @@ public partial class OceanView3D : Node3D
         night = Mathf.MoveToward(night, shade, dt * .17f);
         squall = Mathf.MoveToward(squall, !Menu && Voyage.Stage == 2 && !Voyage.Ended ? 1 : 0, dt * .26f);
         stage.Advance(Clock, night, squall);
-        SyncScenery();
+        SyncScenery(view * (size / (2 * height * NativeStage3D.Unit)));
         beacons.Sync(Voyage, Clock, Finale, ReducedMotion, Clock-vistaStart, Spyglass);
         SyncBoat(dt);
         shoreEffects.Visible = shore is not { LookingBack:true };
@@ -275,13 +296,14 @@ public partial class OceanView3D : Node3D
         return lift;
     }
 
-    void SyncScenery()
+    void SyncScenery(Vector2 halfView)
     {
-        var places = Voyage.Beach==null ? Voyage.World.Places : districts[Voyage.Island.Style];
+        var places = Voyage.World.Places;
         if (loaded != places)
         {
             loaded = places;
-            foreach (var id in scenery.Keys.Where(id => !loaded.Any(p => p.Id == id)).ToArray())
+            landmarks = coast.UnionBy(places.Where(Scenic),p => p.Id).ToArray();
+            foreach (var id in scenery.Keys.Where(id => !landmarks.Any(p => p.Id == id)).ToArray())
             {
                 scenery[id].QueueFree();
                 scenery.Remove(id);
@@ -290,15 +312,24 @@ public partial class OceanView3D : Node3D
         effects.Visible = !Menu && panorama < .1f && Voyage.Beach is not { LookingBack:true };
         Place? incoming = null;
         float nearest = float.MaxValue;
-        foreach (var place in loaded)
+        float width = Math.Max(1550,halfView.X+190);
+        float depth = Math.Max(1480,halfView.Y/NativeStage3D.Foreshortening+310);
+        var portIsland = Voyage.Beach==null ? null : Voyage.Island;
+        bool overview = panorama>0 || soaring>0 || Voyage.Beach is { LookingBack:true };
+        foreach (var place in landmarks)
         {
-            if (place.Kind == PlaceKind.Causeway || !(OceanWorld.IsSolid(place) || place.Kind == PlaceKind.Whirlpool)) continue;
             var delta = place.Position - new V2(Camera.X,Camera.Y);
             float extent = place.Radius + (place.Kind is PlaceKind.Terrace or PlaceKind.Landing ? 1250 : 0);
-            bool visible = panorama>0 || soaring>0 || Voyage.Beach is { LookingBack:true } ||
-                Math.Abs(delta.X)<1550+extent && Math.Abs(delta.Y)<1480+extent;
-            if (scenery.TryGetValue(place.Id,out var node)) node.Visible = visible;
-            else if ((visible || Voyage.Beach!=null) && delta.LengthSquared() < nearest)
+            bool local = portIsland!=null && (place==portIsland ||
+                place.Kind==PlaceKind.Terrace && place.Style/Itinerary.TerraceStride==portIsland.Style);
+            float outside = Math.Max(Math.Abs(delta.X)-width,Math.Abs(delta.Y)-depth)-extent;
+            bool visible = overview ? local : outside<0;
+            if (!local && outside>OceanWorld.ChunkSize)
+            {
+                if (scenery.Remove(place.Id,out var distant)) distant.QueueFree();
+            }
+            else if (scenery.TryGetValue(place.Id,out var node)) node.Visible = visible;
+            else if ((visible || local) && delta.LengthSquared() < nearest)
             {
                 nearest = delta.LengthSquared();
                 incoming = place;
@@ -395,7 +426,7 @@ public partial class OceanView3D : Node3D
         int weapon = PreviewFitting ?? Voyage.Weapon;
         int rank = Math.Max(1,Voyage.Weapons[weapon]);
         var crew = Voyage.Stage==2 || Voyage.Mode==VoyageMode.Returning ? Voyage.Deckhand : Stop.None;
-        var signature = (weapon,rank,Voyage.Rigging,crew,Voyage.GhostFlag,Voyage.Veil);
+        var signature = (weapon,rank,Voyage.Rigging,crew,Voyage.GhostFlag,Voyage.Veil,Voyage.Trawl);
         if (fitting != signature)
         {
             fitting = signature;
@@ -415,7 +446,20 @@ public partial class OceanView3D : Node3D
                 deckhand.Scale = Vector3.One*.47f;
                 boat.GetChild(0).AddChild(deckhand);
             }
+            trawl = Voyage.Trawl>0 ? SalvageArt.Trawl(true,Voyage.Trawl==2) : null;
+            if (trawl!=null)
+            {
+                trawl.Position = new(0,.46f,.84f);
+                trawl.Scale = Vector3.One*.64f;
+                trawl.AddChild(catchFish = SalvageArt.SilverFish());
+                boat.GetChild(0).AddChild(trawl);
+            }
             AddChild(boat);
+        }
+        if (trawl!=null)
+        {
+            trawl.Rotation = new(-.85f-(ReducedMotion ? 0 : .09f*Mathf.Sin(Clock*3.5f)),0,0);
+            catchFish!.Visible = Voyage.TrawlFull;
         }
         pipsBell.Visible = Voyage.PipsBell;
         if (pipsBell.Visible)

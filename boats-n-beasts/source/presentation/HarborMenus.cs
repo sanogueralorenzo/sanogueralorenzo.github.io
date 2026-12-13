@@ -150,7 +150,7 @@ public partial class Game
                 y += 45;
             }
             Label(value,945,y,20,local ? SeaGlass : Paper,text,463);
-            y += chart ? 27 : 29;
+            y += chart ? 25 : 29;
         }
         Entry(ShipGear);
         string protection = run.CompassGuard > 0 ? $"   ·   Protected {Mathf.CeilToInt(run.CompassGuard)}s" : run.Rescued ? "   ·   Used" : "";
@@ -163,6 +163,7 @@ public partial class Game
             Entry(run.Cover>=1 ? "Pip covered   ·   Finish the fight" : $"Pip’s cover   ·   {(int)(run.Cover*100)}%   ·   Stay in the ring");
         if (run.BrineTow>0 && (run.Stage==0 || run.Beach==null))
             Entry(run.BrineTow==Voyage.TowDuration ? $"Brine   ·   Next boost starts a {Voyage.TowDuration}s tow" : $"Brine   ·   {Mathf.Max(.1f,run.BrineTow):0.0}s of free boost left");
+        if (run.Trawl>0) Entry(run.TrawlFull ? $"Roe’s trawl   ·   {run.Trawl} silver caught" : $"Trawl   ·   +{run.Trawl} silver on first close kill at sea");
         if (run.Gull) Entry($"Pickle   ·   Pulse restores {Voyage.GullBoost} boost");
         if (run.PipsBell) Entry($"Pip’s bell   ·   Pulse every {run.PulseDelay}s");
         if (run.Rigging > 0) Entry($"Rigging +{run.Rigging}   ·   Faster sailing and reload");
@@ -175,6 +176,8 @@ public partial class Game
         if (run.GhostFlag) Entry("Ghost flag   ·   Pulse hits restore 4 HP");
         if (run.Beach is { } shore)
         {
+            if (shore.GoldCorks && !shore.WonTrawl) Entry("Fit gold floats to Roe’s trawl",true);
+            else if (shore.AskedRoe && !shore.WonTrawl) Entry("Free the trawl west of the fishing cove",true);
             if (shore.AskedLark && !shore.HasSilk) Entry("Find Lark’s silk under the red sails",true);
             if (shore.HasSilk && !shore.Sewn) Entry("Bring the silk down the ladder to Lark",true);
             if (shore.Available(Stop.Hoard)) Entry("Dig by the red flag past the tea house",true);

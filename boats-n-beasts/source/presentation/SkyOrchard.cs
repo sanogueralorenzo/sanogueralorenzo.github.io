@@ -181,7 +181,7 @@ public static partial class EnvironmentArt3D
         }
         foreach (int side in new[]{-1,1})
         {
-            var post = At(side*2.63f,side<0 ? .39f : -.93f);
+            var post = side<0 ? At(-2,-1.96f) : At(2.63f,-.93f);
             var bar = post + P(-side*.39f,1.76f,0);
             art.Tube(post,post+Vector3.Up*1.97f,.092f,.066f,WineCloth,8);
             art.Tube(bar-Vector3.Right*.68f,bar+Vector3.Right*.68f,.072f,.072f,Nightwood,7);

@@ -45,7 +45,7 @@ public partial class ShoreEffects : Node3D
             "slash" or "lightning" or "dash" => .23f,
             "kill" or "bell" or "relic" => .85f,
             "buried" => 2.24f, "fitted" => 1.05f,
-            "hoard" or "wager" => 1.23f,
+            "hoard" or "wager" or "haul" => 1.23f,
             "summit" => VoyageAudio.ImitationLength,
             "ghostFlag" => 2.1f,
             "hit" or "ember" => .27f,
@@ -570,6 +570,11 @@ public partial class ShoreEffects : Node3D
             if (ev.Kind=="ghostFlag")
             {
                 if (shore!=null) DrownedCrew(shore,time-at,still);
+                continue;
+            }
+            if (ev.Kind=="haul")
+            {
+                if (atSea) Silver(Point(ev.End),time-at,still,(int)ev.Value);
                 continue;
             }
             if (ev.Kind is "hoard" or "wager")
