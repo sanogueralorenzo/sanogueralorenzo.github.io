@@ -43,14 +43,28 @@ public partial class Beacons : Node3D
         }
         foreach (var (stop,actor) in locals)
         {
-            actor.Visible = v.Beach is { Exploring:true } area && (area.Available(stop) || stop is Stop.Cook or Stop.Rigger);
+            actor.Visible = v.Beach is { Exploring:true } area && (area.Available(stop) || stop is Stop.Cook or Stop.Rigger || stop==Stop.Post && v.Stage==0);
+            if (stop==Stop.Kite && v.Beach is { Flying:true } flight)
+            {
+                actor.Visible = true;
+                actor.Scale = Vector3.One;
+                actor.Position = NativeStage3D.Point(v.Island.Position+flight.Position,.22f+flight.Elevation*.01f);
+                actor.Rotation = new(.07f,-flight.Heading,.1f*Mathf.Sin(t*3));
+                continue;
+            }
             if (stop==Stop.Angler && v.Beach is { Fishing:true }) actor.Visible = false;
             if (stop==Stop.Cache && v.Beach?.Secret!=Secret.Chest) actor.Visible=false;
             if (!actor.Visible) continue;
             var shore = v.Beach!;
             var site = shore.Site(stop);
             actor.Position = NativeStage3D.Point(v.Island.Position+site,.219f + shore.Map.Height(site)*.01f);
-            if (stop is Stop.Cook or Stop.Rigger)
+            if (stop==Stop.Kite)
+            {
+                actor.Rotation = new(.28f,0,.05f*Mathf.Sin(t*2));
+                actor.Scale = Vector3.One*Mathf.Lerp(.36f,1,Mathf.SmoothStep(96,222,V2.Distance(shore.Position,site)));
+            }
+            if (stop==Stop.Letter) actor.Position += Vector3.Up*(.18f+.067f*Mathf.Sin(t*3));
+            if (stop is Stop.Cook or Stop.Rigger or Stop.Post)
             {
                 var d = shore.Position-site;
                 actor.Rotation = new(.04f*Mathf.Sin(t*2),d.Length()<250 ? -Mathf.Atan2(d.X,-d.Y) : Mathf.Pi,0);

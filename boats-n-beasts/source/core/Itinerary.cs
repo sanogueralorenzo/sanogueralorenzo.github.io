@@ -29,8 +29,9 @@ public static class Itinerary
                     yield return new($"{island.Id}:{path.From}-{path.To}:{j}", PlaceKind.Causeway, island.Position + at, width, 0);
                 }
             }
-            for (int i = 0; i < map.Areas.Length - 1; i++)
+            for (int i = 0; i < map.Areas.Length; i++)
             {
+                if (i==5) continue;
                 var area = map.Areas[i];
                 yield return new($"{island.Id}:{i}", PlaceKind.Terrace, island.Position + area.Center, area.Radius, island.Style * 10 + (uint)i);
             }

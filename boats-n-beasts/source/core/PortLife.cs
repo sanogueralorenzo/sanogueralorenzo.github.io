@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Lookout }
+public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, Lookout }
 
 public sealed partial class Shore
 {
@@ -15,6 +15,10 @@ public sealed partial class Shore
             Stop.Angler => Map.Areas[2].Center + new Vector2(0,278),
             Stop.Cache => Map.Areas[3].Center + new Vector2(-side*155,40),
             Stop.Rigger => Map.Areas[4].Center + new Vector2(0,-42),
+            Stop.Post => Map.Areas[6].Center + new Vector2(-136,96),
+            Stop.Honey => Map.Areas[9].Center + new Vector2(-152,36),
+            Stop.Letter => Map.Areas[8].Center + new Vector2(0,-166),
+            Stop.Kite => Map.Areas[7].Center + new Vector2(165,108),
             Stop.Lookout => Map.Areas[1].Center + new Vector2(-side*153,177),
             _ => default
         };
@@ -23,7 +27,7 @@ public sealed partial class Shore
     {
         get
         {
-            if (!Exploring || Searching) return Stop.None;
+            if (!Exploring || Searching || Flying) return Stop.None;
             for (var stop=Stop.Cook;stop<=Stop.Lookout;stop++)
                 if (Available(stop) && Vector2.DistanceSquared(Position,Site(stop)) < 114*114) return stop;
             return Stop.None;
@@ -31,9 +35,15 @@ public sealed partial class Shore
     }
     public bool Available(Stop stop) => stop switch
     {
-        Stop.Cook => !Fed, Stop.Angler => !Caught, Stop.Inn => !Drank,
+        Stop.Post => island==0 && !Mail,
+        Stop.Honey => island==0 && !Honey,
+        Stop.Letter => island==0 && !Mail,
+        Stop.Kite => island==0 && !Flying,
+        Stop.Cook => !Fed || Delivering, Stop.Angler => !Caught, Stop.Inn => !Drank,
         Stop.Cache => !Dug, Stop.Rigger => !Rigged, _ => true
     };
+    public bool Mail, Honey, Delivered;
+    public bool Delivering => Mail && !Delivered;
     public bool Caught, Fed, Drank, Dug, Rigged, Fishing, Surveying, Asked;
     public float Bobber { get; private set; }
     public bool Bite => Bobber >= 1 && Bobber < 2.14f;
@@ -92,6 +102,13 @@ public sealed partial class Voyage
         switch (stop)
         {
             case Stop.Cook:
+                if (shore.Delivering)
+                {
+                    shore.Delivered = true;
+                    PulseDelay = 4;
+                    Tell("delivered");
+                    break;
+                }
                 if (!shore.Caught)
                 {
                     shore.Asked = true;
@@ -125,10 +142,25 @@ public sealed partial class Voyage
                 if (!shore.Dug) Tell("rig");
                 else
                 {
-                    Rigging++;
+                    if (Stage<2) Rigging++;
                     shore.Rigged = true;
                     Tell("fitted");
                 }
+                break;
+            case Stop.Post:
+                Tell("post");
+                break;
+            case Stop.Letter:
+                shore.Mail = true;
+                Tell("letter");
+                break;
+            case Stop.Honey:
+                shore.Honey = true;
+                Tell("honey");
+                break;
+            case Stop.Kite:
+                shore.LaunchKite();
+                Tell("kite");
                 break;
             case Stop.Lookout:
                 shore.Surveying = !shore.Surveying;

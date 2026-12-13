@@ -21,8 +21,15 @@ public partial class OceanView3D : Node3D
     Node3D boat = null!, hero = null!, skipper = null!;
     int fitting = -1;
     public float Finale { get; private set; }
-    float arrival, night = .64f, squall, panorama;
+    float arrival, night = .64f, squall, panorama, soaring;
     public V2? Destination { set => effects.Destination = value; }
+
+    readonly ShaderMaterial silhouette = new() { Shader = GD.Load<Shader>("res://source/presentation/silhouette.gdshader"), RenderPriority=2 };
+    void Highlight(Node3D root)
+    {
+        foreach (var part in root.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>())
+            part.MaterialOverlay = silhouette;
+    }
 
     public override void _Ready()
     {
@@ -32,9 +39,10 @@ public partial class OceanView3D : Node3D
         AddChild(beacons);
         hero = CaptainArt.Build();
         AddChild(hero);
+        Highlight(hero);
         Reset();
     }
-    public Vector2 Screen(V2 p, float height = 0) => stage.Screen(p, height);
+    public Vector2 Screen(V2 p, float height = 0) => stage.Screen(p,height) - (GetViewport().GetVisibleRect().Size-new Vector2(1440,900))*.5f;
     public V2 WorldPoint(Vector2 screen) => stage.WorldPoint(screen);
     public void Reset()
     {
@@ -44,7 +52,7 @@ public partial class OceanView3D : Node3D
         creatures.Clear();
         effects.Reset();
         shoreEffects.Reset();
-        Finale = Impact = LandZoom = arrival = squall = 0;
+        Finale = Impact = LandZoom = arrival = squall = panorama = soaring = 0;
         night = .64f;
         Camera = Home;
         stage.Follow(Camera, 9.38f);
@@ -85,6 +93,13 @@ public partial class OceanView3D : Node3D
             focus = focus.Lerp(center + track + look + new Vector2(0,-51-shore.Elevation), crossing);
             size = Mathf.Lerp(seaSize, Mathf.Lerp(10.65f,8.5f,explore), crossing);
         }
+        soaring = Mathf.MoveToward(soaring,shore is { Flying:true } ? 1 : 0,dt*.95f);
+        if (soaring>0)
+        {
+            float ease = Mathf.SmoothStep(0,1,soaring);
+            focus += new Vector2(175,380)*ease;
+            size = Mathf.Lerp(size,22,ease);
+        }
         if (panorama > 0)
         {
             float fade = Mathf.SmoothStep(0,1,panorama);
@@ -104,7 +119,7 @@ public partial class OceanView3D : Node3D
             focus = Home;
             if (!ReducedMotion) focus += new Vector2(11 * Mathf.Sin(Clock * .22f), 7 * Mathf.Cos(Clock * .18f));
         }
-        Camera = Camera.Lerp(focus, 1 - Mathf.Exp(-dt * (Menu ? 3 : 7)));
+        Camera = ReducedMotion && shore!=null ? focus : Camera.Lerp(focus, 1 - Mathf.Exp(-dt * (Menu ? 3 : 7)));
         var shake = ReducedMotion ? Vector2.Zero : new Vector2(Mathf.Sin(Clock * 98), Mathf.Cos(Clock * 112)) * Impact * 6;
         stage.Follow(Camera + shake, size);
         float shade = victory ? .34f : Menu ? .64f : Voyage.Stage switch { 0 => .04f, 1 => .60f, _ => 1 };
@@ -114,6 +129,8 @@ public partial class OceanView3D : Node3D
         SyncScenery();
         beacons.Sync(Voyage, Clock, Finale);
         SyncBoat();
+        var subject = hero.Visible ? hero.Position : boat.Position;
+        silhouette.SetShaderParameter("focus",new Vector4(subject.X,subject.Y,subject.Z,hero.Visible ? .46f : 1.36f));
         SyncEnemies();
         effects.Sync(Voyage, Clock, dt);
         shoreEffects.Sync(Voyage, Clock, dt);
@@ -139,7 +156,7 @@ public partial class OceanView3D : Node3D
             var delta = place.Position - new V2(Camera.X,Camera.Y);
             bool visible = panorama >= .1f
                 ? place.Id == Voyage.Island.Id || place.Id.StartsWith(Voyage.Island.Id+":")
-                : Math.Abs(delta.X) < 1550 + place.Radius && Math.Abs(delta.Y) < 1480 + place.Radius;
+                : Math.Abs(delta.X) < 1550 + place.Radius && Math.Abs(delta.Y) < 1480 + place.Radius + (place.Kind==PlaceKind.Terrace ? 880 : 0);
             if (scenery.TryGetValue(place.Id,out var node)) node.Visible = visible;
             else if (visible && delta.LengthSquared() < nearest)
             {
@@ -175,6 +192,7 @@ public partial class OceanView3D : Node3D
             boat = ActorArt3D.Boat(Voyage.Weapon, Voyage.Weapons[Voyage.Weapon]);
             skipper = boat.GetNode<Node3D>("Sculpture/Skipper");
             AddChild(boat);
+            Highlight(boat);
         }
         boat.Position = NativeStage3D.Point(Voyage.Position);
         boat.Rotation = new(0, -Voyage.Heading, 0);

@@ -5,7 +5,15 @@ namespace BoatsNBeasts;
 public partial class ShoreEffects
 {
     static readonly Color Ruby = new("ff244a"), Shade = new("670e40");
-    void Warn(AttackCue cue, float y)
+    void Warnings(List<AttackCue> cues,float y)
+    {
+        foreach (var cue in cues)
+        {
+            bool later = cues.Exists(first=>first.Owner==cue.Owner && first.Remaining+.1f<cue.Remaining);
+            Warn(cue,y,later);
+        }
+    }
+    void Warn(AttackCue cue, float y,bool later)
     {
         var p = Point(cue.Position, y);
         float r = cue.Radius * .01f, length = cue.Length * .01f, t = cue.Progress;
@@ -13,9 +21,16 @@ public partial class ShoreEffects
         var heat = new Color(Ruby, .18f + .18f * t);
         var rim = Ruby.Lerp(new("ffba58"), Mathf.SmoothStep(.74f, 1, t));
         var front = new Color(Pearl, .58f + .42f * t);
+        if (later)
+        {
+            fill.A = .1f;
+            heat.A = .08f;
+            front.A = .23f;
+            rim = new(Ruby,.45f);
+        }
         void Edge(Vector3 a, Vector3 b)
         {
-            paint.Ribbon(a,b,.042f,.042f,Shade);
+            if (!later) paint.Ribbon(a,b,.042f,.042f,Shade);
             paint.Ribbon(a,b,.021f,.021f,rim);
         }
         if (cue.Shape == CueShape.Lane)
@@ -60,7 +75,7 @@ public partial class ShoreEffects
             Band(inside,radius,heat);
             Edge(p+a*r,p+b*r);
             if (inside > 0) Edge(p+a*inside,p+b*inside);
-            paint.Ribbon(p+a*radius,p+b*radius,.019f,.019f,front);
+            paint.Ribbon(p+a*radius,p+b*radius,.034f,.034f,front);
             if (i % 4 == 1)
                 paint.Triangle(p+a*(r-.134f),p+a*r,p+b*.33f*r+a*.67f*r,rim);
         }

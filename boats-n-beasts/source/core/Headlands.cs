@@ -5,7 +5,7 @@ public readonly record struct Terrace(Vector2 Center, float Radius, float Height
 public readonly record struct Crossing(int From, int To, Vector2 Start, Vector2 End, float Bottom, float Top, float Width)
 {
     public float Length => Vector2.Distance(Start,End);
-    public bool Ridge => From==0 && To==1 || From==1 && To==3 || From==4;
+    public bool Ridge => From==0 && To==1 || From==1 && To==3 || From is 3 or 4 or 7 or 9 || From==6 && To==7;
     public bool Ladder => From==2;
     public float Progress(Vector2 point) => Math.Clamp(Vector2.Dot(point - Start, End - Start) / Vector2.DistanceSquared(Start, End), 0, 1);
     public float Rise(float progress)
@@ -36,7 +36,13 @@ public sealed class Headlands
             new(new(-sign*1120, style == 2 ? 2240 : 2420), 395, 55),
             new(new(-sign*(style==1 ? 940 : style==3 ? 960 : 1240), style == 1 ? 710 : 980), 421, 340),
             new(new(sign*(style==3 ? 1040 : 1270), style == 3 ? 2520 : 2320), 404, 158),
-            new(Vector2.Zero, 552, Peak)
+            new(Vector2.Zero, 552, Peak),
+            .. style==0 ? new Terrace[] {
+                new(new(-2340,295),457,520),
+                new(new(-2100,-1120),443,875),
+                new(new(-3340,-2020),489,635),
+                new(new(-3650,-475),440,212)
+            } : []
         ];
         buildings = [
             (Port + new Vector2(-sign*232,-250),106),
@@ -44,7 +50,14 @@ public sealed class Headlands
             (Areas[2].Center + new Vector2(-sign*127,-195),86),
             (Areas[3].Center + new Vector2(0,-271),91),
             (Areas[4].Center + new Vector2(sign*114,-187),61),
-            (turn + new Vector2(sign*244,-233),style==1 ? 116 : 55)
+            (turn + new Vector2(sign*244,-233),style==1 ? 116 : 55),
+            .. style==0 ? new (Vector2,float)[] {
+                (Areas[6].Center+new Vector2(222,-189),89),
+                (Areas[8].Center+new Vector2(0,-305),116),
+                (Areas[9].Center+new Vector2(-278,-69),53),
+                (Areas[9].Center+new Vector2(-222,-145),53),
+                (Areas[9].Center+new Vector2(-166,-221),53)
+            } : []
         ];
         Crossing Join(int from, int to, float width)
         {
@@ -52,7 +65,8 @@ public sealed class Headlands
             var along = Vector2.Normalize(b.Center - a.Center);
             return new(from, to, a.Center + along * (a.Radius - 142), b.Center - along * (b.Radius - 142), a.Height, b.Height, width);
         }
-        Trails = [Join(0,1,94),Join(1,5,85),Join(0,2,68),Join(2,3,60),Join(1,3,63),Join(0,4,71),Join(4,1,64)];
+        Trails = [Join(0,1,94),Join(1,5,85),Join(0,2,68),Join(2,3,60),Join(1,3,63),Join(0,4,71),Join(4,1,64),
+            .. style==0 ? new[] { Join(3,6,84),Join(6,7,93),Join(6,9,70),Join(9,8,80),Join(7,8,75) } : []];
     }
 
     public Crossing Ladder => Trails[3];
@@ -79,13 +93,13 @@ public sealed class Headlands
             foreach (var crossing in Trails)
             {
                 if (Vector2.Distance(point,crossing.Nearest(point)) > crossing.Width) continue;
-                bool forward = crossing.From switch { 0 => crossing.To==1 && !back, 1 => crossing.To==5 && !back, _ => !back };
+                bool forward = crossing.From switch { >= 6 or 3 => false, 0 => crossing.To==1 && !back, 1 => crossing.To==5 && !back, _ => !back };
                 return Areas[forward ? crossing.To : crossing.From].Center;
             }
         }
         if (area==0 && back) return Jetty;
         if (area==5 && !back) return Vector2.Zero;
-        int next = area switch { 0 or 5 or 3 => 1, 1 => back ? 0 : 5, 2 => back ? 0 : 3, _ => back ? 0 : 1 };
+        int next = area switch { 0 or 5 or 3 => 1, 1 => back ? 0 : 5, 2 => back ? 0 : 3, 6 => 3, 7 or 9 => 6, 8 => 7, _ => back ? 0 : 1 };
         var center = Areas[area].Center;
         var destination = Areas[next].Center;
         var axis = Vector2.Normalize(destination-center);

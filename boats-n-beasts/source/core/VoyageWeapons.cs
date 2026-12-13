@@ -101,7 +101,7 @@ public sealed partial class Voyage
                     s.Position = s.Target;
                     BossExplosions++;
                     Events.Add(new("bossExplosion", s.Target, s.Radius));
-                    if (Vector2.Distance(Position, s.Target) < s.Radius + 23)
+                    if (Vector2.Distance(Position, s.Target) < s.Radius)
                     {
                         float before = Health;
                         DamagePlayer(s.Damage);

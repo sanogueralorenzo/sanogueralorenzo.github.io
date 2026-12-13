@@ -21,11 +21,15 @@ public partial class Game : Node2D
     bool AtHome => ocean.Menu;
     bool Battle => run.Beach?.Enemies.Count > 0 || run.Enemies.Count > 0;
     bool Guardian => run.Boss || run.Stage == 2 && run.Beach is { Exploring: false };
+    Rect2 Canvas => new(-Position,GetViewportRect().Size);
+    void CenterHud() => Position = (GetViewportRect().Size-new Vector2(1440,900))*.5f;
     public override void _Ready()
     {
         GetWindow().Title = "Boats ’n’ Beasts   ·   The Last Light";
         GetTree().AutoAcceptQuit = false;
         if (log.Fullscreen) GetWindow().Mode = Window.ModeEnum.Fullscreen;
+        GetViewport().SizeChanged += CenterHud;
+        CenterHud();
         LoadType();
         ocean.Menu = true;
         ocean.Voyage = run = NewRun();
@@ -35,7 +39,11 @@ public partial class Game : Node2D
         ShowPage(Page.Harbor);
     }
 
-    public override void _ExitTree() => Input.JoyConnectionChanged -= ConnectionChanged;
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= CenterHud;
+        Input.JoyConnectionChanged -= ConnectionChanged;
+    }
     Voyage NewRun() => new((uint)Random.Shared.NextInt64(1, 1L << 32), log.Weapon, log.Charm) { Assist = log.Assist };
     void Home()
     {

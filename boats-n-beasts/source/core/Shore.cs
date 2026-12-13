@@ -25,10 +25,11 @@ public sealed partial class Shore
     public readonly List<Enemy> Enemies = new();
     public readonly List<AttackCue> Warnings = new();
     public Headlands Map { get; }
-    public bool Climbing => Exploring && Map.Climbing(Position);
+    public float DodgeDelay => Honey ? .58f : DashDelay;
+    public bool Climbing => !Flying && Exploring && Map.Climbing(Position);
     public bool Exploring => Wave == 0 || Clear;
     public Vector2 Waypoint(bool back) => Map.Guide(Position,back);
-    public float Elevation => Exploring ? Map.Height(Position) : Headlands.Peak;
+    public float Elevation => Flying ? FlightHeight : Exploring ? Map.Height(Position) : Headlands.Peak;
     readonly int island;
     readonly bool risky;
     readonly Blessing gift;
@@ -64,6 +65,7 @@ public sealed partial class Shore
         dashBuffer = dash && !dashHeld ? .12f : dashBuffer - dt;
         dashHeld = dash;
         strikeBuffer = attack ? .12f : strikeBuffer - dt;
+        if (Flying) { Glide(dt); return; }
         if (Watch(dt,move)) return;
         Move(dt, move);
         if (Exploring)
@@ -89,6 +91,7 @@ public sealed partial class Shore
         if (Exploring)
         {
             p = Map.Walk(p);
+            if (island==0) p = Outside(p,Site(Stop.Post),68);
             p = Outside(p,Site(Stop.Cook),69);
             p = Outside(p,Site(Stop.Rigger),69);
             if (!Dug && Secret!=Secret.Chest) p = Outside(p,Site(Stop.Cache),64);
@@ -127,7 +130,7 @@ public sealed partial class Shore
             counterWindow = .22f;
             Heading = Angle(dashVector);
             DashTime = DashDuration;
-            DashCooldown = DashDelay;
+            DashCooldown = DodgeDelay;
             dashBuffer = Strike = 0;
             Invulnerable = Math.Max(Invulnerable, .27f);
             events.Add(new("dash", Position, DashRange, OnLand(Position + dashVector * DashRange, 17)));

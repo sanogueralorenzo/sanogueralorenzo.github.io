@@ -48,7 +48,7 @@ public partial class ShoreEffects : Node3D
         if (shore == null)
         {
             Position = Vector3.Zero;
-            foreach (var cue in v.Warnings) Warn(cue,.066f);
+            Warnings(v.Warnings,.066f);
             foreach (var lantern in v.Lanterns) Mark(Point(lantern,.078f), Gold);
             if (v.Skiff is { } pip && v.Stage == 2 && v.PipTarget.HasValue)
             {
@@ -126,7 +126,7 @@ public partial class ShoreEffects : Node3D
                 for (int i=0;i<3;i++) paint.Arc(p,.45f+i*.05f,time*5+i*2.1f,1.9f,.036f,Ruby);
             }
         }
-        foreach (var cue in shore.Warnings) Warn(cue,.25f);
+        Warnings(shore.Warnings,.25f);
     }
     void Sparks(bool atSea)
     {

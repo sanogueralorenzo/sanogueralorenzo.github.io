@@ -260,6 +260,7 @@ public static partial class EnvironmentArt3D
             TreeAt(art,P(0,top+.7f,-2.77f),2.24f,rng.Next(),style:Tree.Cypress);
         }
         if (index==4) SalvageCamp(art,P(side*1.14f,top,-1.87f));
+        if (isle==Isle.Orchard) OrchardPost(art,index,top,ref rng);
     }
 
     static void SalvageCamp(Sculptor art,Vector3 at)

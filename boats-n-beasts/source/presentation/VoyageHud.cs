@@ -26,6 +26,8 @@ public partial class Game
         if (run.Mode == VoyageMode.Returning) return "Casting off";
         if (run.Beach is { } shore)
         {
+            if (shore.Flying) return "Gliding to the cove";
+            if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
                 string task = shore.Secret switch
@@ -82,7 +84,7 @@ public partial class Game
             return;
         }
         if (ocean.Impact > 0)
-            DrawRect(new(0,0,1440,900),new(Danger,.18f*ocean.Impact),false,48);
+            DrawRect(Canvas,new(Danger,.18f*ocean.Impact),false,48);
         Frame(new(25,25,270,74),new(Dark,.88f),new(Brass,.80f),15);
         Rose(new(65,62),25,run.Charm == Keepsake.Compass && run.Rescued ? .75f : 0);
         Bar(103,44,168,16,run.Health / Voyage.MaxHealth,run.Health < 30 ? Danger : new("e35a52"));
@@ -112,7 +114,7 @@ public partial class Game
                 Marker(Itinerary.Wreck,"Wreck   ·   Power",Brass);
             }
             else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.RoundPoint ? "East pass" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
-            else if (!run.CanDock && !Battle && !run.Ambush) Marker(run.Dock,run.SeaClear ? "Pier" : "Bell",Brass);
+            else if (!run.CanDock && !Battle && !run.Ambush) Marker(run.Channel,run.Channel!=run.Dock ? "Channel" : run.SeaClear ? "Pier" : "Bell",Brass);
         }
         else if (run.Mode == VoyageMode.Ashore)
         {
@@ -129,14 +131,15 @@ public partial class Game
             var p = ocean.Screen(e.Position + (beach == null ? V2.Zero : run.Island.Position),(beach == null ? 1.01f : Headlands.Peak*.01f+1.28f) + (e.Kind == EnemyKind.Cantor ? .34f : 0));
             if (p.Y > 104 && p.Y < 775) Bar(p.X-21,p.Y,42,7,e.Health/e.MaxHealth,Danger);
         }
+        if (beach is { Flying:true } or { Climbing:true }) return;
         string action = beach == null ? "Pulse" : log.Hold ? "Hold to strike" : "Strike";
         string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : "Boost";
         Frame(new(27,793,318,80),new(Dark,.87f),new(Brass,.5f),13);
         Label(beach is { Climbing:true } ? "Climbing" : $"[ {Dash} ]   {mobile}",186,819,20,Paper,bold,282);
-        Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/Shore.DashDelay,SeaGlass);
+        Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,SeaGlass);
         Frame(new(1095,793,318,80),new(Dark,.87f),new(Brass,.5f),13);
         Label(beach is { Exploring:true } && !(beach.Searching && beach.Secret==Secret.Salvage) ? $"[ {Use} ]   Interact" : $"[ {Strike} ]   {action}",1254,819,20,Paper,bold,286);
-        if (beach == null) Bar(1122,844,264,10,1-run.PulseCooldown/Voyage.PulseDelay,Brass);
+        if (beach == null) Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,Brass);
         else Label(beach.Exploring || beach.Seeking ? "Explore" : run.Gift == Blessing.None ? "Dodge as red fills" : run.Gift.ToString(),1254,850,17,Brass,bold,286);
         if (messageLife > 0)
         {
@@ -146,7 +149,7 @@ public partial class Game
         }
         else if (beach is { Exploring:true } area)
         {
-            string errand = area.Caught && !area.Fed ? $"Bring the {Fish} to {Cook}" :
+            string errand = area.Delivering ? "Take the letter to Fig by the pier" : area.Caught && !area.Fed ? $"Bring the {Fish} to {Cook}" :
                 area.Asked && !area.Fed ? $"Catch a {Fish} in the cove" :
                 area.Dug && !area.Rigged ? "Bring the tackle to the torn sail" : "";
             Label(errand,720,834,21,SeaGlass,bold,680,true);

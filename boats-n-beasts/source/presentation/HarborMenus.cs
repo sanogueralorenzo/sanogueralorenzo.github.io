@@ -47,7 +47,7 @@ public partial class Game
     }
     void Panel(string heading, string eyebrow, float width, float height)
     {
-        DrawRect(new(0,0,1440,900),new(Dark,.59f));
+        DrawRect(Canvas,new(Dark,.59f));
         var rect = new Rect2(720-width/2,450-height/2,width,height);
         Frame(rect,new(Dark,.97f),Brass,23);
         Frame(rect.Grow(-8),new(Ink,.68f),new(Brass,.32f),17);
@@ -61,8 +61,8 @@ public partial class Game
         buttons.Clear();
         if (page == Page.Result && run.Mode == VoyageMode.Victory && ocean.Finale < 4.8f)
         {
-            DrawRect(new(0,0,1440,86),Dark);
-            DrawRect(new(0,814,1440,86),Dark);
+            DrawRect(new(Canvas.Position, new(Canvas.Size.X,86+Position.Y)),Dark);
+            DrawRect(new(-Position.X,814,Canvas.Size.X,86+Position.Y),Dark);
             if (ocean.Finale > 1.35f)
                 Label("“You still play it too fast.”",720,855,29,Paper,title);
             return;
@@ -102,7 +102,7 @@ public partial class Game
     }
     void Harbor()
     {
-        DrawPolygon([new(0,0),new(832,0),new(832,900),new(0,900)],
+        DrawPolygon([Canvas.Position,new(832,-Position.Y),new(832,Canvas.End.Y),new(-Position.X,Canvas.End.Y)],
             [new(Dark,.95f),new(Dark,.04f),new(Dark,.04f),new(Dark,.95f)]);
         const float x = 345;
         Rose(new(x,90),39,.05f*Mathf.Sin(clock));

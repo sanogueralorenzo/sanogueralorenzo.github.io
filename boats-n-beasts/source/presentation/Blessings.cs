@@ -10,7 +10,7 @@ public partial class Game
 
     void Blessings()
     {
-        DrawRect(new(0,0,1440,900),new(Dark,.77f));
+        DrawRect(Canvas,new(Dark,.77f));
         bool link = run.Gift != Blessing.None;
         Label(link ? "T H E   S E C O N D   L I G H T" : "T H E   F I R S T   L I G H T",720,110,18,Brass,bold);
         Label(link ? $"Bind a gift to {run.Gift}" : "A gift from the tide",720,171,51,Paper,title,950,true);

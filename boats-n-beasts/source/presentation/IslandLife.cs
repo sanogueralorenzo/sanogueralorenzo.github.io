@@ -10,7 +10,7 @@ public partial class Game
     string PortAction(Shore shore) => shore.Nearby switch
     {
         Stop.Angler => "Cast a line",
-        Stop.Cook => shore.Caught ? $"Deliver the {Fish}" : $"Talk to {Cook}",
+        Stop.Cook => shore.Delivering ? "Give Fig the letter" : shore.Caught ? $"Deliver the {Fish}" : $"Talk to {Cook}",
         Stop.Inn => "Drink spiced cider",
         Stop.Cache => shore.Secret switch
         {
@@ -18,6 +18,10 @@ public partial class Game
             Secret.Salvage => "Free the lost cargo", _ => "Dig for treasure"
         },
         Stop.Rigger => shore.Dug ? "Fit the brass tackle" : "Talk to the rigger",
+        Stop.Post => "Talk to Wren",
+        Stop.Kite => "Fly to the cove",
+        Stop.Letter => "Take the sealed letter",
+        Stop.Honey => "Taste the wild honey",
         Stop.Lookout => shore.Surveying ? "Put away spyglass" : "Survey the island",
         _ => ""
     };
@@ -27,6 +31,11 @@ public partial class Game
         string bank = run.Stage==0 || run.Stage==1 && run.Risky ? "west" : "east";
         switch (kind)
         {
+            case "post": Say("Wren","Fig’s letter blew to the far shrine. West for honey, north for kites.",5); break;
+            case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
+            case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
+            case "delivered": Say("Fig","My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
+            case "landed": if (run.Beach!.Delivering) Say("Wren","Fig’s at the striped stall, east of here."); break;
             case "search":
                 if (run.Stage==2) Say("Mara", "Remember our game? Ring when the needle hits gold.");
                 else if (run.Risky) Say("Old Salt","Cut the three glowing knots. The cargo’s yours.");
@@ -42,17 +51,18 @@ public partial class Game
                 $"There’s a secret by the pine above the {bank} cove."); break;
             case "buried": Say(run.Beach?.Secret switch { Secret.Salvage => "Lost cargo", Secret.Relay => "Lantern prize", Secret.Chimes => "Mara’s gift", _ => "Buried chest" },"Three silver and a brass block. Find the torn sail."); break;
             case "rig": Say("Rigger","Lost my tackle. Ask at the inn, by the pier."); break;
-            case "fitted": Say("Rigger","Faster sails and reload. Sharper strikes on this island."); break;
-            case "view": Say("Spyglass","The tall light calls. Move to lower the glass."); break;
+            case "fitted": Say("Rigger",run.Stage==2 ? "Honed for the reef. Your strikes hit 15% harder." : "Faster sails and reload. Sharper strikes on this island."); break;
+            case "view": Say("Spyglass",run.Stage==0 ? "Beyond the lone pine, follow the red pennants." : "The tall light calls. Move to lower the glass."); break;
             case "ration": Say("Provisions","Hot soup. Just in time.   +26 HP",2); break;
         }
     }
 
     void TrailGuide(Shore shore)
     {
+        if (shore.Flying || shore.Climbing) return;
         if (shore.Surveying)
         {
-            Label("Pier",597,744,18,SeaGlass,bold,150,true);
+            Marker(run.Island.Position+Headlands.Jetty,"Pier",SeaGlass);
             Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
             Marker(run.Island.Position+shore.Site(Stop.Angler),"Fishing cove",SeaGlass);
             Marker(run.Island.Position+shore.Site(Stop.Rigger),"Rigger",SeaGlass);
@@ -78,7 +88,7 @@ public partial class Game
             var goal = shore.Waypoint(run.LitHere);
             Marker(run.Island.Position+goal,"",Brass);
         }
-        foreach (var (stop,name) in new[]{(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
+        foreach (var (stop,name) in new[]{(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
         {
             if (!shore.Available(stop) || stop==shore.Nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
@@ -121,7 +131,7 @@ public static partial class SalvageArt
     public static Node3D Local(Stop stop)
     {
         var b = new ActorGeometry();
-        if (stop is Stop.Cook or Stop.Rigger)
+        if (stop is Stop.Cook or Stop.Rigger or Stop.Post)
         {
             Traveler(b, Vector3.Zero, 1, false);
             if (stop==Stop.Cook)
@@ -129,7 +139,41 @@ public static partial class SalvageArt
                 for (int i=-1;i<=1;i++) b.Sphere(new(i*.105f,.731f,0),new(.119f,.12f,.137f),Ivory);
                 b.RoundBox(new(0,.276f,-.139f),new(.218f,.199f,.023f),.01f,Ivory);
             }
+            else if (stop==Stop.Post)
+            {
+                b.Sphere(new(0,.627f,0),new(.28f,.06f,.25f),Gold);
+                b.Sphere(new(0,.682f,0),new(.171f,.11f,.16f),Straw);
+                b.RoundBox(new(.153f,.234f,0),new(.135f,.2f,.23f),.02f,Red);
+            }
             else b.Tube([new(-.184f,.258f,-.115f),new(-.257f,.544f,-.202f)],.037f,Oak,6);
+        }
+        else if (stop==Stop.Letter)
+        {
+            b.RoundBox(new(0,.36f,0),new(.52f,.31f,.08f),.024f,Ivory);
+            b.Tube([new(-.25f,.498f,.044f),new(0,.33f,.044f),new(.25f,.498f,.044f)],.012f,Straw);
+            b.Sphere(new(0,.34f,.062f),new(.064f,.064f,.024f),Red);
+        }
+        else if (stop==Stop.Honey)
+        {
+            b.Sphere(new(0,.192f,0),new(.205f,.221f,.205f),Oak);
+            b.Sphere(new(0,.351f,0),new(.184f,.086f,.184f),Gold);
+            b.Tube([new(.044f,.38f,0),new(.218f,.67f,0)],.027f,Timber);
+            b.Sphere(new(.208f,.622f,0),new(.078f,.093f,.078f),Gold);
+        }
+        else if (stop==Stop.Kite)
+        {
+            var nose = new Vector3(0,1.32f,-.78f);
+            var tail = new Vector3(0,1.11f,.49f);
+            foreach (int side in new[]{-1,1})
+            {
+                var wing = new Vector3(1.42f*side,1.04f,.48f);
+                var seam = nose.Lerp(wing,.69f)+Vector3.Up*.09f;
+                b.Polygon([nose,seam,tail],side==1 ? Red : Jade,Vector3.Up);
+                b.Polygon([tail,seam,wing],Ivory,Vector3.Up);
+                b.Tube([wing,nose,tail],.024f,Oak);
+                b.Tube([wing,new(.17f*side,.48f,0),nose],.011f,Timber);
+                b.Tube([wing,wing+new Vector3(0,-.18f,.42f),wing+new Vector3(.18f*side,-.12f,.9f)],.034f,Red);
+            }
         }
         else if (stop==Stop.Inn)
         {

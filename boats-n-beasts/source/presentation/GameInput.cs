@@ -19,7 +19,7 @@ public partial class Game
         if (destination is V2 point)
         {
             if (V2.Distance(point, run.Position) < 44) destination = null;
-            else move = point - run.Position;
+            else move = (V2.Distance(point,run.Dock)<160 ? run.Channel : point) - run.Position;
         }
         bool fire = Down(Key.F) || Button(JoyButton.X) || run.Beach != null && Input.IsMouseButtonPressed(MouseButton.Left);
         if (!fire) confirmHeld = false;
@@ -75,7 +75,7 @@ public partial class Game
             if (!Playing && motion.Relative.LengthSquared() > 1)
             {
                 device = -1;
-                int hover = buttons.FindIndex(b => b.Rect.HasPoint(motion.Position));
+                int hover = buttons.FindIndex(b => b.Rect.HasPoint(motion.Position-Position));
                 if (hover >= 0) focus = hover;
             }
             return;
@@ -95,7 +95,7 @@ public partial class Game
             }
             else if (mouse.ButtonIndex == MouseButton.Left)
             {
-                int hover = buttons.FindIndex(b => b.Rect.HasPoint(mouse.Position));
+                int hover = buttons.FindIndex(b => b.Rect.HasPoint(mouse.Position-Position));
                 if (mouse.Pressed) pressed = hover;
                 else
                 {
