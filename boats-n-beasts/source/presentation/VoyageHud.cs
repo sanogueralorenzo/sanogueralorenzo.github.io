@@ -212,13 +212,23 @@ public partial class Game
         }
         if (beach is { LookingBack:true })
         {
-            if (beach.Guarded)
+            if (beach.Guarded && !ocean.Spyglass)
             {
                 Frame(new(487,757,466,47),new(Dark,.87f),new(Brass,.53f),11);
                 Label("Sal’s crew takes the first hit for you",720,779,23,Paper,title,433);
             }
-            Frame(new(601,831,238,44),new(Dark,.87f),new(Brass,.53f),11);
-            Label(Goal(),720,853,19,Paper,bold,450,true);
+            if (ocean.Spyglass)
+            {
+                var center = new Vector2(720,450);
+                float rim = Canvas.Size.Length()*.25f;
+                DrawArc(center,390+rim,0,Mathf.Tau,160,new(Dark,.94f),2*rim);
+                DrawArc(center,390,0,Mathf.Tau,160,Brass,6,true);
+                DrawArc(center,380,0,Mathf.Tau,160,Dark,3,true);
+            }
+            Frame(new(465,831,249,44),new(Dark,.87f),new(Brass,.53f),11);
+            Label(Goal(),589,853,19,Paper,bold,231,true);
+            Frame(SpyglassPanel,new(Dark,.87f),new(Brass,.53f),11);
+            Label($"[ {Strike} ]   {(ocean.Spyglass ? "Lower glass" : "Spyglass")}",850,853,19,Paper,bold,231,true);
             return;
         }
         if (beach is { Surveying:true } || log.Still && beach is { Flying:true })

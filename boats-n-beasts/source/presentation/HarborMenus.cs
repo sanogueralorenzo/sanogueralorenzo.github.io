@@ -146,6 +146,10 @@ public partial class Game
         Entry(Charms[(int)run.Charm] + protection);
         if (run.Gift != Blessing.None) Entry($"{GiftName}   ·   {GiftHint}");
         if (run.Rations > 0) Entry($"Meals × {run.Rations}   ·   +{Voyage.MealHealing} HP at {Voyage.MealThreshold} or less");
+        if (run.PipsSupper && (run.Stage==0 || run.Choosing || run.Lanterns.Count>0))
+            Entry(run.Lanterns.Count>0 ? "Pip’s stew   ·   Bring in all three lanterns" : "Fig’s stew   ·   Pip’s bowl is aboard");
+        if (run.Ambush)
+            Entry(run.Cover>=1 ? "Pip covered   ·   Finish the fight" : $"Pip’s cover   ·   {(int)(run.Cover*100)}%   ·   Stay in the ring");
         if (run.Gull) Entry("Pickle   ·   Pulse restores 35 boost");
         if (run.PipsBell) Entry($"Pip’s bell   ·   Pulse every {run.PulseDelay}s");
         if (run.Rigging > 0) Entry($"Rigging +{run.Rigging}   ·   Faster sailing and reload");

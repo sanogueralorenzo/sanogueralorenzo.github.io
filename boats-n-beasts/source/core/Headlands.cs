@@ -300,6 +300,11 @@ public sealed class Headlands
 
     public IEnumerable<Vector2> WalkingRoute(Shore shore)
     {
+        if (shore.Seeking)
+        {
+            yield return shore.Relic;
+            yield break;
+        }
         var point = shore.Flying ? shore.Destination : shore.Position;
         var letter = shore.LetterStop;
         bool back = shore.BeaconLit || letter==Stop.Cook;

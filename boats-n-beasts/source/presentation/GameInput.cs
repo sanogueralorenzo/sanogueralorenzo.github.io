@@ -6,6 +6,7 @@ namespace BoatsNBeasts;
 public partial class Game
 {
     readonly List<(Rect2 Bounds,Vector2 Arrow,V2 Target)> seaMarkers = new(2);
+    static readonly Rect2 SpyglassPanel = new(726,831,249,44);
     static readonly Rect2 OrderPanel = new(513,25,414,60);
     static readonly Rect2 BoostPanel = new(27,793,318,80);
     static readonly Rect2 ActionPanel = new(1095,793,318,80);
@@ -46,7 +47,8 @@ public partial class Game
         var cursor = screen-Position;
         if (run.Beach is { } shore)
         {
-            if (shore.Watching || shore is { Searching:true, Secret:Secret.Chimes } ||
+            if (shore.LookingBack && SpyglassPanel.HasPoint(cursor)) ocean.Spyglass = !ocean.Spyglass;
+            else if (shore.Watching || shore is { Searching:true, Secret:Secret.Chimes } ||
                 run.CanInteractAshore && (OrderPanel.HasPoint(cursor) || ActionPanel.HasPoint(cursor) || ClickedStop(shore,cursor))) interact = true;
             else if (BoostPanel.HasPoint(cursor)) dashInput = Steering();
             else mouseStrike = attackTapped = true;
@@ -277,7 +279,11 @@ public partial class Game
         if (Playing)
         {
             if (k is Key.E or Key.Enter || joy == JoyButton.A) interact = true;
-            if (k == Key.F || joy == JoyButton.X) attackTapped = true;
+            if (k == Key.F || joy == JoyButton.X)
+            {
+                if (run.Beach is { LookingBack:true }) ocean.Spyglass = !ocean.Spyglass;
+                else attackTapped = true;
+            }
             if (k is Key.Space or Key.Shift || joy == JoyButton.B) dashInput = Steering();
             return;
         }

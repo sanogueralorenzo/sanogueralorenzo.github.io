@@ -208,7 +208,7 @@ public static partial class EnvironmentArt3D
                 art.Tube(p+Vector3.Up*.398f,p+Vector3.Up*.442f,.078f,.071f,Nightwood,7);
             }
             var post = P(sign*.468f,.38f,5.11f);
-            var lamp = post + Vector3.Right*(sign*.39f);
+            var lamp = post + new Vector3(sign*.13f,0,-.39f);
             art.Tube(post,lamp+Vector3.Up*.31f,.066f,.052f,Nightwood,6);
             art.Tube(post+Vector3.Up*.29f,lamp+Vector3.Up*.29f,.051f,.051f,Nightwood,6);
             art.Tube(post,post+Vector3.Up*.36f,.069f,.056f,Nightwood,6);
@@ -217,7 +217,7 @@ public static partial class EnvironmentArt3D
             art.Tube(lamp+Vector3.Up*.7f,lamp+Vector3.Up*.845f,.203f,.022f,Jade,7);
             art.Lights.Add((lamp+Vector3.Up*.52f,.74f,false));
             var foot = P(sign*2.11f,Plateau,3.74f);
-            var top = foot + Vector3.Up*1.89f;
+            var top = foot + Vector3.Up*1.32f;
             art.Tube(foot,top,.088f,.063f,Nightwood,7);
             art.Tube(top,top+Vector3.Up*.18f,.108f,.015f,Brass,7);
             Barrel(art,foot+P(.11f*sign,0,.12f),.42f);

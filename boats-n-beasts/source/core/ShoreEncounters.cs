@@ -184,7 +184,7 @@ public sealed partial class Shore
                 events.Add(new("riposte", Position));
                 continue;
             }
-            if (!caught || Invulnerable > 0) continue;
+            if (!caught || Invulnerable > hit.Remaining) continue;
             Invulnerable = .82f;
             if (Guarded)
             {

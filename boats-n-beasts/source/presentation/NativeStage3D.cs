@@ -46,14 +46,15 @@ public partial class NativeStage3D : Node3D
         sea = new MeshInstance3D { Mesh = new PlaneMesh { Size = new(384, 384) }, MaterialOverride = DioramaSurface.Water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(sea); Follow(Vector2.Zero);
     }
-    public void Overlook(Vector3 captain, Vector3 boat)
+    public void Overlook(Vector3 captain, Vector3 boat, bool spyglass)
     {
         Vector3 forward = (boat-captain) with { Y=0 };
         forward = forward.Normalized();
         Lens.Projection = Camera3D.ProjectionType.Perspective;
-        Lens.Fov = 43;
+        float distance = captain.DistanceTo(boat);
+        Lens.Fov = spyglass ? Mathf.RadToDeg(2*Mathf.Atan(2.62f/distance)) : 43;
         Lens.Position = captain - forward*6.4f + Vector3.Up*7.4f + Vector3.Up.Cross(forward)*2.2f;
-        Lens.LookAt(Lens.Position + forward - Vector3.Up*.76f);
+        Lens.LookAt(spyglass ? boat + Vector3.Up*ActorArt3D.BoatHudHeight*.48f : Lens.Position + forward - Vector3.Up*.76f);
         sea.Position = boat;
     }
     public void Follow(Vector2 center, float sizeOverride = 0, float pitch = 0)

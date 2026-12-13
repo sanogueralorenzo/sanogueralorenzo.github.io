@@ -44,7 +44,7 @@ public sealed partial class Shore
             return Beacon + new Vector2(MathF.CopySign(120,offset.X),0);
         if (back && GuideToLoft && Vector2.Distance(Position,Map.Areas[12].Center)<Map.Areas[12].Radius)
             return Site(Stop.Canvas);
-        if (Lantern && !Released && !visitedOverlook)
+        if ((!back || Lantern) && !Released && !visitedOverlook)
         {
             var overlook = Map.Areas[Map.Summit.From];
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
@@ -81,7 +81,7 @@ public sealed partial class Shore
     {
         dt = Math.Clamp(dt, 0, .05f);
         if (dt == 0) return;
-        Invulnerable = Math.Max(0, Invulnerable - dt);
+        Invulnerable = Math.Max(0, Invulnerable) - dt;
         Hurt = Math.Max(0, Hurt - dt);
         counterWindow -= dt;
         Strike = Math.Max(0, Strike - dt);
@@ -101,12 +101,13 @@ public sealed partial class Shore
         if (Flying) { Glide(dt); return; }
         if (Map.Cable is { } cable && Ride(cable,dt)) return;
         if (interacting) { StandStill(move); return; }
+        if (LookingBack) visitedOverlook = true;
         if (Watch(dt,move)) return;
         Move(dt, move);
         if (GuideToLoft && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 42*42) visitedLoft = true;
         if (Delivering && Vector2.DistanceSquared(Position,Site(Stop.Kite)) < 45*45) visitedKite = true;
         if (GuideToLine && Vector2.DistanceSquared(Position,Map.RunnerStart) < 46*46) visitedLine = true;
-        if (Lantern && !visitedOverlook && Vector2.DistanceSquared(Position,Site(Stop.Vista)) < 46*46) visitedOverlook = true;
+        if (!visitedOverlook && Vector2.DistanceSquared(Position,Site(Stop.Vista)) < 60*60) visitedOverlook = true;
         if (Exploring)
         {
             Riposte = 0;

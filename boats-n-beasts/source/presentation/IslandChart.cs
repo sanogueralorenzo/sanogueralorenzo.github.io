@@ -273,7 +273,8 @@ public partial class Game
             Seal(at,seals.Count);
         }
         Mark(Headlands.Jetty,"Ship at the pier");
-        Mark(Shore.Beacon,shore.BeaconLit ? "Beacon lit" : "Beacon");
+        if (shore.Seeking) Mark(shore.Relic,"Mara’s chart scrap");
+        else Mark(Shore.Beacon,shore.BeaconLit ? "Beacon lit" : "Beacon");
         Mark(shore.Site(Stop.Lookout),"Spyglass");
         Mark(shore.Site(Stop.Vista),shore.Lantern && !shore.Released ? "Overlook   ·   Sal’s lantern" : "Overlook   ·   Ship view");
         if (shore.Available(Stop.Silk)) Mark(shore.Site(Stop.Silk),"Smugglers’ silk");
@@ -351,7 +352,7 @@ public partial class Game
         KeyLabel("You are here",653,SeaGlass);
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
-        KeyLabel(shore.LetterStop!=Stop.None ? "Letter delivery" : shore.BeaconLit ? "Walk to the pier" : "Beacon trail",697,SeaGlass);
+        KeyLabel(shore.Seeking ? "Recover the scrap" : shore.LetterStop!=Stop.None ? "Letter delivery" : shore.BeaconLit ? "Walk to the pier" : "Beacon trail",697,SeaGlass);
         if (showRide)
         {
             DrawLine(new(958,739),new(998,739),SeaGlass,4,true);

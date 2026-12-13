@@ -26,6 +26,7 @@ public partial class OceanView3D : Node3D
     MeshInstance3D mainsail = null!;
     Vector2 canvasWind;
     float vistaStart;
+    public bool Spyglass;
     public int? PreviewFitting;
     (int Weapon,int Rank,int Rigging,Stop Hand,bool Flag,bool Veil)? fitting;
     public float Finale { get; private set; }
@@ -89,7 +90,11 @@ public partial class OceanView3D : Node3D
     static Vector2 Home => new(-412, -382);
     public void Effect(GameEvent ev)
     {
-        if (ev.Kind == "vista") vistaStart = Clock;
+        if (ev.Kind == "vista")
+        {
+            vistaStart = Clock;
+            Spyglass = false;
+        }
         if (ev.Kind == "pulse") beacons.Pulse(Clock);
         if (ev.Kind == "mend") mainsail.SetInstanceShaderParameter(MendParameter,Clock);
         if (ev.Kind == "hurt") Impact = 1;
@@ -201,7 +206,7 @@ public partial class OceanView3D : Node3D
         beacons.Sync(Voyage, Clock, Finale, ReducedMotion, Clock-vistaStart);
         SyncBoat(dt);
         shoreEffects.Visible = shore is not { LookingBack:true };
-        if (!shoreEffects.Visible) stage.Overlook(hero.Position,boat.Position);
+        if (!shoreEffects.Visible) stage.Overlook(hero.Position,boat.Position,Spyglass);
 
         var subject = hero.Visible ? hero : boat;
         Highlight(subject);
