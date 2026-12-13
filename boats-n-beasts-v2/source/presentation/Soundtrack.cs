@@ -59,7 +59,8 @@ partial class Soundtrack : AudioStreamPlayer
     public void Reward(int key) => song.Chime(key,Voice.Pearl,true);
     void Fill(Regatta? run=null)
     {
-        int wanted=playback.GetFramesAvailable()-capacity+5632;
+        int ahead=playback.GetSkips()==0 ? 5632 : 7424;
+        int wanted=playback.GetFramesAvailable()-capacity+ahead;
         for(;wanted>=block.Length;wanted-=block.Length)
         {
             int strike=-1;

@@ -110,7 +110,9 @@ public partial class Game
             Text(record?"P E R S O N A L   B E S T":"F I N I S H",720,216,24,Gold);
             Text($"{race.Score:N0}",720,307,86,Cream,number);
             Text($"{race.Collected} notes    ·    {race.Perfect} perfect    ·    {race.BestChain} best chain",720,389,24,Mint);
-            Text($"{race.Ribbons} ribbons    ·    {race.Pearls} pearls    ·    {race.Distance/10:N0} m",720,438,21,Cream);
+            string ribbons=race.Ribbons==1 ? "1 ribbon" : $"{race.Ribbons} ribbons";
+            string pearls=race.Pearls==1 ? "1 pearl" : $"{race.Pearls} pearls";
+            Text($"{ribbons}    ·    {pearls}    ·    {race.Distance/10:N0} m",720,438,21,Cream);
             Text($"{Math.Abs(race.Lead)/10:N0} m {(race.Lead>=0?"ahead of":"behind")} the ghost sail",720,486,22,Gold);
             Button("Race again",720,585,Start);
             Button("Explore the cove",720,660,Land);
