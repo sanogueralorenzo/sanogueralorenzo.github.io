@@ -142,6 +142,7 @@ public partial class Beacons : Node3D
         pip.Visible = v.Skiff.HasValue && v.Beach==null;
         if (v.Skiff is { } position)
         {
+            SalvageArt.Row(pip,t,Mathf.Min(1,v.SkiffVelocity.Length()/180));
             var to = v.Refuge - position;
             Float(pip, position, t, -MathF.Atan2(to.X,-to.Y));
         }

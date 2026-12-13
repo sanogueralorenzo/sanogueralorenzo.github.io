@@ -7,10 +7,11 @@ public partial class Game
     readonly List<(Rect2 Rect, Action Act, Action<int>? Adjust)> buttons = new();
     int pressed = -1;
     static readonly string[] Arms = ["Cannon", "Harpoon", "Mines", "Storm coil", "Undertow", "Arcane"];
-    static readonly string[] ArmDetails = ["Ricochets between targets.", "Drags two beasts into the wake.", "Sail past a pursuer to leave a trap.", "Chains a spark through nearby foes.", "Surrounds the hull with a pulling tide.", "Orbs turn to pursue moving targets."];
+    static readonly string[] ArmDetails = ["Ricochets between targets.", "Pulls up to two beasts into your wake.", "Sail to drop mines that drift toward beasts.", "Chains a spark through nearby foes.", "Draws beasts into a damaging current.", "Orbs turn to pursue moving targets."];
     static readonly int[] Price = [0, 3, 8, 6, 7, 4];
     static readonly string[] Charms = ["Mara’s compass", "Nell’s bell", "Gull feather"];
     static readonly string[] CharmDetails = ["Survive one sinking or fall with 35 health.", "Restore 15 extra health at the first two beacons.", "Raise base sailing speed by 17%."];
+    int Fitting => focus < Arms.Length ? focus : log.Weapon;
     string ShipGear => run.Deckhand switch
     {
         Stop.Diver => run.Weapon==(int)WeaponKind.Mine ? "Minnow’s mines +1" : $"{Arms[run.Weapon]} + Minnow’s mines",
@@ -53,21 +54,21 @@ public partial class Game
     {
         Row(name,720,y,620,() => {}, "‹   "+state+"   ›", d => { apply(d); log.Save(); });
     }
-    void Panel(string heading, string eyebrow, float width, float height)
+    void Panel(string heading, string eyebrow, float width, float height, float x = 720)
     {
-        DrawRect(Canvas,new(Dark,.59f));
-        var rect = new Rect2(720-width/2,450-height/2,width,height);
+        if (page != Page.Gear) DrawRect(Canvas,new(Dark,.59f));
+        var rect = new Rect2(x-width/2,450-height/2,width,height);
         Frame(rect,new(Dark,.97f),Brass,23);
         Frame(rect.Grow(-8),new(Ink,.68f),new(Brass,.32f),17);
         float top = rect.Position.Y;
-        Label(eyebrow,720,top+45,17,SeaGlass,bold,width-80);
-        Label(heading,720,top+95,39,Paper,title,width-88);
-        Divider(720,top+139,width-150);
+        Label(eyebrow,x,top+45,17,SeaGlass,bold,width-80);
+        Label(heading,x,top+95,39,Paper,title,width-88);
+        Divider(x,top+139,width-150);
     }
     void DrawMenu()
     {
         buttons.Clear();
-        if (page == Page.Result && run.Mode == VoyageMode.Victory && ocean.Finale < 4.8f)
+        if (page == Page.Reunion)
         {
             DrawRect(new(Canvas.Position, new(Canvas.Size.X,86+Position.Y)),Dark);
             DrawRect(new(-Position.X,814,Canvas.Size.X,86+Position.Y),Dark);
@@ -84,16 +85,7 @@ public partial class Game
             case Page.Post: IslandPost(); break;
             case Page.Settings: Settings(); break;
             case Page.Help: Help(); break;
-            case Page.Pause:
-                Panel("At anchor","T H E   L A S T   L I G H T",720,630);
-                Label(Goal(),720,316,22,Paper,bold,640);
-                Label(ShipGear,720,354,20,SeaGlass,bold,620);
-                Label($"{Charms[(int)run.Charm]}   /   {(run.Gift == Blessing.None ? "No blessing" : run.Gift)}",720,389,20,Mist,text,620);
-                Row("Resume",720,459,490,Resume);
-                Row("Controls",720,531,490,() => Open(Page.Help));
-                Row("Options",720,603,490,() => Open(Page.Settings));
-                Row("Return to harbor",720,675,490,() => Open(Page.Leave));
-                break;
+            case Page.Pause: AtAnchor(); break;
             case Page.Leave:
                 Panel("End this voyage?","L A N T E R N   H A R B O R",720,432);
                 Label("Keep your silver and charts. The voyage starts over.",720,429,22,Paper,text,648);
@@ -105,6 +97,57 @@ public partial class Game
         }
         if (page != Page.Harbor) Label(Pad ? "D-pad    Move       A    Select" : page == Page.Blessing ? "← →    Choose       Enter    Accept" : "↑ ↓    Move       Enter    Select",720,872,17,Paper,bold,680,true);
     }
+    void AtAnchor()
+    {
+        Panel("At anchor",run.Choosing ? "The Fork" : run.Beach == null ? $"Sailing to {Port}" : Port,1030,690);
+        Label(Goal(),720,282,24,Paper,bold,870);
+        DrawLine(new(678,338),new(678,724),new(Brass,.4f),1.5f);
+        Label($"{Mathf.CeilToInt(run.Health)} HP   ·   {banked} silver earned",451,363,20,SeaGlass,bold,360);
+        Bar(294,391,314,12,run.Health/Voyage.MaxHealth,SeaGlass);
+        Row("Resume",451,470,342,Resume);
+        Row("Controls",451,542,342,() => Open(Page.Help));
+        Row("Options",451,614,342,() => Open(Page.Settings));
+        Row("Return to harbor",451,686,342,() => Open(Page.Leave));
+
+        Label("T H I S   V O Y A G E",945,349,17,Brass,bold);
+        float y = 395;
+        bool island = false;
+        void Entry(string value, bool local = false)
+        {
+            if (local && !island)
+            {
+                island = true;
+                Label("O N   T H I S   I S L A N D",945,y+12,17,Brass,bold);
+                y += 51;
+            }
+            Label(value,945,y,20,local ? SeaGlass : Paper,text,463);
+            y += 32;
+        }
+        Entry(ShipGear);
+        Entry(Charms[(int)run.Charm] + (run.Rescued ? "   ·   Used" : ""));
+        if (run.Gift != Blessing.None) Entry(run.Gift.ToString().Replace(", "," + "));
+        if (run.Rations > 0) Entry($"Soup × {run.Rations}   ·   Heal at 45 HP or less");
+        if (run.PipsBell) Entry($"Pip’s bell   ·   Pulse every {run.PulseDelay}s");
+        if (run.Rigging > 0) Entry($"Rigging +{run.Rigging}   ·   Faster sailing and reload");
+        if (run.Tailwind) Entry("Wind oil   ·   Longer boosts");
+        if (run.Beach is { } shore)
+        {
+            if (shore.Rigged) Entry("Brass tackle   ·   +15% strike damage",true);
+            if (shore.Honey) Entry("Honey   ·   Faster dodge recovery",true);
+            if (shore.Tea) Entry("Tea   ·   Longer counter window",true);
+            if (shore.Sailcloth) Entry("Sailcloth   ·   Glide from the beacon",true);
+            if (shore.Secret == Secret.Relay && shore.Lights > 0)
+                Entry($"Lanterns × {shore.Lights}   ·   Faster circle charge",true);
+            if (shore.Guarded) Entry("Sal’s crew   ·   Blocks the next hit",true);
+            if (shore.Chorus) Entry("Mara’s song   ·   Silences Vesper",true);
+        }
+        if (!island && y < 582)
+        {
+            Rose(new(945,622),45,0);
+            Label(run.Rescued ? "The compass brought you back." : CharmDetails[(int)run.Charm],945,708,19,Mist,text,445);
+        }
+    }
+
     void Open(Page next, int index = 0)
     {
         history.Push((page,focus));
@@ -121,6 +164,8 @@ public partial class Game
         Label("BEASTS",x,245,94,Paper,title,540,true);
         Divider(x,310,350);
         Label("T H E   L A S T   L I G H T",x,350,20,Brass,bold,480,true);
+        if (log.Runs > 0 || log.Silver > 0 || log.Weapons != 1)
+            Label($"{Arms[run.Weapon]}   ·   {Charms[(int)run.Charm]}   ·   {log.Silver} silver",x,386,18,SeaGlass,bold,410,true);
         Row(log.Wins > 0 ? "Retell the voyage" : log.Runs == 0 ? "Set sail" : "New voyage",x,444,390,Launch);
         Row("Shipyard",x,515,390,() => Open(Page.Gear,log.Weapon));
         Row("Keepsakes",x,582,390,() => Open(Page.Keepsakes,(int)log.Charm));
@@ -138,24 +183,28 @@ public partial class Game
         if (log.Wins > 1) return "You tell it differently every time.";
         if (log.Wins > 0) return "Tell it again. I like the bit where I get home.";
         if (log.Lit >= 2) return "Two lights! I can see the reef from here.";
-        if (log.Lit == 1) return "Take my bell. She’ll know its voice.";
+        if (log.Lit == 1) return log.Charm == Keepsake.Bell ? "You two used to ring that bell for supper." :
+            "Take my bell. She’ll know its voice.";
         return log.Runs > 0 ? "The tide brought you back. Where’s Mara?" :
             "Your sister’s bell rang last night. Out at sea.";
     }
     void Loadout(bool charm)
     {
+        float x = charm ? 720 : 398;
         var names = charm ? Charms : Arms;
         int selected = charm ? (int)log.Charm : log.Weapon;
-        Panel(charm ? "One keepsake" : "Shipyard", $"L A N T E R N   H A R B O R     /     {log.Silver} SILVER",810,780);
-        Label(charm ? "A gift to carry with you on land and at sea." : "Equip one fitting. Cleared passages earn silver.",720,242,21,Mist);
+        Panel(charm ? "One keepsake" : "Shipyard", $"L A N T E R N   H A R B O R     /     {log.Silver} SILVER",charm ? 810 : 700,780,x);
+        Label(charm ? "A gift to carry with you on land and at sea." : "Equip one fitting. Cleared passages earn silver.",x,242,21,Mist,text,628);
         for (int i = 0; i < names.Length; i++)
         {
             int pick = i;
             bool Owned() => charm ? log.Owns((Keepsake)pick) : log.Owns(pick);
             string detail = selected == i ? "Equipped" : Owned() ? "Equip" : charm ?
-                i == 1 ? "Light a beacon" : "Second island chart" : $"{Price[i]} silver";
-            Row(names[i],720,303+i*(charm ? 111 : 64),620,() =>
+                i == 1 ? "Light a beacon" : "Second island chart" :
+                log.Silver < Price[i] ? $"Locked   ·   {Price[i]} silver" : $"Buy   ·   {Price[i]} silver";
+            Row(names[i],x,303+i*(charm ? 111 : 64),620,() =>
             {
+                if (pick == (charm ? (int)log.Charm : log.Weapon)) return;
                 if (!Owned())
                 {
                     if (charm || log.Silver < Price[pick]) { sound.Cue("wave"); return; }
@@ -172,12 +221,16 @@ public partial class Game
         }
         if (charm && !log.Owns(Keepsake.Feather))
             Label("Find the chart scrap at Lantern Village or Red Wreck.",720,691,20,Brass,text,690);
-        if (!charm && focus < names.Length)
+        if (!charm)
         {
-            Label(ArmDetails[focus],720,690,21,Paper,text,690);
-            if (!log.Owns(focus)) Label(log.Silver >= Price[focus] ? "Select to unlock and equip" : "Earn more silver at sea",720,722,17,Brass);
+            int preview = Fitting;
+            Frame(new(786,690,574,130),new(Dark,.94f),Brass,16);
+            Label(Arms[preview],1073,732,31,Brass,title,520);
+            Label(ArmDetails[preview],1073,779,21,Paper,text,523);
+            Label(selected == preview ? "Equipped for your next voyage" : log.Owns(preview) ? "Select to equip" :
+                log.Silver >= Price[preview] ? "Select to unlock and equip" : $"Find {Price[preview]-log.Silver} more silver to unlock",x,697,20,Brass,bold,612);
         }
-        Row("Back to harbor",720,777,396,Back);
+        Row("Back to harbor",x,777,396,Back);
     }
     void Journal()
     {
@@ -232,9 +285,9 @@ public partial class Game
             Label(pad[i],1032,y,20,Brass,bold,148);
         }
         Divider(720,528,635);
-        Label("Your ship fires automatically. Pulse repels enemies and clears blasts.",720,576,20,Paper,text,775);
+        Label("Your ship fires automatically. With mines, keep moving to deploy them.",720,576,20,Paper,text,775);
         Label("On land, dodge as the arrows close. Strike back to counter.",720,614,20,Paper,text,775);
-        Label("Follow the lanterns. Silver, keepsakes and chart scraps survive defeat.",720,652,20,Paper,text,775);
+        Label("Pulse repels enemies and clears blasts. Click sea markers to steer.",720,652,20,Paper,text,775);
         Row("Back",720,750,390,Back);
     }
     void Result()

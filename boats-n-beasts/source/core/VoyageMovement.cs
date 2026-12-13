@@ -11,11 +11,13 @@ public sealed partial class Voyage
     public int BarrelsBroken { get; private set; }
     public float CurrentRideTime { get; private set; }
 
+    public bool CanBoost => !BoostExhausted && (IsBoosting ? Boost > 0 : Boost >= 8);
+
     void UpdateMovement(float dt, SailInput input)
     {
         var direction = OceanWorld.Unit(input.Move);
         if (!input.Boost) BoostExhausted = false;
-        bool boosting = input.Boost && !BoostExhausted && (IsBoosting ? Boost > 0 : Boost >= 8) && direction != Vector2.Zero;
+        bool boosting = input.Boost && CanBoost && direction != Vector2.Zero;
         if (direction != Vector2.Zero)
             Heading = ApproachAngle(Heading, MathF.Atan2(direction.Y, direction.X) + MathF.PI / 2, dt * (boosting ? 12 : 10));
         var forward = new Vector2(MathF.Sin(Heading), -MathF.Cos(Heading));
@@ -63,8 +65,21 @@ public sealed partial class Voyage
             if (barrel && Health >= MaxHealth) continue;
             World.Depletion[place.Id] = 1;
             int reward = barrel ? 25 : 2;
-            if (barrel) Heal(reward); else SilverEarned += reward;
-            if (barrel) BarrelsBroken++; else TreasureCollected++;
+            if (barrel)
+            {
+                Heal(reward);
+                BarrelsBroken++;
+            }
+            else
+            {
+                SilverEarned += reward;
+                TreasureCollected++;
+                if (PulseCooldown > 0)
+                {
+                    PulseCooldown = 0;
+                    Events.Add(new("recharged", Position));
+                }
+            }
             Events.Add(new(barrel ? "barrel" : "treasure", place.Position, reward));
         }
     }

@@ -9,6 +9,22 @@ public sealed partial class Voyage
     public int CannonRicochets { get; private set; }
     public int HarpoonPulls { get; private set; }
 
+    Enemy? NearestTarget(Vector2 point, float range, bool includeRadius = false)
+    {
+        Enemy? nearest = null;
+        float closest = float.MaxValue;
+        foreach (var e in Enemies)
+        {
+            if (e.Health <= 0) continue;
+            float distance = Vector2.DistanceSquared(e.Position,point);
+            float limit = includeRadius ? range + e.Radius : range;
+            if (distance >= closest || distance >= limit * limit) continue;
+            closest = distance;
+            nearest = e;
+        }
+        return nearest;
+    }
+
     void UpdateWeapons(float dt)
     {
         var forward = new Vector2(MathF.Sin(Heading), -MathF.Cos(Heading));
@@ -17,9 +33,6 @@ public sealed partial class Voyage
             Cooldowns[w] = Math.Max(0, Cooldowns[w] - dt * FireRateMultiplier);
             int rank = Weapons[w];
             if (rank == 0 || Cooldowns[w] > 0 || Shots.Count >= 360) continue;
-            float range = w == 4 ? WhirlpoolRadius : w == 3 ? 285 * Area : 570;
-            var target = Enemies.Where(e => e.Health > 0 && Vector2.DistanceSquared(e.Position, Position) < range * range)
-                .OrderBy(e => Vector2.DistanceSquared(e.Position,Position)).FirstOrDefault();
             if (w == 2)
             {
                 if (Velocity.Length() < Speed * .2f || Shots.Count(s => !s.Hostile && s.Kind == WeaponKind.Mine && s.Life > 0) >= 8) continue;
@@ -30,6 +43,8 @@ public sealed partial class Voyage
             }
             else
             {
+                float range = w == 4 ? WhirlpoolRadius : w == 3 ? 285 * Area : 570;
+                var target = NearestTarget(Position,range,w == 4);
                 if (target == null) continue;
                 float damage = w switch { 0 => 15, 1 => 23 * rank, 4 => 12 * rank, 5 => 26, _ => 23 * rank };
                 if (w == 5)
@@ -73,7 +88,7 @@ public sealed partial class Voyage
                     Events.Add(new(w==0?"shot":"harpoon",mount));
                 }
             }
-            Cooldowns[w] = (w==0?.85f:w==1?1.3f:w==2?1.65f:w==4?.6f:w==5?1.3f:1.25f)
+            Cooldowns[w] = (w==0?.85f:w==1?1.1f:w==2?1.65f:w==4?.6f:w==5?1.3f:1.25f)
                 / (1+ReloadRank*.12f);
         }
     }
@@ -89,7 +104,7 @@ public sealed partial class Voyage
             if (s.Life<=0) continue;
             if (s.Kind == WeaponKind.Arcane && !s.Hostile)
             {
-                var target = Enemies.Where(e=>e.Health>0 && Vector2.DistanceSquared(e.Position,s.Position)<650*650).OrderBy(e=>Vector2.DistanceSquared(e.Position,s.Position)).FirstOrDefault();
+                var target = NearestTarget(s.Position,650);
                 if (target != null) s.Velocity = OceanWorld.Unit(Vector2.Lerp(s.Velocity/400,OceanWorld.Unit(target.Position-s.Position),1-MathF.Exp(-dt*7)))*400;
             }
             s.Previous=s.Position; s.Position+=s.Velocity*dt; s.Life-=dt; s.Age+=dt;
@@ -113,7 +128,13 @@ public sealed partial class Voyage
             if (s.Life<=0) continue;
             if (s.Kind==WeaponKind.Mine)
             {
-                if (s.Life>0 && s.Age>=.5f && Enemies.Any(e=>e.Health>0 && Vector2.Distance(e.Position,s.Position)<55+e.Radius))
+                if (s.Age < .5f) continue;
+                var target = NearestTarget(s.Position,290);
+                if (target == null) continue;
+                var delta = target.Position - s.Position;
+                if (delta.Length() > 69 + target.Radius)
+                    s.Position = World.Slide(s.Position,s.Position + OceanWorld.Unit(delta) * (62 * dt),12);
+                else
                 {
                     s.Life=0; MinesExploded++; Events.Add(new("explosion",s.Position,s.Radius));
                     foreach(var e in Enemies) if(e.Health>0 && Vector2.Distance(e.Position,s.Position)<s.Radius+e.Radius) Hit(e,s.Damage);

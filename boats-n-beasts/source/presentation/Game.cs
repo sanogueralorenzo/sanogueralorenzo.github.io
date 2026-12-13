@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Harbor, Gear, Keepsakes, Journal, Post, Settings, Help, Pause, Leave, Blessing, Result, Play }
+    enum Page { Harbor, Gear, Keepsakes, Journal, Post, Settings, Help, Pause, Leave, Blessing, Reunion, Result, Play }
     readonly CaptainLog log = new();
     readonly VoyageAudio sound = new();
     readonly OceanView3D ocean = new();
@@ -15,8 +15,8 @@ public partial class Game : Node2D
     int banked, focus, device = -1;
     bool closing, paused, interact, confirmHeld, attackTapped, dashTapped, backHeld, stickHeld;
     V2? destination;
-    float clock, screenAge, messageLife, healLife, counterLife, freeze, stickDelay;
-    string recovery = "", message = "", firstLine = "", speaker = "";
+    float clock, screenAge, messageLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
+    string recovery = "", meal = "", message = "", firstLine = "", speaker = "";
     bool Pad => device >= 0;
     bool Playing => page == Page.Play;
     bool AtHome => ocean.Menu;
@@ -51,7 +51,7 @@ public partial class Game : Node2D
         ocean.Menu = true;
         ocean.Voyage = run = NewRun();
         ocean.Reset();
-        messageLife = healLife = freeze = 0;
+        messageLife = healLife = rechargeLife = counterLife = freeze = 0;
         history.Clear();
         paused = false;
         ShowPage(Page.Harbor);
@@ -68,7 +68,7 @@ public partial class Game : Node2D
         ocean.Menu = false;
         ShowPage(Page.Play);
         sound.Cue("signal");
-        Say("Nell", log.Runs == 0 ? "Three notes. Only your sister knew that call." :
+        Say("Nell", log.Runs == 0 ? "Three notes. That’s Mara! Light the beacons to bring her home." :
             log.Wins > 0 ? "It started with three notes. They woke the whole harbor." :
             "I kept the lamp burning. Try the eastern channel.", 5);
     }
@@ -114,7 +114,7 @@ public partial class Game : Node2D
         switch (ev.Kind)
         {
             case "answer":
-                Say("Nell", "The channel sings back! Follow the gold.", 4);
+                Say("Nell", "Follow the gold. Three beacons will guide her home.", 4);
                 break;
             case "summit":
                 if (run.Stage == 0) Say("Nell", "When the arrows close, dodge. Then strike!", 4);
@@ -161,7 +161,8 @@ public partial class Game : Node2D
                 Say("Mara’s signal", run.Stage == 1 ? "Two lights burning. One more to bring me home." : "Meet me at the last light.");
                 break;
             case "clear":
-                if (run.Beach == null) Say("Channel clear", run.Stage == 2 ? "Vesper fled ashore. Follow the stolen voices." : "Bring the ship alongside the pier.");
+                if (run.Beach == null) Say("Channel clear", run.Stage == 2 ? "Vesper fled ashore. Follow the stolen voices." :
+                    run.CanDock ? "The bell is high above the pier. Follow the lamps." : "Bring the ship alongside the pier.");
                 else if (run.Stage==2) Say("Mara", "I’m here. Ring the last bell and I’ll answer.");
                 else Say("Shore clear", "Ring the bell beneath the lantern.");
                 break;
@@ -170,13 +171,18 @@ public partial class Game : Node2D
                 break;
             case "hurt": freeze = .045f; break;
             case "kill" when run.Beach != null: freeze = .035f; break;
+            case "interrupt": counterLife = .88f; break;
             case "counter": counterLife = .48f; break;
             case "riposte": freeze = .065f; break;
-            case "heal":
-                recovery = $"+{ev.Value:0.#} HP";
+            case "heal" or "treasure":
+                meal = "";
+                recovery = ev.Kind=="heal" ? $"+{ev.Value:0.#} HP" : $"+{ev.Value:0} silver";
                 healLife = 1.8f;
                 break;
-            case "ration": recovery = $"Soup  {recovery}"; break;
+            case "recharged":
+                rechargeLife = 1.8f;
+                break;
+            case "ration": meal = $"{CookAt((int)ev.Value)}’s soup"; break;
         }
     }
 
@@ -189,11 +195,13 @@ public partial class Game : Node2D
         stickDelay -= dt;
         if (!Playing) BrowseStick();
         ocean.ReducedMotion = log.Still;
+        ocean.PreviewFitting = page == Page.Gear ? Fitting : null;
         ocean.Rescued = log.Wins > 0;
         if (Playing)
         {
             messageLife -= dt;
             healLife -= dt;
+            rechargeLife -= dt;
             counterLife -= dt;
             if (freeze > 0) freeze -= dt;
             else
@@ -202,7 +210,11 @@ public partial class Game : Node2D
                 ocean.Advance(dt);
             }
         }
-        else if (AtHome || page == Page.Result) ocean.Advance(dt);
+        else if (AtHome || page is Page.Reunion or Page.Result)
+        {
+            ocean.Advance(dt);
+            if (page == Page.Reunion && ocean.Finale >= 4.8f) ShowPage(Page.Result);
+        }
         float speed = !Playing ? 0 : run.Beach is { } shore ? shore.Velocity.Length() / 235 : run.Velocity.Length() / run.Speed;
         sound.Mix(dt, speed, run.Beach, Playing && Battle, Playing && Guardian, paused, log.Music * .1f, log.Effects * .1f);
         QueueRedraw();
@@ -233,7 +245,7 @@ public partial class Game : Node2D
             if (won) log.Wins++;
             log.Save();
             if (won) sound.Cue("victory");
-            ShowPage(Page.Result);
+            ShowPage(won ? Page.Reunion : Page.Result);
         }
         else if (run.Mode == VoyageMode.Sailing)
             Say("Nell", run.Choosing ? "Green for shelter. Gold for the wreck. You choose." : "Those lights in the storm are moving.");

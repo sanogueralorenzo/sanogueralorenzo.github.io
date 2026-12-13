@@ -8,8 +8,8 @@ internal static class Lantern
     static readonly QuadMesh Halo = new() { Size = new(2.25f,2.25f) };
     public static void Advance(float clock, float night)
     {
-        aura?.SetShaderParameter("clock",clock);
-        aura?.SetShaderParameter("night",night);
+        aura?.SetShaderParameter(DioramaSurface.Clock,clock);
+        aura?.SetShaderParameter(DioramaSurface.Night,night);
     }
     static ArrayMesh Shaft()
     {

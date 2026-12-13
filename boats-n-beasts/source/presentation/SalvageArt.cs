@@ -78,19 +78,41 @@ public static partial class SalvageArt
             b.RoundBox(new(0,.215f,i*.38f),new(.56f-Mathf.Abs(i)*.1f,.048f,.163f),.012f,Straw);
         foreach (int side in new[] { -1, 1 })
         {
-            Vector3 Oar(float x, float z) => new(side*x, .416f-x*.495f, z+x*.75f-.42f);
-            b.Tube([Oar(.099f,0),Oar(.737f,0)], .023f, Oak);
-            b.Tube([Oar(.28f,0),Oar(.35f,0)], .029f, Ivory);
-            b.Polygon([Oar(.505f,0),Oar(.58f,-.09f),Oar(.777f,-.074f),Oar(.777f,.074f),Oar(.58f,.09f)], Straw, Vector3.Up);
-            b.Tube([new(.335f*side,.14f,-.14f),new(.339f*side,.27f,-.14f)], .031f, Ink);
+            b.Tube([new(.335f*side,.14f,.21f),new(.335f*side,.29f,.21f)], .031f, Ink);
             for (int i = 0; i < 4; i++)
                 b.Sphere(new(.32f*side,.195f,-.25f+.17f*i),new(.024f,.014f,.015f),Brass,6,4);
         }
         b.Tube([new(0,.175f,-.708f),new(0,.449f,-.82f)],[.068f,.041f],Timber);
         b.Sphere(new(0,.463f,-.82f),Vector3.One*.052f,Gold);
         for (int i = 0; i < 3; i++) b.Ring(new(0,.258f+.023f*i,-.385f),.127f-.018f*i,.014f,Ivory);
-        Traveler(b, new(0,.236f,.33f), .675f, TravelerKind.Pip);
-        return Model(b, "Pip");
+        var hull = Model(b, "Pip");
+        var sailor = new ActorGeometry();
+        Traveler(sailor, Vector3.Zero, .675f, TravelerKind.Rower);
+        hull.AddChild(Model(sailor, "Rower"));
+        foreach (int side in new[] { -1, 1 })
+        {
+            var oar = new ActorGeometry();
+            Vector3 Point(float x, float z = 0) => new(side*x, 0, z);
+            oar.Tube([Point(-.244f), Point(.56f)], .023f, Oak);
+            oar.Tube([Point(-.045f), Point(.045f)], .031f, Ivory);
+            oar.Polygon([Point(.31f),Point(.39f,-.084f),Point(.61f,-.071f),Point(.61f,.071f),Point(.39f,.084f)], Straw, Vector3.Up);
+            var blade = Model(oar, side < 0 ? "Port" : "Starboard");
+            blade.Position = new(.335f*side,.29f,.21f);
+            hull.AddChild(blade);
+        }
+        return hull;
+    }
+
+    public static void Row(Node3D hull, float time, float effort)
+    {
+        float stroke = Mathf.Sin(time*5.6f)*effort;
+        float dip = .44f + (.055f + .145f*Mathf.Cos(time*5.6f))*effort;
+        var rotation = new Vector3(0,-.52f*stroke,-dip);
+        hull.GetChild<Node3D>(1).Rotation = -rotation;
+        hull.GetChild<Node3D>(2).Rotation = rotation;
+        var rower = hull.GetChild<Node3D>(0);
+        rower.Rotation = new(.15f*stroke,Mathf.Pi,0);
+        rower.Position = new(0,.236f,.102f-.069f*stroke);
     }
 
     public static MeshInstance3D Mara()
@@ -100,7 +122,7 @@ public static partial class SalvageArt
         return Model(b, "Mara");
     }
 
-    enum TravelerKind { Pip, Mara, Nell }
+    enum TravelerKind { Pip, Mara, Nell, Rower }
 
     static void Traveler(ActorGeometry b, Vector3 feet, float size, TravelerKind kind)
     {
@@ -114,8 +136,8 @@ public static partial class SalvageArt
             b.Tube([P(x,.036f),P(x,.21f)], .052f*size, Ink);
             b.RoundBox(P(x,.044f,-.018f),new Vector3(.105f,.078f,.162f)*size,.023f*size,Timber);
             if (nell && side < 0) continue;
-            var hand = !nell && side > 0 ? P(.237f,.607f,-.102f) : P(side*.178f,.243f,-.099f);
-            var elbow = !nell && side > 0 ? P(.224f,.435f) : P(side*.193f,.322f);
+            var hand = kind == TravelerKind.Rower ? P(side*.218f,.236f,-.16f) : !nell && side > 0 ? P(.237f,.607f,-.102f) : P(side*.178f,.243f,-.099f);
+            var elbow = kind == TravelerKind.Rower ? P(side*.205f,.33f) : !nell && side > 0 ? P(.224f,.435f) : P(side*.193f,.322f);
             b.Tube([P(.098f*side,.382f),elbow,hand],[.062f*size,.05f*size,.039f*size],coat);
             b.Tube([elbow.Lerp(hand,.72f),elbow.Lerp(hand,.9f)],.05f*size,Ivory);
             Oval(hand,Vector3.One*.046f,Skin);

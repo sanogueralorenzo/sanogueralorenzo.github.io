@@ -52,7 +52,7 @@ public sealed partial class Shore
         Map = Itinerary.Terrain[Itinerary.Destination(island,risky).Style];
     }
 
-    public void Tick(float dt, Vector2 move, bool dash, bool attack)
+    public void Tick(float dt, Vector2 move, bool dash, bool attack, bool interacting)
     {
         dt = Math.Clamp(dt, 0, .05f);
         if (dt == 0) return;
@@ -70,6 +70,7 @@ public sealed partial class Shore
         if (Hired && !AtGallery && Vector2.DistanceSquared(Position,Site(Crew))>1200*1200) AtGallery = true;
         if (Flying) { Glide(dt); return; }
         if (Map.Cable is { } cable && Ride(cable,dt)) return;
+        if (interacting) { StandStill(move); return; }
         if (Watch(dt,move)) return;
         Move(dt, move);
         if (Exploring)
@@ -140,7 +141,11 @@ public sealed partial class Shore
                 p = next;
             }
             if (island==2) Pass(Stop.Sal,59);
-            if (island==0) Pass(Stop.Post,68);
+            if (island==0)
+            {
+                Pass(Stop.Post,68);
+                Pass(Stop.Tea,62);
+            }
             if (Secret==Secret.Relay) Pass(Stop.Keeper,62);
             if (risky)
             {

@@ -9,10 +9,16 @@ public partial class ShoreEffects : Node3D
     readonly List<(GameEvent Ev, float At, float Life)> sparks = new();
     EffectsGeometry paint = null!;
     float time;
-    public override void _Ready() => paint = new(this, true);
+    public override void _Ready()
+    {
+        paint = new(this,true);
+        foreach (var island in Itinerary.Islands)
+            AddChild(fish[island.Style] = SalvageArt.Fish(island.Style));
+    }
     public void Reset() => sparks.Clear();
     public void Play(GameEvent ev)
     {
+        if (ev.Kind=="catch") reeled = time;
         float life = ev.Kind switch
         {
             "counter" => .32f,
@@ -77,11 +83,18 @@ public partial class ShoreEffects : Node3D
             from = to;
         }
     }
-    public void Sync(Voyage v, float clock, float finale)
+    public void Sync(Voyage v, float clock, float finale, bool still)
     {
         time = clock;
         paint.Begin();
         var shore = v.Beach;
+        if (shore != null && (shore.Fishing || shore.Caught && time-reeled<1.45f))
+            Angling(v.Island.Style,shore,still);
+        else if (shown != null)
+        {
+            shown.Visible = false;
+            shown = null;
+        }
         if (shore == null)
         {
             Position = Vector3.Zero;
@@ -91,10 +104,18 @@ public partial class ShoreEffects : Node3D
             if (v.Skiff is { } pip && v.Stage == 2 && v.PipTarget.HasValue)
             {
                 var at = Point(pip,.071f);
-                float radius = Voyage.EscortRadius * .01f;
-                for (int i=0;i<24;i++)
-                    paint.Arc(at,radius,i*Mathf.Tau/24,.215f,.022f,new(Foam,.72f),5);
-                paint.Arc(at,radius-.064f,-Mathf.Pi/2,Mathf.Tau*v.Cover,.037f,Gold,72);
+                if (v.Cover >= 1)
+                {
+                    paint.Arc(at,.75f,0,Mathf.Tau,.036f,Navy,40);
+                    paint.Arc(at,.75f,0,Mathf.Tau,.019f,Gold,40);
+                }
+                else
+                {
+                    float radius = Voyage.EscortRadius * .01f;
+                    for (int i=0;i<24;i++)
+                        paint.Arc(at,radius,i*Mathf.Tau/24,.215f,.022f,new(Foam,.72f),5);
+                    paint.Arc(at,radius-.064f,-Mathf.Pi/2,Mathf.Tau*v.Cover,.037f,Gold,72);
+                }
             }
             if (v.Choosing)
             {
@@ -148,17 +169,6 @@ public partial class ShoreEffects : Node3D
                     for (int i=0;i<3;i++) paint.Arc(at+Vector3.Up*i*.057f,.23f,0,Mathf.Tau,.032f,Pearl);
                     paint.Ribbon(at+Vector3.Up*.09f,Point(shore.Site(Stop.Cache),.34f),.019f,.019f,Gold);
                 }
-            }
-            if (shore.Fishing)
-            {
-                var pool = Point(shore.Site(Stop.Angler)+new V2(9,183),.05f-shore.Elevation*.01f);
-                var tip = foot+new Vector3(.71f,1.25f,.56f);
-                var grip = foot+new Vector3(.18f,.36f,.11f);
-                paint.Ribbon(grip,tip,.061f,.029f,Navy);
-                paint.Ribbon(grip+Vector3.Up*.009f,tip+Vector3.Up*.009f,.036f,.015f,Gold);
-                paint.Ribbon(tip,pool,.009f,.005f,Pearl);
-                Disc(pool,shore.Bite ? .051f : .103f,Ruby);
-                paint.Arc(pool,.18f+(time*1.7f%1)*.34f,0,Mathf.Tau,shore.Bite ? .045f : .014f,Foam);
             }
             if (shore.Sliding) return;
             if (shore.Flying)

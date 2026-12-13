@@ -30,15 +30,60 @@ public sealed partial class Voyage
         Array.Clear(Cooldowns);
     }
 
+    const float PulseRadius = 340;
+    bool InPulse(Enemy enemy) => Vector2.Distance(Position,enemy.Position) <= PulseRadius + enemy.Radius;
+    public Vector2? DiveEscape()
+    {
+        if (!CanBoost || IsBoosting) return null;
+        foreach (var cue in Warnings)
+        {
+            if (cue.Shape != CueShape.Lane || cue.Remaining <= Invulnerable || !cue.Contains(Position)) continue;
+            if (PulseCooldown <= 0 && Vector2.Distance(Position,cue.Position) <= PulseRadius + cue.Owner.Radius) continue;
+            if (Velocity.LengthSquared() > 25) return Vector2.Zero;
+            var side = MathF.Abs(cue.Direction.Y) > MathF.Abs(cue.Direction.X) ? Vector2.UnitX : Vector2.UnitY;
+            if (Clear(side)) return side;
+            if (Clear(-side)) return -side;
+            return Vector2.Zero;
+        }
+        return null;
+
+        bool Clear(Vector2 side)
+        {
+            var end = Position + side * 140;
+            if (!World.IsWater(end,55)) return false;
+            foreach (var cue in Warnings)
+                if (cue.Contains(end)) return false;
+            return true;
+        }
+    }
+
+    public bool CanInterrupt
+    {
+        get
+        {
+            if (PulseCooldown > 0) return false;
+            foreach (var shot in Shots)
+                if (shot.Hostile && Vector2.Distance(Position,shot.Target) < shot.Radius) return true;
+            foreach (var cue in Warnings)
+                if (cue.Owner.Kind != EnemyKind.Vesper && cue.Owner.Telegraph > 0 && InPulse(cue.Owner) && cue.Contains(Position))
+                    return true;
+            return false;
+        }
+    }
+
     void Sail(float dt, SailInput input)
     {
-        UpdateMovement(dt, input);
+        bool toVillage = Choosing && input.Course == Itinerary.Village;
+        bool toWreck = Choosing && input.Course == Itinerary.Wreck;
+        if (toVillage || toWreck)
+            input = input with { Move = Bearing(toWreck ? Itinerary.Wreck : Itinerary.Village) - Position };
+        if (!input.Interact || !CanDock) UpdateMovement(dt, input);
         CollectEncounters();
         if (Stage == 0) Departure(dt,input.Interact);
         if (Choosing)
         {
-            float village = Vector2.Distance(Position, Itinerary.Village);
-            float wreck = Vector2.Distance(Position, Itinerary.Wreck);
+            float village = toWreck ? float.PositiveInfinity : Vector2.Distance(Position, Itinerary.Village);
+            float wreck = toVillage ? float.PositiveInfinity : Vector2.Distance(Position, Itinerary.Wreck);
             if (Math.Min(village, wreck) > 210) return;
             Risky = wreck < village;
             RouteChosen = true;
@@ -67,22 +112,24 @@ public sealed partial class Voyage
         PulseCooldown = Math.Max(0, PulseCooldown - dt);
         if (input.Attack && !attacking && PulseCooldown <= 0)
         {
+            bool interrupted = false;
             PulseCooldown = PulseDelay;
-            Events.Add(new("pulse", Position, 340));
+            Events.Add(new("pulse", Position, PulseRadius));
             foreach (var e in Enemies)
             {
-                var diff = e.Position - Position;
-                if (diff.Length() > 340 + e.Radius) continue;
+                if (!InPulse(e)) continue;
                 Hit(e, 25 + Stage * 6);
                 if (e.Kind == EnemyKind.Vesper) continue;
                 if (e.Telegraph > 0)
                 {
+                    interrupted = true;
                     e.ResetAttack();
                     Warnings.RemoveAll(cue => cue.Owner == e);
                 }
-                e.Position = World.Slide(e.Position, e.Position + OceanWorld.Unit(diff) * 100, e.Radius);
+                e.Position = World.Slide(e.Position, e.Position + OceanWorld.Unit(e.Position - Position) * 100, e.Radius);
             }
-            Shots.RemoveAll(s => s.Hostile && Vector2.Distance(s.Target, Position) < 340);
+            int scattered = Shots.RemoveAll(s => s.Hostile && Vector2.Distance(s.Target, Position) < PulseRadius);
+            if (interrupted || scattered > 0) Events.Add(new("interrupt",Position));
         }
         attacking = input.Attack;
         if (Gift.HasFlag(Blessing.Tide) && IsBoosting && (tideClock -= dt) <= 0)
@@ -179,8 +226,9 @@ public sealed partial class Voyage
             if (e.Emerging) continue;
             if (e.Burn > 0)
             {
-                e.Burn -= dt;
-                e.Health -= 13 * dt;
+                float burning = Math.Min(e.Burn,dt);
+                e.Burn -= burning;
+                e.Health -= 13 * burning;
                 if (e.Health <= 0) { Finish(e); continue; }
             }
             e.HitFlash = Math.Max(0, e.HitFlash - dt);
@@ -242,6 +290,8 @@ public sealed partial class Voyage
                 var sep = e.Position - other.Position; float len = sep.Length();
                 if (len > .1f && len < e.Radius + other.Radius) motion += sep / len * .65f;
             }
+            if (Weapon == (int)WeaponKind.Undertow && distance > 110 && distance < WhirlpoolRadius + 140)
+                motion += dir * (94f / speed);
             if (e.Pull > 0)
             {
                 e.Pull = Math.Max(0, e.Pull - dt);

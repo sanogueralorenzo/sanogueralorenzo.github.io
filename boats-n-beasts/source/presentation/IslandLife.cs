@@ -6,7 +6,8 @@ namespace BoatsNBeasts;
 public partial class Game
 {
     string Fish => run.Stage switch { 0 => "cherry trout", 1 => run.Risky ? "ghost eel" : "lantern cod", _ => "moon ray" };
-    string Cook => run.Stage switch { 0 => "Fig", 1 => run.Risky ? "Old Salt" : "Dot", _ => "Echo" };
+    string Cook => CookAt(run.Stage);
+    string CookAt(int stage) => stage switch { 0 => "Fig", 1 => run.Risky ? "Old Salt" : "Dot", _ => "Echo" };
     string PortAction(Shore shore) => shore.Nearby switch
     {
         Stop.Angler => "Cast a line",
@@ -74,10 +75,14 @@ public partial class Game
             case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
             case "delivered": Say("Fig",Received(0) ? "He drew the stove again! Take his bell. Four seconds to recharge." :
                 "My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
-            case "landed": if (run.Beach!.ToPort) Say("Fig","A fine landing! Your ship’s just down the pier.");
-                else if (run.Beach.Delivering) Say("Wren","Fig’s at the striped stall, east of here."); break;
+            case "landed":
+                if (run.Beach!.ToPort)
+                    Say("Fig",run.Beach.Delivering ? "Captain! Is that Pip’s seal? Over here by the striped stall!" :
+                        "A fine landing! Your ship’s just down the pier.");
+                else if (run.Beach.Delivering) Say("Wren","Fig’s at the striped stall, east of here.");
+                break;
             case "search":
-                if (run.Stage==2) Say("Mara", "Remember our game? Ring when the needle hits gold.");
+                if (run.Stage==2) Say("Mara", "Ring on the tap, when the needle hits gold.");
                 else if (run.Risky) Say("Old Salt","Cut the three glowing knots. The cargo’s yours.");
                 else Say("Dot","Take my light down the ladder to the inn. Quick!");
                 break;

@@ -108,7 +108,7 @@ public static partial class EnvironmentArt3D
                 House(art,ledge,.84f,-i*.39f,(i&1)==0);
             }
         }
-        if (index==0) LandingPier(art);
+        if (index==0) LandingPier(art,island);
         District(art,island,index,top,ref rng);
         return art.Finish("Terrace");
     }

@@ -33,6 +33,14 @@ public partial class VoyageAudio
             .12f * Sin(2 * b) + .08f * Sin(3 * a) + .036f * Sin(5 * b));
     }
 
+    static float Wood(float hz, float t)
+    {
+        if (t <= 0) return 0;
+        float x = hz * t;
+        return Math.Min(1, t * 730) * (.72f * Sin(x) * Decay(t, 8) +
+            (.26f * Sin(3.98f * x) + .13f * Sin(9.34f * x)) * Decay(t, 41));
+    }
+
     static float Organ(float hz, float t)
     {
         if (t <= 0) return 0;
@@ -72,7 +80,7 @@ public partial class VoyageAudio
             (.85f * spray + 1.24f * rumble + .19f * Sin(t * hz / (1 + 1.8f * t))) * Math.Min(1, t * 21) * Decay(t, 9);
         float Blast(float t) => Impact(t, 93) + (1.58f * rumble + .36f * Sin(t * 47)) * Decay(t, 5.6f);
         float Spark(float t) => (.33f * Sin(780 * t + 4 * Sin(119 * t)) + spray) * Decay(t, 20);
-        float Timber(float t) => (.33f * Sin(184 * t) + .18f * Sin(327 * t) + .66f * spray) * Decay(t, 41);
+        float Timber(float t) => t <= 0 ? 0 : (.33f * Sin(184 * t) + .18f * Sin(327 * t) + .66f * spray) * Decay(t, 41);
 
         float Windlass(float t)
         {
@@ -109,7 +117,7 @@ public partial class VoyageAudio
         Add("fitted", 1.2f, -13, t => Timber(t)+Timber(t-.15f)+Bell(587,t-.3f));
         Add("drink", .64f, -16, t => Pluck(t,392)+Pluck(t-.12f,523));
         Add("dock", 1.44f, -12, t => Impact(t, 125) + .7f * Swish(t, 200) +
-            (t > .119f ? Timber(t - .119f) : 0) + Bell(440, t - .23f));
+            Timber(t - .119f) + Bell(440, t - .23f));
         Add("return", 3.22f, -11, t => .57f * Mara(t) + Pluck(t, 146.83f) + Pluck(t - .56f, 220) +
             Pluck(t - 1.16f, 293.66f) + Pluck(t - 1.48f, 349.23f) + Pluck(t - 1.73f, 440));
         Add("wave", 1.22f, -12, t => (rumble * 2 + spray * .55f) * Math.Min(1, t * 4) * Decay(t, 2.65f));
@@ -137,6 +145,7 @@ public partial class VoyageAudio
         Add("tide", .92f, -11, t => Swish(t, 316) + (.51f * rumble + .22f * Sin(121 * t + 134 * t * t)) * Decay(t, 4), .08f, 200);
         Add("pulse", .84f, -12, t => Impact(t, 132) + Decay(t, 4) *
             (.33f * Sin(293.66f * t + .87f * Sin(11 * t)) + .23f * Sin(t * 440) + .7f * rumble));
+        Add("interrupt", .68f, -12, t => Bell(1174.66f, t) + .84f * Bell(1760, t - .079f), gap: 320);
         Add("shot", .39f, -14, t => Impact(t, 82) + .29f * Blast(t), .14f, 115);
         Add("harpoon", .38f, -15, t => Timber(t) + Swish(t, 860), .08f);
         Add("ricochet", .31f, -19, t => .65f * Bell(1198, t) * Decay(t, 12), .18f);
@@ -166,12 +175,22 @@ public partial class VoyageAudio
 
         Add("runner",3.3f,-14,t=>Impact(t,125)+(.65f*rumble+.12f*spray+.15f*Sin(t*(87+42*t)))*MathF.Sin(t*MathF.PI/3.3f));
         Add("lift", 3.2f, -16, t => Impact(t, 98) + Windlass(t) * Math.Min(1, (3.2f - t) * 4));
-        Add("moor", 1.3f, -15, t => Impact(t, 78) + (t > .09f ? Timber(t - .09f) : 0) + .64f * Bell(659.25f, t - .14f));
+        Add("moor", 1.3f, -15, t => Impact(t, 78) + Timber(t - .09f) + .64f * Bell(659.25f, t - .14f));
 
+        Add("order", .38f, -16, t => Wood(392, t) + Wood(523.25f, t - .095f), gap: 420);
+        Add("miss", .42f, -16, t => Wood(392, t) + Wood(261.63f, t - .12f));
+        Add("beat", .43f, -12, t => Wood(880, t));
         Add("watch", 2.12f, -15, t => Bell(220, t) + Bell(293.66f, t - .46f));
+        Add("aura", .48f, -17, t => Math.Min(1,t*22)*Decay(t,7) *
+            (1.8f*rumble + .38f*spray + .31f*Sin(164*t-145*t*t) + .13f*Sin(246*t-210*t*t)), .09f, 180);
+        cues["rig"] = cues["post"] = cues["wick"] = cues["articles"] = cues["order"];
+        cues["pikeLine"] = cues["minnowLine"] = cues["search"] = cues["order"];
+        cues["missed"] = cues["offbeat"] = cues["miss"];
+        cues["supper"] = cues["oil"] = cues["treasure"];
+        cues["charter"] = cues["letter"];
+        cues["diver"] = cues["hunter"] = cues["fitted"];
         cues["sal"] = cues["watch"];
         cues["boostStart"] = cues["dash"];
-        cues["aura"] = cues["bulwark"] = cues["pulse"];
         cues["bloomExplosion"] = cues["bossExplosion"] = cues["explosion"];
         cues["relic"] = cues["treasure"];
         cues["squall"] = cues["surge"];

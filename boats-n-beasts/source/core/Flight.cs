@@ -3,11 +3,11 @@ namespace BoatsNBeasts.Core;
 
 public sealed partial class Shore
 {
-    Vector2 launch;
+    public Vector2 Launch { get; private set; }
     float flight, launchHeight;
     public bool ToPort { get; private set; }
     Terrace Landing => Map.Areas[ToPort ? 0 : Chorus ? 12 : 2];
-    Vector2 Destination => risky ? Map.RunnerEnd : Landing.Center;
+    public Vector2 Destination => risky ? Map.RunnerEnd : Landing.Center;
     public bool Sliding => risky && Flying;
     float Boarding => Math.Min(1,flight*10);
     float Progress
@@ -26,9 +26,9 @@ public sealed partial class Shore
     public void TakeFlight(bool toPort = false)
     {
         ToPort = toPort;
-        launch = Position;
+        Launch = Position;
         launchHeight = Elevation;
-        Heading = Angle(Destination-(risky ? Map.RunnerStart : launch));
+        Heading = Angle(Destination-(risky ? Map.RunnerStart : Launch));
         Velocity = default;
         DashTime = dashBuffer = 0;
         flight = .001f;
@@ -38,7 +38,7 @@ public sealed partial class Shore
     void Glide(float dt)
     {
         flight = Math.Min(1,flight+dt/(risky ? 3.3f : 5.6f));
-        Position = risky ? Vector2.Lerp(launch,Platform,Boarding) : Vector2.Lerp(launch,Destination,flight);
+        Position = risky ? Vector2.Lerp(Launch,Platform,Boarding) : Vector2.Lerp(Launch,Destination,flight);
         if (flight<1) return;
         flight = 0;
         events.Add(new(risky ? "moor" : "landed",Position));

@@ -89,6 +89,8 @@ public sealed class Headlands
         ];
         Pine = new(style==0 ? 195 : style==1 ? -119 : style==2 ? 110 : 0,-271);
         buildings = [
+            (Port + new Vector2(-211,374),46),
+            (Port + new Vector2(211,374),46),
             (Port + new Vector2(-sign*232,-250),106),
             (Port + new Vector2(sign*275,-207),73),
             (Areas[2].Center + new Vector2(-sign*127,-195),86),

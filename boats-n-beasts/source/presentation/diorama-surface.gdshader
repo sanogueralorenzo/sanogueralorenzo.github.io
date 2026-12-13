@@ -49,7 +49,12 @@ void vertex() {
         VERTEX.y += .21 - drift*.94 + .076*sin(phase_offset+clock*2.);
         VERTEX.z += sin(clock*1.36+phase_offset)*.13;
     }
-    if(sail_motion) {
+    if(sail_motion && VERTEX.y>1.45) {
+        float reach=VERTEX.x;
+        float flutter=clock*6.1-reach*16.;
+        VERTEX.y+=reach*(.07*sin(flutter)+.06*sin(clock*2.7));
+        VERTEX.z+=reach*.19*cos(flutter);
+    } else if(sail_motion) {
         float motion=sail_offset(VERTEX.xy);
         float dx=(sail_offset(VERTEX.xy+vec2(.001,0))-motion)/.001;
         float dy=(sail_offset(VERTEX.xy+vec2(0,.001))-motion)/.001;
@@ -58,7 +63,7 @@ void vertex() {
     }
 }
 float sail_ink(vec2 point) {
-    vec2 p = (point - vec2(0.0, .925)) / vec2(.174, .165);
+    vec2 p = (point - vec2(0.0, 1.008)) / vec2(.239, .225);
     float head = (length((p - vec2(0.0, .28)) / vec2(.53, .48)) - 1.0) * .48;
     float jaw = max(abs(p.x) - .31, abs(p.y + .02) - .24);
     float eyes = (length((vec2(abs(p.x), p.y) - vec2(.22, .26)) / vec2(.125, .145)) - 1.0) * .125;

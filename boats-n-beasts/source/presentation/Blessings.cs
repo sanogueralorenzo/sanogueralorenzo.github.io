@@ -43,7 +43,7 @@ public partial class Game
                 Jewel(new(x+142*k,y+212),3,Brass);
             }
             Sigil(new(x,y-61),gift,tint,active);
-            Label(gift.ToString(),x,y+71,38,Paper,title,280);
+            Label(gift.ToString(),x,y+77,38,Paper,title,280);
             Divider(x,y+115,197);
             var lines = (run.Gift | gift) switch
             {
@@ -56,6 +56,7 @@ public partial class Game
             Label(lines.Item2,x,y+186,21,Paper,bold,284);
             if (active)
             {
+                if (link) Label($"{gift}   ·   {GiftMoves[i]} {GiftResults[i]}",720,818,21,SeaGlass,bold,960,true);
                 Jewel(new(x,y+258),18,Dark);
                 Jewel(new(x,y+258),13,Brass);
                 Jewel(new(x,y+258),7,Paper);
@@ -72,7 +73,7 @@ public partial class Game
             var axis = Vector2.FromAngle(i*Mathf.Pi/8+time*.16f);
             var side = axis.Orthogonal()*5;
             var at = p+axis*93;
-            DrawColoredPolygon([at-side,p+axis*(i%2==0?119:105),at+side],i%2==0 ? Brass : tint);
+            DrawColoredPolygon([at-side,p+axis*(i%2==0?110:102),at+side],i%2==0 ? Brass : tint);
             DrawLine(p+axis*65,p+axis*89,new(tint,.35f),2,true);
         }
         DrawArc(p,97,0,Mathf.Tau,96,Brass,2,true);

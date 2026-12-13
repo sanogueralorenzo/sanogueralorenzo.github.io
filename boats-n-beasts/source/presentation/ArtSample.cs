@@ -44,7 +44,7 @@ public partial class ArtSample : Node3D
         stage = new(); AddChild(stage);
         home = (HarborLife)EnvironmentArt3D.Build(new Place("sample", PlaceKind.Harbor, default, 140, 147));
         AddChild(home); home.Position = new(-3.2f, 0, -1.4f);
-        boat = ActorArt3D.Boat(weapon, 1);
+        boat = ActorArt3D.Boat(weapon,1,0);
         AddChild(boat); boat.Rotation = new(0, -.7f, 0);
         knell = SeaChoir.Build(sample.Kind); AddChild(knell); knell.Position = new(-2,0,1.6f); knell.Rotation = new(0,2.2f,0);
         var overlay = new CanvasLayer(); AddChild(overlay);
@@ -104,7 +104,7 @@ public partial class ArtSample : Node3D
         if (boatDetail && key.Keycode == Key.L)
         {
             weapon = (weapon + 1) % 6;
-            var replacement = ActorArt3D.Boat(weapon, 3);
+            var replacement = ActorArt3D.Boat(weapon,3,2);
             replacement.Transform = boat.Transform;
             RemoveChild(boat); boat.QueueFree(); boat = replacement; AddChild(boat); return;
         }

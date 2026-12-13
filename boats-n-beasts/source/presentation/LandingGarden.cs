@@ -185,9 +185,18 @@ public static partial class EnvironmentArt3D
         }
     }
 
-    static void LandingPier(Sculptor art)
+    static void LandingPier(Sculptor art,Isle island)
     {
         var rng = new SeedRandom(174);
+        Color silk = island switch
+        {
+            Isle.Orchard => Blossom, Isle.Village => Jade, Isle.Wreck => Coral, _ => new("8885ff")
+        };
+        for (int i=0;i<14;i++)
+        {
+            var step = P((i%2==0 ? -.23f : .23f)+rng.Range(-.09f,.09f),Plateau-.025f,.36f+i*.322f);
+            art.Boulder(step,P(.45f,.09f,.31f),Sand.Lerp(Pale,rng.Unit()),rng.Next());
+        }
         foreach (int sign in new[] { -1, 1 })
         {
             art.RoundedBox(P(.387f*sign,.06f,6.15f),P(.11f,.19f,2.58f),.022f,Nightwood);
@@ -204,6 +213,21 @@ public static partial class EnvironmentArt3D
             art.Ellipsoid(lamp+Vector3.Up*.52f,P(.14f,.219f,.14f),Lamp,8,5);
             art.Tube(lamp+Vector3.Up*.7f,lamp+Vector3.Up*.845f,.203f,.022f,Jade,7);
             art.Lights.Add((lamp+Vector3.Up*.52f,.97f,false));
+            var foot = P(sign*2.11f,Plateau,3.74f);
+            var top = foot + Vector3.Up*1.89f;
+            art.Tube(foot,top,.088f,.063f,Nightwood,7);
+            art.Tube(top,top+Vector3.Up*.18f,.108f,.015f,Brass,7);
+            Barrel(art,foot+P(.11f*sign,0,.12f),.42f);
+            Vector3 Line(float t) => (lamp+Vector3.Up*.74f).Lerp(top,t)-Vector3.Up*(.28f*Mathf.Sin(t*Mathf.Pi));
+            for (int i=0;i<6;i++)
+            {
+                var a = Line(i/6f);
+                var b = Line((i+1)/6f);
+                art.Tube(a,b,.016f,.016f,Nightwood,4);
+                var tip = a.Lerp(b,.54f)+P(sign*.06f,-.32f,.07f);
+                art.Face(a.Lerp(b,.07f),a.Lerp(b,.93f),tip,Leaves(i%2==0 ? Linen : silk));
+            }
+            art.Face(top,top-Vector3.Up*.43f,top+P(sign*.86f,-.17f,.08f),Leaves(silk));
         }
         for (int i=0;i<16;i++)
         {

@@ -76,7 +76,8 @@ public sealed partial class Voyage
         if (Clear(target)) return target;
         var queue = new PriorityQueue<Vector2,float>();
         var previous = new Dictionary<Vector2,Vector2>();
-        var origin = new Vector2(MathF.Round(Position.X),MathF.Round(Position.Y));
+        const float step = 105;
+        var origin = Vector2.Round(Position/step)*step;
         var cost = new Dictionary<Vector2,float> { [origin]=0 };
         queue.Enqueue(origin,0);
         while (queue.TryDequeue(out var point,out _) && cost.Count<3000)
@@ -90,8 +91,8 @@ public sealed partial class Voyage
             for (int y=-1;y<=1;y++)
             {
                 if (x==0 && y==0) continue;
-                var next = point + new Vector2(x,y)*105;
-                float distance = cost[point]+(x*y==0 ? 105 : 148.5f);
+                var next = point + new Vector2(x,y)*step;
+                float distance = cost[point]+(x*y==0 ? step : step*MathF.Sqrt(2));
                 if (cost.TryGetValue(next,out float known) && known<=distance) continue;
                 if (!Open(next,point==origin ? 64 : 101) || point==origin && !Clear(next)) continue;
                 previous[next] = point;

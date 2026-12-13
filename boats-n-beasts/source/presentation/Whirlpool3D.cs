@@ -20,7 +20,7 @@ public partial class Whirlpool3D : Node3D
         return root;
     }
 
-    public static void Advance(float clock) => material?.SetShaderParameter("clock", clock);
+    public static void Advance(float clock) => material?.SetShaderParameter(DioramaSurface.Clock, clock);
 
     static ArrayMesh BuildMesh()
     {

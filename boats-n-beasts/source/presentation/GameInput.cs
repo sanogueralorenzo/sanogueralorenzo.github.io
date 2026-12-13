@@ -22,7 +22,8 @@ public partial class Game
         if (destination is V2 point)
         {
             bool dock = point == run.Dock;
-            if (dock && run.CanDock || V2.Distance(point,run.Position) < 44) destination = null;
+            float reach = run.Ambush && point == run.Skiff ? Voyage.EscortRadius * .75f : 44;
+            if (dock && run.CanDock || V2.Distance(point,run.Position) < reach) destination = null;
             else move = (dock ? run.Channel : point) - run.Position;
         }
         bool fire = Down(Key.F) || Button(JoyButton.X) || run.Beach != null && Input.IsMouseButtonPressed(MouseButton.Left);
@@ -31,7 +32,7 @@ public partial class Game
         if (!back) backHeld = false;
         bool boost = dashTapped || run.Beach == null &&
             (Down(Key.Space) || Down(Key.Shift) || back && !backHeld || Input.IsMouseButtonPressed(MouseButton.Right));
-        var input = new SailInput(move, boost, !confirmHeld && (attackTapped || run.Beach!=null && fire && log.Hold), interact);
+        var input = new SailInput(move, boost, !confirmHeld && (attackTapped || run.Beach!=null && fire && log.Hold), interact, destination);
         interact = attackTapped = dashTapped = false;
         return input;
     }
@@ -63,7 +64,7 @@ public partial class Game
         if (history.TryPop(out var previous)) ShowPage(previous.Page,previous.Focus);
         else if (page==Page.Play) Pause();
         else if (page==Page.Pause) Resume();
-        else if (page==Page.Result) Home();
+        else if (page==Page.Result && screenAge >= .12f) Home();
     }
 
     public override void _Input(InputEvent ev)
@@ -128,6 +129,12 @@ public partial class Game
         if (ev is InputEventKey key) { k = key.PhysicalKeycode; device = -1; }
         else if (ev is InputEventJoypadButton pad) { device = pad.Device; joy = pad.ButtonIndex; }
         else return;
+        if (page == Page.Reunion)
+        {
+            if (screenAge >= .35f && (k is Key.Enter or Key.KpEnter or Key.Escape || joy is JoyButton.A or JoyButton.B or JoyButton.Start))
+                ShowPage(Page.Result);
+            return;
+        }
         if (k == Key.Escape || joy == JoyButton.Start)
         {
             Back();

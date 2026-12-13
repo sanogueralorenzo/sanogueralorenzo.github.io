@@ -73,10 +73,19 @@ public sealed partial class Shore
     public bool Bite => Bobber >= 1 && Bobber < 2.14f;
     float wait;
 
+    public bool Watching => Fishing || Surveying || LookingBack;
+    Vector2 heldDirection;
+
+    public void StandStill(Vector2 move)
+    {
+        heldDirection = move.LengthSquared() > .1f ? Vector2.Normalize(move) : default;
+        Velocity = default;
+        DashTime = dashBuffer = 0;
+    }
+
     public void Cast()
     {
         Fishing = true;
-        Velocity = default;
         Heading = MathF.PI;
         wait = random.Range(1.35f,3.35f);
         Bobber = 0;
@@ -85,8 +94,9 @@ public sealed partial class Shore
 
     bool Watch(float dt,Vector2 move)
     {
-        if (!Fishing && !Surveying && !LookingBack) return false;
-        if (move.LengthSquared() > .1f)
+        if (!Watching) return false;
+        if (move.LengthSquared() <= .1f) heldDirection = default;
+        else if (Vector2.Dot(heldDirection,Vector2.Normalize(move)) < .5f)
         {
             Fishing = Surveying = LookingBack = false;
             return false;
@@ -109,7 +119,8 @@ public sealed partial class Shore
 public sealed partial class Voyage
 {
     public int Rigging { get; private set; }
-    public int Rations { get; private set; }
+    readonly Queue<int> rations = new(3);
+    public int Rations => rations.Count;
 
     void Treasure(Shore shore)
     {
@@ -141,7 +152,7 @@ public sealed partial class Voyage
                 }
                 shore.Fed = true;
                 SilverEarned += 2;
-                Rations++;
+                rations.Enqueue(Stage);
                 Tell("supper");
                 break;
             case Stop.Angler:
@@ -217,14 +228,11 @@ public sealed partial class Voyage
                     Tell("watch");
                 }
                 shore.LookingBack = !shore.LookingBack;
-                shore.Velocity = default;
-                shore.DashTime = 0;
                 shore.Heading = MathF.Atan2(Itinerary.Pier.X-shore.Position.X,shore.Position.Y-Itinerary.Pier.Y);
                 if (shore.LookingBack) Tell("vista");
                 break;
             case Stop.Lookout:
                 shore.Surveying = !shore.Surveying;
-                shore.Velocity = default;
                 break;
             default:
                 Explore(shore,stop);

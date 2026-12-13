@@ -13,6 +13,7 @@ public partial class SeaChoir : Node3D
     static readonly Dictionary<(Action<ActorGeometry, int>, int), ArrayMesh> Cache = new();
     readonly List<MeshInstance3D> parts = new();
     MeshInstance3D body = null!;
+    static readonly StringName Hit = "hit";
     bool flashing;
 
     MeshInstance3D Add(Node3D parent, Action<ActorGeometry, int> draw, int side = 0)
@@ -73,7 +74,7 @@ public partial class SeaChoir : Node3D
         var choir = (SeaChoir)root;
         if (e.HitFlash > 0 || choir.flashing)
         {
-            foreach (var part in choir.parts) part.SetInstanceShaderParameter("hit", e.HitFlash * 7);
+            foreach (var part in choir.parts) part.SetInstanceShaderParameter(Hit, e.HitFlash * 7);
             choir.flashing = e.HitFlash > 0;
         }
         float t = clock * e.SpeedMultiplier + e.Id * 2.4f;

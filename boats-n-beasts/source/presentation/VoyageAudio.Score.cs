@@ -43,7 +43,7 @@ public partial class VoyageAudio
         readonly Random wind = new(1023);
         Vector2 swell, foam, breakwater;
 
-        public float Motion, Land, Danger, Storm, Glide, Village, Wreck, Crown, Lanterns, Relay;
+        public float Motion, Land, Danger, Storm, Glide, Blossom, Village, Wreck, Crown, Lanterns, Relay;
 
         static float[] Sample(float time, Func<float, float> waveform)
         {
@@ -65,6 +65,7 @@ public partial class VoyageAudio
             (.63f*Sin(110*t+.11f*Sin(3.8f*t))+.35f*Sin(221.1f*t)+.19f*Sin(330.3f*t)+.11f*Sin(554*t)));
         readonly float[] reeds = Sample(1, t => Organ(220, t));
         readonly float[] choir = Sample(3, t => VoicePair(293.66f, t));
+        readonly float[] bars = Sample(.76f, t => Wood(523.25f, t));
         readonly float[] chime = Sample(1.6f, t => Bell(880, t));
         readonly float[] pipe = Sample(3, Flute);
         readonly float[] fiddle = Sample(3, t => Math.Min(1, 7 * t) *
@@ -121,6 +122,11 @@ public partial class VoyageAudio
                 Strike(lute, pitch + 12 - 62, beat * 2.15f, .08f * drive, .18f);
             }
 
+            if (bar % 2 == 1 && eighth is 2 or 3 or 5)
+            {
+                int pitch = eighth == 2 ? chord.Third + 12 : eighth == 3 ? chord.Fifth + 12 : chord.Root + 36;
+                Strike(bars, pitch - 72, .63f, .11f * Blossom, eighth == 5 ? .42f : -.37f);
+            }
             if (eighth is 2 or 5)
             {
                 float push = Village * (eighth == 2 ? .064f : .048f);

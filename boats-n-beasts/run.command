@@ -38,7 +38,7 @@ if [[ "${1:-}" == --export ]]; then
   install -m 644 "$runtime/LICENSE.TXT" "$notices/Dotnet.txt"
   install -m 644 "$runtime/THIRD-PARTY-NOTICES.TXT" "$notices/Dotnet-Third-Party.txt"
   "$engine" --headless --path "$PWD" --script tools/notices.gd -- "$notices/Godot.txt"
-  ditto -c -k --keepParent "$package" "$package.zip"
+  LC_ALL=en_US.UTF-8 /usr/bin/bsdtar --format zip --no-mac-metadata --no-xattrs --no-acls -cf "$package.zip" -C "$staging" "${package:t}"
   if [[ -d "$output" ]]; then mv "$output" "$staging/previous"; fi
   mv "$package" "$output"
   mv -f "$package.zip" "$output.zip"

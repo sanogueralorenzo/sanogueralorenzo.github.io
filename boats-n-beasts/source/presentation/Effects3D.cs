@@ -81,6 +81,7 @@ public partial class Effects3D : Node3D
             if (enemy.Health <= 0) continue;
             if (creatureWakes.TryGetValue(enemy.Id, out var history)) DrawWake(history, enemy.Radius * .006f, .72f, .24f);
             DrawEmergence(enemy);
+            if (enemy.Burn > 0 && !enemy.Emerging) DrawEmbers(enemy);
         }
         foreach (var shot in voyage.Shots) if (shot.Life > 0) DrawShot(shot);
         foreach (var b in bursts) DrawBurst(b);
@@ -220,7 +221,12 @@ public partial class Effects3D : Node3D
         {
             Ball(p,Vector3.One*.25f,new("304a50"));
             for (int i=0;i<4;i++) { float a=i*Mathf.Pi*.5f; Ball(p+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*.14f,Vector3.One*.062f,brass.AlbedoColor); }
-            Ball(p+Vector3.Up*.12f,Vector3.One*.065f,s.Age>=.5f?Coral:Cream);
+            Ball(p+Vector3.Up*.12f,Vector3.One*.083f,s.Age>=.5f?Aqua:Cream);
+            if (s.Position != s.Previous)
+            {
+                var tail = World(s.Previous-s.Position,0).Normalized();
+                foam.Ribbon(p+tail*.13f,p+tail*.53f,.043f,.002f,Fade(Aqua,.54f));
+            }
         }
         else if (s.Kind == WeaponKind.Cannon)
         {
@@ -233,14 +239,37 @@ public partial class Effects3D : Node3D
             solid.Triangle(p+dir*.075f,p-dir*.09f+side*.065f,p-dir*.06f-side*.065f,Cream);
         }
     }
+    static Vector3 Ray(float a) => new(Mathf.Cos(a),0,Mathf.Sin(a));
     void DrawWhirlpool(Voyage v)
     {
         if (v.Weapons[(int)WeaponKind.Undertow] <= 0) return;
         var center = World(v.Position, .046f); float radius = v.WhirlpoolRadius * .01f;
+        foreach (var e in v.Enemies)
+        {
+            if (e.Emerging || e.Telegraph > 0 || e.Recovery > 0) continue;
+            var offset = World(e.Position,.046f)-center;
+            float reach = offset.Length();
+            if (reach <= radius || reach >= radius+1.4f) continue;
+            float bearing = Mathf.Atan2(offset.Z,offset.X);
+            for (int i=0;i<3;i++)
+            {
+                float t = (time*1.65f+i/3f)%1;
+                float length = Mathf.Lerp(reach,radius-.18f,t);
+                float turn = bearing + .22f*Mathf.Sin(t*Mathf.Pi);
+                Vector3 At(float a,float r) => center + new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*r;
+                float alpha = .94f*Mathf.Sin(t*Mathf.Pi);
+                foam.Ribbon(At(turn-.06f,length+.19f),At(turn,length),.012f,.05f,Fade(Aqua,alpha));
+                foam.Ribbon(At(turn,length),At(turn+.035f,length-.18f),.05f,.014f,Fade(Foam,alpha));
+            }
+        }
         // Five separated curls keep the actual attack extent visible without a solid HUD circle.
         for (int arm = 0; arm < 5; arm++)
         {
             float start = time * .7f + arm * Mathf.Tau / 5;
+            float flow = (time*.86f + arm*.4f)%1;
+            var drift = Ray(start-.46f+.46f*flow);
+            var spray = center+drift*(radius+1.4f*(1-flow));
+            foam.Ribbon(spray,spray+drift*.19f,.026f,.003f,Fade(Aqua,.52f*Mathf.Sin(flow*Mathf.Pi)));
             var last = center + new Vector3(Mathf.Cos(start),0,Mathf.Sin(start)) * radius * .94f;
             for (int i=1;i<=14;i++)
             {
@@ -248,8 +277,26 @@ public partial class Effects3D : Node3D
                 float r=radius*(.94f+.06f*Mathf.Sin(t*Mathf.Pi*.5f));
                 var next=center+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*r;
                 float fade=Mathf.Sin(t*Mathf.Pi);
-                foam.Ribbon(last,next,.012f,.014f,Fade(Aqua,.25f*fade)); last=next;
+                foam.Ribbon(last,next,.017f,.023f,Fade(Aqua,.66f*fade)); last=next;
             }
+        }
+    }
+    void DrawEmbers(Enemy e)
+    {
+        var center = World(e.Position,.12f);
+        float radius = e.Radius*.014f;
+        float glow = Mathf.SmoothStep(0,.4f,e.Burn);
+        for (int i=0;i<7;i++)
+        {
+            float a = e.Id+i*Mathf.Tau/7;
+            var basePoint = center + new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*radius;
+            float t = (time*1.8f+i*.37f)%1;
+            var rise = new Vector3(.06f*Mathf.Sin(a+time*7),.34f,-.16f);
+            var width = Vector3.Right*(.055f+.034f*Mathf.Sin(a+time*8))*glow;
+            var tip = basePoint+rise*(.98f+.31f*Mathf.Sin(a+time*10));
+            foam.Triangle(basePoint-width,basePoint+width,tip,Fade(Coral,glow));
+            foam.Triangle(basePoint-width*.6f,basePoint+width*.6f,basePoint.Lerp(tip,.62f),Fade(Cream,glow));
+            Ball(basePoint+rise*(1+t),Vector3.One*(.077f*glow*(1-t)),Cream);
         }
     }
     void DrawEmergence(Enemy e)
@@ -260,7 +307,6 @@ public partial class Effects3D : Node3D
         float scale = e.Radius / 27;
         var shadow = Fade(Ink,.92f*(1 - Mathf.SmoothStep(.04f,.81f,t)));
         float fade = 1 - Mathf.SmoothStep(.66f,1.5f,t);
-        Vector3 Ray(float a) => new(Mathf.Cos(a),0,Mathf.Sin(a));
         float radius = scale * (.38f + .44f*t);
         Vector3 Crest(int i) => Ray(Mathf.Tau*i/24)*radius*(1+.061f*Mathf.Sin(e.Id+i*1.57f));
         for (int i=0;i<24;i++)
@@ -296,8 +342,7 @@ public partial class Effects3D : Node3D
     {
         if (ev.Kind == "barrel" && bursts.Count < 192)
             bursts.Add(new() { Kind = "barrel", P = World(ev.Position, .06f), Life = .55f });
-        if (ev.Kind == "pulse") ev = ev with { Kind = "bulwark" };
-        if(ev.Kind is "arc" or "pull" or "aura" or "bulwark" or "explosion" or "calm" or "bloomExplosion" or "bossExplosion")
+        if(ev.Kind is "arc" or "pull" or "aura" or "pulse" or "explosion" or "calm" or "bloomExplosion" or "bossExplosion")
         {
             if(bursts.Count<192) bursts.Add(new() {Kind=ev.Kind,P=World(ev.Position,ev.Kind is "arc" or "pull"?.3f:.05f),End=World(ev.End,.3f),Life=ev.Kind is "arc" or "pull"?.2f:ev.Kind=="calm"?1.3f:ev.Kind is "bloomExplosion" or "bossExplosion"?.6f:.48f,Size=ev.Value*.01f});
         }
@@ -385,10 +430,9 @@ public partial class Effects3D : Node3D
                 if(p.Kind==PlaceKind.Treasure) BuildTreasure(encounter.Root);
                 else if(p.Kind==PlaceKind.Barrel) EffectsGeometry.Part(encounter.Root, barrelMesh, barrelMaterial, Vector3.Zero, Vector3.One);
             }
-            encounter.Root.Position=World(p.Position,p.Kind==PlaceKind.Barrel?.045f+Mathf.Sin(time*1.9f+p.Style%29)*.018f:p.Kind==PlaceKind.Treasure?.055f:.02f);
-            encounter.Root.Rotation=p.Kind==PlaceKind.Barrel
-                ? new(.08f, p.Style % 360 * Mathf.Pi / 180, Mathf.Sin(time*1.6f+p.Style%11)*.045f)
-                : new(0, p.Kind==PlaceKind.Treasure?p.Heading:0, 0);
+            bool keg = p.Kind==PlaceKind.Barrel;
+            encounter.Root.Position=World(p.Position,.048f+Mathf.Sin(time*1.9f+p.Style%29)*.026f);
+            encounter.Root.Rotation=new(.08f, keg ? Mathf.DegToRad(p.Style%360) : p.Heading, Mathf.Sin(time*1.6f+p.Style%11)*.045f);
         }
         foreach(var id in encounters.Keys.ToArray()) if(!livePlaces.Contains(id)) {encounters[id].Root.QueueFree();encounters.Remove(id);}
     }
@@ -477,6 +521,30 @@ public partial class Effects3D : Node3D
         }
         return st.Commit();
     }
+    static readonly Vector2[] HeartHalf = [new(0,.52f), new(.36f,.84f), new(.75f,.8f), new(1,.45f), new(.92f,0), new(0,-.96f)];
+    static Vector3 SupplyCenter(Encounter e) => e.Root.Position + new Vector3(0,.58f,-.46f);
+    public V2? SupplyAt(Camera3D lens, Vector2 cursor)
+    {
+        foreach (var e in encounters.Values)
+            if (e.Place.Kind == PlaceKind.Barrel && lens.UnprojectPosition(SupplyCenter(e)).DistanceSquaredTo(cursor) <= 20*20)
+                return e.Place.Position;
+        return null;
+    }
+    void DrawSupply(Vector3 center)
+    {
+        var up = new Vector3(0,.48f,-.88f);
+        void Half(float width, Color color)
+        {
+            Vector3 Point(Vector2 q) => center + Vector3.Right * (q.X * width) + up * (q.Y * Mathf.Abs(width));
+            for (int i=1; i<HeartHalf.Length; i++)
+                foam.Triangle(center, Point(HeartHalf[i-1]), Point(HeartHalf[i]), color);
+        }
+        Half(.23f, Ink);
+        Half(-.23f, Ink);
+        Half(.17f, Aqua);
+        Half(-.17f, Aqua);
+    }
+
     void DrawEncounters(Voyage v)
     {
         foreach(var e in encounters.Values)
@@ -485,11 +553,16 @@ public partial class Effects3D : Node3D
             {
                 float gleam=Mathf.Pow(Mathf.Max(0,Mathf.Sin(time*1.5f+e.Place.Style%13)),10);
                 var center=World(e.Place.Position,.64f);
-                var color=Fade(Cream,.23f+gleam*.67f);
-                foam.Ribbon(center-Vector3.Right*.10f,center+Vector3.Right*.10f,.012f,.012f,color);
-                foam.Ribbon(center-Vector3.Back*.10f,center+Vector3.Back*.10f,.012f,.012f,color);
+                var color=Fade(Cream,.6f+gleam*.4f);
+                float span=.095f+gleam*.084f;
+                var up = new Vector3(0,span,-span);
+                foam.Ribbon(center-Vector3.Right*span,center+Vector3.Right*span,.019f,.019f,color);
+                foam.Ribbon(center-up,center+up,.017f,.017f,color);
+                var water = World(e.Place.Position);
+                for (int i=0;i<3;i++) foam.Arc(water,.51f+gleam*.06f,time+i*Mathf.Tau/3,1.47f,.018f,color,14);
                 continue;
             }
+            if (v.Health < Voyage.MaxHealth) DrawSupply(SupplyCenter(e));
             var p=World(e.Place.Position,.034f);float radius=.32f;
             foam.Arc(p,radius,time*.3f+e.Place.Style%13,.95f,.009f,Fade(Foam,.24f));
             foam.Arc(p,radius*1.1f,time*.3f+e.Place.Style%13+3.2f,.65f,.008f,Fade(Foam,.2f));

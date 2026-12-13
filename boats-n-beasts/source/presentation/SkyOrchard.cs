@@ -78,6 +78,23 @@ public static partial class EnvironmentArt3D
             TreeAt(art,At(.35f,-2.59f),1.92f,rng.Next(),style:Tree.Cypress);
         }
         if (index!=14) return;
+        var dial = At(-.65f,1.35f);
+        art.Tube(dial,dial+Vector3.Up*.024f,1.06f,1.03f,Jade,48);
+        art.Transform = new Transform3D(Basis.Identity,dial+Vector3.Up*(.024f-Plateau));
+        CompassInlay(art,Isle.Orchard,Linen);
+        art.Transform = Transform3D.Identity;
+        for (int i=0;i<23;i++)
+        {
+            float angle = -.12f+i*.12f;
+            var bed = Around(angle,rng.Range(2.79f,2.92f),top);
+            if (i%6!=4) Shrub(art,bed,rng.Range(.18f,.31f),rng.Next());
+            for (int j=0;j<4;j++)
+            {
+                var p=bed+Around(rng.Range(0,Mathf.Tau),rng.Range(.21f,.65f),.013f);
+                if ((p with {Y=0}).Length()<2.9f)
+                    art.Ellipsoid(p,P(.068f,.014f,.043f),Blossom.Lerp(Linen,rng.Unit()),5,3);
+            }
+        }
         foreach (int side in new[]{-1,1})
         {
             var post = At(side*2.63f,side<0 ? .39f : -.93f);

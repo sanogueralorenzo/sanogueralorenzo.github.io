@@ -2,14 +2,6 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_prepass_alpha;
 uniform float clock = 0.0;
 const float current_twist = 7.0;
-// Angle, length, radius, width: three loose groups beside the outer currents,
-// with short connecting accents and open water between them. All rotate with turn.
-const vec4 foam_layout[8] = vec4[8](
-    vec4(.44, .60, .938, .007), vec4(1.04, .27, .917, .004),
-    vec4(1.83, .24, .954, .004), vec4(2.69, .64, .938, .007),
-    vec4(3.24, .26, .976, .004), vec4(4.22, .56, .944, .007),
-    vec4(4.80, .25, .917, .004), vec4(5.67, .28, .950, .004)
-);
 vec3 linear_color(vec3 c) { return mix(c/12.92,pow((c+vec3(.055))/1.055,vec3(2.4)),step(vec3(.04045),c)); }
 float hash(float p) { return fract(sin(p*127.1)*43758.5453); }
 // Smooth, unequal bends establish the flow; finer facets remain inside each water mass.
@@ -117,6 +109,14 @@ void fragment() {
     float shelf=mix(1.0,.16+.84*outer_coverage,smoothstep(.80,.88,r));
     float water_alpha=(1.0-smoothstep(.87,1.0,reach))*shelf;
     // Compose the eight wisps around the water sweeps instead of scattering a ring.
+    // Angle, length, radius, width: three loose groups beside the outer currents,
+    // with short connecting accents and open water between them. All rotate with turn.
+    const vec4 foam_layout[8] = vec4[8](
+        vec4(.44, .60, .938, .007), vec4(1.04, .27, .917, .004),
+        vec4(1.83, .24, .954, .004), vec4(2.69, .64, .938, .007),
+        vec4(3.24, .26, .976, .004), vec4(4.22, .56, .944, .007),
+        vec4(4.80, .25, .917, .004), vec4(5.67, .28, .950, .004)
+    );
     float foam=0.0;
     if(r>.80 && r<1.08) for(int i=0;i<8;i++) {
         float lane=float(i), seed=lane*17.3+9.0;

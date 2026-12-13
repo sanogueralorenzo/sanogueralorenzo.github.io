@@ -13,7 +13,7 @@ public partial class VoyageAudio : Node
     readonly Vector2[] buffer = new Vector2[1024];
     readonly Score score = new();
     float musicLevel, effectsLevel, duck, stride;
-    bool paused;
+    bool paused, onBeat;
     int limiter = -1;
 
     public override void _Ready()
@@ -55,6 +55,12 @@ public partial class VoyageAudio : Node
             lanterns = .6f * shore.Elevation / shore.Map.Peak + .1f * shore.Lights;
             relay = shore.Searching ? 1 : 0;
         }
+        bool beat = shore is { Secret: Secret.Chimes, Searching: true, OnBeat: true };
+        if (beat && !onBeat) Cue("beat");
+        onBeat = beat;
+        float blossom = shore is { Secret: Secret.Chest, Exploring: true, Flying: false, LookingBack: false }
+            ? .32f + .68f * shore.Elevation / shore.Map.Peak : 0;
+        score.Blossom = Mathf.Lerp(score.Blossom, blossom, ease);
         float wreck = shore is { Secret: Secret.Salvage, Exploring:true, Flying:false } ? .48f+.52f*shore.Elevation/shore.Map.Peak : 0;
         float crown = shore is { Secret: Secret.Chimes, Exploring: true }
             ? .28f + .72f * Math.Min(1, shore.Elevation / shore.Map.Peak) : 0;
@@ -68,7 +74,7 @@ public partial class VoyageAudio : Node
         score.Motion = Mathf.Lerp(score.Motion, Mathf.Clamp(speed, 0, 1), ease);
         score.Danger = Mathf.Lerp(score.Danger, battle || boss ? 1 : 0, ease);
         score.Storm = Mathf.Lerp(score.Storm, boss ? 1 : 0, ease);
-        musicLevel = shore is { Secret: Secret.Chimes, Searching: true } ? music * .3f : music;
+        musicLevel = shore is { Secret: Secret.Chimes, Searching: true } ? music - .7f * Math.Min(music,effects) : music;
         effectsLevel = effects;
         if (!ashore || speed < .1f) stride = 0;
         else if (!paused && (stride += speed * dt) >= .28f)
@@ -107,7 +113,7 @@ public partial class VoyageAudio : Node
         if (backing == null) return;
         duck = Math.Max(0, duck - (float)delta);
         int available = backing.GetFramesAvailable();
-        float gain = musicLevel * (paused ? .34f : 1 - .65f * Math.Min(duck, 1));
+        float gain = paused ? musicLevel * .34f : musicLevel - .65f * Math.Min(musicLevel,effectsLevel) * Math.Min(duck,1);
         while (available > 0)
         {
             int count = Math.Min(buffer.Length, available);

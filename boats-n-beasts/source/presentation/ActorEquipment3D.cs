@@ -6,6 +6,7 @@ namespace BoatsNBeasts;
 
 public static partial class ActorArt3D
 {
+    static readonly NodePath AimPath = "AimPrimary", SailPath = "MainSail";
     static readonly Vector3 BoatScale = new Vector3(1.22f, 1.15f, 1.30f) * 1.15f;
     /// <summary>relativeAimAngle is a Godot Y rotation in radians relative to the boat's -Z bow.</summary>
     public static void AnimateBoat(Node3D root, float clock, float speed, float relativeAimAngle)
@@ -13,9 +14,10 @@ public static partial class ActorArt3D
         var deck = root.GetChild<Node3D>(0);
         deck.Position = new(0, MathF.Sin(clock * 2.4f) * .012f, 0);
         deck.Rotation = new(MathF.Sin(clock * 2.1f) * .016f - speed * .012f, 0, MathF.Sin(clock * 2.7f) * .024f);
-        foreach (Node child in deck.GetChildren())
-            if (child is Node3D fitting && fitting.Name.ToString().StartsWith("Aim", StringComparison.Ordinal))
-                fitting.Rotation = new(0, relativeAimAngle, 0);
+        float tack = MathF.Sin(root.Rotation.Y);
+        deck.GetNode<Node3D>(SailPath).Rotation = new(0,-.96f*tack*tack,0);
+        if (deck.GetNodeOrNull<Node3D>(AimPath) is { } fitting)
+            fitting.Rotation = new(0, relativeAimAngle, 0);
     }
 
     static void AddAimedWeapon(Node3D root, int weapon, int rank, Vector3 position, float size, string name)

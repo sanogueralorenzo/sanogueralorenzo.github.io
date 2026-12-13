@@ -13,7 +13,7 @@ public sealed class Shot
     public HashSet<int> Hit = new();
 }
 public readonly record struct GameEvent(string Kind, Vector2 Position, float Value = 0, Vector2 End = default, float HalfAngle = 0);
-public readonly record struct SailInput(Vector2 Move, bool Boost, bool Attack, bool Interact);
+public readonly record struct SailInput(Vector2 Move, bool Boost, bool Attack, bool Interact, Vector2? Course = null);
 public sealed partial class Voyage
 {
     public OceanWorld World { get; }
@@ -40,19 +40,24 @@ public sealed partial class Voyage
     public int Lit { get; private set; }
     public Shore? Beach { get; private set; }
     public float Transition { get; private set; }
+    public float PierProgress => Mode == VoyageMode.Returning ? 1 - Transition : Transition;
     public Vector2 Approach { get; private set; }
     public float ApproachHeading { get; private set; }
     public bool Choosing => Stage == 1 && !RouteChosen;
     public Place Island => Itinerary.Destination(Stage, Risky);
     public Vector2 Dock => Island.Position + Itinerary.Pier;
-    public bool InPort => Vector2.Distance(Position, Dock) < 275;
+    bool AtPort(Vector2 point) => Vector2.DistanceSquared(point,Dock) < 275*275;
+    public bool InPort => AtPort(Position);
+    public Vector2 ChannelMarker => AtPort(Channel) ? Dock : Channel;
     public bool AtBell => Beach is { Clear: true } && Vector2.Distance(Beach.Position, Shore.Beacon) < 130;
     public bool AtPier => Beach != null && Beach.Position.Y > Headlands.Port.Y + 365 && Math.Abs(Beach.Position.X) < 150;
     public bool LitHere => Lit > Stage;
-    public bool CanDock => SeaClear && InPort;
+    public bool CanDock => Mode == VoyageMode.Sailing && SeaClear && InPort;
+    public bool CanInteractAshore => Mode == VoyageMode.Ashore && Beach is { Flying:false, Searching:false, Riding:false } shore &&
+        (shore.Watching || shore.Nearby != Stop.None || AtBell && (!LitHere || shore.Sailcloth) || LitHere && AtPier);
     public const float MaxHealth = 100;
     public float Speed => (Charm == Keepsake.Feather ? 290 : 248) + Rigging * 24;
-    public float WhirlpoolRadius => 210 + 34 * (Weapons[4] - 1);
+    public float WhirlpoolRadius => 250 + 34 * (Weapons[4] - 1);
     public float Area => Risky && Stage == 2 ? 1.25f : 1;
     public int ReloadRank => Stage + (Risky && Stage == 2 ? 2 : 0);
     public readonly int[] Weapons = new int[6];
@@ -87,9 +92,8 @@ public sealed partial class Voyage
         else CrossPier(dt);
         if (Rations > 0 && Health <= 45)
         {
-            Rations--;
             Heal(26);
-            Events.Add(new("ration", Beach?.Position ?? Position));
+            Events.Add(new("ration", Beach?.Position ?? Position, rations.Dequeue()));
         }
         if (Health > 0) return;
         if (Charm == Keepsake.Compass && !Rescued)
@@ -112,7 +116,7 @@ public sealed partial class Voyage
         float damage = shore.DamageTaken;
         int kills = shore.Kills;
         bool seeking = shore.Seeking;
-        shore.Tick(dt, input.Move, input.Boost, input.Attack);
+        shore.Tick(dt, input.Move, input.Boost, input.Attack, input.Interact && CanInteractAshore);
         World.Stream(Island.Position + shore.Position);
         Kills += shore.Kills - kills;
         if (seeking && !shore.Seeking) Heal(14);
@@ -122,9 +126,13 @@ public sealed partial class Voyage
             if (shore.Search(dt,input)) Treasure(shore);
             return;
         }
-        if (Health <= 0 || !input.Interact) return;
+        if (Health <= 0 || !input.Interact || shore.Flying) return;
         var stop = shore.Nearby;
-        if (stop != Stop.None) Visit(shore,stop);
+        if (stop != Stop.None)
+        {
+            Visit(shore,stop);
+            if (shore.Watching) shore.StandStill(input.Move);
+        }
         else if (AtBell && !LitHere)
         {
             Lit++;
@@ -153,18 +161,18 @@ public sealed partial class Voyage
     void CrossPier(float dt)
     {
         bool landing = Mode == VoyageMode.Landing;
-        Transition = Math.Min(1, Transition + dt / (landing ? 1.55f : 1.1f));
+        Transition = Math.Min(1, Transition + dt / (landing ? 1.55f : 1.75f));
+        float t = Math.Min(1, PierProgress / .4f);
+        t *= t * (3 - 2 * t);
         if (landing)
         {
-            float t = Math.Min(1, Transition * 2.4f);
-            t *= t * (3 - 2 * t);
             Position = Vector2.Lerp(Approach, Dock, t);
             float across = Math.Clamp((Dock.X - Approach.X - 60) / 140, 0, 1);
             Position += Vector2.UnitY * (MathF.Sin(MathF.PI * t) * 178 * across);
             if (t == 1) Position = Dock;
             Heading = ApproachHeading * (1 - t);
         }
-        else Heading = MathF.PI * Transition * Transition * (3 - 2 * Transition);
+        else Heading = MathF.PI * (1 - t);
         if (Transition < 1) return;
         if (landing)
         {
