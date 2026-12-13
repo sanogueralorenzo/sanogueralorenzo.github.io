@@ -59,13 +59,14 @@ public partial class NativeStage3D : Node3D
         Lens.LookAt(Lens.Position + forward - Vector3.Up*.76f);
         sea.Position = boat;
     }
-    public void Follow(Vector2 center, float sizeOverride = 0)
+    public void Follow(Vector2 center, float sizeOverride = 0, float pitch = 0)
     {
         Lens.Projection = Camera3D.ProjectionType.Orthogonal;
         var target = new Vector3(center.X * Unit, 0, center.Y * Unit);
         Lens.Size = sizeOverride > 0 ? sizeOverride : GetViewport().GetVisibleRect().Size.Y / (Zoom / Unit);
         float distance = Mathf.Max(32,Lens.Size*.62f);
-        Lens.Position = target + new Vector3(0,Foreshortening,Mathf.Sqrt(1-Foreshortening*Foreshortening))*distance;
+        float elevation = Mathf.Lerp(Mathf.Asin(Foreshortening),1.566f,pitch);
+        Lens.Position = target + new Vector3(0,Mathf.Sin(elevation),Mathf.Cos(elevation))*distance;
         Lens.LookAt(target); sea.Position = target;
     }
     public void SetWhirlpools(System.Collections.Generic.IEnumerable<Whirlpool3D> surfaces)

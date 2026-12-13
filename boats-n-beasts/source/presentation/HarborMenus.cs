@@ -213,7 +213,7 @@ public partial class Game
         }
         Divider(720,528,635);
         Label("Your ship fires automatically. Pulse repels enemies and clears blasts.",720,576,20,Paper,text,775);
-        Label("On land, strike up close. Dodge as the red marks fill for a counter.",720,614,20,Paper,text,775);
+        Label("On land, dodge as the arrows close. Strike back to counter.",720,614,20,Paper,text,775);
         Label("Follow the lanterns. Silver, keepsakes and chart scraps survive defeat.",720,652,20,Paper,text,775);
         Row("Back",720,750,390,Back);
     }

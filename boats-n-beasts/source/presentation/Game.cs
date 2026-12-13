@@ -111,7 +111,7 @@ public partial class Game : Node2D
                 Say("Nell", "The channel sings back! Follow the gold.", 4);
                 break;
             case "summit":
-                if (run.Stage == 0) Say("Nell", "Dodge just before they strike. Then hit back.", 4);
+                if (run.Stage == 0) Say("Nell", "When the arrows close, dodge. Then strike!", 4);
                 else if (run.Stage == 1) Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
                     "Stay in the lit circle. Its light will stun the choir.", 4);
                 else Say("Vesper", "Give me the last note and you can go home.");

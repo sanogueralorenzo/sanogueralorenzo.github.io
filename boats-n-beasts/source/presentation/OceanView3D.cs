@@ -23,7 +23,7 @@ public partial class OceanView3D : Node3D
     Node3D boat = null!, hero = null!, skipper = null!;
     int fitting = -1;
     public float Finale { get; private set; }
-    float arrival, night = .64f, squall, panorama, soaring;
+    float pitch, arrival, night = .64f, squall, panorama, soaring;
     public V2? Destination { set => effects.Destination = value; }
 
     readonly ShaderMaterial silhouette = new() { Shader = GD.Load<Shader>("res://source/presentation/silhouette.gdshader"), RenderPriority=2 };
@@ -62,7 +62,7 @@ public partial class OceanView3D : Node3D
         creatures.Clear();
         effects.Reset();
         shoreEffects.Reset();
-        Finale = Impact = LandZoom = arrival = squall = panorama = soaring = 0;
+        pitch = Finale = Impact = LandZoom = arrival = squall = panorama = soaring = 0;
         night = .64f;
         Camera = Home;
         stage.Follow(Camera, 9.38f);
@@ -109,8 +109,8 @@ public partial class OceanView3D : Node3D
         if (soaring>0)
         {
             float ease = Mathf.SmoothStep(0,1,soaring);
-            focus += (shore?.ToPort==true ? new Vector2(0,610) : shore?.Chorus==true ? new Vector2(-430,720) : new Vector2(430,875))*ease;
-            size = Mathf.Lerp(size,32,ease);
+            focus += (shore?.UsedLine==true ? new Vector2(-320,0) : shore?.ToPort==true ? new Vector2(0,610) : shore?.Chorus==true ? new Vector2(-430,720) : new Vector2(430,875))*ease;
+            size = Mathf.Lerp(size,shore?.UsedLine==true ? 19 : 32,ease);
         }
         if (panorama > 0)
         {
@@ -138,7 +138,9 @@ public partial class OceanView3D : Node3D
         }
         Camera = ReducedMotion && shore!=null ? focus : Camera.Lerp(focus, 1 - Mathf.Exp(-dt * (Menu ? 3 : panorama>0 ? 12 : 7)));
         var shake = ReducedMotion ? Vector2.Zero : new Vector2(Mathf.Sin(Clock * 98), Mathf.Cos(Clock * 112)) * Impact * 6;
-        if (shore is not { LookingBack:true }) stage.Follow(Camera + shake, size);
+        float lift = Menu || shore!=null ? 0 : SeaPitch();
+        pitch = ReducedMotion ? lift : Mathf.Lerp(pitch,lift,1-Mathf.Exp(-dt*(lift>pitch ? 6 : 2)));
+        if (shore is not { LookingBack:true }) stage.Follow(Camera + shake, size, pitch);
         float shade = victory ? .34f : Menu ? .64f : Voyage.Stage switch { 0 => .04f, 1 => .60f, _ => 1 };
         night = Mathf.MoveToward(night, shade, dt * .17f);
         squall = Mathf.MoveToward(squall, !Menu && Voyage.Stage == 2 && !Voyage.Ended ? 1 : 0, dt * .26f);
@@ -155,6 +157,22 @@ public partial class OceanView3D : Node3D
         SyncEnemies();
         effects.Sync(Voyage, Clock, dt);
         shoreEffects.Sync(Voyage, Clock, dt);
+    }
+
+    float SeaPitch()
+    {
+        if (ReducedMotion) return Voyage.Stage==2 && Voyage.Risky ? 1 : 0;
+        float lift = 0;
+        foreach (var island in Itinerary.Islands)
+        foreach (var area in Itinerary.Terrain[island.Style].Areas)
+        {
+            var offset = island.Position + area.Center - Voyage.Position;
+            if (area.Height<300 || offset.Y < -area.Radius) continue;
+            float across = 1-Mathf.SmoothStep(area.Radius+90,area.Radius+520,Mathf.Abs(offset.X));
+            float rise = 1-Mathf.SmoothStep(120,area.Height+770,offset.Y-area.Radius);
+            lift = Mathf.Max(lift,across*rise*Mathf.SmoothStep(-area.Radius,0,offset.Y));
+        }
+        return lift;
     }
 
     void SyncScenery()
@@ -214,6 +232,13 @@ public partial class OceanView3D : Node3D
             boat?.QueueFree();
             boat = ActorArt3D.Boat(Voyage.Weapon, Voyage.Weapons[Voyage.Weapon]);
             skipper = boat.GetNode<Node3D>("Sculpture/Skipper");
+            if (Voyage.Stage==2 && Voyage.Deckhand!=Stop.None)
+            {
+                var hand = SalvageArt.Local(Voyage.Deckhand);
+                hand.Position = new(.236f,.45f,.461f);
+                hand.Scale = Vector3.One*.47f;
+                boat.GetChild(0).AddChild(hand);
+            }
             AddChild(boat);
         }
         boat.Position = NativeStage3D.Point(Voyage.Position);

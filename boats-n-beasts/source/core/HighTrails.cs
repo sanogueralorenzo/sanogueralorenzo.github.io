@@ -4,7 +4,11 @@ public sealed partial class Shore
 {
     readonly HashSet<Stop> lights = [];
     public int Lights => lights.Count;
-    public bool Charter, Hired;
+    public bool Charter, BeaconLit, UsedLine;
+    public Stop Crew;
+    public bool AtGallery { get; private set; }
+    public bool Hired => Crew!=Stop.None;
+    public bool CanSlide => risky && BeaconLit && !UsedLine && (Hired || Dug) && !Flying;
     public bool Chorus => island==2 && Lights==3;
     public bool HasLight(Stop stop) => lights.Contains(stop);
     public bool Present(Stop stop) => Exploring && stop switch
@@ -33,6 +37,7 @@ public sealed partial class Shore
 
 public sealed partial class Voyage
 {
+    public Stop Deckhand { get; private set; }
     public bool PipsBell { get; private set; }
 
     void Explore(Shore shore,Stop stop)
@@ -48,10 +53,11 @@ public sealed partial class Voyage
                 Tell("charter");
                 break;
             case Stop.Diver or Stop.Hunter:
-                if (!shore.Charter) Tell("articles");
+                if (shore.Hired) Tell(stop==Stop.Diver ? "minnowLine" : "pikeLine");
+                else if (!shore.Charter) Tell("articles");
                 else
                 {
-                    shore.Hired = true;
+                    Deckhand = shore.Crew = stop;
                     Weapons[stop==Stop.Diver ? 2 : 1]++;
                     Tell(stop==Stop.Diver ? "diver" : "hunter");
                 }

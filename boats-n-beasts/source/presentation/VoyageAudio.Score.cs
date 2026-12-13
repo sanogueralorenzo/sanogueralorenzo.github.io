@@ -43,7 +43,7 @@ public partial class VoyageAudio
         readonly Random wind = new(1023);
         Vector2 swell, foam, breakwater;
 
-        public float Motion, Land, Danger, Storm, Glide, Village, Lanterns, Relay;
+        public float Motion, Land, Danger, Storm, Glide, Village, Wreck, Lanterns, Relay;
 
         static float[] Sample(float time, Func<float, float> waveform)
         {
@@ -61,6 +61,8 @@ public partial class VoyageAudio
         }
 
         readonly float[] lute = Sample(1.9f, t => Pluck(t, 293.665f) + .33f * Pluck(t - .009f, 294.38f));
+        readonly float[] keel = Sample(1.7f,t => Math.Min(1,28*t)*Decay(t,2.8f)*
+            (.63f*Sin(110*t+.11f*Sin(3.8f*t))+.35f*Sin(221.1f*t)+.19f*Sin(330.3f*t)+.11f*Sin(554*t)));
         readonly float[] reeds = Sample(1, t => Organ(220, t));
         readonly float[] chime = Sample(1.6f, t => Bell(880, t));
         readonly float[] pipe = Sample(3, Flute);
@@ -127,6 +129,12 @@ public partial class VoyageAudio
                 Strike(chime, pitch - 81, 1.5f, .085f * Lanterns, eighth == 0 ? .48f : -.48f);
             }
 
+            if (eighth is 0 or 3 or 5)
+            {
+                int bass = eighth==3 ? chord.Fifth-12 : chord.Root;
+                Strike(keel,bass-45,beat*(eighth==5 ? .92f : 2.87f),Wreck*(eighth==5 ? .052f : .118f),-.24f);
+                Strike(rim,eighth==3 ? -10 : -17,.34f,.085f*Wreck,.45f);
+            }
             var phraseNotes = Airs[phrase % Airs.Length];
             int at = pulse % 24;
             int note = phraseNotes[at];

@@ -2,11 +2,13 @@ using System.Numerics;
 namespace BoatsNBeasts.Core;
 
 public readonly record struct Terrace(Vector2 Center, float Radius, float Height);
-public readonly record struct Crossing(int From, int To, Vector2 Start, Vector2 End, float Bottom, float Top, float Width, bool Ridge)
+public enum Trail { Bridge, Ridge, Ladder, Lift }
+public readonly record struct Crossing(int From, int To, Vector2 Start, Vector2 End, float Bottom, float Top, float Width, Trail Kind)
 {
     public float Length => Vector2.Distance(Start,End);
-    public bool Ladder => From==2 || From==10 && !Ridge;
-    public bool Lift => From==7 && To==10;
+    public bool Ridge => Kind==Trail.Ridge;
+    public bool Ladder => Kind==Trail.Ladder;
+    public bool Lift => Kind==Trail.Lift;
     public const float LadderSpan = 107;
     public float LadderStart => Length*.44f;
     public int Rungs => (int)MathF.Round((Top-Bottom)/27);
@@ -45,7 +47,7 @@ public sealed class Headlands
             new(new(-sign*1120, style == 2 ? 2240 : 2420), 395, 55),
             new(new(-sign*(style==1 ? 940 : style==3 ? 960 : 1240), style == 1 ? 710 : 980), 421, 340),
             new(new(sign*(style==3 ? 1040 : 1270), style == 3 ? 2520 : 2320), 404, 158),
-            new(Vector2.Zero, 552, style==0 ? 1190 : style==1 ? 1460 : 480),
+            new(Vector2.Zero, 552, style==0 ? 1190 : style==1 ? 1460 : style==2 ? 1510 : 480),
             .. Backcountry(style)
         ];
         Slopes = style==0 ? [
@@ -67,6 +69,14 @@ public sealed class Headlands
             (13,new(new(-686,183),632,844)),
             (8,new(new(-883,817),541,530)),
             (9,new(new(-847,1427),437,281))
+        ] : style==2 ? [
+            (6,new(new(-1590,-422),722,336)),
+            (8,new(new(-2550,-1515),829,388)),
+            (9,new(new(-1350,-1220),824,677)),
+            (10,new(new(-122,-1630),874,814)),
+            (11,new(new(335,-2870),827,981)),
+            (12,new(new(1310,-1670),995,974)),
+            (13,new(new(1330,-78),842,905))
         ] : [];
         Pine = new(style==0 ? 195 : style==1 ? -119 : style==2 ? 110 : 0,-271);
         buildings = [
@@ -94,32 +104,40 @@ public sealed class Headlands
             } : style==2 ? new (Vector2,float)[] {
                 (Areas[6].Center+new Vector2(206,-145),65),
                 (Areas[8].Center+new Vector2(0,-196),62),
-                (Areas[9].Center+new Vector2(164,-218),64)
+                (Areas[9].Center+new Vector2(164,-218),64),
+                (Areas[10].Center+new Vector2(174,-115),76),
+                (Areas[11].Center+new Vector2(-106,-184),60),
+                (Areas[12].Center+new Vector2(98,-218),111),
+                (Areas[12].Center+new Vector2(-40,-218),94),
+                (Areas[12].Center+new Vector2(224,-218),88),
+                (Areas[13].Center+new Vector2(245,-45),76)
             } : []
         ];
-        Crossing Join(int from, int to, float width,bool ridge=false)
+        Crossing Join(int from, int to, float width,Trail kind=Trail.Bridge)
         {
             var a = Areas[from]; var b = Areas[to];
             var along = Vector2.Normalize(b.Center - a.Center);
-            return new(from, to, a.Center + along * (a.Radius - 142), b.Center - along * (b.Radius - 142), a.Height, b.Height, width,ridge);
+            return new(from, to, a.Center + along * (a.Radius - 142), b.Center - along * (b.Radius - 142), a.Height, b.Height, width,kind);
         }
         Crossing[] spur = style switch
         {
-            0 => [Join(3,6,80,true),Join(6,7,93,true),Join(6,9,70),Join(9,8,80,true),Join(7,8,75,true),
-                  Join(3,10,89,true),Join(10,11,83),Join(11,12,98,true),Join(12,13,85),Join(13,14,90,true)],
-            1 => [Join(3,6,89),Join(6,7,87),Join(7,10,79),Join(10,11,90,true),Join(11,12,84),Join(12,13,90,true),
+            0 => [Join(3,6,80,Trail.Ridge),Join(6,7,93,Trail.Ridge),Join(6,9,70),Join(9,8,80,Trail.Ridge),Join(7,8,75,Trail.Ridge),
+                  Join(3,10,89,Trail.Ridge),Join(10,11,83,Trail.Ladder),Join(11,12,98,Trail.Ridge),Join(12,13,85),Join(13,14,90,Trail.Ridge)],
+            1 => [Join(3,6,89),Join(6,7,87),Join(7,10,79,Trail.Lift),Join(10,11,90),Join(11,12,84),Join(12,13,90,Trail.Ridge),
                   Join(13,8,71),Join(8,9,72),Join(9,4,81)],
-            2 => [Join(3,6,80,true),Join(6,7,67),Join(7,8,62),Join(6,9,85,true),Join(9,8,70)],
-            _ => [Join(3,6,85,true),Join(6,7,74,true),Join(7,8,64),Join(8,9,86,true),Join(9,6,72)]
+            2 => [Join(3,6,91,Trail.Ridge),Join(6,7,67),Join(7,8,62),Join(6,9,85,Trail.Ridge),Join(9,8,70),
+                  Join(9,10,94),Join(10,11,82,Trail.Ladder),Join(11,12,95,Trail.Ridge),Join(12,13,91)],
+            _ => [Join(3,6,85,Trail.Ridge),Join(6,7,74,Trail.Ridge),Join(7,8,64),Join(8,9,86,Trail.Ridge),Join(9,6,72)]
         };
         int[] ascent = style switch
         {
             0 => [0,1,3,10,11,12,13,14,5],
             1 => [0,1,3,6,7,10,11,12,13,5],
+            2 => [0,1,3,6,9,10,11,12,13,5],
             _ => [0,1,5]
         };
         int approach = ascent[^2];
-        Trails = [Join(0,1,94,true),Join(approach,5,85),Join(0,2,68),Join(2,3,60),Join(1,3,style<=1 ? 87 : 63,true),Join(0,4,71),Join(4,1,64,style!=1),.. spur];
+        Trails = [Join(0,1,94,Trail.Ridge),Join(approach,5,85),Join(0,2,68),Join(2,3,60,Trail.Ladder),Join(1,3,style<=2 ? 87 : 63,Trail.Ridge),Join(0,4,71),Join(4,1,64,style==1 ? Trail.Bridge : Trail.Ridge),.. spur];
         if (style==1) Cable = Trails.Single(t=>t.Lift);
         uphill = new int[Areas.Length];
         downhill = new int[Areas.Length];
@@ -139,8 +157,8 @@ public sealed class Headlands
         else
         {
             Junction(6,3,3);
-            Junction(7,6,6);
-            Junction(8,style==3 ? 9 : 7,style==3 ? 9 : 7);
+            Junction(7,style==2 ? 8 : 6,6);
+            Junction(8,style>=2 ? 9 : 7,style==3 ? 9 : 7);
             Junction(9,6,6);
         }
         for (int i=1;i<ascent.Length;i++)
@@ -162,11 +180,16 @@ public sealed class Headlands
               new(new(1055,-1290),355,1210),new(new(-36,-1135),323,1380),
               new(new(-849,-793),301,1400),new(new(-1030,138),343,1425)],
         2 => [new(new(-1900,-180),389,447),new(new(-3210,-480),451,91),
-              new(new(-2800,-1980),478,584),new(new(-1420,-1510),405,870)],
+              new(new(-2800,-1980),478,584),new(new(-1420,-1510),405,870),
+              new(new(-200,-1930),365,1020),new(new(180,-3190),368,1350),
+              new(new(1610,-1880),420,1390),new(new(1710,235),390,1430)],
         _ => [new(new(2220,535),453,485),new(new(2770,-880),384,810),
               new(new(4040,-1770),432,1060),new(new(4080,130),503,320)]
     };
 
+    public Vector2 RunnerStart => Areas[13].Center+new Vector2(123,215);
+    public Vector2 RunnerEnd => Areas[4].Center+new Vector2(-84,-203);
+    public float LineHeight(float t) => float.Lerp(Areas[13].Height,Areas[4].Height,Math.Clamp((t-.10f)/.79f,0,1));
     public Crossing? Cable { get; }
     public Crossing Summit => Trails[1];
     public Crossing? LadderAt(Vector2 position)

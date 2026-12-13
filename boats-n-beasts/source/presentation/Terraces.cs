@@ -62,7 +62,7 @@ public static partial class EnvironmentArt3D
                     art.Ellipsoid(leaf,P(.21f-.018f*j,.23f,.188f),Jade.Lerp(Fern,.22f+.13f*j),6,4);
                 }
             }
-            if (island==Isle.Village && index>=6 && u.Z<-.42f) continue;
+            if (island==Isle.Village && index>=6 && u.Z<-.42f || island==Isle.Wreck && index>=10) continue;
             if (island==Isle.Orchard && index>=10 && (u.Z<-.42f || index==14)) continue;
             if (index==2 && u.Z>0 && Mathf.Abs(u.X)<1.35f || Trail(u)<1.25f || index==0 && u.Z>0 && Mathf.Abs(u.X)<1.6f) continue;
             var p = u*.944f + Vector3.Up*top;
@@ -80,6 +80,7 @@ public static partial class EnvironmentArt3D
             var end = V2.Distance(crossing.Start,area.Center)<area.Radius ? crossing.Start : crossing.End;
             if (crossing.From == index)
             {
+                if (island==Isle.Wreck && index==12) SignalFlags(art,crossing,area.Center);
                 if (crossing.Lift) LiftCable(art,crossing,area.Center);
                 else if (crossing.Ridge) Ridge(art,crossing,area.Center,grass,path,ref rng);
                 else Trestle(art,crossing,area.Center,ref rng);
@@ -92,10 +93,10 @@ public static partial class EnvironmentArt3D
             }
         }
         foreach (var (owner,hill) in map.Slopes)
-            if (owner==index) Hillside(art,map,hill,area.Center,seed);
+            if (owner==index) Hillside(art,map,hill,area.Center,seed,island);
         if (island==Isle.Village && index>=6)
         {
-            for (int i=-3;i<=3;i++)
+            for (int i=index==6 ? -1 : -3;i<=3;i++)
             {
                 float angle = Mathf.Pi*.5f+i*.45f;
                 var outward = Around(angle,1,0);
@@ -112,13 +113,13 @@ public static partial class EnvironmentArt3D
         return art.Finish("Terrace");
     }
 
-    static void Hillside(Sculptor art, Headlands map, Terrace hill, V2 origin, uint seed)
+    static void Hillside(Sculptor art, Headlands map, Terrace hill, V2 origin, uint seed, Isle island)
     {
         var center = NativeStage3D.Point(hill.Center-origin);
         var rng = new SeedRandom(81109+seed*537);
         const int sides = 40;
-        var shade = new Color("15595b");
-        var lime = new Color("a0bf53");
+        var shade = new Color(island==Isle.Wreck ? "563c49" : "15595b");
+        var lime = new Color(island==Isle.Wreck ? "d38450" : "a0bf53");
         var last = new Vector3[sides];
         for (int j=0;j<7;j++)
         {
@@ -147,6 +148,12 @@ public static partial class EnvironmentArt3D
                 var point=origin+new V2(p.X,p.Z)*100;
                 if (map.Areas.Any(t=>V2.Distance(point,t.Center)<t.Radius+31) ||
                     map.Trails.Any(t=>V2.Distance(point,t.Nearest(point))<t.Width+63)) continue;
+                if (island==Isle.Wreck)
+                {
+                    if (i%6==0) DriftCoral(art,p,ref rng);
+                    else Rock(art,p-Vector3.Up*.29f,P(.93f,.79f,1.04f),rng.Next());
+                    continue;
+                }
                 if (j>=5 && rng.Unit()<.57f)
                 {
                     Shrub(art,p,.61f,rng.Next());
@@ -367,6 +374,7 @@ public static partial class EnvironmentArt3D
         else if (index>=6)
         {
             if (isle==Isle.Village) Rooftops(art,index,top);
+            else if (isle==Isle.Wreck && index>=10) WreckHeights(art,index,top,ref rng);
             else if (isle==Isle.Wreck) Breakers(art,index,top,ref rng);
             else ChoirCliffs(art,index,top);
         }

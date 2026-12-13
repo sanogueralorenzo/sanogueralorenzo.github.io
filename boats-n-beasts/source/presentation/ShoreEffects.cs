@@ -135,6 +135,7 @@ public partial class ShoreEffects : Node3D
                 Disc(pool,shore.Bite ? .051f : .103f,Ruby);
                 paint.Arc(pool,.18f+(time*1.7f%1)*.34f,0,Mathf.Tau,shore.Bite ? .045f : .014f,Foam);
             }
+            if (shore.Sliding) return;
             if (shore.Flying)
             {
                 var aft = new Vector3(-Mathf.Sin(shore.Heading),0,Mathf.Cos(shore.Heading));
@@ -196,6 +197,7 @@ public partial class ShoreEffects : Node3D
             }
         }
         Warnings(shore.Warnings,.25f);
+        if (shore.DashCooldown<=0 && !shore.Exploring) CounterMark(shore);
     }
     void Sparks(bool atSea)
     {

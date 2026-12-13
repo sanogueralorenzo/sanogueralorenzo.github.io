@@ -93,10 +93,12 @@ public static partial class EnvironmentArt3D
         for (int i=0; i<8; ++i)
         {
             var p = Around(-.66f+.21f*i,5.67f,.05f);
+            if (OnBridge(Isle.Wreck,p)) continue;
             var q = p+P(.23f,1.11f+.53f*Mathf.Cos(i*.71f),.26f);
             art.Tube(p,q,.134f,.064f,Wood,5);
             art.Tube(q-Vector3.Up*.17f,q,.084f,.069f,Brass,5);
-            if (i>0) art.Tube(p+Vector3.Up*.49f,Around(-.87f+.21f*i,5.67f,.46f),.103f,.074f,Nightwood,5);
+            var previous = Around(-.87f+.21f*i,5.67f,.46f);
+            if (i>0 && !OnBridge(Isle.Wreck,previous)) art.Tube(p+Vector3.Up*.49f,previous,.103f,.074f,Nightwood,5);
         }
     }
 

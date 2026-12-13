@@ -26,6 +26,7 @@ public partial class Game
         if (run.Mode == VoyageMode.Returning) return "Casting off";
         if (run.Beach is { } shore)
         {
+            if (shore.Sliding) return "Sliding to the rigger";
             if (shore.Flying) return shore.ToPort ? "Gliding to the pier" : shore.Chorus ? "Following Mara’s song" : "Gliding to the cove";
             if (shore.Riding) return "Riding the lantern lift";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
@@ -86,7 +87,7 @@ public partial class Game
             {
                 Secret.Chest => "Follow the red pennants beyond the pine to Wren’s post.",
                 Secret.Relay => "Light two roofs. Ride the lift to Wick’s market.",
-                Secret.Salvage => "Beyond the pine, two crews are waiting for a captain.",
+                Secret.Salvage => "Sign the articles. Hire one hand for the voyage.",
                 _ => "Mara’s song echoes from three peaks east of the pine."
             },720,795,19,Paper,bold,665,true);
             Label($"[ {Use} ]   Lower spyglass",720,854,20,Paper,bold,450,true);
@@ -159,7 +160,7 @@ public partial class Game
         Frame(new(1095,793,318,80),new(Dark,.87f),new(Brass,.5f),13);
         Label(beach is { Exploring:true } && !(beach.Searching && beach.Secret==Secret.Salvage) ? $"[ {Use} ]   Interact" : $"[ {Strike} ]   {action}",1254,819,20,Paper,bold,286);
         if (beach == null) Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,Brass);
-        else Label(beach.Exploring || beach.Seeking ? "Explore" : run.Gift == Blessing.None ? "Dodge as red fills" : run.Gift.ToString(),1254,850,17,Brass,bold,286);
+        else Label(beach.Exploring || beach.Seeking ? "Explore" : run.Gift == Blessing.None ? "Dodge as arrows close" : run.Gift.ToString(),1254,850,17,Brass,bold,286);
         if (messageLife > 0)
         {
             int lift = firstLine.Length > 0 ? 30 : 0;
@@ -170,7 +171,8 @@ public partial class Game
         }
         else if (beach is { Exploring:true } area)
         {
-            string errand = area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
+            string errand = area.CanSlide ? "Ride the cargo line from the golden figurehead to the rigger" :
+                area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
                 area.Chorus && !area.Clear ? "Mara will silence Vesper at the start of each verse" :
                 area.Lights is >0 and <3 && area.Secret==Secret.Chimes ? $"Find Mara’s song   ·   {area.Lights}/3 shells" :
                 area.Lights is >0 and <4 && area.Secret==Secret.Relay ? $"Light the rooftops   ·   {area.Lights}/4 lanterns" :

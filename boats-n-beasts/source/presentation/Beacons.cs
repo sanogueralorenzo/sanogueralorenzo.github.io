@@ -60,7 +60,14 @@ public partial class Beacons : Node3D
         foreach (var (stop,actor) in locals)
         {
             actor.Visible = v.Beach?.Present(stop)==true;
-            if (stop==Stop.Kite && v.Beach is { Flying:true, Chorus:false } flight)
+            if (stop==Stop.Runner && v.Beach is { Sliding:true } rider)
+            {
+                actor.Visible = true;
+                actor.Position = NativeStage3D.Point(v.Island.Position+rider.Position,.205f+rider.Elevation*.01f);
+                actor.Rotation = new(0,-rider.Heading,.05f*Mathf.Sin(9*t));
+                continue;
+            }
+            if (stop==Stop.Kite && v.Beach is { Flying:true, Chorus:false, Sliding:false } flight)
             {
                 actor.Visible = true;
                 actor.Scale = Vector3.One;

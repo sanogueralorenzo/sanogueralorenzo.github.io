@@ -13,10 +13,11 @@ public sealed partial class Voyage
     public Vector2? Skiff { get; private set; }
     public bool Ambush => Stage == 2 && Wave == 2 && Skiff.HasValue && !departing;
     public float Cover { get; private set; }
-    public bool RoundPoint => Stage==2 && PipTarget is { } target && target!=Skiff;
-    public Vector2? PipTarget => lanterns.Count > 0
+    Vector2? SignalPoint => lanterns.Count > 0
         ? lanterns.MinBy(p => Vector2.DistanceSquared(Position,p))
-        : Stage==2 && !departing && Skiff is { } boat ? Bearing(boat) : null;
+        : Stage==2 && !departing ? Skiff : null;
+    public Vector2? PipTarget => SignalPoint is { } point ? Bearing(point) : null;
+    public bool RoundPoint => PipTarget != SignalPoint;
 
     void LightTheWay()
     {

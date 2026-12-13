@@ -128,6 +128,7 @@ public sealed partial class Voyage
         else if (AtBell && !LitHere)
         {
             Lit++;
+            shore.BeaconLit = true;
             SilverEarned += Stage == 1 && Risky ? 5 : 3;
             Events.Add(new("bell", shore.Position));
             Mode = Stage == 2 ? VoyageMode.Victory : VoyageMode.Blessing;

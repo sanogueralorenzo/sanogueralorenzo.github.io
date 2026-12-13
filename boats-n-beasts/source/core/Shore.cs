@@ -25,6 +25,7 @@ public sealed partial class Shore
     public readonly List<Enemy> Enemies = new();
     public readonly List<AttackCue> Warnings = new();
     public Headlands Map { get; }
+    public float CounterWindow => Tea ? .35f : .22f;
     public float DodgeDelay => Honey ? .58f : DashDelay;
     public Crossing? Ladder => !Flying && Exploring ? Map.LadderAt(Position) : null;
     public bool Climbing => Ladder.HasValue;
@@ -66,6 +67,7 @@ public sealed partial class Shore
         dashBuffer = dash && !dashHeld ? .12f : dashBuffer - dt;
         dashHeld = dash;
         strikeBuffer = attack ? .12f : strikeBuffer - dt;
+        if (Hired && !AtGallery && Vector2.DistanceSquared(Position,Site(Crew))>1200*1200) AtGallery = true;
         if (Flying) { Glide(dt); return; }
         if (Map.Cable is { } cable && Ride(cable,dt)) return;
         if (Watch(dt,move)) return;
@@ -165,12 +167,12 @@ public sealed partial class Shore
         {
             dashVector = Unit(move, Forward);
             dashStart = Position;
-            counterWindow = Tea ? .35f : .22f;
+            counterWindow = CounterWindow;
             Heading = Angle(dashVector);
             DashTime = DashDuration;
             DashCooldown = DodgeDelay;
             dashBuffer = Strike = 0;
-            Invulnerable = Math.Max(Invulnerable, Tea ? .35f : .27f);
+            Invulnerable = Math.Max(Invulnerable, Math.Max(.27f, CounterWindow));
             events.Add(new("dash", Position, DashRange, OnLand(Position + dashVector * DashRange, 17)));
         }
         if (DashTime > 0)

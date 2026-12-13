@@ -151,6 +151,7 @@ public partial class VoyageAudio
         Add("defeat", 2.84f, -11, t => .56f * Blast(t) + Bell(293.66f, t) + Bell(261.63f, t - .42f) +
             Bell(220, t - .87f) + Pluck(t - 1.24f, 146.83f));
 
+        Add("runner",3.3f,-14,t=>Impact(t,125)+(.65f*rumble+.12f*spray+.15f*Sin(t*(87+42*t)))*MathF.Sin(t*MathF.PI/3.3f));
         Add("lift", 3.2f, -16, t => Impact(t, 98) + Windlass(t) * Math.Min(1, (3.2f - t) * 4));
         Add("moor", 1.3f, -15, t => Impact(t, 78) + (t > .09f ? Timber(t - .09f) : 0) + .64f * Bell(659.25f, t - .14f));
 

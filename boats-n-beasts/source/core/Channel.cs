@@ -26,6 +26,9 @@ public sealed partial class Voyage
         }
     }
 
+    static readonly Dictionary<ChunkKey,Place[]> chart = StartingArea.Places.Where(OceanWorld.IsSolid)
+        .GroupBy(p=>OceanWorld.KeyAt(p.Position)).ToDictionary(g=>g.Key,g=>g.ToArray());
+
     Vector2 plottedFrom, plottedTarget, turn;
 
     public Vector2 Channel => Bearing(Dock);
@@ -44,8 +47,9 @@ public sealed partial class Voyage
 
     Vector2 PlotChannel(Vector2 target)
     {
-        var coast = World.Places.Where(OceanWorld.IsSolid).ToArray();
-        bool Open(Vector2 point,float gap)
+        var offshore = World.Loaded.Values.Where(c=>!StartingArea.Contains(c.Key))
+            .SelectMany(c=>c.Places).Where(OceanWorld.IsSolid).ToArray();
+        static bool Passable(Place[] coast,Vector2 point,float gap)
         {
             foreach (var p in coast)
             {
@@ -53,6 +57,14 @@ public sealed partial class Voyage
                 if ((p.Kind == PlaceKind.Harbor || Vector2.DistanceSquared(point,p.Position)<r*r) && OceanWorld.Overlap(p,point,gap,out _,out _)) return false;
             }
             return true;
+        }
+        bool Open(Vector2 point,float gap)
+        {
+            var key = OceanWorld.KeyAt(point);
+            for (int y=key.Y-1;y<=key.Y+1;y++)
+            for (int x=key.X-1;x<=key.X+1;x++)
+                if (chart.TryGetValue(new(x,y),out var coast) && !Passable(coast,point,gap)) return false;
+            return Passable(offshore,point,gap);
         }
         bool Clear(Vector2 end)
         {

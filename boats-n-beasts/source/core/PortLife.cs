@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Lookout }
+public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Lookout }
 
 public sealed partial class Shore
 {
@@ -23,11 +23,13 @@ public sealed partial class Shore
             Stop.Roof => Map.Areas[7].Center + new Vector2(0,-108),
             Stop.Garden => Map.Areas[8].Center + new Vector2(-85,-92),
             Stop.WestGate => Map.Areas[9].Center + new Vector2(-97,25),
+            Stop.Diver or Stop.Hunter when AtGallery && stop==Crew => Map.Areas[12].Center + new Vector2(125,70),
             Stop.Diver or Stop.Shell => Map.Areas[7].Center + new Vector2(-128,76),
             Stop.Charter or Stop.Conch => Map.Areas[8].Center + new Vector2(0,-122),
             Stop.Hunter or Stop.Pearl => Map.Areas[9].Center + new Vector2(108,99),
             Stop.Tea => Map.Areas[11].Center + new Vector2(0,-90),
             Stop.Canvas => Map.Areas[12].Center + new Vector2(0,-90),
+            Stop.Runner => Map.RunnerStart,
             Stop.Keeper => Map.Areas[11].Center + new Vector2(75,-98),
             Stop.Vista => Map.Areas[Map.Summit.From].Center + new Vector2(-65,135),
             Stop.Lookout => Map.Areas[1].Center + new Vector2(-side*153,177),
@@ -46,12 +48,13 @@ public sealed partial class Shore
     }
     public bool Available(Stop stop) => stop switch
     {
-        Stop.Diver or Stop.Hunter => risky && !Hired,
+        Stop.Diver or Stop.Hunter => risky && (!Hired || AtGallery && stop==Crew),
         Stop.Charter => risky && !Charter,
         Stop.Tea => island==0 && !Tea,
         Stop.Canvas => island==0 && !Sailcloth,
         Stop.Keeper => Secret==Secret.Relay && !Oiled,
-        Stop.Vista => island==0 || Secret==Secret.Relay,
+        Stop.Vista => island!=2,
+        Stop.Runner => CanSlide,
         Stop.Post => island==0 && !Mail,
         Stop.Honey => island==0 && !Honey,
         Stop.Letter => island==0 && !Mail,
@@ -188,6 +191,10 @@ public sealed partial class Voyage
             case Stop.Canvas:
                 shore.Sailcloth = true;
                 Tell("canvas");
+                break;
+            case Stop.Runner:
+                shore.UsedLine = true;
+                shore.TakeFlight();
                 break;
             case Stop.Keeper:
                 if (shore.Lights<2) Tell("wick");

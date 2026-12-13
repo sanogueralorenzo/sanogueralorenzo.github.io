@@ -55,6 +55,8 @@ public partial class VoyageAudio : Node
             lanterns = .6f * shore.Elevation / shore.Map.Peak + .1f * shore.Lights;
             relay = shore.Searching ? 1 : 0;
         }
+        float wreck = shore is { Secret: Secret.Salvage, Exploring:true, Flying:false } ? .48f+.52f*shore.Elevation/shore.Map.Peak : 0;
+        score.Wreck = Mathf.Lerp(score.Wreck, wreck, ease);
         score.Village = Mathf.Lerp(score.Village, village, ease);
         score.Lanterns = Mathf.Lerp(score.Lanterns, lanterns, ease);
         score.Relay = Mathf.Lerp(score.Relay, relay, ease);
