@@ -12,7 +12,13 @@ public partial class Beacons : Node3D
 
     public override void _Ready()
     {
-        for(var stop=Stop.Cook;stop<=Stop.Lookout;stop++) AddChild(locals[stop] = SalvageArt.Local(stop));
+        for(var stop=Stop.Cook;stop<=Stop.Lookout;stop++)
+            AddChild(locals[stop] = stop switch
+            {
+                Stop.EastGate or Stop.Roof or Stop.Garden or Stop.WestGate => SalvageArt.Signal(true),
+                Stop.Charter => SalvageArt.Chart(),
+                _ => SalvageArt.Local(stop)
+            });
         AddChild(secrets[Secret.Relay] = SalvageArt.Signal(true));
         AddChild(secrets[Secret.Salvage] = SalvageArt.Cargo());
         AddChild(secrets[Secret.Chimes] = SalvageArt.Chimes());
@@ -43,7 +49,7 @@ public partial class Beacons : Node3D
         }
         foreach (var (stop,actor) in locals)
         {
-            actor.Visible = v.Beach is { Exploring:true } area && (area.Available(stop) || stop is Stop.Cook or Stop.Rigger || stop==Stop.Post && v.Stage==0);
+            actor.Visible = v.Beach?.Present(stop)==true;
             if (stop==Stop.Kite && v.Beach is { Flying:true } flight)
             {
                 actor.Visible = true;
@@ -52,8 +58,6 @@ public partial class Beacons : Node3D
                 actor.Rotation = new(.07f,-flight.Heading,.1f*Mathf.Sin(t*3));
                 continue;
             }
-            if (stop==Stop.Angler && v.Beach is { Fishing:true }) actor.Visible = false;
-            if (stop==Stop.Cache && v.Beach?.Secret!=Secret.Chest) actor.Visible=false;
             if (!actor.Visible) continue;
             var shore = v.Beach!;
             var site = shore.Site(stop);
@@ -63,8 +67,16 @@ public partial class Beacons : Node3D
                 actor.Rotation = new(.28f,0,.05f*Mathf.Sin(t*2));
                 actor.Scale = Vector3.One*Mathf.Lerp(.36f,1,Mathf.SmoothStep(96,222,V2.Distance(shore.Position,site)));
             }
+            if (stop==Stop.Charter) actor.Position += Vector3.Up*(.44f+.065f*Mathf.Sin(t*3));
+            if (shore.HasLight(stop) && shore.Secret==Secret.Relay)
+            {
+                actor.Position += Vector3.Up*(1.82f+.14f*Mathf.Sin(t*2+(int)stop));
+                actor.Rotation = new(.07f*Mathf.Cos(t),t*.4f,0);
+            }
+            if (stop is Stop.Shell or Stop.Conch or Stop.Pearl)
+                actor.Scale = Vector3.One*(shore.HasLight(stop) ? .55f : 1);
             if (stop==Stop.Letter) actor.Position += Vector3.Up*(.18f+.067f*Mathf.Sin(t*3));
-            if (stop is Stop.Cook or Stop.Rigger or Stop.Post)
+            if (stop is Stop.Cook or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
             {
                 var d = shore.Position-site;
                 actor.Rotation = new(.04f*Mathf.Sin(t*2),d.Length()<250 ? -Mathf.Atan2(d.X,-d.Y) : Mathf.Pi,0);

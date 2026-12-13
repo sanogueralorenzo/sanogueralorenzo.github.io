@@ -72,6 +72,13 @@ public partial class Game
             DrawArc(captain,23,0,Mathf.Tau,48,Dark,7,true);
             DrawArc(captain,23,0,Mathf.Tau,48,Brass,3,true);
             Label(Port,720,51,33,Paper,title,580,true);
+            Label(beach.Secret switch
+            {
+                Secret.Chest => "Follow the red pennants beyond the pine to Wren’s post.",
+                Secret.Relay => "Walk the rooftops from the pine to the western gate.",
+                Secret.Salvage => "Beyond the pine, two crews are waiting for a captain.",
+                _ => "Mara’s song echoes from three peaks east of the pine."
+            },720,795,19,Paper,bold,665,true);
             Label($"[ {Use} ]   Lower spyglass",720,854,20,Paper,bold,450,true);
             return;
         }
@@ -149,10 +156,19 @@ public partial class Game
         }
         else if (beach is { Exploring:true } area)
         {
-            string errand = area.Delivering ? "Take the letter to Fig by the pier" : area.Caught && !area.Fed ? $"Bring the {Fish} to {Cook}" :
+            string errand = area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
+                area.Chorus && !area.Clear ? "Mara will silence Vesper at the start of each verse" :
+                area.Lights is >0 and <3 && area.Secret==Secret.Chimes ? $"Find Mara’s song   ·   {area.Lights}/3 shells" :
+                area.Lights is >0 and <4 && area.Secret==Secret.Relay ? $"Light the rooftops   ·   {area.Lights}/4 lanterns" :
+                area.Delivering ? "Take the letter to Fig by the pier" : area.AskedWren && !area.Mail ? "Find Fig’s letter at the far shrine" :
+                area.Caught && !area.Fed ? $"Bring the {Fish} to {Cook}" :
                 area.Asked && !area.Fed ? $"Catch a {Fish} in the cove" :
                 area.Dug && !area.Rigged ? "Bring the tackle to the torn sail" : "";
-            Label(errand,720,834,21,SeaGlass,bold,680,true);
+            if (errand.Length>0)
+            {
+                Frame(new(379,810,682,49),new(Dark,.86f),new(SeaGlass,.46f),12);
+                Label(errand,720,834,20,SeaGlass,bold,650);
+            }
         }
         else if (beach == null && run.Stage == 0 && run.Wave < 2)
             Label((Pad ? "Left stick" : "WASD") + " to sail   ·   Ship fires automatically",720,834,21,Paper,bold,680,true);

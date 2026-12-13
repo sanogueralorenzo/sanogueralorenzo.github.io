@@ -256,11 +256,18 @@ public static partial class EnvironmentArt3D
         }
         if (index==3)
         {
-            Rock(art,P(0,top,-2.71f),P(2.29f,.87f,1.34f),rng.Next());
-            TreeAt(art,P(0,top+.7f,-2.77f),2.24f,rng.Next(),style:Tree.Cypress);
+            float x=Itinerary.Terrain[(int)isle].Pine.X*.01f;
+            Rock(art,P(x,top,-2.71f),P(2.29f,.87f,1.34f),rng.Next());
+            TreeAt(art,P(x,top+.7f,-2.77f),2.24f,rng.Next(),style:Tree.Cypress);
         }
         if (index==4) SalvageCamp(art,P(side*1.14f,top,-1.87f));
         if (isle==Isle.Orchard) OrchardPost(art,index,top,ref rng);
+        else if (index>=6)
+        {
+            if (isle==Isle.Village) Rooftops(art,index,top);
+            else if (isle==Isle.Wreck) Breakers(art,index,top,ref rng);
+            else ChoirCliffs(art,index,top);
+        }
     }
 
     static void SalvageCamp(Sculptor art,Vector3 at)

@@ -11,6 +11,8 @@ public partial class OceanView3D : Node3D
     public float Impact { get; private set; }
     public float LandZoom { get; private set; }
     public Vector2 Camera { get; private set; }
+    static readonly Place[][] districts = Itinerary.Islands.Select(island =>
+        StartingArea.Places.Where(p=>p==island || p.Kind==PlaceKind.Terrace && p.Style/10==island.Style).ToArray()).ToArray();
     IReadOnlyList<Place>? loaded;
     readonly Dictionary<string, Node3D> scenery = new();
     readonly Dictionary<Enemy, Node3D> creatures = new();
@@ -91,14 +93,16 @@ public partial class OceanView3D : Node3D
             var track = player.Lerp(player * new Vector2(.13f,.17f),1-explore);
             var look = NauticalPalette.G(shore.Velocity) * (.22f*explore);
             focus = focus.Lerp(center + track + look + new Vector2(0,-51-shore.Elevation), crossing);
-            size = Mathf.Lerp(seaSize, Mathf.Lerp(10.65f,8.5f,explore), crossing);
+            float port = Mathf.SmoothStep(2180,3100,player.Y)*(1-Mathf.SmoothStep(240,850,Mathf.Abs(player.X)));
+            focus.Y -= 638*port*crossing;
+            size = Mathf.Lerp(seaSize,Mathf.Lerp(10.65f,8.5f,explore)+port*12.6f,crossing);
         }
         soaring = Mathf.MoveToward(soaring,shore is { Flying:true } ? 1 : 0,dt*.95f);
         if (soaring>0)
         {
             float ease = Mathf.SmoothStep(0,1,soaring);
-            focus += new Vector2(175,380)*ease;
-            size = Mathf.Lerp(size,22,ease);
+            focus += new Vector2(430,875)*ease;
+            size = Mathf.Lerp(size,32,ease);
         }
         if (panorama > 0)
         {
@@ -119,7 +123,7 @@ public partial class OceanView3D : Node3D
             focus = Home;
             if (!ReducedMotion) focus += new Vector2(11 * Mathf.Sin(Clock * .22f), 7 * Mathf.Cos(Clock * .18f));
         }
-        Camera = ReducedMotion && shore!=null ? focus : Camera.Lerp(focus, 1 - Mathf.Exp(-dt * (Menu ? 3 : 7)));
+        Camera = ReducedMotion && shore!=null ? focus : Camera.Lerp(focus, 1 - Mathf.Exp(-dt * (Menu ? 3 : panorama>0 ? 12 : 7)));
         var shake = ReducedMotion ? Vector2.Zero : new Vector2(Mathf.Sin(Clock * 98), Mathf.Cos(Clock * 112)) * Impact * 6;
         stage.Follow(Camera + shake, size);
         float shade = victory ? .34f : Menu ? .64f : Voyage.Stage switch { 0 => .04f, 1 => .60f, _ => 1 };
@@ -130,7 +134,7 @@ public partial class OceanView3D : Node3D
         beacons.Sync(Voyage, Clock, Finale);
         SyncBoat();
         var subject = hero.Visible ? hero.Position : boat.Position;
-        silhouette.SetShaderParameter("focus",new Vector4(subject.X,subject.Y,subject.Z,hero.Visible ? .46f : 1.36f));
+        silhouette.SetShaderParameter("focus",new Vector4(subject.X,subject.Y,subject.Z,hero.Visible ? .92f : 1.36f));
         SyncEnemies();
         effects.Sync(Voyage, Clock, dt);
         shoreEffects.Sync(Voyage, Clock, dt);
@@ -138,9 +142,10 @@ public partial class OceanView3D : Node3D
 
     void SyncScenery()
     {
-        if (loaded != Voyage.World.Places)
+        var places = Voyage.Beach==null ? Voyage.World.Places : districts[Voyage.Island.Style];
+        if (loaded != places)
         {
-            loaded = Voyage.World.Places;
+            loaded = places;
             foreach (var id in scenery.Keys.Where(id => !loaded.Any(p => p.Id == id)).ToArray())
             {
                 scenery[id].QueueFree();
@@ -154,11 +159,10 @@ public partial class OceanView3D : Node3D
         {
             if (place.Kind == PlaceKind.Causeway || !(OceanWorld.IsSolid(place) || place.Kind == PlaceKind.Whirlpool)) continue;
             var delta = place.Position - new V2(Camera.X,Camera.Y);
-            bool visible = panorama >= .1f
-                ? place.Id == Voyage.Island.Id || place.Id.StartsWith(Voyage.Island.Id+":")
-                : Math.Abs(delta.X) < 1550 + place.Radius && Math.Abs(delta.Y) < 1480 + place.Radius + (place.Kind==PlaceKind.Terrace ? 880 : 0);
+            bool visible = panorama>0 || soaring>0 ||
+                Math.Abs(delta.X)<1550+place.Radius && Math.Abs(delta.Y)<1480+place.Radius+(place.Kind==PlaceKind.Terrace ? 880 : 0);
             if (scenery.TryGetValue(place.Id,out var node)) node.Visible = visible;
-            else if (visible && delta.LengthSquared() < nearest)
+            else if ((visible || Voyage.Beach!=null) && delta.LengthSquared() < nearest)
             {
                 nearest = delta.LengthSquared();
                 incoming = place;

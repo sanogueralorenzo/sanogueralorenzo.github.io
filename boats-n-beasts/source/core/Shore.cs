@@ -92,6 +92,11 @@ public sealed partial class Shore
         {
             p = Map.Walk(p);
             if (island==0) p = Outside(p,Site(Stop.Post),68);
+            if (risky)
+            {
+                p = Outside(p,Site(Stop.Diver),64);
+                p = Outside(p,Site(Stop.Hunter),64);
+            }
             p = Outside(p,Site(Stop.Cook),69);
             p = Outside(p,Site(Stop.Rigger),69);
             if (!Dug && Secret!=Secret.Chest) p = Outside(p,Site(Stop.Cache),64);
@@ -158,7 +163,12 @@ public sealed partial class Shore
         }
         if (move.LengthSquared() > .01f && Strike <= 0) Heading = Angle(move);
         Velocity = Vector2.Lerp(Velocity, move * (Strike > 0 ? 165 : 235), 1 - MathF.Exp(-23 * dt));
-        Position = OnLand(Position + Velocity * dt, 17);
+        var step = Position + Velocity * dt;
+        if (!Exploring)
+            foreach (var e in Enemies)
+                if (!e.Emerging)
+                    step = Outside(step,e.Position,Math.Min(e.Radius+24, Vector2.Distance(Position,e.Position)+125*dt));
+        Position = OnLand(step,17);
     }
 
     void Slash()

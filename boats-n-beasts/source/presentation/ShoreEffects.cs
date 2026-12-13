@@ -90,11 +90,14 @@ public partial class ShoreEffects : Node3D
             {
                 var pool = Point(shore.Site(Stop.Angler)+new V2(9,183),.05f-shore.Elevation*.01f);
                 var tip = foot+new Vector3(.71f,1.25f,.56f);
-                paint.Ribbon(foot+new Vector3(.18f,.36f,.11f),tip,.027f,.012f,Gold);
+                var grip = foot+new Vector3(.18f,.36f,.11f);
+                paint.Ribbon(grip,tip,.061f,.029f,Navy);
+                paint.Ribbon(grip+Vector3.Up*.009f,tip+Vector3.Up*.009f,.036f,.015f,Gold);
                 paint.Ribbon(tip,pool,.009f,.005f,Pearl);
                 Disc(pool,shore.Bite ? .051f : .103f,Ruby);
                 paint.Arc(pool,.18f+(time*1.7f%1)*.34f,0,Mathf.Tau,shore.Bite ? .045f : .014f,Foam);
             }
+            if (shore.Flying) return;
             paint.Arc(foot, .275f, 0, Mathf.Tau, .033f, Navy, 28);
             Disc(foot, .235f, new(Navy, .34f));
             paint.Arc(foot, .266f, 0, Mathf.Tau, .015f, shore.Riposte > 0 ? Pearl : Gold, 28);

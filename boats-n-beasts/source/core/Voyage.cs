@@ -32,7 +32,7 @@ public sealed partial class Voyage
     public bool Rescued { get; private set; }
     public bool Assist { get; set; }
     public float PulseCooldown { get; private set; }
-    public float PulseDelay { get; private set; } = 6;
+    public float PulseDelay => PipsBell ? 4 : 6;
     public bool Risky { get; private set; }
     public bool RouteChosen { get; private set; }
     public Blessing Gift { get; private set; }

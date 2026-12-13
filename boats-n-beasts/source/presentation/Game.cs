@@ -104,7 +104,7 @@ public partial class Game : Node2D
                 else Say("Vesper", "Give me the last note and you can go home.");
                 break;
             case "choice":
-                Say("Pip", "Over here! The choir scattered my lanterns.");
+                Say("Pip",run.PipsBell ? "That’s my bell! Did Dad send you? Help me find my lanterns." : "Over here! The choir scattered my lanterns.");
                 break;
             case "pip":
                 Say("Pip", run.Risky ? "Two silver, as promised. Don’t tell the guild." : "That’s all three. Let me patch your hull.");
@@ -116,7 +116,7 @@ public partial class Game : Node2D
                 Say("Pip", "Stay inside the circle. I’ll patch you up!");
                 break;
             case "saved":
-                Say("Pip", ev.Value > 0 ? "Good as new. You’ve got one bell left." : "I can make it home from here.");
+                Say("Pip",run.PipsBell ? "I’m going home. Bet Dad’s still got the stove on." : ev.Value > 0 ? "Good as new. You’ve got one bell left." : "I can make it home from here.");
                 break;
             case "boss":
                 Say("Vesper", "I keep the voices of the lost. Do you want to hear hers?");

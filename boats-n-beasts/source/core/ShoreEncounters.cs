@@ -21,7 +21,7 @@ public sealed partial class Shore
     public bool Seeking { get; private set; }
     public Vector2 Relic { get; private set; }
     public Enemy? Crown { get; private set; }
-    int nextId, pattern, phase;
+    int nextId, pattern, phase, silencedPhase = -1;
     float respite, warningDelay;
     bool buried;
 
@@ -36,7 +36,7 @@ public sealed partial class Shore
         events.Add(new("wave", Position, Wave));
         if (island == 1)
         {
-            SignalProgress = 0;
+            SignalProgress = risky ? 0 : Lights*.16f;
             Signal = Wave switch
             {
                 1 => new(233, 234),
@@ -234,6 +234,15 @@ public sealed partial class Shore
 
     void CrownAttack(Enemy e)
     {
+        if (Chorus && pattern==phase && silencedPhase!=phase)
+        {
+            silencedPhase = phase;
+            e.AttackClock = 2.4f;
+            events.Add(new("silence",e.Position));
+            events.Add(new("tide",e.Position,225));
+            events.Add(new("signal",e.Position));
+            return;
+        }
         float tempo = 1 - phase * .07f;
         var side = new Vector2(-e.Direction.Y, e.Direction.X);
         float duration = 0;

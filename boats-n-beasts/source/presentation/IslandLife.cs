@@ -22,6 +22,11 @@ public partial class Game
         Stop.Kite => "Fly to the cove",
         Stop.Letter => "Take the sealed letter",
         Stop.Honey => "Taste the wild honey",
+        Stop.EastGate or Stop.Roof or Stop.Garden or Stop.WestGate => "Light a sky lantern",
+        Stop.Diver => shore.Charter ? "Hire Minnow   ·   Mines" : "Talk to Minnow",
+        Stop.Hunter => shore.Charter ? "Hire Pike   ·   Harpoon" : "Talk to Pike",
+        Stop.Charter => "Sign the ship’s articles",
+        Stop.Shell or Stop.Conch or Stop.Pearl => "Listen to the shell",
         Stop.Lookout => shore.Surveying ? "Put away spyglass" : "Survey the island",
         _ => ""
     };
@@ -31,6 +36,16 @@ public partial class Game
         string bank = run.Stage==0 || run.Stage==1 && run.Risky ? "west" : "east";
         switch (kind)
         {
+            case "kindle": Say("Dot","Each lantern you light shortens the wait in the summit circle."); break;
+            case "festival": Say("Dot","The whole street is lit! Three silver for the lamplighter."); break;
+            case "articles": Say("Deckhands","Sign the articles at the far wreck. One berth, two of us."); break;
+            case "charter": Say("Ship’s articles","Choose Minnow by the water for mines or Pike up high for a harpoon.",5); break;
+            case "diver": Say("Minnow","I’ll lay mines off the stern. Keep her moving, Captain."); break;
+            case "hunter": Say("Pike","I’ll pull them close. Watch for my harpoon."); break;
+            case "shell": Say("Mara","I left three notes out here. You used to whistle them."); break;
+            case "conch": Say("Mara","When the lights went out, I followed your voice."); break;
+            case "pearl": Say("Mara","Sing it back to me. Drown her out."); break;
+            case "silence": Say("Mara","She can’t sing over both of us. Now!",2); break;
             case "post": Say("Wren","Fig’s letter blew to the far shrine. West for honey, north for kites.",5); break;
             case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
             case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
@@ -52,7 +67,6 @@ public partial class Game
             case "buried": Say(run.Beach?.Secret switch { Secret.Salvage => "Lost cargo", Secret.Relay => "Lantern prize", Secret.Chimes => "Mara’s gift", _ => "Buried chest" },"Three silver and a brass block. Find the torn sail."); break;
             case "rig": Say("Rigger","Lost my tackle. Ask at the inn, by the pier."); break;
             case "fitted": Say("Rigger",run.Stage==2 ? "Honed for the reef. Your strikes hit 15% harder." : "Faster sails and reload. Sharper strikes on this island."); break;
-            case "view": Say("Spyglass",run.Stage==0 ? "Beyond the lone pine, follow the red pennants." : "The tall light calls. Move to lower the glass."); break;
             case "ration": Say("Provisions","Hot soup. Just in time.   +26 HP",2); break;
         }
     }
@@ -62,6 +76,7 @@ public partial class Game
         if (shore.Flying || shore.Climbing) return;
         if (shore.Surveying)
         {
+            if (run.Stage==0) Marker(run.Island.Position+shore.Site(Stop.Post),"Post",SeaGlass);
             Marker(run.Island.Position+Headlands.Jetty,"Pier",SeaGlass);
             Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
             Marker(run.Island.Position+shore.Site(Stop.Angler),"Fishing cove",SeaGlass);
@@ -88,7 +103,9 @@ public partial class Game
             var goal = shore.Waypoint(run.LitHere);
             Marker(run.Island.Position+goal,"",Brass);
         }
-        foreach (var (stop,name) in new[]{(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
+        foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
+            (Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
+            (Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
         {
             if (!shore.Available(stop) || stop==shore.Nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
@@ -131,13 +148,35 @@ public static partial class SalvageArt
     public static Node3D Local(Stop stop)
     {
         var b = new ActorGeometry();
-        if (stop is Stop.Cook or Stop.Rigger or Stop.Post)
+        if (stop is Stop.Shell or Stop.Conch or Stop.Pearl)
+        {
+            for (int i=-5;i<=5;i++)
+            {
+                float a=i*.24f;
+                var tip = new Vector3(.38f*Mathf.Sin(a),.13f+.31f*Mathf.Cos(a),-.21f*Mathf.Cos(a));
+                b.Tube([new(0,.07f,.14f),tip],[.021f,.057f],i%2==0 ? Ivory : Straw,7);
+            }
+            b.Sphere(new(0,.189f,.025f),Vector3.One*.096f,Ivory);
+        }
+        else if (stop is Stop.Cook or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
         {
             Traveler(b, Vector3.Zero, 1, false);
             if (stop==Stop.Cook)
             {
                 for (int i=-1;i<=1;i++) b.Sphere(new(i*.105f,.731f,0),new(.119f,.12f,.137f),Ivory);
                 b.RoundBox(new(0,.276f,-.139f),new(.218f,.199f,.023f),.01f,Ivory);
+            }
+            else if (stop==Stop.Diver)
+            {
+                b.Sphere(new(0,.574f,0),Vector3.One*.226f,Brass);
+                b.Sphere(new(0,.574f,-.16f),new(.172f,.155f,.085f),Jade);
+                for (int i=-1;i<=1;i++) b.Tube([new(i*.073f,.46f,-.235f),new(i*.073f,.69f,-.235f)],.014f,Gold);
+            }
+            else if (stop==Stop.Hunter)
+            {
+                b.Tube([new(.18f,0,0),new(.24f,.95f,0)],.026f,Timber);
+                b.Crystal(new(.24f,.99f,0),new(.086f,.17f,.082f),Ivory);
+                b.Sphere(new(0,.655f,0),new(.18f,.096f,.18f),Red);
             }
             else if (stop==Stop.Post)
             {

@@ -30,6 +30,6 @@ public static class StartingArea
         new("home:rock", PlaceKind.Rock, new(-1010, -587), 52, 73),
         new("home:current", PlaceKind.Current, new(1250, -160), 245, 0)
     ]);
-    public static bool Contains(ChunkKey key) => key.X is >= -1 and <= 10 && key.Y is >= -6 and <= 3;
+    public static bool Contains(ChunkKey key) => key.X is >= -1 and <= 13 && key.Y is >= -8 and <= 3;
     public static OceanChunk Generate(ChunkKey key) => new(key, Places.Where(p => OceanWorld.KeyAt(p.Position) == key).ToArray());
 }

@@ -2,10 +2,9 @@ using System.Numerics;
 namespace BoatsNBeasts.Core;
 
 public readonly record struct Terrace(Vector2 Center, float Radius, float Height);
-public readonly record struct Crossing(int From, int To, Vector2 Start, Vector2 End, float Bottom, float Top, float Width)
+public readonly record struct Crossing(int From, int To, Vector2 Start, Vector2 End, float Bottom, float Top, float Width, bool Ridge)
 {
     public float Length => Vector2.Distance(Start,End);
-    public bool Ridge => From==0 && To==1 || From==1 && To==3 || From is 3 or 4 or 7 or 9 || From==6 && To==7;
     public bool Ladder => From==2;
     public float Progress(Vector2 point) => Math.Clamp(Vector2.Dot(point - Start, End - Start) / Vector2.DistanceSquared(Start, End), 0, 1);
     public float Rise(float progress)
@@ -26,6 +25,9 @@ public sealed class Headlands
     public readonly Terrace[] Areas;
     public readonly Crossing[] Trails;
 
+    readonly int[] downhill;
+    public Vector2 Pine { get; }
+
     public Headlands(uint style)
     {
         int sign = style is 1 or 3 ? -1 : 1;
@@ -37,18 +39,14 @@ public sealed class Headlands
             new(new(-sign*(style==1 ? 940 : style==3 ? 960 : 1240), style == 1 ? 710 : 980), 421, 340),
             new(new(sign*(style==3 ? 1040 : 1270), style == 3 ? 2520 : 2320), 404, 158),
             new(Vector2.Zero, 552, Peak),
-            .. style==0 ? new Terrace[] {
-                new(new(-2340,295),457,520),
-                new(new(-2100,-1120),443,875),
-                new(new(-3340,-2020),489,635),
-                new(new(-3650,-475),440,212)
-            } : []
+            .. Backcountry(style)
         ];
+        Pine = new(style==1 ? -119 : style==2 ? 110 : 0,-271);
         buildings = [
             (Port + new Vector2(-sign*232,-250),106),
             (Port + new Vector2(sign*275,-207),73),
             (Areas[2].Center + new Vector2(-sign*127,-195),86),
-            (Areas[3].Center + new Vector2(0,-271),91),
+            (Areas[3].Center + Pine,91),
             (Areas[4].Center + new Vector2(sign*114,-187),61),
             (turn + new Vector2(sign*244,-233),style==1 ? 116 : 55),
             .. style==0 ? new (Vector2,float)[] {
@@ -57,17 +55,45 @@ public sealed class Headlands
                 (Areas[9].Center+new Vector2(-278,-69),53),
                 (Areas[9].Center+new Vector2(-222,-145),53),
                 (Areas[9].Center+new Vector2(-166,-221),53)
+            } : style==1 ? new (Vector2,float)[] {
+                (Areas[6].Center+new Vector2(168,-141),68),
+                (Areas[7].Center+new Vector2(-168,-141),68),
+                (Areas[8].Center+new Vector2(168,-141),68),
+                (Areas[9].Center+new Vector2(-168,-141),68)
+            } : style==2 ? new (Vector2,float)[] {
+                (Areas[6].Center+new Vector2(206,-145),65),
+                (Areas[8].Center+new Vector2(0,-196),62),
+                (Areas[9].Center+new Vector2(164,-218),64)
             } : []
         ];
-        Crossing Join(int from, int to, float width)
+        Crossing Join(int from, int to, float width,bool ridge=false)
         {
             var a = Areas[from]; var b = Areas[to];
             var along = Vector2.Normalize(b.Center - a.Center);
-            return new(from, to, a.Center + along * (a.Radius - 142), b.Center - along * (b.Radius - 142), a.Height, b.Height, width);
+            return new(from, to, a.Center + along * (a.Radius - 142), b.Center - along * (b.Radius - 142), a.Height, b.Height, width,ridge);
         }
-        Trails = [Join(0,1,94),Join(1,5,85),Join(0,2,68),Join(2,3,60),Join(1,3,63),Join(0,4,71),Join(4,1,64),
-            .. style==0 ? new[] { Join(3,6,84),Join(6,7,93),Join(6,9,70),Join(9,8,80),Join(7,8,75) } : []];
+        Crossing[] spur = style switch
+        {
+            0 => [Join(3,6,84,true),Join(6,7,93,true),Join(6,9,70),Join(9,8,80,true),Join(7,8,75,true)],
+            1 => [Join(3,6,78),Join(6,7,68),Join(7,8,79,true),Join(8,9,65),Join(9,4,81,true)],
+            2 => [Join(3,6,80,true),Join(6,7,67),Join(7,8,62),Join(6,9,85,true),Join(9,8,70)],
+            _ => [Join(3,6,85,true),Join(6,7,74,true),Join(7,8,64),Join(8,9,86,true),Join(9,6,72)]
+        };
+        Trails = [Join(0,1,94,true),Join(1,5,85),Join(0,2,68),Join(2,3,60),Join(1,3,63,true),Join(0,4,71),Join(4,1,64,true),.. spur];
+        downhill = style switch { 1 => [3,6,9,4], 3 => [3,6,9,6], _ => [3,6,7,6] };
     }
+
+    static Terrace[] Backcountry(uint style) => style switch
+    {
+        0 => [new(new(-2340,295),457,520),new(new(-2100,-1120),443,875),
+              new(new(-3340,-2020),489,635),new(new(-3650,-475),440,212)],
+        1 => [new(new(1120,-360),270,510),new(new(335,-1000),270,690),
+              new(new(-625,-905),305,610),new(new(-930,65),290,345)],
+        2 => [new(new(-1900,-180),389,447),new(new(-3210,-480),451,91),
+              new(new(-2800,-1980),478,584),new(new(-1420,-1510),405,870)],
+        _ => [new(new(2220,535),453,485),new(new(2770,-880),384,810),
+              new(new(4040,-1770),432,1060),new(new(4080,130),503,320)]
+    };
 
     public Crossing Ladder => Trails[3];
     public bool Climbing(Vector2 position)
@@ -93,13 +119,13 @@ public sealed class Headlands
             foreach (var crossing in Trails)
             {
                 if (Vector2.Distance(point,crossing.Nearest(point)) > crossing.Width) continue;
-                bool forward = crossing.From switch { >= 6 or 3 => false, 0 => crossing.To==1 && !back, 1 => crossing.To==5 && !back, _ => !back };
+                bool forward = crossing.From switch { >= 6 => downhill[crossing.From-6]==crossing.To, 3 => false, 0 => crossing.To==1 && !back, 1 => crossing.To==5 && !back, _ => !back };
                 return Areas[forward ? crossing.To : crossing.From].Center;
             }
         }
         if (area==0 && back) return Jetty;
         if (area==5 && !back) return Vector2.Zero;
-        int next = area switch { 0 or 5 or 3 => 1, 1 => back ? 0 : 5, 2 => back ? 0 : 3, 6 => 3, 7 or 9 => 6, 8 => 7, _ => back ? 0 : 1 };
+        int next = area switch { 0 or 5 or 3 => 1, 1 => back ? 0 : 5, 2 => back ? 0 : 3, >= 6 => downhill[area-6], _ => back ? 0 : 1 };
         var center = Areas[area].Center;
         var destination = Areas[next].Center;
         var axis = Vector2.Normalize(destination-center);
