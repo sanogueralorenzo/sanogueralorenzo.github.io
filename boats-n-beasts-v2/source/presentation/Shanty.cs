@@ -8,7 +8,7 @@ sealed class Shanty
     static readonly int[][] Chords = [[50,53,57,62],[46,50,53,58],[48,52,55,60],[45,49,52,57],[53,57,60,65],[43,46,50,55]];
     static readonly int[][] Changes = [
         [0,1,4,2,0,5,3,0], [0,2,1,3,0,4,2,0], [1,4,2,0,5,0,3,3],
-        [0,5,1,3,0,2,3,0], [5,0,2,3,1,2,0,3], [0,1,4,2,5,0,3,0]
+        [0,5,1,3,0,2,3,0], [5,0,2,3,1,2,0,3]
     ];
     static readonly int[][] Tune = [
         [74,77,81,79,77,74,72,74], [77,74,70,72,74,77,79,77],
@@ -25,9 +25,19 @@ sealed class Shanty
     readonly Player[] voices=new Player[64];
     readonly Vector2[] echo=new Vector2[Pulse*3/4];
     int count,head,sample;
-    float swell,level,wind,wash,spray;
-    uint noise=179;
-    public float Volume,Power,Spray;
+    float swell,level;
+    public float Volume,Power;
+
+    public Shanty()
+    {
+        swell=1;
+        for(int tick=0;tick<Changes.Length*8*16;tick++)
+        {
+            Arrange(tick);
+            count=0;
+        }
+        swell=0;
+    }
 
     void Play(Instrument part,int key,float gain,float pan=0,float duration=4)
     {
@@ -38,12 +48,18 @@ sealed class Shanty
     void Arrange(int tick)
     {
         int bar=tick/16, step=tick%16, eighth=step/2;
-        int chord=Changes[bar/8][bar%8];
+        int passage=bar/8;
+        if (passage==Changes.Length || passage==2 && bar%8<4) return;
+        int chord=Changes[passage][bar%8];
         var notes=Chords[chord];
         var tune=Tune[chord];
         float drums=Math.Clamp(swell*1.6f-.18f,0,1), strings=Math.Clamp(swell*1.8f-.48f,0,1);
         float horns=Math.Clamp(swell*3-1.9f,0,1);
-        float melody=bar%8<4 ? .45f+.42f*swell : 0;
+        float melody=passage is 0 or 4 && bar%8<4 ? .45f+.42f*swell : 0;
+        if (passage==1) { strings=0;drums*=.55f;horns=0; }
+        if (passage==2) { strings=drums=horns=0; }
+        if (passage==3) horns=0;
+        bool answer=passage is 1 or 2 || bar%8 is 4 or 5;
         float accent=step%4==0 ? 1:.58f;
         if (step==0)
         {
@@ -54,7 +70,7 @@ sealed class Shanty
         if (step%2==0)
         {
             int pitch=notes[eighth switch {0 or 7=>0,1 or 5=>2,2 or 4=>1,_=>3}];
-            Play(Piano,pitch+12,.103f*accent,.18f);
+            if (step%4==0 || passage is 0 or 4) Play(Piano,pitch+12,.092f*accent,.22f);
             Play(Mandolin,pitch,.092f*drums,-.38f);
             int index=(eighth+(bar%4==2?2:0))%8;
             if (bar%8==7 && step>=8) index=step==8?2:0;
@@ -63,9 +79,10 @@ sealed class Shanty
             {
                 float length=step is 0 or 8 ? .94f:.43f;
                 Play(Whistle,lead,.075f*melody,-.28f,length);
-                Play(Fiddle,lead-12,.12f*strings,.27f,length);
+                if (answer) Play(Mandolin,lead,.102f,.32f);
+                else if (bar%8!=7) Play(Fiddle,lead-12,.083f*strings,.27f,length);
             }
-            if (step is 0 or 6 or 8 or 12)
+            if (step is 0 or 8 || step is 6 or 12 && passage!=2)
                 Play(Bass,notes[step==6 ? 2:0]-12,.17f*(.42f+drums*.58f),0,step==0 ? 1.42f:.85f);
             Play(Tambourine,0,(step%4==0?.041f:.075f)*drums,.35f);
         }
@@ -81,10 +98,9 @@ sealed class Shanty
     {
         const int unit=Pulse/4;
         if (sample%unit==0) Arrange(sample/unit);
-        sample=(sample+1)%(Pulse*4*8*Changes.Length);
+        sample=(sample+1)%(Pulse*4*8*(Changes.Length+1));
         swell+=(Power-swell)*.000065f;
         level+=(Volume-level)*.001f;
-        spray+=(Spray-spray)*.003f;
         Vector2 sum=default;
         for(int i=count-1;i>=0;i--)
         {
@@ -96,11 +112,6 @@ sealed class Shanty
         echo[head]=sum+new Vector2(delay.Y,delay.X)*.31f;
         head=(head+1)%echo.Length;
         sum=(sum+delay*.205f)*level;
-        noise=unchecked(noise*1664525+1013904223);
-        float white=noise/2147483648f-1;
-        wash+=(white-wash)*.095f;
-        wind+=(wash-wind)*.012f;
-        sum+=Vector2.One*((wash-wind)*(.02f+swell*.11f+spray*.25f)+wind*(.13f+spray*.39f));
         return new(sum.X/(1+.55f*Math.Abs(sum.X)),sum.Y/(1+.55f*Math.Abs(sum.Y)));
     }
 }

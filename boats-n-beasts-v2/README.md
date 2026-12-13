@@ -1,6 +1,6 @@
 # Boats ’n’ Beasts · The Cursed Seas
 
-Free sailing in an open archipelago. Choose a sail at port, carve around islands and catch a burst of speed from whirlpools. Visit Three Bells Cove on foot from the menu. See the [six development phases](DESIGN.md).
+Free sailing in an open archipelago. Skim along an island’s shallows without touching land to earn a golden wake, extra speed and an instant dash refill. Whirlpool foam gives another burst. The gold pointer leads home. See the [six development phases](DESIGN.md).
 
 ## Play on macOS
 
@@ -10,4 +10,10 @@ Use .NET 10 and Godot 4.7.2 .NET with Forward+. Set `GODOT_BIN` if needed. The l
 ./run.command
 ```
 
-Steer with WASD, arrows, the left stick or a held click. Release to coast. Turn sharply to drift. Tap Space, controller A or right click to dash. Esc or Start pauses. Use left and right at port to change sails.
+| Action | Keyboard | Controller | Mouse |
+| --- | --- | --- | --- |
+| Steer | WASD or arrows | Left stick or D-pad | Hold left click |
+| Dash | Space | A | Right click |
+| Dock at low speed | E | X | Click the pier |
+
+Release to coast. Turn sharply to drift. Press Esc or Start to pause and access settings. Choose a sail with left and right at port.

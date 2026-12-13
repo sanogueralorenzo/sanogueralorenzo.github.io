@@ -66,7 +66,7 @@ public partial class Game
         Text("Free sailing",348,369,24,Mint);
         Button("Set sail",348,468,Start,408,72);
         Button("Three Bells Cove",348,552,Land,408);
-        Button("Controls & sound",348,624,()=>Show(Page.Guide),408);
+        Button("Controls & sound",348,624,Guide,408);
         Button("Quit",348,696,CloseGame,408);
         Text("S E L E C T   A   S A I L",1050,719,18,Gold,body,true);
         Button("‹",809,786,()=>ChangeRig(-1),56,58);
@@ -85,7 +85,7 @@ public partial class Game
             Text("Steer with WASD, arrows, left stick or a held click.",720,288,22,Mint);
             Text("Release to coast. Turn sharply to drift.",720,331,22,Cream);
             Text("Dash with Space, controller A or right click.",720,374,22,Cream);
-            Text("Skim a whirlpool for a burst of speed.",720,417,22,Gold);
+            Text("Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
             Button($"Music   ·   {volume*100:0}%",720,505,()=>{
                 volume=volume>=.99f?0:Math.Min(1,volume+.25f);
                 Save();
@@ -95,16 +95,17 @@ public partial class Game
                 Save();
             });
             Button(still?"Camera   ·   Steady":"Camera   ·   Dynamic",720,651,()=>{still=!still;Save();});
-            Button("Return to port",720,724,Back);
+            Button(guideFromPause?"Back to pause":"Return to port",720,724,Back);
         }
         else
         {
             Text("Hove to",720,267,58,Cream,title);
             Text("Release to coast. Turn sharply to drift.",720,358,23,Mint);
-            Text("Steer   WASD      Dash   Space",720,410,21,Gold);
-            Button("Resume",720,527,Back);
-            Button("Restart at harbor",720,601,Start);
-            Button("Return to port",720,675,Port);
+            Text($"{SteerTip}     ·     {DashTip}",720,410,21,Gold);
+            Button("Resume",720,500,Back);
+            Button("Controls & sound",720,574,Guide);
+            Button("Restart at harbor",720,648,Start);
+            Button("Return to port",720,722,Port);
         }
     }
     void SailingHud()
@@ -119,14 +120,41 @@ public partial class Game
                 DrawLine(p,p+direction*(boat.Boost*(42+i%7*15)),new Color(Cream,boat.Boost*.3f),1+i%2,true);
             }
         }
-        Plate(new(36,759,203,107),new Color(Ink,.78f),new Color(Gold,.5f));
-        Text($"{boat.Speed*.19438f:0}",91,794,38,Cream,number);
-        Text("KNOTS",177,800,16,Dim);
-        Text("DASH",80,840,15,boat.Charge>=1?Gold:Dim);
-        DrawLine(new(116,840),new(213,840),Ink,7);
-        DrawLine(new(116,840),new(116+97*boat.Charge,840),boat.Charge>=1?Gold:Mint,5);
-        if (boat.Time<5)
-            Text("WASD to steer    ·    Space to dash    ·    Esc to pause",720,820,22,new Color(Cream,Math.Min(1,5-boat.Time)),body,true);
+        var home=sea.Project(boat.World.Berth)-sea.Project(boat.Position);
+        var dial=new Vector2(98,811);
+        Plate(new(70,768,184,86),new Color(Ink,.82f),new Color(Gold,.55f));
+        DrawCircle(dial,54,new Color(Ink,.95f),true,-1,true);
+        DrawArc(dial,52,0,Mathf.Tau,80,new Color(Gold,.76f),1.6f,true);
+        DrawArc(dial,43,0,Mathf.Tau,72,new Color(Dim,.37f),1.4f,true);
+        for (int i=0;i<16;i++)
+        {
+            var n=Vector2.FromAngle(i*Mathf.Tau/16);
+            DrawLine(dial+n*43,dial+n*(i%4==0?36:40),Dim,1.5f,true);
+        }
+        if (home.Length()>120)
+        {
+            var n=home.Normalized();
+            var a=n.Orthogonal()*8;
+            DrawColoredPolygon([dial+n*52,dial+n*35+a,dial+n*35-a],Gold);
+        }
+        Text($"{boat.Speed*.19438f:0}",dial.X,dial.Y-4,27,boat.Surf>0?Gold:Cream,number);
+        Text("KN",dial.X,dial.Y+17,12,Dim);
+        Text("DASH",198,798,16,boat.Charge>=1?Gold:Dim);
+        DrawLine(new(163,827),new(234,827),new Color(Dim,.32f),6);
+        DrawLine(new(163,827),new(163+71*boat.Charge,827),boat.Charge>=1?Gold:Mint,6);
+        if (readyFlash>0 && boat.Charge>=1)
+        {
+            var stern=sea.Project(boat.Position-boat.Heading*108);
+            float burst=Mathf.Sin(readyFlash*Mathf.Pi);
+            Diamond(stern,11*burst,Gold);
+            Diamond(stern,6*burst,Cream);
+            DrawArc(dial,52+(1-readyFlash)*15,0,Mathf.Tau,72,new Color(Gold,readyFlash),2,true);
+        }
+        if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
+        else if (underWay<3)
+            Text($"{SteerTip}    ·    {DashTip}",720,816,22,new Color(Cream,Math.Min(1,3-underWay)),body,true);
+        else if (underWay<7)
+            Text("Skim the shallows to refill your dash",720,816,22,new Color(Cream,Math.Clamp(Math.Min(underWay-3,7-underWay)*2,0,1)),body,true);
     }
     public override void _Draw()
     {

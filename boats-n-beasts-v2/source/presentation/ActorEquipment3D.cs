@@ -14,8 +14,8 @@ public static partial class ActorArt3D
         var deck = root.GetChild<Node3D>(0);
         deck.Position = new(0, MathF.Sin(clock * 2.4f) * .012f, 0);
         deck.Rotation = new(MathF.Sin(clock * 2.1f) * .016f - speed * .012f, 0, MathF.Sin(clock * 2.7f) * .024f);
-        float tack = MathF.Sin(root.Rotation.Y);
-        deck.GetNode<Node3D>(SailPath).Rotation = new(0,-.96f*tack*tack,0);
+        float tack = root.Rotation.Y - MathF.PI/8;
+        deck.GetNode<Node3D>(SailPath).Rotation = new(0,-MathF.PI/8-.52f*MathF.Sin(2*tack),0);
         if (deck.GetNodeOrNull<Node3D>(AimPath) is { } fitting)
             fitting.Rotation = new(0, relativeAimAngle, 0);
     }

@@ -9,6 +9,9 @@ public sealed class Archipelago
     public static readonly Vector2 Home = new(-120,-490), Spawn = new(195,-195);
     public readonly Place[] Islands;
     readonly Vector2[] origins;
+    readonly int harbor;
+    public Vector2 Port=>Islands[harbor].Position;
+    public Vector2 Berth=>Port+(Spawn-Home);
     public Archipelago()
     {
         var map = new List<Place>();
@@ -29,6 +32,7 @@ public sealed class Archipelago
             map.Add(new($"{x}:{y}",kind,at,radius,style));
         }
         Islands = map.ToArray();
+        harbor=map.FindIndex(p=>p.Kind==PlaceKind.Harbor);
         origins = Islands.Select(p=>p.Position).ToArray();
     }
     public void Center(Vector2 at)

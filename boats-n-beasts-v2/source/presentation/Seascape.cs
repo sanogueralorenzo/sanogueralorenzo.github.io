@@ -10,12 +10,14 @@ partial class Seascape : Node3D
     readonly Node3D islands=new();
     readonly List<Node3D> coast=new();
     readonly List<Whirlpool3D> pools=new();
+    readonly List<SeaBirds> flocks=new();
     readonly Node3D[] vessels=new Node3D[3];
     readonly MeshInstance3D[] sails=new MeshInstance3D[3];
     Node3D cove=null!,hero=null!;
     HarborLife harbor=null!;
-    Vector2 camera,lead;
+    Vector2 camera,lead,launch;
     float size=9,night=.68f;
+    bool isSailing;
     public float Clock {get;private set;}
     public Vector2 Project(V2 p,float height=0)=>stage.Screen(p,height)-(GetViewport().GetVisibleRect().Size-new Vector2(1440,900))*.5f;
     public V2 Aim(Vector2 p,V2 from)=>stage.WorldPoint(p)-from;
@@ -29,6 +31,12 @@ partial class Seascape : Node3D
             var art=EnvironmentArt3D.Build(p);
             if(art is HarborLife port) harbor=port;
             if(art is Whirlpool3D pool) pools.Add(pool);
+            if (p.Kind==PlaceKind.Island && p.Style%2==1)
+            {
+                var flock=new SeaBirds(p){Visible=false};
+                art.AddChild(flock);
+                flocks.Add(flock);
+            }
             islands.AddChild(art);
             coast.Add(art);
         }
@@ -41,10 +49,16 @@ partial class Seascape : Node3D
         AddChild(hero=CaptainArt.Build());
         camera=new(-391,-382);
     }
-    public void Advance(float dt,Sailing run,int rig,bool sailing,Cove? beach,bool still)
+    public void Advance(float dt,Sailing run,int rig,bool sailing,Cove? beach,bool still,bool mouse=false)
     {
         Clock+=dt;
-        if (dt==0) { lead=default;wake.Reset(); }
+        if (dt==0)
+        {
+            lead=default;
+            wake.Reset();
+            launch=sailing && !still && !isSailing ? camera-NauticalPalette.G(run.Position) : default;
+        }
+        isSailing=sailing;
         if (sailing) wake.Advance(run);
         hero.Visible=cove.Visible=beach!=null;
         islands.Visible=beach==null;
@@ -69,10 +83,12 @@ partial class Seascape : Node3D
             power=run.Power;
             at=run.Position;
             facing=run.Heading;
-            var ahead=NauticalPalette.G(run.Forward)*Math.Min(295,run.Speed*.4f);
-            lead=lead.Lerp(ahead,1-MathF.Exp(-dt*6));
-            focus=NauticalPalette.G(at)+(still?Vector2.Zero:lead);
-            zoom=still ? 13.6f : 10.5f+power*3.9f+run.Boost*1.2f;
+            var course=V2.Lerp(run.Forward,facing,.38f);
+            var ahead=mouse ? Vector2.Zero : NauticalPalette.G(course)*Math.Min(230,run.Speed*.33f);
+            lead=lead.Lerp(ahead,1-MathF.Exp(-dt*8));
+            focus=NauticalPalette.G(at);
+            if (!still) focus+=lead+launch*(1-Mathf.SmoothStep(0,.46f,run.Time));
+            zoom=still ? 12.8f : 10.75f+power*2.9f+run.Boost*1.35f;
         }
         else
         {
@@ -80,25 +96,34 @@ partial class Seascape : Node3D
             focus=new Vector2(-391,-382);
             zoom=9.62f;
         }
-        if (dt==0) { camera=focus;size=zoom; }
-        camera=camera.Lerp(focus,1-MathF.Exp(-dt*(sailing?13:6)));
+        if (dt==0 && launch==default) { camera=focus;size=zoom; }
+        camera=sailing ? focus : camera.Lerp(focus,1-MathF.Exp(-dt*6));
         size=Mathf.Lerp(size,zoom,1-MathF.Exp(-dt*4));
         night=Mathf.MoveToward(night,sailing ? .04f : .68f,dt*.34f);
-        var shake=still || !sailing ? default:Vector2.FromAngle(Clock*121)*run.Impact*7;
+        var shake=still || !sailing ? default:Vector2.FromAngle(Clock*74)*run.Impact*5;
         stage.Follow(camera+shake,size*GetViewport().GetVisibleRect().Size.Y/900);
         stage.Advance(Clock,night);
+        float halfWidth=size*GetViewport().GetVisibleRect().Size.X/18;
+        float halfDepth=size*GetViewport().GetVisibleRect().Size.Y/(18*NativeStage3D.Foreshortening);
         for(int i=0;i<coast.Count;i++)
         {
             var p=run.World.Islands[i];
             var reach=NauticalPalette.G(p.Position)-camera;
-            coast[i].Visible=Math.Abs(reach.X)<size*108+p.Radius+150 && Math.Abs(reach.Y)<size*88+p.Radius+387;
+            coast[i].Visible=Math.Abs(reach.X)<halfWidth+p.Radius+240 && Math.Abs(reach.Y)<halfDepth+p.Radius+510;
             coast[i].Position=NativeStage3D.Point(p.Position);
         }
+        foreach(var flock in flocks)
+        {
+            if (sailing) flock.Advance(dt,Clock,run);
+            else flock.Visible=false;
+        }
         stage.SetWhirlpools(beach==null ? pools : Array.Empty<Whirlpool3D>());
-        harbor.Animate(Clock,0);
+        bool near=sailing && V2.DistanceSquared(run.Position,run.World.Berth)<410*410;
+        harbor.Animate(Clock,0,1,near ? 1:null);
         boat.Position=NativeStage3D.Point(at);
-        boat.Rotation=new(sailing ? run.Boost*.17f:0,-MathF.Atan2(facing.X,-facing.Y),sailing ? -run.Bank*.34f : 0);
-        sails[rig].SetInstanceShaderParameter("canvas_wind",new Vector2(power,power*.6f));
+        DioramaSurface.Material.SetShaderParameter("vessel",new Vector3(boat.Position.X,boat.Position.Z,sailing?1:0));
+        boat.Rotation=new(sailing ? run.Boost*.21f+power*.083f-run.Impact*.1f:0,-MathF.Atan2(facing.X,-facing.Y),sailing ? -run.Bank*.34f : 0);
+        sails[rig].SetInstanceShaderParameter("canvas_wind",new Vector2(power,sailing ? Math.Min(1,run.Boost+run.Surf*.74f) : 0));
         ActorArt3D.AnimateBoat(boat,Clock,sailing ? run.Speed*.01f:0,0);
     }
 }

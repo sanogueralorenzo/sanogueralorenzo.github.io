@@ -1,11 +1,14 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public readonly record struct Helm(Vector2 Aim,bool Dash);
+public readonly record struct Helm(Vector2 Aim,Vector2? Dash=null);
+
+[Flags]
+public enum Maneuver { None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=16 }
 
 public sealed class Sailing(int rig)
 {
-    const float Recharge=1.45f;
+    const float Recharge=1.65f;
     readonly float cruise=rig==2 ? 670 : 565;
     readonly float turnRate=rig switch { 1=>10, 2=>6.4f, _=>8 };
     public readonly Archipelago World=new();
@@ -13,11 +16,22 @@ public sealed class Sailing(int rig)
     public float Speed, Bank, Time, Impact, Boost;
     public float Power=>Math.Min(1,Speed/750);
     public float Charge=>1-cooldown/Recharge;
-    float cooldown,buffer,burst,eddy;
+    public float Surf=>Math.Min(1,surf*1.5f);
+    public bool AtPort=>Vector2.DistanceSquared(Position,World.Berth)<195*195 && Speed<190;
+    public Maneuver Events {get; private set;}
+    Vector2 dashAim,shore;
+    float cooldown,buffer,burst,eddy,surf,skim,recovery;
+    string? riding,blocked;
+    float slide;
 
     public void Advance(float seconds,Helm helm)
     {
-        if (helm.Dash) buffer=.13f;
+        Events=Maneuver.None;
+        if (helm.Dash is Vector2 press)
+        {
+            buffer=.14f;
+            dashAim=OceanWorld.Unit(press,Heading);
+        }
         while (seconds>0)
         {
             float dt=Math.Min(seconds,1f/120);
@@ -30,33 +44,50 @@ public sealed class Sailing(int rig)
     void Step(float dt,Vector2 aim)
     {
         Impact=Math.Max(0,Impact-dt*4);
-        Boost=Math.Max(0,Boost-dt*2.5f);
+        Boost=Math.Max(0,Boost-dt*2.6f);
+        if (cooldown>0 && cooldown<=dt) Events|=Maneuver.Ready;
         cooldown=Math.Max(0,cooldown-dt);
-        eddy-=dt;
+        eddy=Math.Max(0,eddy-dt);
+        surf=Math.Max(0,surf-dt);
+        recovery=Math.Max(0,recovery-dt);
         float throttle=Math.Min(1,aim.Length());
         var intent=OceanWorld.Unit(aim,Heading);
         if (buffer>0 && cooldown<=0)
         {
             cooldown=Recharge;
             buffer=0;
-            Heading=Forward=intent;
-            Speed=cruise+540;
-            burst=.15f;
+            Events=(Events&~Maneuver.Ready)|Maneuver.Dash;
+            Forward=dashAim;
+            Speed=cruise+500+Surf*125;
+            burst=.115f;
+            recovery=.14f;
             Boost=1;
         }
-        buffer-=dt;
-        burst-=dt;
+        buffer=Math.Max(0,buffer-dt);
+        burst=Math.Max(0,burst-dt);
+        if (burst>.065f || throttle==0 && (burst>0 || recovery>0)) intent=Forward;
+        if (shore!=default && Vector2.Dot(intent,shore)<0) intent=AlongShore(intent,shore);
+        float rate=turnRate+(1-Power)*5;
+        if (Speed<10 && throttle>0)
+        {
+            Forward=intent;
+            recovery=.115f;
+        }
+        if (burst>0 || recovery>0)
+        {
+            Forward=Turn(Forward,intent,rate*dt);
+            Heading=Turn(Heading,Forward,dt*25);
+        }
+        else
+        {
+            Heading=Turn(Heading,intent,rate*dt);
+            float grip=(rig==1 ? 15 : 10)+(1-Power)*14;
+            Forward=Rotate(Forward,Angle(Forward,Heading)*(1-MathF.Exp(-grip*dt)));
+        }
         if (burst<=0)
         {
-            float angle=Angle(Heading,intent);
-            float rate=turnRate+(1-Power)*5;
-            if (Speed<12) Heading=Forward=intent;
-            else Heading=Rotate(Heading,Math.Clamp(angle,-dt*rate,dt*rate));
-            float slip=Angle(Forward,Heading);
-            float grip=(rig==1 ? 15 : 10)+(1-Power)*14;
-            Forward=Rotate(Forward,slip*(1-MathF.Exp(-grip*dt)));
-            float target=cruise*throttle;
-            float response=throttle==0 ? 3.7f : Speed>cruise ? 4 : rig==0 ? 7 : 5;
+            float target=(cruise+Surf*190)*throttle;
+            float response=throttle==0 ? 4.8f : Speed>cruise ? 4.5f : rig==0 ? 7 : 5;
             if (Vector2.Dot(intent,Forward)<-.45f) target=0;
             Speed+=(target-Speed)*(1-MathF.Exp(-dt*response));
             if (Speed<2 && throttle==0) Speed=0;
@@ -65,50 +96,115 @@ public sealed class Sailing(int rig)
         Bank+=(lean-Bank)*(1-MathF.Exp(-dt*13));
         Position+=Forward*Speed*dt;
         World.Center(Position);
-        Coast();
+        Coast(dt,throttle);
     }
 
     static float Angle(Vector2 a,Vector2 b)=>MathF.Atan2(a.X*b.Y-a.Y*b.X,Vector2.Dot(a,b));
+    static Vector2 Turn(Vector2 from,Vector2 to,float limit)=>Rotate(from,Math.Clamp(Angle(from,to),-limit,limit));
     static Vector2 Rotate(Vector2 v,float angle)
     {
         var (s,c)=MathF.SinCos(angle);
         return Vector2.Normalize(new(v.X*c-v.Y*s,v.Y*c+v.X*s));
     }
-
-    void Coast()
+    Vector2 AlongShore(Vector2 aim,Vector2 normal)
     {
+        var tangent=new Vector2(-normal.Y,normal.X);
+        float side=Vector2.Dot(aim,tangent);
+        if (slide==0 || Math.Abs(side)>.82f)
+        {
+            if (Math.Abs(side)<.24f) side=Vector2.Dot(Forward,tangent);
+            slide=side<0 ? -1 : 1;
+        }
+        return tangent*slide;
+    }
+
+    float Clearance(Vector2 normal)
+    {
+        float alignment=Vector2.Dot(Heading,normal);
+        return 46+28*alignment*alignment;
+    }
+    void Contact(Vector2 normal,float distance)
+    {
+        float clearance=Clearance(normal);
+        if (distance>clearance+18) return;
+        shore=normal;
+        if (distance>=clearance) return;
+        Position+=normal*(clearance-distance);
+        float inward=-Vector2.Dot(Forward,normal);
+        if (inward<=0) return;
+        float hit=inward*Speed;
+        Forward=Vector2.Normalize(AlongShore(Forward,normal)+normal*(.04f+.16f*inward));
+        Speed*=1-.55f*inward*inward;
+        recovery=.09f;
+        if (hit>205 && Impact==0)
+        {
+            Events|=Maneuver.Impact;
+            Impact=Math.Max(Impact,Math.Min(1,hit/560));
+            Boost=burst=surf=0;
+        }
+    }
+
+    void Coast(float dt,float throttle)
+    {
+        shore=default;
+        bool carving=false,nearRide=false,nearBlock=false;
         foreach (var p in World.Islands)
         {
             var rel=Position-p.Position;
-            if (rel.LengthSquared()>MathF.Pow(p.Radius+145,2)) continue;
+            if (rel.LengthSquared()>MathF.Pow(p.Radius+250,2)) continue;
             if (p.Kind==PlaceKind.Whirlpool)
             {
-                if (eddy<=0 && Speed>160 && rel.Length()<p.Radius+75)
+                if (eddy<=0 && Speed>160 && rel.Length()<p.Radius*1.1f)
                 {
+                    Events|=Maneuver.Whirlpool;
                     Speed=Math.Max(Speed,cruise+390);
-                    burst=.19f;
                     Boost=1;
+                    surf=1.24f;
                     eddy=1.6f;
                 }
                 continue;
             }
             var normal=OceanWorld.Unit(rel,Forward);
-            float depth=p.Radius+54-rel.Length();
-            if (p.Shape is { } island && !island.Overlap(rel,54,out normal,out depth)) continue;
-            if (depth<=0) continue;
-            Position+=normal*depth;
-            float inward=-Vector2.Dot(Forward,normal);
-            if (inward<=0) continue;
-            float hit=inward*Speed;
-            var tangent=new Vector2(-normal.Y,normal.X);
-            if (Vector2.Dot(tangent,Forward)<0) tangent=-tangent;
-            Forward=Heading=Vector2.Normalize(tangent+normal*(.08f+.28f*inward));
-            Speed*=1-.52f*inward*inward;
-            if (hit>190)
+            float gap=rel.Length()-p.Radius;
+            if (p.Kind==PlaceKind.Harbor)
             {
-                Impact=Math.Max(Impact,Math.Min(1,hit/560));
-                Boost=burst=0;
+                var offset=rel-new Vector2(157,245);
+                var point=offset-Vector2.Clamp(offset,new(-49,-130),new(49,130));
+                float dock=point.Length()-16;
+                float blend=Math.Clamp(.5f+(gap-dock)/160,0,1);
+                gap+=(dock-gap)*blend-80*blend*(1-blend);
+                normal=OceanWorld.Unit(Vector2.Lerp(normal,OceanWorld.Unit(point),blend),normal);
             }
+            if (p.Shape is { } island)
+            {
+                if (!island.Overlap(rel,198,out normal,out float depth)) continue;
+                gap=198-depth;
+                nearRide|=p.Id==riding;
+                if (gap<=Clearance(normal)) blocked=p.Id;
+                nearBlock|=blocked==p.Id;
+                if (p.Id!=blocked && gap is >59 and <162 && throttle>.5f && Speed>cruise*.72f &&
+                    Impact==0 && Math.Abs(Vector2.Dot(Forward,normal))<.56f)
+                {
+                    carving=true;
+                    skim+=Speed*dt;
+                    if (skim>=85)
+                    {
+                        surf=1.18f;
+                        if (riding!=p.Id)
+                        {
+                            riding=p.Id;
+                            nearRide=true;
+                            cooldown=0;
+                            Events|=Maneuver.Breaker;
+                        }
+                    }
+                }
+            }
+            Contact(normal,gap);
         }
+        if (shore==default) slide=0;
+        if (!carving) skim=0;
+        if (!nearRide) riding=null;
+        if (!nearBlock) blocked=null;
     }
 }

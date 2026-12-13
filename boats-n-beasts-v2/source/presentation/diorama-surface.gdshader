@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 uniform float clock=0.0;
+uniform vec3 vessel;
 #include "coastal-light.gdshaderinc"
 instance uniform float hit = 0.;
 instance uniform bool sail_motion=false;
@@ -14,7 +15,7 @@ float sail_offset(vec2 p) {
     float width=mix(.60,.72,v)+.16*sin(v*3.14159265);
     float weight=sin(v*3.14159265)*max(0.0,cos(p.x/width*3.14159265));
     float breeze=.018*sin(clock*1.6)+.004*sin(clock*2.7+p.x*12.0-v*3.0);
-    return weight*(breeze-canvas_wind.x*.046);
+    return weight*(breeze-canvas_wind.x*.046-canvas_wind.y*.05);
 }
 void vertex() {
     if (ink_trail) {
@@ -54,9 +55,9 @@ void vertex() {
     }
     if(sail_motion && VERTEX.y>1.45) {
         float reach=VERTEX.x;
-        float flutter=clock*6.1-reach*16.;
+        float flutter=clock*6.1-reach*16.+canvas_wind.y*3.;
         VERTEX.y+=reach*(.07*sin(flutter)+.06*sin(clock*2.7));
-        VERTEX.z+=reach*(.19*cos(flutter)+.17*canvas_wind.x);
+        VERTEX.z+=reach*(.19*cos(flutter)+.17*canvas_wind.x+.32*canvas_wind.y);
     } else if(sail_motion) {
         float motion=sail_offset(VERTEX.xy);
         float dx=(sail_offset(VERTEX.xy+vec2(.001,0))-motion)/.001;
@@ -80,6 +81,15 @@ float sail_ink(vec2 point) {
     return 1.0 - smoothstep(-edge, edge, mark);
 }
 void fragment() {
+    if(vessel.z>0. && subject<.5 && coast_position.y>.23 && abs(INV_VIEW_MATRIX[2].x)<.01) {
+        vec2 delta=coast_position.xz-vessel.xy;
+        if(delta.y>.48 && abs(delta.x)<1.22) {
+            float up=coast_position.y*.704-delta.y*.71;
+            float gap=length(vec2(delta.x,1.38*(up-clamp(up,-.04,1.13))));
+            float screen=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711,.00584))));
+            if(screen>smoothstep(.77,1.22,gap)) discard;
+        }
+    }
     vec3 shell=COLOR.rgb;
     if (sail_motion) {
         float ink = sail_ink(pigment_position.xy);

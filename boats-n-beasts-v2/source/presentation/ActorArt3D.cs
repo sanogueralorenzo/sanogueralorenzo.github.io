@@ -48,7 +48,9 @@ public static partial class ActorArt3D
             person.Scale(BoatScale);
             Cache["skipper"] = skipper = person.Mesh(Material);
         }
-        root.GetChild(0).AddChild(new MeshInstance3D { Name = "Skipper", Mesh = skipper, Position = new Vector3(-.055f, .34f, .325f) * BoatScale });
+        var captain=new MeshInstance3D { Name = "Skipper", Mesh = skipper, Position = new Vector3(-.055f, .34f, .325f) * BoatScale };
+        captain.SetInstanceShaderParameter("subject",1f);
+        root.GetChild(0).AddChild(captain);
         return root;
     }
 
