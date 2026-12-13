@@ -27,6 +27,9 @@ public partial class Game
         Stop.Hunter => shore.Charter ? "Hire Pike   ·   Harpoon" : "Talk to Pike",
         Stop.Charter => "Sign the ship’s articles",
         Stop.Shell or Stop.Conch or Stop.Pearl => shore.Chorus ? "Ride the song to the beacon trail" : "Listen to the shell",
+        Stop.Tea => "Share a pot of tea",
+        Stop.Canvas => "Take spare sailcloth",
+        Stop.Vista => "Look back at the ship",
         Stop.Lookout => shore.Surveying ? "Put away spyglass" : "Survey the island",
         _ => ""
     };
@@ -49,10 +52,14 @@ public partial class Game
             case "post": Say("Wren",Received(0) ? "More post for Fig at the shrine. Pip’s getting good at writing." :
                 "Fig’s letter blew to the far shrine. West for honey, north for kites.",5); break;
             case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
+            case "tea": Say("Clover",run.Beach!.Honey ? "Wild honey! Now you can dodge early and still counter." :
+                "Steady hands, Captain. Dodge early and you can still counter.",5); break;
+            case "canvas": Say("Sailmaker’s loft","Enough silk for a kite. Glide to the pier after lighting the bell.",5); break;
             case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
             case "delivered": Say("Fig",Received(0) ? "He drew the stove again! Take his bell. Four seconds to recharge." :
                 "My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
-            case "landed": if (run.Beach!.Delivering) Say("Wren","Fig’s at the striped stall, east of here."); break;
+            case "landed": if (run.Beach!.ToPort) Say("Fig","A fine landing! Your ship’s just down the pier.");
+                else if (run.Beach.Delivering) Say("Wren","Fig’s at the striped stall, east of here."); break;
             case "search":
                 if (run.Stage==2) Say("Mara", "Remember our game? Ring when the needle hits gold.");
                 else if (run.Risky) Say("Old Salt","Cut the three glowing knots. The cargo’s yours.");
@@ -78,11 +85,29 @@ public partial class Game
         if (shore.Flying || shore.Climbing) return;
         if (shore.Surveying)
         {
-            if (run.Stage==0) Marker(run.Island.Position+shore.Site(Stop.Post),"Post",SeaGlass);
-            Marker(run.Island.Position+Headlands.Jetty,"Pier",SeaGlass);
-            Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
-            Marker(run.Island.Position+shore.Site(Stop.Angler),"Fishing cove",SeaGlass);
-            Marker(run.Island.Position+shore.Site(Stop.Rigger),"Rigger",SeaGlass);
+            void Pin(V2 point,string name,int side,Color color,float rise=0)
+            {
+                var at = ocean.Screen(run.Island.Position+point,.38f+shore.Map.Height(point)*.01f);
+                var elbow = at+new Vector2(side*42,rise);
+                float width = bold.GetStringSize(name,fontSize:log.Large ? 21 : 18).X+34;
+                var center = elbow+Vector2.Right*side*(12+width*.5f);
+                DrawLine(at,elbow,Dark,5,true);
+                DrawLine(at,elbow,color,2,true);
+                Jewel(at,8,Dark);
+                Jewel(at,5,color);
+                Frame(new(center.X-width*.5f,center.Y-18,width,36),new(Dark,.9f),new(color,.62f),9);
+                Label(name,center.X,center.Y,18,color,bold,width-18);
+            }
+            int bank = shore.Site(Stop.Angler).X<0 ? -1 : 1;
+            if (run.Stage==0)
+            {
+                Pin(shore.Site(Stop.Post),"Post",-1,SeaGlass,-39);
+                Pin(shore.Site(Stop.Vista),"Overlook",1,SeaGlass,-12);
+            }
+            Pin(Headlands.Jetty,"Pier",-bank,SeaGlass,9);
+            Pin(Shore.Beacon,"Beacon",bank,Brass,-32);
+            Pin(shore.Site(Stop.Angler),"Fishing cove",bank,SeaGlass,-19);
+            Pin(shore.Site(Stop.Rigger),"Rigger",-bank,SeaGlass,-31);
             return;
         }
         if (shore.Searching)
@@ -107,7 +132,7 @@ public partial class Game
         }
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
             (Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
-            (Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
+            (Stop.Tea,"Clover"),(Stop.Canvas,"Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
         {
             if (!shore.Available(stop) || stop==shore.Nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
@@ -160,13 +185,19 @@ public static partial class SalvageArt
             }
             b.Sphere(new(0,.189f,.025f),Vector3.One*.096f,Ivory);
         }
-        else if (stop is Stop.Cook or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
+        else if (stop is Stop.Cook or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
         {
             Traveler(b, Vector3.Zero, 1, TravelerKind.Pip);
             if (stop==Stop.Cook)
             {
                 for (int i=-1;i<=1;i++) b.Sphere(new(i*.105f,.731f,0),new(.119f,.12f,.137f),Ivory);
                 b.RoundBox(new(0,.276f,-.139f),new(.218f,.199f,.023f),.01f,Ivory);
+            }
+            else if (stop==Stop.Tea)
+            {
+                b.Sphere(new(0,.71f,0),new(.265f,.061f,.241f),Jade);
+                b.Sphere(new(0,.76f,0),new(.165f,.086f,.155f),Straw);
+                b.Tube([new(.22f,.585f,-.116f),new(.22f,.69f,-.116f)],[.063f,.079f],Ivory,8);
             }
             else if (stop==Stop.Diver)
             {
@@ -201,6 +232,16 @@ public static partial class SalvageArt
             b.Tube([new(.044f,.38f,0),new(.218f,.67f,0)],.027f,Timber);
             b.Sphere(new(.208f,.622f,0),new(.078f,.093f,.078f),Gold);
         }
+        else if (stop==Stop.Canvas)
+        {
+            for (int i=0;i<3;i++)
+            {
+                var p = new Vector3(0,i*.104f+.105f,0);
+                b.RoundBox(p,new(.59f,.121f,.39f),.034f,i==1 ? Red : Ivory);
+                foreach (int sign in new[]{-1,1})
+                    b.RoundBox(p+Vector3.Right*sign*.163f,new(.053f,.13f,.406f),.012f,Oak);
+            }
+        }
         else if (stop==Stop.Kite)
         {
             var nose = new Vector3(0,1.32f,-.78f);
@@ -222,7 +263,7 @@ public static partial class SalvageArt
             b.RoundBox(new(0,.383f,.084f),new(.201f,.234f,.054f),.014f,Gold);
             b.RoundBox(new(0,.502f,.091f),new(.233f,.052f,.067f),.012f,Ivory);
         }
-        else if (stop==Stop.Lookout)
+        else if (stop is Stop.Lookout or Stop.Vista)
         {
             for (int i=-1;i<=1;i++) b.Tube([new(i*.24f,0,i==0?.22f:-.13f),new(0,.61f,0)],.034f,Timber);
             b.Tube([new(0,.524f,-.24f),new(0,.68f,.33f)],[.056f,.135f],Brass);

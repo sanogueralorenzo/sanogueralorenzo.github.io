@@ -133,6 +133,7 @@ public sealed partial class Voyage
             Mode = Stage == 2 ? VoyageMode.Victory : VoyageMode.Blessing;
             Heal(20 + (Stage == 1 && !Risky ? 25 : 0) + (Charm == Keepsake.Bell ? 15 : 0));
         }
+        else if (AtBell && shore.Sailcloth) shore.TakeFlight(true);
         else if (LitHere && AtPier)
         {
             Transition = 0;

@@ -25,7 +25,7 @@ public static partial class EnvironmentArt3D
         }
         foreach (var (position, radius) in Shore.Obstacles(island))
             Outcrop(art, place, NativeStage3D.Point(position, Plateau), radius * .01f, ref rng);
-        float depth = Headlands.Peak * .01f;
+        float depth = Itinerary.Terrain[landing.Style].Peak * .01f;
         art.Transform = new Transform3D(Basis.Identity,Vector3.Down*depth);
         for (int i=0;i<coast.Shore.Length;i++)
         {
@@ -88,7 +88,7 @@ public static partial class EnvironmentArt3D
             reef.SetUV(new(distance, reach));
             reef.SetNormal(Vector3.Up);
             point += Around(angle, reach, 0);
-            reef.AddVertex(point with { Y = .013f - .011f * distance - Headlands.Peak*.01f });
+            reef.AddVertex(point with { Y = .013f - .011f * distance - Itinerary.Terrain[(int)place].Peak*.01f });
         }
         const int sides = IslandShape.Sides, steps = 18;
         Vector3 Rim(float a) => NativeStage3D.Point(coast.Point(a), .019f);

@@ -74,6 +74,9 @@ public partial class VoyageAudio
         Add("bell", 1.83f, -13, t => Bell(587.33f, t));
         Add("letter",1.52f,-13,t=>Pluck(t,440)+Pluck(t-.13f,659)+Bell(880,t-.31f));
         Add("delivered",2.1f,-12,t=>Mara(t));
+        Add("vista",3.4f,-13,t=>Bell(880,t)+.59f*Bell(1046.5f,t-.47f)+.42f*Bell(1174.66f,t-.83f));
+        Add("canvas",.81f,-14,t=>Swish(t,285)+Pluck(t-.21f,392));
+        Add("tea",1.03f,-13,t=>Pluck(t,329.63f)+Bell(987.77f,t-.17f)*.42f);
         Add("honey",.9f,-13,t=>Pluck(t,523)+Pluck(t-.1f,784));
         Add("kite",2.4f,-14,t=>Swish(t,246)+.48f*rumble*MathF.Sin(t*MathF.PI/2.4f)+Bell(659,t-.24f));
         Add("landed",.55f,-15,t=>Timber(t)+Swish(t,198));

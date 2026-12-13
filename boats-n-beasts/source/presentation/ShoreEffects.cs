@@ -137,9 +137,9 @@ public partial class ShoreEffects : Node3D
             }
             if (shore.Flying)
             {
+                var aft = new Vector3(-Mathf.Sin(shore.Heading),0,Mathf.Cos(shore.Heading));
                 if (shore.Chorus)
                 {
-                    var aft = new Vector3(-Mathf.Sin(shore.Heading),0,Mathf.Cos(shore.Heading));
                     for (int i=0;i<3;i++)
                     {
                         Vector3 Echo(float u) => foot+aft*u+Polar(time*4-u*2+i*Mathf.Tau/3,.22f+u*.124f)
@@ -148,6 +148,18 @@ public partial class ShoreEffects : Node3D
                             paint.Ribbon(Echo(j*.17f),Echo((j+1)*.17f),.055f,.048f,new(i==0 ? Gold : Foam,1-j/24f));
                     }
                     paint.Arc(foot,.39f,0,Mathf.Tau,.052f,Pearl);
+                }
+                else for (int side=-1;side<=1;side+=2)
+                {
+                    var wing = Vector3.Up.Cross(aft)*side;
+                    Vector3 Silk(float u) => foot + aft*(.48f+u*3.3f)
+                        + wing*(1.42f+u*(.31f+.12f*Mathf.Sin(time*6-u*8)))
+                        + Vector3.Up*(1.04f-.31f*u+.18f*Mathf.Sin(time*3)*side+.09f*Mathf.Sin(time*7-u*11)*u);
+                    for (int j=0;j<16;j++)
+                    {
+                        float t = j/16f;
+                        paint.Ribbon(Silk(t),Silk(t+.0625f),.064f*(1-t),.064f*(1-t-.0625f),new(j<5 ? Gold : Pearl,1-t));
+                    }
                 }
                 return;
             }

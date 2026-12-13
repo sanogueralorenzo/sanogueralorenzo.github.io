@@ -26,7 +26,7 @@ public partial class Game
         if (run.Mode == VoyageMode.Returning) return "Casting off";
         if (run.Beach is { } shore)
         {
-            if (shore.Flying) return shore.Chorus ? "Following Mara’s song" : "Gliding to the cove";
+            if (shore.Flying) return shore.ToPort ? "Gliding to the pier" : shore.Chorus ? "Following Mara’s song" : "Gliding to the cove";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
@@ -39,6 +39,7 @@ public partial class Game
             }
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
+            if (run.LitHere && run.AtBell && shore.Sailcloth) return $"[ {Use} ]   Glide to the pier";
             if (run.LitHere) return run.AtPier ? $"[ {Use} ]   Board ship" : "Return to the pier";
             if (run.AtBell) return $"[ {Use} ]   Light the beacon";
             return shore.Objective;
@@ -64,6 +65,12 @@ public partial class Game
                 Label(Port,720,114,45,Paper,title,690,true);
                 Divider(720,164,408);
             }
+            return;
+        }
+        if (beach is { LookingBack:true })
+        {
+            Frame(new(601,831,238,44),new(Dark,.87f),new(Brass,.53f),11);
+            Label($"[ {Use} ]   Step away",720,853,19,Paper,bold,450,true);
             return;
         }
         if (beach is { Surveying:true })
@@ -138,7 +145,7 @@ public partial class Game
         foreach(var e in enemies)
         {
             if (e.Emerging || e.Health >= e.MaxHealth || e.Kind == EnemyKind.Vesper) continue;
-            var p = ocean.Screen(e.Position + (beach == null ? V2.Zero : run.Island.Position),(beach == null ? 1.01f : Headlands.Peak*.01f+1.28f) + (e.Kind == EnemyKind.Cantor ? .34f : 0));
+            var p = ocean.Screen(e.Position + (beach == null ? V2.Zero : run.Island.Position),(beach == null ? 1.01f : beach.Map.Peak*.01f+1.28f) + (e.Kind == EnemyKind.Cantor ? .34f : 0));
             if (p.Y > 104 && p.Y < 775) Bar(p.X-21,p.Y,42,7,e.Health/e.MaxHealth,Danger);
         }
         if (beach is { Flying:true } or { Climbing:true }) return;

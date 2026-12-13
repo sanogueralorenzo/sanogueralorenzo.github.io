@@ -58,6 +58,7 @@ public partial class Beacons : Node3D
                 actor.Rotation = new(.07f,-flight.Heading,.1f*Mathf.Sin(t*3));
                 continue;
             }
+            if (stop==Stop.Vista && v.Beach is { LookingBack:true }) actor.Visible = false;
             if (!actor.Visible) continue;
             var shore = v.Beach!;
             var site = shore.Site(stop);
@@ -76,7 +77,7 @@ public partial class Beacons : Node3D
             if (stop is Stop.Shell or Stop.Conch or Stop.Pearl)
                 actor.Scale = Vector3.One*(shore.HasLight(stop) && !shore.Chorus ? .55f : 1);
             if (stop==Stop.Letter) actor.Position += Vector3.Up*(.18f+.067f*Mathf.Sin(t*3));
-            if (stop is Stop.Cook or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
+            if (stop is Stop.Cook or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
             {
                 var d = shore.Position-site;
                 actor.Rotation = new(.04f*Mathf.Sin(t*2),d.Length()<250 ? -Mathf.Atan2(d.X,-d.Y) : Mathf.Pi,0);
@@ -93,7 +94,7 @@ public partial class Beacons : Node3D
         if (signal is { } atSignal)
         {
             var lantern = v.Risky ? wreck : village;
-            lantern.Position = NativeStage3D.Point(v.Island.Position + atSignal, .23f+Headlands.Peak*.01f);
+            lantern.Position = NativeStage3D.Point(v.Island.Position + atSignal, .23f+v.Beach!.Map.Peak*.01f);
             lantern.Rotation = Vector3.Zero;
             lantern.Scale = Vector3.One * Mathf.Lerp(.55f,1f,Mathf.SmoothStep(0,92,V2.Distance(v.Beach!.Position,atSignal)));
         }
@@ -111,14 +112,14 @@ public partial class Beacons : Node3D
         chart.Visible = v.Beach is { Seeking: true };
         if (chart.Visible)
         {
-            chart.Position = NativeStage3D.Point(v.Island.Position + v.Beach!.Relic, Headlands.Peak*.01f+.60f + .085f * Mathf.Sin(t * 3));
+            chart.Position = NativeStage3D.Point(v.Island.Position + v.Beach!.Relic, v.Beach!.Map.Peak*.01f+.60f + .085f * Mathf.Sin(t * 3));
             chart.Rotation = new(0, Mathf.Sin(t * 2) * .38f, 0);
         }
         mara.Visible = v.Mode == VoyageMode.Victory;
         if (mara.Visible)
         {
             var at = v.Island.Position + Shore.Beacon + new V2(86, 60);
-            mara.Position = NativeStage3D.Point(at, Headlands.Peak*.01f+.217f + .02f * Mathf.Sin(t * 4));
+            mara.Position = NativeStage3D.Point(at, v.Beach!.Map.Peak*.01f+.217f + .02f * Mathf.Sin(t * 4));
             mara.Rotation = new(0, 2.26f, .04f * Mathf.Cos(t * 4));
             mara.Scale = Vector3.One * Math.Max(.001f, Mathf.SmoothStep(.4f, 1.6f, finale));
         }

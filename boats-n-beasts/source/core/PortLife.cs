@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Lookout }
+public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Lookout }
 
 public sealed partial class Shore
 {
@@ -26,6 +26,9 @@ public sealed partial class Shore
             Stop.Diver or Stop.Shell => Map.Areas[7].Center + new Vector2(-128,76),
             Stop.Charter or Stop.Conch => Map.Areas[8].Center + new Vector2(0,-122),
             Stop.Hunter or Stop.Pearl => Map.Areas[9].Center + new Vector2(108,99),
+            Stop.Tea => Map.Areas[11].Center + new Vector2(0,-90),
+            Stop.Canvas => Map.Areas[12].Center + new Vector2(0,-90),
+            Stop.Vista => Map.Areas[14].Center + new Vector2(-65,135),
             Stop.Lookout => Map.Areas[1].Center + new Vector2(-side*153,177),
             _ => default
         };
@@ -44,6 +47,9 @@ public sealed partial class Shore
     {
         Stop.Diver or Stop.Hunter => risky && !Hired,
         Stop.Charter => risky && !Charter,
+        Stop.Tea => island==0 && !Tea,
+        Stop.Canvas => island==0 && !Sailcloth,
+        Stop.Vista => island==0,
         Stop.Post => island==0 && !Mail,
         Stop.Honey => island==0 && !Honey,
         Stop.Letter => island==0 && !Mail,
@@ -52,7 +58,7 @@ public sealed partial class Shore
         Stop.Cache => !Dug, Stop.Rigger => !Rigged, Stop.Lookout => true,
         _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
-    public bool Mail, Honey, AskedWren;
+    public bool Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
     public bool LetterReturned;
     public bool Delivering => Mail && !LetterReturned;
     public bool Caught, Fed, Drank, Dug, Rigged, Fishing, Surveying, Asked;
@@ -72,10 +78,10 @@ public sealed partial class Shore
 
     bool Watch(float dt,Vector2 move)
     {
-        if (!Fishing && !Surveying) return false;
+        if (!Fishing && !Surveying && !LookingBack) return false;
         if (move.LengthSquared() > .1f)
         {
-            Fishing = Surveying = false;
+            Fishing = Surveying = LookingBack = false;
             return false;
         }
         if (Fishing)
@@ -172,6 +178,21 @@ public sealed partial class Voyage
                 break;
             case Stop.Kite:
                 shore.TakeFlight();
+                break;
+            case Stop.Tea:
+                shore.Tea = true;
+                Tell("tea");
+                break;
+            case Stop.Canvas:
+                shore.Sailcloth = true;
+                Tell("canvas");
+                break;
+            case Stop.Vista:
+                shore.LookingBack = !shore.LookingBack;
+                shore.Velocity = default;
+                shore.DashTime = 0;
+                shore.Heading = MathF.Atan2(Itinerary.Pier.X-shore.Position.X,shore.Position.Y-Itinerary.Pier.Y);
+                if (shore.LookingBack) Tell("vista");
                 break;
             case Stop.Lookout:
                 shore.Surveying = !shore.Surveying;

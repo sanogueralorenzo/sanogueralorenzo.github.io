@@ -1,0 +1,131 @@
+using Godot;
+using BoatsNBeasts.Core;
+
+namespace BoatsNBeasts;
+
+public static partial class EnvironmentArt3D
+{
+    static void SkyOrchard(Sculptor art,int index,float top,ref SeedRandom rng)
+    {
+        Vector3 At(float x,float z) => P(x,top,z);
+        if (index==10)
+        {
+            foreach (int side in new[]{-1,1})
+            {
+                var tree = At(side*2.23f,-1.35f);
+                TreeAt(art,tree,2.28f,rng.Next(),style:Tree.Blossom);
+                TreeAt(art,At(side*2.71f,-.48f),1.64f,rng.Next(),style:Tree.Cypress);
+                var lamp = tree+P(-side*.69f,.88f,.26f);
+                art.Tube(tree+Vector3.Up*1.04f,lamp+Vector3.Up*.47f,.081f,.036f,Bark,6);
+                art.Tube(lamp,lamp+Vector3.Up*.47f,.017f,.017f,Nightwood,5);
+                art.Ellipsoid(lamp,P(.117f,.168f,.117f),Lamp,8,5);
+                art.Tube(lamp-Vector3.Up*.15f,lamp-Vector3.Up*.22f,.085f,.044f,Coral,6);
+                art.Lights.Add((lamp,.69f,false));
+                for (int i=0;i<24;i++)
+                {
+                    var p=tree+P(-side*rng.Range(.12f,1.28f),.012f,rng.Range(-.36f,1.61f));
+                    art.Ellipsoid(p,P(.061f,.014f,.046f),Blossom.Lerp(Linen,rng.Unit()),5,3);
+                }
+            }
+        }
+        if (index==11)
+        {
+            House(art,At(-.95f,-2.36f),.97f,.21f,false);
+            TreeAt(art,At(-2.35f,-1.84f),2.64f,rng.Next(),style:Tree.Blossom);
+            TeaKettle(art,At(.69f,-2.24f));
+            var mast = At(1.87f,-2.22f);
+            art.Tube(mast,mast+Vector3.Up*2.18f,.055f,.036f,Bark,6);
+            Lanterns(art,At(-.48f,-1.67f)+Vector3.Up*1.68f,mast+Vector3.Up*2.13f,8);
+        }
+        if (index==12)
+        {
+            var rail = At(0,-2.62f)+Vector3.Up*1.97f;
+            foreach (int side in new[]{-1,1})
+            {
+                var post = rail+Vector3.Right*(side*2.01f);
+                art.Tube(post-Vector3.Up*1.98f,post+Vector3.Up*.16f,.089f,.051f,Wood,7);
+                art.Tube(post,post+Vector3.Up*.085f,.076f,.076f,Brass,7);
+                Barrel(art,post+P(-side*.34f,-1.97f,.42f),.33f);
+            }
+            art.Tube(rail-Vector3.Right*2.22f,rail+Vector3.Right*2.22f,.046f,.046f,Nightwood,6);
+            for (int i=-1;i<=1;i++)
+            {
+                Vector3 Sail(float u,float v) => rail+P(i*1.19f+u+.53f*v,
+                    -v*(1.35f-.57f*u+.21f*i),.38f*Mathf.Sin(Mathf.Pi*v)+v*(.33f+.11f*Mathf.Sin(9*u)));
+                for (int j=0;j<10;j++)
+                for (int k=0;k<8;k++)
+                {
+                    float u=j*.1f-.5f,v=k*.125f;
+                    var tint = k==6 || j==0 ? i==0 ? Jade : Coral : k==7 ? Brass : Linen;
+                    art.Quad(Sail(u,v),Sail(u+.1f,v),Sail(u+.1f,v+.125f),Sail(u,v+.125f),Leaves(tint),Vector3.Back);
+                }
+            }
+        }
+        if (index==13)
+        {
+            var nest = At(1.46f,-1.83f);
+            for (int i=0;i<23;i++)
+            {
+                float a=i*Mathf.Tau/23;
+                var p=nest+Around(a,.45f,rng.Range(.064f,.13f));
+                art.Tube(p-Around(a+1.57f,.31f,.044f),p+Around(a+1.57f,.34f,.11f),
+                    .074f,.041f,i%2==0 ? Brass : Ochre,5);
+            }
+            for (int i=0;i<3;i++)
+                art.Ellipsoid(nest+Around(i*2.1f,.169f,.19f),P(.122f,.177f,.123f),new("b4f4ed"),8,5);
+            CliffGull(art,nest+P(.77f,0,.36f),-1);
+            CliffGull(art,At(-2.51f,-.61f),1);
+            TreeAt(art,At(.35f,-2.59f),1.92f,rng.Next(),style:Tree.Cypress);
+        }
+        if (index!=14) return;
+        foreach (int side in new[]{-1,1})
+        {
+            var post = At(side*2.63f,side<0 ? .39f : -.93f);
+            var bar = post + P(-side*.39f,1.76f,0);
+            art.Tube(post,post+Vector3.Up*1.97f,.092f,.066f,WineCloth,8);
+            art.Tube(bar-Vector3.Right*.68f,bar+Vector3.Right*.68f,.072f,.072f,Nightwood,7);
+            art.Ellipsoid(post+Vector3.Up*1.99f,P(.106f,.126f,.106f),Lamp,8,5);
+            for (int j=0;j<4;j++)
+            {
+                var cord=bar+P(side*(.17f-.209f*j),0,.034f);
+                var rim=cord-P(0,.96f-j*.133f,0);
+                art.Tube(cord,rim,.014f,.014f,Linen,5);
+                art.Tube(cord-Vector3.Up*.21f,rim,.047f,.071f,Brass,7);
+                art.Tube(rim,rim-Vector3.Up*.061f,.089f,.083f,Jade,7);
+                art.Face(rim,rim+P(.29f,-.29f,.085f),rim+P(.13f,-.36f,.042f),Leaves(j%2==0 ? Coral : Linen));
+            }
+        }
+    }
+
+    static void TeaKettle(Sculptor art,Vector3 at)
+    {
+        art.Tube(at,at+Vector3.Up*.31f,.31f,.26f,Stone,9);
+        art.Tube(at+Vector3.Up*.27f,at+Vector3.Up*.36f,.25f,.22f,Lamp,9);
+        var pot=at+Vector3.Up*.53f;
+        art.Ellipsoid(pot,P(.31f,.224f,.31f),Jade);
+        art.Tube(pot+Vector3.Up*.16f,pot+Vector3.Up*.23f,.23f,.14f,Brass);
+        art.Ellipsoid(pot+Vector3.Up*.248f,P(.073f,.069f,.073f),Coral);
+        Vector3 Handle(float a) => pot+P(.269f*Mathf.Cos(a),.086f+.32f*Mathf.Sin(a),-.052f);
+        for (int i=0;i<10;i++)
+            art.Tube(Handle(i*Mathf.Pi/10),Handle((i+1)*Mathf.Pi/10),.032f,.032f,Nightwood,6);
+        var spout = pot+P(.424f,.23f,.134f);
+        art.Tube(pot+P(.16f,-.11f,.079f),spout,.143f,.063f,Jade,9);
+        for (int i=0;i<5;i++)
+        {
+            var p=spout+P(.06f*Mathf.Sin(i*1.57f)+i*.026f,.097f+i*.114f,0);
+            art.Ellipsoid(p,Vector3.One*(.048f+i*.011f),Leaves(Linen),7,4);
+        }
+        art.Lights.Add((at+Vector3.Up*.29f,.54f,false));
+    }
+
+    static void CliffGull(Sculptor art,Vector3 at,int side)
+    {
+        var head = at+P(side*.172f,.419f,.02f);
+        art.Ellipsoid(at+Vector3.Up*.22f,P(.31f,.182f,.171f),Linen);
+        art.Ellipsoid(head,P(.176f,.169f,.163f),Linen);
+        art.Ellipsoid(head+P(side*.072f,.054f,.139f),Vector3.One*.032f,Nightwood,7,4);
+        art.Tube(head+P(side*.124f,0,.029f),head+P(side*.356f,-.038f,.088f),.069f,.013f,Ochre,7);
+        art.Ellipsoid(at+P(-side*.084f,.242f,.108f),P(.238f,.113f,.089f),new("92adc9"));
+        art.Tube(at+P(-side*.19f,.237f,.124f),at+P(-side*.46f,.31f,.081f),.088f,.012f,Nightwood,6);
+    }
+}

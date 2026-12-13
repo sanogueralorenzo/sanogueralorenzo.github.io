@@ -7,11 +7,12 @@ public static partial class EnvironmentArt3D
 {
     static Node3D BuildTerrace(Place place)
     {
-        var island = (Isle)(place.Style / 10);
-        int index = (int)(place.Style % 10);
-        var map = Itinerary.Terrain[place.Style / 10];
+        var island = (Isle)(place.Style / Itinerary.TerraceStride);
+        int index = (int)(place.Style % Itinerary.TerraceStride);
+        var map = Itinerary.Terrain[(int)island];
         var area = map.Areas[index];
-        var rng = new SeedRandom(71491 + place.Style * 3149);
+        var seed = Itinerary.TerraceSeed(place.Style);
+        var rng = new SeedRandom(71491 + seed * 3149);
         var art = new Sculptor(DefaultLandmarkSizes);
         float top = area.Height * .01f + Plateau, radius = area.Radius * .01f;
         Color grass = island switch
@@ -34,7 +35,7 @@ public static partial class EnvironmentArt3D
         }
         const int sides = 80;
         float Radius(float a) => place.Shape!.Point(a).Length()*.01f;
-        Headland(art,radius,place.Style,place.Shape,true);
+        Headland(art,radius,seed,place.Shape,true);
         for (int i=0;i<sides;i++)
         {
             float a = Mathf.Tau*i/sides, b = Mathf.Tau*(i+1)/sides;
@@ -49,6 +50,19 @@ public static partial class EnvironmentArt3D
                 u=w; v=z;
             }
             Bluff(art,u,v,top,index==0 ? Sand : Stone,i);
+            if (island==Isle.Orchard && top>5 && i%5==0 && Trail(u)>1.12f)
+            {
+                var shelf = u*.985f + Vector3.Up*(top*(.48f+.17f*Mathf.Cos(i*.24f+index)));
+                uint key = seed*101+(uint)i;
+                Rock(art,shelf,P(.86f,.48f,.79f),key,true);
+                var vine = shelf+u.Normalized()*.48f+Vector3.Up*.36f;
+                for (int j=0;j<4+i%3;j++)
+                {
+                    var leaf = vine+P(.11f*Mathf.Cos(j*2+i),-.19f*j,.06f*Mathf.Sin(j+i));
+                    art.Ellipsoid(leaf,P(.21f-.018f*j,.23f,.188f),Jade.Lerp(Fern,.22f+.13f*j),6,4);
+                }
+            }
+            if (island==Isle.Orchard && index>=10 && (u.Z<-.42f || index==14)) continue;
             if (index==2 && u.Z>0 && Mathf.Abs(u.X)<1.35f || Trail(u)<1.25f || index==0 && u.Z>0 && Mathf.Abs(u.X)<1.6f) continue;
             var p = u*.944f + Vector3.Up*top;
             if (i%4==0) Rock(art,p-Vector3.Up*.12f,P(.83f,.48f,.69f),rng.Next());
@@ -261,7 +275,8 @@ public static partial class EnvironmentArt3D
             TreeAt(art,P(x,top+.7f,-2.77f),2.24f,rng.Next(),style:Tree.Cypress);
         }
         if (index==4) SalvageCamp(art,P(side*1.14f,top,-1.87f));
-        if (isle==Isle.Orchard) OrchardPost(art,index,top,ref rng);
+        if (isle==Isle.Orchard && index>=10) SkyOrchard(art,index,top,ref rng);
+        else if (isle==Isle.Orchard) OrchardPost(art,index,top,ref rng);
         else if (index>=6)
         {
             if (isle==Isle.Village) Rooftops(art,index,top);

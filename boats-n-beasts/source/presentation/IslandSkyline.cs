@@ -21,7 +21,7 @@ public static partial class EnvironmentArt3D
         Lanterns(art,left+Vector3.Up*.51f,tower+P(-.28f,.92f,.36f),13);
         Lanterns(art,tower+P(.28f,.92f,.36f),right+Vector3.Up*.59f,7);
         TreeAt(art,P(-5.59f,.28f,-.42f),1.73f,146,style:Tree.Cypress);
-        TreeAt(art,P(5.65f,.24f,.14f),1.44f,567,style:Tree.Blossom);
+        TreeAt(art,P(5.53f,.24f,-1.05f),1.44f,567,style:Tree.Blossom);
     }
 
     static void FishingVillage(Sculptor art)

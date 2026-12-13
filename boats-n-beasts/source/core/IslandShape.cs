@@ -15,10 +15,10 @@ public sealed class IslandShape
 
     public static IslandShape Terrace(uint style)
     {
-        var map = Itinerary.Terrain[style/10];
-        int index = (int)(style%10);
+        var map = Itinerary.Terrain[style/Itinerary.TerraceStride];
+        int index = (int)(style%Itinerary.TerraceStride);
         var area = map.Areas[index];
-        float phase = new SeedRandom(71491+style*3149).Range(0,MathF.Tau);
+        float phase = new SeedRandom(71491+Itinerary.TerraceSeed(style)*3149).Range(0,MathF.Tau);
         var points = new Vector2[Sides];
         for (int i=0;i<Sides;i++)
         {

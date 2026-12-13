@@ -3,6 +3,8 @@ namespace BoatsNBeasts.Core;
 
 public static class Itinerary
 {
+    public const uint TerraceStride = 16;
+    public static uint TerraceSeed(uint style) => style/TerraceStride*10 + style%TerraceStride;
     public static readonly Vector2 Pier = Headlands.Port + new Vector2(138, 694);
     public static readonly Vector2 Village = new(4350, 950);
     public static readonly Vector2 Wreck = new(4740, -230);
@@ -33,7 +35,7 @@ public static class Itinerary
             {
                 if (i==5) continue;
                 var area = map.Areas[i];
-                yield return new($"{island.Id}:{i}", PlaceKind.Terrace, island.Position + area.Center, area.Radius, island.Style * 10 + (uint)i);
+                yield return new($"{island.Id}:{i}", PlaceKind.Terrace, island.Position + area.Center, area.Radius, island.Style * TerraceStride + (uint)i);
             }
         }
     }

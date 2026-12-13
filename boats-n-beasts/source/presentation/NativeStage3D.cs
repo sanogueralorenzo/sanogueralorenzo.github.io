@@ -49,11 +49,23 @@ public partial class NativeStage3D : Node3D
         sea = new MeshInstance3D { Mesh = new PlaneMesh { Size = new(160, 160) }, MaterialOverride = DioramaSurface.Water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(sea); Follow(Vector2.Zero);
     }
+    public void Overlook(Vector3 captain, Vector3 boat)
+    {
+        Vector3 forward = (boat-captain) with { Y=0 };
+        forward = forward.Normalized();
+        Lens.Projection = Camera3D.ProjectionType.Perspective;
+        Lens.Fov = 43;
+        Lens.Position = captain - forward*6.4f + Vector3.Up*7.4f + Vector3.Up.Cross(forward)*2.2f;
+        Lens.LookAt(Lens.Position + forward - Vector3.Up*.76f);
+        sea.Position = boat;
+    }
     public void Follow(Vector2 center, float sizeOverride = 0)
     {
+        Lens.Projection = Camera3D.ProjectionType.Orthogonal;
         var target = new Vector3(center.X * Unit, 0, center.Y * Unit);
         Lens.Size = sizeOverride > 0 ? sizeOverride : GetViewport().GetVisibleRect().Size.Y / (Zoom / Unit);
-        Lens.Position = target + new Vector3(0, Foreshortening * 32, Mathf.Sqrt(1 - Foreshortening * Foreshortening) * 32);
+        float distance = Mathf.Max(32,Lens.Size*.62f);
+        Lens.Position = target + new Vector3(0,Foreshortening,Mathf.Sqrt(1-Foreshortening*Foreshortening))*distance;
         Lens.LookAt(target); sea.Position = target;
     }
     public void SetWhirlpools(System.Collections.Generic.IEnumerable<Whirlpool3D> surfaces)

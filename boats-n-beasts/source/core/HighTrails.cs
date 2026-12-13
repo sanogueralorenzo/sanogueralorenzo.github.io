@@ -10,6 +10,7 @@ public sealed partial class Shore
     public bool Present(Stop stop) => Exploring && stop switch
     {
         Stop.Cook or Stop.Rigger => true,
+        Stop.Tea => island==0,
         Stop.Post => island==0,
         Stop.Diver or Stop.Hunter => risky,
         Stop.Angler => !Fishing && !Caught,
