@@ -124,8 +124,13 @@ public sealed partial class Voyage
         float damage = shore.DamageTaken;
         int kills = shore.Kills;
         bool seeking = shore.Seeking;
-        if (shore.Fishing && shore.CastAge<Shore.CastTime) input = input with { Interact=false };
+        if (shore.Kettle>0 || shore.Fishing && shore.CastAge<Shore.CastTime) input = input with { Interact=false };
         shore.Tick(dt, input.Move, input.Boost, input.Attack, input.Interact && CanInteractAshore);
+        if (shore.Kettle>0)
+        {
+            shore.TeaWager(dt);
+            if (shore.WonWager) SilverEarned++;
+        }
         World.Stream(Island.Position + shore.Position);
         Kills += shore.Kills - kills;
         if (seeking && !shore.Seeking) Heal(14);

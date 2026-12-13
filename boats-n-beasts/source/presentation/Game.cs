@@ -140,6 +140,7 @@ public partial class Game : Node2D
             {
                 "clear" when run.Stage==2 => run.Beach==null ? "voices" : "homeward",
                 "vista" when run.Stage==0 && run.BrineTow>0 => "brine",
+                "wager" => "coin",
                 "boostStart" when run.Veil => "silkBoost",
                 "boostStart" when run.Tailwind => "windBoost",
                 "lanternBurst" => "tide",
@@ -269,8 +270,8 @@ public partial class Game : Node2D
                 recovery = ev.Value switch { 0 => "Ring clear", 1 => "1 foe hit", _ => $"{ev.Value} foes hit" };
                 healLife = 1.45f;
                 break;
-            case "coin":
-                meal = "Coin slide";
+            case "coin" or "wager":
+                meal = ev.Kind=="coin" ? "Coin slide" : "Clover’s wager";
                 recovery = "+1 silver";
                 healLife = 1.8f;
                 break;
@@ -320,7 +321,7 @@ public partial class Game : Node2D
         ocean.PickleHome = Received(5);
         if (Playing)
         {
-            messageLife -= dt;
+            if (run.Beach is not { LookingBack:true, Guarded:true }) messageLife -= dt;
             healLife -= dt;
             rechargeLife -= dt;
             counterLife -= dt;

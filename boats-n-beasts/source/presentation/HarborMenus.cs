@@ -199,6 +199,8 @@ public partial class Game
             if (shore.Secret == Secret.Chimes && shore.Lights is > 0 and < 3)
                 Entry($"Mara’s song   ·   Find {MissingNotes(shore)}",true);
             if (shore.Guarded) Entry(shore.Clear ? "Sal’s crew   ·   On watch" : "Sal’s crew   ·   Blocks the next hit",true);
+            else if (shore.Released) Entry(shore.WatchLeft>0 ?
+                $"Sal’s crew   ·   Protected {Mathf.Max(.1f,shore.Invulnerable):0.0}s" : "Sal’s crew   ·   Blocked one hit",true);
             if (shore.Chorus) Entry(shore.Clear ? "Mara’s song   ·   Fly from any shell" : "Mara’s song   ·   Silences Vesper",true);
         }
         if (!island && y < 582)

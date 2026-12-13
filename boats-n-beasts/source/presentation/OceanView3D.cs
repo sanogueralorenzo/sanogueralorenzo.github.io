@@ -167,7 +167,8 @@ public partial class OceanView3D : Node3D
                 {
                     var bend = V2.Lerp(shore.Map.Areas[1].Center,shore.Map.Areas[3].Center,.5f);
                     float falls = 1-Mathf.SmoothStep(180,805,V2.Distance(shore.Position,bend));
-                    track.Y -= 695*falls;
+                    float tea = 1-Mathf.SmoothStep(170,595,V2.Distance(shore.Position,shore.Site(Stop.Tea)));
+                    track.Y -= 695*falls + 162*tea;
                     size += 16.5f*falls;
                 }
                 if (shore.Map.Cable is { } cable && shore.Exploring)

@@ -69,7 +69,8 @@ public partial class Game
                 if (shore.Nearby!=Stop.Charter && HireButton(shore.Nearby).HasPoint(cursor)) interact = true;
                 return;
             }
-            if (shore.Surveying && SpyglassPanel.HasPoint(cursor)) ShowChart();
+            if (shore.Kettle>0 && OrderPanel.HasPoint(cursor)) dashInput = Steering();
+            else if (shore.Surveying && SpyglassPanel.HasPoint(cursor)) ShowChart();
             else if (shore.LookingBack && SpyglassPanel.HasPoint(cursor)) ToggleSpyglass();
             else if (shore.Watching || shore is { Searching:true, Secret:Secret.Chimes } ||
                 run.CanInteractAshore && (OrderPanel.HasPoint(cursor) || ActionPanel.HasPoint(cursor) || ClickedStop(shore,cursor))) interact = true;

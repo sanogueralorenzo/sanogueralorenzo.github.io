@@ -218,9 +218,10 @@ public partial class Beacons : Node3D
                         heading = Mathf.LerpAngle(heading,-Mathf.Atan2(bridge.X,-bridge.Y),point);
                     }
                 }
+                if (stop==Stop.Tea && shore.Kettle>0 && !still) lift = Mathf.SmoothStep(0,.56f,Shore.KettleTime-shore.Kettle);
                 float wave = stop==Stop.Sal && shore.Lantern ? .52f*near :
                     stop==Stop.Inn ? -.62f+near*((shore.Toasted ? 1.02f : .53f)+.11f*Mathf.Sin(time*4))+.75f*lift :
-                    stop is Stop.Hunter or Stop.Tea ? .09f*Mathf.Sin(time*3) :
+                    stop is Stop.Hunter or Stop.Tea ? .09f*Mathf.Sin(time*3)+.44f*lift :
                     Mathf.Lerp(-1.65f,-.31f+.39f*Mathf.Sin(time*9),near);
                 PoseResident(actor,time,heading,wave,lift,point);
             }

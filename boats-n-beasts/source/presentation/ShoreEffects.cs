@@ -45,7 +45,7 @@ public partial class ShoreEffects : Node3D
             "slash" or "lightning" or "dash" => .23f,
             "kill" or "bell" or "relic" => .85f,
             "buried" => 2.24f, "fitted" => 1.05f,
-            "hoard" => 1.23f,
+            "hoard" or "wager" => 1.23f,
             "summit" => VoyageAudio.ImitationLength,
             "ghostFlag" => 2.1f,
             "hit" or "ember" => .27f,
@@ -191,7 +191,7 @@ public partial class ShoreEffects : Node3D
             Compass(shore == null ? Point(v.Position,.1f) : Point(shore.Position,.28f),
                 shore == null ? 1.19f : .72f, v.CompassGuard/Voyage.RescueDuration, still);
         Sparks(shore,v.Gift,still);
-        if (shore is { Exploring:false }) CounterMark(shore);
+        if (shore!=null && (!shore.Exploring || shore.Kettle>0)) CounterMark(shore);
         paint.End();
     }
 
@@ -377,6 +377,18 @@ public partial class ShoreEffects : Node3D
             }
             if (shore.Climbing) return;
             Footing(shore,foot,trailView);
+            if (shore.Kettle>0)
+            {
+                var hill = shore.Map.Areas[11];
+                var tip = Point(hill.Center,(hill.Height-shore.Elevation)*.01f)+EnvironmentArt3D.KettleSteam;
+                float boil = 1-shore.Kettle/Shore.KettleTime;
+                for (int i=0;i<8;i++)
+                {
+                    float u = still ? i/8f : (boil*3+i/8f)%1;
+                    var puff = tip+new Vector3(.12f+.38f*u+.14f*Mathf.Sin(u*8),.24f+u*(.73f+boil),.04f);
+                    Disc(puff,.08f+.16f*u,new(Pearl,.8f*(1-u)));
+                }
+            }
             if (shore.Signal is { } signal)
             {
                 var at = Point(signal);
@@ -502,7 +514,7 @@ public partial class ShoreEffects : Node3D
     {
         for (int coin=0;coin<count;coin++)
         {
-            int side = count==2 ? 2*coin-1 : coin-1;
+            int side = Math.Sign(2*coin+1-count);
             float t = age-(still ? 0 : coin*(count==2 ? .22f : .105f));
             if (t<=0 || t>=1) continue;
             float lift = still ? 0 : Mathf.Max(0,1-t/.29f);
@@ -560,9 +572,9 @@ public partial class ShoreEffects : Node3D
                 if (shore!=null) DrownedCrew(shore,time-at,still);
                 continue;
             }
-            if (ev.Kind=="hoard")
+            if (ev.Kind is "hoard" or "wager")
             {
-                if (shore!=null) Silver(Point(shore.Position),time-at,still,2);
+                if (shore!=null) Silver(Point(shore.Position),time-at,still,ev.Kind=="wager" ? 1 : 2);
                 continue;
             }
             float t = (time - at) / life;

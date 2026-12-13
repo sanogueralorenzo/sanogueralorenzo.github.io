@@ -54,6 +54,7 @@ public partial class Game
         if (run.Beach is { } shore)
         {
             if (shore.Fishing) return shore.Bite ? "Reel now!" : "Wait for a bite";
+            if (shore.Kettle>0) return $"[ {Dash} ]   Dodge on double arrows";
             if (shore.LookingBack) return $"[ {Use} ]   Step away";
             if (shore.Sliding) return "Sliding to the rigger";
             if (shore.Flying) return shore.ToPort ? "Gliding to the pier" : shore.Chorus ? "Following Mara’s song" : "Gliding to the cove";
@@ -73,7 +74,8 @@ public partial class Game
                 string goal = shore.Charter ? "the crew" : "the articles";
                 return Pad ? $"Down-left to {goal}" : $"[ A + S ]   Descend to {goal}";
             }
-            if (shore.Secret==Secret.Chimes && shore.Ladder is { From:14 }) return Pad ? "Up-left to climb   ·   Down-right to descend" : "W + A   Climb   ·   S + D   Descend";
+            if (shore.Secret==Secret.Chimes && shore.Ladder is { From:14 })
+                return Pad ? "Up-left   Overlook   ·   Down-right   Beacon" : "W + A   Overlook   ·   S + D   Beacon";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
@@ -92,7 +94,9 @@ public partial class Game
             if (shore.Candidate==Stop.Diver) return "Meet Minnow at the tide pools";
             if (shore.Candidate==Stop.Hunter) return "Meet Pike on the ridge";
             if (shore.ChoosingCrew) return "Choose a deckhand";
-            if (shore.DeliveryStop==Stop.Vista) return "Climb to Sal’s overlook";
+            if (shore.DeliveryStop==Stop.Vista) return shore.Lantern ? "Climb to Sal’s overlook" : "Ship view at the overlook";
+            if (shore.Secret==Secret.Chimes && shore.Elevation>shore.Map.Peak)
+                return "Descend to the beacon trail";
             if (shore.DeliveryStop==Stop.Weaver) return "Bring the silk to Lark";
             if (shore.DeliveryStop==Stop.Letter) return "Find Fig’s letter at the shrine";
             if (shore.DeliveryStop==Stop.Kite) return "Kite to the fishing cove";
@@ -402,9 +406,10 @@ public partial class Game
         }
         var boss = beach?.Crown ?? run.Enemies.Find(e => e.Kind == EnemyKind.Vesper);
         bool overNell = run.CanAnswer && !Pad && ocean.OverNell(GetViewport().GetMousePosition());
-        bool hover = overNell || !Pad && (run.CanAnswer || run.CanDock || run.CanInteractAshore) && OrderPanel.HasPoint(GetLocalMousePosition());
+        bool activeOrder = run.CanAnswer || run.CanDock || run.CanInteractAshore || beach is { Kettle:>0 };
+        bool hover = overNell || !Pad && activeOrder && OrderPanel.HasPoint(GetLocalMousePosition());
         Frame(OrderPanel,hover ? Ink : new(Dark,.86f),hover ? Paper : new(Brass,.65f),14);
-        Label(overNell ? "Click to answer Nell" : Goal(),720,53,22,beach is { Silenced:true } ? SeaGlass : run.CanAnswer || run.CanDock || run.CanInteractAshore ? Brass : Paper,bold,377);
+        Label(overNell ? "Click to answer Nell" : Goal(),720,53,22,beach is { Silenced:true } ? SeaGlass : activeOrder ? Brass : Paper,bold,377);
         if (boss is { Health: > 0 })
         {
             bool hidden = beach != null && (beach.Buried || boss.Emerging);
@@ -577,7 +582,8 @@ public partial class Game
             V2.Distance(map.Position,map.Site(Stop.Hoard))<980) TreasureMap();
         else if (beach is { Exploring:true, Searching:false } area)
         {
-            string errand = area.Nearby==Stop.Inn && area.OffersSlide ? $"{Inn.Name}   ·   Stop the coin in the mug ring" :
+            string errand = area.Nearby==Stop.Tea ? "Clover’s tea   ·   More time to counter on Blossom" :
+                area.Nearby==Stop.Inn && area.OffersSlide ? $"{Inn.Name}   ·   Stop the coin in the mug ring" :
                 area.Nearby==Stop.Inn && area.Drank ? $"{Inn.Name}   ·   The rigger’s round" :
                 area.Nearby==Stop.Inn ? $"{Inn.Name}   ·   {Inn.Cider}   ·   {(area.Rigged ? "Rigger’s treat" : "On the house")}" :
                 area.Nearby==Stop.Angler ? $"{Cook} pays {Voyage.FishPrice} silver and a meal for a {Fish}" :

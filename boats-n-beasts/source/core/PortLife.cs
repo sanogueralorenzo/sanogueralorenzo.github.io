@@ -35,7 +35,7 @@ public sealed partial class Shore
             Stop.Diver or Stop.Shell => Map.Areas[7].Center + new Vector2(-128,76),
             Stop.Charter or Stop.Conch => Map.Areas[8].Center + new Vector2(0,-122),
             Stop.Hunter or Stop.Pearl => Map.Areas[9].Center + new Vector2(108,99),
-            Stop.Tea => Map.Areas[11].Center + new Vector2(0,-90),
+            Stop.Tea => Map.Areas[11].Center + new Vector2(-67,102),
             Stop.Canvas => Map.Areas[12].Center + new Vector2(-54,110),
             Stop.Sal => Map.Areas[6].Center + new Vector2(-58,46),
             Stop.Runner => Map.RunnerStart,
@@ -54,7 +54,7 @@ public sealed partial class Shore
             for (var stop=Stop.Cook;stop<=Stop.Lookout;stop++)
             {
                 if (!Available(stop)) continue;
-                bool offer = AtGallery && stop==Crew || stop==Stop.Keeper && Lights>=2;
+                bool offer = stop==Stop.Tea || AtGallery && stop==Crew || stop==Stop.Keeper && Lights>=2;
                 float reach = stop==Stop.Vista && island==0 ? 238 : offer ? 180 : 114;
                 if (Vector2.DistanceSquared(Position,Site(stop)) < reach*reach) return stop;
             }
@@ -65,7 +65,7 @@ public sealed partial class Shore
     {
         Stop.Diver or Stop.Hunter => risky && (stop!=Crew || AtGallery),
         Stop.Charter => risky && !Charter,
-        Stop.Tea => island==0 && !Tea,
+        Stop.Tea => island==0 && !Clear && !WonWager && Kettle<=0,
         Stop.Canvas => island==0 && (!Sailcloth || BeaconLit && !Flying),
         Stop.Keeper => Secret==Secret.Relay && !Oiled,
         Stop.Sal => island==2 && !Lantern,
@@ -86,6 +86,32 @@ public sealed partial class Shore
         Stop.Cache => !Dug, Stop.Rigger => !Rigged, Stop.Lookout => true,
         _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
+    public const float KettleTime = 2.8f;
+    public bool WonWager { get; private set; }
+    public float Kettle { get; private set; }
+
+    internal void PourTea()
+    {
+        Tea = true;
+        Kettle = KettleTime;
+        events.Add(new("tea",Position));
+    }
+
+    internal void TeaWager(float dt)
+    {
+        if (Kettle<=0) return;
+        if (counterWindow<Kettle && Vector2.Distance(Position,Map.Areas[11].Center)>Map.Areas[11].Radius)
+        {
+            Kettle = 0;
+            events.Add(new("leaveTea",Position));
+            return;
+        }
+        Kettle -= dt;
+        if (Kettle>0) return;
+        WonWager = counterWindow>Kettle;
+        events.Add(new(WonWager ? "wager" : "whistle",Position));
+    }
+
     public bool AskedLark, HasSilk, Sewn;
     public bool SalvagedFlag, FreedGull, FoundMap, Unearthed, Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
     public bool LetterReturned, Oiled, Released, Guarded;
@@ -304,8 +330,7 @@ public sealed partial class Voyage
                 shore.TakeFlight();
                 break;
             case Stop.Tea:
-                shore.Tea = true;
-                Tell("tea");
+                shore.PourTea();
                 break;
             case Stop.Canvas:
                 shore.Sailcloth = true;

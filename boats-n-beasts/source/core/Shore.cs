@@ -38,7 +38,8 @@ public sealed partial class Shore
             if (!Exploring) return Stop.None;
             if (Secret==Secret.Relay && HasCatch && !passedMarket && Vector2.DistanceSquared(Position,Site(Stop.Market))<520*520)
                 return Stop.Market;
-            if (Lantern && !Released && !visitedOverlook && Map.UphillArea(Position) is 13 or 14 or 15) return Stop.Vista;
+            if (island==2 && !Released && !visitedOverlook &&
+                (Lantern ? Map.UphillArea(Position) is 13 or 14 or 15 : Map.OnOverlookTrail(Position))) return Stop.Vista;
             bool shrine = AskedWren && !Mail && !Flying;
             bool cook = (Delivering || HasCatch) && !passedCook;
             bool loom = (AskedLark || HasSilk) && !Sewn;

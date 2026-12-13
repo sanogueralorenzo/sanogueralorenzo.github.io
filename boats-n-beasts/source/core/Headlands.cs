@@ -322,6 +322,7 @@ public sealed class Headlands
     }
 
     public int UphillArea(Vector2 point) => Locate(point,uphill).Area;
+    public bool OnOverlookTrail(Vector2 point) => Locate(point,watch).Area==15;
     public int LoomArea(Vector2 point) => Locate(point,loom).Area;
 
     public Stop CrewTrail(Vector2 point) => Locate(point,downhill).Area switch

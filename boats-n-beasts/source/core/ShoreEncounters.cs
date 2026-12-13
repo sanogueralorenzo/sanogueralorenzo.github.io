@@ -52,7 +52,7 @@ public sealed partial class Shore
     {
         get
         {
-            float lead = float.PositiveInfinity;
+            float lead = Kettle>0 && Kettle>=DashCooldown ? Kettle : float.PositiveInfinity;
             foreach (var cue in Warnings)
                 if (cue.Remaining >= DashCooldown && cue.Contains(Position))
                     lead = Math.Min(lead, cue.Remaining);

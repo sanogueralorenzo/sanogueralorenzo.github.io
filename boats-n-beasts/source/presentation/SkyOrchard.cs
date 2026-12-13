@@ -109,7 +109,7 @@ public static partial class EnvironmentArt3D
         {
             House(art,At(-.95f,-2.36f),.97f,.21f,false);
             TreeAt(art,At(-2.35f,-1.84f),2.64f,rng.Next(),style:Tree.Blossom);
-            TeaKettle(art,At(.69f,-2.24f));
+            TeaKettle(art,At(KettleBase.X,KettleBase.Z));
             var mast = At(1.87f,-2.22f);
             art.Tube(mast,mast+Vector3.Up*2.18f,.055f,.036f,Bark,6);
             Lanterns(art,At(-.48f,-1.67f)+Vector3.Up*1.68f,mast+Vector3.Up*2.13f,8);
@@ -198,6 +198,9 @@ public static partial class EnvironmentArt3D
         }
     }
 
+    static readonly Vector3 KettleBase = new(.69f,0,-2.24f), Spout = new(.424f,.76f,.134f);
+    public static Vector3 KettleSteam => KettleBase+Spout+Vector3.Up*Plateau;
+
     static void TeaKettle(Sculptor art,Vector3 at)
     {
         art.Tube(at,at+Vector3.Up*.31f,.31f,.26f,Stone,9);
@@ -209,7 +212,7 @@ public static partial class EnvironmentArt3D
         Vector3 Handle(float a) => pot+P(.269f*Mathf.Cos(a),.086f+.32f*Mathf.Sin(a),-.052f);
         for (int i=0;i<10;i++)
             art.Tube(Handle(i*Mathf.Pi/10),Handle((i+1)*Mathf.Pi/10),.032f,.032f,Nightwood,6);
-        var spout = pot+P(.424f,.23f,.134f);
+        var spout = at+Spout;
         art.Tube(pot+P(.16f,-.11f,.079f),spout,.143f,.063f,Jade,9);
         for (int i=0;i<5;i++)
         {

@@ -55,7 +55,7 @@ public partial class Game
         Stop.GhostFlag => "Fly the ghost flag",
         Stop.Charter => "Sign the ship’s articles",
         Stop.Shell or Stop.Conch or Stop.Pearl => shore.Chorus ? "Ride the song to the beacon trail" : "Listen to the shell",
-        Stop.Tea => "Share a pot of tea",
+        Stop.Tea => shore.Tea ? "Try Clover’s wager again" : "Tea and a friendly wager",
         Stop.Canvas => shore.BeaconLit ? "Glide to the pier" : "Take sailcloth to glide back",
         Stop.Runner => "Ride the cargo line",
         Stop.Keeper => shore.Lights>=2 ? "Collect Wick’s wind oil" : "Talk to Wick",
@@ -158,8 +158,11 @@ public partial class Game
             case "post": Say("Wren",Received(0) ? "More post for Fig at the shrine. Pip’s getting good at writing." :
                 "Pip left Fig a letter at the shrine. West for honey, north for kites.",5); break;
             case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
-            case "tea": Say("Clover",run.Beach!.Honey ? "Wild honey! Now you can dodge early and still counter." :
-                "Steady hands, Captain. Dodge early and you can still counter.",5); break;
+            case "tea": Say("Clover",run.Beach!.Honey ? "Honey in your tea! Beat the whistle. Dodge on double arrows!" :
+                "Beat my kettle for one silver. Dodge on double arrows!",3); break;
+            case "wager": Say("Clover","Ha! Keep the silver. In a fight, {strike} after that to counter.",5); break;
+            case "whistle": Say("Clover","Kettle wins! Try again? The tea still gives you longer to counter.",4); break;
+            case "leaveTea": Say("Clover","Take the tea, Captain. It gives you longer to counter.",3); break;
             case "canvas": Say("Sailmaker’s loft","Keep this sailcloth. Light the beacon, then glide from there to the pier.",5); break;
             case "bottle": Say("Mara’s map","“Past the tea house, before the loft.”",6,sketch:true); break;
             case "gull":
@@ -449,7 +452,7 @@ public partial class Game
                 if (shore.Available(Stop.Net)) Pin(shore.Site(Stop.Net),"Gull Rock",-1,SeaGlass,-16);
                 if (shore.Available(Stop.Bottle)) Pin(shore.Site(Stop.Bottle),"Falls",1,SeaGlass,-32);
                 if (shore.Available(Stop.Hoard)) Pin(shore.Site(Stop.Hoard),"Red flag",1,Brass,-103);
-                if (!shore.Tea) Pin(shore.Site(Stop.Tea),"Tea house",-1,SeaGlass,-28);
+                if (shore.Available(Stop.Tea)) Pin(shore.Site(Stop.Tea),"Tea house",-1,SeaGlass,-28);
             }
             if (shore.Secret==Secret.Salvage)
             {
@@ -546,10 +549,12 @@ public partial class Game
             if (shore.Delivering || shore.HasCatch) PierSign(Stop.Cook,Cook);
             return;
         }
+        if (shore.Kettle>0) return;
         var nearby = shore.Nearby;
         var candidate = shore.Candidate;
         bool atCrew = candidate!=Stop.None && V2.DistanceSquared(shore.Position,shore.Site(candidate))<280*280;
-        if ((run.LitHere || nearby==Stop.None) && !shore.ChoosingCrew && !atCrew || nearby is Stop.Vista or Stop.Lookout ||
+        if ((run.LitHere || nearby==Stop.None) && !shore.ChoosingCrew && !atCrew || nearby==Stop.Lookout ||
+            nearby==Stop.Vista && (shore.Released || !shore.Lantern && shore.DeliveryStop!=Stop.Vista) ||
             nearby is Stop.Diver or Stop.Hunter && shore.Hired && nearby!=shore.Crew ||
             nearby==Stop.Weaver && shore.DeliveryStop==Stop.Silk ||
             nearby==Stop.Kite && shore.Delivering && shore.DeliveryStop!=Stop.Kite ||
