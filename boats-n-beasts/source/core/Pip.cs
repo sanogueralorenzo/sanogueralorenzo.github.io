@@ -6,11 +6,15 @@ public sealed partial class Voyage
     public const float EscortRadius = 440;
     readonly List<Vector2> lanterns = new(3);
     bool departing;
+    public Vector2 Refuge => Stage == 1
+        ? !Risky && Skiff?.X < 6530 ? new(6540,2400) : Dock
+        : Risky ? new(9640,970) : new(9800,1550);
     public IReadOnlyList<Vector2> Lanterns => lanterns;
     public Vector2? Skiff { get; private set; }
     public bool Ambush => Stage == 2 && Wave == 2 && Skiff.HasValue && !departing;
     public float Cover { get; private set; }
-    public Vector2? PipTarget => lanterns.Count > 0
+    public bool RoundPoint => Stage==2 && Risky && Skiff.HasValue && !departing && Position.X<8100 && Position.Y < -1210;
+    public Vector2? PipTarget => RoundPoint ? new(8230,-1760) : lanterns.Count > 0
         ? lanterns.MinBy(p => Vector2.DistanceSquared(Position, p))
         : Stage == 2 && !departing ? Skiff : null;
 
@@ -18,13 +22,13 @@ public sealed partial class Voyage
     {
         if (Risky)
         {
-            Skiff = new(5440, -835);
-            lanterns.AddRange([new(4840, -790), new(5380, -1370), new(5920, -590)]);
+            Skiff = new(5200, -2210);
+            lanterns.AddRange([new(5200, -820), new(5250, -1910), new(5990, -2700)]);
         }
         else
         {
-            Skiff = new(5140, 1420);
-            lanterns.AddRange([new(4440, 1610), new(5140, 1040), new(5810, 1720)]);
+            Skiff = new(4880, 2060);
+            lanterns.AddRange([new(4440, 1610), new(5190, 1990), new(5940, 2170)]);
         }
     }
 
@@ -33,9 +37,9 @@ public sealed partial class Voyage
         if (Skiff is not { } boat) return;
         if (departing)
         {
-            var port = Stage == 1 ? Dock : new Vector2(9410, 580);
+            var port = Refuge;
             var toPort = port - boat;
-            Skiff = toPort.Length() < 95 ? null : boat + OceanWorld.Unit(toPort) * (180 * dt);
+            Skiff = toPort.Length() < 95 && (Stage != 1 || port == Dock) ? null : boat + OceanWorld.Unit(toPort) * (180 * dt);
             return;
         }
         if (Stage == 1)
@@ -75,8 +79,7 @@ public sealed partial class Voyage
         if (Wave == 1 && Enemies.Count == 0)
         {
             departing = false;
-            var buoy = new Vector2(7750, -635);
-            Skiff = Vector2.Distance(Position, buoy) < 1050 ? new(7870, 1485) : buoy;
+            Skiff = Risky ? new(8470,440) : new(8360,2060);
             waveDelay = 0;
             Events.Add(new("distress", Skiff.Value));
         }

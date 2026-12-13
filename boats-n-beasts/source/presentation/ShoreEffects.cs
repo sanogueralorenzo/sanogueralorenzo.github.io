@@ -71,10 +71,19 @@ public partial class ShoreEffects : Node3D
     }
     void Land(Voyage v, Shore shore)
     {
-        Position = Point(v.Island.Position, 0);
+        Position = Point(v.Island.Position, shore.Elevation*.01f);
         if (v.Mode == VoyageMode.Ashore)
         {
             var foot = Point(shore.Position);
+            if (shore.Fishing)
+            {
+                var pool = Point(shore.Site(Stop.Angler)+new V2(9,183),.05f-shore.Elevation*.01f);
+                var tip = foot+new Vector3(.71f,1.25f,.56f);
+                paint.Ribbon(foot+new Vector3(.18f,.36f,.11f),tip,.027f,.012f,Gold);
+                paint.Ribbon(tip,pool,.009f,.005f,Pearl);
+                Disc(pool,shore.Bite ? .051f : .103f,Ruby);
+                paint.Arc(pool,.18f+(time*1.7f%1)*.34f,0,Mathf.Tau,shore.Bite ? .045f : .014f,Foam);
+            }
             paint.Arc(foot, .275f, 0, Mathf.Tau, .033f, Navy, 28);
             Disc(foot, .235f, new(Navy, .34f));
             paint.Arc(foot, .266f, 0, Mathf.Tau, .015f, shore.Riposte > 0 ? Pearl : Gold, 28);
@@ -90,7 +99,11 @@ public partial class ShoreEffects : Node3D
                     paint.Arc(at, radius - .09f, -Mathf.Pi / 2, Mathf.Tau * shore.SignalProgress, .044f, Pearl, 64);
             }
             if (shore.Seeking) Mark(Point(shore.Relic), Gold);
-            if (shore.Clear) Mark(Point(v.LitHere ? new(0,470) : Shore.Beacon), Foam);
+            if (shore.Clear)
+            {
+                var goal = v.LitHere ? Headlands.Jetty : Shore.Beacon;
+                Mark(Point(goal,.235f+(shore.Map.Height(goal)-shore.Elevation)*.01f), Foam);
+            }
         }
         if (v.Mode == VoyageMode.Landing) return;
         foreach (var e in shore.Enemies)

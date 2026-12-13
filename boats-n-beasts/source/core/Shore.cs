@@ -16,13 +16,18 @@ public sealed partial class Shore
     ];
     public static IReadOnlyList<(Vector2 Position, float Radius)> Obstacles(int island) => Rocks[island];
 
-    public Vector2 Position = new(0, 475), Velocity;
+    public Vector2 Position = Headlands.Jetty, Velocity;
     public float Heading, Invulnerable, DashCooldown, DashTime, Strike, Hurt, Riposte;
     public float DamageTaken { get; private set; }
     public int Kills { get; private set; }
     public bool Clear { get; private set; }
     public readonly List<Enemy> Enemies = new();
     public readonly List<AttackCue> Warnings = new();
+    public Headlands Map { get; }
+    public bool Climbing => Exploring && Map.Climbing(Position);
+    public bool Exploring => Wave == 0 || Clear;
+    public Vector2 Waypoint(bool back) => Map.Guide(Position,back);
+    public float Elevation => Exploring ? Map.Height(Position) : Headlands.Peak;
     readonly int island;
     readonly bool risky;
     readonly Blessing gift;
@@ -40,7 +45,7 @@ public sealed partial class Shore
         this.gift = gift;
         this.events = events;
         random = new(seed ^ (uint)(2307 + island));
-        StartWave();
+        Map = Itinerary.Terrain[Itinerary.Destination(island,risky).Style];
     }
 
     public void Tick(float dt, Vector2 move, bool dash, bool attack)
@@ -58,8 +63,16 @@ public sealed partial class Shore
         dashBuffer = dash && !dashHeld ? .12f : dashBuffer - dt;
         dashHeld = dash;
         strikeBuffer = attack ? .12f : strikeBuffer - dt;
+        if (Watch(dt,move)) return;
         Move(dt, move);
-        if (Clear) return;
+        if (Exploring)
+        {
+            if (Clear || Position.Length() > 449) return;
+            StartWave();
+            Invulnerable = 1.25f;
+            events.Add(new("summit",Position));
+            return;
+        }
         if (strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && (Enemies.Count > 0 || risky && Signal.HasValue)) Slash();
         if (!risky && InSignal) ChargeSignal(dt);
         if (gift == Blessing.Ember) Burn(dt);
@@ -72,8 +85,15 @@ public sealed partial class Shore
 
     Vector2 OnLand(Vector2 p, float radius)
     {
+        if (Exploring)
+        {
+            p = Map.Walk(p);
+            p = Outside(p,Site(Stop.Cook),69);
+            p = Outside(p,Site(Stop.Rigger),69);
+            if (p.LengthSquared() > 552*552) return p;
+        }
         float rim = 552 - radius;
-        if (p.LengthSquared() > rim * rim) p = Vector2.Normalize(p) * rim;
+        if (!Exploring && p.LengthSquared() > rim * rim) p = Vector2.Normalize(p) * rim;
         p = Outside(p, Beacon, 35 + radius);
         foreach (var (center, size) in Rocks[island]) p = Outside(p, center, size + radius);
         return p;
@@ -88,6 +108,16 @@ public sealed partial class Shore
     void Move(float dt, Vector2 move)
     {
         if (move.LengthSquared() > 1) move = Vector2.Normalize(move);
+        if (Climbing)
+        {
+            var path = Map.Ladder;
+            var axis = Unit(path.End-path.Start,Vector2.UnitY);
+            Heading = Angle(axis);
+            DashTime = dashBuffer = 0;
+            Velocity = axis * (Vector2.Dot(move,axis)*83);
+            Position = Vector2.Lerp(Position,path.Nearest(Position),1-MathF.Exp(-dt*7)) + Velocity*dt;
+            return;
+        }
         if (dashBuffer > 0 && DashCooldown <= 0)
         {
             dashVector = Unit(move, Forward);
@@ -108,7 +138,7 @@ public sealed partial class Shore
             if (DashTime == 0)
             {
                 Velocity = dashVector * 190;
-                if (!Clear && gift == Blessing.Tide)
+                if (!Exploring && gift == Blessing.Tide)
                 {
                     events.Add(new("tide", Position, 160));
                     foreach (var enemy in Enemies)
@@ -165,7 +195,7 @@ public sealed partial class Shore
             if (e.Health <= 0 || e.Emerging) continue;
             var to = e.Position - Position;
             if (to.Length() > reach + e.Radius || combo != 3 && Vector2.Dot(to, aim) < -e.Radius) continue;
-            Hit(e, counter ? 54 : combo == 3 ? 32 : 16);
+            Hit(e, (counter ? 54 : combo == 3 ? 32 : 16) * (Rigged ? 1.15f : 1));
             if (gift == Blessing.Ember) e.Burn = 1.8f;
             if (e.Kind != EnemyKind.Vesper && e.Telegraph <= 0)
                 e.Position = OnLand(e.Position + Unit(to, aim) * (combo == 3 ? 24 : 6), e.Radius);

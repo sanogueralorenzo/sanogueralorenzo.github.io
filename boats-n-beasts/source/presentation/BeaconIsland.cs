@@ -25,7 +25,16 @@ public static partial class EnvironmentArt3D
         }
         foreach (var (position, radius) in Shore.Obstacles(island))
             Outcrop(art, place, NativeStage3D.Point(position, Plateau), radius * .01f, ref rng);
-        LandingPier(art);
+        float depth = Headlands.Peak * .01f;
+        art.Transform = new Transform3D(Basis.Identity,Vector3.Down*depth);
+        for (int i=0;i<coast.Shore.Length;i++)
+        {
+            var u = NativeStage3D.Point(coast.Shore[i]);
+            var v = NativeStage3D.Point(coast.Shore[(i+1)%coast.Shore.Length]);
+            Bluff(art,u,v,depth+.027f,Stone,i/4);
+        }
+        art.Transform = Transform3D.Identity;
+        SummitCliffs(art, place, coast, depth, ref rng);
         return BellStand(art, place);
     }
 
@@ -73,7 +82,7 @@ public static partial class EnvironmentArt3D
             reef.SetUV(new(distance, reach));
             reef.SetNormal(Vector3.Up);
             point += Around(angle, reach, 0);
-            reef.AddVertex(point with { Y = .013f - .011f * distance });
+            reef.AddVertex(point with { Y = .013f - .011f * distance - Headlands.Peak*.01f });
         }
         const int sides = IslandShape.Sides, steps = 18;
         Vector3 Rim(float a) => NativeStage3D.Point(coast.Point(a), .019f);

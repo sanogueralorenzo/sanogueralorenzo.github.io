@@ -86,8 +86,15 @@ public partial class Game : Node2D
     {
         sound.Cue(ev.Kind == "lantern" ? $"note{(int)ev.Value}" : ev.Kind);
         ocean.Effect(ev);
+        PortEvent(ev.Kind);
         switch (ev.Kind)
         {
+            case "summit":
+                if (run.Stage == 0) Say("Nell", "Dodge just before they strike. Then hit back.", 4);
+                else if (run.Stage == 1) Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
+                    "Stay in the lit circle. Its light will stun the choir.", 4);
+                else Say("Vesper", "Give me the last note and you can go home.");
+                break;
             case "choice":
                 Say("Pip", "Over here! The choir scattered my lanterns.");
                 break;
@@ -194,11 +201,8 @@ public partial class Game : Node2D
         else if (run.Mode == VoyageMode.Sailing)
             Say("Nell", run.Choosing ? "Green for shelter. Gold for the wreck. You choose." : "Those lights in the storm are moving.");
         else if (run.Mode == VoyageMode.Landing) messageLife = 0;
-        else if (run.Mode == VoyageMode.Ashore && run.Stage == 0)
-            Say("Nell", "Dodge just before they strike. Then hit back.", 4);
-        else if (run.Mode == VoyageMode.Ashore && run.Stage == 1)
-            Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
-                "Stay in the green circle. Its light will stun the choir.", 4);
+        else if (run.Mode == VoyageMode.Ashore)
+            Say("Nell", "Golden lamps mark the climb. The other paths are yours.", 4);
     }
 
     public override void _Notification(int what)

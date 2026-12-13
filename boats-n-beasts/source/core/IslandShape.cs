@@ -13,6 +13,38 @@ public sealed class IslandShape
     public Vector2[] Shore { get; }
     public float Bounds => radius * 1.04f;
 
+    public static IslandShape Terrace(uint style)
+    {
+        var map = Itinerary.Terrain[style/10];
+        int index = (int)(style%10);
+        var area = map.Areas[index];
+        float phase = new SeedRandom(71491+style*3149).Range(0,MathF.Tau);
+        var points = new Vector2[Sides];
+        for (int i=0;i<Sides;i++)
+        {
+            float a = i*MathF.Tau/Sides;
+            var direction = new Vector2(MathF.Cos(a),MathF.Sin(a));
+            var p = direction*area.Radius;
+            float free = 1;
+            foreach (var trail in map.Trails)
+            {
+                if (trail.From!=index && trail.To!=index) continue;
+                float d = Vector2.Distance(area.Center+p,trail.Nearest(area.Center+p));
+                free = Math.Min(free,Math.Clamp((d-125)/139,0,1));
+            }
+            if (index is 0 or 2 && p.Y>0) free *= Math.Clamp((MathF.Abs(p.X)-100)/100,0,1);
+            float shelf = 53+55*MathF.Sin(3*a+phase)+38*MathF.Cos(5*a-phase)+27*MathF.Sin(9*a);
+            points[i] = direction*(area.Radius + free*MathF.Max(-24,shelf)+10*MathF.Sin(17*a));
+        }
+        return new(points);
+    }
+
+    IslandShape(Vector2[] points)
+    {
+        Shore = contour = points;
+        radius = points.Max(p => p.Length());
+    }
+
     public static IslandShape Landing(uint style) => new(style);
 
     IslandShape(uint style)
@@ -33,6 +65,7 @@ public sealed class IslandShape
             t -= start;
             float r = float.Lerp(heights[start], heights[(start + 1) % heights.Length], t*t*(3-2*t));
             r += 9 * MathF.Sin(19*a) + 5 * MathF.Sin(31*a);
+            if (MathF.Sin(a) > .78f) r = float.Lerp(r,554, Math.Clamp((MathF.Sin(a)-.78f)*12,0,1));
             contour[i] = new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
         }
         Shore = contour;

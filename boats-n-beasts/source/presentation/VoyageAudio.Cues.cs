@@ -71,6 +71,12 @@ public partial class VoyageAudio
         Add("note3", 1.83f, -10, t => Bell(587.33f, t));
         Add("distress", 1.62f, -12, t => Bell(440, t) + Bell(440, t - .21f) + Bell(440, t - .42f));
         Add("bell", 1.83f, -13, t => Bell(587.33f, t));
+        Add("cast", .53f, -16, t => Swish(t,320));
+        Add("bite", .72f, -11, t => Pluck(t,784)+Pluck(t-.09f,988));
+        Add("catch", 1.41f, -13, t => Bell(660,t)+Bell(880,t-.18f));
+        Add("buried", 1.5f, -13, t => Timber(t)+Bell(784,t-.23f));
+        Add("fitted", 1.2f, -13, t => Timber(t)+Timber(t-.15f)+Bell(587,t-.3f));
+        Add("drink", .64f, -16, t => Pluck(t,392)+Pluck(t-.12f,523));
         Add("dock", 1.44f, -12, t => Impact(t, 125) + .7f * Swish(t, 200) +
             (t > .119f ? Timber(t - .119f) : 0) + Bell(440, t - .23f));
         Add("return", 3.22f, -11, t => .57f * Mara(t) + Pluck(t, 146.83f) + Pluck(t - .56f, 220) +

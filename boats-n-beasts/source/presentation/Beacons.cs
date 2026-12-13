@@ -5,11 +5,13 @@ namespace BoatsNBeasts;
 
 public partial class Beacons : Node3D
 {
+    readonly Dictionary<Stop,Node3D> locals = new();
     readonly Node3D[] lanterns = new Node3D[3];
     Node3D village = null!, wreck = null!, pip = null!, chart = null!, mara = null!;
 
     public override void _Ready()
     {
+        for(var stop=Stop.Cook;stop<=Stop.Lookout;stop++) AddChild(locals[stop] = SalvageArt.Local(stop));
         AddChild(village = SalvageArt.Signal(true));
         AddChild(wreck = SalvageArt.Signal(false));
         AddChild(pip = SalvageArt.Skiff());
@@ -20,12 +22,27 @@ public partial class Beacons : Node3D
 
     static void Float(Node3D root, V2 spot, float t, float heading = 0)
     {
+        root.Scale = Vector3.One;
         root.Position = NativeStage3D.Point(spot, .028f * Mathf.Sin(t * 2.1f));
         root.Rotation = new(.06f * Mathf.Sin(t * 2.5f), heading, .097f * Mathf.Sin(t * 2));
     }
 
     public void Sync(Voyage v, float t, float finale)
     {
+        foreach (var (stop,actor) in locals)
+        {
+            actor.Visible = v.Beach is { Exploring:true } area && (area.Available(stop) || stop is Stop.Cook or Stop.Rigger);
+            if (stop==Stop.Angler && v.Beach is { Fishing:true }) actor.Visible = false;
+            if (!actor.Visible) continue;
+            var shore = v.Beach!;
+            var site = shore.Site(stop);
+            actor.Position = NativeStage3D.Point(v.Island.Position+site,.219f + shore.Map.Height(site)*.01f);
+            if (stop is Stop.Cook or Stop.Rigger)
+            {
+                var d = shore.Position-site;
+                actor.Rotation = new(.04f*Mathf.Sin(t*2),d.Length()<250 ? -Mathf.Atan2(d.X,-d.Y) : Mathf.Pi,0);
+            }
+        }
         var signal = v.Beach?.Signal;
         wreck.Visible = v.Choosing || signal.HasValue && v.Risky;
         village.Visible = v.Choosing || signal.HasValue && !v.Risky;
@@ -37,13 +54,14 @@ public partial class Beacons : Node3D
         if (signal is { } atSignal)
         {
             var lantern = v.Risky ? wreck : village;
-            lantern.Position = NativeStage3D.Point(v.Island.Position + atSignal, .23f);
+            lantern.Position = NativeStage3D.Point(v.Island.Position + atSignal, .23f+Headlands.Peak*.01f);
             lantern.Rotation = Vector3.Zero;
+            lantern.Scale = Vector3.One * Mathf.Lerp(.55f,1f,Mathf.SmoothStep(0,92,V2.Distance(v.Beach!.Position,atSignal)));
         }
         pip.Visible = v.Skiff.HasValue;
         if (v.Skiff is { } position)
         {
-            var to = (v.Stage == 1 ? v.Dock : new V2(9410,580)) - position;
+            var to = v.Refuge - position;
             Float(pip, position, t, -MathF.Atan2(to.X,-to.Y));
         }
         for (int i = 0; i < lanterns.Length; i++)
@@ -54,14 +72,14 @@ public partial class Beacons : Node3D
         chart.Visible = v.Beach is { Seeking: true };
         if (chart.Visible)
         {
-            chart.Position = NativeStage3D.Point(v.Island.Position + v.Beach!.Relic, .60f + .085f * Mathf.Sin(t * 3));
+            chart.Position = NativeStage3D.Point(v.Island.Position + v.Beach!.Relic, Headlands.Peak*.01f+.60f + .085f * Mathf.Sin(t * 3));
             chart.Rotation = new(0, Mathf.Sin(t * 2) * .38f, 0);
         }
         mara.Visible = v.Mode == VoyageMode.Victory;
         if (mara.Visible)
         {
             var at = v.Island.Position + Shore.Beacon + new V2(86, 60);
-            mara.Position = NativeStage3D.Point(at, .217f + .02f * Mathf.Sin(t * 4));
+            mara.Position = NativeStage3D.Point(at, Headlands.Peak*.01f+.217f + .02f * Mathf.Sin(t * 4));
             mara.Rotation = new(0, 2.26f, .04f * Mathf.Cos(t * 4));
             mara.Scale = Vector3.One * Math.Max(.001f, Mathf.SmoothStep(.4f, 1.6f, finale));
         }

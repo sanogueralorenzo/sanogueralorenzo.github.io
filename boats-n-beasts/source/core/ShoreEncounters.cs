@@ -15,7 +15,7 @@ public sealed partial class Shore
     bool InSignal => Signal is { } point && Vector2.Distance(Position, point) <= SignalRadius;
     public int Wave { get; private set; }
     public int WaveCount => island == 2 ? 1 : Packs[island].Length;
-    public string Objective => Clear ? "Reach the beacon" : Seeking ? "Recover the chart scrap"
+    public string Objective => Wave == 0 ? "Climb to the beacon" : Clear ? "Reach the beacon" : Seeking ? "Recover the chart scrap"
         : Signal.HasValue ? risky ? $"Strike the lantern  ·  {(int)(SignalProgress * 3)}/3" : "Stay in the lantern circle"
         : buried ? "Break the guard" : island == 2 ? "Defeat Vesper" : $"Clear the shore  ·  {Wave}/{WaveCount}";
     public bool Seeking { get; private set; }

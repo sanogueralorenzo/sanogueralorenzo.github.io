@@ -15,6 +15,7 @@ public static partial class EnvironmentArt3D
     internal static Node3D Build(Place place, LandmarkSizes landmarkSizes, out IslandScenery scenery)
     {
         scenery = new(place.Kind.ToString());
+        if (place.Kind == PlaceKind.Terrace) return BuildTerrace(place);
         if (place.Kind == PlaceKind.Whirlpool) return Whirlpool3D.Create(place.Radius * .01f, place.Style);
         var art = new Sculptor(landmarkSizes);
         var rng = new SeedRandom(place.Style);

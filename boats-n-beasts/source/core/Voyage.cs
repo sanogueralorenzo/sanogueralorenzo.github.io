@@ -25,7 +25,7 @@ public sealed partial class Voyage
     public Vector2 Position, Velocity;
     public float Heading, Health, Boost = 100, CombatTime, Invulnerable, Distance, MaxDistance;
     public int Kills;
-    public float FireRateMultiplier => IsBoosting ? 1.65f : 1;
+    public float FireRateMultiplier => (IsBoosting ? 1.65f : 1) + Rigging*.18f;
     public bool BoostExhausted { get; private set; }
     public int Weapon { get; }
     public Keepsake Charm { get; }
@@ -47,11 +47,11 @@ public sealed partial class Voyage
     public Vector2 Dock => Island.Position + Itinerary.Pier;
     public bool InPort => Vector2.Distance(Position, Dock) < 275;
     public bool AtBell => Beach is { Clear: true } && Vector2.Distance(Beach.Position, Shore.Beacon) < 130;
-    public bool AtPier => Beach != null && Beach.Position.Y > 365 && Math.Abs(Beach.Position.X) < 150;
+    public bool AtPier => Beach != null && Beach.Position.Y > Headlands.Port.Y + 365 && Math.Abs(Beach.Position.X) < 150;
     public bool LitHere => Lit > Stage;
     public bool CanDock => SeaClear && InPort;
     public const float MaxHealth = 100;
-    public float Speed => Charm == Keepsake.Feather ? 290 : 248;
+    public float Speed => (Charm == Keepsake.Feather ? 290 : 248) + Rigging * 24;
     public float WhirlpoolRadius => 210 + 34 * (Weapons[4] - 1);
     public float Area => Risky && Stage == 2 ? 1.25f : 1;
     public int ReloadRank => Stage + (Risky && Stage == 2 ? 2 : 0);
@@ -85,6 +85,12 @@ public sealed partial class Voyage
         if (Mode == VoyageMode.Sailing) Sail(dt, input);
         else if (Mode == VoyageMode.Ashore) Walk(dt, input);
         else CrossPier(dt);
+        if (Rations > 0 && Health <= 45)
+        {
+            Rations--;
+            Heal(26);
+            Events.Add(new("ration", Beach?.Position ?? Position));
+        }
         if (Health > 0) return;
         if (Charm == Keepsake.Compass && !Rescued)
         {
@@ -107,11 +113,14 @@ public sealed partial class Voyage
         int kills = shore.Kills;
         bool seeking = shore.Seeking;
         shore.Tick(dt, input.Move, input.Boost, input.Attack);
+        World.Stream(Island.Position + shore.Position);
         Kills += shore.Kills - kills;
         if (seeking && !shore.Seeking) Heal(14);
         if (Invulnerable <= 0) Health -= (shore.DamageTaken - damage) * (Assist ? .5f : 1);
         if (Health <= 0 || !input.Interact) return;
-        if (AtBell && !LitHere)
+        var stop = shore.Nearby;
+        if (stop != Stop.None) Visit(shore,stop);
+        else if (AtBell && !LitHere)
         {
             Lit++;
             SilverEarned += Stage == 1 && Risky ? 5 : 3;

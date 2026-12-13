@@ -26,6 +26,8 @@ public partial class Game
         if (run.Mode == VoyageMode.Returning) return "Casting off";
         if (run.Beach is { } shore)
         {
+            if (shore.Nearby != Stop.None)
+                return $"[ {Use} ]   {PortAction(shore)}";
             if (run.LitHere) return run.AtPier ? $"[ {Use} ]   Board ship" : "Return to the pier";
             if (run.AtBell) return $"[ {Use} ]   Light the beacon";
             return shore.Objective;
@@ -50,6 +52,24 @@ public partial class Game
                 Label(Port,720,114,45,Paper,title,690,true);
                 Divider(720,164,408);
             }
+            return;
+        }
+        if (beach is { Surveying:true })
+        {
+            TrailGuide(beach);
+            var captain = ocean.Screen(run.Island.Position+beach.Position,.4f+beach.Elevation*.01f);
+            DrawArc(captain,23,0,Mathf.Tau,48,Dark,7,true);
+            DrawArc(captain,23,0,Mathf.Tau,48,Brass,3,true);
+            Label(Port,720,51,33,Paper,title,580,true);
+            Label($"[ {Use} ]   Lower spyglass",720,854,20,Paper,bold,450,true);
+            return;
+        }
+        if (beach is { Fishing:true })
+        {
+            var prompt = beach.Bite ? $"[ {Use} ]   Reel in!" : "Wait for the splash";
+            Frame(new(535,44,370,64),Dark,beach.Bite ? Brass : SeaGlass,16);
+            Label(prompt,720,76,24,beach.Bite ? Brass : Paper,bold,322);
+            Label("Move to cancel",720,850,19,Paper,bold,320,true);
             return;
         }
         if (ocean.Impact > 0)
@@ -82,38 +102,45 @@ public partial class Game
                 Marker(Itinerary.Village,"Village   ·   Heal",SeaGlass);
                 Marker(Itinerary.Wreck,"Wreck   ·   Power",Brass);
             }
-            else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
+            else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.RoundPoint ? "East pass" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
             else if (!run.CanDock && !Battle && !run.Ambush) Marker(run.Dock,run.SeaClear ? "Pier" : "Bell",Brass);
         }
         else if (run.Mode == VoyageMode.Ashore)
         {
             if (beach.Signal.HasValue) Bar(602,105,236,12,beach.SignalProgress,run.Risky ? Brass : SeaGlass);
-            if (beach.Seeking) Marker(run.Island.Position+beach.Relic,"Chart scrap",Brass);
+            if (beach.Wave==0 || run.LitHere && !run.AtPier) TrailGuide(beach);
+            else if (beach.Seeking) Marker(run.Island.Position+beach.Relic,"Chart scrap",Brass);
             else if (beach.Clear && !run.LitHere && !run.AtBell) Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
-            else if (run.LitHere && !run.AtPier) Marker(run.Island.Position+new V2(0,471),"Board",SeaGlass);
             if (beach.Riposte > 0) Label("COUNTER",720,182,22,Brass,bold,320,true);
         }
         var enemies = beach?.Enemies ?? run.Enemies;
         foreach(var e in enemies)
         {
             if (e.Health >= e.MaxHealth || e.Kind == EnemyKind.Vesper) continue;
-            var p = ocean.Screen(e.Position + (beach == null ? V2.Zero : run.Island.Position),(beach == null ? 1.01f : 1.28f) + (e.Kind == EnemyKind.Cantor ? .34f : 0));
+            var p = ocean.Screen(e.Position + (beach == null ? V2.Zero : run.Island.Position),(beach == null ? 1.01f : Headlands.Peak*.01f+1.28f) + (e.Kind == EnemyKind.Cantor ? .34f : 0));
             if (p.Y > 104 && p.Y < 775) Bar(p.X-21,p.Y,42,7,e.Health/e.MaxHealth,Danger);
         }
         string action = beach == null ? "Pulse" : log.Hold ? "Hold to strike" : "Strike";
         string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : "Boost";
         Frame(new(27,793,318,80),new(Dark,.87f),new(Brass,.5f),13);
-        Label($"[ {Dash} ]   {mobile}",186,819,20,Paper,bold,282);
+        Label(beach is { Climbing:true } ? "Climbing" : $"[ {Dash} ]   {mobile}",186,819,20,Paper,bold,282);
         Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/Shore.DashDelay,SeaGlass);
         Frame(new(1095,793,318,80),new(Dark,.87f),new(Brass,.5f),13);
-        Label($"[ {Strike} ]   {action}",1254,819,20,Paper,bold,286);
+        Label(beach is { Exploring:true } ? $"[ {Use} ]   Interact" : $"[ {Strike} ]   {action}",1254,819,20,Paper,bold,286);
         if (beach == null) Bar(1122,844,264,10,1-run.PulseCooldown/Voyage.PulseDelay,Brass);
-        else Label(beach.Clear || beach.Seeking ? "Explore" : run.Gift == Blessing.None ? "Dodge as red fills" : run.Gift.ToString(),1254,850,17,Brass,bold,286);
+        else Label(beach.Exploring || beach.Seeking ? "Explore" : run.Gift == Blessing.None ? "Dodge as red fills" : run.Gift.ToString(),1254,850,17,Brass,bold,286);
         if (messageLife > 0)
         {
             Frame(new(365,789,710,88),new(Dark,.93f),new(Brass,.45f),13);
             Label(speaker.ToUpperInvariant(),720,812,15,Brass,bold,636);
             Label(message,720,847,21,Paper,title,664);
+        }
+        else if (beach is { Exploring:true } area)
+        {
+            string errand = area.Caught && !area.Fed ? $"Bring the {Fish} to {Cook}" :
+                area.Asked && !area.Fed ? $"Catch a {Fish} in the cove" :
+                area.Dug && !area.Rigged ? "Bring the tackle to the torn sail" : "";
+            Label(errand,720,834,21,SeaGlass,bold,680,true);
         }
         else if (beach == null && run.Stage == 0 && run.Wave < 2)
             Label((Pad ? "Left stick" : "WASD") + " to sail   ·   Ship fires automatically",720,834,21,Paper,bold,680,true);
@@ -125,7 +152,7 @@ public partial class Game
 
     void Marker(V2 target, string name, Color color)
     {
-        var p = ocean.Screen(target,run.Beach == null ? .1f : .5f);
+        var p = ocean.Screen(target,run.Beach is { } shore ? .5f + shore.Map.Height(target-run.Island.Position)*.01f : .1f);
         Vector2 center = new(720,450);
         var delta = p-center;
         float ratio = Math.Max(1,Math.Max(Math.Abs(delta.X)/597,Math.Abs(delta.Y)/282));
@@ -134,6 +161,7 @@ public partial class Game
         if (ratio == 1) pos -= Vector2.Down*46;
         var tip = pos + dir * (7 + Mathf.Sin(clock * 3)*3);
         DrawColoredPolygon([tip+dir*17,tip-dir*4+dir.Orthogonal()*10,tip-dir*4-dir.Orthogonal()*10],color);
+        if (name.Length==0) return;
         pos.Y += dir.Y < -.5f ? 30 : -30;
         pos.X = Mathf.Clamp(pos.X,120,1320);
         Frame(new(pos.X-101,pos.Y-19,202,38),new(Dark,.86f),new(color,.66f),9);

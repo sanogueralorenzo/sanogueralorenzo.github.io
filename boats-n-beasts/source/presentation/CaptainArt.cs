@@ -71,7 +71,7 @@ public static class CaptainArt
         tail.Polygon([new(-.041f,0,0),new(.04f,0,0),new(.027f,0,.196f),new(0,0,.121f),new(-.036f,0,.147f)], Scarf, Up);
         tail.Tube([new(-.039f,0,0),new(-.033f,0,.147f)],.006f,Gold,5);
         Part(knot, "Tail", Vector3.Back*.162f, tail);
-        Animate(root, 0, 0, 0, 0, 0);
+        Animate(root, 0, 0, 0, 0, 0,false);
         return root;
     }
 
@@ -130,7 +130,7 @@ public static class CaptainArt
         return art;
     }
 
-    public static void Animate(Node3D root, float clock, float speed, float strike, float dash, float hurt)
+    public static void Animate(Node3D root, float clock, float speed, float strike, float dash, float hurt, bool climbing)
     {
         var hips = root.GetNode<Node3D>("Hips");
         var body = hips.GetNode<Node3D>("Coat");
@@ -145,6 +145,12 @@ public static class CaptainArt
         body.GetNode<Node3D>("Head").Rotation = new(.18f+.09f*speed,-.13f*step,.045f*Mathf.Sin(clock*2.7f));
         body.GetNode<Node3D>("Sleeve").Rotation = new(-.64f*step-.76f*thrust-.72f*dash,0,-.15f-.63f*thrust);
         body.GetNode<Node3D>("Bell").Rotation = new(.14f+.55f*step+.64f*thrust-.68f*dash,(.45f-swing)*thrust*2.7f-.4f,.2f+.75f*thrust);
+        if (climbing)
+        {
+            body.Rotation = new(-.29f, .22f*step,0);
+            body.GetNode<Node3D>("Sleeve").Rotation = new(2.15f+.53f*step,0,-.08f);
+            body.GetNode<Node3D>("Bell").Rotation = new(2.15f-.53f*step,0,.08f);
+        }
         ribbon.Rotation = new(.78f-.61f*speed-.22f*dash+.14f*Mathf.Sin(clock*4),-.43f+.21f*Mathf.Sin(clock*7),.37f);
         ribbon.GetNode<Node3D>("Tail").Rotation = new(.33f*Mathf.Sin(clock*9.2f),.44f*Mathf.Sin(clock*7.3f),.42f*Mathf.Sin(clock*5));
     }

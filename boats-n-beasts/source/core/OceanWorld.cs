@@ -16,13 +16,14 @@ public struct SeedRandom
     }
 }
 public readonly record struct ChunkKey(int X, int Y);
-public enum PlaceKind { Island, Rock, Harbor, Landing, Treasure, Current, Barrel, Whirlpool }
+public enum PlaceKind { Island, Rock, Harbor, Landing, Terrace, Causeway, Treasure, Current, Barrel, Whirlpool }
 public sealed record Place(string Id, PlaceKind Kind, Vector2 Position, float Radius, uint Style, float Heading = 0)
 {
     IslandShape? shape;
     public IslandShape? Shape => Kind switch
     {
         PlaceKind.Island => shape ??= new(Radius, Style),
+        PlaceKind.Terrace => shape ??= IslandShape.Terrace(Style),
         PlaceKind.Landing => shape ??= IslandShape.Landing(Style),
         _ => null
     };
@@ -202,7 +203,7 @@ public sealed class OceanWorld(uint seed)
         // Visual open-water landmark; it adds no collision, damage or current forces.
         if(rng.Unit()<.18f && TryPosition(340,out var whirlpool)) Add(PlaceKind.Whirlpool,whirlpool,260);
     }
-    public static bool IsSolid(Place place) => place.Kind is PlaceKind.Island or PlaceKind.Rock or PlaceKind.Harbor or PlaceKind.Landing;
+    public static bool IsSolid(Place place) => place.Kind is PlaceKind.Island or PlaceKind.Rock or PlaceKind.Harbor or PlaceKind.Landing or PlaceKind.Terrace or PlaceKind.Causeway;
     public static Vector2 FlowDirection(Place current)
     {
         float angle = current.Style % 16 * MathF.Tau / 16;

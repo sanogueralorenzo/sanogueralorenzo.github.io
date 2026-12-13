@@ -1,10 +1,10 @@
 # Boats ’n’ Beasts · The Last Light
 
-Follow your sister’s signal through three passages. Fight the drowned choir at sea and on foot, choose a blessing and face Vesper. Silver, equipment and recovered charts carry over between voyages.
+Follow your sister’s signal through three passages. Climb to the beacons, fish for the cooks, hunt buried treasure and fight the drowned choir at sea and on foot. Silver, equipment and recovered charts carry over between voyages.
 
 ## Play on macOS
 
-Use .NET 10 and Godot 4.7.2 .NET with Forward+. Set `GODOT_BIN` if the launcher cannot find the engine.
+On macOS 14 or later, use .NET 10 and Godot 4.7.2 .NET with Forward+. Set `GODOT_BIN` if the launcher cannot find the engine.
 
 ```sh
 ./run.command

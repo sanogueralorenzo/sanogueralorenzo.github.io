@@ -2,7 +2,7 @@ using Godot;
 
 namespace BoatsNBeasts;
 
-public static class SalvageArt
+public static partial class SalvageArt
 {
     static readonly Color Ink = new("282339"), Jade = new("17605f"), Red = new("eb362f"), Gold = new("ffbd36");
     static readonly Color Timber = new("673c37"), Oak = new("b5693f"), Straw = new("db9a58"), Ivory = new("ffe6aa");

@@ -3,15 +3,38 @@ namespace BoatsNBeasts.Core;
 
 public static class Itinerary
 {
-    public static readonly Vector2 Pier = new(138, 694);
+    public static readonly Vector2 Pier = Headlands.Port + new Vector2(138, 694);
     public static readonly Vector2 Village = new(4350, 950);
     public static readonly Vector2 Wreck = new(4740, -230);
     public static readonly Place[] Islands =
     [
-        new("bell", PlaceKind.Landing, new(3250, -950), 585, 0),
-        new("shelter", PlaceKind.Landing, new(6300, 930), 585, 1),
-        new("salvage", PlaceKind.Landing, new(6600, -1290), 585, 2),
-        new("crown", PlaceKind.Landing, new(9900, -600), 585, 3)
+        new("bell", PlaceKind.Landing, new(3250, -3590), 585, 0),
+        new("shelter", PlaceKind.Landing, new(6600, -1080), 585, 1),
+        new("salvage", PlaceKind.Landing, new(6600, -6190), 585, 2),
+        new("crown", PlaceKind.Landing, new(10100, -3240), 585, 3)
     ];
+    public static readonly Headlands[] Terrain = Islands.Select(p => new Headlands(p.Style)).ToArray();
+    public static IEnumerable<Place> Foothills()
+    {
+        foreach (var island in Islands)
+        {
+            var map = Terrain[island.Style];
+            foreach (var path in map.Trails)
+            {
+                float width = path.Width + (path.Ridge ? 85 : 9);
+                int count = (int)MathF.Ceiling(path.Length / width);
+                for (int j=1;j<count;j++)
+                {
+                    var at = Vector2.Lerp(path.Start,path.End,(float)j/count);
+                    yield return new($"{island.Id}:{path.From}-{path.To}:{j}", PlaceKind.Causeway, island.Position + at, width, 0);
+                }
+            }
+            for (int i = 0; i < map.Areas.Length - 1; i++)
+            {
+                var area = map.Areas[i];
+                yield return new($"{island.Id}:{i}", PlaceKind.Terrace, island.Position + area.Center, area.Radius, island.Style * 10 + (uint)i);
+            }
+        }
+    }
     public static Place Destination(int stage, bool risky) => Islands[stage == 0 ? 0 : stage == 2 ? 3 : risky ? 2 : 1];
 }
