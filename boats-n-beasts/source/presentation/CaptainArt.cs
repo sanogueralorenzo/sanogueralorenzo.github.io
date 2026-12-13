@@ -7,7 +7,7 @@ public static class CaptainArt
 {
     static readonly Color Ink = new("201c39"), Navy = new("203867"), Lapis = new("2f648f");
     static readonly Color Gold = new("ffb632"), Ivory = new("fff1b0"), Skin = new("dc8852"), Hair = new("572536");
-    static readonly Color Scarf = new("ff472a"), Wine = new("aa2344"), Glow = new("ffce5350");
+    static readonly Color Scarf = new("ff421c50"), Wine = new("aa2344"), Glow = new("ffce5350");
     static readonly Vector3 Up = Vector3.Up, Fore = Vector3.Forward, Right = Vector3.Right;
 
     static MeshInstance3D Part(Node3D parent, string name, Vector3 pivot, ActorGeometry art)
@@ -240,6 +240,7 @@ public static class CaptainArt
             starboard.Rotation = starboard.Rotation.Lerp(new(-.95f-bank,0,.13f),glide);
         }
         body.GetNode<Node3D>(HeadPath).Rotation = new(.18f+.09f*speed,-.13f*step,.045f*Mathf.Sin(clock*2.7f));
+        ribbon.Scale = new(1.42f,1,1+.88f*speed);
         ribbon.Rotation = new(.78f-.61f*speed-.22f*dash-.46f*glide+.14f*Mathf.Sin(clock*4),-.43f+.21f*Mathf.Sin(clock*7)-swing,.37f);
         ribbon.GetNode<Node3D>(TailPath).Rotation = new(.33f*Mathf.Sin(clock*9.2f),.44f*Mathf.Sin(clock*7.3f),.42f*Mathf.Sin(clock*5));
     }

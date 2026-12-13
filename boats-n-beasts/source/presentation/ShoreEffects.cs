@@ -122,7 +122,7 @@ public partial class ShoreEffects : Node3D
         }
     }
 
-    public void Sync(Voyage v, float clock, float finale, bool still)
+    public void Sync(Voyage v, float clock, float finale, bool still, float trailView)
     {
         notes.Clear();
         time = clock;
@@ -171,7 +171,7 @@ public partial class ShoreEffects : Node3D
         }
         else
         {
-            Land(v,shore,still);
+            Land(v,shore,still,trailView);
             if (finale>0) LastLight(finale);
         }
         if (shore is { WatchLeft:>0 })
@@ -283,7 +283,32 @@ public partial class ShoreEffects : Node3D
         Chime(bell+new Vector3(.86f,0,.6f),(finale-1.6f)*.59f,Gold);
     }
 
-    void Land(Voyage v, Shore shore, bool still)
+    void Footing(Shore shore, Vector3 foot, float trailView)
+    {
+        float scale = 1+.68f*trailView;
+        float Slope(V2 axis)
+        {
+            if (!shore.Exploring) return 0;
+            float front = shore.Map.Height(shore.Position+axis*15,shore.CarPosition);
+            float back = shore.Map.Height(shore.Position-axis*15,shore.CarPosition);
+            return Math.Abs(front-back)<30 ? (front-back)/30 : 0;
+        }
+        var dx = new Vector3(1,Slope(V2.UnitX),0);
+        var dz = new Vector3(0,Slope(V2.UnitY),1);
+        if (shore.Exploring) foot.Y += .07f;
+        var last = dx*scale;
+        for (int i=1;i<=28;i++)
+        {
+            float a = i*Mathf.Tau/28;
+            var next = (dx*Mathf.Cos(a)+dz*Mathf.Sin(a))*scale;
+            paint.Triangle(foot,foot+.25f*last,foot+.25f*next,new(Navy,.34f));
+            paint.Ribbon(foot+.275f*last,foot+.275f*next,.035f*scale,.035f*scale,Navy);
+            paint.Ribbon(foot+.266f*last,foot+.266f*next,.016f*scale,.016f*scale,shore.Riposte>0 ? Pearl : Gold);
+            last = next;
+        }
+    }
+
+    void Land(Voyage v, Shore shore, bool still, float trailView)
     {
         Position = Point(v.Island.Position, shore.Elevation*.01f);
         if (v.Mode == VoyageMode.Ashore)
@@ -347,9 +372,7 @@ public partial class ShoreEffects : Node3D
                 return;
             }
             if (shore.Climbing) return;
-            paint.Arc(foot, .275f, 0, Mathf.Tau, .033f, Navy, 28);
-            Disc(foot, .235f, new(Navy, .34f));
-            paint.Arc(foot, .266f, 0, Mathf.Tau, .015f, shore.Riposte > 0 ? Pearl : Gold, 28);
+            Footing(shore,foot,trailView);
             if (shore.Signal is { } signal)
             {
                 var at = Point(signal);

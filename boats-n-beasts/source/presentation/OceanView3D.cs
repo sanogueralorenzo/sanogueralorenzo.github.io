@@ -10,6 +10,7 @@ public partial class OceanView3D : Node3D
     public float HomeBell;
     public float Clock { get; private set; }
     public float Impact { get; private set; }
+    public float TrailView { get; private set; }
     public float LandZoom { get; private set; }
     public Vector2 Camera { get; private set; }
     static readonly Place[][] districts = Itinerary.Islands.Select(island =>
@@ -21,6 +22,7 @@ public partial class OceanView3D : Node3D
     readonly Effects3D effects = new();
     readonly Beacons beacons = new();
     readonly ShoreEffects shoreEffects = new();
+    Node3D? deckhand;
     Node3D boat = null!, hero = null!, skipper = null!, mastLight = null!;
     static readonly StringName MendParameter = "mend_start";
     static readonly StringName WindParameter = "canvas_wind";
@@ -168,6 +170,12 @@ public partial class OceanView3D : Node3D
                     track.Y -= 695*falls;
                     size += 16.5f*falls;
                 }
+                if (shore.Map.Cable is { } cable && shore.Exploring)
+                {
+                    float liftView = 1-Mathf.SmoothStep(105,630,V2.Distance(shore.Position,cable.Nearest(shore.Position)));
+                    track = track.Lerp(new Vector2(1880,shore.Elevation-2010),liftView);
+                    size = Mathf.Lerp(size,25,liftView);
+                }
                 if (shore.Secret==Secret.Salvage)
                 {
                     float nest = 1-Mathf.SmoothStep(310,1380,V2.Distance(shore.Position,shore.Map.Areas[11].Center));
@@ -177,6 +185,7 @@ public partial class OceanView3D : Node3D
             }
             focus = focus.Lerp(center + track + new Vector2(0,-51-shore.Elevation), crossing);
         }
+        TrailView = shore is { Exploring:true, Flying:false, LookingBack:false } ? crossing * Mathf.SmoothStep(11,25,size) : 0;
         soaring = Mathf.MoveToward(soaring,shore is { Flying:true } ? 1 : 0,dt*.95f);
         if (ReducedMotion && shore is { Flying:true })
         {
@@ -246,7 +255,7 @@ public partial class OceanView3D : Node3D
         silhouette.SetShaderParameter(FocusParameter,new Vector4(subject.Position.X,subject.Position.Y,subject.Position.Z,hero.Visible ? .78f : Mathf.Lerp(1.36f,ActorArt3D.BoatHudHeight,pitch)));
         SyncEnemies();
         if (!Menu) effects.Sync(Voyage, Clock, dt);
-        shoreEffects.Sync(Voyage, Clock, Finale, ReducedMotion);
+        shoreEffects.Sync(Voyage, Clock, Finale, ReducedMotion, TrailView);
     }
 
     float SeaPitch()
@@ -376,13 +385,11 @@ public partial class OceanView3D : Node3D
             mastLight = new Node3D { Position=Vector3.Up*ActorArt3D.BoatHudHeight };
             Lantern.Mount(mastLight,Vector3.Zero,1,false);
             boat.GetChild(0).AddChild(mastLight);
-            if (crew!=Stop.None)
+            deckhand = crew==Stop.None ? null : SalvageArt.Local(crew);
+            if (deckhand!=null)
             {
-                var hand = SalvageArt.Local(crew);
-                hand.Position = new(.188f,.45f,.608f);
-                if (crew==Stop.Diver) hand.RotateY(Mathf.Pi);
-                hand.Scale = Vector3.One*.47f;
-                boat.GetChild(0).AddChild(hand);
+                deckhand.Scale = Vector3.One*.47f;
+                boat.GetChild(0).AddChild(deckhand);
             }
             AddChild(boat);
         }
@@ -405,12 +412,20 @@ public partial class OceanView3D : Node3D
         hero.Visible = shore != null && (!crossing || Voyage.PierProgress >= .4f);
         skipper.Visible = !hero.Visible;
         mastLight.Visible = shore is { LookingBack:true };
+        float pulse = 0;
         if (mastLight.Visible)
         {
             float elapsed = Clock-vistaStart;
             float beat = elapsed >= .83f ? elapsed-.83f : elapsed >= .47f ? elapsed-.47f : elapsed;
-            float pulse = ReducedMotion ? 0 : 1-Mathf.SmoothStep(0,.34f,beat);
+            if (!ReducedMotion) pulse = 1-Mathf.SmoothStep(0,.34f,beat);
             mastLight.Scale = Vector3.One*(.78f+1.34f*pulse);
+        }
+        if (deckhand!=null)
+        {
+            bool greeting = mastLight.Visible;
+            deckhand.Position = greeting ? new(-.308f,.31f,-.135f) : new(.188f,.45f,.608f);
+            deckhand.Rotation = new(0,greeting ? .48f : crew==Stop.Diver ? Mathf.Pi : 0,0);
+            deckhand.GetChild<Node3D>(0).Rotation = new(0,0,greeting ? .21f+.48f*pulse : 0);
         }
         if (shore == null || !hero.Visible)
         {
@@ -466,7 +481,7 @@ public partial class OceanView3D : Node3D
             scale += .62f*glide;
         }
         hero.Position = NativeStage3D.Point(Voyage.Island.Position + local, height);
-        hero.Scale = Vector3.One * scale;
+        hero.Scale = Vector3.One * (scale + .27f*TrailView);
         bool kite = shore.Flying && !shore.Chorus && !shore.Sliding;
         hero.Rotation = kite ? SalvageArt.KiteRotation(heading,Clock,ReducedMotion) : new(0, -heading, 0);
         CaptainArt.Animate(hero, Clock, speed, Math.Max(0,shore.Strike-Finale)/.22f, shore.Combo,

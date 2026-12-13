@@ -18,7 +18,7 @@ public static partial class SalvageArt
         float scale = atSea ? 1 : 2.65f;
         Color glow = new("62fff633");
         Vector3 Cloth(float x,float y) => root+new Vector3(x,y+.023f*Mathf.Sin(10*x),
-            .31f*x+.05f*Mathf.Sin(12*x)+(atSea ? Mathf.Min(1,4*x)*y : 0))*scale;
+            .31f*x+.05f*Mathf.Sin(12*x)+(atSea ? Mathf.SmoothStep(.32f,.65f,x)*y : 0))*scale;
         for (int i=0;i<16;i++)
         {
             float u=i*.05f,v=u+.05f;

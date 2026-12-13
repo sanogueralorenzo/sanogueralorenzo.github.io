@@ -508,6 +508,7 @@ public partial class Game
         Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost ? Paper : new(Brass,.5f),13);
         Label(movement,186,819,20,evade ? Dark : Paper,bold,282);
         Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,beach == null && run.Tailwind ? Brass : SeaGlass);
+        if (beach == null && run.BrineTow>0) Bar(54,831,264,9,run.BrineTow/Voyage.TowDuration,Brass);
         if (beach is { Riposte:>0, Enemies.Count:>0 })
         {
             bool ready = beach.CounterReady;

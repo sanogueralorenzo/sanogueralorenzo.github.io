@@ -545,11 +545,12 @@ public partial class Game
             var captain = ocean.Screen(run.Island.Position+shore.Position,.5f+shore.Elevation*.01f);
             var target = ocean.Screen(run.Island.Position+goal,.5f+shore.Map.Height(goal)*.01f);
             var dir = captain.DirectionTo(target);
-            var side = dir.Orthogonal();
-            float distance = Mathf.Clamp(captain.DistanceTo(target)-32,96,222);
+            float distance = Mathf.Clamp(captain.DistanceTo(target)-32,96,Mathf.Lerp(222,116,ocean.TrailView));
             if (dir.Y!=0) distance = Mathf.Min(distance,Mathf.Max(58,((dir.Y>0 ? 732 : 132)-captain.Y)/dir.Y));
             var at = captain + dir*distance;
             arrow = at;
+            dir *= 1-.19f*ocean.TrailView;
+            var side = dir.Orthogonal();
             DrawColoredPolygon([at+dir*24,at-dir*12+side*16,at-dir*5,at-dir*12-side*16],Dark);
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir,at-dir*7-side*11],Brass);
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir],Paper);

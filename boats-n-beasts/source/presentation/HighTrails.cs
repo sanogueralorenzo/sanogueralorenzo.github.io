@@ -33,6 +33,22 @@ public static partial class EnvironmentArt3D
         }
     }
 
+    static void DryingSilk(Sculptor art,Vector3 a,Vector3 b)
+    {
+        Vector3 Line(float t) => a.Lerp(b,t)-Vector3.Up*(t*(1-t));
+        for (int i=0;i<9;i++)
+        {
+            var start = Line(i/9f);
+            var end = Line((i+1)/9f);
+            art.Tube(start,end,.019f,.019f,Nightwood,4);
+            if (i%3==0) continue;
+            var drop = P(.12f,-.53f-.18f*(i/3%2),.19f);
+            var hem = drop+P(.05f,-.085f,.04f);
+            art.Quad(start,end,end+drop,start+drop,i<3 ? Coral : i<6 ? Linen : Jade);
+            art.Quad(start+drop,end+drop,end+hem,start+hem,Brass);
+        }
+    }
+
     static void Rooftops(Sculptor art,int index,float top)
     {
         var left=P(-1.68f,top,-1.41f);

@@ -5,7 +5,7 @@ public sealed partial class Voyage
 {
     public bool Tailwind { get; private set; }
     float veilUntil;
-    const float TowDuration = 2;
+    public const float TowDuration = 2;
     public float BrineTow { get; private set; }
 
     public void SpotBrine()

@@ -135,6 +135,7 @@ public static partial class EnvironmentArt3D
             if (owner==index) Hillside(art,map,hill,area.Center,seed,island);
         if (island==Isle.Village && index>=6)
         {
+            Vector3? lastPost = null;
             for (int i=index==6 ? -1 : -3;i<=3;i++)
             {
                 float angle = Mathf.Pi*.5f+i*.45f;
@@ -145,6 +146,14 @@ public static partial class EnvironmentArt3D
                 ledge.Y = top-2.5f-.67f*(i&1);
                 Rock(art,ledge-Vector3.Up*.52f,P(2.04f,1.01f,1.98f),rng.Next());
                 House(art,ledge,.84f,-i*.39f,(i&1)==0);
+                if (index is 10 or 14 or 15)
+                {
+                    var post = ledge+outward*1.12f;
+                    var tip = post+Vector3.Up*.94f;
+                    art.Tube(post-Vector3.Up*.34f,tip,.052f,.038f,Nightwood,6);
+                    if (lastPost is { } from && from.DistanceTo(tip)<3.45f) DryingSilk(art,from,tip);
+                    lastPost = tip;
+                }
             }
         }
         if (index==0) LandingPier(art,island);
