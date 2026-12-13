@@ -24,6 +24,7 @@ public partial class Beacons : Node3D
         AddChild(secrets[Secret.Relay] = SalvageArt.Signal(true));
         AddChild(secrets[Secret.Salvage] = SalvageArt.Cargo());
         AddChild(secrets[Secret.Chimes] = SalvageArt.Chimes());
+        foreach (var gull in gulls) AddChild(gull);
         AddChild(watch = SalvageArt.Signal(false));
         AddChild(car = SalvageArt.Gondola());
         AddChild(village = SalvageArt.Signal(true));
@@ -41,8 +42,9 @@ public partial class Beacons : Node3D
         root.Rotation = new(.06f * Mathf.Sin(t * 2.5f), heading, .097f * Mathf.Sin(t * 2));
     }
 
-    public void Sync(Voyage v, float t, float finale)
+    public void Sync(Voyage v, float t, float finale, bool still)
     {
+        PierGulls(v,t,still);
         car.Visible = v.Beach?.Map.Cable != null;
         if (v.Beach?.Map.Cable is { } cable)
         {

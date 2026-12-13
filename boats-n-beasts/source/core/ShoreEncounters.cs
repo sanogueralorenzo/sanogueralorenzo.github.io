@@ -13,6 +13,7 @@ public sealed partial class Shore
     public float SignalProgress { get; private set; }
     public float SignalRadius => risky ? Reach : 135;
     bool InSignal => Signal is { } point && Vector2.Distance(Position, point) <= SignalRadius;
+    public CueShape LastHit { get; private set; }
     public int Wave { get; private set; }
     public const float ReadingTime = 4.8f;
     public int WaveCount => island == 2 ? 1 : Packs[island].Length;
@@ -180,6 +181,7 @@ public sealed partial class Shore
                 events.Add(new("tide",Position,155));
                 continue;
             }
+            LastHit = hit.Shape;
             DamageTaken += hit.Damage;
             Hurt = .23f;
             events.Add(new("hurt", Position, hit.Damage));

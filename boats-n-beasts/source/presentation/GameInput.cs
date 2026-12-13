@@ -137,8 +137,9 @@ public partial class Game
                     if (hover >= 0 && hover == pressed)
                     {
                         var row = buttons[hover];
-                        float center = row.Rect.Position.X + row.Rect.Size.X*.75f;
-                        Choose(hover,row.Adjust != null && mouse.Position.X-Position.X < center ? -1 : 0);
+                        float x = (mouse.Position.X-Position.X-row.Rect.Position.X)/row.Rect.Size.X;
+                        bool previous = x < .75f && (page != Page.Post || x > .53f);
+                        Choose(hover,row.Adjust != null && previous ? -1 : 0);
                     }
                     pressed = -1;
                 }

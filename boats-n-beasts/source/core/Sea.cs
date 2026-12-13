@@ -11,6 +11,7 @@ public sealed partial class Voyage
     ];
     public int Wave { get; private set; }
     public int Waves => Packs[Stage].Length;
+    public CueShape? LastHit { get; private set; }
     public bool SeaClear { get; private set; }
     public bool Boss => Enemies.Any(e => e.Kind == EnemyKind.Vesper);
     float waveDelay = 2, tideClock, fireClock;
@@ -347,7 +348,7 @@ public sealed partial class Voyage
             }
             if (!cue.Contains(Position) || Invulnerable > 0) continue;
             if (bloom) BloomBlastHits++;
-            DamagePlayer(cue.Damage);
+            DamagePlayer(cue.Damage, cue.Shape);
         }
     }
 
@@ -399,9 +400,10 @@ public sealed partial class Voyage
             BossBombsThrown++;
         }
     }
-    void DamagePlayer(float damage)
+    void DamagePlayer(float damage, CueShape? shape = null)
     {
         if (Invulnerable > 0) return;
+        LastHit = shape;
         Health -= damage * (Assist ? .5f : 1);
         Invulnerable = 1;
         Events.Add(new("hurt", Position, damage));

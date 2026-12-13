@@ -39,3 +39,4 @@ project/assembly_name="BoatsNBeasts"
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 environment/defaults/default_clear_color=Color(0.025, 0.19, 0.56, 1)
+rendering_device/pipeline_cache/save_chunk_size_mb.macos.x86_64=16.0

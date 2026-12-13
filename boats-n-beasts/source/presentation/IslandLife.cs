@@ -12,6 +12,7 @@ public partial class Game
     string PortAction(Shore shore) => shore.Nearby switch
     {
         Stop.Angler => "Cast a line",
+        Stop.Cook when shore.Delivering && shore.HasCatch => "Deliver letter and trout",
         Stop.Cook => shore.Delivering ? "Give Fig the letter" : shore.Caught ? $"Deliver the {Fish}" : $"Talk to {Cook}",
         Stop.Inn => "Drink spiced cider",
         Stop.Cache => shore.Secret switch
@@ -266,7 +267,7 @@ public partial class Game
             }
             Pin(Headlands.Jetty,"Pier",-1,shore.BeaconLit ? Brass : SeaGlass,9);
             Pin(Shore.Beacon,"Beacon",1,shore.BeaconLit ? SeaGlass : Brass,run.Stage==0 ? 0 : -32);
-            if (shore.Delivering || shore.Caught && !shore.Fed)
+            if (shore.Delivering || shore.HasCatch)
                 Pin(shore.Site(Stop.Cook),Cook,shore.Caught ? bank : -bank,Brass,-42);
             if (!shore.Caught) Pin(shore.Site(Stop.Angler),"Fishing cove",bank,shore.Asked ? Brass : SeaGlass,-19);
             if (shore.Drank && !shore.Dug)
@@ -307,34 +308,28 @@ public partial class Game
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir,at-dir*7-side*11],Brass);
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir],Paper);
         }
-        if (shore.Delivering || shore.AskedWren && !shore.Mail)
+        void Sign(int from,int to,string name)
         {
-            void Sign(int from,int to,string name)
-            {
-                var start = shore.Map.Areas[from];
-                var direction = V2.Normalize(shore.Map.Areas[to].Center-start.Center);
-                var point = start.Center+direction*(start.Radius-104);
-                if (V2.DistanceSquared(shore.Position,start.Center)>start.Radius*start.Radius) return;
-                if (V2.DistanceSquared(shore.Position,point)<150*150) return;
-                var at = ocean.Screen(run.Island.Position+point,1.1f+start.Height*.01f);
-                if (at.X<115 || at.X>1325 || at.Y<130 || at.Y>742) return;
-                float width = bold.GetStringSize(name,fontSize:log.Large ? 22 : 19).X+30;
-                Frame(new(at.X-width*.5f,at.Y-18,width,36),new(Dark,.87f),new(SeaGlass,.7f),8);
-                Label(name,at.X,at.Y,19,SeaGlass,bold);
-            }
-            if (!shore.Mail)
-            {
-                Sign(6,9,"Honey trail");
-                Sign(6,7,"Kite trail");
-                Sign(9,8,"Shrine");
-                Sign(7,8,"Shrine");
-            }
-            else
-            {
-                Sign(8,7,"Kite to cove");
-                Sign(2,0,"Fig’s stall");
-            }
+            var start = shore.Map.Areas[from];
+            var direction = V2.Normalize(shore.Map.Areas[to].Center-start.Center);
+            var point = start.Center+direction*(start.Radius-104);
+            if (V2.DistanceSquared(shore.Position,start.Center)>start.Radius*start.Radius) return;
+            if (V2.DistanceSquared(shore.Position,point)<150*150) return;
+            var at = ocean.Screen(run.Island.Position+point,(from==0 ? .24f : 1.1f)+start.Height*.01f);
+            if (at.X<115 || at.X>1325 || at.Y<130 || at.Y>742) return;
+            float width = bold.GetStringSize(name,fontSize:log.Large ? 22 : 19).X+30;
+            Frame(new(at.X-width*.5f,at.Y-18,width,36),new(Dark,.87f),new(SeaGlass,.7f),8);
+            Label(name,at.X,at.Y,19,SeaGlass,bold);
         }
+        if (shore.AskedWren && !shore.Mail)
+        {
+            Sign(6,9,"Honey trail");
+            Sign(6,7,"Kite trail");
+            Sign(9,8,"Shrine");
+            Sign(7,8,"Shrine");
+        }
+        if (shore.Delivering) Sign(8,7,"Kite to cove");
+        if (shore.Delivering || shore.HasCatch) Sign(2,0,$"{Cook}’s stall");
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
             (Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
             (Stop.Sal,"Sal"),(Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,"Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
@@ -342,7 +337,12 @@ public partial class Game
             if (!shore.Available(stop) || stop==shore.Nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
             var at = ocean.Screen(run.Island.Position+p,1.32f+shore.Map.Height(p)*.01f);
-            if (at.X < 100 || at.X>1340 || at.Y<122 || at.Y>747) continue;
+            if (at.X < 100 || at.X>1340 || at.Y<122 || at.Y>747)
+            {
+                if (stop==Stop.Angler) Sign(0,2,"Fishing cove");
+                if (stop==Stop.Rigger) Sign(0,4,"Rigger");
+                continue;
+            }
             if (stop==Stop.Vista && shore.CanSlide) at.Y -= 42;
             Label(name,at.X,at.Y,18,stop==Stop.Runner ? Brass : SeaGlass,bold,158,true);
         }

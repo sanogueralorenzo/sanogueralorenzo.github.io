@@ -7,7 +7,7 @@ namespace BoatsNBeasts;
 public partial class Effects3D : Node3D
 {
     static readonly Color Foam = new("f5ebcd"), Aqua = new("82dcca"), Coral = new("ff765a"),
-        Cream = new("ffd382"), Magic = new("b59aed"), Rose = new("ed2756"), Ink = new("163742");
+        Cream = new("ffd382"), Amber = new("ff972d"), Magic = new("b59aed"), Rose = new("ed2756"), Ink = new("163742");
     readonly List<Sample> wake = new(80), skiffWake = new(32);
     readonly Dictionary<Shot, List<Sample>> trails = new();
     readonly Dictionary<int, List<Sample>> creatureWakes = new();
@@ -30,7 +30,7 @@ public partial class Effects3D : Node3D
     public int CachedEncounters => encounters.Count;
     public int TrailSamples => wake.Count + skiffWake.Count + trails.Values.Sum(t => t.Count) + creatureWakes.Values.Sum(t => t.Count);
     public int ActiveParticles => sparks.Count + bursts.Count;
-    readonly record struct Sample(Vector3 P, Vector3 Forward, float Born, float Speed);
+    readonly record struct Sample(Vector3 P, Vector3 Forward, float Born, float Speed, bool Oiled = false);
     sealed class Burst { public string Kind = ""; public Vector3 P, End; public float Age, Life, Size; }
     sealed class Spark { public Vector3 P, V; public Color Color; public float Age, Life, Size; }
     sealed class Encounter { public Node3D Root = null!; public Place Place = null!; }
@@ -106,7 +106,7 @@ public partial class Effects3D : Node3D
         sampleClock += dt; if (sampleClock < .045f) return; sampleClock %= .045f;
         var forward = new Vector3(Mathf.Sin(v.Heading), 0, -Mathf.Cos(v.Heading));
         if (v.Velocity.Length() > 20)
-            AddSample(wake, new(World(v.Position) - forward * .64f, forward, time, v.Velocity.Length() * .01f), 64);
+            AddSample(wake, new(World(v.Position) - forward * .64f, forward, time, v.Velocity.Length() * .01f, v.Tailwind && v.IsBoosting), 64);
         if (v.Skiff is { } boat && v.SkiffVelocity.Length() > 20)
         {
             var course = World(v.SkiffVelocity,0);
@@ -163,14 +163,29 @@ public partial class Effects3D : Node3D
                 float weight = (.016f + .042f * crest) * strength * (1-age);
                 if (last > 0 && prior.DistanceSquaredTo(p) < .36f)
                 {
-                    foam.Ribbon(prior,p,last*2.4f,weight*2.4f,Fade(Aqua,alpha*.31f));
+                    if (sample.Oiled)
+                    {
+                        foam.Ribbon(prior,p,last*4,weight*4,Fade(Amber,alpha*.36f));
+                        foam.Ribbon(prior,p,last*1.5f,weight*1.5f,Fade(Cream,alpha));
+                    }
+                    else foam.Ribbon(prior,p,last*2.4f,weight*2.4f,Fade(Aqua,alpha*.31f));
                     foam.Ribbon(prior,p,last,weight,Fade(Foam,alpha*.87f));
                     var offset = side * (.14f + .13f * age);
                     if (crest > .27f) foam.Ribbon(prior+offset,p+offset,.003f,weight*.55f,Fade(Foam,alpha*.79f));
                     if (strength == 1 && age < .49f)
                     {
                         var fleck = p - side * (.16f + crest * .24f);
-                        foam.Ribbon(fleck,fleck+sample.Forward*.15f,.028f,.009f,Fade(Aqua,alpha*.69f));
+                        foam.Ribbon(fleck,fleck+sample.Forward*.15f,.028f,.009f,Fade(sample.Oiled ? Cream : Aqua,alpha*.69f));
+                        if (sample.Oiled && Mathf.Sin(sample.Born*24 + sign*1.7f)>.9f)
+                        {
+                            var glint = fleck + Vector3.Up*(age*.48f);
+                            float size = .11f*Mathf.Sin(age*6.4f);
+                            for (int tip=-1;tip<=1;tip+=2)
+                            {
+                                foam.Ribbon(glint,glint+Vector3.Right*(tip*size),size*.33f,0,Fade(Cream,alpha));
+                                foam.Ribbon(glint,glint+Vector3.Back*(tip*size*1.7f),size*.34f,0,Fade(Foam,alpha));
+                            }
+                        }
                     }
                 }
                 prior = p;

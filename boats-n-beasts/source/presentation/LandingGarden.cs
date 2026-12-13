@@ -277,3 +277,60 @@ public static partial class EnvironmentArt3D
         return root;
     }
 }
+
+public partial class Beacons
+{
+    readonly Node3D[] gulls = [Gull(), Gull()];
+    float liftOff;
+
+    static Node3D Gull()
+    {
+        var body = new ActorGeometry();
+        Color white = new("fff4dc"), bill = new("ffad31"), slate = new("26334e");
+        body.Sphere(new(0,.13f,0),new(.105f,.1f,.204f),white,9,6);
+        body.Sphere(new(0,.22f,-.148f),Vector3.One*.096f,white,9,6);
+        body.Tube([new(0,.21f,-.217f),new(0,.19f,-.357f)],[.04f,.006f],bill,6);
+        body.Tube([new(0,.13f,.095f),new(0,.18f,.31f)],[.072f,.019f],white,6);
+        foreach (int sign in new[]{-1,1})
+        {
+            body.Sphere(new(sign*.081f,.239f,-.19f),Vector3.One*.017f,slate,6,4);
+            body.Tube([new(sign*.045f,.08f,0),new(sign*.045f,0,0)],.014f,bill,5);
+        }
+        var bird = new MeshInstance3D { Mesh=body.Mesh(DioramaSurface.Material) };
+        foreach (int sign in new[]{-1,1})
+        {
+            var wing = new ActorGeometry();
+            Vector3 P(float x,float y,float z) => new(sign*x,y,z);
+            var elbow = P(.29f,.093f,-.072f);
+            var edge = P(.32f,.06f,.087f);
+            wing.Polygon([P(0,0,-.08f),elbow,edge,P(0,0,.14f)],new("b4cbe0"),Vector3.Up);
+            wing.Polygon([elbow,P(.54f,.025f,.14f),edge],slate,Vector3.Up);
+            bird.AddChild(new MeshInstance3D { Mesh=wing.Mesh(DioramaSurface.Material),Position=P(.058f,.16f,0) });
+        }
+        return bird;
+    }
+
+    void PierGulls(Voyage v,float clock,bool still)
+    {
+        if (v.Beach==null) liftOff=clock+.94f;
+        for (int i=0;i<gulls.Length;i++)
+        {
+            var bird = gulls[i];
+            float t = still ? 0 : Math.Max(0,clock-liftOff-i*.24f);
+            bird.Visible = v.Stage==0 && !v.Ended && t<4.8f && System.Numerics.Vector2.Distance(v.Position,v.Dock) < 1600;
+            if (!bird.Visible) continue;
+            int side = i==0 ? 1 : -1;
+            float spread = Mathf.SmoothStep(0,.21f,t);
+            float rise = 1-Mathf.Exp(-t*2.5f);
+            var pier = NativeStage3D.Point(v.Island.Position+Headlands.Port);
+            bird.Position = pier + new Vector3(side*(.468f+1.74f*rise)-.4f*t*t,.442f+rise*1.22f+t*1.82f,6.17f-t*(2.62f+.48f*t));
+            bird.Rotation = new(.26f*spread*(1-rise),-.55f*side*(1-rise)+.18f*t,-side*.29f*spread+.09f*t);
+            float flap = Mathf.Sin(t*18)*(.88f-.75f*Mathf.SmoothStep(.6f,1.69f,t));
+            for (int w=0;w<2;w++)
+            {
+                int sign = w==0 ? -1 : 1;
+                bird.GetChild<Node3D>(w).Rotation = new(0,-sign*1.45f*(1-spread),sign*(flap*spread-.24f));
+            }
+        }
+    }
+}

@@ -39,10 +39,12 @@ public partial class Game
         log.Save();
     }
 
-    void ReadPost(int index)
+    float readingTime;
+    void ReadPost(float dt)
     {
-        letter = index;
         if (!IsNew(letter)) return;
+        readingTime += dt;
+        if (readingTime < .5f) return;
         sound.Cue(letter==4 ? "fourth" : "unseal");
         log.ReadPost |= 1 << letter;
         log.Save();
@@ -50,7 +52,8 @@ public partial class Game
 
     void OpenPost()
     {
-        if (Unread != 0) ReadPost(IsNew(letter) ? letter : BitOperations.TrailingZeroCount((uint)Unread));
+        readingTime = 0;
+        if (Unread != 0 && !IsNew(letter)) letter = BitOperations.TrailingZeroCount((uint)Unread);
         else if (!Received(letter) && log.Letters != 0)
             letter = BitOperations.TrailingZeroCount((uint)log.Letters);
         Open(Page.Post);
@@ -148,7 +151,11 @@ public partial class Game
             Jewel(dot,i==letter ? 10 : 6,i==letter || IsNew(i) ? wax : Received(i) ? Ink : new("c89664"));
             if (IsNew(i)) DrawCircle(dot,11,wax,false,2,true);
         }
-        void Turn(int d) => ReadPost((letter+d+Postbag.Length)%Postbag.Length);
+        void Turn(int d)
+        {
+            letter = (letter+d+Postbag.Length)%Postbag.Length;
+            readingTime = 0;
+        }
         Row("Turn the page",720,692,465,()=>Turn(1),$"‹   {letter+1} / {Postbag.Length}   ›",Turn);
         Row("Back to log",720,762,465,Back);
     }

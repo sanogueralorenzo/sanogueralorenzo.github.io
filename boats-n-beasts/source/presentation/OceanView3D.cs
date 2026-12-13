@@ -184,7 +184,7 @@ public partial class OceanView3D : Node3D
         squall = Mathf.MoveToward(squall, !Menu && Voyage.Stage == 2 && !Voyage.Ended ? 1 : 0, dt * .26f);
         stage.Advance(Clock, night, squall);
         SyncScenery();
-        beacons.Sync(Voyage, Clock, Finale);
+        beacons.Sync(Voyage, Clock, Finale, ReducedMotion);
         SyncBoat();
         shoreEffects.Visible = shore is not { LookingBack:true };
         if (!shoreEffects.Visible) stage.Overlook(hero.Position,boat.Position);

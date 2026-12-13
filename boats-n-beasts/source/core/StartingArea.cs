@@ -9,6 +9,7 @@ public static class StartingArea
     // Alongside the outer dock, with bow/stern clearance for every boat.
     public static readonly Vector2 Spawn = Harbor + new Vector2(315, 295);
     public static readonly Vector2[] Chimes = [new(715,-177), new(1250,-160), new(1900,-140)];
+    public static readonly Place Salvage = new("home:salvage", PlaceKind.Treasure, new(3718, -21), 22, 15, -.34f);
     public static readonly IReadOnlyList<Place> Places = Array.AsReadOnly<Place>([
         .. Itinerary.Islands,
         .. Itinerary.Foothills(),
@@ -20,7 +21,7 @@ public static class StartingArea
         new("home:bone", PlaceKind.Rock, new(9080, 410), 52, 7),
         new("home:vortex", PlaceKind.Whirlpool, new(8710, 630), 236, 1),
         new("home:stream", PlaceKind.Current, Chimes[2], 245, 0),
-        new("home:salvage", PlaceKind.Treasure, new(3718, -21), 22, 15, -.34f),
+        Salvage,
         new("home:keg", PlaceKind.Barrel, new(2730, 84), 23, 55),
         new("home:keg2", PlaceKind.Barrel, new(9680, 1140), 23, 4),
         new("home:harbor", PlaceKind.Harbor, Harbor, 280, 147),

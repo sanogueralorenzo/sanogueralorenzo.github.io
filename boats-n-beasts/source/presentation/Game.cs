@@ -46,7 +46,8 @@ public partial class Game : Node2D
         Input.JoyConnectionChanged -= ConnectionChanged;
     }
     Voyage NewRun() => new((uint)Random.Shared.NextInt64(1, 1L << 32), log.Weapon, log.Charm) { Assist = log.Assist };
-    void Home()
+    void Home() => ReturnToHarbor(true);
+    void ReturnToHarbor(bool playTheme)
     {
         ocean.Menu = true;
         ocean.Voyage = run = NewRun();
@@ -56,7 +57,7 @@ public partial class Game : Node2D
         history.Clear();
         paused = false;
         ShowPage(Page.Harbor);
-        sound.Cue("return");
+        if (playTheme) sound.Cue("return");
     }
 
     Keepsake[] lockedAtLaunch = [];
@@ -72,6 +73,8 @@ public partial class Game : Node2D
         Say("Nell", log.Runs == 0 ? "Three notes. That’s Mara! Light the beacons to bring her home." :
             log.Wins > 0 ? "It started with three notes. They woke the whole harbor." :
             "I kept the lamp burning. Try the eastern channel.", 5);
+        log.Runs++;
+        log.Save();
     }
 
     void ShowPage(Page next, int index = 0)
@@ -111,16 +114,20 @@ public partial class Game : Node2D
         if (run.Mode!=VoyageMode.Victory || ev.Kind!="bell")
             sound.Cue(ev.Kind switch
             {
+                "boostStart" when run.Tailwind => "windBoost",
                 "lantern" => $"note{(int)ev.Value}",
                 "slash" when ev.Value == 3 => "finish",
                 "slash" when ev.Value == 2 => "backhand",
                 _ => ev.Kind
-            });
+            }, ev.Position.X - (run.Beach?.Position.X ?? run.Position.X));
         ocean.Effect(ev);
         PortEvent(ev.Kind);
         CollectLetter(ev.Kind);
         switch (ev.Kind)
         {
+            case "dock" when run.Stage==0 && run.Mode==VoyageMode.Landing:
+                sound.Cue("gulls");
+                break;
             case "answer":
                 Say("Nell", "Light all three beacons. Mara will know it’s you.", 4);
                 break;
@@ -194,6 +201,11 @@ public partial class Game : Node2D
             case "interrupt": counterLife = .88f; break;
             case "counter": counterLife = .48f; break;
             case "riposte": freeze = .065f; break;
+            case "delivered" when ev.Value>0:
+                meal = "Fig’s soup";
+                recovery = $"+{ev.Value:0} silver";
+                healLife = 3;
+                break;
             case "heal" or "treasure":
                 meal = "";
                 recovery = ev.Kind=="heal" ? $"+{ev.Value:0.#} HP" : $"+{ev.Value:0} silver";
@@ -215,6 +227,7 @@ public partial class Game : Node2D
         screenAge += dt;
         stickDelay -= dt;
         if (!Playing && !backgrounded) BrowseStick();
+        if (page == Page.Post && !backgrounded) ReadPost(dt);
         ocean.ReducedMotion = log.Still;
         ocean.PreviewFitting = page == Page.Gear ? Fitting : null;
         ocean.Rescued = log.Wins > 0;
@@ -262,7 +275,6 @@ public partial class Game : Node2D
         {
             bool won = run.Mode == VoyageMode.Victory;
             newKeepsakes = string.Join("   ·   ", lockedAtLaunch.Where(log.Owns).Select(k => Charms[(int)k]));
-            log.Runs++;
             if (won) log.Wins++;
             log.Save();
             if (won) sound.Cue("victory");
@@ -296,7 +308,8 @@ public partial class Game : Node2D
         closing = true;
         if (log.Unsaved) log.Save();
         sound.StopAll();
-        await ToSignal(GetTree().CreateTimer(.4), SceneTreeTimer.SignalName.Timeout);
+        SetProcessInput(false);
+        await Task.Delay(400);
         GetTree().Quit();
     }
 

@@ -129,10 +129,33 @@ public partial class ShoreEffects : Node3D
             Land(v,shore);
             if (finale>0) LastLight(finale);
         }
+        if (v.CompassGuard > 0 && v.Mode is VoyageMode.Sailing or VoyageMode.Ashore)
+            Compass(shore == null ? Point(v.Position,.1f) : Point(shore.Position,.28f),
+                shore == null ? 1.19f : .72f, v.CompassGuard/Voyage.RescueDuration, still);
         Sparks(shore == null);
         if (shore is { Exploring:false }) CounterMark(shore);
         paint.End();
     }
+
+    void Compass(Vector3 center, float radius, float remaining, bool still)
+    {
+        float rise = still ? 1 : Mathf.SmoothStep(0,.14f,1-remaining);
+        float turn = (1-rise)*Mathf.Pi;
+        float r = radius*(.66f+.34f*rise);
+        float fade = Mathf.SmoothStep(0,.08f,remaining);
+        paint.Arc(center,r,-Mathf.Pi/2,Mathf.Tau,.039f,new(Navy,fade),48);
+        paint.Arc(center,r,-Mathf.Pi/2,Mathf.Tau*remaining,.024f,new(Foam,fade),48);
+        for (int i=0;i<8;i++)
+        {
+            var axis = Polar(turn+i*Mathf.Pi/4,1);
+            var side = Vector3.Up.Cross(axis)*.085f;
+            var p = center+axis*r;
+            var tip = p+axis*(i%2==0 ? .32f : .16f);
+            paint.Triangle(p-side,tip,p,new(Pearl,fade));
+            paint.Triangle(p+side,tip,p,new(Gold,fade));
+        }
+    }
+
     void LastLight(float finale)
     {
         var bell=Point(Shore.Beacon);

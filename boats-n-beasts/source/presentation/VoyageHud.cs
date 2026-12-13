@@ -74,6 +74,41 @@ public partial class Game
         if (run.Wave == 0) return run.Stage == 0 ? (Pad ? "Left stick" : "WASD") + "   ·   Follow the gold" : "Cross the channel";
         return $"Clear the channel   ·   {run.Wave}/{run.Waves}";
     }
+
+    void CharmMark(Keepsake charm, Vector2 p, float r)
+    {
+        Vector2 At(float x, float y) => p + new Vector2(x,y)*r;
+        if (charm == Keepsake.Bell)
+        {
+            DrawCircle(At(0,-.68f),.22f*r,Brass);
+            DrawCircle(At(0,-.68f),.1f*r,Dark);
+            DrawCircle(At(0,.53f),.21f*r,Paper);
+            DrawCircle(At(0,-.06f),.53f*r,Brass);
+            DrawColoredPolygon([At(-.53f,-.1f),At(.53f,-.1f),At(.76f,.44f),At(-.76f,.44f)],Brass);
+            DrawColoredPolygon([At(-.16f,-.48f),At(-.31f,.36f),At(-.51f,.36f),At(-.4f,-.17f)],Paper);
+            DrawLine(At(-.72f,.34f),At(.72f,.34f),Ink,.11f*r);
+            DrawLine(At(-.8f,.48f),At(.8f,.48f),Paper,.18f*r);
+        }
+        else if (charm == Keepsake.Feather)
+        {
+            DrawColoredPolygon([At(-.43f,.43f),At(-.52f,-.07f),At(-.18f,-.06f),At(-.39f,-.23f),At(.07f,-.66f),At(.72f,-.88f)],Paper);
+            DrawColoredPolygon([At(-.43f,.43f),At(.72f,-.88f),At(.53f,-.2f),At(.23f,-.09f),At(.44f,-.04f),At(.14f,.26f)],SeaGlass);
+            DrawLine(At(-.77f,.86f),At(.45f,-.58f),Brass,.11f*r,true);
+        }
+        else
+        {
+            Rose(p,r,0);
+            if (run.CompassGuard > 0)
+                DrawArc(p,r*1.13f,-Mathf.Pi/2,Mathf.Tau*run.CompassGuard/Voyage.RescueDuration-Mathf.Pi/2,64,SeaGlass,3,true);
+            else if (run.Rescued)
+            {
+                DrawCircle(p,r,new(Dark,.58f));
+                DrawLine(At(-.72f,.72f),At(.72f,-.72f),Dark,.34f*r,true);
+                DrawLine(At(-.72f,.72f),At(.72f,-.72f),Paper,.11f*r,true);
+            }
+        }
+    }
+
     void DrawVoyage()
     {
         var beach = run.Beach;
@@ -107,7 +142,7 @@ public partial class Game
             Label(beach switch
             {
                 { Delivering:true } => "Bring the letter to Fig’s striped stall by the pier.",
-                { Caught:true, Fed:false } => $"Bring the {Fish} to {Cook} at the striped stall by the pier.",
+                { HasCatch:true } => $"Bring the {Fish} to {Cook} at the striped stall by the pier.",
                 { BeaconLit:true } => "The beacon is lit. Return to your ship at the pier.",
                 { Asked:true, Caught:false } => $"Cast a line in the fishing cove. {Cook} needs a {Fish}.",
                 { Dug:true, Rigged:false } => $"Take the brass block to the rigger across the {Bank(Stop.Rigger)} bridge.",
@@ -141,7 +176,12 @@ public partial class Game
         if (ocean.Impact > 0)
             DrawRect(Canvas,new(Danger,.18f*ocean.Impact),false,48);
         Frame(new(25,25,270,74),new(Dark,.88f),new(Brass,.80f),15);
-        Rose(new(65,62),25,run.Charm == Keepsake.Compass && run.Rescued ? .75f : 0);
+        CharmMark(run.Charm,new(65,62),25);
+        if (run.CompassGuard > 0)
+        {
+            Frame(new(26,106,268,42),Dark,SeaGlass,11);
+            Label($"Protected   ·   {Mathf.CeilToInt(run.CompassGuard)}s",160,127,20,Paper,bold,236);
+        }
         Bar(103,44,168,16,run.Health / Voyage.MaxHealth,run.Health < 30 ? Danger : new("e35a52"));
         Label($"{Math.Ceiling(run.Health)} / 100",151,78,17,Paper,bold,100);
         DrawCircle(new(226,78),8,Mist);
@@ -191,6 +231,9 @@ public partial class Game
                 Marker(Itinerary.Wreck,"Wreck   ·   Power",Brass);
             }
             else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.RoundPoint ? "Channel" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
+            else if (run.Stage==0 && run.InPort && !run.SeaClear && !run.World.Depletion.ContainsKey(StartingArea.Salvage.Id) &&
+                V2.DistanceSquared(run.Position,StartingArea.Salvage.Position)>235*235)
+                Marker(StartingArea.Salvage.Position,run.PulseCooldown>0 ? "+2 silver  ·  Recharge" : "+2 silver",SeaGlass);
             else if (Battle && run.Stage == 0 && !run.InPort) Marker(run.ChannelMarker,"",Brass,run.Dock);
             else if (!run.InPort && !Battle && !run.Ambush) Marker(run.ChannelMarker,run.ChannelMarker!=run.Dock ? "Channel" : run.SeaClear ? "Pier" : "Bell",Brass,run.Dock);
         }
@@ -207,21 +250,39 @@ public partial class Game
             else if (beach.Riposte > 0) Label($"[ {Strike} ]   Counter",720,182,22,Brass,bold,320,true);
         }
         var enemies = beach?.Enemies ?? run.Enemies;
+        Span<Vector2> meters = stackalloc Vector2[enemies.Count];
+        int used = 0;
+        var hull = beach == null ? ocean.Screen(run.Position) : default;
+        float mast = beach == null ? ocean.Screen(run.Position,ActorArt3D.BoatHudHeight).Y : 0;
         foreach(var e in enemies)
         {
             if (e.Emerging || e.Health >= e.MaxHealth || e.Kind == EnemyKind.Vesper) continue;
             var p = ocean.Screen(e.Position + (beach == null ? V2.Zero : run.Island.Position),(beach == null ? 1.01f : beach.Map.Peak*.01f+1.28f) + (e.Kind == EnemyKind.Cantor ? .34f : 0));
-            if (beach == null) p.Y = Mathf.Min(p.Y,ocean.Screen(e.Position).Y - (e.Kind == EnemyKind.Cantor ? 61 : 52));
-            if (p.Y > 104 && p.Y < 775) Bar(p.X-21,p.Y,42,7,e.Health/e.MaxHealth,Danger);
+            if (beach == null)
+            {
+                p.Y = Mathf.Min(p.Y,ocean.Screen(e.Position).Y - (e.Kind == EnemyKind.Cantor ? 61 : 52));
+                float near = Mathf.SmoothStep(112,62,Mathf.Abs(p.X-hull.X))*Mathf.SmoothStep(82,14,p.Y-hull.Y);
+                p.Y = Mathf.Lerp(p.Y,Mathf.Min(p.Y,mast-17),near);
+            }
+            if (p.Y >= 775) continue;
+            for (int i=0;i<used;i++)
+                if (Mathf.Abs(meters[i].X-p.X)<46 && Mathf.Abs(meters[i].Y-p.Y)<12)
+                {
+                    p.Y = meters[i].Y-12;
+                    i = -1;
+                }
+            if (p.Y <= 104) continue;
+            meters[used++] = p;
+            Bar(p.X-21,p.Y,42,7,e.Health/e.MaxHealth,Danger);
         }
         if (beach is { Flying:true } or { Climbing:true } or { Riding:true }) return;
         var escape = beach == null ? run.DiveEscape() : null;
         bool evade = escape.HasValue;
-        string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : "Boost";
+        string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : run.Tailwind ? "Wind boost" : "Boost";
         string movement = evade ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" : $"[ {Dash} ]   {mobile}";
         Frame(new(27,793,318,80),evade ? Brass : new(Dark,.87f),new(Brass,.5f),13);
         Label(movement,186,819,20,evade ? Dark : Paper,bold,282);
-        Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,evade ? Dark : SeaGlass);
+        Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,evade ? Dark : beach == null && run.Tailwind ? Brass : SeaGlass);
         if (beach != null && (beach.Exploring || beach.Enemies.Count > 0 || run.Risky && beach.Signal.HasValue)
             && !(beach.Searching && beach.Secret==Secret.Relay))
         {
@@ -268,7 +329,7 @@ public partial class Game
                 area.Delivering && area.Position.X<area.Site(Stop.Kite).X && area.Position.Y<area.Site(Stop.Kite).Y ? "Ride the kite to the cove, then head east to Fig" :
                 area.Delivering ? "Take the letter to Fig at the striped stall by the pier" :
                 area.AskedWren && !area.Mail ? "Find Fig’s letter at the northwest shrine" :
-                area.Caught && !area.Fed ? $"Bring the {Fish} to {Cook} by the pier" :
+                area.HasCatch ? $"Bring the {Fish} to {Cook} by the pier" :
                 area.Asked && !area.Fed ? $"Catch a {Fish} in the {Bank(Stop.Angler)} cove" :
                 area.Dug && !area.Rigged ? $"Find the rigger across the {Bank(Stop.Rigger)} bridge by the pier" : "";
             if (errand.Length>0)

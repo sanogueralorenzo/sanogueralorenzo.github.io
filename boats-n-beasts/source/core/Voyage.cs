@@ -23,13 +23,18 @@ public sealed partial class Voyage
     public bool IsActive => Mode is VoyageMode.Sailing or VoyageMode.Ashore or VoyageMode.Landing or VoyageMode.Returning;
     public bool Ended => Mode is VoyageMode.Defeat or VoyageMode.Victory;
     public Vector2 Position, Velocity;
-    public float Heading, Health, Boost = 100, CombatTime, Invulnerable, Distance, MaxDistance;
+    public float Heading, Health, Boost = 100, Invulnerable, Distance, MaxDistance;
+    double elapsed;
+    public float CombatTime => (float)elapsed;
     public int Kills;
     public float FireRateMultiplier => (IsBoosting ? 1.65f : 1) + Rigging*.18f;
     public bool BoostExhausted { get; private set; }
     public int Weapon { get; }
     public Keepsake Charm { get; }
-    public bool Rescued { get; private set; }
+    public const float RescueDuration = 3;
+    float protectedUntil;
+    public bool Rescued => protectedUntil > 0;
+    public float CompassGuard => Math.Clamp(protectedUntil - CombatTime, 0, Invulnerable);
     public bool Assist { get; set; }
     public float PulseCooldown { get; private set; }
     public float PulseDelay => PipsBell ? 4 : 6;
@@ -85,7 +90,7 @@ public sealed partial class Voyage
     {
         dt = Math.Clamp(dt, 0, .05f);
         if (!IsActive) return;
-        CombatTime += dt;
+        elapsed += dt;
         Invulnerable = Math.Max(0, Invulnerable - dt);
         if (Mode == VoyageMode.Sailing) Sail(dt, input);
         else if (Mode == VoyageMode.Ashore) Walk(dt, input);
@@ -98,10 +103,10 @@ public sealed partial class Voyage
         if (Health > 0) return;
         if (Charm == Keepsake.Compass && !Rescued)
         {
-            Rescued = true;
+            protectedUntil = CombatTime + RescueDuration;
             Health = 35;
-            Invulnerable = 3;
-            if (Beach != null) Beach.Invulnerable = 3;
+            Invulnerable = RescueDuration;
+            if (Beach != null) Beach.Invulnerable = RescueDuration;
             Events.Add(new("rescue", Position));
             return;
         }

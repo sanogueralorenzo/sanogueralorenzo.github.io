@@ -67,6 +67,7 @@ public sealed partial class Shore
     };
     public bool Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
     public bool LetterReturned, Oiled, Lantern, Released, Guarded;
+    public bool HasCatch => Caught && !Fed;
     public bool Delivering => Mail && !LetterReturned;
     public bool Caught, Fed, Drank, Dug, Rigged, Fishing, Surveying, Asked;
     public float Bobber { get; private set; }
@@ -140,23 +141,25 @@ public sealed partial class Voyage
         switch (stop)
         {
             case Stop.Cook:
+                int payment = shore.HasCatch ? 2 : 0;
+                if (payment>0)
+                {
+                    shore.Fed = true;
+                    SilverEarned += payment;
+                    rations.Enqueue(Stage);
+                }
                 if (shore.Delivering)
                 {
                     shore.LetterReturned = true;
                     PipsBell = true;
-                    Tell("delivered");
-                    break;
+                    Events.Add(new("delivered",shore.Position,payment));
                 }
-                if (!shore.Caught)
+                else if (payment>0) Tell("supper");
+                else
                 {
                     shore.Asked = true;
                     Tell("order");
-                    break;
                 }
-                shore.Fed = true;
-                SilverEarned += 2;
-                rations.Enqueue(Stage);
-                Tell("supper");
                 break;
             case Stop.Angler:
                 if (!shore.Fishing) shore.Cast();

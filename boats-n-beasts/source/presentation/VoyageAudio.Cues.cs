@@ -6,6 +6,7 @@ public partial class VoyageAudio
     sealed class Sound(AudioStreamWav clip, float db, ulong gap, float variation)
     {
         public readonly AudioStreamWav Clip = clip;
+        public AudioStreamWav? Left, Right;
         public readonly float Db = db, Variation = variation;
         public readonly ulong Gap = gap;
         public ulong Next;
@@ -70,8 +71,27 @@ public partial class VoyageAudio
                 pcm[i * 2] = (byte)sample;
                 pcm[i * 2 + 1] = (byte)(sample >> 8);
             }
-            var clip = new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Rate, Data = pcm };
-            cues.Add(name, new Sound(clip, db, gap, variation));
+            AudioStreamWav Clip(byte[] data, bool stereo = false) => new()
+            {
+                Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Rate, Stereo = stereo, Data = data
+            };
+            var sound = new Sound(Clip(pcm), db, gap, variation);
+            if (name is "knell" or "quill" or "bloom" or "cantor" or "vesper")
+            {
+                byte[] left = new byte[count * 4], right = new byte[count * 4];
+                for (int i = 0; i < count; i++)
+                {
+                    int src = i * 2, dst = i * 4;
+                    int far = (short)(pcm[src] | pcm[src + 1] << 8) >> 1;
+                    left[dst] = right[dst + 2] = pcm[src];
+                    left[dst + 1] = right[dst + 3] = pcm[src + 1];
+                    left[dst + 2] = right[dst] = (byte)far;
+                    left[dst + 3] = right[dst + 1] = (byte)(far >> 8);
+                }
+                sound.Left = Clip(left, true);
+                sound.Right = Clip(right, true);
+            }
+            cues.Add(name, sound);
         }
 
         float Impact(float t, float hz) =>
@@ -180,6 +200,14 @@ public partial class VoyageAudio
         Add("defeat", 2.84f, -11, t => .56f * Blast(t) + Bell(293.66f, t) + Bell(261.63f, t - .42f) +
             Bell(220, t - .87f) + Pluck(t - 1.24f, 146.83f));
 
+        float Gull(float t,float hz)
+        {
+            if (t is <= 0 or >= .49f) return 0;
+            float phase = hz*t + 12*Sin(t*1.36f-.16f) + .21f*Sin(t*22);
+            float breath = MathF.Sin(t*MathF.PI/.49f);
+            return breath*breath*(.52f*Sin(phase)+.29f*Sin(phase*2)+.18f*spray);
+        }
+        Add("gulls",2.7f,-20,t => Gull(t-.94f,886)+.67f*Gull(t-1.37f,760)+.31f*Gull(t-2.09f,872));
         Add("runner",3.3f,-14,t=>Impact(t,125)+(.65f*rumble+.12f*spray+.15f*Sin(t*(87+42*t)))*MathF.Sin(t*MathF.PI/3.3f));
         Add("lift", 3.2f, -16, t => Impact(t, 98) + Windlass(t) * Math.Min(1, (3.2f - t) * 4));
         Add("moor", 1.3f, -15, t => Impact(t, 78) + Timber(t - .09f) + .64f * Bell(659.25f, t - .14f));
@@ -193,11 +221,10 @@ public partial class VoyageAudio
         cues["rig"] = cues["post"] = cues["wick"] = cues["articles"] = cues["order"];
         cues["pikeLine"] = cues["minnowLine"] = cues["search"] = cues["order"];
         cues["missed"] = cues["offbeat"] = cues["miss"];
-        cues["supper"] = cues["oil"] = cues["treasure"];
+        cues["supper"] = cues["treasure"];
         cues["charter"] = cues["letter"];
         cues["diver"] = cues["hunter"] = cues["fitted"];
         cues["sal"] = cues["watch"];
-        cues["boostStart"] = cues["dash"];
         cues["bloomExplosion"] = cues["bossExplosion"] = cues["explosion"];
         cues["relic"] = cues["treasure"];
         cues["squall"] = cues["surge"];
@@ -213,5 +240,12 @@ public partial class VoyageAudio
         Add("fallingStars", 1.25f, -13, t => Organ(146.83f,t) + .78f * Organ(130.81f,t-.4f) + .72f * Organ(110,t-.8f)
             + .78f * (Wood(587.33f,t) + Wood(523.25f,t-.4f) + Wood(440,t-.8f))
             + .13f * Sin(1174.66f*t - 360*t*t) * Sin(.4f*t), gap: 400);
+        float FillSail(float t) => .38f*Impact(t,78) + .53f*Timber(t-.09f) + .28f*Timber(t-.16f) +
+            Math.Min(1,t*8)*Decay(t,4.5f)*(2.25f*rumble + .25f*spray +
+            (.22f + .09f*Sin(17*t))*Sin(105*t - 46*t*t) + .13f*Sin(210*t + 244*t*t));
+        float Wick(float t) => Bell(659.26f,t-.04f) + .78f*Bell(987.77f,t-.19f);
+        Add("oil",1.8f,-14,t => .82f*Wick(t) + .51f*Pluck(t,220));
+        Add("boostStart",.83f,-14,FillSail,.06f,180);
+        Add("windBoost",1.25f,-14,t => FillSail(t) + .18f*Wick(t),gap:180);
     }
 }

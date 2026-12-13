@@ -28,6 +28,12 @@ public partial class VoyageAudio : Node
         backing = (AudioStreamGeneratorPlayback)music.GetStreamPlayback();
     }
 
+    public override void _Notification(int what)
+    {
+        if (what != NotificationApplicationFocusOut && what != NotificationApplicationFocusIn) return;
+        foreach (AudioStreamPlayer player in GetChildren()) player.StreamPaused = what == NotificationApplicationFocusOut;
+    }
+
     public override void _ExitTree()
     {
         if (limiter >= 0) AudioServer.RemoveBusEffect(0, limiter);
@@ -87,7 +93,7 @@ public partial class VoyageAudio : Node
         }
     }
 
-    public void Cue(string kind)
+    public void Cue(string kind, float offset = 0)
     {
         if (effectsPlayback == null || !cues.TryGetValue(kind, out var cue)) return;
         ulong now = Time.GetTicksMsec();
@@ -96,7 +102,8 @@ public partial class VoyageAudio : Node
         if (kind is "signal" or "return" or "rescue" or "defeat") duck = 2.3f;
         if (kind is "chorus" or "victory") duck = 3.3f;
         float pitch = 1 + cue.Variation * (variation.NextSingle() * 2 - 1);
-        effectsPlayback.PlayStream(cue.Clip, 0, cue.Db, pitch);
+        var side = offset < -50 ? cue.Left : offset > 50 ? cue.Right : null;
+        effectsPlayback.PlayStream(side ?? cue.Clip, 0, cue.Db + (side == null ? 0 : 2), pitch);
     }
 
     public void StopAll()
@@ -113,7 +120,7 @@ public partial class VoyageAudio : Node
 
     public override void _Process(double delta)
     {
-        if (backing == null) return;
+        if (backing == null || effectsPlayer.StreamPaused) return;
         duck = Math.Max(0, duck - (float)delta);
         int available = backing.GetFramesAvailable();
         float gain = paused ? musicLevel * .34f : musicLevel - .65f * Math.Min(musicLevel,effectsLevel) * Math.Min(duck,1);
