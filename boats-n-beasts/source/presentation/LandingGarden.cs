@@ -96,7 +96,11 @@ public static partial class EnvironmentArt3D
             if (place==Isle.Crown) TideCrystal(art,ledge,.85f);
             if (place==Isle.Wreck) DriftCoral(art,ledge,ref rng);
         }
-        if (place!=Isle.Orchard) return;
+        if (place==Isle.Orchard) BlossomFalls(art,coast,depth,ref rng);
+    }
+
+    static void BlossomFalls(Sculptor art, IslandShape coast, float depth, ref SeedRandom rng)
+    {
         var lip = NativeStage3D.Point(coast.Point(1.94f),.17f);
         foreach (int side in new[]{-1,1})
         {
@@ -116,13 +120,50 @@ public static partial class EnvironmentArt3D
             var p = spring+P(.55f*Mathf.Cos(a),-.045f,.41f*Mathf.Sin(a));
             art.Ellipsoid(p,P(.18f,rng.Range(.065f,.12f),.14f),Stone,6,4);
         }
+        const float shelf = 3.38f;
         Vector3 Flow(float x,float t)
         {
             float arc = Mathf.Max(0,(t-.10f)/.90f);
-            return lip+P(x*(.43f+.23f*t)+.08f-.27f*t, .071f-(depth+.20f)*arc*arc,
+            return lip+P(x*(.43f+.23f*t)+.08f-.27f*t, .071f-(depth+.20f-shelf)*arc*arc,
                 .37f*x-.34f+1.66f*t+.25f*Mathf.Min(6*t,1)*(1-t)+.022f*Mathf.Sin(10*x));
         }
         Cascade(art,Flow,1,ref rng);
+        var pool = Flow(0,1)+P(.93f,-.03f,.05f);
+        Vector3 Edge(float a) => pool+P(2.38f*Mathf.Cos(a),0,1.13f*Mathf.Sin(a));
+        Color Water(float a) => new(.5f+.5f*Mathf.Cos(a),.5f+.5f*Mathf.Sin(a),.63f,.78f);
+        for (int i=0;i<32;i++)
+        {
+            float a = i*Mathf.Tau/32, b = (i+1)*Mathf.Tau/32;
+            var u = Edge(a); var v = Edge(b);
+            art.Triangle(pool,v,u,new(.5f,.5f,.63f,.78f),Water(b),Water(a),Vector3.Up,Vector3.Up,Vector3.Up);
+            art.Quad(u,v,v-Vector3.Up*shelf,u-Vector3.Up*shelf,Stone,(u-pool).Normalized());
+            if (i%2!=0 || i==2) continue;
+            Rock(art,u-Vector3.Up*shelf,P(.86f,shelf,.68f),rng.Next());
+            float h = rng.Range(.6f,.89f);
+            Rock(art,u-Vector3.Up*.46f,P(.92f,h,.63f),rng.Next());
+            if (i%6==0) Shrub(art,u+Vector3.Up*(.87f*h-.46f),.24f,rng.Next());
+        }
+        var outlet = Edge(Mathf.Tau/16);
+        Vector3 Spill(float x,float t) => outlet+P(.81f*t-.14f+.17f*x,.063f-shelf*t*t,.47f*t-.07f-.33f*x);
+        Cascade(art,Spill,.5f,ref rng);
+        for (int i=0;i<15;i++)
+        {
+            float a = 1.15f+i*.047f;
+            var rim = NativeStage3D.Point(coast.Point(a),.18f);
+            Shrub(art,rim,rng.Range(.18f,.33f),rng.Next());
+            int leaves = 3+(int)(7*Mathf.Pow(Mathf.Sin(4*a+.83f),2))+i%3;
+            var stem = rim;
+            for (int j=0;j<leaves;j++)
+            {
+                var tip = rim*1.044f+P(.071f*Mathf.Sin(j*.88f+i),-.178f*j-.14f,.04f);
+                art.Tube(stem,tip,.024f,.017f,Leaf,5);
+                float width = .145f-.073f*j/leaves;
+                var side = P((j%2==0 ? 1 : -1)*width,0,.04f);
+                var pigment = (i+j)%7==0 ? Blossom : Leaf.Lerp(Fern,rng.Unit());
+                art.Ellipsoid(tip+side,P(width,.145f,.079f),new(pigment,.52f),5,3);
+                stem = tip;
+            }
+        }
     }
 
     static void DriftCoral(Sculptor art, Vector3 p, ref SeedRandom rng)

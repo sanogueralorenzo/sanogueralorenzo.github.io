@@ -116,6 +116,13 @@ void fragment() {
     if (COLOR.a > .73 && COLOR.a < .83) {
         if (COLOR.b>.7) {
             ALBEDO=mix(vec3(.3,.78,.88),vec3(.93,1.,.94),COLOR.r);
+        } else if (COLOR.b>.6) {
+            vec2 pool=COLOR.rg*2.-1.;
+            float distance_from_fall=length((pool+vec2(.39,.04))*vec2(2.1,1.));
+            float ripple=sin(14.*distance_from_fall-4.5*clock+.46*sin(19.*pool.y+clock));
+            float edge=smoothstep(.71,.98,length(pool)+.04*ripple);
+            ALBEDO=mix(vec3(.009,.105,.22),vec3(.024,.74,.68),.23+.072*ripple+.54*edge);
+            ALBEDO+=vec3(.31,.48,.42)*smoothstep(.84,.99,ripple)*(1.-smoothstep(.5,2.3,distance_from_fall));
         } else {
             float v=COLOR.g;
             float fall=v-clock*(1.21-COLOR.b);
