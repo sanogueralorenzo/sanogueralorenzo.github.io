@@ -33,36 +33,46 @@ public sealed partial class Shore
     bool Recruiting => Charter && !Hired && Exploring && (!BeaconLit || LateCharter);
     public bool ChoosingCrew => Recruiting && !GuideToFlag && Map.UphillArea(Position)==8 && Candidate==Stop.None;
     public Stop Candidate => Recruiting ? Map.CrewTrail(Position) : Stop.None;
-    Stop flagTrail;
-    public bool GuideToFlag => flagTrail==Stop.GhostFlag && !SalvagedFlag;
-    public bool GuideToArticles => flagTrail==Stop.Charter && !ChoosingCrew;
+    Stop wreckTrail;
+    internal Vector2? FlagExit { get; private set; }
+    public bool GuideToFlag => wreckTrail==Stop.GhostFlag && !SalvagedFlag;
+    public bool GuideToArticles => wreckTrail==Stop.Charter && !ChoosingCrew;
     internal Stop LocalGoal => GuideToFlag ? Stop.GhostFlag : GuideToArticles ? Stop.Charter : Candidate;
 
-    void FollowFlagTrail()
+    internal void AskForArticles() => wreckTrail = Stop.Charter;
+
+    void FollowWreckTrail()
     {
         var deck = Map.Areas[14];
         if (Vector2.Distance(Position,deck.Center)<deck.Radius-80)
         {
-            flagTrail = Stop.GhostFlag;
+            FlagExit = null;
+            wreckTrail = Stop.GhostFlag;
             return;
         }
         foreach (var path in Map.Trails)
         {
-            if (path.From!=14 && path.To!=14) continue;
+            bool crossing = path.To==8 && !Charter;
+            if (!crossing && path.From!=14 && path.To!=14) continue;
             if (Vector2.Distance(Position,path.Nearest(Position))>path.Width) continue;
             if (path.Progress(Position) is 0 or 1) break;
-            float speed = Vector2.Dot(Velocity,Vector2.Normalize(deck.Center-Position));
+            var toward = crossing ? Map.Areas[8].Center : deck.Center;
+            float speed = Vector2.Dot(Velocity,Vector2.Normalize(toward-Position));
             if (MathF.Abs(speed)>15)
-                flagTrail = speed>0 ? Stop.GhostFlag :
+            {
+                wreckTrail = speed>0 ? crossing ? Stop.Charter : Stop.GhostFlag :
                     path.Ladder && (!Charter || Recruiting) ? Stop.Charter : Stop.None;
+                FlagExit = !crossing && wreckTrail==Stop.None ? Map.Areas[path.From==14 ? path.To : path.From].Center : null;
+            }
             return;
         }
-        if (flagTrail==Stop.Charter && !Charter)
+        FlagExit = null;
+        if (wreckTrail==Stop.Charter && !Charter)
         {
             var articles = Site(Stop.Charter)-Position;
-            if (articles.Length()<350 && Vector2.Dot(Velocity,Unit(articles,default))>=-15) return;
+            if (Map.UphillArea(Position) is 7 or 8 or 9 && Vector2.Dot(Velocity,Unit(articles,default))>=-15) return;
         }
-        flagTrail = Stop.None;
+        wreckTrail = Stop.None;
     }
 
     public bool CanSlide => risky && BeaconLit && !UsedLine && (Hired || Dug) && !Flying && Elevation >= Map.Areas[Map.Summit.From].Height;
@@ -119,7 +129,11 @@ public sealed partial class Voyage
                 break;
             case Stop.Diver or Stop.Hunter:
                 if (shore.Hired) Tell(stop==Stop.Diver ? "minnowLine" : "pikeLine");
-                else if (!shore.Charter) Tell("articles");
+                else if (!shore.Charter)
+                {
+                    shore.AskForArticles();
+                    Tell("articles");
+                }
                 else
                 {
                     Deckhand = shore.Crew = stop;

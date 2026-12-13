@@ -561,10 +561,12 @@ public partial class Game
         {
             var start = shore.Map.Areas[from];
             var direction = V2.Normalize(shore.Map.Areas[to].Center-start.Center);
-            var point = start.Center+direction*(start.Radius-104);
+            bool crew = from==8 && to is 7 or 9 && shore.ChoosingCrew;
+            var point = start.Center+direction*(start.Radius+(crew ? 218 : -104));
             if (V2.DistanceSquared(shore.Position,start.Center)>start.Radius*start.Radius) return;
             if (V2.DistanceSquared(shore.Position,point)<150*150) return;
             var at = ocean.Screen(run.Island.Position+point,(from==0 ? .24f : 1.1f)+start.Height*.01f);
+            if (crew) at = at.Clamp(new Vector2(136,130),new Vector2(1304,742));
             Plaque(at+Vector2.Right*offset,name);
         }
         void Plaque(Vector2 at,string name)
@@ -591,8 +593,8 @@ public partial class Game
             Sign(6,7,shore.Charter ? "Minnow" : "Wreck & crew");
             if (shore.Charter)
             {
-                Sign(8,7,"Minnow");
-                Sign(8,9,"Pike");
+                Sign(8,7,"Minnow   ·   Mines");
+                Sign(8,9,"Pike   ·   Harpoon");
             }
             else
             {

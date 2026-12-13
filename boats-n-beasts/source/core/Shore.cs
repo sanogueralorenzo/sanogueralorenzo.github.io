@@ -58,6 +58,7 @@ public sealed partial class Shore
         var offset = Position-Beacon;
         if (back && offset.Y<0 && MathF.Abs(offset.X)<75 && offset.LengthSquared()<150*150)
             return Beacon + new Vector2(MathF.CopySign(120,offset.X),0);
+        if (FlagExit is { } exit) return exit;
         var stop = LocalGoal;
         if (stop!=Stop.None) return Site(stop);
         var delivery = DeliveryStop;
@@ -135,7 +136,7 @@ public sealed partial class Shore
         if (LookingBack) visitedOverlook = true;
         if (Watch(dt,move)) return;
         Move(dt, move);
-        if (risky && Exploring) FollowFlagTrail();
+        if (risky && Exploring) FollowWreckTrail();
         passedCook = (Delivering || HasCatch) && (passedCook || Nearby==Stop.Cook || BeaconLit && Position.Y>Headlands.Port.Y+235);
         if ((GuideToLoft || Delivering) && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 42*42)
         {
