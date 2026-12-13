@@ -6,12 +6,16 @@ namespace BoatsNBeasts;
 public partial class Beacons : Node3D
 {
     readonly Dictionary<Stop,Node3D> locals = new();
+    readonly Dictionary<Secret,Node3D> secrets = new();
     readonly Node3D[] lanterns = new Node3D[3];
     Node3D village = null!, wreck = null!, pip = null!, chart = null!, mara = null!;
 
     public override void _Ready()
     {
         for(var stop=Stop.Cook;stop<=Stop.Lookout;stop++) AddChild(locals[stop] = SalvageArt.Local(stop));
+        AddChild(secrets[Secret.Relay] = SalvageArt.Signal(true));
+        AddChild(secrets[Secret.Salvage] = SalvageArt.Cargo());
+        AddChild(secrets[Secret.Chimes] = SalvageArt.Chimes());
         AddChild(village = SalvageArt.Signal(true));
         AddChild(wreck = SalvageArt.Signal(false));
         AddChild(pip = SalvageArt.Skiff());
@@ -29,10 +33,19 @@ public partial class Beacons : Node3D
 
     public void Sync(Voyage v, float t, float finale)
     {
+        foreach (var (kind,prop) in secrets)
+        {
+            prop.Visible = v.Beach is { Exploring:true, Dug:false } hill && hill.Secret == kind;
+            if (!prop.Visible) continue;
+            var beach = v.Beach!;
+            var site = beach.Site(Stop.Cache);
+            prop.Position = NativeStage3D.Point(v.Island.Position+site,.22f+beach.Map.Height(site)*.01f);
+        }
         foreach (var (stop,actor) in locals)
         {
             actor.Visible = v.Beach is { Exploring:true } area && (area.Available(stop) || stop is Stop.Cook or Stop.Rigger);
             if (stop==Stop.Angler && v.Beach is { Fishing:true }) actor.Visible = false;
+            if (stop==Stop.Cache && v.Beach?.Secret!=Secret.Chest) actor.Visible=false;
             if (!actor.Visible) continue;
             var shore = v.Beach!;
             var site = shore.Site(stop);

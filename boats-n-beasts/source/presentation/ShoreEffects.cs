@@ -75,6 +75,17 @@ public partial class ShoreEffects : Node3D
         if (v.Mode == VoyageMode.Ashore)
         {
             var foot = Point(shore.Position);
+            if (shore.Searching)
+            {
+                var at = Point(shore.SearchPoint,.26f+(shore.Map.Height(shore.SearchPoint)-shore.Elevation)*.01f);
+                Mark(at,shore.Secret==Secret.Relay ? Foam : Gold);
+                if (shore.Secret==Secret.Relay) Mark(foot,Foam);
+                if (shore.Secret==Secret.Salvage)
+                {
+                    for (int i=0;i<3;i++) paint.Arc(at+Vector3.Up*i*.057f,.23f,0,Mathf.Tau,.032f,Pearl);
+                    paint.Ribbon(at+Vector3.Up*.09f,Point(shore.Site(Stop.Cache),.34f),.019f,.019f,Gold);
+                }
+            }
             if (shore.Fishing)
             {
                 var pool = Point(shore.Site(Stop.Angler)+new V2(9,183),.05f-shore.Elevation*.01f);

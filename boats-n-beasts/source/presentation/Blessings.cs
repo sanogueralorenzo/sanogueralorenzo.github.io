@@ -11,14 +11,17 @@ public partial class Game
     void Blessings()
     {
         DrawRect(new(0,0,1440,900),new(Dark,.77f));
-        Label("T H E   F I R S T   L I G H T",720,110,18,Brass,bold);
-        Label("A gift from the tide",720,171,51,Paper,title,950,true);
-        Label("Choose a blessing to carry at sea and ashore.",720,230,23,Paper);
+        bool link = run.Gift != Blessing.None;
+        Label(link ? "T H E   S E C O N D   L I G H T" : "T H E   F I R S T   L I G H T",720,110,18,Brass,bold);
+        Label(link ? $"Bind a gift to {run.Gift}" : "A gift from the tide",720,171,51,Paper,title,950,true);
+        Label(link ? "Keep both powers through the last passage." : "Choose a blessing to carry at sea and ashore.",720,230,23,Paper);
         for (int i=0;i<3;i++)
         {
-            var gift = (Blessing)(i+1);
-            bool active = focus == i;
-            float x = 354+i*366, y = active ? 495 : 513;
+            var gift = (Blessing)(1<<i);
+            if (run.Gift.HasFlag(gift)) continue;
+            int index = buttons.Count;
+            bool active = focus == index;
+            float x = link ? 499+index*442 : 354+index*366, y = active ? 495 : 513;
             var tint = GiftTints[i];
             var r = new Rect2(x-164,y-196,328,451);
             buttons.Add((r,() =>
@@ -26,10 +29,11 @@ public partial class Game
                 run.Choose(gift);
                 sound.Cue("choice");
                 ShowPage(Page.Play);
-                Say("Nell", "Back to the boat. Your gift travels with you.");
+                Say(link ? "Mara" : "Nell", link ? "Two notes together. I heard you all the way out here." :
+                    "Back to the boat. Your gift travels with you.");
             },null));
             Frame(r.Grow(5),Dark,active ? Brass : new(tint,.4f),33);
-            Frame(r,Ink.Lerp(tint,pressed == i ? .34f : active ? .14f : .04f),active ? Paper : new(tint,.4f),30);
+            Frame(r,Ink.Lerp(tint,pressed == index ? .34f : active ? .14f : .04f),active ? Paper : new(tint,.4f),30);
             Frame(r.Grow(-9),Colors.Transparent,new(tint,.37f),23);
             for (int k=-1;k<=1;k+=2)
             {
@@ -40,8 +44,15 @@ public partial class Game
             Sigil(new(x,y-61),gift,tint,active);
             Label(gift.ToString(),x,y+71,38,Paper,title,280);
             Divider(x,y+115,197);
-            Label(GiftMoves[i],x,y+153,21,Paper,bold,284);
-            Label(GiftResults[i],x,y+186,21,Paper,bold,284);
+            var lines = (run.Gift | gift) switch
+            {
+                Blessing.Ember | Blessing.Tide => ("Boost and dodge waves", "set enemies ablaze."),
+                Blessing.Storm | Blessing.Tide => ("Boost and dodge waves", "carry lightning."),
+                Blessing.Storm | Blessing.Ember => ("Chain lightning spreads", "fire between enemies."),
+                _ => (GiftMoves[i],GiftResults[i])
+            };
+            Label(lines.Item1,x,y+153,21,Paper,bold,284);
+            Label(lines.Item2,x,y+186,21,Paper,bold,284);
             if (active)
             {
                 Jewel(new(x,y+258),18,Dark);

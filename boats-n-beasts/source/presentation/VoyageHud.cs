@@ -26,6 +26,15 @@ public partial class Game
         if (run.Mode == VoyageMode.Returning) return "Casting off";
         if (run.Beach is { } shore)
         {
+            if (shore.Searching)
+            {
+                string task = shore.Secret switch
+                {
+                    Secret.Salvage => $"[ {Strike} ]   Cut the knots", Secret.Relay => "Carry the light",
+                    _ => $"[ {Use} ]   Ring on gold"
+                };
+                return $"{task}   ·   {shore.Recovered}/3";
+            }
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
             if (run.LitHere) return run.AtPier ? $"[ {Use} ]   Board ship" : "Return to the pier";
@@ -108,7 +117,7 @@ public partial class Game
         else if (run.Mode == VoyageMode.Ashore)
         {
             if (beach.Signal.HasValue) Bar(602,105,236,12,beach.SignalProgress,run.Risky ? Brass : SeaGlass);
-            if (beach.Wave==0 || run.LitHere && !run.AtPier) TrailGuide(beach);
+            if (beach.Searching || beach.Wave==0 || run.LitHere && !run.AtPier) TrailGuide(beach);
             else if (beach.Seeking) Marker(run.Island.Position+beach.Relic,"Chart scrap",Brass);
             else if (beach.Clear && !run.LitHere && !run.AtBell) Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
             if (beach.Riposte > 0) Label("COUNTER",720,182,22,Brass,bold,320,true);
@@ -126,7 +135,7 @@ public partial class Game
         Label(beach is { Climbing:true } ? "Climbing" : $"[ {Dash} ]   {mobile}",186,819,20,Paper,bold,282);
         Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/Shore.DashDelay,SeaGlass);
         Frame(new(1095,793,318,80),new(Dark,.87f),new(Brass,.5f),13);
-        Label(beach is { Exploring:true } ? $"[ {Use} ]   Interact" : $"[ {Strike} ]   {action}",1254,819,20,Paper,bold,286);
+        Label(beach is { Exploring:true } && !(beach.Searching && beach.Secret==Secret.Salvage) ? $"[ {Use} ]   Interact" : $"[ {Strike} ]   {action}",1254,819,20,Paper,bold,286);
         if (beach == null) Bar(1122,844,264,10,1-run.PulseCooldown/Voyage.PulseDelay,Brass);
         else Label(beach.Exploring || beach.Seeking ? "Explore" : run.Gift == Blessing.None ? "Dodge as red fills" : run.Gift.ToString(),1254,850,17,Brass,bold,286);
         if (messageLife > 0)

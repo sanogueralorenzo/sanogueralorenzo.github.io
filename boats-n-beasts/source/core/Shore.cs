@@ -1,7 +1,8 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum Blessing { None, Storm, Tide, Ember }
+[Flags]
+public enum Blessing { None = 0, Storm = 1, Tide = 2, Ember = 4 }
 
 public sealed partial class Shore
 {
@@ -75,7 +76,7 @@ public sealed partial class Shore
         }
         if (strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && (Enemies.Count > 0 || risky && Signal.HasValue)) Slash();
         if (!risky && InSignal) ChargeSignal(dt);
-        if (gift == Blessing.Ember) Burn(dt);
+        if (gift.HasFlag(Blessing.Ember)) Burn(dt);
         AdvanceEncounter(dt);
     }
 
@@ -90,6 +91,7 @@ public sealed partial class Shore
             p = Map.Walk(p);
             p = Outside(p,Site(Stop.Cook),69);
             p = Outside(p,Site(Stop.Rigger),69);
+            if (!Dug && Secret!=Secret.Chest) p = Outside(p,Site(Stop.Cache),64);
             if (p.LengthSquared() > 552*552) return p;
         }
         float rim = 552 - radius;
@@ -138,11 +140,15 @@ public sealed partial class Shore
             if (DashTime == 0)
             {
                 Velocity = dashVector * 190;
-                if (!Exploring && gift == Blessing.Tide)
+                if (!Exploring && gift.HasFlag(Blessing.Tide))
                 {
                     events.Add(new("tide", Position, 160));
                     foreach (var enemy in Enemies)
-                        if (!enemy.Emerging && Vector2.Distance(enemy.Position, Position) < 160 + enemy.Radius) Hit(enemy, 32);
+                    {
+                        if (enemy.Emerging || Vector2.Distance(enemy.Position, Position) >= 160 + enemy.Radius) continue;
+                        if (gift.HasFlag(Blessing.Storm)) events.Add(new("lightning",Position,0,enemy.Position));
+                        Hit(enemy, gift.HasFlag(Blessing.Storm) ? 46 : 32);
+                    }
                 }
             }
             return;
@@ -196,11 +202,10 @@ public sealed partial class Shore
             var to = e.Position - Position;
             if (to.Length() > reach + e.Radius || combo != 3 && Vector2.Dot(to, aim) < -e.Radius) continue;
             Hit(e, (counter ? 54 : combo == 3 ? 32 : 16) * (Rigged ? 1.15f : 1));
-            if (gift == Blessing.Ember) e.Burn = 1.8f;
             if (e.Kind != EnemyKind.Vesper && e.Telegraph <= 0)
                 e.Position = OnLand(e.Position + Unit(to, aim) * (combo == 3 ? 24 : 6), e.Radius);
         }
-        if (gift == Blessing.Storm && target != null)
+        if (gift.HasFlag(Blessing.Storm) && target != null)
         {
             Enemy? other = null;
             float distance = 350;
@@ -217,6 +222,11 @@ public sealed partial class Shore
                 events.Add(new("lightning", target.Position, 0, other.Position));
                 Hit(other, 18);
             }
+            else if (target.Health > 0 && combo==3)
+            {
+                events.Add(new("lightning",Position,0,target.Position));
+                Hit(target,24);
+            }
         }
     }
 
@@ -230,12 +240,14 @@ public sealed partial class Shore
             if (e.Health <= 0 || e.Burn <= 0) continue;
             e.Burn = Math.Max(0, e.Burn - .45f);
             events.Add(new("ember", e.Position));
-            Hit(e, 7);
+            Hit(e, 7, false);
         }
     }
 
-    void Hit(Enemy e, float damage)
+    void Hit(Enemy e, float damage, bool ignite = true)
     {
+        if (e.Health <= 0) return;
+        if (ignite && gift.HasFlag(Blessing.Ember)) e.Burn = 1.8f;
         e.Health -= damage;
         e.HitFlash = .12f;
         events.Add(new("hit", e.Position, damage));

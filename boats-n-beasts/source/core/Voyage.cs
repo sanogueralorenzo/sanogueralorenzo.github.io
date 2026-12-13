@@ -117,6 +117,11 @@ public sealed partial class Voyage
         Kills += shore.Kills - kills;
         if (seeking && !shore.Seeking) Heal(14);
         if (Invulnerable <= 0) Health -= (shore.DamageTaken - damage) * (Assist ? .5f : 1);
+        if (shore.Searching)
+        {
+            if (shore.Search(dt,input)) Treasure(shore);
+            return;
+        }
         if (Health <= 0 || !input.Interact) return;
         var stop = shore.Nearby;
         if (stop != Stop.None) Visit(shore,stop);
@@ -125,8 +130,7 @@ public sealed partial class Voyage
             Lit++;
             SilverEarned += Stage == 1 && Risky ? 5 : 3;
             Events.Add(new("bell", shore.Position));
-            if (Stage == 0) Mode = VoyageMode.Blessing;
-            if (Stage == 2) Mode = VoyageMode.Victory;
+            Mode = Stage == 2 ? VoyageMode.Victory : VoyageMode.Blessing;
             Heal(20 + (Stage == 1 && !Risky ? 25 : 0) + (Charm == Keepsake.Bell ? 15 : 0));
         }
         else if (LitHere && AtPier)
@@ -139,8 +143,8 @@ public sealed partial class Voyage
 
     public void Choose(Blessing gift)
     {
-        if (Mode != VoyageMode.Blessing || gift == Blessing.None) return;
-        Gift = gift;
+        if (Mode != VoyageMode.Blessing || gift is not (Blessing.Storm or Blessing.Tide or Blessing.Ember) || Gift.HasFlag(gift)) return;
+        Gift |= gift;
         Mode = VoyageMode.Ashore;
     }
 

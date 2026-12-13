@@ -23,7 +23,7 @@ public sealed partial class Shore
     {
         get
         {
-            if (!Exploring) return Stop.None;
+            if (!Exploring || Searching) return Stop.None;
             for (var stop=Stop.Cook;stop<=Stop.Lookout;stop++)
                 if (Available(stop) && Vector2.DistanceSquared(Position,Site(stop)) < 114*114) return stop;
             return Stop.None;
@@ -77,6 +77,13 @@ public sealed partial class Voyage
     public int Rigging { get; private set; }
     public int Rations { get; private set; }
 
+    void Treasure(Shore shore)
+    {
+        shore.Dug = true;
+        SilverEarned += 3;
+        Events.Add(new("buried",shore.Position));
+    }
+
     void Visit(Shore shore,Stop stop)
     {
         var direction = shore.Site(stop)-shore.Position;
@@ -111,9 +118,8 @@ public sealed partial class Voyage
                 Tell("drink");
                 break;
             case Stop.Cache:
-                shore.Dug = true;
-                SilverEarned += 3;
-                Tell("buried");
+                if (shore.Secret==Secret.Chest) Treasure(shore);
+                else shore.BeginSearch();
                 break;
             case Stop.Rigger:
                 if (!shore.Dug) Tell("rig");

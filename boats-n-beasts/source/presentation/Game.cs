@@ -20,7 +20,7 @@ public partial class Game : Node2D
     bool Playing => page == Page.Play;
     bool AtHome => ocean.Menu;
     bool Battle => run.Beach?.Enemies.Count > 0 || run.Enemies.Count > 0;
-    bool Guardian => run.Boss || run.Stage == 2 && run.Beach is { Clear: false };
+    bool Guardian => run.Boss || run.Stage == 2 && run.Beach is { Exploring: false };
     public override void _Ready()
     {
         GetWindow().Title = "Boats ’n’ Beasts   ·   The Last Light";

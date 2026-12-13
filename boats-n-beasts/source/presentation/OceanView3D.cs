@@ -11,6 +11,7 @@ public partial class OceanView3D : Node3D
     public float Impact { get; private set; }
     public float LandZoom { get; private set; }
     public Vector2 Camera { get; private set; }
+    IReadOnlyList<Place>? loaded;
     readonly Dictionary<string, Node3D> scenery = new();
     readonly Dictionary<Enemy, Node3D> creatures = new();
     readonly NativeStage3D stage = new();
@@ -120,19 +121,32 @@ public partial class OceanView3D : Node3D
 
     void SyncScenery()
     {
-        var visible = Voyage.World.Places.Where(p => p.Kind != PlaceKind.Causeway && (OceanWorld.IsSolid(p) || p.Kind == PlaceKind.Whirlpool) &&
-            Math.Abs(p.Position.X - Camera.X) < 1550 + panorama*1900 + p.Radius &&
-            Math.Abs(p.Position.Y - Camera.Y) < 1480 + panorama*1850 + p.Radius).ToArray();
-        foreach (var id in scenery.Keys.Where(id => !visible.Any(p => p.Id == id)).ToArray())
+        if (loaded != Voyage.World.Places)
         {
-            scenery[id].QueueFree();
-            scenery.Remove(id);
+            loaded = Voyage.World.Places;
+            foreach (var id in scenery.Keys.Where(id => !loaded.Any(p => p.Id == id)).ToArray())
+            {
+                scenery[id].QueueFree();
+                scenery.Remove(id);
+            }
         }
-        foreach (var (id, node) in scenery)
-            node.Visible = panorama < .1f || id == Voyage.Island.Id || id.StartsWith(Voyage.Island.Id+":");
         effects.Visible = panorama < .1f;
-        var incoming = visible.Where(p => !scenery.ContainsKey(p.Id))
-            .MinBy(p => V2.DistanceSquared(p.Position, new(Camera.X, Camera.Y)));
+        Place? incoming = null;
+        float nearest = float.MaxValue;
+        foreach (var place in loaded)
+        {
+            if (place.Kind == PlaceKind.Causeway || !(OceanWorld.IsSolid(place) || place.Kind == PlaceKind.Whirlpool)) continue;
+            var delta = place.Position - new V2(Camera.X,Camera.Y);
+            bool visible = panorama >= .1f
+                ? place.Id == Voyage.Island.Id || place.Id.StartsWith(Voyage.Island.Id+":")
+                : Math.Abs(delta.X) < 1550 + place.Radius && Math.Abs(delta.Y) < 1480 + place.Radius;
+            if (scenery.TryGetValue(place.Id,out var node)) node.Visible = visible;
+            else if (visible && delta.LengthSquared() < nearest)
+            {
+                nearest = delta.LengthSquared();
+                incoming = place;
+            }
+        }
         if (incoming != null)
         {
             var root = incoming.Kind == PlaceKind.Landing
@@ -140,7 +154,6 @@ public partial class OceanView3D : Node3D
                 : EnvironmentArt3D.Build(incoming);
             AddChild(root);
             root.Position = NativeStage3D.Point(incoming.Position, incoming.Kind == PlaceKind.Landing ? Headlands.Peak*.01f : 0);
-            root.Visible = panorama < .1f || incoming.Id == Voyage.Island.Id || incoming.Id.StartsWith(Voyage.Island.Id+":");
             scenery.Add(incoming.Id, root);
         }
         foreach (var island in Itinerary.Islands)
@@ -149,7 +162,7 @@ public partial class OceanView3D : Node3D
                 {
                     0 => Voyage.Lit > 0, 3 => Voyage.Lit > 2, _ => Voyage.Lit > 1 && (island.Style == 2) == Voyage.Risky
                 };
-        stage.SetWhirlpools(scenery.Values.OfType<Whirlpool3D>());
+        stage.SetWhirlpools(scenery.Values.OfType<Whirlpool3D>().Where(v => v.Visible));
     }
 
     void SyncBoat()

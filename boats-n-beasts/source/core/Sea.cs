@@ -84,7 +84,7 @@ public sealed partial class Voyage
             Shots.RemoveAll(s => s.Hostile && Vector2.Distance(s.Target, Position) < 340);
         }
         attacking = input.Attack;
-        if (Gift == Blessing.Tide && IsBoosting && (tideClock -= dt) <= 0)
+        if (Gift.HasFlag(Blessing.Tide) && IsBoosting && (tideClock -= dt) <= 0)
         {
             tideClock = .34f;
             Events.Add(new("aura", Position, 210));
@@ -351,8 +351,8 @@ public sealed partial class Voyage
         e.Health -= damage;
         e.HitFlash = .12f;
         Events.Add(new("hit", e.Position, damage));
-        if (Gift == Blessing.Ember) e.Burn = 2.5f;
-        if (Gift == Blessing.Storm && fireClock <= 0)
+        if (Gift.HasFlag(Blessing.Ember)) e.Burn = 2.5f;
+        if (Gift.HasFlag(Blessing.Storm) && fireClock <= 0)
         {
             var next = Enemies.Where(o => o != e && o.Health > 0 && Vector2.DistanceSquared(o.Position, e.Position) < 385 * 385)
                 .MinBy(o => Vector2.DistanceSquared(o.Position, e.Position));
@@ -361,6 +361,12 @@ public sealed partial class Voyage
                 fireClock = .35f;
                 Events.Add(new("arc", e.Position, 0, next.Position));
                 Hit(next, 23);
+            }
+            else if (e.Health>0)
+            {
+                fireClock = .65f;
+                Events.Add(new("arc",Position,0,e.Position));
+                e.Health -= 12;
             }
         }
         if (e.Health <= 0) Finish(e);
