@@ -32,6 +32,16 @@ void vertex() {
         VERTEX.x+=gust*(.021+.025*squall);
         VERTEX.y+=.011*sin(clock*2.1+coast_position.x*3.);
     }
+    if (COLOR.a > .73 && COLOR.a < .83 && COLOR.b > .7) {
+        float t=fract(clock*1.38+COLOR.r);
+        float arc=4.*t*(1.-t);
+        if (COLOR.b>.9) {
+            VERTEX.y+=COLOR.g*((.36+.32*COLOR.r)*arc-.12);
+            VERTEX.z+=COLOR.g*.45*t;
+        } else {
+            VERTEX.y+=COLOR.g*.052*sin(6.283*t);
+        }
+    }
     if (COLOR.a > .85 && COLOR.a < .91) {
         float phase_offset = MODEL_MATRIX[3].x*4.1 + MODEL_MATRIX[3].z*8. + floor(VERTEX.y*8.);
         float drift = fract(clock*(.18+squall*.21)+phase_offset+.37*floor(VERTEX.y*8.));
@@ -80,9 +90,22 @@ void fragment() {
         ALBEDO+=vec3(.19,.14,.021)*ridge*step(.61,mottling);
     }
     if (COLOR.a > .73 && COLOR.a < .83) {
-        float stream = sin(p.y*11.0 + clock*8.0 + sin((p.x+.58*p.z)*28.)*4.);
-        ALBEDO += vec3(.34,.52,.62)*smoothstep(.48,.96,stream);
-        EMISSION = ALBEDO*.29;
+        if (COLOR.b>.7) {
+            ALBEDO=mix(vec3(.3,.78,.88),vec3(.93,1.,.94),COLOR.r);
+        } else {
+            float v=COLOR.g;
+            float fall=v-clock*(1.21-COLOR.b);
+            float u=COLOR.r+.015*sin(13.*fall+COLOR.r*14.)+.014*sin(6.*v-clock*1.9);
+            float flute=sin(25.*u+sin(9.*u))+.5*sin(55.*u-3.*v);
+            float streak=sin(18.*fall+3.*sin(29.*u))+flute;
+            float foam=max(abs(u-.5)*2.,v)+.03*sin(31.*fall+12.*u);
+            float crest=1.-smoothstep(.025,.13,abs(v-.185+.035*flute));
+            ALBEDO=mix(vec3(.016,.20,.49),vec3(.09,.73,.78),.18+.62*smoothstep(-.6,.55,flute)+.17*crest);
+            float white=max(smoothstep(.89,.98,foam),smoothstep(1.36,1.67,streak));
+            ALBEDO=mix(ALBEDO,vec3(.81,1.,.93),max(white,.62*crest));
+            ALBEDO=mix(vec3(.014,.38,.43),ALBEDO,smoothstep(.0,.135,v));
+        }
+        EMISSION=ALBEDO*.31;
     }
     if (COLOR.a > .85 && COLOR.a < .91) EMISSION = linear_color(shell)*(.26+2.3*night);
     if(COLOR.a<.35) EMISSION=linear_color(shell)*(.94+2.6*night);

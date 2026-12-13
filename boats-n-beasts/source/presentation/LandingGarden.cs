@@ -109,21 +109,21 @@ public static partial class EnvironmentArt3D
                 Shrub(art,p+Vector3.Up*(h*.87f),.28f,rng.Next());
             }
         }
-        Vector3 Flow(float x,float t) => lip+P(x*(.47f+.19f*t)-.19f*t,-(depth+.12f)*t*t, .37f*x-.19f+1.46f*t+.065f*Mathf.Sin(12*x));
-        for (int i=-6;i<6;i++)
+        var spring = lip+P(.13f,.032f,-.35f);
+        art.Ellipsoid(spring,P(.54f,.036f,.42f),new("26bcc5"),16,6);
+        for (int i=0;i<8;i++)
         {
-            var color = new Color(new Color("168ebc").Lerp(new("a1f7ef"),rng.Unit()),.78f);
-            for (int j=0;j<12;j++)
-            {
-                float a=i/6f,b=(i+1)/6f,t=j/12f,u=(j+1)/12f;
-                art.Quad(Flow(a,t),Flow(b,t),Flow(b,u),Flow(a,u),color);
-            }
+            float a = 2.95f+i*.51f;
+            var p = spring+P(.55f*Mathf.Cos(a),-.045f,.41f*Mathf.Sin(a));
+            art.Ellipsoid(p,P(.18f,rng.Range(.065f,.12f),.14f),Stone,6,4);
         }
-        for (int i=0;i<36;i++)
+        Vector3 Flow(float x,float t)
         {
-            var splash = Flow(rng.Range(-1,1),1)+P(0,rng.Range(0,.27f),rng.Range(-.23f,.32f));
-            art.Ellipsoid(splash,P(.26f,.19f,.23f)*rng.Range(.43f,1.21f),new("d6fff780"),7,4);
+            float arc = Mathf.Max(0,(t-.10f)/.90f);
+            return lip+P(x*(.43f+.23f*t)+.08f-.27f*t, .071f-(depth+.20f)*arc*arc,
+                .37f*x-.34f+1.66f*t+.25f*Mathf.Min(6*t,1)*(1-t)+.022f*Mathf.Sin(10*x));
         }
+        Cascade(art,Flow,1,ref rng);
     }
 
     static void DriftCoral(Sculptor art, Vector3 p, ref SeedRandom rng)

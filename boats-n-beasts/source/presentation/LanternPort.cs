@@ -103,18 +103,7 @@ public static partial class EnvironmentArt3D
             Rock(art, p, P(.54f, height, .57f), rng.Next(), true);
         }
         Vector3 Flow(float x, float t) => P(x * (.21f + .10f * t * t), 1.125f - 1.08f * t * t, .052f + t * 1.12f + .044f * Mathf.Sin(x * 8));
-        for (int i = -4; i < 4; i++)
-        {
-            var tint = new Color(new Color("29afd3").Lerp(new("b1fff4"), rng.Unit()), .78f);
-            for (int j = 0; j < 8; ++j)
-            {
-                float a = i * .25f, t = j * .125f;
-                art.Quad(Flow(a,t),Flow(a+.25f,t),Flow(a+.25f,t+.125f),Flow(a,t+.125f),tint);
-            }
-        }
-        for (int i = 0; i < 19; i++)
-            art.Ellipsoid(P(rng.Range(-.34f,.34f),rng.Range(.06f,.19f),rng.Range(1.0f,1.31f)),
-                P(.135f,.116f,.124f) * rng.Range(.45f,1.29f), new("dbfff680"), 7, 4);
+        Cascade(art, Flow, .5f, ref rng);
         art.Transform = old;
     }
 
