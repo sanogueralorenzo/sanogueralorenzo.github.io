@@ -167,7 +167,7 @@ public partial class Game
                 { Asked:true, Caught:false } => $"Cast a line in the fishing cove. {Cook} needs a {Fish}.",
                 { Dug:true, Rigged:false } => $"Take the brass block to the rigger across the {Bank(Stop.Rigger)} bridge.",
                 { Drank:true, Dug:false } => TackleClue(beach),
-                { LetterReturned:true } => "Fig’s bell recharges Pulse faster. Climb to the beacon.",
+                { LetterReturned:true } => "Pip’s bell recharges Pulse faster. Climb to the beacon.",
                 { AskedWren:true } => "Find Fig’s letter at the shrine on the far ridge.",
                 { Secret:Secret.Chest } => "Turn west at the envelope sign to find Wren’s post.",
                 { Secret:Secret.Relay } => LanternErrand(beach),
@@ -307,7 +307,7 @@ public partial class Game
             if (messageLife > 0) DrawDialogue();
             return;
         }
-        var escape = beach == null ? run.DiveEscape() : null;
+        var escape = beach == null ? run.DiveEscape(destination) : null;
         bool evade = escape.HasValue;
         string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : run.Tailwind ? "Wind boost" : "Boost";
         string movement = evade ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" : $"[ {Dash} ]   {mobile}";
@@ -353,10 +353,12 @@ public partial class Game
                 area.Lantern && !area.Released ? "Float Sal’s lantern at the overlook above your ship" :
                 area.Chorus && !area.Clear ? "Mara will silence Vesper at the start of each verse" :
                 area.Secret==Secret.Relay && area.Lights>0 && (!area.Oiled || area.Lights<4) ? LanternErrand(area) :
+                area.Available(Stop.Hoard) && V2.Distance(area.Position,area.Site(Stop.Hoard)) < 810 ? "Mara’s map   ·   Look for a red flag between tea house and loft" :
                 area.Delivering && V2.Distance(area.Position,area.Site(Stop.Kite)) < 500 ? "Kite for Fig’s delivery   ·   Bridge to Clover’s tea house" :
                 area.Delivering && area.Position.X<area.Site(Stop.Kite).X && area.Position.Y<area.Site(Stop.Kite).Y ? "Ride the kite to the cove, then head east to Fig" :
                 area.Delivering ? "Take the letter to Fig at the striped stall by the pier" :
-                area.AskedWren && !area.Mail ? "Find Fig’s letter at the northwest shrine" :
+                area.AskedWren && !area.Mail && area.Position.X < -1100 ? "Find Fig’s letter at the northwest shrine" :
+                area.HasCatch && area.Secret==Secret.Relay ? "Bring Dot the cod at the pier or the market above the lift" :
                 area.HasCatch ? $"Bring the {Fish} to {Cook} by the pier" :
                 area.Asked && !area.Fed ? $"Catch a {Fish} in the {Bank(Stop.Angler)} cove" :
                 area.Dug && !area.Rigged ? $"Find the rigger across the {Bank(Stop.Rigger)} bridge by the pier" : "";

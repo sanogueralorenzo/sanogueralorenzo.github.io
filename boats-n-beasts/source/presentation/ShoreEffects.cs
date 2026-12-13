@@ -26,7 +26,7 @@ public partial class ShoreEffects : Node3D
             "swipe" or "note" => .27f,
             "slam" or "bloomExplosion" or "tide" or "tidalWave" or "riposte" => .42f,
             "slash" or "lightning" or "dash" => .23f,
-            "kill" or "bell" or "relic" or "fitted" or "buried" => .85f,
+            "kill" or "bell" or "relic" or "fitted" or "buried" or "hoard" => .85f,
             "hit" or "ember" => .27f,
             _ => 0
         };

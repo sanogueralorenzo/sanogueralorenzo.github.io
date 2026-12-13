@@ -26,7 +26,7 @@ public sealed class CaptainLog
     {
         using var file = new ConfigFile();
         if (file.Load(path) != Error.Ok) return false;
-        string[] keys = ["silver", "runs", "wins", "weapons", "weapon", "charts", "lit", "charm", "music", "effects", "assist", "still", "large", "fullscreen", "hold"];
+        string[] keys = ["silver", "runs", "wins", "weapons", "weapon", "charts", "lit", "charm"];
         if (keys.Any(key => !file.HasSectionKey("log", key) || file.GetValue("log", key).VariantType != Variant.Type.Int)) return false;
         using var backup = new ConfigFile();
         bool? hasBackup = null;

@@ -62,9 +62,10 @@ public sealed partial class Voyage
                 if (lanterns.Count == 0)
                 {
                     departing = true;
+                    float before = Health;
                     if (Risky) SilverEarned += 2;
                     else Heal(15);
-                    Events.Add(new("pip", boat));
+                    Events.Add(new("pip", boat, Health - before));
                 }
                 break;
             }

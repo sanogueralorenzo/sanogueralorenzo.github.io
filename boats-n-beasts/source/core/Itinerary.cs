@@ -27,12 +27,13 @@ public static class Itinerary
                 yield return new($"{island.Id}:hill:{area}", PlaceKind.Causeway, island.Position + hill.Center, hill.Radius, 0);
             foreach (var path in map.Trails)
             {
-                float width = path.Width + (path.Ridge ? 85 : 9);
-                int count = (int)MathF.Ceiling(path.Length / width);
+                float margin = path.Ridge ? 85 : 9;
+                int count = (int)MathF.Ceiling(path.Length / (path.Width + margin));
                 for (int j=1;j<count;j++)
                 {
-                    var at = Vector2.Lerp(path.Start,path.End,(float)j/count);
-                    yield return new($"{island.Id}:{path.From}-{path.To}:{j}", PlaceKind.Causeway, island.Position + at, width, 0);
+                    float t = (float)j/count;
+                    var at = Vector2.Lerp(path.Start,path.End,t);
+                    yield return new($"{island.Id}:{path.From}-{path.To}:{j}", PlaceKind.Causeway, island.Position + at, path.WidthAt(t)+margin, 0);
                 }
             }
             for (int i = 0; i < map.Areas.Length; i++)

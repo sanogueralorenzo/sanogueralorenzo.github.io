@@ -24,6 +24,9 @@ public partial class Game
         Stop.Post => "Talk to Wren",
         Stop.Kite => "Fly to the cove",
         Stop.Letter => "Take the sealed letter",
+        Stop.Market => shore.HasCatch ? "Sell the cod at Dot’s stall" : "Read Dot’s chalkboard",
+        Stop.Bottle => "Uncork the bottle",
+        Stop.Hoard => "Dig beneath the red flag",
         Stop.Honey => "Taste the wild honey",
         Stop.EastGate or Stop.Roof or Stop.Garden or Stop.WestGate => "Light a sky lantern",
         Stop.Diver => shore.Charter && !shore.Hired ? "Hire Minnow   ·   Mines" : "Talk to Minnow",
@@ -84,6 +87,8 @@ public partial class Game
             case "tea": Say("Clover",run.Beach!.Honey ? "Wild honey! Now you can dodge early and still counter." :
                 "Steady hands, Captain. Dodge early and you can still counter.",5); break;
             case "canvas": Say("Sailmaker’s loft","Enough silk for a kite. Glide to the pier after lighting the bell.",5); break;
+            case "bottle": Say("Mara’s map","“Past the tea house, before the loft. Dig under my red flag.”",6); break;
+            case "hoard": Say("Two silver","“Our first haul. One for you, one for me. Keep mine safe.”  — Mara",6); break;
             case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
             case "delivered": Say("Fig",Received(0) ? "He drew the stove again! Take his bell. Four seconds to recharge." :
                 "My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
@@ -108,8 +113,11 @@ public partial class Game
                 break;
             case "missed": Say("Lost trail","Return to the pine to try again."); break;
             case "offbeat": Say("Mara","Wait for gold. You’ve got time.",1.1f); break;
+            case "market": Say("Dot’s chalkboard","Lantern cod wanted. Two silver and lunch. Deliver here or at the pier.",5); break;
+            case "order" when run.Beach!.Secret==Secret.Relay: Say(Cook,"Fish the east cove. I’ll take cod here or at my stall past the lift.",5); break;
             case "order": Say(Cook,$"Bring me a {Fish} from the {Bank(Stop.Angler)} cove. I’ll pack lunch."); break;
             case "miss": Say("Fishing","It slipped the hook. Cast again.",2); break;
+            case "catch" when run.Beach!.Secret==Secret.Relay: Say(Cook,"A lantern cod! Bring it to the pier or my stall above the lift.",5); break;
             case "catch": Say(Cook,$"A {Fish}! Bring it to my striped stall by the pier."); break;
             case "supper": Say(Cook,"Two silver and soup. Restores 26 HP at 45 or less."); break;
             case "drink":
@@ -358,6 +366,26 @@ public partial class Game
             Frame(bounds,new(Dark,.87f),new(SeaGlass,.7f),8);
             Label(name,at.X,at.Y,19,SeaGlass,bold);
         }
+        if (shore.Secret==Secret.Relay && (shore.Available(Stop.Garden) || shore.Available(Stop.WestGate)))
+        {
+            Sign(13,8,shore.HasLight(Stop.Garden) ? "West gate" : "Garden");
+            Sign(4,9,shore.HasLight(Stop.WestGate) ? "Garden" : "West gate");
+        }
+        if (shore.Secret==Secret.Salvage && !shore.Hired)
+        {
+            Sign(6,7,shore.Charter ? "Minnow" : "Wreck & crew");
+            if (shore.Charter)
+            {
+                Sign(8,7,"Minnow");
+                Sign(8,9,"Pike");
+            }
+            else
+            {
+                Sign(7,8,"Ship’s articles");
+                Sign(9,8,"Ship’s articles");
+            }
+        }
+        if (shore.Available(Stop.Pearl) && !shore.Chorus) Sign(6,9,"Pearl trail");
         if (shore.Available(Stop.Post) && !shore.AskedWren) Sign(3,6,"Wren’s post");
         if (shore.AskedWren && !shore.Mail)
         {
@@ -377,12 +405,13 @@ public partial class Game
         if (shore.Delivering) Sign(8,7,"Kite to cove");
         if (shore.Delivering || shore.HasCatch) Sign(2,0,$"{Cook}’s stall");
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
-            (Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
+            (Stop.Bottle,"Bottle"),(Stop.Hoard,"Red flag"),(Stop.Market,"Dot’s stall"),(Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
             (Stop.Sal,"Sal"),(Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,shore.BeaconLit ? "Glide to pier" : "Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
         {
             if (!shore.Available(stop) || stop==shore.Nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
-            var at = ocean.Screen(run.Island.Position+p,1.32f+shore.Map.Height(p)*.01f);
+            float height = stop switch { Stop.Market => 2.29f, Stop.Hoard => 1.88f, _ => 1.32f };
+            var at = ocean.Screen(run.Island.Position+p,height+shore.Map.Height(p)*.01f);
             if (at.X < 100 || at.X>1340 || at.Y<122 || at.Y>747)
             {
                 if (!retry && stop==Stop.Angler) Sign(0,2,"Fishing cove");
@@ -519,6 +548,45 @@ public static partial class SalvageArt
             b.RoundBox(new(0,.36f,0),new(.52f,.31f,.08f),.024f,Ivory);
             b.Tube([new(-.25f,.498f,.044f),new(0,.33f,.044f),new(.25f,.498f,.044f)],.012f,Straw);
             b.Sphere(new(0,.34f,.062f),new(.064f,.064f,.024f),Red);
+        }
+        else if (stop==Stop.Market)
+        {
+            foreach(int sign in new[]{-1,1})
+                b.Tube([new(sign*.49f,-.32f,0),new(sign*.49f,1.28f,0)],.046f,Timber);
+            b.RoundBox(new(0,.35f,0),new(1.16f,.15f,.56f),.035f,Oak);
+            b.RoundBox(new(0,.77f,0),new(.93f,.64f,.09f),.036f,Brass);
+            b.RoundBox(new(0,.77f,.05f),new(.84f,.56f,.04f),.019f,Ink);
+            b.Sphere(new(.046f,.78f,.078f),new(.224f,.126f,.022f),Ivory);
+            b.Sphere(new(.16f,.81f,.1f),new(.027f,.027f,.011f),Ink);
+            b.Tube([new(-.3f,.88f,.079f),new(-.15f,.78f,.079f),new(-.3f,.68f,.079f)],.035f,Ivory);
+            for(int i=-3;i<=3;i++)
+            {
+                var c=i%2==0 ? Ivory : Red;
+                b.RoundBox(new(i*.18f,1.32f,0),new(.184f,.11f,.78f),.025f,c);
+                b.Sphere(new(i*.18f,1.27f,.37f),new(.093f,.12f,.045f),c);
+            }
+        }
+        else if (stop==Stop.Bottle)
+        {
+            b.Tube([new(0,0,0),new(0,.39f,0),new(0,.52f,0),new(0,.68f,0)],[.16f,.18f,.074f,.074f],Jade,10);
+            b.Tube([new(0,.64f,0),new(0,.71f,0)],.097f,Gold);
+            b.Tube([new(0,.7f,0),new(0,.79f,0)],.066f,Oak);
+            b.Tube([new(0,.14f,0),new(0,.33f,0)],.184f,Ivory,10);
+            b.Sphere(new(0,.23f,.18f),new(.08f,.08f,.034f),Red);
+            b.Tube([new(-.09f,.37f,.15f),new(-.06f,.47f,.101f)],.018f,Light);
+        }
+        else if (stop==Stop.Hoard)
+        {
+            b.Tube([new(0,-.19f,0),new(0,1.18f,0)],.034f,Timber);
+            b.Sphere(new(0,1.18f,0),Vector3.One*.066f,Gold);
+            for(int i=0;i<8;i++)
+            {
+                float x = .04f+i*.08f;
+                float y = .88f+.055f*Mathf.Sin(i*.84f);
+                b.RoundBox(new(x,y,.04f*Mathf.Sin(i)),new(.092f,.38f-i*.038f,.06f),.018f,Red);
+            }
+            for(int i=-1;i<=1;i+=2)
+                b.Tube([new(.115f,.85f+i*.08f,.09f),new(.275f,.85f-i*.08f,.09f)],.023f,Ivory);
         }
         else if (stop==Stop.Honey)
         {

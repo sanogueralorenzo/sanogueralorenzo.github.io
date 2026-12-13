@@ -84,7 +84,7 @@ public static partial class EnvironmentArt3D
             {
                 if (island==Isle.Wreck && index==12) SignalFlags(art,crossing,area.Center);
                 if (crossing.Lift) LiftCable(art,crossing,area.Center);
-                else if (crossing.Ridge) Ridge(art,crossing,area.Center,grass,path,climb,ref rng);
+                else if (crossing.Ridge) Ridge(art,crossing,area.Center,grass,path,climb,island,ref rng);
                 else Trestle(art,crossing,area.Center,climb,ref rng);
             }
             var d = NativeStage3D.Point(end-area.Center);
@@ -107,7 +107,7 @@ public static partial class EnvironmentArt3D
                 var outward = Around(angle,1,0);
                 var ledge = outward*(Radius(angle)+.29f);
                 var site = area.Center+new V2(ledge.X,ledge.Z)*100;
-                if (map.Trails.Any(c=>V2.Distance(site,c.Nearest(site))<c.Width+108)) continue;
+                if (map.Trails.Any(c=>V2.Distance(site,c.Nearest(site))<c.WidthAt(c.Progress(site))+108)) continue;
                 ledge.Y = top-2.5f-.67f*(i&1);
                 Rock(art,ledge-Vector3.Up*.52f,P(2.04f,1.01f,1.98f),rng.Next());
                 House(art,ledge,.84f,-i*.39f,(i&1)==0);
@@ -152,7 +152,7 @@ public static partial class EnvironmentArt3D
                 var p=last[i].Lerp(row[i],rng.Range(.2f,.75f));
                 var point=origin+new V2(p.X,p.Z)*100;
                 if (map.Areas.Any(t=>V2.Distance(point,t.Center)<t.Radius+31) ||
-                    map.Trails.Any(t=>V2.Distance(point,t.Nearest(point))<t.Width+63)) continue;
+                    map.Trails.Any(t=>V2.Distance(point,t.Nearest(point))<t.WidthAt(t.Progress(point))+63)) continue;
                 if (island==Isle.Crown)
                 {
                     float height = rng.Range(.55f,1.4f);
@@ -270,7 +270,7 @@ public static partial class EnvironmentArt3D
         }
     }
 
-    static void Ridge(Sculptor art,Crossing trail,V2 origin,Color grass,Color path,bool climb,ref SeedRandom rng)
+    static void Ridge(Sculptor art,Crossing trail,V2 origin,Color grass,Color path,bool climb,Isle island,ref SeedRandom rng)
     {
         var along = NativeStage3D.Point(trail.End-trail.Start);
         var side = along.Normalized().Cross(Vector3.Up);
@@ -285,10 +285,19 @@ public static partial class EnvironmentArt3D
             foreach (int sign in new[]{-1,1})
             {
                 var dir = side*sign;
-                Vector3 Verge(int j) => dir*(trail.Width*.01f+.68f+.29f*Mathf.Sin(.72f*j+sign)+.42f*Mathf.Cos(.31f*j));
+                Vector3 Verge(int j) => dir*(trail.WidthAt((float)j/count)*.01f+.58f+.17f*Mathf.Sin(.72f*j+sign)+.19f*Mathf.Cos(.31f*j));
                 var u=p+Verge(i); var v=q+Verge(i+1);
-                art.Triangle(p,q,u,c,c,grass,Vector3.Up,Vector3.Up,Vector3.Up);
-                art.Triangle(q,v,u,c,grass,grass,Vector3.Up,Vector3.Up,Vector3.Up);
+                var a = trail.Shoulder>0 ? p.MoveToward(u,1.24f) : u;
+                var b = trail.Shoulder>0 ? q.MoveToward(v,1.24f) : v;
+                art.Triangle(p,q,a,c,c,grass,Vector3.Up,Vector3.Up,Vector3.Up);
+                art.Triangle(q,b,a,c,grass,grass,Vector3.Up,Vector3.Up,Vector3.Up);
+                if (trail.Shoulder>0)
+                {
+                    var shade = grass.Lerp(Jade,.48f);
+                    art.Triangle(a,b,u,grass,grass,shade,Vector3.Up,Vector3.Up,Vector3.Up);
+                    art.Triangle(b,v,u,grass,shade,shade,Vector3.Up,Vector3.Up,Vector3.Up);
+                    if (i%3==0 && a.DistanceTo(u)>1) HillsidePlants(art,a,u,q-p,grass,island,SeedRandom.Hash(rng.State,i,sign));
+                }
                 art.Quad(u,v,v with { Y=0 },u with { Y=0 },Stone,dir);
                 if (i%2==0)
                 {
@@ -305,6 +314,40 @@ public static partial class EnvironmentArt3D
                     art.Tube(foot+Vector3.Up*.96f,foot+Vector3.Up*1.12f,.193f,.01f,Jade,7);
                     art.Lights.Add((foot+Vector3.Up*.76f,1.24f,false));
                 }
+            }
+        }
+    }
+
+    static void HillsidePlants(Sculptor art,Vector3 start,Vector3 end,Vector3 step,Color grass,Isle island,uint seed)
+    {
+        var rng = new SeedRandom(seed);
+        var side = start.DirectionTo(end);
+        var color = island==Isle.Orchard ? Blossom : Brass;
+        var tint = Leaves(color.Lerp(Linen,rng.Range(.04f,.97f)));
+        var clump = start.Lerp(end,rng.Range(.08f,.77f));
+        for (int i=0;i<9;i++)
+        {
+            var root = clump+side*rng.Range(-.35f,.35f)+step*rng.Range(-1.3f,1.3f);
+            Grasses(art,root,grass,rng.Next());
+            if (rng.Unit()<.38f) continue;
+            if (island==Isle.Crown)
+            {
+                if (i%3==0) TideCrystal(art,root,rng.Range(.31f,.87f));
+                continue;
+            }
+            if (island==Isle.Wreck)
+            {
+                if (i%2==0) DriftCoral(art,root,ref rng);
+                continue;
+            }
+            var head = root+P(.036f,rng.Range(.18f,.34f),.02f);
+            art.Tube(root-Vector3.Up*.048f,head,.013f,.009f,Leaves(Leaf),3);
+            for (int j=0;j<5;j++)
+            {
+                float angle = j*Mathf.Tau/5;
+                var tip = head+Around(angle,.083f,.038f);
+                var edge = Around(angle+Mathf.Pi*.5f,.043f,0);
+                art.Triangle(head,tip-edge,tip+edge,Leaves(Brass),tint,tint,Vector3.Up,Vector3.Up,Vector3.Up);
             }
         }
     }

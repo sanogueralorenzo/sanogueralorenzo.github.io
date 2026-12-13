@@ -32,8 +32,8 @@ public partial class Game
         }
         if (BoostPanel.HasPoint(cursor))
         {
-            var escape = run.DiveEscape().GetValueOrDefault();
-            if (!destination.HasValue && escape != default) destination = run.Position + escape;
+            var escape = run.DiveEscape(destination).GetValueOrDefault();
+            if (escape != default) destination = run.Position + escape;
             mouseBoost = destination.HasValue || Steering() != default ? V2.Zero : new V2(MathF.Sin(run.Heading),-MathF.Cos(run.Heading));
             dashInput = mouseBoost;
             return;

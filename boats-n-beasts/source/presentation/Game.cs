@@ -153,7 +153,8 @@ public partial class Game : Node2D
                 Say("Pip",run.PipsBell ? "That’s my bell! Did Dad send you? Help me find my lanterns." : "Over here! The choir scattered my lanterns.");
                 break;
             case "pip":
-                Say("Pip", run.Risky ? "Two silver, as promised. Don’t tell the guild." : "That’s all three. Let me patch your hull.");
+                Say("Pip", run.Risky ? "Two silver for your trouble. Don’t tell the guild." :
+                    ev.Value > 0 ? "All three! I’ve patched your hull, Captain." : "All three! Wait till the village sees us lit up!");
                 break;
             case "distress":
                 Say("Pip", "Captain! I hear them under my boat.");
@@ -221,7 +222,11 @@ public partial class Game : Node2D
             case "recharged":
                 rechargeLife = 1.8f;
                 break;
-            case "ration": meal = $"{CookAt((int)ev.Value)}’s soup"; break;
+            case "ration":
+                meal = $"{CookAt((int)ev.Value)}’s soup";
+                float payment = run.Events.Find(e => e.Kind == "delivered").Value;
+                if (payment > 0) recovery += $" · +{payment:0} silver";
+                break;
         }
     }
 

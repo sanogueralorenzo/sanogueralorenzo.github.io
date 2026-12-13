@@ -137,7 +137,7 @@ public sealed partial class Shore
     {
         if (Exploring)
         {
-            p = Map.Walk(p);
+            p = Map.Walk(Position,p);
             void Pass(Stop stop, float space)
             {
                 var center = Site(stop);
@@ -157,7 +157,11 @@ public sealed partial class Shore
                 Pass(Stop.Post,68);
                 Pass(Stop.Tea,62);
             }
-            if (Secret==Secret.Relay) Pass(Stop.Keeper,62);
+            if (Secret==Secret.Relay)
+            {
+                Pass(Stop.Keeper,62);
+                Pass(Stop.Market,65);
+            }
             if (risky)
             {
                 Pass(Stop.Diver,64);

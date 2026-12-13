@@ -15,7 +15,7 @@ public sealed partial class Shore
     {
         Stop.Cook or Stop.Rigger => true,
         Stop.Sal => island==2,
-        Stop.Keeper => Secret==Secret.Relay,
+        Stop.Keeper or Stop.Market => Secret==Secret.Relay,
         Stop.Tea => island==0,
         Stop.Post => island==0,
         Stop.Diver or Stop.Hunter => risky,

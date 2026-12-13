@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Lookout }
+public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Bottle, Hoard, Market, Lookout }
 
 public sealed partial class Shore
 {
@@ -16,6 +16,9 @@ public sealed partial class Shore
             Stop.Cache => Map.Areas[3].Center + new Vector2(-side*155,40),
             Stop.Rigger => Map.Areas[4].Center + new Vector2(0,-42),
             Stop.Post => Map.Areas[6].Center + new Vector2(-136,96),
+            Stop.Market => new(465,-1415),
+            Stop.Bottle => new(-574,950),
+            Stop.Hoard => new(-380,-1635),
             Stop.Honey => Map.Areas[9].Center + new Vector2(-152,36),
             Stop.Letter => Map.Areas[8].Center + new Vector2(0,-166),
             Stop.Kite => Map.Areas[7].Center + new Vector2(165,108),
@@ -58,6 +61,9 @@ public sealed partial class Shore
         Stop.Vista => true,
         Stop.Runner => CanSlide,
         Stop.Post => island==0 && !Mail,
+        Stop.Market => Secret==Secret.Relay && !Fed,
+        Stop.Bottle => island==0 && !FoundMap,
+        Stop.Hoard => FoundMap && !Unearthed,
         Stop.Honey => island==0 && !Honey,
         Stop.Letter => island==0 && !Mail,
         Stop.Kite => island==0 && !Flying,
@@ -65,7 +71,7 @@ public sealed partial class Shore
         Stop.Cache => !Dug, Stop.Rigger => !Rigged, Stop.Lookout => true,
         _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
-    public bool Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
+    public bool FoundMap, Unearthed, Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
     public bool LetterReturned, Oiled, Lantern, Released, Guarded;
     public bool HasCatch => Caught && !Fed;
     public bool Delivering => Mail && !LetterReturned;
@@ -140,6 +146,7 @@ public sealed partial class Voyage
         void Tell(string kind) => Events.Add(new(kind,shore.Position));
         switch (stop)
         {
+            case Stop.Market:
             case Stop.Cook:
                 int payment = shore.HasCatch ? 2 : 0;
                 if (payment>0)
@@ -158,7 +165,7 @@ public sealed partial class Voyage
                 else
                 {
                     shore.Asked = true;
-                    Tell("order");
+                    Tell(stop==Stop.Market ? "market" : "order");
                 }
                 break;
             case Stop.Angler:
@@ -195,6 +202,15 @@ public sealed partial class Voyage
             case Stop.Letter:
                 shore.Mail = true;
                 Tell("letter");
+                break;
+            case Stop.Bottle:
+                shore.FoundMap = true;
+                Tell("bottle");
+                break;
+            case Stop.Hoard:
+                shore.Unearthed = true;
+                SilverEarned += 2;
+                Tell("hoard");
                 break;
             case Stop.Honey:
                 shore.Honey = true;

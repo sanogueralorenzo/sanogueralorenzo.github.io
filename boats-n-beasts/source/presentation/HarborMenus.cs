@@ -140,9 +140,10 @@ public partial class Game
         if (run.Tailwind) Entry("Wind oil   ·   Longer boosts");
         if (run.Beach is { } shore)
         {
+            if (shore.Available(Stop.Hoard)) Entry("Dig by the red flag past the tea house",true);
             if (shore.Delivering) Entry(shore.HasCatch ? "Take Pip’s letter and trout to Fig" : "Take Pip’s letter to Fig by the pier",true);
             else if (shore.AskedWren && !shore.Mail) Entry("Find Fig’s letter at the northwest shrine",true);
-            if (shore.HasCatch && !shore.Delivering) Entry($"Bring the {Fish} to {Cook}",true);
+            if (shore.HasCatch && !shore.Delivering) Entry(shore.Secret==Secret.Relay ? "Cod for Dot   ·   Pier or lift market" : $"Bring the {Fish} to {Cook}",true);
             if (shore.Asked && !shore.Caught) Entry($"{Cook}   ·   Catch a {Fish} in the {Bank(Stop.Angler)} cove",true);
             if (shore.Dug && !shore.Rigged) Entry($"Brass block   ·   Rigger by the {Bank(Stop.Rigger)} bridge",true);
             if (shore.Charter && !shore.Hired) Entry("Ship’s articles   ·   Hire Minnow or Pike",true);

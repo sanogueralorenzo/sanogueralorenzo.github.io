@@ -33,38 +33,48 @@ public sealed partial class Voyage
 
     const float PulseRadius = 340;
     bool InPulse(Enemy enemy) => Vector2.Distance(Position,enemy.Position) <= PulseRadius + enemy.Radius;
-    public Vector2? DiveEscape()
+    public Vector2? DiveEscape(Vector2? course)
     {
         if (!CanBoost || IsBoosting) return null;
-        float reach;
         foreach (var cue in Warnings)
         {
             if (cue.Remaining <= Invulnerable || !cue.Contains(Position)) continue;
             if (cue.Owner.Kind != EnemyKind.Vesper && PulseCooldown <= 0 && InPulse(cue.Owner)) continue;
-            if (Velocity.LengthSquared() > 25) return Vector2.Zero;
-            reach = cue.Shape is CueShape.Fan or CueShape.Disc ? 215 : 140;
             var escape = cue.Shape is CueShape.Lane or CueShape.Fan ? new Vector2(-cue.Direction.Y, cue.Direction.X) : Position - cue.Position;
-            var side = MathF.Abs(escape.X) > MathF.Abs(escape.Y) ? Vector2.UnitX : Vector2.UnitY;
-            var diagonal = Vector2.Normalize(Vector2.One);
-            var across = new Vector2(-diagonal.X,diagonal.Y);
-            return Clear(side) ?? Clear(-side) ?? Clear(diagonal) ?? Clear(-diagonal) ??
-                Clear(across) ?? Clear(-across) ?? Vector2.Zero;
+            return Escape(escape, cue.Shape is CueShape.Fan or CueShape.Disc ? 215 : 140);
         }
         if (PulseCooldown > 0)
             foreach (var shot in Shots)
-                if (shot.Hostile && shot.Life > Invulnerable && Vector2.Distance(Position,shot.Target) < shot.Radius) return Vector2.Zero;
+                if (shot.Hostile && shot.Life > Invulnerable && Vector2.Distance(Position,shot.Target) < shot.Radius)
+                    return Escape(Position - shot.Target,260);
         return null;
 
-        Vector2? Clear(Vector2 side)
+        Vector2 Escape(Vector2 escape, float reach)
         {
-            var end = Position + side * reach;
-            var near = Position + side * 110;
-            if (!World.IsWater(near,55) || !World.IsWater(end,55)) return null;
-            foreach (var shot in Shots)
-                if (shot.Hostile && Vector2.Distance(end,shot.Target) < shot.Radius + 30) return null;
-            foreach (var cue in Warnings)
-                if (cue.Contains(end) || cue.Shape == CueShape.Ring && cue.Contains(near)) return null;
-            return side * reach;
+            if (course is Vector2 target)
+            {
+                var line = target - Position;
+                if (Clear(line / Math.Max(reach, line.Length())).HasValue) return Vector2.Zero;
+            }
+            else if (Velocity.LengthSquared() > 25) return Vector2.Zero;
+            var side = MathF.Abs(escape.X) > MathF.Abs(escape.Y) ? Vector2.UnitX : Vector2.UnitY;
+            var other = new Vector2(side.Y,side.X);
+            var diagonal = Vector2.Normalize(Vector2.One);
+            var across = new Vector2(-diagonal.X,diagonal.Y);
+            return Clear(side) ?? Clear(-side) ?? Clear(diagonal) ?? Clear(-diagonal) ??
+                Clear(across) ?? Clear(-across) ?? Clear(other) ?? Clear(-other) ?? Vector2.Zero;
+
+            Vector2? Clear(Vector2 side)
+            {
+                var end = Position + side * reach;
+                var near = Position + side * 110;
+                if (!World.IsWater(near,55) || !World.IsWater(end,55)) return null;
+                foreach (var shot in Shots)
+                    if (shot.Hostile && Vector2.Distance(end,shot.Target) < shot.Radius + 30) return null;
+                foreach (var cue in Warnings)
+                    if (cue.Contains(end) || cue.Shape == CueShape.Ring && cue.Contains(near)) return null;
+                return side * reach;
+            }
         }
     }
 
