@@ -4,7 +4,8 @@ namespace BoatsNBeasts;
 
 internal partial class HarborLife : Node3D
 {
-    readonly Node3D arm, lamp, scarf;
+    readonly Node3D arm, lamp;
+    readonly MeshInstance3D scarf, mara;
     readonly Node3D[] steam = new Node3D[8];
 
     public HarborLife(Node3D shore, float radius)
@@ -17,6 +18,8 @@ internal partial class HarborLife : Node3D
         nell.Position = new(1.48f,.191f,2.25f);
         nell.Rotation = new(0,-2.42f,0);
         life.AddChild(nell);
+        life.AddChild(mara = SalvageArt.Mara());
+        mara.Position = new(1.58f,.191f,3.21f);
         var silk = new ActorGeometry();
         silk.Ring(new(1.96f,1.58f,1.8f),.067f,.042f,new("ec2928"));
         silk.Tube([new(1.96f,1.58f,1.8f),new(2.14f,1.47f,1.83f),new(2.42f,1.52f,1.8f),new(2.69f,1.41f,1.75f)],
@@ -28,10 +31,10 @@ internal partial class HarborLife : Node3D
         var mesh = puff.Mesh(DioramaSurface.Material);
         for (int i=0;i<steam.Length;i++)
             life.AddChild(steam[i] = new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        Animate(0,false);
+        Animate(0,0);
     }
 
-    public void Animate(float time, bool rescued, float? replyAge = null)
+    public void Animate(float time, float homecoming, float? replyAge = null)
     {
         float lift = Mathf.SmoothStep(-.7f,.7f,Mathf.Cos(time*1.95f));
         float angle = .33f - .71f*lift;
@@ -42,7 +45,9 @@ internal partial class HarborLife : Node3D
         }
         arm.Rotation = new(0,0,angle);
         lamp.Rotation = new(0,0,-angle);
-        scarf.Visible = rescued;
+        mara.Visible = scarf.Visible = homecoming > 0;
+        mara.Transparency = scarf.Transparency = 1 - homecoming;
+        mara.Rotation = new(0,-2.81f,.04f*Mathf.Sin(time*4));
         for (int i=0;i<steam.Length;i++)
         {
             var cap = i<4 ? new Vector3(-.157f,2.408f,-.207f) : new Vector3(1.043f,2.498f,-.933f);

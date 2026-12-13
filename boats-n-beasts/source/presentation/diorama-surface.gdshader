@@ -109,6 +109,11 @@ void fragment() {
     }
     if (COLOR.a > .85 && COLOR.a < .91) EMISSION = linear_color(shell)*(.26+2.3*night);
     if(COLOR.a<.35) EMISSION=linear_color(shell)*(.94+2.6*night);
+    if (COLOR.a>.31 && COLOR.a<.35 && COLOR.g>COLOR.r && COLOR.b>COLOR.r) {
+        float tide=.5+.5*sin(coast_position.y*1.6-clock*1.3+.55*coast_position.x);
+        vec3 prism=mix(vec3(.06,.89,.76),vec3(.57,.27,.95),tide);
+        EMISSION=prism*(.36+1.25*pow(tide,4.)+.32*abs(NORMAL.x));
+    }
     EMISSION += vec3(1.,.65,.40)*hit;
     ROUGHNESS=1.0; SPECULAR=0.0;
 }

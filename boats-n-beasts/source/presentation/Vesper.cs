@@ -58,7 +58,7 @@ public static partial class ShoreChoir
             hands[i] = rig.Part("Offering", b => Hand(b, true));
         return (e, t) =>
         {
-            int phase = e.Health <= e.MaxHealth * .32f ? 2 : e.Health <= e.MaxHealth * .68f ? 1 : 0;
+            int phase = e.Health <= e.MaxHealth * Shore.LastVerse ? 2 : e.Health <= e.MaxHealth * Shore.SecondVerse ? 1 : 0;
             float call = SmoothStep(0, .82f, e.Windup);
             float release = SmoothStep(.88f, 1, e.Windup) + e.Recovery * e.Recovery;
             float drift = Sin(t * 2.3f);

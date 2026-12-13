@@ -26,7 +26,7 @@ internal static class Lantern
     }
     public static void Mount(Node3D owner, Vector3 at, float scale, bool sweep)
     {
-        aura ??= new() { Shader = GD.Load<Shader>("res://source/presentation/lantern.gdshader") };
+        aura ??= GD.Load<ShaderMaterial>("res://source/presentation/lantern.tres");
         void Add(Mesh mesh, bool ray)
         {
             var sprite = new MeshInstance3D { Mesh=mesh, Position=at, Scale=Vector3.One*scale,

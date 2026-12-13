@@ -8,7 +8,7 @@ public static partial class SalvageArt
     static readonly Color Timber = new("673c37"), Oak = new("b5693f"), Straw = new("db9a58"), Ivory = new("ffe6aa");
     static readonly Color Brass = new("b36029"), Skin = new("dd8851"), Light = new("fff49138");
 
-    static Node3D Model(ActorGeometry b, string name) => new MeshInstance3D
+    static MeshInstance3D Model(ActorGeometry b, string name) => new MeshInstance3D
     {
         Name = name, Mesh = b.Mesh(DioramaSurface.Material)
     };
@@ -93,7 +93,7 @@ public static partial class SalvageArt
         return Model(b, "Pip");
     }
 
-    public static Node3D Mara()
+    public static MeshInstance3D Mara()
     {
         var b = new ActorGeometry();
         Traveler(b, Vector3.Zero, 1, TravelerKind.Mara);
@@ -139,6 +139,10 @@ public static partial class SalvageArt
         }
         else if (mara)
         {
+            b.Tube([P(.237f,.63f,-.102f),P(.237f,.737f,-.102f)],.018f*size,Timber);
+            b.Tube([P(.237f,.683f,-.102f),P(.237f,.791f,-.102f)],[.035f*size,.094f*size],Brass,10);
+            Oval(P(.237f,.789f,-.102f),new(.094f,.026f,.094f),Gold);
+            Oval(P(.237f,.816f,-.102f),Vector3.One*.031f,Light);
             Oval(P(0,.609f,-.058f),new(.175f,.036f,.168f),Gold);
             for (int side = -1; side <= 1; side += 2)
                 Oval(P(.106f*side,.564f,-.123f),new(.034f,.05f,.031f),Timber);

@@ -30,6 +30,7 @@ public partial class Game
                 sound.Cue("choice");
                 ShowPage(Page.Play);
                 Say(link ? "Mara" : "Nell", link ? "Two notes together. I heard you all the way out here." :
+                    run.Beach!.Sailcloth ? "Spread your sailcloth here. The wind will carry you to the pier." :
                     "Back to the boat. Your gift travels with you.");
             },null));
             Frame(r.Grow(5),Dark,active ? Brass : new(tint,.4f),33);

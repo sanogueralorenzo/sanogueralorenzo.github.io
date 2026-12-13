@@ -25,7 +25,7 @@ public sealed partial class Shore
     public readonly List<Enemy> Enemies = new();
     public readonly List<AttackCue> Warnings = new();
     public Headlands Map { get; }
-    public float CounterWindow => Tea ? .35f : .22f;
+    public float CounterWindow => Tea ? .35f : .25f;
     public float DodgeDelay => Honey ? .58f : DashDelay;
     public Crossing? Ladder => !Flying && Exploring ? Map.LadderAt(Position) : null;
     public bool Climbing => Ladder.HasValue;
@@ -126,16 +126,30 @@ public sealed partial class Shore
         if (Exploring)
         {
             p = Map.Walk(p);
-            if (island==0) p = Outside(p,Site(Stop.Post),68);
-            if (Secret==Secret.Relay) p = Outside(p,Site(Stop.Keeper),62);
+            void Pass(Stop stop, float space)
+            {
+                var center = Site(stop);
+                if (Vector2.DistanceSquared(p,center) >= space*space) return;
+                var step = p-Position;
+                var next = Outside(p,center,space);
+                if (DashTime<=0 && Vector2.DistanceSquared(next,Position) < step.LengthSquared()*.16f)
+                {
+                    var side = new Vector2(-step.Y,step.X)*.56f;
+                    next = Outside(p + (Vector2.Dot(side,next-Position)<0 ? -side : side),center,space);
+                }
+                p = next;
+            }
+            if (island==2) Pass(Stop.Sal,59);
+            if (island==0) Pass(Stop.Post,68);
+            if (Secret==Secret.Relay) Pass(Stop.Keeper,62);
             if (risky)
             {
-                p = Outside(p,Site(Stop.Diver),64);
-                p = Outside(p,Site(Stop.Hunter),64);
+                Pass(Stop.Diver,64);
+                Pass(Stop.Hunter,64);
             }
-            p = Outside(p,Site(Stop.Cook),69);
-            p = Outside(p,Site(Stop.Rigger),69);
-            if (!Dug && Secret!=Secret.Chest) p = Outside(p,Site(Stop.Cache),64);
+            Pass(Stop.Cook,69);
+            Pass(Stop.Rigger,69);
+            if (!Dug && Secret!=Secret.Chest) Pass(Stop.Cache,64);
             if (p.LengthSquared() > 552*552) return p;
         }
         float rim = 552 - radius;

@@ -68,7 +68,7 @@ public partial class ArtSample : Node3D
             center = new Vector2(deck.X, deck.Z - .4f) * 100;
         }
         stage.Follow(center, boatDetail ? 1.7f : close ? detailSize : 0); stage.Advance(clock);
-        home.Animate(clock, false);
+        home.Animate(clock, 0);
         sample.Time = clock;
         SeaChoir.Animate(knell, sample, clock);
         ActorArt3D.AnimateBoat(boat, clock, 0, 0);

@@ -114,6 +114,29 @@ public static partial class ShoreChoir
         b.Ring(new(0, -.084f, 0), .11f, .009f, Gilt);
     }
 
+    static void Braid(ActorGeometry b)
+    {
+        b.Tube([Vector3.Zero,Vector3.Up*.39f,Vector3.Up],[.046f,.061f,.052f],Ink,7);
+        for (int i=0;i<2;i++)
+        {
+            var strand = new Vector3[12];
+            for (int j=0;j<strand.Length;j++)
+            {
+                float t=j/11f;
+                strand[j]=Radial((t*2.4f+i)*Pi,.036f,t);
+            }
+            b.Tube(strand,.033f,i==0 ? Plum : new("c03945"),5);
+        }
+        b.Tube([Vector3.Up*.78f,Vector3.Up*.91f],.076f,Gilt,7);
+    }
+
+    static void Tie(Node3D cord,Vector3 from,Vector3 to)
+    {
+        var reach=to-from;
+        var turn=new Basis(new Quaternion(Vector3.Up,reach.Normalized()));
+        cord.Transform=new(turn*Basis.Identity.Scaled(new(1,reach.Length(),1)),from);
+    }
+
     static Action<Enemy, float> Knell(Rig rig)
     {
         var bell = rig.Part("Knell", b =>
@@ -124,6 +147,14 @@ public static partial class ShoreChoir
             b.Ring(new(0, .214f, 0), .112f, .018f, Gilt);
             Arc(b, new(0, .28f, 0), .077f, -.65f, Pi + .65f, .023f, Gilt);
             b.Crystal(new(0, .281f, 0), new(.026f, .039f, .024f), Honey);
+            for (int side=-1;side<=1;side+=2)
+            {
+                Vector3 P(float x,float y,float z) => new(side*x,y,z);
+                b.Tube([P(.01f,.263f,0),P(.157f,.334f,.092f),P(.227f,.284f,.135f),P(.164f,.219f,.092f),P(.01f,.263f,0)],.033f,Plum,7);
+                b.Tube([P(.05f,.27f,0),P(.183f,.174f,.213f),P(.263f,.017f,.298f),P(.179f,-.054f,.351f)],
+                    [.032f,.061f,.042f,.003f],new("c03945"),6);
+            }
+            b.Crystal(new(0,.258f,-.027f),new(.071f,.074f,.069f),Coral);
             for (int i = 0; i < 12; i++)
             {
                 float a = i * Tau / 12;
@@ -138,6 +169,8 @@ public static partial class ShoreChoir
         });
         var feet = new Node3D[2];
         var fists = new Node3D[2];
+        var shoulders = new Node3D[2];
+        var cuffs = new Node3D[2];
         for (int i = 0; i < 2; i++)
         {
             feet[i] = rig.Part("Knell boot", b =>
@@ -147,6 +180,8 @@ public static partial class ShoreChoir
                 b.Sphere(new(0, .042f, -.031f), new(.079f, .043f, .111f), Ink);
             });
             fists[i] = rig.Part("Knell fist", b => Hand(b, false));
+            shoulders[i] = rig.Part("Knell cord",Braid);
+            cuffs[i] = rig.Part("Knell cord",Braid);
         }
         return (e, t) =>
         {
@@ -162,7 +197,12 @@ public static partial class ShoreChoir
                 var fist = fists[i];
                 fist.Position = new(side * (.407f + .21f * coil - .31f * strike), .324f + .06f * side * step + .439f * coil - .484f * strike, -.119f - .07f * step * side + .16f * coil - .676f * strike);
                 fist.Rotation = new(-1.54f + 1.54f * coil - 2.22f * strike, side * (.09f + .48f * coil), side * (.25f - .78f * coil));
-                fist.Scale = new Vector3(side, 1, 1) * 1.18f;
+                fist.Scale = new Vector3(side,1,1)*(1.18f+.32f*coil);
+                var shoulder=bell.Transform*new Vector3(side*.156f,.078f,.025f);
+                var wrist=fist.Transform*new Vector3(0,-.079f,0);
+                var elbow=shoulder.Lerp(wrist,.52f)+new Vector3(side*.126f,-.094f-.055f*coil,.114f+.062f*step*side);
+                Tie(shoulders[i],shoulder,elbow);
+                Tie(cuffs[i],elbow,wrist);
             }
         };
     }

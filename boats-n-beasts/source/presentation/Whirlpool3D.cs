@@ -12,7 +12,7 @@ public partial class Whirlpool3D : Node3D
 
     public static Whirlpool3D Create(float radius, uint seed)
     {
-        material ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://source/presentation/whirlpool.gdshader") };
+        material ??= GD.Load<ShaderMaterial>("res://source/presentation/whirlpool.tres");
         mesh ??= BuildMesh();
         var root = new Whirlpool3D { Name = "Whirlpool", Radius = radius, Rotation = new(0, seed % 628 * .01f, 0) };
         root.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Scale = Vector3.One * radius,
@@ -27,7 +27,7 @@ public partial class Whirlpool3D : Node3D
         // Preserve the bowl grid and extend only the flat perimeter for surface foam.
         const int rings = 36, sides = 96;
         const float ringStep = 1f / 32;
-        var surface = new SurfaceTool(); surface.Begin(Mesh.PrimitiveType.Triangles);
+        using var surface = new SurfaceTool(); surface.Begin(Mesh.PrimitiveType.Triangles);
         Vector3 Point(float r, float angle)
         {
             // A small floor leaves room for illuminated water to descend along the funnel walls.

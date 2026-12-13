@@ -159,6 +159,11 @@ public static partial class EnvironmentArt3D
 
     static void ChoirCliffs(Sculptor art,int index,float top)
     {
+        if (index>=10)
+        {
+            CrownHeights(art,index,top);
+            return;
+        }
         if(index==6)
         {
             foreach(int sign in new[]{-1,1})
@@ -181,7 +186,7 @@ public static partial class EnvironmentArt3D
         {
             float h=.92f+(3-Math.Abs(i))*(index==8 ? .7f : .36f);
             var offset=P(i*.46f,0,-1.83f+.061f*i*i);
-            var foot=center+(index==9 ? P(-offset.Z,0,offset.X) : offset);
+            var foot=center+(index switch { 7=>P(offset.Z+.42f,0,offset.X),9=>P(-offset.Z,0,offset.X),_=>offset });
             var peak=foot+Vector3.Up*h;
             art.Tube(foot,peak,.26f,.203f,Nightwood,7);
             art.Tube(peak-Vector3.Up*.32f,peak-Vector3.Up*.23f,.222f,.22f,Brass,7);

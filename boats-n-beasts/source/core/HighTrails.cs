@@ -14,6 +14,7 @@ public sealed partial class Shore
     public bool Present(Stop stop) => Exploring && stop switch
     {
         Stop.Cook or Stop.Rigger => true,
+        Stop.Sal => island==2,
         Stop.Keeper => Secret==Secret.Relay,
         Stop.Tea => island==0,
         Stop.Post => island==0,
@@ -31,7 +32,7 @@ public sealed partial class Shore
     public void Kindle(Stop stop)
     {
         lights.Add(stop);
-        events.Add(new(Lights==4 || Chorus ? "signal" : $"note{Lights}",Site(stop)));
+        events.Add(new(Chorus ? "chorus" : Lights==4 ? "signal" : $"note{Lights}",Site(stop)));
     }
 }
 

@@ -19,7 +19,7 @@ public sealed class CaptainLog
     };
     public CaptainLog()
     {
-        if (!TryLoad(Path)) TryLoad(Path + ".bak");
+        if (!TryLoad(Path) && !TryLoad(Path + ".bak")) TryLoad(Path + ".tmp");
     }
     bool TryLoad(string path)
     {
@@ -36,7 +36,6 @@ public sealed class CaptainLog
         Weapon = Number("weapon",0,5);
         if (!Owns(Weapon)) Weapon = 0;
         Charts = Number("charts",0,7);
-        Letters = Number("letters",0,31);
         Lit = Number("lit",0,3);
         Charm = (Keepsake)Number("charm",0,2);
         if (!Owns(Charm)) Charm = Keepsake.Compass;
@@ -47,6 +46,15 @@ public sealed class CaptainLog
         Large = Number("large") == 1;
         Fullscreen = Number("fullscreen") == 1;
         Hold = Number("hold",1) == 1;
+        int? ReadLetters()
+        {
+            var value = file.GetValue("log", "letters", -1);
+            return value.VariantType == Variant.Type.Int && value.AsInt64() is >= 0 and <= 31 ? value.AsInt32() : null;
+        }
+        var letters = ReadLetters();
+        if (letters == null && path == Path && file.Load(Path + ".bak") == Error.Ok)
+            letters = ReadLetters();
+        Letters = letters ?? 0;
         return true;
     }
     public void Save()

@@ -41,7 +41,7 @@ public sealed class AttackCue(Enemy owner, Vector2 position, float radius, float
         if (elapsed < duration) return false;
         events.Add(Shape switch
         {
-            CueShape.Fan => new("swipe", Position, Radius, Position + Direction * Radius),
+            CueShape.Fan => new("swipe", Position, Radius, Position + Direction * Radius, HalfAngle),
             CueShape.Lane => new("swipe", Position, Radius, Position + Direction * Length),
             CueShape.Ring => new("note", Position, Radius),
             _ => new(Owner.Kind == EnemyKind.Bloom ? "bloomExplosion" : "slam", Position, Radius)

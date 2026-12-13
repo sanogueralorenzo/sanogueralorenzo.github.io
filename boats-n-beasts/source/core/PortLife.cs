@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Lookout }
+public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Lookout }
 
 public sealed partial class Shore
 {
@@ -29,9 +29,10 @@ public sealed partial class Shore
             Stop.Hunter or Stop.Pearl => Map.Areas[9].Center + new Vector2(108,99),
             Stop.Tea => Map.Areas[11].Center + new Vector2(0,-90),
             Stop.Canvas => Map.Areas[12].Center + new Vector2(0,-90),
+            Stop.Sal => Map.Areas[6].Center + new Vector2(94,75),
             Stop.Runner => Map.RunnerStart,
-            Stop.Keeper => Map.Areas[11].Center + new Vector2(75,-98),
-            Stop.Vista => Map.Areas[Map.Summit.From].Center + new Vector2(-65,135),
+            Stop.Keeper => Map.Areas[11].Center + new Vector2(164,-105),
+            Stop.Vista => Map.Areas[Map.Summit.From].Center + new Vector2(-65,island==2 ? 233 : 135),
             Stop.Lookout => Map.Areas[1].Center + new Vector2(-side*153,177),
             _ => default
         };
@@ -53,7 +54,8 @@ public sealed partial class Shore
         Stop.Tea => island==0 && !Tea,
         Stop.Canvas => island==0 && !Sailcloth,
         Stop.Keeper => Secret==Secret.Relay && !Oiled,
-        Stop.Vista => island!=2,
+        Stop.Sal => island==2 && !Lantern,
+        Stop.Vista => true,
         Stop.Runner => CanSlide,
         Stop.Post => island==0 && !Mail,
         Stop.Honey => island==0 && !Honey,
@@ -64,7 +66,7 @@ public sealed partial class Shore
         _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
     public bool Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
-    public bool LetterReturned, Oiled;
+    public bool LetterReturned, Oiled, Lantern, Released, Guarded;
     public bool Delivering => Mail && !LetterReturned;
     public bool Caught, Fed, Drank, Dug, Rigged, Fishing, Surveying, Asked;
     public float Bobber { get; private set; }
@@ -204,7 +206,16 @@ public sealed partial class Voyage
                     Tell("oil");
                 }
                 break;
+            case Stop.Sal:
+                shore.Lantern = true;
+                Tell("sal");
+                break;
             case Stop.Vista:
+                if (shore.Lantern && !shore.Released)
+                {
+                    shore.Released = shore.Guarded = true;
+                    Tell("watch");
+                }
                 shore.LookingBack = !shore.LookingBack;
                 shore.Velocity = default;
                 shore.DashTime = 0;

@@ -28,9 +28,11 @@ public partial class Game
         Stop.Charter => "Sign the ship’s articles",
         Stop.Shell or Stop.Conch or Stop.Pearl => shore.Chorus ? "Ride the song to the beacon trail" : "Listen to the shell",
         Stop.Tea => "Share a pot of tea",
-        Stop.Canvas => "Take spare sailcloth",
+        Stop.Canvas => "Take sailcloth to glide back",
         Stop.Runner => "Ride the cargo line",
         Stop.Keeper => shore.Lights>=2 ? "Collect Wick’s wind oil" : "Talk to Wick",
+        Stop.Sal => "Talk to Sal",
+        Stop.Vista when shore.Lantern && !shore.Released => "Float Sal’s lantern",
         Stop.Vista => "Look back at the ship",
         Stop.Lookout => shore.Surveying ? "Put away spyglass" : "Survey the island",
         _ => ""
@@ -52,9 +54,16 @@ public partial class Game
             case "pikeLine": Say("Pike","I owe you a shortcut. Try the cargo line once the bell’s lit.",5); break;
             case "diver": Say("Minnow","I’ll lay mines off the stern. Keep her moving, Captain."); break;
             case "hunter": Say("Pike","I’ll pull them close. Watch for my harpoon."); break;
-            case "shell": Say("Mara","I left three notes out here. You used to whistle them."); break;
-            case "conch": Say("Mara","When the lights went out, I followed your voice."); break;
-            case "pearl": Say("Mara","Sing it back to me. Drown her out."); break;
+            case "sal": Say("Sal","Lost my crew out there. Float this lantern for them at the overlook.",5); break;
+            case "watch": Say("Sal",run.Beach!.Guarded ? "They’ve got first watch. They’ll take the first hit." : "That’s our watch over. You’re up, Captain.",4); break;
+            case "shell" or "conch" or "pearl":
+                Say("Mara",run.Beach!.Lights switch
+                {
+                    1 => "I left three notes out here. You used to whistle them.",
+                    2 => "When the lights went out, I followed your voice.",
+                    _ => "There you are. Touch the shell again. I’ll lift you up."
+                },5);
+                break;
             case "silence": Say("Mara","She can’t sing over both of us. Now!",2); break;
             case "post": Say("Wren",Received(0) ? "More post for Fig at the shrine. Pip’s getting good at writing." :
                 "Fig’s letter blew to the far shrine. West for honey, north for kites.",5); break;
@@ -83,7 +92,6 @@ public partial class Game
             case "buried": Say(run.Beach?.Secret switch { Secret.Salvage => "Lost cargo", Secret.Relay => "Lantern prize", Secret.Chimes => "Mara’s gift", _ => "Buried chest" },"Three silver and a brass block. Find the torn sail."); break;
             case "rig": Say("Rigger","Lost my tackle. Ask at the inn, by the pier."); break;
             case "fitted": Say("Rigger",run.Stage==2 ? "Honed for the reef. Your strikes hit 15% harder." : "Faster sails and reload. Sharper strikes on this island."); break;
-            case "ration": Say("Provisions","Hot soup. Just in time.   +26 HP",2); break;
         }
     }
 
@@ -108,12 +116,19 @@ public partial class Game
             int bank = shore.Site(Stop.Angler).X<0 ? -1 : 1;
             if (run.Stage==0)
             {
-                Pin(shore.Site(Stop.Post),"Post",-1,SeaGlass,-39);
+                if (shore.Delivering) Pin(shore.Site(Stop.Cook),"Fig",1,Brass,-42);
+                else if (shore.AskedWren && !shore.Mail) Pin(shore.Site(Stop.Letter),"Shrine",-1,Brass,-39);
+                else if (!shore.Mail) Pin(shore.Site(Stop.Post),"Post",-1,SeaGlass,-39);
                 Pin(shore.Site(Stop.Vista),"Overlook",1,SeaGlass,-12);
             }
             if (shore.Secret==Secret.Salvage)
             {
-                Pin(shore.Site(Stop.Charter),"Articles",-1,SeaGlass,-39);
+                if (!shore.Charter) Pin(shore.Site(Stop.Charter),"Articles",-1,SeaGlass,-39);
+                else if (!shore.Hired)
+                {
+                    Pin(shore.Site(Stop.Diver),"Minnow",-1,Brass,-39);
+                    Pin(shore.Site(Stop.Hunter),"Pike",-1,Brass,-84);
+                }
                 Pin(shore.Map.Areas[11].Center,"Ratlines",1,SeaGlass,8);
                 Pin(shore.Site(Stop.Runner),"Cargo line",1,SeaGlass,-21);
             }
@@ -122,8 +137,16 @@ public partial class Game
                 Pin(shore.Site(Stop.Keeper),"Market",1,SeaGlass,-46);
                 Pin(shore.Map.Areas[7].Center,"Lift",1,SeaGlass,6);
             }
+            if (shore.Secret==Secret.Chimes)
+            {
+                if (!shore.Lantern) Pin(shore.Site(Stop.Sal),"Sal",1,SeaGlass,19);
+                Pin(shore.Site(Stop.Shell),"Shell",-1,shore.HasLight(Stop.Shell) ? Brass : SeaGlass,-27);
+                Pin(shore.Site(Stop.Pearl),"Pearl",1,shore.HasLight(Stop.Pearl) ? Brass : SeaGlass,-17);
+                Pin(shore.Site(Stop.Conch),"Conch",1,shore.HasLight(Stop.Conch) ? Brass : SeaGlass,-20);
+                Pin(shore.Site(Stop.Vista),"Overlook",-1,shore.Lantern && !shore.Released ? Brass : SeaGlass,16);
+            }
             Pin(Headlands.Jetty,"Pier",-bank,SeaGlass,9);
-            Pin(Shore.Beacon,"Beacon",bank,Brass,-32);
+            Pin(Shore.Beacon,"Beacon",shore.Secret==Secret.Salvage ? 1 : bank,Brass,-32);
             Pin(shore.Site(Stop.Angler),"Fishing cove",bank,SeaGlass,-19);
             Pin(shore.Site(Stop.Rigger),"Rigger",-bank,SeaGlass,-31);
             return;
@@ -143,14 +166,14 @@ public partial class Game
             }
             return;
         }
-        if (shore.Nearby==Stop.None)
+        if (shore.Nearby==Stop.None && !(run.LitHere && run.AtBell && shore.Sailcloth))
         {
             var goal = shore.Waypoint(run.LitHere);
             Marker(run.Island.Position+goal,"",Brass);
         }
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
             (Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
-            (Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,"Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
+            (Stop.Sal,"Sal"),(Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,"Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
         {
             if (!shore.Available(stop) || stop==shore.Nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
@@ -221,13 +244,23 @@ public static partial class SalvageArt
             }
             b.Sphere(new(0,.189f,.025f),Vector3.One*.096f,Ivory);
         }
-        else if (stop is Stop.Cook or Stop.Keeper or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
+        else if (stop is Stop.Sal or Stop.Cook or Stop.Keeper or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
         {
             Traveler(b, Vector3.Zero, 1, TravelerKind.Pip);
             if (stop==Stop.Cook)
             {
                 for (int i=-1;i<=1;i++) b.Sphere(new(i*.105f,.731f,0),new(.119f,.12f,.137f),Ivory);
                 b.RoundBox(new(0,.276f,-.139f),new(.218f,.199f,.023f),.01f,Ivory);
+            }
+            else if (stop==Stop.Sal)
+            {
+                b.Sphere(new(0,.68f,0),new(.29f,.048f,.24f),Ink);
+                b.Sphere(new(0,.748f,0),new(.184f,.104f,.16f),Ink);
+                b.Sphere(new(0,.719f,-.158f),new(.064f,.066f,.031f),Gold);
+                b.Sphere(new(0,.44f,-.131f),new(.17f,.144f,.109f),Ivory);
+                b.Tube([new(-.242f,.281f,0),new(-.242f,.476f,0)],.091f,Light,7);
+                foreach(float h in new[]{.261f,.485f})
+                    b.Tube([new(-.242f,h,0),new(-.242f,h+.025f,0)],.109f,Brass,7);
             }
             else if (stop==Stop.Keeper)
             {

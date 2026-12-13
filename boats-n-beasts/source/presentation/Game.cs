@@ -10,12 +10,13 @@ public partial class Game : Node2D
     readonly VoyageAudio sound = new();
     readonly OceanView3D ocean = new();
     Voyage run = null!;
-    Page page, returnPage;
+    Page page;
+    readonly Stack<(Page Page,int Focus)> history = new();
     int banked, focus, device = -1;
     bool closing, paused, interact, confirmHeld, attackTapped, dashTapped, backHeld, stickHeld;
     V2? destination;
-    float clock, screenAge, messageLife, counterLife, freeze, stickDelay;
-    string message = "", firstLine = "", speaker = "";
+    float clock, screenAge, messageLife, healLife, counterLife, freeze, stickDelay;
+    string recovery = "", message = "", firstLine = "", speaker = "";
     bool Pad => device >= 0;
     bool Playing => page == Page.Play;
     bool AtHome => ocean.Menu;
@@ -50,21 +51,25 @@ public partial class Game : Node2D
         ocean.Menu = true;
         ocean.Voyage = run = NewRun();
         ocean.Reset();
-        messageLife = freeze = 0;
+        messageLife = healLife = freeze = 0;
+        history.Clear();
         paused = false;
         ShowPage(Page.Harbor);
         sound.Cue("return");
     }
 
+    Keepsake[] lockedAtLaunch = [];
+    string newKeepsakes = "";
     void Launch()
     {
         banked = 0;
         lettersAtLaunch = LetterCount;
+        lockedAtLaunch = Enum.GetValues<Keepsake>().Where(k => !log.Owns(k)).ToArray();
         ocean.Menu = false;
         ShowPage(Page.Play);
         sound.Cue("signal");
         Say("Nell", log.Runs == 0 ? "Three notes. Only your sister knew that call." :
-            log.Wins > 0 ? "Mara’s calling again. This time, let’s answer together." :
+            log.Wins > 0 ? "It started with three notes. They woke the whole harbor." :
             "I kept the lamp burning. Try the eastern channel.", 5);
     }
 
@@ -101,7 +106,8 @@ public partial class Game : Node2D
 
     void Dispatch(GameEvent ev)
     {
-        sound.Cue(ev.Kind == "lantern" ? $"note{(int)ev.Value}" : ev.Kind);
+        if (run.Mode!=VoyageMode.Victory || ev.Kind!="bell")
+            sound.Cue(ev.Kind == "lantern" ? $"note{(int)ev.Value}" : ev.Kind);
         ocean.Effect(ev);
         PortEvent(ev.Kind);
         CollectLetter(ev.Kind);
@@ -156,6 +162,7 @@ public partial class Game : Node2D
                 break;
             case "clear":
                 if (run.Beach == null) Say("Channel clear", run.Stage == 2 ? "Vesper fled ashore. Follow the stolen voices." : "Bring the ship alongside the pier.");
+                else if (run.Stage==2) Say("Mara", "I’m here. Ring the last bell and I’ll answer.");
                 else Say("Shore clear", "Ring the bell beneath the lantern.");
                 break;
             case "surge":
@@ -165,7 +172,11 @@ public partial class Game : Node2D
             case "kill" when run.Beach != null: freeze = .035f; break;
             case "counter": counterLife = .48f; break;
             case "riposte": freeze = .065f; break;
-            case "heal" when run.Beach == null: Say("Supplies", $"+{ev.Value:0} health", 1.5f); break;
+            case "heal":
+                recovery = $"+{ev.Value:0.#} HP";
+                healLife = 1.8f;
+                break;
+            case "ration": recovery = $"Soup  {recovery}"; break;
         }
     }
 
@@ -182,6 +193,7 @@ public partial class Game : Node2D
         if (Playing)
         {
             messageLife -= dt;
+            healLife -= dt;
             counterLife -= dt;
             if (freeze > 0) freeze -= dt;
             else
@@ -216,6 +228,7 @@ public partial class Game : Node2D
         else if (run.Ended)
         {
             bool won = run.Mode == VoyageMode.Victory;
+            newKeepsakes = string.Join("   ·   ", lockedAtLaunch.Where(log.Owns).Select(k => Charms[(int)k]));
             log.Runs++;
             if (won) log.Wins++;
             log.Save();
@@ -256,6 +269,7 @@ public partial class Game : Node2D
     }
     void Resume()
     {
+        history.Clear();
         paused = false;
         ShowPage(Page.Play);
     }

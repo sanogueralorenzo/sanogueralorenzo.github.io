@@ -5,28 +5,33 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
+    readonly List<(Rect2 Bounds,Vector2 Arrow,V2 Target)> seaMarkers = new(2);
     static bool Down(Key key) => Input.IsPhysicalKeyPressed(key);
     bool Button(JoyButton key) => Pad && Input.IsJoyButtonPressed(device, key);
-    V2 Stick => !Pad ? default : new(Input.GetJoyAxis(device, JoyAxis.LeftX), Input.GetJoyAxis(device, JoyAxis.LeftY));
+    const float MoveThresholdSquared = .055f;
+    static V2 LeftStick(int id) => new(Input.GetJoyAxis(id, JoyAxis.LeftX), Input.GetJoyAxis(id, JoyAxis.LeftY));
+    V2 Stick => Pad ? LeftStick(device) : default;
     SailInput ReadSail()
     {
         var move = new V2((Down(Key.D) || Down(Key.Right) || Button(JoyButton.DpadRight) ? 1 : 0)
             - (Down(Key.A) || Down(Key.Left) || Button(JoyButton.DpadLeft) ? 1 : 0),
             (Down(Key.S) || Down(Key.Down) || Button(JoyButton.DpadDown) ? 1 : 0)
             - (Down(Key.W) || Down(Key.Up) || Button(JoyButton.DpadUp) ? 1 : 0));
-        if (move == default && Stick.LengthSquared() > .055f) move = Stick;
+        if (move == default && Stick.LengthSquared() > MoveThresholdSquared) move = Stick;
         if (move != default || run.Beach != null) destination = null;
         if (destination is V2 point)
         {
-            if (V2.Distance(point, run.Position) < 44) destination = null;
-            else move = (V2.Distance(point,run.Dock)<160 ? run.Channel : point) - run.Position;
+            bool dock = point == run.Dock;
+            if (dock && run.CanDock || V2.Distance(point,run.Position) < 44) destination = null;
+            else move = (dock ? run.Channel : point) - run.Position;
         }
         bool fire = Down(Key.F) || Button(JoyButton.X) || run.Beach != null && Input.IsMouseButtonPressed(MouseButton.Left);
         if (!fire) confirmHeld = false;
         bool back = Button(JoyButton.B);
         if (!back) backHeld = false;
-        bool boost = dashTapped || Down(Key.Space) || Down(Key.Shift) || back && !backHeld || Input.IsMouseButtonPressed(MouseButton.Right);
-        var input = new SailInput(move, boost, !confirmHeld && (attackTapped || fire && log.Hold), interact);
+        bool boost = dashTapped || run.Beach == null &&
+            (Down(Key.Space) || Down(Key.Shift) || back && !backHeld || Input.IsMouseButtonPressed(MouseButton.Right));
+        var input = new SailInput(move, boost, !confirmHeld && (attackTapped || run.Beach!=null && fire && log.Hold), interact);
         interact = attackTapped = dashTapped = false;
         return input;
     }
@@ -55,22 +60,20 @@ public partial class Game
     }
     void Back()
     {
-        switch (page)
-        {
-            case Page.Play: Pause(); break;
-            case Page.Pause: Resume(); break;
-            case Page.Settings or Page.Help: ShowPage(returnPage); break;
-            case Page.Leave: ShowPage(Page.Pause); break;
-            case Page.Post: ShowPage(Page.Journal); break;
-            case Page.Result: Home(); break;
-            case Page.Gear or Page.Journal or Page.Keepsakes: ShowPage(Page.Harbor); break;
-        }
+        if (history.TryPop(out var previous)) ShowPage(previous.Page,previous.Focus);
+        else if (page==Page.Play) Pause();
+        else if (page==Page.Pause) Resume();
+        else if (page==Page.Result) Home();
     }
 
     public override void _Input(InputEvent ev)
     {
-        if (ev is InputEventJoypadMotion axis && Math.Abs(axis.AxisValue) > .48f && axis.Axis is JoyAxis.LeftX or JoyAxis.LeftY)
-            device = axis.Device;
+        if (ev is InputEventJoypadMotion axis && axis.Axis is JoyAxis.LeftX or JoyAxis.LeftY)
+        {
+            if (Playing ? LeftStick(axis.Device).LengthSquared() > MoveThresholdSquared : Math.Abs(axis.AxisValue) > .48f)
+                device = axis.Device;
+            return;
+        }
         if (ev is InputEventMouseMotion motion)
         {
             if (!Playing && motion.Relative.LengthSquared() > 1)
@@ -89,8 +92,16 @@ public partial class Game
                 if (!mouse.Pressed) return;
                 if (mouse.ButtonIndex == MouseButton.Left)
                 {
-                    if (run.Beach == null) destination = ocean.WorldPoint(mouse.Position);
-                    else attackTapped = true;
+                    if (run.Beach != null) attackTapped = true;
+                    else
+                    {
+                        var point = ocean.WorldPoint(mouse.Position);
+                        var cursor = mouse.Position-Position;
+                        foreach (var marker in seaMarkers)
+                            if (marker.Bounds.HasPoint(cursor) || marker.Arrow.DistanceSquaredTo(cursor) <= 26*26)
+                                point = marker.Target;
+                        destination = V2.Distance(point,run.Dock)<160 ? run.Dock : point;
+                    }
                 }
                 if (mouse.ButtonIndex == MouseButton.Right) dashTapped = true;
             }
@@ -126,7 +137,7 @@ public partial class Game
         {
             if (k is Key.E or Key.Enter || joy == JoyButton.A) interact = true;
             if (k == Key.F || joy == JoyButton.X) attackTapped = true;
-            if (k == Key.Space || joy == JoyButton.B) dashTapped = true;
+            if (k is Key.Space or Key.Shift || joy == JoyButton.B) dashTapped = true;
             return;
         }
         if (joy == JoyButton.B) Back();

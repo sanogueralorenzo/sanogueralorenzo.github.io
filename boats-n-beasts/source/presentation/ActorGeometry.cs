@@ -40,9 +40,12 @@ internal sealed class ActorGeometry
     public ArrayMesh Mesh(Material material)
     {
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-        arrays[(int)Godot.Mesh.ArrayType.Vertex] = vertices.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Color] = colors.ToArray();
+        using Variant positions = vertices.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Vertex] = positions;
+        using Variant directions = normals.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Normal] = directions;
+        using Variant tints = colors.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Color] = tints;
         var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         mesh.SurfaceSetMaterial(0, material); return mesh;
     }

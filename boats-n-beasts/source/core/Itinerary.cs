@@ -21,6 +21,8 @@ public static class Itinerary
         foreach (var island in Islands)
         {
             var map = Terrain[island.Style];
+            for (int i=0;i<3;i++)
+                yield return new($"{island.Id}:pier:{i}", PlaceKind.Causeway, island.Position + Headlands.Port + new Vector2(0,590+57*i), 54, 0);
             foreach (var (area,hill) in map.Slopes)
                 yield return new($"{island.Id}:hill:{area}", PlaceKind.Causeway, island.Position + hill.Center, hill.Radius, 0);
             foreach (var path in map.Trails)

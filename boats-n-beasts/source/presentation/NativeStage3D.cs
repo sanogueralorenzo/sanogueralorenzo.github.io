@@ -35,11 +35,7 @@ public partial class NativeStage3D : Node3D
         AddChild(sun); sun.Position = new(-12, 13, 5); sun.LookAt(Vector3.Zero);
         Lens = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, KeepAspect = Camera3D.KeepAspectEnum.Height, Near = .1f, Far = 100, Current = true };
         AddChild(Lens);
-        var lines = new ShaderMaterial
-        {
-            Shader = GD.Load<Shader>("res://source/presentation/etching.gdshader"),
-            RenderPriority = -120
-        };
+        var lines = GD.Load<ShaderMaterial>("res://source/presentation/etching.tres");
         Lens.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = Vector2.One * 2 },
@@ -64,7 +60,7 @@ public partial class NativeStage3D : Node3D
         Lens.Projection = Camera3D.ProjectionType.Orthogonal;
         var target = new Vector3(center.X * Unit, 0, center.Y * Unit);
         Lens.Size = sizeOverride > 0 ? sizeOverride : GetViewport().GetVisibleRect().Size.Y / (Zoom / Unit);
-        float distance = Mathf.Max(32,Lens.Size*.62f);
+        float distance = Mathf.Max(44,Lens.Size*.62f);
         float elevation = Mathf.Lerp(Mathf.Asin(Foreshortening),1.566f,pitch);
         Lens.Position = target + new Vector3(0,Mathf.Sin(elevation),Mathf.Cos(elevation))*distance;
         Lens.LookAt(target); sea.Position = target;
@@ -78,7 +74,8 @@ public partial class NativeStage3D : Node3D
             var p = vortex.GlobalPosition;
             whirlpools[count++] = new(p.X, p.Z, vortex.Radius * Whirlpool3D.WaterCutout, 0);
         }
-        DioramaSurface.Water.SetShaderParameter("whirlpools", whirlpools);
+        using Variant packed = whirlpools;
+        DioramaSurface.Water.SetShaderParameter("whirlpools", packed);
         DioramaSurface.Water.SetShaderParameter("whirlpool_count", count);
     }
     public void Advance(float clock, float night = 0, float squall = 0)

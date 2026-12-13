@@ -8,7 +8,7 @@ public partial class Effects3D : Node3D
 {
     static readonly Color Foam = new("f5ebcd"), Aqua = new("82dcca"), Coral = new("ff765a"),
         Cream = new("ffd382"), Magic = new("b59aed"), Ink = new("163742");
-    readonly List<Sample> wake = new(80);
+    readonly List<Sample> wake = new(80), skiffWake = new(32);
     readonly Dictionary<Shot, List<Sample>> trails = new();
     readonly Dictionary<int, List<Sample>> creatureWakes = new();
     readonly Dictionary<string, Encounter> encounters = new();
@@ -28,7 +28,7 @@ public partial class Effects3D : Node3D
     bool initialized;
     public V2? Destination { get; set; }
     public int CachedEncounters => encounters.Count;
-    public int TrailSamples => wake.Count + trails.Values.Sum(t => t.Count) + creatureWakes.Values.Sum(t => t.Count);
+    public int TrailSamples => wake.Count + skiffWake.Count + trails.Values.Sum(t => t.Count) + creatureWakes.Values.Sum(t => t.Count);
     public int ActiveParticles => sparks.Count + bursts.Count;
     readonly record struct Sample(Vector3 P, Vector3 Forward, float Born, float Speed);
     sealed class Burst { public string Kind = ""; public Vector3 P, End; public float Age, Life, Size; }
@@ -44,14 +44,14 @@ public partial class Effects3D : Node3D
         box = EffectsGeometry.BeveledBox();
         sphere = new SphereMesh { Radius = .5f, Height = 1, RadialSegments = 12, Rings = 6 };
         balls = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = sphere, InstanceCount = 1024, VisibleInstanceCount = 0 };
-        AddChild(new MultiMeshInstance3D { Multimesh = balls, MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .82f }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        AddChild(new MultiMeshInstance3D { Multimesh = balls, MaterialOverride = GD.Load<StandardMaterial3D>("res://source/presentation/spray.tres"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         wood = EffectsGeometry.Matte("a36a43"); woodDark = EffectsGeometry.Matte("6d4335"); brass = EffectsGeometry.Matte("f0c477");
         barrelMesh = BuildBarrelMesh();
         barrelMaterial = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .9f };
     }
     public void Reset()
     {
-        wake.Clear(); trails.Clear(); creatureWakes.Clear(); bursts.Clear(); sparks.Clear();
+        wake.Clear(); skiffWake.Clear(); trails.Clear(); creatureWakes.Clear(); bursts.Clear(); sparks.Clear();
         foreach (var e in encounters.Values) e.Root.QueueFree(); encounters.Clear();
         time = sampleClock = 0; Destination = null;
         if (initialized) { foam.Begin(); foam.End(); solid.Begin(); solid.End(); balls.VisibleInstanceCount = 0; }
@@ -74,6 +74,7 @@ public partial class Effects3D : Node3D
         SyncEncounters(voyage);
         foam.Begin(); solid.Begin(); ballCount = 0;
         DrawWake(wake, .34f, 1.9f, 1);
+        DrawWake(skiffWake, .25f, 1.28f, .85f);
         if (voyage.Beach == null) DrawWhirlpool(voyage);
         foreach (var enemy in voyage.Enemies)
         {
@@ -96,6 +97,7 @@ public partial class Effects3D : Node3D
     void SampleTrails(Voyage v, float dt)
     {
         wake.RemoveAll(s => time - s.Born > 2.15f);
+        skiffWake.RemoveAll(s => time - s.Born > 1.28f);
         liveShots.Clear(); foreach (var s in v.Shots) if (!s.Hostile && s.Kind == WeaponKind.Arcane && s.Life > 0) liveShots.Add(s);
         foreach (var shot in trails.Keys.ToArray()) if (!liveShots.Contains(shot)) trails.Remove(shot);
         liveEnemies.Clear(); foreach (var e in v.Enemies) if (e.Health > 0) liveEnemies.Add(e.Id);
@@ -104,6 +106,12 @@ public partial class Effects3D : Node3D
         var forward = new Vector3(Mathf.Sin(v.Heading), 0, -Mathf.Cos(v.Heading));
         if (v.Velocity.Length() > 20)
             AddSample(wake, new(World(v.Position) - forward * .64f, forward, time, v.Velocity.Length() * .01f), 64);
+        if (v.Skiff is { } boat && v.SkiffVelocity.Length() > 20)
+        {
+            var course = World(v.SkiffVelocity,0);
+            var heading = course.Normalized();
+            AddSample(skiffWake, new(World(boat) - heading * .42f, heading, time, course.Length()), 32);
+        }
         foreach (var shot in liveShots)
         {
             if (!trails.TryGetValue(shot, out var history)) trails[shot] = history = new(20);
@@ -412,7 +420,7 @@ public partial class Effects3D : Node3D
     }
     static ArrayMesh BuildBarrelMesh()
     {
-        var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
+        using var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
         void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color)
         {
             var normal = (b-a).Cross(c-a).Normalized();
@@ -450,7 +458,7 @@ public partial class Effects3D : Node3D
     }
     static ArrayMesh ChestArch(float length,float radius,bool caps,float start=-Mathf.Pi*.5f,float sweep=Mathf.Pi)
     {
-        var st=new SurfaceTool();st.Begin(Mesh.PrimitiveType.Triangles);
+        using var st=new SurfaceTool();st.Begin(Mesh.PrimitiveType.Triangles);
         void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 na,Vector3 nb,Vector3 nc)
         {st.SetNormal(na);st.AddVertex(a);st.SetNormal(nb);st.AddVertex(b);st.SetNormal(nc);st.AddVertex(c);}
         int segments=Math.Max(3,(int)(24*sweep/Mathf.Pi));

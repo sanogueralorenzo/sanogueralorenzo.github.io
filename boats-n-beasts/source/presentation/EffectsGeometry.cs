@@ -9,14 +9,7 @@ internal sealed class EffectsGeometry
     bool started;
     public EffectsGeometry(Node3D owner, bool translucent)
     {
-        material = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            ShadingMode = translucent ? BaseMaterial3D.ShadingModeEnum.Unshaded : BaseMaterial3D.ShadingModeEnum.PerPixel,
-            Transparency = translucent ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = .92f,
-        };
+        material = GD.Load<StandardMaterial3D>(translucent ? "res://source/presentation/foam.tres" : "res://source/presentation/solid.tres");
         owner.AddChild(new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
     public void Begin() { mesh.ClearSurfaces(); started = false; }
@@ -57,7 +50,7 @@ internal sealed class EffectsGeometry
     }
     public static ArrayMesh BeveledBox(float bevel = .1f)
     {
-        var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
+        using var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
         Vector3[] axes = [Vector3.Right, Vector3.Up, Vector3.Back];
         void Face(Vector3[] p)
         {

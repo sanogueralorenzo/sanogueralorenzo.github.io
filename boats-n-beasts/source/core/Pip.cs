@@ -6,11 +6,13 @@ public sealed partial class Voyage
     public const float EscortRadius = 440;
     readonly List<Vector2> lanterns = new(3);
     bool departing;
+    Vector2 SkiffBerth => Dock - new Vector2(224,0);
     public Vector2 Refuge => Stage == 1
-        ? !Risky && Skiff?.X < 6530 ? new(6540,2400) : Dock
-        : Risky ? new(9640,970) : new(9800,1550);
+        ? !Risky && Skiff?.X < 6530 ? new(6540,2400) : SkiffBerth
+        : Risky ? new(9340,1050) : new(9220,1570);
     public IReadOnlyList<Vector2> Lanterns => lanterns;
     public Vector2? Skiff { get; private set; }
+    public Vector2 SkiffVelocity { get; private set; }
     public bool Ambush => Stage == 2 && Wave == 2 && Skiff.HasValue && !departing;
     public float Cover { get; private set; }
     Vector2? SignalPoint => lanterns.Count > 0
@@ -35,12 +37,19 @@ public sealed partial class Voyage
 
     void Signal(float dt)
     {
+        SkiffVelocity = Vector2.Zero;
         if (Skiff is not { } boat) return;
         if (departing)
         {
             var port = Refuge;
             var toPort = port - boat;
-            Skiff = toPort.Length() < 95 && (Stage != 1 || port == Dock) ? null : boat + OceanWorld.Unit(toPort) * (180 * dt);
+            if (Stage == 1 && port == SkiffBerth && toPort.Length() < 95) Skiff = null;
+            else if (toPort.Length() > 8)
+            {
+                float speed = Stage == 2 ? Math.Min(180, toPort.Length()*1.5f) : 180;
+                SkiffVelocity = OceanWorld.Unit(toPort) * speed;
+                Skiff = boat + SkiffVelocity * dt;
+            }
             return;
         }
         if (Stage == 1)
@@ -80,7 +89,7 @@ public sealed partial class Voyage
         if (Wave == 1 && Enemies.Count == 0)
         {
             departing = false;
-            Skiff = Risky ? new(8470,440) : new(8360,2060);
+            Skiff = Risky ? new(9720,480) : new(8360,2320);
             waveDelay = 0;
             Events.Add(new("distress", Skiff.Value));
         }

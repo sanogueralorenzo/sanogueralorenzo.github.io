@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+roughness = 0.92
+transparency = 1
+shading_mode = 0
+cull_mode = 2

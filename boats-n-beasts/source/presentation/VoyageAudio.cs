@@ -56,6 +56,9 @@ public partial class VoyageAudio : Node
             relay = shore.Searching ? 1 : 0;
         }
         float wreck = shore is { Secret: Secret.Salvage, Exploring:true, Flying:false } ? .48f+.52f*shore.Elevation/shore.Map.Peak : 0;
+        float crown = shore is { Secret: Secret.Chimes, Exploring: true }
+            ? .28f + .72f * Math.Min(1, shore.Elevation / shore.Map.Peak) : 0;
+        score.Crown = Mathf.Lerp(score.Crown, crown, ease);
         score.Wreck = Mathf.Lerp(score.Wreck, wreck, ease);
         score.Village = Mathf.Lerp(score.Village, village, ease);
         score.Lanterns = Mathf.Lerp(score.Lanterns, lanterns, ease);
@@ -65,7 +68,7 @@ public partial class VoyageAudio : Node
         score.Motion = Mathf.Lerp(score.Motion, Mathf.Clamp(speed, 0, 1), ease);
         score.Danger = Mathf.Lerp(score.Danger, battle || boss ? 1 : 0, ease);
         score.Storm = Mathf.Lerp(score.Storm, boss ? 1 : 0, ease);
-        musicLevel = music;
+        musicLevel = shore is { Secret: Secret.Chimes, Searching: true } ? music * .3f : music;
         effectsLevel = effects;
         if (!ashore || speed < .1f) stride = 0;
         else if (!paused && (stride += speed * dt) >= .28f)
@@ -81,7 +84,8 @@ public partial class VoyageAudio : Node
         ulong now = Time.GetTicksMsec();
         if (now < cue.Next) return;
         cue.Next = now + cue.Gap;
-        if (kind is "signal" or "return" or "rescue" or "defeat" or "victory") duck = 2.3f;
+        if (kind is "signal" or "return" or "rescue" or "defeat") duck = 2.3f;
+        if (kind is "chorus" or "victory") duck = 3.3f;
         float pitch = 1 + cue.Variation * (variation.NextSingle() * 2 - 1);
         effectsPlayback.PlayStream(cue.Clip, 0, cue.Db, pitch);
     }

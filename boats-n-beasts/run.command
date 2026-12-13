@@ -27,7 +27,7 @@ if [[ "${1:-}" == --export ]]; then
   package="$staging/${output:t}"
   app="$package/Boats n Beasts.app"
   mkdir -p "$package"
-  "$engine" --headless --path "$PWD" --export-release macOS "$app"
+  "$engine" --audio-driver Dummy --path "$PWD" --export-release macOS "$app"
   codesign --verify --deep --strict --all-architectures "$app"
   packages=$(dotnet nuget locals global-packages --list --force-english-output)
   version=$(plutil -extract runtimeOptions.includedFrameworks.0.version raw -o - "$app/Contents/Resources/data_BoatsNBeasts_macos_arm64/BoatsNBeasts.runtimeconfig.json")

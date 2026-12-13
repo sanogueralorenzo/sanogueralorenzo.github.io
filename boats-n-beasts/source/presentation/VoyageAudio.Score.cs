@@ -43,7 +43,7 @@ public partial class VoyageAudio
         readonly Random wind = new(1023);
         Vector2 swell, foam, breakwater;
 
-        public float Motion, Land, Danger, Storm, Glide, Village, Wreck, Lanterns, Relay;
+        public float Motion, Land, Danger, Storm, Glide, Village, Wreck, Crown, Lanterns, Relay;
 
         static float[] Sample(float time, Func<float, float> waveform)
         {
@@ -64,6 +64,7 @@ public partial class VoyageAudio
         readonly float[] keel = Sample(1.7f,t => Math.Min(1,28*t)*Decay(t,2.8f)*
             (.63f*Sin(110*t+.11f*Sin(3.8f*t))+.35f*Sin(221.1f*t)+.19f*Sin(330.3f*t)+.11f*Sin(554*t)));
         readonly float[] reeds = Sample(1, t => Organ(220, t));
+        readonly float[] choir = Sample(3, t => VoicePair(293.66f, t));
         readonly float[] chime = Sample(1.6f, t => Bell(880, t));
         readonly float[] pipe = Sample(3, Flute);
         readonly float[] fiddle = Sample(3, t => Math.Min(1, 7 * t) *
@@ -94,7 +95,7 @@ public partial class VoyageAudio
             int phrase = bar / 4;
             var chord = Chart[bar % Chart.Length];
             float stride = Math.Max(Land, Motion) * (1 - Glide);
-            float drive = Math.Max(stride * .55f + .33f * Relay, Danger);
+            float drive = Math.Max(stride * (.55f - .38f * Crown) + .33f * Relay, Danger);
             float beat = .29f - .035f * stride - .04f * Danger - .02f * Storm - .045f * Relay;
             untilPulse = (int)(Rate * beat);
             bool reply = (phrase % 4 == 1 || phrase % 4 == 3) && (phrase / 8 + phrase) % 3 != 0;
@@ -103,7 +104,10 @@ public partial class VoyageAudio
             {
                 Strike(fiddle, chord.Root - 45, beat * 6.25f, .074f + .036f * Danger);
                 Strike(lute, chord.Root + 12 - 62, 1.65f, .14f, -.25f);
+                Strike(choir, chord.Third - 62, beat * 6.3f, .11f * Crown, -.39f);
             }
+            if (eighth == 1)
+                Strike(choir, chord.Fifth + 12 - 62, beat * 4.8f, .082f * Crown * Crown, .39f);
             if (eighth is 1 or 3 or 5)
             {
                 int pitch = eighth == 3 ? chord.Fifth : chord.Third;
@@ -145,7 +149,7 @@ public partial class VoyageAudio
                 if (reply || Storm > .5f)
                     Strike(lute, note - 62, 1.12f, .082f, -.22f);
                 else
-                    Strike(pipe, note - 69, beat * length * .93f, .082f - .018f * Danger, .16f);
+                    Strike(pipe, note - 69, beat * length * .93f, .082f - .018f * Danger - .04f * Crown, .16f);
             }
             if (eighth is 0 or 3)
                 Strike(drum, eighth == 0 ? 0 : 5, .54f, drive * (eighth == 0 ? .17f : .12f));

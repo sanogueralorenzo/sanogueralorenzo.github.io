@@ -39,7 +39,7 @@ public partial class Game
     {
         if (!Received(letter) && log.Letters != 0)
             letter = System.Numerics.BitOperations.TrailingZeroCount((uint)log.Letters);
-        ShowPage(Page.Post);
+        Open(Page.Post);
     }
 
     void Stove(Vector2 at,Color color)

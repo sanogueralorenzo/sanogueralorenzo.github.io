@@ -8,6 +8,8 @@ public partial class Beacons : Node3D
     readonly Dictionary<Stop,Node3D> locals = new();
     readonly Dictionary<Secret,Node3D> secrets = new();
     readonly Node3D[] lanterns = new Node3D[3];
+    float release;
+    Node3D watch = null!;
     Node3D car = null!, village = null!, wreck = null!, pip = null!, chart = null!, mara = null!;
 
     public override void _Ready()
@@ -22,6 +24,7 @@ public partial class Beacons : Node3D
         AddChild(secrets[Secret.Relay] = SalvageArt.Signal(true));
         AddChild(secrets[Secret.Salvage] = SalvageArt.Cargo());
         AddChild(secrets[Secret.Chimes] = SalvageArt.Chimes());
+        AddChild(watch = SalvageArt.Signal(false));
         AddChild(car = SalvageArt.Gondola());
         AddChild(village = SalvageArt.Signal(true));
         AddChild(wreck = SalvageArt.Signal(false));
@@ -63,7 +66,7 @@ public partial class Beacons : Node3D
             if (stop==Stop.Runner && v.Beach is { Sliding:true } rider)
             {
                 actor.Visible = true;
-                actor.Position = NativeStage3D.Point(v.Island.Position+rider.Position,.205f+rider.Elevation*.01f);
+                actor.Position = NativeStage3D.Point(v.Island.Position+rider.Platform,.205f+rider.PlatformHeight*.01f);
                 actor.Rotation = new(0,-rider.Heading,.05f*Mathf.Sin(9*t));
                 continue;
             }
@@ -94,10 +97,31 @@ public partial class Beacons : Node3D
             if (stop is Stop.Shell or Stop.Conch or Stop.Pearl)
                 actor.Scale = Vector3.One*(shore.HasLight(stop) && !shore.Chorus ? .55f : 1);
             if (stop==Stop.Letter) actor.Position += Vector3.Up*(.18f+.067f*Mathf.Sin(t*3));
-            if (stop is Stop.Cook or Stop.Keeper or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
+            if (stop is Stop.Sal or Stop.Cook or Stop.Keeper or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
             {
                 var d = shore.Position-site;
                 actor.Rotation = new(.04f*Mathf.Sin(t*2),d.Length()<250 ? -Mathf.Atan2(d.X,-d.Y) : Mathf.Pi,0);
+            }
+        }
+        watch.Visible = v.Mode==VoyageMode.Ashore && v.Beach is { Lantern:true } bearer && (!bearer.Released || bearer.Guarded);
+        if (watch.Visible)
+        {
+            var captain = v.Beach!;
+            var point = NativeStage3D.Point(v.Island.Position+captain.Position,.79f+captain.Elevation*.01f);
+            var drift = NativeStage3D.Point(Itinerary.Pier-captain.Position).Normalized();
+            float lift = Mathf.Sin(t*2)*.072f;
+            if (!captain.Released) release = t;
+            float age = Mathf.Min(1,(t-release)*.25f);
+            if (captain.LookingBack)
+            {
+                watch.Position = point + drift*(.58f+age*7) + Vector3.Up*(lift+age*1.61f)
+                    - Vector3.Up.Cross(drift)*(1.04f+age*2.58f);
+                watch.Scale = Vector3.One;
+            }
+            else
+            {
+                watch.Position = point + new Vector3(-.43f,lift+.22f,.15f);
+                watch.Scale = Vector3.One*.51f;
             }
         }
         var signal = v.Beach?.Signal;
@@ -115,7 +139,7 @@ public partial class Beacons : Node3D
             lantern.Rotation = Vector3.Zero;
             lantern.Scale = Vector3.One * Mathf.Lerp(.55f,1f,Mathf.SmoothStep(0,92,V2.Distance(v.Beach!.Position,atSignal)));
         }
-        pip.Visible = v.Skiff.HasValue;
+        pip.Visible = v.Skiff.HasValue && v.Beach==null;
         if (v.Skiff is { } position)
         {
             var to = v.Refuge - position;
@@ -137,7 +161,7 @@ public partial class Beacons : Node3D
         {
             var at = v.Island.Position + Shore.Beacon + new V2(86, 60);
             mara.Position = NativeStage3D.Point(at, v.Beach!.Map.Peak*.01f+.217f + .02f * Mathf.Sin(t * 4));
-            mara.Rotation = new(0, 2.26f, .04f * Mathf.Cos(t * 4));
+            mara.Rotation = new(0, 2.26f, .04f * Mathf.Cos(t * 4) + .19f*Mathf.Exp(-Mathf.Pow((finale-1.6f)*6,2)));
             mara.Scale = Vector3.One * Math.Max(.001f, Mathf.SmoothStep(.4f, 1.6f, finale));
         }
     }

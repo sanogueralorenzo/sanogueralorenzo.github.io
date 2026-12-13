@@ -130,7 +130,7 @@ public partial class ShoreEffects
             paint.Arc(p,radius * (.74f+t*.26f),0,Mathf.Tau,.086f*(1-t),tint,48);
             paint.Arc(p,radius,0,Mathf.Tau,.031f,new(Pearl,1-t),48);
         }
-        else if ((end - p).Length() > radius + .01f)
+        else if (ev.HalfAngle == 0)
         {
             var d = end-p;
             for (int i = -2; i <= 2; i++)
@@ -142,8 +142,22 @@ public partial class ShoreEffects
         else
         {
             float angle = Mathf.Atan2(end.Z-p.Z,end.X-p.X);
-            for (int i = 0; i < 4; i++)
-                paint.Arc(p+Vector3.Up*.04f*i,radius*(1-.114f*i),angle-1+t,.96f,.073f*(1-t),i==0 ? new(Pearl,1-t) : tint);
+            float spread = ev.HalfAngle;
+            float edge = radius*(1-.21f*Mathf.Pow(1-t,4));
+            float thickness = .14f*(1-t);
+            for (int i=0;i<24;i++)
+            {
+                float u=i/24f, v=(i+1)/24f;
+                var a=Polar(angle+spread*(2*u-1),1);
+                var b=Polar(angle+spread*(2*v-1),1);
+                float w=thickness*Mathf.Sin(u*Mathf.Pi), z=thickness*Mathf.Sin(v*Mathf.Pi);
+                paint.Ribbon(p+a*edge,p+b*edge,w,z,tint);
+                paint.Ribbon(p+a*(edge+w*.45f),p+b*(edge+z*.45f),w*.38f,z*.38f,new(Pearl,1-t));
+                if (i%3!=0) continue;
+                float r = edge*(.89f-.075f*Mathf.Cos(i*4));
+                var tip=p+a*r;
+                paint.Ribbon(tip-a*(.51f*(1-t)),tip,.003f,.044f,new(Gold,1-t));
+            }
         }
     }
 }

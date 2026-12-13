@@ -7,7 +7,6 @@ public static partial class EnvironmentArt3D
 {
     static bool OnBridge(Isle place,Vector3 p)
     {
-        if (place==Isle.Crown) return false;
         var bridge = Itinerary.Terrain[(int)place].Summit;
         System.Numerics.Vector2 at = new(p.X*100,p.Z*100);
         return System.Numerics.Vector2.Distance(bridge.Nearest(at),at) < bridge.Width+80;

@@ -5,8 +5,18 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
+    static string MissingNotes(Shore shore)
+    {
+        var names = new System.Collections.Generic.List<string>(2);
+        if (!shore.HasLight(Stop.Shell)) names.Add("Shell");
+        if (!shore.HasLight(Stop.Conch)) names.Add("Conch");
+        if (!shore.HasLight(Stop.Pearl)) names.Add("Pearl");
+        return string.Join(" and ",names);
+    }
+
     public override void _Draw()
     {
+        seaMarkers.Clear();
         if (Playing) DrawVoyage();
         if (!Playing) DrawMenu();
         if (log.Unsaved)
@@ -43,7 +53,7 @@ public partial class Game
                 return $"[ {Use} ]   {PortAction(shore)}";
             if (run.LitHere && run.AtBell && shore.Sailcloth) return $"[ {Use} ]   Glide to the pier";
             if (run.LitHere) return run.AtPier ? $"[ {Use} ]   Board ship" : "Return to the pier";
-            if (run.AtBell) return $"[ {Use} ]   Light the beacon";
+            if (run.AtBell) return run.Stage==2 ? $"[ {Use} ]   Answer Mara" : $"[ {Use} ]   Light the beacon";
             return shore.Objective;
         }
         if (run.Lanterns.Count > 0) return $"Collect Pip’s lanterns   ·   {3-run.Lanterns.Count}/3";
@@ -72,6 +82,11 @@ public partial class Game
         }
         if (beach is { LookingBack:true })
         {
+            if (beach.Guarded)
+            {
+                Frame(new(487,757,466,47),new(Dark,.87f),new(Brass,.53f),11);
+                Label("Sal’s crew takes the first hit for you",720,779,23,Paper,title,433);
+            }
             Frame(new(601,831,238,44),new(Dark,.87f),new(Brass,.53f),11);
             Label($"[ {Use} ]   Step away",720,853,19,Paper,bold,450,true);
             return;
@@ -83,11 +98,22 @@ public partial class Game
             DrawArc(captain,23,0,Mathf.Tau,48,Dark,7,true);
             DrawArc(captain,23,0,Mathf.Tau,48,Brass,3,true);
             Label(Port,720,51,33,Paper,title,580,true);
-            Label(beach.Secret switch
+            Label(beach switch
             {
-                Secret.Chest => "Follow the red pennants beyond the pine to Wren’s post.",
-                Secret.Relay => "Light two roofs. Ride the lift to Wick’s market.",
-                Secret.Salvage => "Sign the articles. Hire one hand for the voyage.",
+                { Delivering:true } => "Bring the letter to Fig’s striped stall by the pier.",
+                { BeaconLit:true } => "The beacon is lit. Return to your ship at the pier.",
+                { LetterReturned:true } => "Fig’s bell recharges Pulse faster. Climb to the beacon.",
+                { AskedWren:true } => "Find Fig’s letter at the shrine on the far ridge.",
+                { Secret:Secret.Chest } => "Follow the red pennants beyond the pine to Wren’s post.",
+                { Oiled:true } => "Wind oil is aboard. Follow the lanterns to the beacon.",
+                { Secret:Secret.Relay, Lights:>=2 } => "Collect wind oil from Wick at the market.",
+                { Secret:Secret.Relay } => $"Roofs lit   {beach.Lights}/2   ·   Ride the lift to Wick’s market.",
+                { Hired:true } => $"{(beach.Crew==Stop.Diver ? "Minnow" : "Pike")} has signed on. Climb the ratlines to the beacon.",
+                { Charter:true } => "Hire Minnow for mines or Pike for a harpoon.",
+                { Secret:Secret.Salvage } => "Sign the articles. Hire one hand for the voyage.",
+                { Lights:>0 and <3 } => $"Mara’s song   {beach.Lights}/3   ·   Still to find   {MissingNotes(beach)}",
+                { Lantern:true, Released:false } => "Float Sal’s lantern at the overlook.",
+                { Chorus:true } => "Touch any shell to ride Mara’s song to the beacon trail.",
                 _ => "Mara’s song echoes from three peaks east of the pine."
             },720,795,19,Paper,bold,665,true);
             Label($"[ {Use} ]   Lower spyglass",720,854,20,Paper,bold,450,true);
@@ -111,10 +137,30 @@ public partial class Game
         DrawCircle(new(226,78),6,Ink);
         Jewel(new(226,78),3,Paper);
         Label($"{banked}",252,78,17,Paper,bold,34);
+        if (healLife > 0)
+        {
+            float alpha = Mathf.Min(1,healLife * 4);
+            Frame(new(305,40,184,44),new(Dark,.88f*alpha),new(SeaGlass,.72f*alpha),10);
+            Label(recovery,397,62,21,new(SeaGlass,alpha),bold,166);
+        }
         var boss = beach?.Crown ?? run.Enemies.Find(e => e.Kind == EnemyKind.Vesper);
         Frame(new(513,25,414,60),new(Dark,.86f),new(Brass,.65f),14);
         Label(Goal(),720,53,22,run.CanDock || run.AtBell && !run.LitHere || run.AtPier && run.LitHere ? Brass : Paper,bold,377);
-        if (boss is { Health: > 0 }) Bar(535,79,370,10,boss.Health/boss.MaxHealth,Danger);
+        if (boss is { Health: > 0 })
+        {
+            Bar(535,79,370,10,boss.Health/boss.MaxHealth,Danger);
+            if (beach!=null)
+            {
+                void Verse(float threshold)
+                {
+                    float x = 537+366*threshold;
+                    DrawRect(new(x-2,79,4,10),Dark);
+                    DrawRect(new(x-1,77,2,6),Brass);
+                }
+                Verse(Shore.SecondVerse);
+                Verse(Shore.LastVerse);
+            }
+        }
         else for (int i=0;i<3;i++)
         {
             float x = 692+i*28;
@@ -173,8 +219,10 @@ public partial class Game
         {
             string errand = area.CanSlide ? "Ride the cargo line from the golden figurehead to the rigger" :
                 area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
+                area.Lantern && !area.Released && area.Lights>0 ? $"Mara’s shells   {area.Lights}/3   ·   Float Sal’s lantern at the overlook" :
+                area.Lights is >0 and <3 && area.Secret==Secret.Chimes ? $"Mara’s song   ·   {area.Lights}/3 shells on the eastern peaks" :
+                area.Lantern && !area.Released ? "Float Sal’s lantern at the overlook above your ship" :
                 area.Chorus && !area.Clear ? "Mara will silence Vesper at the start of each verse" :
-                area.Lights is >0 and <3 && area.Secret==Secret.Chimes ? $"Find Mara’s song   ·   {area.Lights}/3 shells" :
                 area.Lights is >0 and <4 && area.Secret==Secret.Relay ? $"Light the rooftops   ·   {area.Lights}/4 lanterns" :
                 area.Delivering ? "Take the letter to Fig by the pier" : area.AskedWren && !area.Mail ? "Find Fig’s letter at the far shrine" :
                 area.Caught && !area.Fed ? $"Bring the {Fish} to {Cook}" :
@@ -191,7 +239,7 @@ public partial class Game
         else if (beach == null && run.Stage == 0 && run.Wave == 2)
             Label("Pulse interrupts nearby attacks   ·   Boost to dodge",720,834,21,Paper,bold,680,true);
         else if (run.Gift != Blessing.None && beach == null)
-            Label($"{Arms[run.Weapon]}   ·   {run.Gift}",720,834,20,Brass,bold,580,true);
+            Label($"{ShipGear}   ·   {run.Gift}",720,834,20,Brass,bold,580,true);
     }
 
     void Marker(V2 target, string name, Color color)
@@ -204,11 +252,14 @@ public partial class Game
         var dir = ratio > 1 ? delta.Normalized() : Vector2.Down;
         if (ratio == 1) pos -= Vector2.Down*46;
         var tip = pos + dir * (7 + Mathf.Sin(clock * 3)*3);
+        DrawColoredPolygon([tip+dir*22,tip-dir*7+dir.Orthogonal()*14,tip-dir*7-dir.Orthogonal()*14],Dark);
         DrawColoredPolygon([tip+dir*17,tip-dir*4+dir.Orthogonal()*10,tip-dir*4-dir.Orthogonal()*10],color);
-        if (name.Length==0) return;
         pos.Y += dir.Y < -.5f ? 30 : -30;
         pos.X = Mathf.Clamp(pos.X,120,1320);
-        Frame(new(pos.X-101,pos.Y-19,202,38),new(Dark,.86f),new(color,.66f),9);
+        var bounds = name.Length == 0 ? default : new Rect2(pos.X-101,pos.Y-19,202,38);
+        if (run.Beach == null) seaMarkers.Add((bounds,tip,target));
+        if (name.Length == 0) return;
+        Frame(bounds,new(Dark,.86f),new(color,.66f),9);
         Label(name,pos.X,pos.Y,18,color,bold,190);
     }
 }

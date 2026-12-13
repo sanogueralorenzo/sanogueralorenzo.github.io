@@ -118,8 +118,8 @@ public static partial class EnvironmentArt3D
         var center = NativeStage3D.Point(hill.Center-origin);
         var rng = new SeedRandom(81109+seed*537);
         const int sides = 40;
-        var shade = new Color(island==Isle.Wreck ? "563c49" : "15595b");
-        var lime = new Color(island==Isle.Wreck ? "d38450" : "a0bf53");
+        var shade = new Color(island switch { Isle.Wreck=>"563c49", Isle.Crown=>"322f62", _=>"15595b" });
+        var lime = new Color(island switch { Isle.Wreck=>"d38450", Isle.Crown=>"5ca7bb", _=>"a0bf53" });
         var last = new Vector3[sides];
         for (int j=0;j<7;j++)
         {
@@ -148,6 +148,13 @@ public static partial class EnvironmentArt3D
                 var point=origin+new V2(p.X,p.Z)*100;
                 if (map.Areas.Any(t=>V2.Distance(point,t.Center)<t.Radius+31) ||
                     map.Trails.Any(t=>V2.Distance(point,t.Nearest(point))<t.Width+63)) continue;
+                if (island==Isle.Crown)
+                {
+                    float height = rng.Range(.55f,1.4f);
+                    art.Tube(p-Vector3.Up*1.82f,p+Vector3.Up*height,.73f,.51f,Stone,6);
+                    if (i%4==0) TideCrystal(art,p+Vector3.Up*height,rng.Range(1.05f,2.21f));
+                    continue;
+                }
                 if (island==Isle.Wreck)
                 {
                     if (i%6==0) DriftCoral(art,p,ref rng);

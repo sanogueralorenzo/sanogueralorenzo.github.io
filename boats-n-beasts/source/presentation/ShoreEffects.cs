@@ -77,7 +77,7 @@ public partial class ShoreEffects : Node3D
             from = to;
         }
     }
-    public void Sync(Voyage v, float clock, float dt)
+    public void Sync(Voyage v, float clock, float finale)
     {
         time = clock;
         paint.Begin();
@@ -103,10 +103,35 @@ public partial class ShoreEffects : Node3D
             }
             else if (v.SeaClear) Mark(Point(v.Dock, .05f), Gold);
         }
-        else Land(v, shore);
+        else
+        {
+            Land(v,shore);
+            if (finale>0) LastLight(finale);
+        }
         Sparks(shore == null);
         paint.End();
     }
+    void LastLight(float finale)
+    {
+        var bell=Point(Shore.Beacon);
+        void Chime(Vector3 from,float age,Color color)
+        {
+            if (age<=0 || age>=1) return;
+            float wave = Mathf.Sqrt(age);
+            paint.Arc(from,2.3f*wave,0,Mathf.Tau,.032f*(1-age),new(color,1-age),64);
+            for (int i=0;i<18;i++)
+            {
+                float angle = i*Mathf.Tau/18;
+                var p = from+Polar(angle,1.65f*wave)+Vector3.Up*(.24f+age*(.58f+.34f*Mathf.Sin(17*i)));
+                paint.Triangle(p-Vector3.Right*.023f,p+Vector3.Right*.023f,p+Vector3.Up*.117f,new(color,1-age));
+            }
+        }
+        Chime(bell,finale,Pearl);
+        Chime(bell,finale-.34f,Pearl);
+        Chime(bell,finale-.56f,Pearl);
+        Chime(bell+new Vector3(.86f,0,.6f),(finale-1.6f)*.59f,Gold);
+    }
+
     void Land(Voyage v, Shore shore)
     {
         Position = Point(v.Island.Position, shore.Elevation*.01f);

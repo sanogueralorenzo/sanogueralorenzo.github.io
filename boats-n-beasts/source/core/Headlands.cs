@@ -47,7 +47,7 @@ public sealed class Headlands
             new(new(-sign*1120, style == 2 ? 2240 : 2420), 395, 55),
             new(new(-sign*(style==1 ? 940 : style==3 ? 960 : 1240), style == 1 ? 710 : 980), 421, 340),
             new(new(sign*(style==3 ? 1040 : 1270), style == 3 ? 2520 : 2320), 404, 158),
-            new(Vector2.Zero, 552, style==0 ? 1190 : style==1 ? 1460 : style==2 ? 1510 : 480),
+            new(Vector2.Zero, 552, style==0 ? 1190 : style==1 ? 1460 : style==2 ? 1510 : 1710),
             .. Backcountry(style)
         ];
         Slopes = style==0 ? [
@@ -77,7 +77,16 @@ public sealed class Headlands
             (11,new(new(335,-2870),827,981)),
             (12,new(new(1310,-1670),995,974)),
             (13,new(new(1330,-78),842,905))
-        ] : [];
+        ] : [
+            (6,new(new(1850,286),799,382)),
+            (7,new(new(2410,-817),742,658)),
+            (8,new(new(3850,-1407),665,818)),
+            (10,new(new(1870,-1880),876,883)),
+            (11,new(new(993,-2250),942,1110)),
+            (12,new(new(-187,-1688),911,1260)),
+            (13,new(new(-964,-1046),805,1360)),
+            (14,new(new(-867,-119),716,1180))
+        ];
         Pine = new(style==0 ? 195 : style==1 ? -119 : style==2 ? 110 : 0,-271);
         buildings = [
             (Port + new Vector2(-sign*232,-250),106),
@@ -111,7 +120,15 @@ public sealed class Headlands
                 (Areas[12].Center+new Vector2(-40,-218),94),
                 (Areas[12].Center+new Vector2(224,-218),88),
                 (Areas[13].Center+new Vector2(245,-45),76)
-            } : []
+            } : new (Vector2,float)[] {
+                (Areas[7].Center+new Vector2(-264,71),69),
+                (Areas[8].Center+new Vector2(0,-303),112),
+                (Areas[9].Center+new Vector2(290,99),105),
+                (Areas[10].Center+new Vector2(91,-220),71),
+                (Areas[11].Center+new Vector2(-48,-175),105),
+                (Areas[12].Center+new Vector2(0,-232),84),
+                (Areas[13].Center+new Vector2(-166,-147),76)
+            }
         ];
         Crossing Join(int from, int to, float width,Trail kind=Trail.Bridge)
         {
@@ -127,17 +144,18 @@ public sealed class Headlands
                   Join(13,8,71),Join(8,9,72),Join(9,4,81)],
             2 => [Join(3,6,91,Trail.Ridge),Join(6,7,67),Join(7,8,62),Join(6,9,85,Trail.Ridge),Join(9,8,70),
                   Join(9,10,94),Join(10,11,82,Trail.Ladder),Join(11,12,95,Trail.Ridge),Join(12,13,91)],
-            _ => [Join(3,6,85,Trail.Ridge),Join(6,7,74,Trail.Ridge),Join(7,8,64),Join(8,9,86,Trail.Ridge),Join(9,6,72)]
+            _ => [Join(3,6,85,Trail.Ridge),Join(6,7,91,Trail.Ridge),Join(7,8,68),Join(9,8,73,Trail.Ridge),Join(6,9,72),
+                  Join(7,10,87,Trail.Ladder),Join(10,11,91,Trail.Ridge),Join(11,12,87),Join(12,13,94,Trail.Ridge),Join(13,14,92)]
         };
         int[] ascent = style switch
         {
             0 => [0,1,3,10,11,12,13,14,5],
             1 => [0,1,3,6,7,10,11,12,13,5],
             2 => [0,1,3,6,9,10,11,12,13,5],
-            _ => [0,1,5]
+            _ => [0,1,3,6,7,10,11,12,13,14,5]
         };
         int approach = ascent[^2];
-        Trails = [Join(0,1,94,Trail.Ridge),Join(approach,5,85),Join(0,2,68),Join(2,3,60,Trail.Ladder),Join(1,3,style<=2 ? 87 : 63,Trail.Ridge),Join(0,4,71),Join(4,1,64,style==1 ? Trail.Bridge : Trail.Ridge),.. spur];
+        Trails = [Join(0,1,94,Trail.Ridge),Join(approach,5,85),Join(0,2,68),Join(2,3,60,Trail.Ladder),Join(1,3,87,Trail.Ridge),Join(0,4,71),Join(4,1,64,style==1 ? Trail.Bridge : Trail.Ridge),.. spur];
         if (style==1) Cable = Trails.Single(t=>t.Lift);
         uphill = new int[Areas.Length];
         downhill = new int[Areas.Length];
@@ -158,8 +176,8 @@ public sealed class Headlands
         {
             Junction(6,3,3);
             Junction(7,style==2 ? 8 : 6,6);
-            Junction(8,style>=2 ? 9 : 7,style==3 ? 9 : 7);
-            Junction(9,6,6);
+            Junction(8,style==2 ? 9 : 7,7);
+            Junction(9,style==3 ? 8 : 6,6);
         }
         for (int i=1;i<ascent.Length;i++)
         {
@@ -184,7 +202,10 @@ public sealed class Headlands
               new(new(-200,-1930),365,1020),new(new(180,-3190),368,1350),
               new(new(1610,-1880),420,1390),new(new(1710,235),390,1430)],
         _ => [new(new(2220,535),453,485),new(new(2770,-880),384,810),
-              new(new(4040,-1770),432,1060),new(new(4080,130),503,320)]
+              new(new(4040,-1770),432,1060),new(new(4080,130),503,420),
+              new(new(2410,-2220),374,1180),new(new(1180,-2680),360,1330),
+              new(new(-150,-2170),409,1480),new(new(-1240,-1190),355,1570),
+              new(new(-1220,120),370,1640)]
     };
 
     public Vector2 RunnerStart => Areas[13].Center+new Vector2(123,215);

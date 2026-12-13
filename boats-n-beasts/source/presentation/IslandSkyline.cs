@@ -134,6 +134,7 @@ public static partial class EnvironmentArt3D
             {
                 var p = Around(-.85f+i*.324f,5.81f);
                 p.X *= side;
+                if (OnBridge(Isle.Crown,p)) continue;
                 var tip = p + P(-side*.44f,1.94f-i*.23f,0);
                 var joint = p.Lerp(tip,.58f)+P(.61f*side,0,.21f);
                 art.Tube(p,joint,.338f,.256f,slab,7);

@@ -12,7 +12,7 @@ public sealed class Shot
     public WeaponKind Kind; public int Pierce, Bounces;
     public HashSet<int> Hit = new();
 }
-public readonly record struct GameEvent(string Kind, Vector2 Position, float Value = 0, Vector2 End = default);
+public readonly record struct GameEvent(string Kind, Vector2 Position, float Value = 0, Vector2 End = default, float HalfAngle = 0);
 public readonly record struct SailInput(Vector2 Move, bool Boost, bool Attack, bool Interact);
 public sealed partial class Voyage
 {
@@ -130,9 +130,9 @@ public sealed partial class Voyage
             Lit++;
             shore.BeaconLit = true;
             SilverEarned += Stage == 1 && Risky ? 5 : 3;
-            Events.Add(new("bell", shore.Position));
+            Events.Add(new("bell", Shore.Beacon));
             Mode = Stage == 2 ? VoyageMode.Victory : VoyageMode.Blessing;
-            Heal(20 + (Stage == 1 && !Risky ? 25 : 0) + (Charm == Keepsake.Bell ? 15 : 0));
+            if (Stage<2) Heal(20 + (Stage == 1 && !Risky ? 25 : 0) + (Charm == Keepsake.Bell ? 15 : 0));
         }
         else if (AtBell && shore.Sailcloth) shore.TakeFlight(true);
         else if (LitHere && AtPier)

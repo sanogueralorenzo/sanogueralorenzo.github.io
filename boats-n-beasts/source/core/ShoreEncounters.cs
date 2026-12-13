@@ -23,6 +23,7 @@ public sealed partial class Shore
     public bool Seeking { get; private set; }
     public Vector2 Relic { get; private set; }
     public Enemy? Crown { get; private set; }
+    public const float SecondVerse = .68f, LastVerse = .32f;
     int nextId, pattern, phase, silencedPhase = -1;
     float respite, warningDelay;
     bool buried;
@@ -136,7 +137,7 @@ public sealed partial class Shore
             else if ((respite -= dt) <= 0) StartWave();
             return;
         }
-        if (Crown != null && !buried && phase < 2 && Crown.Health <= Crown.MaxHealth * (phase == 0 ? .68f : .32f))
+        if (Crown != null && !buried && phase < 2 && Crown.Health <= Crown.MaxHealth * (phase == 0 ? SecondVerse : LastVerse))
             Burrow();
         warningDelay -= dt;
         for (int i = Warnings.Count - 1; i >= 0; i--)
@@ -153,8 +154,15 @@ public sealed partial class Shore
                 events.Add(new("riposte", Position));
             }
             if (!caught || Invulnerable > 0) continue;
-            DamageTaken += hit.Damage;
             Invulnerable = .82f;
+            if (Guarded)
+            {
+                Guarded = false;
+                events.Add(new("watch",Position));
+                events.Add(new("tide",Position,155));
+                continue;
+            }
+            DamageTaken += hit.Damage;
             Hurt = .23f;
             events.Add(new("hurt", Position, hit.Damage));
         }
@@ -229,14 +237,14 @@ public sealed partial class Shore
         boss.Direction = Unit(Position - boss.Position, Vector2.UnitY);
         boss.Time = boss.Burn = boss.HitFlash = 0;
         boss.ResetAttack();
-        pattern = phase;
+        pattern = phase==2 ? 4 : 2;
         Enemies.Add(boss);
         events.Add(new("rise", boss.Position, phase));
     }
 
     void CrownAttack(Enemy e)
     {
-        if (Chorus && pattern==phase && silencedPhase!=phase)
+        if (Chorus && silencedPhase!=phase)
         {
             silencedPhase = phase;
             e.AttackClock = 2.4f;

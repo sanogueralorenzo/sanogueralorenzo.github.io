@@ -22,6 +22,17 @@ public partial class VoyageAudio
 
     static float Mara(float t) => Bell(440, t) + Bell(523.25f, t - .34f) + Bell(587.33f, t - .56f);
 
+    static float VoicePair(float hz, float t)
+    {
+        if (t <= 0) return 0;
+        float swell = Math.Min(1, t * 3.8f);
+        float phase = hz * t - .24f * (1 - Decay(t, 12));
+        float a = phase + .052f * Sin(t * 4.8f) * swell;
+        float b = phase * 1.004f + .067f * Sin(t * 5.1f);
+        return swell * (.36f * Sin(a) + .27f * Sin(b) + .21f * Sin(2 * a) +
+            .12f * Sin(2 * b) + .08f * Sin(3 * a) + .036f * Sin(5 * b));
+    }
+
     static float Organ(float hz, float t)
     {
         if (t <= 0) return 0;
@@ -75,6 +86,9 @@ public partial class VoyageAudio
         Add("choice", .68f, -15, t => Pluck(t, 440) + Pluck(t - .068f, 659));
         Add("answer",1.6f,-11,t => Pluck(t,220) + .6f*Bell(293.66f,t-.14f));
         Add("signal", 2.72f, -10, t => Mara(t) + .21f * Mara(t - .85f), gap: 1250);
+        float Answer(float hz, float t) => t <= 0 ? 0 : VoicePair(hz, t) * Decay(t, 2.7f);
+        Add("chorus", 3.7f, -10, t => Mara(t) + Answer(220, t - .83f) +
+            Answer(261.63f, t - 1.25f) + Answer(293.66f, t - 1.55f), gap: 2600);
         Add("note1", 1.63f, -10, t => Bell(440, t));
         Add("note2", 1.63f, -10, t => Bell(523.25f, t));
         Add("note3", 1.83f, -10, t => Bell(587.33f, t));
@@ -145,9 +159,8 @@ public partial class VoyageAudio
         Add("clear", 1.85f, -12, t => Pluck(t, 146.83f) + Pluck(t - .07f, 220) +
             Pluck(t - .14f, 293.66f) + Bell(880, t - .31f));
         Add("rescue", 2.65f, -10, t => Blast(t) + Mara(t - .18f));
-        Add("victory", 3.45f, -11, t => Mara(t) + Pluck(t, 174.61f) + Pluck(t - .34f, 261.63f) +
-            Pluck(t - .56f, 293.66f) + .62f * Bell(880,t - 1.18f) + .62f * Bell(1046.5f,t - 1.52f)
-            + .62f * Bell(1174.66f,t - 1.74f) + Organ(146.83f,t - 1.74f));
+        Add("victory", 3.8f, -10, t => Mara(t) + .56f * Pluck(t, 146.83f) + .48f * Pluck(t - .34f, 220) +
+            .45f * Pluck(t - .56f, 293.66f) + Bell(698.46f, t - 1.6f) + Answer(293.66f, t - 1.6f));
         Add("defeat", 2.84f, -11, t => .56f * Blast(t) + Bell(293.66f, t) + Bell(261.63f, t - .42f) +
             Bell(220, t - .87f) + Pluck(t - 1.24f, 146.83f));
 
@@ -155,6 +168,8 @@ public partial class VoyageAudio
         Add("lift", 3.2f, -16, t => Impact(t, 98) + Windlass(t) * Math.Min(1, (3.2f - t) * 4));
         Add("moor", 1.3f, -15, t => Impact(t, 78) + (t > .09f ? Timber(t - .09f) : 0) + .64f * Bell(659.25f, t - .14f));
 
+        Add("watch", 2.12f, -15, t => Bell(220, t) + Bell(293.66f, t - .46f));
+        cues["sal"] = cues["watch"];
         cues["boostStart"] = cues["dash"];
         cues["aura"] = cues["bulwark"] = cues["pulse"];
         cues["bloomExplosion"] = cues["bossExplosion"] = cues["explosion"];
