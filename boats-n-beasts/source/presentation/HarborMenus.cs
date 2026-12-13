@@ -117,6 +117,8 @@ public partial class Game
         Panel("At anchor",controllerLost && !Pad ? "Controller disconnected   ·   Reconnect or use the keyboard" : location,1030,690);
         string order = run.Beach switch
         {
+            { PlayingSlide:true } slide =>
+                $"Coin slide   ·   {(slide.InsideRing ? "In the ring" : "Outside the ring")}   ·   Stop on gold for 1 silver",
             { Searching:true, Secret:Secret.Relay } relay =>
                 $"Lantern run   ·   {relay.Recovered}/3   ·   Next stop   {RelayTarget(relay)}   ·   {Mathf.CeilToInt(Shore.RelayTime-relay.SearchTime)}s",
             { Exploring:false } => $"{Goal()}   ·   {ClosedTrails}",

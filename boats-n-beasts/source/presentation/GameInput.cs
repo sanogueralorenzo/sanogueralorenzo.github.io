@@ -292,7 +292,7 @@ public partial class Game
         pressed = -1;
         if (page == Page.Reunion)
         {
-            if (screenAge >= .35f && (k is Key.Enter or Key.KpEnter or Key.Escape || joy is JoyButton.A or JoyButton.B or JoyButton.Start))
+            if (ocean.Finale >= (log.Wins==1 ? 2.6f : .35f) && (k is Key.Enter or Key.KpEnter or Key.Escape || joy is JoyButton.A or JoyButton.B or JoyButton.Start))
                 ShowPage(Page.Result);
             return;
         }

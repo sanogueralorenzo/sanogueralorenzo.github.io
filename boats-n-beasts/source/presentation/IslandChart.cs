@@ -47,14 +47,20 @@ public partial class Game
         Vector2 At(V2 p) => ChartBounds.GetCenter()+new Vector2(p.X-map.MidpointX,p.Y-(north+south)*.5f)*scale;
         var destination = DrawChartLand(shore,At,scale,ref rng);
         bool launch = shore.BeaconLit && shore.Sailcloth && !shore.Flying && run.AtBell;
-        bool showRide = shore.Flying || shore.CanSlide || launch;
+        bool atLoft = shore.BeaconLit && shore.Nearby==Stop.Canvas;
+        bool loft = atLoft || !launch && shore.GuideToLoft && destination==shore.Site(Stop.Canvas);
+        bool song = shore.AtSong;
+        bool showRide = shore.Flying || shore.CanSlide || launch || loft || song;
         if (showRide)
         {
+            var start = loft && !atLoft ? shore.Site(Stop.Canvas) : shore.Position;
             var route = new Vector2[33];
             for (int i=0;i<route.Length;i++)
             {
                 float t = i/32f;
-                route[i] = At(launch ? V2.Lerp(shore.Position,Headlands.Port,t) : shore.FlightPoint(t));
+                route[i] = At(loft ? Shore.LoftFlight(start,t) :
+                    song ? V2.Lerp(start,shore.Destination,t) :
+                    launch ? V2.Lerp(start,Headlands.Port,t) : shore.FlightPoint(t));
             }
             DrawPolyline(route,Dark,8,true);
             DrawPolyline(route,SeaGlass,4,true);
@@ -229,7 +235,7 @@ public partial class Game
         DrawLine(Point(5),At(Shore.Beacon),new("664533"),3,true);
         DrawLine(Point(0),At(Headlands.Jetty),outline,12,true);
         DrawLine(Point(0),At(Headlands.Jetty),Brass,7,true);
-        var start = shore.Flying ? shore.Destination : shore.Position;
+        var start = shore.TrailStart;
         var last = At(start);
         if (shore.ChoosingCrew)
         {
@@ -252,7 +258,8 @@ public partial class Game
 
     void ChartKey(Shore shore,Func<V2,Vector2> At,bool showRide,V2? destination)
     {
-        Label(shore.Exploring ? "I S L A N D   C H A R T" : ClosedTrails,1130,119,17,SeaGlass,bold,380);
+        if (controllerLost) Label("Controller disconnected",1130,94,17,Brass,bold,380);
+        Label(shore.Exploring ? "I S L A N D   C H A R T" : ClosedTrails,1130,controllerLost ? 126 : 119,17,SeaGlass,bold,380);
         Label(Port,1130,170,43,Paper,title,391);
         Divider(1130,220,351);
         var captain = At(shore.Position);
@@ -304,14 +311,14 @@ public partial class Game
             Mark(shore.SearchPoint,$"Lantern run   ·   {RelayTarget(shore)}");
         else if (CacheKnown(shore))
             Mark(shore.Site(Stop.Cache),shore.Secret==Secret.Chest ? "Red X   ·   Inn clue" : CacheName(shore));
-        if (shore.Dug && !shore.Rigged) Mark(shore.Site(Stop.Rigger),"Rigger");
+        if (shore.CanSlide || shore.Sliding || shore.Dug && !shore.Rigged) Mark(shore.Site(Stop.Rigger),"Rigger");
         if (shore.Available(Stop.Market) && shore.HasCatch) Mark(shore.Site(Stop.Market),"Lift market");
         if (shore.Available(Stop.Keeper) && shore.Lights>=2) Mark(shore.Site(Stop.Keeper),"Wick’s wind oil");
         if (shore.Available(Stop.Charter)) Mark(shore.Site(Stop.Charter),"Ship’s articles");
         if (shore.Charter && !shore.Hired)
         {
-            Mark(shore.Site(Stop.Diver),"Minnow");
-            Mark(shore.Site(Stop.Hunter),"Pike");
+            Mark(shore.Site(Stop.Diver),"Minnow   ·   Mines");
+            Mark(shore.Site(Stop.Hunter),"Pike   ·   Harpoon");
         }
         if (shore.DeliveryStop==Stop.Canvas) Mark(shore.Site(Stop.Canvas),"Sailmaker’s loft");
         if (shore.BeaconLit && shore.Available(Stop.Canvas))
@@ -324,7 +331,7 @@ public partial class Game
         if (shore.Secret==Secret.Chimes && (shore.Surveyed || shore.Lights>0))
         {
             Stop[] shells = [Stop.Pearl,Stop.Conch,Stop.Shell];
-            if (shore.Chorus && shore.Exploring && !shore.Flying)
+            if (shore.Chorus && shore.Exploring && !shore.Flying && shore.Map.UphillArea(shore.Position) is >=6 and <=9)
             {
                 var near = shells.MinBy(stop=>V2.DistanceSquared(shore.Position,shore.Site(stop)));
                 Mark(shore.Site(near),$"Fly from {near}");
@@ -375,6 +382,7 @@ public partial class Game
             shore.ChoosingCrew ? "Choose a deckhand" :
             shore.Candidate==Stop.Diver ? "Meet Minnow" : shore.Candidate==Stop.Hunter ? "Meet Pike" :
             shore.Seeking ? "Recover the scrap" : shore.DeliveryStop==Stop.Letter ? "Trail to the shrine" :
+            shore.GuideToLoft && destination==shore.Site(Stop.Canvas) ? "Walk to the loft" :
             shore.DeliveryStop==Stop.Silk ? "Silk ladder" :
             shore.DeliveryStop==Stop.Weaver ? "Silk delivery" :
             shore.DeliveryStop!=Stop.None ? shore.Delivering ? "Letter delivery" : "Fish delivery" :
@@ -386,6 +394,6 @@ public partial class Game
             DrawLine(new(958,739),new(998,739),SeaGlass,4,true);
             KeyLabel(shore.Sliding || shore.CanSlide ? "Ride to the rigger" : shore.Chorus ? "Song flight" : shore.Flying && !shore.ToPort ? "Kite to cove" : "Glide to port",739,SeaGlass);
         }
-        Row(history.Count==0 ? "Resume" : "Back",1130,showRide ? 795 : 775,342,Back);
+        Row(controllerLost ? "Esc   ·   Pause menu" : history.Count==0 ? "Resume" : "Back",1130,showRide ? 795 : 775,342,Back);
     }
 }

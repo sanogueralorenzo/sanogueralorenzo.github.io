@@ -282,6 +282,7 @@ public partial class VoyageAudio
         Add("pikePost",2.17f,-14,t => Paper(t)+.85f*Pike(t-.22f));
         Add("firstWatch",1.44f,-14,t => .6f*Swish(t,246) + Answer(220,t-.026f) +
             .9f*Answer(293.66f,t-.145f) + .7f*Answer(349.23f,t-.264f));
+        Add("homeBell",1.83f,-14,t => Bell(698.46f,t));
         Add("toast",1.6f,-15,t => Spoon(1174.66f,t) + .8f*Spoon(1479.98f,t-.094f) +
             Pluck(t-.25f,196) + Pluck(t-.34f,293.66f) + Pluck(t-.42f,392) + .75f*Pluck(t-.63f,587.33f));
         Add("slide", .59f, -17, t => Swish(t,330)+Timber(t));

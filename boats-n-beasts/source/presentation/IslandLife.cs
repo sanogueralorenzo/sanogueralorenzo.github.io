@@ -244,13 +244,14 @@ public partial class Game
                 Say("Rigger",run.Beach!.Drank ? $"Try the spyglass uphill. It overlooks the {Bank(Stop.Angler)} cove." : "Lost my tackle. Ask at the inn, by the pier.");
                 break;
             case "fitted":
-                Say("Rigger",(run.Stage,run.Beach!.Clear) switch
+                string benefit = (run.Stage,run.Beach!.Clear) switch
                 {
-                    (2,true) => "My old block! I thought I’d lost it to the tide.",
-                    (2,false) => "Honed for the reef. Your strikes hit 15% harder.",
-                    (_,true) => "Haul away! You’ll sail and reload faster from here on.",
+                    (2,true) => "My old block! Thought I’d lost it to the tide.",
+                    (2,false) => "Your strikes hit 15% harder on the reef.",
+                    (_,true) => "Now you’ll sail and reload faster.",
                     _ => "Faster sails and reload. Strikes hit 15% harder here."
-                });
+                };
+                Say("Rigger",$"{benefit} Next round’s on me at the inn!",5);
                 break;
         }
     }
@@ -560,7 +561,13 @@ public partial class Game
         }
         if (shore.Secret==Secret.Salvage)
         {
-            Sign(14,8,shore.Charter ? "Crew trail" : "Ship’s articles");
+            if (shore.SalvagedFlag && shore.Charter && !shore.Hired)
+            {
+                var ramp = V2.Lerp(shore.Map.Areas[14].Center,shore.Map.Areas[8].Center,.34f);
+                var at = ocean.Screen(run.Island.Position+ramp,.9f+shore.Map.Height(ramp)*.01f);
+                Plaque(at-new Vector2(151,49),"Crew below");
+            }
+            else Sign(14,8,shore.Charter ? "Crew trail" : "Ship’s articles");
             Sign(14,11,"Crow’s nest");
         }
         if (shore.Secret==Secret.Salvage && !shore.Hired)
@@ -579,17 +586,16 @@ public partial class Game
         }
         if (shore.Secret==Secret.Chimes && !shore.Chorus)
         {
-            if (!shore.HasLight(Stop.Pearl))
-            {
-                Sign(6,9,"Pearl trail");
-                Sign(8,9,"Pearl");
-            }
-            if (!shore.HasLight(Stop.Conch))
-            {
-                Sign(7,8,"Conch");
-                Sign(9,8,"Conch");
-            }
-            if (!shore.HasLight(Stop.Shell)) Sign(8,7,"Shell");
+            bool shell = !shore.HasLight(Stop.Shell);
+            bool conch = !shore.HasLight(Stop.Conch);
+            bool pearl = !shore.HasLight(Stop.Pearl);
+            if (shell || conch) Sign(6,7,shell ? "Shell trail" : "Conch via Shell",-138);
+            if (pearl) Sign(6,9,"Pearl trail");
+            if (conch || pearl) Sign(7,8,conch ? "Conch" : "Pearl via Conch");
+            if (shell) Sign(8,7,"Shell",-116);
+            if (pearl) Sign(8,9,"Pearl");
+            if (conch) Sign(9,8,"Conch",-132);
+            else if (shell) Sign(9,6,"Shell via Sal");
         }
         if (shore.Available(Stop.Post) && !shore.AskedWren) Sign(3,6,"Wren’s post");
         if (shore.AskedWren && !shore.Mail)

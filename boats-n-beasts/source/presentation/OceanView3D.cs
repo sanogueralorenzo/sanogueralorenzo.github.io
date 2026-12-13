@@ -7,6 +7,7 @@ public partial class OceanView3D : Node3D
 {
     public Voyage Voyage = null!;
     public bool Menu, ReducedMotion, Rescued, PickleHome;
+    public float HomeBell;
     public float Clock { get; private set; }
     public float Impact { get; private set; }
     public float LandZoom { get; private set; }
@@ -224,7 +225,7 @@ public partial class OceanView3D : Node3D
 
     float SeaPitch()
     {
-        if (ReducedMotion) return Voyage.Stage==2 && Voyage.Risky ? 1 : 0;
+        if (ReducedMotion) return Voyage.Stage==1 || Voyage.Risky ? 1 : 0;
         float lift = 0;
         foreach (var island in Itinerary.Islands)
         foreach (var area in Itinerary.Terrain[island.Style].Areas)
@@ -279,7 +280,7 @@ public partial class OceanView3D : Node3D
         if (Harbor is { Visible:true } port)
         {
             float home = 1 - Mathf.SmoothStep(0,.82f,arrival);
-            port.Animate(ReducedMotion ? 0 : Clock, Rescued ? home : 0, PickleHome ? home : 0, Voyage.Answered ? Voyage.ReplyAge : null);
+            port.Animate(ReducedMotion ? 0 : Clock, Rescued ? home : 0, PickleHome ? home : 0, Voyage.Answered ? Voyage.ReplyAge : null,HomeBell);
         }
         foreach (var island in Itinerary.Islands)
             if (scenery.TryGetValue(island.Id, out var ground))

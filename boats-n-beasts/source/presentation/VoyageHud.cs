@@ -5,6 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
+    bool OutOfRange => outOfRangeTime >= 4;
     const string CodDelivery = "Bring the cod to Dot at the pier or her stall above the lift.";
 
     public override void _Draw()
@@ -54,6 +55,8 @@ public partial class Game
             }
             if (shore.Climbing && shore.DeliveryStop==Stop.Silk) return Pad ? "Stick up to the red sails" : "[ W ]   Climb to the red sails";
             if (shore.Climbing && shore.DeliveryStop==Stop.Weaver) return Pad ? "Stick down to reach Lark" : "[ S ]   Descend to Lark";
+            if (shore.SalvagedFlag && shore.Charter && !shore.Hired && shore.Ladder is { From:8 })
+                return Pad ? "Down-left to the crew" : "[ A + S ]   Descend to the crew";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
@@ -77,7 +80,7 @@ public partial class Game
             if (shore.DeliveryStop==Stop.Cook) return shore.Delivering ? "Deliver Pip’s letter to Fig" : $"Bring the {Fish} to {Cook}";
             if (shore.GuideToLine) return "Return via the cargo line";
             if (run.LitHere && run.AtBell && shore.Sailcloth) return $"[ {Use} ]   Glide to the pier";
-            if (shore.GuideToLoft && !shore.Sailcloth && shore.Elevation>=shore.Map.Areas[12].Height)
+            if (shore.GuideToLoft && shore.Elevation>=shore.Map.Areas[12].Height)
                 return "Glide from the sailmaker’s loft";
             if (run.LitHere) return run.AtPier ? $"[ {Use} ]   Board ship" : "Return to the pier";
             if (run.AtBell) return run.Stage==2 ? $"[ {Use} ]   Answer Mara" : $"[ {Use} ]   Light the beacon";
@@ -514,9 +517,10 @@ public partial class Game
         {
             bool restored = rechargeLife > 0 && run.PulseCooldown <= 0;
             bool ready = pulseWindow || ShowChord;
+            float repair = run.PulseRepair;
             string action = run.MarasPulse ? "Mara’s Pulse" : pulseWindow ? "Pulse to interrupt" :
                 run.Stage==0 && run.Answered && run.Notes<3 && !run.SeaClear ? $"Pulse   ·   Notes {run.Notes}/3" :
-                restored ? "Pulse recharged" : "Pulse";
+                repair>0 ? $"Pulse   +{repair:0.#} HP" : restored ? "Pulse recharged" : "Pulse";
             if (!ready && run.Gull && run.PulseCooldown <= 0 && run.Boost <= Voyage.GullBoost)
             {
                 action = $"Pulse +{Voyage.GullBoost} boost";
@@ -526,7 +530,7 @@ public partial class Game
             Frame(ActionPanel,ready ? Brass : overPulse ? Ink : new(Dark,.87f),overPulse ? Paper : new(Brass,.5f),13);
             string prompt = run.MarasPulse && !Battle ? "Mara’s Pulse saved" :
                 counterLife > 0 && !ready ? "Interrupted!" : $"[ {Strike} ]   {action}";
-            Label(prompt,1254,819,20,ready ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
+            Label(prompt,1254,819,20,ready ? Dark : counterLife > 0 || restored || repair>0 ? SeaGlass : Paper,bold,286);
             Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,ready ? Dark : restored ? SeaGlass : Brass);
         }
         if (ShowChord)
@@ -609,12 +613,15 @@ public partial class Game
             Frame(new(379,810,682,49),new(Dark,.86f),new(color,.46f),12);
             Label(hint,720,834,20,color,bold,650);
         }
-        else if (beach == null && Battle && run.Stage == 0 && run.Wave != 2 &&
+        else if (beach == null && Battle && (run.Stage == 0 && run.Wave != 2 || OutOfRange) &&
             (WeaponKind)run.Weapon is WeaponKind.Coil or WeaponKind.Undertow)
         {
-            Frame(new(379,810,682,49),new(Dark,.86f),new(SeaGlass,.46f),12);
-            Label(run.Weapon == (int)WeaponKind.Coil ? "Circle close to chain lightning between beasts" :
-                "Circle close to draw beasts into the tide",720,834,20,SeaGlass,bold,650);
+            var color = OutOfRange ? Brass : SeaGlass;
+            string hint = OutOfRange ? "Out of range   ·   Steer closer to the beasts" :
+                run.Weapon == (int)WeaponKind.Coil ? "Circle close to chain lightning between beasts" :
+                "Circle close to draw beasts into the tide";
+            Frame(new(379,810,682,49),new(Dark,.86f),new(color,.46f),12);
+            Label(hint,720,834,20,color,bold,650);
         }
         else if (beach == null && run.Stage == 0 && run.Wave < 2)
             Label((Pad || run.Wave > 0 ? "Keep moving" : destination.HasValue ? "Click the sea to steer" : "Click a marker to set course") +

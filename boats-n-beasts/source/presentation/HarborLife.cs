@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 internal partial class HarborLife : Node3D
 {
     readonly Node3D nell, arm, lamp;
-    readonly MeshInstance3D scarf, mara, pickle;
+    readonly MeshInstance3D scarf, mara, pickle, echo;
     readonly Node3D[] steam = new Node3D[8];
 
     public HarborLife(Node3D shore, float radius)
@@ -20,6 +20,10 @@ internal partial class HarborLife : Node3D
         life.AddChild(nell);
         life.AddChild(mara = SalvageArt.Mara());
         mara.Position = new(1.58f,.191f,3.21f);
+        var ripple = new ActorGeometry();
+        ripple.Ring(Vector3.Zero,.34f,.021f,new("ffdd7338"));
+        mara.AddChild(echo = new MeshInstance3D { Mesh=ripple.Mesh(DioramaSurface.Material), Position=new(.237f,.79f,-.102f),
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
         life.AddChild(pickle = Beacons.Gull(true));
         pickle.Scale = Vector3.One*1.18f;
         var silk = new ActorGeometry();
@@ -43,7 +47,7 @@ internal partial class HarborLife : Node3D
         return cursor.DistanceSquaredTo(shoulder)<=33*33 || cursor.DistanceSquaredTo(light)<=21*21;
     }
 
-    public void Animate(float time, float homecoming, float perch=0, float? replyAge = null)
+    public void Animate(float time, float homecoming, float perch=0, float? replyAge = null, float bell = 0)
     {
         float lift = Mathf.SmoothStep(-.7f,.7f,Mathf.Cos(time*1.95f));
         float angle = .33f - .71f*lift;
@@ -56,7 +60,12 @@ internal partial class HarborLife : Node3D
         lamp.Rotation = new(0,0,-angle);
         mara.Visible = scarf.Visible = homecoming > 0;
         mara.Transparency = scarf.Transparency = 1 - homecoming;
-        mara.Rotation = new(0,-2.81f,.04f*Mathf.Sin(time*4));
+        if (mara.Visible)
+        {
+            echo.Visible = bell>0;
+            echo.Transparency = 1-bell;
+            mara.Rotation = new(0,-2.81f,time==0 ? 0 : .04f*Mathf.Sin(time*4)+.21f*bell);
+        }
         pickle.Visible = perch>0;
         if (pickle.Visible)
         {

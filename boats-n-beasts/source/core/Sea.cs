@@ -32,6 +32,17 @@ public sealed partial class Voyage
     }
 
     public const int GullBoost = 35;
+    const int FlagRepair = 4;
+    public float PulseRepair
+    {
+        get
+        {
+            if (!GhostFlag || Health >= MaxHealth || PulseCooldown > 0) return 0;
+            foreach (var enemy in Enemies)
+                if (InPulse(enemy)) return Math.Min(FlagRepair, MaxHealth-Health);
+            return 0;
+        }
+    }
     float PulseRadius => MarasPulse ? 1060 : 340;
     bool InPulse(Enemy enemy) => Vector2.Distance(Position,enemy.Position) <= PulseRadius + enemy.Radius;
     public Vector2? DiveEscape(Vector2? course)
@@ -200,7 +211,7 @@ public sealed partial class Voyage
                 }
                 e.Position = World.Slide(e.Position, e.Position + OceanWorld.Unit(e.Position - Position) * 100, e.Radius);
             }
-            if (GhostFlag && connected && Heal(4)>0) Events.Add(new("mend",Position));
+            if (GhostFlag && connected && Heal(FlagRepair)>0) Events.Add(new("mend",Position));
             int scattered = Shots.RemoveAll(s => s.Hostile && Vector2.Distance(s.Target, Position) < PulseRadius);
             MarasPulse = false;
             if (interrupted || scattered > 0) Events.Add(new("interrupt",Position));

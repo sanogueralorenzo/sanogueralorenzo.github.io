@@ -342,7 +342,7 @@ public sealed class Headlands
             yield return shore.Relic;
             yield break;
         }
-        var point = shore.Flying ? shore.Destination : shore.Position;
+        var point = shore.TrailStart;
         var delivery = shore.DeliveryStop;
         bool back = shore.BeaconLit || delivery is Stop.Cook or Stop.Weaver;
         var next = Route(back,delivery);
@@ -350,14 +350,15 @@ public sealed class Headlands
         int end = delivery switch { Stop.Letter => 8, Stop.Kite => 7, Stop.Canvas => 12, Stop.Weaver => 14, Stop.Silk => 15, _ => back ? 0 : 5 };
         while (area != end)
         {
-            if (area==Summit.From && (!back || shore.GuideToLine))
+            if (area==12 && shore.GuideToLoft || area==Summit.From && shore.GuideToLine)
             {
                 if (onTrail) yield return Areas[area].Center;
-                if (shore.GuideToLine)
-                {
-                    yield return RunnerStart;
-                    yield break;
-                }
+                yield return shore.GuideToLine ? RunnerStart : shore.Site(Stop.Canvas);
+                yield break;
+            }
+            if (area==Summit.From && !back)
+            {
+                if (onTrail) yield return Areas[area].Center;
                 if (shore.GuideToOverlook(back)) yield return shore.Site(Stop.Vista);
                 yield return Summit.Start;
             }

@@ -15,7 +15,7 @@ public partial class Game : Node2D
     int banked, focus, device = -1;
     bool closing, backgrounded, paused, interact, attackArmed, attackTapped, boostArmed, stickHeld;
     V2? destination, dashInput;
-    float clock, screenAge, messageLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
+    float outOfRangeTime, clock, screenAge, messageLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
     string recovery = "", meal = "", message = "", firstLine = "", speaker = "";
     bool Pad => device >= 0;
     bool Playing => page == Page.Play;
@@ -50,6 +50,7 @@ public partial class Game : Node2D
         Input.JoyConnectionChanged -= ConnectionChanged;
     }
     Voyage NewRun() => new((uint)Random.Shared.NextInt64(1, 1L << 32), log.Weapon, log.Charm) { Assist = log.Assist };
+    bool homeReply;
     void Home() => ReturnToHarbor(false);
     void ReturnToHarbor(bool readLetter)
     {
@@ -58,7 +59,7 @@ public partial class Game : Node2D
         ocean.Reset();
         destination = null;
         diversion = null;
-        messageLife = healLife = rechargeLife = counterLife = freeze = 0;
+        outOfRangeTime = messageLife = healLife = rechargeLife = counterLife = freeze = 0;
         history.Clear();
         paused = false;
         ShowPage(Page.Harbor,readLetter ? 3 : 0);
@@ -67,7 +68,11 @@ public partial class Game : Node2D
             Open(Page.Journal);
             ShowLetter();
         }
-        else sound.Cue("return");
+        else
+        {
+            sound.Cue("return");
+            homeReply = log.Wins > 0;
+        }
     }
 
     Keepsake[] lockedAtLaunch = [];
@@ -90,6 +95,8 @@ public partial class Game : Node2D
     void ShowPage(Page next, int index = 0)
     {
         page = next;
+        homeReply = false;
+        if (next == Page.Play) controllerLost = false;
         screenAge = 0;
         focus = index;
         buttons.Clear();
@@ -211,6 +218,7 @@ public partial class Game : Node2D
                 log.Lit = Math.Max(log.Lit, run.Lit);
                 break;
             case "clear":
+                if (run.Stage == 0 && destination is V2 note && StartingArea.Chimes.Contains(note)) destination = run.Dock;
                 if (run.Beach == null) Say("Channel clear", run.Stage == 2 ? "Vesper fled ashore. Follow the stolen voices." :
                     run.CanDock ? "The bell is high above the pier. Follow the lamps." : "Bring the ship alongside the pier.");
                 else if (run.Stage==2) Say("Mara", "Ring it. I’ll answer.");
@@ -272,7 +280,9 @@ public partial class Game : Node2D
         bool wasUnsaved = log.Unsaved;
         log.Retry(dt);
         clock += dt;
+        if (homeReply && screenAge < 1.6f && screenAge+dt >= 1.6f) sound.Cue("homeBell");
         screenAge += dt;
+        ocean.HomeBell = homeReply ? Mathf.SmoothStep(1.49f,1.6f,screenAge)*(1-Mathf.SmoothStep(1.6f,2.28f,screenAge)) : 0;
         stickDelay -= dt;
         if (!Playing && !backgrounded) BrowseStick();
         if (page == Page.Post && !backgrounded) ReadPost(dt);
@@ -311,6 +321,7 @@ public partial class Game : Node2D
         var prior = run.Mode;
         var discoveries = (log.Charts, log.Letters, log.PipHome, log.Lit);
         run.Tick(dt, input);
+        outOfRangeTime = run.Beach == null && Battle && run.Cooldowns[run.Weapon] == 0 ? outOfRangeTime + dt : 0;
         SeaWarning();
         foreach (var ev in run.Events) Dispatch(ev);
         run.Events.Clear();
@@ -401,6 +412,7 @@ public partial class Game : Node2D
         if (on)
         {
             controllerLost = false;
+            if (page == Page.Chart) QueueRedraw();
             return;
         }
         if (id != device) return;
@@ -409,9 +421,9 @@ public partial class Game : Node2D
         else if (paused)
         {
             controllerLost = true;
-            if (page == Page.Chart && history.Count == 0)
+            if (page == Page.Chart)
             {
-                history.Push((Page.Pause,0));
+                if (history.Count == 0) history.Push((Page.Pause,0));
                 QueueRedraw();
             }
         }
