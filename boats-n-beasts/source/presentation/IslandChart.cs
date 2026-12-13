@@ -256,6 +256,74 @@ public partial class Game
         return destination;
     }
 
+    enum ChartMark { Number, Ship, Beacon, Scrap, Glass, Overlook, Inn, Treasure }
+
+    readonly record struct Seal(Vector2 Point,string Name,ChartMark Mark,int Number,bool Active);
+
+    void ChartSeal(Vector2 center,float radius,Seal seal,bool lit)
+    {
+        Color rim = seal.Active ? SeaGlass : Brass;
+        DrawCircle(center,radius+3,Dark,true,-1,true);
+        DrawCircle(center,radius,rim,true,-1,true);
+        if (seal.Mark==ChartMark.Number)
+        {
+            Label(seal.Number.ToString(),center.X,center.Y,18,Dark,bold);
+            return;
+        }
+        float s = radius/16;
+        Vector2 P(float x,float y) => center+new Vector2(x,y)*s;
+        DrawCircle(center,radius-(seal.Active ? 3 : 2)*s,Ink,true,-1,true);
+        switch (seal.Mark)
+        {
+            case ChartMark.Ship:
+                DrawLine(P(-1,-11),P(-1,4),Brass,2*s,true);
+                DrawColoredPolygon([P(0,-11),P(9,-8),P(0,-6)],Danger);
+                DrawColoredPolygon([P(-3,-8),P(-3,3),P(-10,3)],Paper);
+                DrawColoredPolygon([P(1,-5),P(9,2),P(1,2)],Paper);
+                DrawColoredPolygon([P(-11,4),P(0,4),P(11,3),P(6,9),P(-6,9)],Brass);
+                break;
+            case ChartMark.Beacon:
+                DrawColoredPolygon([P(-10,-1),P(10,-1),P(6,4),P(-6,4)],Brass);
+                DrawLine(P(0,4),P(0,8),Paper,5*s,true);
+                DrawLine(P(-6,8),P(6,8),Brass,3*s,true);
+                DrawColoredPolygon([P(-5,-3),P(-4,-9),P(-2,-7),P(2,-13),P(6,-6),P(5,-3)],lit ? Paper : Danger);
+                DrawColoredPolygon([P(-3,-2),P(1,-8),P(3,-2)],lit ? SeaGlass : Brass);
+                if (lit)
+                    for(int side=-1;side<=1;side+=2)
+                        DrawLine(P(side*8,-4),P(side*11,-8),SeaGlass,2*s,true);
+                break;
+            case ChartMark.Glass:
+                DrawLine(P(0,1),P(-5,10),Paper,2*s,true);
+                DrawLine(P(0,1),P(5,10),Paper,2*s,true);
+                DrawLine(P(-10,4),P(0,-1),Paper,4*s,true);
+                DrawLine(P(-3,1),P(8,-5),Brass,7*s,true);
+                DrawLine(P(6,-10),P(11,0),SeaGlass,3*s,true);
+                break;
+            case ChartMark.Overlook:
+                DrawColoredPolygon([P(-12,0),P(-6,-5),P(0,-7),P(6,-5),P(12,0),P(6,5),P(0,7),P(-6,5)],Paper);
+                DrawCircle(center,5*s,Ink,true,-1,true);
+                DrawCircle(P(1,-1),2*s,SeaGlass,true,-1,true);
+                break;
+            case ChartMark.Inn:
+                DrawArc(P(5,0),5*s,-1.57f,1.57f,10,Brass,3*s,true);
+                DrawColoredPolygon([P(-9,-6),P(5,-6),P(4,8),P(-8,8)],Brass);
+                DrawLine(P(-5,-2),P(-5,5),Ink,2*s,true);
+                DrawLine(P(0,-2),P(0,5),Ink,2*s,true);
+                for (int i=0;i<3;i++) DrawCircle(P(-7+5*i,i==1 ? -8 : -6),3.7f*s,Paper,true,-1,true);
+                break;
+            case ChartMark.Treasure:
+                DrawCircle(center,radius-2*s,Paper,true,-1,true);
+                DrawLine(P(-7,-7),P(7,7),new("ac2239"),5*s,true);
+                DrawLine(P(-7,7),P(7,-7),new("ac2239"),5*s,true);
+                break;
+            case ChartMark.Scrap:
+                DrawColoredPolygon([P(-9,-6),P(-3,-9),P(3,-6),P(9,-9),P(9,6),P(3,9),P(-3,6),P(-9,9)],Paper);
+                DrawLine(P(-4,-4),P(4,4),new("b82c39"),3*s,true);
+                DrawLine(P(-4,4),P(4,-4),new("b82c39"),3*s,true);
+                break;
+        }
+    }
+
     void ChartKey(Shore shore,Func<V2,Vector2> At,bool showRide,V2? destination)
     {
         if (controllerLost) Label("Controller disconnected",1130,94,17,Brass,bold,380);
@@ -263,24 +331,19 @@ public partial class Game
         Label(Port,1130,170,43,Paper,title,391);
         Divider(1130,220,351);
         var captain = At(shore.Position);
-        var seals = new List<(Vector2 Point,string Name,bool Active)>();
+        var seals = new List<Seal>();
+        int index = 0;
         void KeyLabel(string name,float y,Color color)
         {
             float width = Math.Min(294,bold.GetStringSize(name,fontSize:log.Large ? 24 : 21).X);
             Label(name,1017+width*.5f,y,21,color,bold,294);
         }
-        void Seal(Vector2 center,int number,float radius=15)
-        {
-            DrawCircle(center,radius+3,Dark,true,-1,true);
-            DrawCircle(center,radius,seals[number-1].Active ? SeaGlass : Brass,true,-1,true);
-            Label(number.ToString(),center.X,center.Y,18,Dark,bold);
-        }
-        void Mark(V2 p,string name)
+        void Mark(V2 p,string name,ChartMark mark=ChartMark.Number)
         {
             bool active = destination.HasValue ? p==destination : p==shore.Site(Stop.Diver) || p==shore.Site(Stop.Hunter);
             var site=At(p);
-            bool Clear(Vector2 point) => ChartBounds.Grow(-19).HasPoint(point) && point.DistanceTo(captain)>=34 &&
-                seals.All(s=>s.Point.DistanceTo(point)>=39) && shore.Map.Trails.All(path=>
+            bool Clear(Vector2 point) => ChartBounds.Grow(active ? -30 : -20).HasPoint(point) && point.DistanceTo(captain)>=(active ? 43 : 34) &&
+                seals.All(s=>s.Point.DistanceTo(point)>=(active || s.Active ? 49 : 40)) && shore.Map.Trails.All(path=>
                     point.DistanceTo(Geometry2D.GetClosestPointToSegment(point,At(shore.Map.Areas[path.From].Center),At(shore.Map.Areas[path.To].Center)))>=24);
             var at=site;
             for (int i=0;i<36 && !Clear(at);i++)
@@ -291,14 +354,21 @@ public partial class Game
                 DrawCircle(site,5,Dark,true,-1,true);
                 DrawCircle(site,3,active ? SeaGlass : Brass,true,-1,true);
             }
-            seals.Add((at,name,active));
-            Seal(at,seals.Count);
+            if (active)
+            {
+                Jewel(at,24,Dark);
+                Jewel(at,21,SeaGlass);
+            }
+            int number = mark==ChartMark.Number ? ++index : 0;
+            var seal = new Seal(at,name,mark,number,active);
+            seals.Add(seal);
+            ChartSeal(at,mark==ChartMark.Number ? 15 : 17,seal,shore.BeaconLit);
         }
-        Mark(Headlands.Jetty,"Ship at the pier");
-        if (shore.Seeking) Mark(shore.Relic,"Mara’s chart scrap");
-        else Mark(Shore.Beacon,shore.BeaconLit && shore.Sailcloth ? "Glide from the beacon" : shore.BeaconLit ? "Beacon lit" : "Beacon");
-        Mark(shore.Site(Stop.Lookout),"Spyglass");
-        Mark(shore.Site(Stop.Vista),shore.Lantern && !shore.Released ? "Overlook   ·   Sal’s lantern" : "Overlook   ·   Ship view");
+        Mark(Headlands.Jetty,"Ship at the pier",ChartMark.Ship);
+        if (shore.Seeking) Mark(shore.Relic,"Mara’s chart scrap",ChartMark.Scrap);
+        else Mark(Shore.Beacon,shore.BeaconLit && shore.Sailcloth ? "Glide from the beacon" : shore.BeaconLit ? "Beacon lit" : "Beacon",ChartMark.Beacon);
+        Mark(shore.Site(Stop.Lookout),"Spyglass",ChartMark.Glass);
+        Mark(shore.Site(Stop.Vista),shore.Lantern && !shore.Released ? "Overlook   ·   Sal’s lantern" : "Overlook   ·   Ship view",ChartMark.Overlook);
         if (shore.Available(Stop.Silk)) Mark(shore.Site(Stop.Silk),"Smugglers’ silk");
         else if (shore.Available(Stop.Weaver)) Mark(shore.Site(Stop.Weaver),"Lark’s loom");
         if (shore.Available(Stop.Hoard)) Mark(shore.Site(Stop.Hoard),"Mara’s red flag");
@@ -310,7 +380,11 @@ public partial class Game
         if (relay)
             Mark(shore.SearchPoint,$"Lantern run   ·   {RelayTarget(shore)}");
         else if (CacheKnown(shore))
-            Mark(shore.Site(Stop.Cache),shore.Secret==Secret.Chest ? "Red X   ·   Inn clue" : CacheName(shore));
+        {
+            bool chest = shore.Secret==Secret.Chest;
+            Mark(shore.Site(Stop.Cache),chest ? "Red X   ·   Inn clue" : CacheName(shore),chest ? ChartMark.Treasure : ChartMark.Number);
+        }
+        if (InnErrand(shore) is { } errand) Mark(shore.Site(Stop.Inn),errand,ChartMark.Inn);
         if (shore.CanSlide || shore.Sliding || shore.Dug && !shore.Rigged) Mark(shore.Site(Stop.Rigger),"Rigger");
         if (shore.Available(Stop.Market) && shore.HasCatch) Mark(shore.Site(Stop.Market),"Lift market");
         if (shore.Available(Stop.Keeper) && shore.Lights>=2) Mark(shore.Site(Stop.Keeper),"Wick’s wind oil");
@@ -361,7 +435,7 @@ public partial class Game
         for (int i=0;i<seals.Count;i++)
         {
             float y = 255+i*spacing;
-            Seal(new(978,y),i+1,Math.Min(15,spacing*.5f-2));
+            ChartSeal(new(978,y),Math.Min(17,spacing*.5f-2),seals[i],shore.BeaconLit);
             if (seals[i].Active) Jewel(new(942,y),7,SeaGlass);
             KeyLabel(seals[i].Name,y,seals[i].Active ? SeaGlass : Paper);
         }

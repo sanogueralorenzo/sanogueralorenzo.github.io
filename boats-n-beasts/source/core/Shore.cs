@@ -79,7 +79,7 @@ public sealed partial class Shore
         if (delivery==Stop.Cook && Vector2.Distance(Position,Headlands.Port)<Map.Areas[0].Radius)
         {
             var inn = Site(Stop.Inn);
-            return (Position.X-inn.X)*inn.X>0 ? new Vector2(inn.X*.65f,inn.Y+150) : Site(Stop.Cook);
+            return (Position.X-inn.X)*inn.X>0 ? new Vector2(inn.X*.65f,inn.Y+188) : Site(Stop.Cook);
         }
         return Map.Guide(Position,back,GuideToLine,delivery);
     }

@@ -62,6 +62,10 @@ public partial class Game
         _ => ""
     };
 
+    static string? InnErrand(Shore shore) =>
+        shore.RoundWaiting ? "Inn   ·   Rigger’s round" :
+        shore.AskedRigger && !shore.Searching && !shore.Drank && !shore.Dug ? "Inn   ·   Local tip" : null;
+
     static bool CacheKnown(Shore shore) => !shore.Dug && (shore.Drank || shore.SearchTime>0);
     static string CacheName(Shore shore) => shore.Secret switch
     {
@@ -511,8 +515,14 @@ public partial class Game
         if (run.LitHere && run.AtPier)
         {
             if (shore.Dug && !shore.Rigged) Sign(0,4,"Rigger");
-            if (shore.Delivering || shore.HasCatch)
-                Plaque(ocean.Screen(run.Island.Position+shore.Site(Stop.Cook),1.76f),Cook);
+            void PierSign(Stop stop,string name)
+            {
+                var site = shore.Site(stop);
+                var at = ocean.Screen(run.Island.Position+site,1.76f);
+                Plaque(new(at.X+MathF.Sign(site.X)*98,Mathf.Max(140,at.Y)),name);
+            }
+            if (InnErrand(shore)!=null) PierSign(Stop.Inn,"Inn");
+            if (shore.Delivering || shore.HasCatch) PierSign(Stop.Cook,Cook);
             return;
         }
         var nearby = shore.Nearby;
@@ -615,6 +625,7 @@ public partial class Game
             if (shore.HasSilk) Sign(15,14,"Lark’s loom");
             else Sign(14,15,"Silk ladder");
         }
+        if (InnErrand(shore)!=null) Sign(4,0,"Inn at the pier");
         bool clue = CacheKnown(shore);
         if (clue)
         {

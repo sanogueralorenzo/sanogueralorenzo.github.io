@@ -84,7 +84,7 @@ public sealed partial class Shore
         Stop.Honey => island==0 && !Honey,
         Stop.Letter => island==0 && !Mail,
         Stop.Kite => island==0 && !Flying,
-        Stop.Cook => !Fed || Delivering, Stop.Angler => !Caught, Stop.Inn => !WonCoin || Rigged && !Toasted,
+        Stop.Cook => !Fed || Delivering, Stop.Angler => !Caught, Stop.Inn => !WonCoin || RoundWaiting,
         Stop.Cache => !Dug, Stop.Rigger => !Rigged, Stop.Lookout => true,
         _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
@@ -94,7 +94,7 @@ public sealed partial class Shore
     public bool Lantern { get; private set; }
     public bool HasCatch => Caught && !Fed;
     public bool Delivering => Mail && !LetterReturned;
-    public bool Caught, Fed, Drank, Toasted, Dug, Rigged, Fishing, Surveying, Surveyed, Asked;
+    public bool Caught, Fed, Drank, Toasted, Dug, AskedRigger, Rigged, Fishing, Surveying, Surveyed, Asked;
     public float Bobber { get; private set; }
     public const float CastTime = .46f;
     public float CastAge => Bobber<1 ? Bobber*wait : wait+Bobber-1;
@@ -107,7 +107,8 @@ public sealed partial class Shore
     public CoinSlide Slide;
     public bool PlayingSlide => Slide is CoinSlide.Rolling or CoinSlide.Missed;
     public bool WonCoin => Slide == CoinSlide.Won;
-    public bool OffersSlide => Drank && (!Rigged || Toasted) && !WonCoin;
+    public bool RoundWaiting => Rigged && !Toasted;
+    public bool OffersSlide => Drank && !RoundWaiting && !WonCoin;
     public float CoinTime;
     public float Coin => 1-MathF.Abs(CoinTime%2-1);
     public float Ring => Secret switch { Secret.Chest => .5f, Secret.Relay => .68f, Secret.Salvage => .39f, _ => .57f };
@@ -248,7 +249,11 @@ public sealed partial class Voyage
                 else shore.BeginSearch();
                 break;
             case Stop.Rigger:
-                if (!shore.Dug) Tell("rig");
+                if (!shore.Dug)
+                {
+                    shore.AskedRigger = true;
+                    Tell("rig");
+                }
                 else
                 {
                     if (Stage<2) Rigging++;
