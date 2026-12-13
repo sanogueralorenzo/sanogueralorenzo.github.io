@@ -20,6 +20,12 @@ public partial class Game
     bool mouseStrike;
     Page clickPage;
 
+    void ToggleSpyglass()
+    {
+        ocean.Spyglass = !ocean.Spyglass;
+        if (ocean.Spyglass) run.SpotBrine();
+    }
+
     bool ClickedStop(Shore shore,Vector2 cursor)
     {
         var stop = shore.Nearby;
@@ -57,7 +63,7 @@ public partial class Game
                 if (shore.Nearby!=Stop.Charter && HireButton(shore.Nearby).HasPoint(cursor)) interact = true;
                 return;
             }
-            if (shore.LookingBack && SpyglassPanel.HasPoint(cursor)) ocean.Spyglass = !ocean.Spyglass;
+            if (shore.LookingBack && SpyglassPanel.HasPoint(cursor)) ToggleSpyglass();
             else if (shore.Watching || shore is { Searching:true, Secret:Secret.Chimes } ||
                 run.CanInteractAshore && (OrderPanel.HasPoint(cursor) || ActionPanel.HasPoint(cursor) || ClickedStop(shore,cursor))) interact = true;
             else if (BoostPanel.HasPoint(cursor)) dashInput = Steering();
@@ -323,7 +329,7 @@ public partial class Game
             if (k is Key.E or Key.Enter || joy == JoyButton.A) interact = true;
             if (k == Key.F || joy == JoyButton.X)
             {
-                if (run.Beach is { LookingBack:true }) ocean.Spyglass = !ocean.Spyglass;
+                if (run.Beach is { LookingBack:true }) ToggleSpyglass();
                 else attackTapped = true;
             }
             if (joy==JoyButton.B && run.Beach is { LookingBack:true })

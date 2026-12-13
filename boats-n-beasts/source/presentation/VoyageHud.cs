@@ -284,6 +284,12 @@ public partial class Game
                 Label(beach.Clear ? "Sal’s crew will see you home" : "Sal’s crew takes the first hit for you",720,779,23,Paper,title,433);
             }
             if (ocean.Spyglass) DrawSpyglass();
+            if (run.Stage==0)
+            {
+                Frame(new(419,757,602,47),new(Dark,.91f),new(Brass,.53f),11);
+                Label(run.BrineTow>0 ? "Brine will tow you for two seconds of free boost" :
+                    "A spout by the ship! Take a look through the glass.",720,779,22,Paper,title,580);
+            }
             Frame(new(465,831,249,44),new(Dark,.87f),new(Brass,.53f),11);
             Label(Goal(),589,853,19,Paper,bold,231,true);
             Frame(SpyglassPanel,new(Dark,.87f),new(Brass,.53f),11);
@@ -489,7 +495,7 @@ public partial class Game
             run.Warnings.Any(c => c.Owner.Kind==EnemyKind.Vesper && c.Shape==CueShape.Ring && c.Contains(run.Position));
         bool evade = clearing || escape.HasValue || wait<=0;
         bool brace = wait is >0 and <=Shore.BraceLead;
-        string mobile = beach != null ? (evade ? "Dodge now" : "Dodge") : run.Tailwind ? "Wind boost" : "Boost";
+        string mobile = beach != null ? (evade ? "Dodge now" : "Dodge") : run.BrineTow>0 ? "Free boost" : run.Tailwind ? "Wind boost" : "Boost";
         string movement = clearing ? "Keep steering out" : escape.HasValue && run.Warnings.Any(c => c.Owner.Kind == EnemyKind.Vesper && c.Shape == CueShape.Fan)
             ? $"Hold [ {Steer(escape.Value)} + {Dash} ]" : escape.HasValue ? $"[ {Steer(escape.Value)} + {Dash} ]   Dodge" :
             beach == null && (run.BoostExhausted || BoostHeld && !boostArmed && !mouseBoost) ? "Release to boost again" :

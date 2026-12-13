@@ -32,7 +32,7 @@ public partial class OceanView3D : Node3D
     (int Weapon,int Rank,int Rigging,Stop Hand,bool Flag,bool Veil)? fitting;
     public float Finale { get; private set; }
     V2 diveTravel;
-    float diveEnd, pitch, arrival, night = .64f, squall, panorama, soaring;
+    float diveEnd, pitch, arrival, night = .64f, squall, panorama, soaring, portView;
     public V2? Destination { set => effects.Destination = value; }
 
     static readonly StringName FocusParameter = "focus";
@@ -83,7 +83,7 @@ public partial class OceanView3D : Node3D
         creatures.Clear();
         effects.Reset();
         shoreEffects.Reset();
-        diveEnd = pitch = Finale = Impact = LandZoom = arrival = squall = panorama = soaring = 0;
+        diveEnd = pitch = Finale = Impact = LandZoom = arrival = squall = panorama = soaring = portView = 0;
         night = .64f;
         Camera = Home;
         stage.Follow(Camera, 9.38f);
@@ -134,6 +134,18 @@ public partial class OceanView3D : Node3D
         var view = GetViewport().GetVisibleRect().Size;
         const float height = 900, seaSize = height / 74;
         float size = ReducedMotion && !Menu ? seaSize : Mathf.Lerp(9.38f, seaSize, Mathf.SmoothStep(0, 1, arrival));
+        bool entering = !Menu && !ReducedMotion && Voyage.SeaClear && Voyage.Mode is VoyageMode.Sailing or VoyageMode.Landing;
+        if (entering)
+        {
+            if (Voyage.Mode==VoyageMode.Landing)
+                focus = NauticalPalette.G(V2.Lerp(Voyage.Approach,Voyage.Island.Position+Headlands.Jetty,Mathf.SmoothStep(0,.64f,Voyage.PierProgress)));
+            float pier = Mathf.Clamp((1140-V2.Distance(Voyage.Position,Voyage.Dock))/915,0,1);
+            portView = Mathf.MoveToward(portView,pier,dt*.86f);
+            float reveal = Mathf.SmoothStep(0,1,portView);
+            focus.Y -= 532*reveal;
+            size += 7.4f*reveal;
+        }
+        else portView = 0;
         if (shore != null)
         {
             var center = NauticalPalette.G(Voyage.Island.Position);
@@ -148,7 +160,14 @@ public partial class OceanView3D : Node3D
                 track += NauticalPalette.G(shore.Velocity) * (.22f*explore);
                 float port = Mathf.SmoothStep(2180,3100,player.Y)*(1-Mathf.SmoothStep(240,850,Mathf.Abs(player.X)));
                 track.Y -= 638*port;
-                size = Mathf.Lerp(seaSize,Mathf.Lerp(10.65f,8.5f,explore)+port*12.6f,crossing);
+                size = Mathf.Lerp(size,Mathf.Lerp(10.65f,8.5f,explore)+port*12.6f,crossing);
+                if (Voyage.Stage==0 && !shore.Flying && shore.Exploring)
+                {
+                    var bend = V2.Lerp(shore.Map.Areas[1].Center,shore.Map.Areas[3].Center,.5f);
+                    float falls = 1-Mathf.SmoothStep(180,805,V2.Distance(shore.Position,bend));
+                    track.Y -= 695*falls;
+                    size += 16.5f*falls;
+                }
                 if (shore.Secret==Secret.Salvage)
                 {
                     float nest = 1-Mathf.SmoothStep(310,1380,V2.Distance(shore.Position,shore.Map.Areas[11].Center));
@@ -220,7 +239,7 @@ public partial class OceanView3D : Node3D
         beacons.Sync(Voyage, Clock, Finale, ReducedMotion, Clock-vistaStart);
         SyncBoat(dt);
         shoreEffects.Visible = shore is not { LookingBack:true };
-        if (!shoreEffects.Visible) stage.Overlook(hero.Position,boat.Position,Spyglass);
+        if (!shoreEffects.Visible) stage.Overlook(hero.Position,boat.Position,Spyglass,Voyage.Stage==0);
 
         var subject = hero.Visible ? hero : boat;
         Highlight(subject);

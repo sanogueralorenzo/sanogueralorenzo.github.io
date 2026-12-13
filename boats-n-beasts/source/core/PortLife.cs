@@ -14,12 +14,8 @@ public sealed partial class Shore
         int side = island == 0 || risky ? 1 : -1;
         return stop switch
         {
-            Stop.Cook => Headlands.Port + new Vector2(side*183, -29),
-            Stop.Inn => Headlands.Port + new Vector2(-side*176,-88),
-            Stop.Angler => Map.Areas[2].Center + new Vector2(0,278),
             Stop.Cache => Map.Areas[3].Center + new Vector2(-side*155,40),
             Stop.Rigger when risky && Dug => Map.RunnerEnd + new Vector2(72,80),
-            Stop.Rigger => Map.Areas[4].Center + new Vector2(0,-42),
             Stop.Post => Map.Areas[6].Center + new Vector2(-136,96),
             Stop.Market => new(465,-1415),
             Stop.Bottle => new(-574,950),
@@ -46,7 +42,7 @@ public sealed partial class Shore
             Stop.Keeper => Map.Areas[11].Center + new Vector2(164,-130),
             Stop.Vista => Map.Areas[Map.Summit.From].Center + (risky ? new Vector2(-205,241) : new Vector2(-65,island==2 ? 233 : 135)),
             Stop.Lookout => Map.Areas[1].Center + new Vector2(-side*153,177),
-            _ => default
+            _ => Map.PortSite(stop) ?? default
         };
     }
     public Stop Nearby

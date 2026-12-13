@@ -5,6 +5,14 @@ public sealed partial class Voyage
 {
     public bool Tailwind { get; private set; }
     float veilUntil;
+    const float TowDuration = 2;
+    public float BrineTow { get; private set; }
+
+    public void SpotBrine()
+    {
+        if (Stage==0 && Beach is { LookingBack:true }) BrineTow = TowDuration;
+    }
+
     public float VeilGuard => Math.Clamp(veilUntil - CombatTime,0,Invulnerable);
     public bool IsBoosting { get; private set; }
     public Vector2 CurrentFlow { get; private set; }
@@ -28,12 +36,14 @@ public sealed partial class Voyage
             float protection = Veil ? .44f : .22f;
             Invulnerable = Math.Max(Invulnerable, protection);
             if (Veil) veilUntil = CombatTime + protection;
-            Boost = Math.Max(0, Boost - 8);
+            if (BrineTow<=0) Boost = Math.Max(0, Boost - 8);
             Velocity = Vector2.Lerp(Velocity, direction * Speed * 2.05f, .75f);
             BoostStarts++; Events.Add(new("boostStart", Position));
         }
         float recovery = VeilGuard > 0 ? 0 : 23;
-        Boost = Math.Clamp(Boost + dt * (boosting ? Tailwind ? -28 : -38 : recovery), 0, 100);
+        if (BrineTow>0 && (boosting || BrineTow<TowDuration))
+            BrineTow = Math.Max(0,BrineTow-dt);
+        if (!boosting || BrineTow<=0) Boost = Math.Clamp(Boost + dt * (boosting ? Tailwind ? -28 : -38 : recovery), 0, 100);
         if (boosting && Boost <= 0) { BoostExhausted = true; boosting = false; }
         IsBoosting = boosting;
         CurrentFlow = World.FlowAt(Position);

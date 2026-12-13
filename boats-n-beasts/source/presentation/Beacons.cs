@@ -30,6 +30,7 @@ public partial class Beacons : Node3D
         AddChild(secrets[Secret.Relay] = SalvageArt.Signal(true));
         AddChild(secrets[Secret.Salvage] = SalvageArt.Cargo());
         AddChild(secrets[Secret.Chimes] = SalvageArt.Chimes());
+        AddChild(brine);
         AddChild(pickle);
         foreach (var gull in gulls) AddChild(gull);
         AddChild(relay = SalvageArt.Signal(true));
@@ -51,8 +52,16 @@ public partial class Beacons : Node3D
         root.Rotation = new(.06f * Mathf.Sin(t * 2.5f), heading, .097f * Mathf.Sin(t * 2));
     }
 
+    static void PoseResident(Node3D actor, float time, float heading, float wave, float lift = 0, float point = 0)
+    {
+        actor.Rotation = new(.045f*Mathf.Sin(time*2)-.21f*lift,heading,0);
+        actor.Scale = Vector3.One*1.24f;
+        actor.GetChild<Node3D>(0).Rotation = new(-.76f*point,.85f*point,Mathf.Lerp(wave,.15f,point));
+    }
+
     public void Sync(Voyage v, float t, float finale, bool still, float vistaAge)
     {
+        Whale(v,t,still);
         PierGulls(v,t,still);
         LookoutGull(v,t,still,vistaAge);
         car.Visible = v.Beach?.Map.Cable != null;
@@ -95,9 +104,27 @@ public partial class Beacons : Node3D
                 relay.Scale = Vector3.One*(.15f+progress*.47f);
             }
         }
+        var map = Itinerary.Terrain[v.Island.Style];
+        float distance = V2.Distance(v.Position,v.Dock);
+        float welcome = v.SeaClear && !still ? Mathf.SmoothStep(240,420,distance)*(1-Mathf.SmoothStep(560,900,distance)) : 0;
         foreach (var (stop,actor) in locals)
         {
-            actor.Visible = v.Beach?.Present(stop)==true;
+            if (v.Beach == null)
+            {
+                var siteAtSea = v.Mode==VoyageMode.Sailing && distance<1900 ? map.PortSite(stop) : null;
+                actor.Visible = siteAtSea.HasValue;
+                if (siteAtSea is not V2 port) continue;
+                actor.Position = NativeStage3D.Point(v.Island.Position+port,.219f+map.Height(port)*.01f);
+                if (SalvageArt.Resident(stop))
+                {
+                    float time = still ? 0 : t+(int)stop;
+                    float wave = stop==Stop.Inn ? -.62f : -1.65f;
+                    if (stop==Stop.Cook) wave = Mathf.Lerp(wave,-.31f+.39f*Mathf.Sin(time*9),welcome);
+                    PoseResident(actor,time,Mathf.Pi,wave);
+                }
+                continue;
+            }
+            actor.Visible = v.Beach.Present(stop);
             if (stop==Stop.Kite && v.Beach is { Flying:true, Chorus:false, Sliding:false } flight)
             {
                 actor.Visible = true;
@@ -108,7 +135,7 @@ public partial class Beacons : Node3D
             }
             if (stop==Stop.Vista && v.Beach is { LookingBack:true }) actor.Visible = false;
             if (!actor.Visible) continue;
-            var shore = v.Beach!;
+            var shore = v.Beach;
             if (stop==Stop.Runner)
             {
                 var line = shore.Map.RunnerEnd-shore.Map.RunnerStart;
@@ -164,13 +191,11 @@ public partial class Beacons : Node3D
                         heading = Mathf.LerpAngle(heading,-Mathf.Atan2(bridge.X,-bridge.Y),point);
                     }
                 }
-                actor.Rotation = new(.045f*Mathf.Sin(time*2)-.21f*lift,heading,0);
-                actor.Scale = Vector3.One*1.24f;
                 float wave = stop==Stop.Sal && shore.Lantern ? .52f*near :
                     stop==Stop.Inn ? -.62f+near*((shore.Toasted ? 1.02f : .53f)+.11f*Mathf.Sin(time*4))+.75f*lift :
                     stop is Stop.Hunter or Stop.Tea ? .09f*Mathf.Sin(time*3) :
                     Mathf.Lerp(-1.65f,-.31f+.39f*Mathf.Sin(time*9),near);
-                actor.GetChild<Node3D>(0).Rotation = new(-.76f*point,.85f*point,Mathf.Lerp(wave,.15f,point));
+                PoseResident(actor,time,heading,wave,lift,point);
             }
         }
         bool carrying = v.Beach is { Lantern:true } bearer && (bearer.Guarded || bearer.Exploring && !bearer.Released);

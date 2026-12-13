@@ -175,6 +175,7 @@ public partial class Game
                         { Delivering:true } => "Captain! Is that Pip’s seal? Over here by the striped stall!",
                         { HasCatch:true } => "Is that a cherry trout? Bring it here! My pot’s still hot.",
                         { Dug:true, Rigged:false } => "I know that brass block! The rigger’s across the east bridge.",
+                        _ when run.BrineTow>0 => "Brine’s waiting by your ship. Pip used to race her out of the bay.",
                         _ => "A fine landing! Your ship’s just down the pier."
                     });
                 else if (run.Beach.Delivering) Say("Wren","Fig’s at the striped stall, east of here.");

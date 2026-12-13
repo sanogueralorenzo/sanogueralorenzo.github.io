@@ -52,9 +52,19 @@ public sealed class Headlands
     readonly int[] ascent, uphill, downhill, shrine, loom;
     public Vector2 Pine { get; }
 
+    readonly int sign;
+    public Vector2? PortSite(Stop stop) => stop switch
+    {
+        Stop.Cook => Port + new Vector2(sign*183,-29),
+        Stop.Inn => Port + new Vector2(-sign*176,-88),
+        Stop.Angler => Areas[2].Center + new Vector2(0,278),
+        Stop.Rigger => Areas[4].Center + new Vector2(0,-42),
+        _ => null
+    };
+
     public Headlands(uint style)
     {
-        int sign = style is 1 or 3 ? -1 : 1;
+        sign = style is 1 or 3 ? -1 : 1;
         Vector2 turn = style switch { 0 => new(315,1370), 1 => new(-48,1330), 2 => new(470,1250), _ => new(-380,1440) };
         Areas = [
             new(Port, 588, 0),

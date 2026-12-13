@@ -199,6 +199,7 @@ public sealed partial class Voyage
         {
             Stage++;
             Weapons[Weapon]++;
+            if (Stage==2) BrineTow = 0;
             Beach = null;
             Mode = VoyageMode.Sailing;
             Heading = MathF.PI;
