@@ -21,7 +21,7 @@ if [[ -z "$engine" ]]; then
   exit 1
 fi
 if [[ "${1:-}" == --export ]]; then
-  output="$PWD/build/Boats n Beasts - Tidebreak"
+  output="$PWD/build/Boats n Beasts - The Cursed Seas"
   mkdir -p "$PWD/build"
   staging=$(mktemp -d "$PWD/build/export.XXXXXXXX")
   trap 'rm -rf -- "$staging"' EXIT

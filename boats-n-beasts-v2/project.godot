@@ -10,11 +10,11 @@ config_version=5
 
 [application]
 
-config/name="Boats ’n’ Beasts · Tidebreak"
-config/description="Tidebreak"
+config/name="Boats ’n’ Beasts · The Cursed Seas"
+config/description="The Cursed Seas"
 run/main_scene="res://main.tscn"
 config/use_custom_user_dir=true
-config/custom_user_dir_name="Boats n Beasts/Tidebreak"
+config/custom_user_dir_name="Boats n Beasts/The Cursed Seas"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 run/max_fps=120
 boot_splash/bg_color=Color(0.027, 0.094, 0.157, 1)

@@ -5,95 +5,76 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Port, Race, Pause, Result, Cove, Guide }
+    enum Page { Port, Sail, Pause, Cove, Guide }
     Page page;
     readonly Soundtrack music=new();
     readonly Seascape sea=new();
     readonly ConfigFile save=new();
-    const string SavePath="user://tidebreak.cfg";
-    Regatta race=new(0,0);
+    const string SavePath="user://settings.cfg";
+    Sailing boat=new(0);
     Cove? beach;
-    float countdown,volume=.75f;
-    bool still,bonus,record,jump,closing;
-    int best,rig,lap,selection;
+    float volume=.5f;
+    bool still,dash,closing,waitForRelease;
+    int rig,selection;
     readonly List<(Rect2 Bounds,Action Action)> buttons=new();
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit=false;
         save.Load(SavePath);
-        best=(int)save.GetValue("game","best",0);
         rig=Math.Clamp((int)save.GetValue("game","sail",0),0,2);
-        bonus=(bool)save.GetValue("game","pearls",false);
-        volume=(float)save.GetValue("game","volume",.75f);
+        volume=(float)save.GetValue("game","music",.5f);
+        music.VolumeLinear=(float)save.GetValue("game","master",.75f);
         still=(bool)save.GetValue("game","steady",false);
         AddChild(sea);
         AddChild(music);
-        music.VolumeLinear=volume;
-        sea.Advance(0,race,rig,false,null,still);
-        GetWindow().Title="Boats ’n’ Beasts   ·   Tidebreak";
+        sea.Advance(0,boat,rig,false,null,still);
     }
     void Save()
     {
-        save.SetValue("game","best",best);
         save.SetValue("game","sail",rig);
-        save.SetValue("game","pearls",bonus);
-        save.SetValue("game","volume",volume);
+        save.SetValue("game","music",volume);
+        save.SetValue("game","master",music.VolumeLinear);
         save.SetValue("game","steady",still);
-        if (save.Save(SavePath)!=Error.Ok) GD.PushWarning("Tidebreak could not save this voyage.");
+        if (save.Save(SavePath)!=Error.Ok) GD.PushWarning("Could not save settings.");
     }
     void Show(Page next)
     {
         page=next;
         selection=0;
         buttons.Clear();
-        jump=false;
+        dash=false;
+        waitForRelease=Input.IsMouseButtonPressed(MouseButton.Left);
         music.StreamPaused=next==Page.Pause;
         QueueRedraw();
     }
     void Start()
     {
-        race=new((uint)(++lap*13),rig);
-        beach=null;
-        countdown=4*Regatta.Beat;
-        ResetSpray();
-        Show(Page.Race);
-        sea.Advance(0,race,rig,true,null,still);
-        music.Start(true,bonus?2:rig);
-        Save();
+        boat=new(rig);
+        Show(Page.Sail);
+        sea.Advance(0,boat,rig,true,null,still);
     }
     void Port()
     {
         beach=null;
-        race=new(0,rig);
+        boat=new(rig);
         Show(Page.Port);
-        sea.Advance(0,race,rig,false,null,still);
-        music.Start(false,0);
-        Save();
+        sea.Advance(0,boat,rig,false,null,still);
     }
     void Land()
     {
         beach=new();
         Show(Page.Cove);
-        sea.Advance(0,race,rig,false,beach,still);
-    }
-    void Finish()
-    {
-        record=race.Score>best;
-        best=Math.Max(best,race.Score);
-        Save();
-        Show(Page.Result);
-        music.Start(false,0);
-        music.Reward(28);
+        sea.Advance(0,boat,rig,false,beach,still);
     }
     void ChangeRig(int move)
     {
         rig=(rig+move+3)%3;
-        music.Reward(rig*2);
+        Save();
     }
     void Back()
     {
-        if(page==Page.Pause) Show(Page.Race);
-        else if(page==Page.Race) Show(Page.Pause);
+        if(page==Page.Pause) Show(Page.Sail);
+        else if(page==Page.Sail) Show(Page.Pause);
         else if(page==Page.Guide) Show(Page.Port);
         else if(page!=Page.Port) Port();
     }
@@ -101,6 +82,7 @@ public partial class Game : Node2D
     {
         if (closing) return;
         closing=true;
+        Save();
         SetProcessInput(false);
         SetProcess(false);
         await music.Drain();
@@ -110,11 +92,12 @@ public partial class Game : Node2D
     {
         if (what==NotificationWMCloseRequest) CloseGame();
         if (closing) return;
-        if (what==NotificationApplicationFocusOut && page==Page.Race) Show(Page.Pause);
+        if (what==NotificationApplicationFocusOut && page==Page.Sail) Show(Page.Pause);
     }
     public override void _Input(InputEvent e)
     {
-        if (e is InputEventMouse m && page!=Page.Race)
+        if (e is InputEventMouseButton { Pressed:false,ButtonIndex:MouseButton.Left }) waitForRelease=false;
+        if (e is InputEventMouse m && page!=Page.Sail)
         {
             var point=m.Position-Position;
             for(int i=0;i<buttons.Count;i++) if (buttons[i].Bounds.HasPoint(point))
@@ -127,9 +110,9 @@ public partial class Game : Node2D
         Key key=e is InputEventKey {Pressed:true,Echo:false} k ? k.PhysicalKeycode:Key.None;
         JoyButton joy=e is InputEventJoypadButton {Pressed:true} pad ? pad.ButtonIndex:JoyButton.Invalid;
         if(key==Key.Escape || joy is JoyButton.Start or JoyButton.B) { Back();return; }
-        if(page==Page.Race)
+        if(page==Page.Sail)
         {
-            if(key is Key.F or Key.Shift || joy==JoyButton.A || e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Middle}) jump=true;
+            if(key==Key.Space || joy==JoyButton.A || e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Right}) dash=true;
             return;
         }
         bool accept=key is Key.Enter or Key.KpEnter or Key.Space || joy==JoyButton.A;
@@ -154,11 +137,11 @@ public partial class Game : Node2D
     {
         int Axis(Key first,Key second)=>Input.IsPhysicalKeyPressed(first)||Input.IsPhysicalKeyPressed(second) ? 1:0;
         V2 stick=new(Input.GetJoyAxis(0,JoyAxis.LeftX),Input.GetJoyAxis(0,JoyAxis.LeftY));
-        if(stick.LengthSquared()>.045f) return stick;
-        if (Input.IsMouseButtonPressed(MouseButton.Left))
+        if(stick.LengthSquared()>.04f) return V2.Normalize(stick)*Math.Min(1,(stick.Length()-.2f)*1.25f);
+        if (!waitForRelease && Input.IsMouseButtonPressed(MouseButton.Left))
         {
             var to=sea.Aim(GetViewport().GetMousePosition(),from);
-            if (to.LengthSquared()>24*24) return V2.Normalize(to);
+            if (to.LengthSquared()>20*20) return V2.Normalize(to)*Math.Clamp((to.Length()-20)/200,0,1);
         }
         return new(Axis(Key.D,Key.Right)-Axis(Key.A,Key.Left),Axis(Key.S,Key.Down)-Axis(Key.W,Key.Up));
     }
@@ -168,28 +151,14 @@ public partial class Game : Node2D
         Position=(GetViewportRect().Size-new Vector2(1440,900))*.5f;
         if(page!=Page.Pause)
         {
-            if(page==Page.Race)
+            if(page==Page.Sail)
             {
-                float songTime=music.PositionSeconds;
-                countdown=Math.Max(0,-songTime);
-                bool drift=Input.IsPhysicalKeyPressed(Key.Space)||Input.IsJoyButtonPressed(0,JoyButton.X)||Input.IsMouseButtonPressed(MouseButton.Right);
-                var helm=new Helm(Steer(race.Position),drift,jump);
-                race.Advance(Math.Clamp(songTime-race.Time,0,.09f),helm);
-                jump=false;
-                Spray(dt);
-                if(race.Finished) Finish();
+                boat.Advance(dt,new(Steer(boat.Position),dash));
+                dash=false;
             }
-            else if(page==Page.Cove)
-            {
-                int found=beach!.Move(Steer(beach.At),dt);
-                if(found>=0)
-                {
-                    music.Reward(4+found*2);
-                    if (beach.Found==7) { bonus=true; Save(); }
-                }
-            }
-            music.Mix(page==Page.Race?race:null);
-            sea.Advance(dt,race,rig,page is Page.Race or Page.Result,beach,still);
+            else if(page==Page.Cove) beach!.Move(Steer(beach.At),dt);
+            music.Mix(page==Page.Sail?boat:null,volume);
+            sea.Advance(dt,boat,rig,page==Page.Sail,beach,still);
         }
         QueueRedraw();
     }

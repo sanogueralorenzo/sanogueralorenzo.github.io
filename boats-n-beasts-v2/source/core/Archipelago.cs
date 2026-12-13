@@ -40,17 +40,4 @@ public sealed class Archipelago
             if (Islands[i].Position!=position) Islands[i]=Islands[i] with {Position=position};
         }
     }
-    public bool Clear(Vector2 from,Vector2 to)
-    {
-        var d = to-from;
-        foreach (var p in Islands)
-        {
-            if (p.Kind==PlaceKind.Whirlpool) continue;
-            var near = from + d*Math.Clamp(Vector2.Dot(p.Position-from,d)/Math.Max(1,d.LengthSquared()),0,1);
-            float radius = p.Radius+105;
-            if (Vector2.DistanceSquared(near,p.Position)>=radius*radius) continue;
-            if (d.LengthSquared()<1 || Vector2.Dot(d,from-p.Position)<=0 || Vector2.DistanceSquared(to,p.Position)<radius*radius) return false;
-        }
-        return true;
-    }
 }

@@ -23,7 +23,7 @@ public sealed class Cove
         }
         return false;
     }
-    public int Move(Vector2 input,float dt)
+    public void Move(Vector2 input,float dt)
     {
         Speed=Math.Min(1,input.Length());
         if (Speed>.01f) Facing=Vector2.Normalize(input);
@@ -48,8 +48,7 @@ public sealed class Cove
         {
             if ((Found & 1<<i)!=0 || Vector2.Distance(At,Shells[i])>55) continue;
             Found|=1<<i;
-            return i;
+            break;
         }
-        return -1;
     }
 }

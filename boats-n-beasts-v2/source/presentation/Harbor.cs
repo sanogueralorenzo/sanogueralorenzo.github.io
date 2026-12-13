@@ -4,17 +4,17 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
-    static readonly Color Ink=new("071d32"),Cream=new("fff1cd"),Gold=new("ffcf74"),Mint=new("7bf2d3"),Dim=new("accad2"),Red=new("ff795d");
+    static readonly Color Ink=new("071d32"),Cream=new("fff1cd"),Gold=new("ffcf74"),Mint=new("7bf2d3"),Dim=new("accad2");
     readonly Font title=new SystemFont{FontNames=["Georgia","Palatino"],FontWeight=700};
     readonly Font body=new SystemFont{FontNames=["Avenir Next","Trebuchet MS"],FontWeight=650};
     readonly Font number=new SystemFont{FontNames=["Avenir Next","Arial"],FontWeight=900,FontItalic=true};
-    static readonly string[] RigNames=["Swift  ·  Wide pickup","Kestrel  ·  Sharp turns","Tempest  ·  Top speed"];
+    static readonly string[] RigNames=["Swift  ·  Quick start","Kestrel  ·  Sharp turns","Tempest  ·  Top speed"];
     Rect2 Canvas=>new(-Position,GetViewportRect().Size);
     void Text(string value,float x,float y,int size,Color tint,Font? face=null,bool shade=false)
     {
         var font=face??body;
         var at=new Vector2(x-font.GetStringSize(value,fontSize:size).X*.5f,y+size*.34f).Round();
-        if(shade) DrawStringOutline(font,at,value,HorizontalAlignment.Left,-1,size,6,new Color(Ink,.86f));
+        if(shade) DrawStringOutline(font,at,value,HorizontalAlignment.Left,-1,size,6,new Color(Ink,.86f*tint.A));
         DrawString(font,at,value,HorizontalAlignment.Left,-1,size,tint);
     }
     void Plate(Rect2 r,Color fill,Color line)
@@ -62,18 +62,17 @@ public partial class Game
             [new(Ink,.88f),new(Ink,0),new(Ink,0),new(Ink,.88f)]);
         Compass(348,118,48);
         Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
-        Text("Tidebreak",348,285,103,Cream,title);
-        Text("Follow the notes. Outrun the tide.",348,369,24,Mint);
-        Button("Race   ·   90 seconds",348,468,Start,408,72);
+        Text("The Cursed Seas",348,285,69,Cream,title);
+        Text("Free sailing",348,369,24,Mint);
+        Button("Set sail",348,468,Start,408,72);
         Button("Three Bells Cove",348,552,Land,408);
         Button("Controls & sound",348,624,()=>Show(Page.Guide),408);
         Button("Quit",348,696,CloseGame,408);
-        Text(best>0?$"BEST    {best:N0}":"S E L E C T   A   S A I L",1050,719,18,Gold,body,true);
+        Text("S E L E C T   A   S A I L",1050,719,18,Gold,body,true);
         Button("‹",809,786,()=>ChangeRig(-1),56,58);
         Plate(new(846,757,408,58),new Color(Ink,.9f),new Color(Gold,.56f));
         Text(RigNames[rig],1050,786,23,Cream);
         Button("›",1291,786,()=>ChangeRig(1),56,58);
-        if(bonus) Text("Cove horns unlocked",348,802,20,Mint);
     }
     void Overlay()
     {
@@ -83,41 +82,51 @@ public partial class Game
         if (page==Page.Guide)
         {
             Text("At the helm",720,222,52,Cream,title);
-            Text("Aim with WASD, arrows, left stick or hold a click.",720,293,23,Mint);
-            Text("Hold Space, X or right mouse to drift. Release to surge.",720,337,21,Cream);
-            Text("Jump over lightning with F, Shift, A or middle click.",720,376,21,Cream);
-            Text("Stay on the beat. Follow a ribbon through three notes.",720,433,21,Cream);
-            Text("Gold plays melody. Blue finds pearls. Red adds speed.",720,470,21,Gold);
-            Text("Race the ghost sail and escape the sea serpent.",720,508,21,Cream);
-            Button($"Sound   ·   {volume*100:0}%",720,592,()=>{
+            Text("Steer with WASD, arrows, left stick or a held click.",720,288,22,Mint);
+            Text("Release to coast. Turn sharply to drift.",720,331,22,Cream);
+            Text("Dash with Space, controller A or right click.",720,374,22,Cream);
+            Text("Skim a whirlpool for a burst of speed.",720,417,22,Gold);
+            Button($"Music   ·   {volume*100:0}%",720,505,()=>{
                 volume=volume>=.99f?0:Math.Min(1,volume+.25f);
-                music.VolumeLinear=volume;Save();
+                Save();
             });
-            Button(still?"Camera   ·   Steady":"Camera   ·   Dynamic",720,664,()=>{still=!still;Save();});
-            Button("Return to port",720,736,Back);
-        }
-        else if(page==Page.Pause)
-        {
-            Text("Hove to",720,267,58,Cream,title);
-            Text("Follow the notes. Jump the lightning. Drift to surge.",720,358,23,Mint);
-            Text("Move   WASD      Drift   Space      Jump   F",720,410,21,Gold);
-            Button("Resume",720,527,Back);
-            Button("Restart race",720,601,Start);
-            Button("Return to port",720,675,Port);
+            Button($"Master sound   ·   {music.VolumeLinear*100:0}%",720,578,()=>{
+                music.VolumeLinear=music.VolumeLinear>=.99f?0:Math.Min(1,music.VolumeLinear+.25f);
+                Save();
+            });
+            Button(still?"Camera   ·   Steady":"Camera   ·   Dynamic",720,651,()=>{still=!still;Save();});
+            Button("Return to port",720,724,Back);
         }
         else
         {
-            Text(record?"P E R S O N A L   B E S T":"F I N I S H",720,216,24,Gold);
-            Text($"{race.Score:N0}",720,307,86,Cream,number);
-            Text($"{race.Collected} notes    ·    {race.Perfect} perfect    ·    {race.BestChain} best chain",720,389,24,Mint);
-            string ribbons=race.Ribbons==1 ? "1 ribbon" : $"{race.Ribbons} ribbons";
-            string pearls=race.Pearls==1 ? "1 pearl" : $"{race.Pearls} pearls";
-            Text($"{ribbons}    ·    {pearls}    ·    {race.Distance/10:N0} m",720,438,21,Cream);
-            Text($"{Math.Abs(race.Lead)/10:N0} m {(race.Lead>=0?"ahead of":"behind")} the ghost sail",720,486,22,Gold);
-            Button("Race again",720,585,Start);
-            Button("Explore the cove",720,660,Land);
-            Button("Return to port",720,735,Port);
+            Text("Hove to",720,267,58,Cream,title);
+            Text("Release to coast. Turn sharply to drift.",720,358,23,Mint);
+            Text("Steer   WASD      Dash   Space",720,410,21,Gold);
+            Button("Resume",720,527,Back);
+            Button("Restart at harbor",720,601,Start);
+            Button("Return to port",720,675,Port);
         }
+    }
+    void SailingHud()
+    {
+        if (!still && boat.Boost>0)
+        {
+            var direction=NauticalPalette.G(boat.Forward);
+            for(int i=0;i<46;i++)
+            {
+                var edge=Vector2.FromAngle(i*2.4f);
+                var p=new Vector2(720,450)+edge*Canvas.Size*.52f-direction*((sea.Clock*1150+i*111)%250-125);
+                DrawLine(p,p+direction*(boat.Boost*(42+i%7*15)),new Color(Cream,boat.Boost*.3f),1+i%2,true);
+            }
+        }
+        Plate(new(36,759,203,107),new Color(Ink,.78f),new Color(Gold,.5f));
+        Text($"{boat.Speed*.19438f:0}",91,794,38,Cream,number);
+        Text("KNOTS",177,800,16,Dim);
+        Text("DASH",80,840,15,boat.Charge>=1?Gold:Dim);
+        DrawLine(new(116,840),new(213,840),Ink,7);
+        DrawLine(new(116,840),new(116+97*boat.Charge,840),boat.Charge>=1?Gold:Mint,5);
+        if (boat.Time<5)
+            Text("WASD to steer    ·    Space to dash    ·    Esc to pause",720,820,22,new Color(Cream,Math.Min(1,5-boat.Time)),body,true);
     }
     public override void _Draw()
     {
@@ -126,13 +135,19 @@ public partial class Game
         else if (page==Page.Cove)
         {
             for(int i=0;i<3;i++)
-                if ((beach!.Found&1<<i)==0) Glyph(sea.Project(Cove.Shells[i],.44f),Voice.Pearl,1.15f,1);
+                if ((beach!.Found&1<<i)==0)
+                {
+                    var at=sea.Project(Cove.Shells[i],.44f);
+                    DrawCircle(at,22,new Color(Ink,.82f));
+                    Diamond(at,16,new Color("ffc1ff"));
+                    Diamond(at,8,Cream);
+                }
             Text("Three Bells Cove",720,65,41,Cream,title,true);
             int count=System.Numerics.BitOperations.PopCount((uint)beach!.Found);
-            Text(count==3?"Horn harmony unlocked":$"Find the three pearls   ·   {count}/3",720,120,24,Gold,body,true);
+            Text(count==3?"All three pearls found":$"Find the three pearls   ·   {count}/3",720,120,24,Gold,body,true);
             Text(beach.AtPier?"Walk north to explore    ·    E to sail home":"Esc to return to port",720,839,22,Cream,body,true);
         }
-        else if(page==Page.Race) RaceHud();
+        else if(page==Page.Sail) SailingHud();
         else Overlay();
     }
 }
