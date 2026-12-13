@@ -313,6 +313,11 @@ public partial class Game
             Label($"[ {Use} ]   Lower spyglass     ·     [ {(Pad ? "View" : "M")} ]   Chart",720,854,20,Paper,bold,650,true);
             return;
         }
+        if (beach is { PlayingSlide:true })
+        {
+            CoinSlide(beach);
+            return;
+        }
         if (beach is { Fishing:true })
         {
             var pool = ocean.Screen(run.Island.Position+beach.FloatPosition,.08f);
@@ -541,7 +546,9 @@ public partial class Game
             V2.Distance(map.Position,map.Site(Stop.Hoard))<980) TreasureMap();
         else if (beach is { Exploring:true, Searching:false } area)
         {
-            string errand = area.Nearby==Stop.Inn ? $"{Inn.Name}   ·   {Inn.Cider}   ·   {(area.Rigged ? "Rigger’s treat" : "On the house")}" :
+            string errand = area.Nearby==Stop.Inn && area.OffersSlide ? $"{Inn.Name}   ·   Stop the coin in the mug ring" :
+                area.Nearby==Stop.Inn && area.Drank ? $"{Inn.Name}   ·   The rigger’s round" :
+                area.Nearby==Stop.Inn ? $"{Inn.Name}   ·   {Inn.Cider}   ·   {(area.Rigged ? "Rigger’s treat" : "On the house")}" :
                 area.Nearby==Stop.Angler ? $"{Cook} pays {Voyage.FishPrice} silver and a meal for a {Fish}" :
                 area.HasCatch && area.Nearby is Stop.Cook or Stop.Market ?
                     $"{Voyage.FishPrice} silver   ·   {Dish(run.Stage)}   ·   +{Voyage.MealHealing} HP {(run.Health<=Voyage.MealThreshold ? "now" : $"at {Voyage.MealThreshold} or less")}" :

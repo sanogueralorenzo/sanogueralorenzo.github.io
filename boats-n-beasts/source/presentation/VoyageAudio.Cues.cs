@@ -143,7 +143,8 @@ public partial class VoyageAudio
         Add("catch", 1.41f, -13, t => Bell(660,t)+Bell(880,t-.18f));
         Add("buried", 1.5f, -13, t => Timber(t)+Bell(784,t-.23f));
         Add("fitted", 1.2f, -13, t => Timber(t)+Timber(t-.15f)+Bell(587,t-.3f));
-        Add("drink", .64f, -16, t => Pluck(t,392)+Pluck(t-.12f,523));
+        Add("drink", .64f, -14, t => Wood(196,t) + .87f*Spoon(1046.5f,t-.16f) + .53f*Spoon(1568,t-.186f) +
+            .79f*Drop(t-.28f,319) + .66f*Drop(t-.352f,528) + .42f*Drop(t-.45f,773));
         Add("dock", 1.44f, -12, t => Impact(t, 125) + .7f * Swish(t, 200) +
             Timber(t - .119f) + Bell(440, t - .23f));
         Add("return", 3.22f, -11, t => .57f * Mara(t) + Pluck(t, 146.83f) + Pluck(t - .56f, 220) +
@@ -281,5 +282,11 @@ public partial class VoyageAudio
         Add("pikePost",2.17f,-14,t => Paper(t)+.85f*Pike(t-.22f));
         Add("firstWatch",1.44f,-14,t => .6f*Swish(t,246) + Answer(220,t-.026f) +
             .9f*Answer(293.66f,t-.145f) + .7f*Answer(349.23f,t-.264f));
+        Add("toast",1.6f,-15,t => Spoon(1174.66f,t) + .8f*Spoon(1479.98f,t-.094f) +
+            Pluck(t-.25f,196) + Pluck(t-.34f,293.66f) + Pluck(t-.42f,392) + .75f*Pluck(t-.63f,587.33f));
+        Add("slide", .59f, -17, t => Swish(t,330)+Timber(t));
+        Add("tap", .27f, -15, t => Pluck(t,880));
+        Add("rim", .46f, -15, t => Timber(t)+Timber(t-.15f));
+        Add("coin", 1.2f, -12, t => Pluck(t,659)+Bell(988,t-.1f)+Bell(1318,t-.23f));
     }
 }

@@ -10,7 +10,7 @@ public partial class Beacons : Node3D
     readonly float[] lanternLaunch = new float[4];
     readonly ArrayMesh silk = SalvageArt.SkyLantern(false), flame = SalvageArt.SkyLantern(true);
     readonly Node3D[] lanterns = new Node3D[3];
-    float release, offered;
+    float release, offered, toast;
     Vector3 handoff;
     float lastCarry;
     Vector3 carried;
@@ -151,13 +151,26 @@ public partial class Beacons : Node3D
                 float near = 1-Mathf.SmoothStep(180,320,d.Length());
                 float time = still ? 0 : t+(int)stop;
                 float heading = Mathf.LerpAngle(Mathf.Pi,-Mathf.Atan2(d.X,-d.Y),near);
-                actor.Rotation = new(.045f*Mathf.Sin(time*2),heading,0);
+                float lift = 0, point = 0;
+                if (stop==Stop.Inn && !shore.Drank) toast = t;
+                if (stop==Stop.Inn && shore.Drank && !shore.Toasted && t-toast<4.8f)
+                {
+                    float age = t-toast;
+                    if (!still) lift = Mathf.SmoothStep(0,.19f,age)*(1-Mathf.SmoothStep(.47f,.84f,age));
+                    if (!shore.Rigged)
+                    {
+                        point = still ? 1 : Mathf.SmoothStep(.64f,1.06f,age)*(1-Mathf.SmoothStep(4.3f,4.8f,age));
+                        var bridge = shore.Map.Areas[shore.Dug ? 4 : 2].Center-site;
+                        heading = Mathf.LerpAngle(heading,-Mathf.Atan2(bridge.X,-bridge.Y),point);
+                    }
+                }
+                actor.Rotation = new(.045f*Mathf.Sin(time*2)-.21f*lift,heading,0);
                 actor.Scale = Vector3.One*1.24f;
                 float wave = stop==Stop.Sal && shore.Lantern ? .52f*near :
-                    stop==Stop.Inn ? -.62f+near*(.53f+.11f*Mathf.Sin(time*4)) :
+                    stop==Stop.Inn ? -.62f+near*((shore.Toasted ? 1.02f : .53f)+.11f*Mathf.Sin(time*4))+.75f*lift :
                     stop is Stop.Hunter or Stop.Tea ? .09f*Mathf.Sin(time*3) :
                     Mathf.Lerp(-1.65f,-.31f+.39f*Mathf.Sin(time*9),near);
-                actor.GetChild<Node3D>(0).Rotation = new(0,0,wave);
+                actor.GetChild<Node3D>(0).Rotation = new(-.76f*point,.85f*point,Mathf.Lerp(wave,.15f,point));
             }
         }
         bool carrying = v.Beach is { Lantern:true } bearer && (bearer.Guarded || bearer.Exploring && !bearer.Released);

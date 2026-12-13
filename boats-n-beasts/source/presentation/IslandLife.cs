@@ -21,6 +21,8 @@ public partial class Game
         Stop.Angler => "Cast a line",
         Stop.Cook when shore.Delivering && shore.HasCatch => "Deliver letter and trout",
         Stop.Cook => shore.Delivering ? "Give Fig the letter" : shore.Caught ? $"Deliver the {Fish}" : $"Talk to {Cook}",
+        Stop.Inn when shore.OffersSlide => "Play coin slide   ·   Win 1 silver",
+        Stop.Inn when shore.Drank => "Raise a toast",
         Stop.Inn => run.Health < Voyage.MaxHealth
             ? $"Drink cider   ·   +{Math.Min(Shore.CiderHealing,Voyage.MaxHealth-run.Health):0.#} HP" : shore.Rigged ? "Drink cider" : "Cider and a local tip",
         Stop.Cache => shore.Secret switch
@@ -208,10 +210,28 @@ public partial class Game
                     _ => "Feel that warmth? Even the moon needs a little fire."
                 });
                 break;
+            case "rim": Say(Inn.Name,"Just missed! Have another go, Captain.",2); break;
+            case "coin":
+                Say(Inn.Name,run.Beach!.Secret switch
+                {
+                    Secret.Chest => "Pip usually wins that silver. Don’t tell him I taught you.",
+                    Secret.Relay => "One silver! Dot’s been chasing that coin since last festival.",
+                    Secret.Salvage => "Keep the silver. Pike’s still looking for his under the floorboards.",
+                    _ => "One silver. Mara could do it just by ear."
+                },4);
+                break;
+            case "toast":
+                Say(Inn.Name,run.Stage switch
+                {
+                    0 => "To the captain! The rigger bought the round. The gulls took the cherries.",
+                    1 when run.Risky => "To the captain! Spoons on the table. Last one buys the next keg.",
+                    1 => "To the captain! Hold your glass up. See the lanterns in the bubbles?",
+                    _ => "To the captain. Leave a glass on the sill for the missing."
+                },5);
+                break;
             case "drink":
                 Say(Inn.Name,run.Beach! switch
                 {
-                    { Rigged:true } => "The rigger paid for yours. Says you saved a week’s work.",
                     { Dug:true } => $"That’s the rigger’s stamp! Take the {Bank(Stop.Rigger)} bridge by the pier.",
                     var shore => TackleClue(shore)
                 },5);
@@ -271,6 +291,51 @@ public partial class Game
         var here = Chart(shore.Position).Clamp(new Vector2(801,784),new Vector2(948,856));
         DrawArc(here,14,0,Mathf.Tau,32,Dark,7,true);
         DrawArc(here,14,0,Mathf.Tau,32,Paper,3,true);
+    }
+
+    void CoinSlide(Shore shore)
+    {
+        Frame(new(391,636,658,232),new(Dark,.95f),Brass,14);
+        Label($"{Inn.Name}   ·   Coin slide   ·   Win 1 silver",720,668,21,Brass,bold,600);
+        Frame(new(440,695,560,114),new("804226"),new("c88547"),10);
+        for (int i=1;i<4;i++)
+            DrawLine(new(441,695+28*i),new(999,695+28*i),new(Dark,.32f),3,true);
+        for (int i=0;i<4;i++)
+        {
+            float y = 709+28*i;
+            for (int x=455;x<=985;x+=530)
+            {
+                DrawCircle(new(x,y+1),5,Dark);
+                DrawCircle(new(x,y),3,Brass);
+            }
+            for (int j=0;j<5;j++)
+            {
+                float x = 476+96*j+(17*i+23*j)%34;
+                float grain = y+(11*j+5*i)%17-8;
+                DrawLine(new(x,grain),new(x+31+7*j,grain-2),new(Brass,.18f),2,true);
+            }
+        }
+        var ring = new Vector2(490+460*shore.Ring,752);
+        var coin = new Vector2(490+460*shore.Coin,752);
+        DrawCircle(ring,460*Shore.RingRadius,shore.InsideRing ? Brass : new(Paper,.22f));
+        DrawArc(ring,460*Shore.RingRadius,0,Mathf.Tau,64,Paper,4,true);
+        if (!log.Still)
+        {
+            float sign = shore.CoinTime%2 < 1 ? 1 : -1;
+            float trail = Math.Min(68,460*(sign>0 ? shore.Coin : 1-shore.Coin));
+            for (int i=-1;i<=1;i++)
+            {
+                var start = coin+new Vector2(0,i*9);
+                DrawLine(start,start-Vector2.Right*(sign*trail*(i==0 ? 1 : .7f)),new(Paper,.55f),3,true);
+            }
+        }
+        DrawCircle(coin+Vector2.Down*4,23,new(Dark,.64f));
+        DrawCircle(coin,21,Ink);
+        DrawCircle(coin,18,Mist);
+        DrawCircle(coin,14,Paper);
+        Jewel(coin,8,Ink);
+        string tap = Pad ? "[ A ]" : "[ E ] or click";
+        Label($"{tap}   {(shore.InsideRing ? "Stop now!" : "Stop the coin in the ring")}   ·   Move to leave",720,838,20,shore.InsideRing ? Brass : Paper,bold,600);
     }
 
     static readonly Rect2 BerthPanel = new(365,759,710,118);
