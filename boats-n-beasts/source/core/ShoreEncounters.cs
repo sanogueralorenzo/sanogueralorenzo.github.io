@@ -20,12 +20,15 @@ public sealed partial class Shore
     public string Objective => Wave == 0 ? "Climb to the beacon" : Clear ? "Reach the beacon" : Seeking ? "Recover the chart scrap"
         : Wave == 2 && Relic != default ? "Mara’s chart recovered"
         : Signal.HasValue ? risky ? $"Strike the lantern  ·  {(int)(SignalProgress * 3)}/3" : "Stay in the lantern circle"
-        : Buried ? $"Defeat the guards   ·   {Enemies.Count} left" : Silenced ? "Vesper silenced   ·   Strike!"
+        : Buried ? $"Defeat the guards   ·   {Enemies.Count} left"
+        : Silenced ? Vector2.Distance(Position, Crown!.Position) <= Reach + Lunge + Crown.Radius
+            ? "Vesper silenced   ·   Strike!" : "Vesper silenced   ·   Close in"
         : island == 2 ? "Defeat Vesper" : $"Clear the shore  ·  {Wave}/{WaveCount}";
     public bool Seeking { get; private set; }
     public Vector2 Relic { get; private set; }
     public Enemy? Crown { get; private set; }
     Enemy? riposteSource;
+    public const float SilenceDuration = 2.4f;
     public const float SecondVerse = .68f, LastVerse = .32f;
     enum Song { Ready, Playing, Spent }
     Song song;
@@ -268,7 +271,7 @@ public sealed partial class Shore
         if (Chorus && song == Song.Ready)
         {
             song = Song.Playing;
-            e.AttackClock = 2.4f;
+            e.AttackClock = SilenceDuration;
             events.Add(new("silence",e.Position,phase));
             events.Add(new("tide",e.Position,225));
             events.Add(new("signal",e.Position));

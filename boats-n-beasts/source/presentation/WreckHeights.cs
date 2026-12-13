@@ -54,7 +54,7 @@ public static partial class EnvironmentArt3D
             if (i%2==0)
                 art.Tube(seam+across*.072f,seam+across*.072f+Vector3.Up*.013f,.027f,.023f,Nightwood,5);
         }
-        float first = index switch { 10 => -2.91f, 11 => -2.78f, 12 => -.41f, _ => -.98f };
+        float first = index switch { 10 => -2.91f, 11 => -2.78f, 12 => -.41f, 14 => -2.65f, _ => -.98f };
         int ribs = index switch { 10 => 5, 11 => 10, 12 => 5, _ => 9 };
         Vector3 Hull(float i,float y) => Around(first+.239f*i,radius-.27f+y*.18f,top+y);
         for (int i=0;i<=ribs;i++)
@@ -71,6 +71,28 @@ public static partial class EnvironmentArt3D
                 art.Quad(Hull(i,y),Hull(end,y),Hull(end,y+.18f),Hull(i,y+.18f),j==2 ? WineCloth : Plank);
             }
             if (i<ribs-2) art.Tube(Hull(i,.59f),Hull(i+1,.59f),.049f,.049f,Brass,6);
+        }
+        if (index==14)
+        {
+            var basePoint = P(0,top,-2.83f);
+            var tip = basePoint+P(.86f,2.57f,-3.38f);
+            art.Tube(basePoint-Vector3.Up*.36f,tip,.21f,.074f,Nightwood,9);
+            for (int i=0;i<6;i++)
+                art.Tube(basePoint.Lerp(tip,.56f+.066f*i),basePoint.Lerp(tip,.58f+.066f*i),.148f,.143f,i%2==0 ? Linen : Brass,8);
+            foreach (int side in new[]{-1,1})
+            {
+                var post = Hull(side<0 ? 1 : 8,.61f);
+                art.Tube(post,tip,.022f,.022f,Linen,5);
+                art.Ellipsoid(post+Vector3.Up*.68f,P(.13f,.26f,.13f),new("62fff633"),8,5);
+                art.Lights.Add((post+Vector3.Up*.71f,1.12f,false));
+                for (int j=0;j<6;j++)
+                {
+                    var coral = Around(side<0 ? -3.4f+.18f*j : .7f+.18f*j,3.27f,top);
+                    Rock(art,coral-Vector3.Up*.1f,P(.6f,.36f,.51f),rng.Next());
+                    DriftCoral(art,coral+Vector3.Up*.1f,ref rng);
+                }
+            }
+            CliffGull(art,tip,1);
         }
         if (index==10)
         {

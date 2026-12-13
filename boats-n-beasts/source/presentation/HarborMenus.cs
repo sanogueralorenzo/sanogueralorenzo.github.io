@@ -108,7 +108,7 @@ public partial class Game
     {
         string location = run.Choosing ? "The Fork" : run.Beach == null ? $"Sailing to {Port}" : Port;
         Panel("At anchor",controllerLost && !Pad ? "Controller disconnected   ·   Reconnect or use the keyboard" : location,1030,690);
-        Label(Goal(),720,282,24,Paper,bold,870);
+        Label(run.Beach is { Exploring:false } ? $"{Goal()}   ·   {ClosedTrails}" : Goal(),720,282,24,Paper,bold,870);
         DrawLine(new(678,338),new(678,724),new(Brass,.4f),1.5f);
         Label($"{Mathf.CeilToInt(run.Health)} HP   ·   {banked} silver earned",451,363,20,SeaGlass,bold,360);
         Bar(294,391,314,12,run.Health/Voyage.MaxHealth,SeaGlass);
@@ -137,13 +137,20 @@ public partial class Game
         Entry(ShipGear);
         Entry(Charms[(int)run.Charm] + (run.Rescued ? "   ·   Used" : ""));
         if (run.Gift != Blessing.None) Entry($"{GiftName}   ·   {GiftHint}");
-        if (run.Rations > 0) Entry($"Meals × {run.Rations}   ·   +26 HP at 45 or less");
+        if (run.Rations > 0) Entry($"Meals × {run.Rations}   ·   +{Voyage.MealHealing} HP at {Voyage.MealThreshold} or less");
         if (run.Gull) Entry("Pickle   ·   Pulse restores 35 boost");
         if (run.PipsBell) Entry($"Pip’s bell   ·   Pulse every {run.PulseDelay}s");
         if (run.Rigging > 0) Entry($"Rigging +{run.Rigging}   ·   Faster sailing and reload");
-        if (run.Tailwind) Entry("Wind oil   ·   Longer boosts");
+        if (run.Tailwind || run.Veil) Entry((run.Tailwind,run.Veil) switch
+        {
+            (true,true) => "Oil + silk   ·   Longer boost and protection",
+            (true,false) => "Wind oil   ·   Longer boosts",
+            _ => "Silk veil   ·   Double boost protection"
+        });
+        if (run.GhostFlag) Entry("Ghost flag   ·   Pulse hits restore 4 HP");
         if (run.Beach is { } shore)
         {
+            if (shore.HasSilk && !shore.Sewn) Entry("Bring the silk down the ladder to Lark",true);
             if (shore.Available(Stop.Hoard)) Entry("Dig by the red flag past the tea house",true);
             if (shore.Delivering) Entry(shore.HasCatch ? "Take Pip’s letter and trout to Fig" : "Take Pip’s letter to Fig by the pier",true);
             else if (shore.AskedWren && !shore.Mail) Entry("Find Fig’s letter at the northwest shrine",true);
@@ -156,7 +163,12 @@ public partial class Game
             if (shore.Tea) Entry("Tea   ·   Longer counter window",true);
             if (shore.Sailcloth) Entry(shore.BeaconLit ? "Sailcloth   ·   Glide from beacon or loft" : "Sailcloth   ·   Light the beacon to glide",true);
             if (shore.Secret == Secret.Relay && shore.Lights > 0)
-                Entry($"Lanterns × {shore.Lights}   ·   Faster circle charge",true);
+                Entry(shore.Clear ? shore.Lights switch
+                {
+                    3 => $"Last lantern   ·   {LastLantern(shore)}",
+                    4 => "Festival   ·   3 silver earned",
+                    _ => $"Lanterns   {shore.Lights}/4   ·   Light all for 3 silver"
+                } : $"Lanterns × {shore.Lights}   ·   Faster circle charge",true);
             if (shore.Lantern && !shore.Released) Entry("Float Sal’s lantern at the overlook",true);
             if (shore.Secret == Secret.Chimes && shore.Lights is > 0 and < 3)
                 Entry($"Mara’s song   ·   Find {MissingNotes(shore)}",true);
@@ -194,7 +206,7 @@ public partial class Game
         bool offer = affordable && focus == buttons.Count;
         Row(affordable ? "Shipyard   ·   Refit available" : "Shipyard",x,515,390,() => Open(Page.Gear,log.Weapon));
         Row("Keepsakes",x,582,390,() => Open(Page.Keepsakes,(int)log.Charm));
-        Row(Unread != 0 ? "Captain’s log   ·   New post" : log.Letters == 0 ? "Captain’s log" : $"Captain’s log   ·   {LetterCount} / 5 letters",x,649,390,() => Open(Page.Journal));
+        Row(Unread != 0 ? "Captain’s log   ·   New post" : log.Letters == 0 ? "Captain’s log" : $"Captain’s log   ·   {LetterCount} / {Postbag.Length} letters",x,649,390,() => Open(Page.Journal));
         Row("Options",x,716,390,() => Open(Page.Settings));
         Row("Quit",x,783,390,CloseGame);
         Label("D E M O     /     O N E   V O Y A G E",x,856,15,Mist,bold,450,true);
@@ -208,18 +220,24 @@ public partial class Game
         Label(log.Wins > 0 ? "M A R A    ·    Y O U R   S I S T E R" : "N E L L    ·    L I G H T K E E P E R",1088,774,15,Brass,bold);
         Label(Welcome(),1088,811,21,Paper,title,520);
     }
+    string? ForkStory()
+    {
+        if ((log.Charts & 2)==0) return "Tell it again. Take me by Lantern Village.";
+        if ((log.Charts & 4)==0) return "This time, tell me what’s past Red Wreck.";
+        if (!Received(2)) return Received(3) ? "What if you’d hired Minnow at Red Wreck?" : "Did you ever hire a hand at Red Wreck?";
+        if (!Received(3)) return "What if you’d given Pike the berth at Red Wreck?";
+        return null;
+    }
     string Welcome()
     {
         if (log.Wins > 0)
         {
             if (IsNew(4)) return "I left you a letter. It’s tucked in your log.";
-            if ((log.Charts & 2)==0) return "Tell it again. Take me by Lantern Village.";
-            if ((log.Charts & 4)==0) return "This time, tell me what’s past Red Wreck.";
-            if (!Received(2)) return Received(3) ? "What if you’d taken Minnow instead of Pike?" : "Did you ever hire a hand at Red Wreck?";
-            if (!Received(3)) return "What if Pike had got that berth?";
+            if (ForkStory() is { } story) return story;
             if (!Received(4)) return "I left a song in the shells on Crown Reef.";
             if (!Received(0)) return "Did Fig get Pip’s letter from the shrine?";
             if (!Received(1)) return "What did Dot see when all four lamps lit?";
+            if (!Received(5)) return "Is Pickle still up on Gull Rock?";
             return "Tell it again. I like the bit where I get home.";
         }
         if (log.Lit >= 2) return "Two lights! I can see the reef from here.";
@@ -293,7 +311,7 @@ public partial class Game
             Label(headings[i],720,242+i*78,23,found ? Brass : Mist,title);
             Label(found ? entries[i] : "Still hidden in the fog",720,273+i*78,20,found ? Paper : Mist,text,802);
         }
-        Row(Unread != 0 ? $"Island post   ·   {UnreadCount} unread" : $"Island post   ·   {LetterCount} / 5",720,636,428,OpenPost);
+        Row(Unread != 0 ? $"Island post   ·   {UnreadCount} unread" : $"Island post   ·   {LetterCount} / {Postbag.Length}",720,636,428,OpenPost);
         Row("Controls",720,698,428,() => Open(Page.Help));
         Row("Back to harbor",720,760,428,Back);
     }

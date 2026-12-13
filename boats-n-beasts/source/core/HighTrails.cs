@@ -15,7 +15,7 @@ public sealed partial class Shore
     {
         Stop.Cook or Stop.Rigger => true,
         Stop.Sal => island==2,
-        Stop.Keeper or Stop.Market => Secret==Secret.Relay,
+        Stop.Weaver or Stop.Keeper or Stop.Market => Secret==Secret.Relay,
         Stop.Tea => island==0,
         Stop.Post => island==0,
         Stop.Diver or Stop.Hunter => risky,
@@ -40,6 +40,7 @@ public sealed partial class Shore
 public sealed partial class Voyage
 {
     public Stop Deckhand { get; private set; }
+    public bool GhostFlag { get; private set; }
     public bool PipsBell { get; private set; }
 
     void Explore(Shore shore,Stop stop)
@@ -49,6 +50,10 @@ public sealed partial class Voyage
         {
             case Stop.Shell or Stop.Pearl or Stop.Conch when shore.Chorus:
                 shore.TakeFlight();
+                break;
+            case Stop.GhostFlag:
+                GhostFlag = shore.SalvagedFlag = true;
+                Tell("ghostFlag");
                 break;
             case Stop.Charter:
                 shore.Charter = true;

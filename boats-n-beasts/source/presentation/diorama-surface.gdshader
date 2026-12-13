@@ -4,6 +4,7 @@ uniform float clock=0.0;
 #include "coastal-light.gdshaderinc"
 instance uniform float hit = 0.;
 instance uniform bool sail_motion=false;
+instance uniform vec2 canvas_wind=vec2(0.);
 instance uniform bool ink_trail=false;
 instance uniform bool rotor=false;
 vec3 linear_color(vec3 srgb) { return mix(srgb/12.92,pow((srgb+vec3(.055))/1.055,vec3(2.4)),step(vec3(.04045),srgb)); }
@@ -11,7 +12,8 @@ float sail_offset(vec2 p) {
     float v=clamp((p.y-.68)/.72,0.0,1.0);
     float width=mix(.60,.72,v)+.16*sin(v*3.14159265);
     float weight=sin(v*3.14159265)*max(0.0,cos(p.x/width*3.14159265));
-    return weight*(.018*sin(clock*1.6)+.004*sin(clock*2.7+p.x*12.0-v*3.0));
+    float breeze=.018*sin(clock*1.6)+.004*sin(clock*2.7+p.x*12.0-v*3.0);
+    return weight*(breeze-canvas_wind.x*.046);
 }
 void vertex() {
     if (ink_trail) {
@@ -53,7 +55,7 @@ void vertex() {
         float reach=VERTEX.x;
         float flutter=clock*6.1-reach*16.;
         VERTEX.y+=reach*(.07*sin(flutter)+.06*sin(clock*2.7));
-        VERTEX.z+=reach*.19*cos(flutter);
+        VERTEX.z+=reach*(.19*cos(flutter)+.17*canvas_wind.x);
     } else if(sail_motion) {
         float motion=sail_offset(VERTEX.xy);
         float dx=(sail_offset(VERTEX.xy+vec2(.001,0))-motion)/.001;
@@ -79,7 +81,16 @@ float sail_ink(vec2 point) {
 void fragment() {
     vec3 shell=COLOR.rgb;
     if (sail_motion) {
-        shell = mix(shell, vec3(.10,.17,.19), sail_ink(pigment_position.xy));
+        float ink = sail_ink(pigment_position.xy);
+        if(canvas_wind.y>0. && shell.g>.61 && shell.b>.48) {
+            vec2 cloth = vec2(abs(pigment_position.x),pigment_position.y-.68);
+            float hem = 1.-smoothstep(.0,.26,cloth.y-.97*cloth.x);
+            float braid = 1.-smoothstep(.008,.028,abs(cloth.y-1.18*cloth.x-.11));
+            float lamp = canvas_wind.y*(1.-ink);
+            shell = mix(shell,vec3(1.,.57,.09),hem*lamp*.91);
+            EMISSION = vec3(1.,.48,.055)*lamp*(.14+.38*hem+.75*braid);
+        }
+        shell = mix(shell, vec3(.10,.17,.19), ink);
     }
     vec3 p = pigment_position;
     vec3 stroke = p + .19*sin(p.zxy*3.6 + sin(p.yzx*5.1));

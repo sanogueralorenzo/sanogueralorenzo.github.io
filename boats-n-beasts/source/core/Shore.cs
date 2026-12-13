@@ -7,6 +7,7 @@ public enum Blessing { None = 0, Storm = 1, Tide = 2, Ember = 4 }
 public sealed partial class Shore
 {
     public const float Reach = 115, DashDelay = .85f;
+    const float Lunge = 18;
     const float DashDuration = .18f, DashRange = 156;
     public static readonly Vector2 Beacon = new(0, -340);
     static readonly (Vector2 Position, float Radius)[][] Rocks =
@@ -35,12 +36,14 @@ public sealed partial class Shore
         var offset = Position-Beacon;
         if (back && offset.Y<0 && MathF.Abs(offset.X)<75 && offset.LengthSquared()<150*150)
             return Beacon + new Vector2(MathF.CopySign(120,offset.X),0);
+        if (back && GuideToLoft && Vector2.Distance(Position,Map.Areas[12].Center)<Map.Areas[12].Radius)
+            return Site(Stop.Canvas);
         if (Lantern && !Released && !visitedOverlook)
         {
             var overlook = Map.Areas[Map.Summit.From];
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
         }
-        return Map.Guide(Position,back,CanSlide);
+        return Map.Guide(Position,back,GuideToLine);
     }
     public float Elevation => Flying ? FlightHeight : Exploring ? Map.Height(Position) : Map.Peak;
     readonly int island;
@@ -89,6 +92,8 @@ public sealed partial class Shore
         if (interacting) { StandStill(move); return; }
         if (Watch(dt,move)) return;
         Move(dt, move);
+        if (GuideToLoft && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 62*62) visitedLoft = true;
+        if (GuideToLine && Vector2.DistanceSquared(Position,Map.RunnerStart) < 46*46) visitedLine = true;
         if (Lantern && !visitedOverlook && Vector2.DistanceSquared(Position,Site(Stop.Vista)) < 46*46) visitedOverlook = true;
         if (Exploring)
         {
@@ -104,8 +109,11 @@ public sealed partial class Shore
         AdvanceEncounter(dt);
     }
 
-    bool visitedOverlook;
+    bool visitedOverlook, visitedLoft, visitedLine;
+    public bool GuideToLoft => island==0 && BeaconLit && !visitedLoft;
+    public bool GuideToLine => !visitedLine && CanSlide;
     float ride;
+    Vector2 boarding;
     bool descending;
     public bool Riding => ride>0;
     public float CarPosition { get; private set; }
@@ -117,6 +125,7 @@ public sealed partial class Shore
             float progress = cable.Progress(Position);
             CarPosition = progress<.5f ? 0 : cable.UpperStation;
             if (progress<.015f || progress>cable.UpperStation-.015f || Vector2.Distance(Position,cable.Nearest(Position))>cable.Width) return false;
+            boarding = Position;
             descending = progress>.5f;
             Heading = Angle(descending ? cable.Start-cable.End : cable.End-cable.Start);
             Velocity = default;
@@ -127,7 +136,9 @@ public sealed partial class Shore
         ride = Math.Min(1,ride+dt/3.2f);
         float t = ride*ride*(3-2*ride);
         CarPosition = (descending ? 1-t : t)*cable.UpperStation;
-        Position = Vector2.Lerp(cable.Start,cable.End,CarPosition);
+        var platform = Vector2.Lerp(cable.Start,cable.End,CarPosition);
+        float step = Math.Min(1,ride*12);
+        Position = Vector2.Lerp(boarding,platform,step*step*(3-2*step));
         if (ride==1)
         {
             ride = 0;
@@ -166,6 +177,7 @@ public sealed partial class Shore
             }
             if (Secret==Secret.Relay)
             {
+                Pass(Stop.Weaver,58);
                 Pass(Stop.Keeper,62);
                 Pass(Stop.Market,65);
             }
@@ -265,7 +277,7 @@ public sealed partial class Shore
             var to = e.Position - Position;
             float gap = to.Length() - e.Radius;
             float score = gap - 25 * Vector2.Dot(Unit(to, Forward), Forward);
-            if (gap > reach + 18 || score >= best) continue;
+            if (gap > reach + Lunge || score >= best) continue;
             best = score;
             target = e;
         }

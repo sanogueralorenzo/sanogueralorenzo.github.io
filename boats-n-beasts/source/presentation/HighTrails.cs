@@ -37,12 +37,59 @@ public static partial class EnvironmentArt3D
     {
         var left=P(-1.68f,top,-1.41f);
         var right=P(1.68f,top,-1.41f);
+        if (index==14)
+        {
+            House(art,P(1.93f,top,-1.43f),1.28f,.37f,false);
+            var beam=P(-.49f,top+1.68f,-1.06f);
+            art.Tube(beam,beam-Vector3.Up*1.68f,.064f,.076f,Wood);
+            art.Tube(beam,beam+Vector3.Right*2.4f,.059f,.059f,Wood);
+            art.Tube(beam+Vector3.Right*2.32f,beam+P(2.32f,-1.68f,0),.064f,.076f,Wood);
+            for (int i=0;i<6;i++)
+            {
+                var p=beam+Vector3.Right*(.37f*i);
+                for (int j=0;j<8;j++)
+                {
+                    Vector3 Hem(int row) => p+P(0,-.154f*row,.14f*Mathf.Sin(row*.72f+i*.35f));
+                    var edge=Vector3.Right*.35f;
+                    art.Quad(Hem(j),Hem(j)+edge,Hem(j+1)+edge,Hem(j+1),j==6 ? Brass : i%2==0 ? Jade : Linen);
+                }
+            }
+            return;
+        }
+        if (index==15)
+        {
+            var foot=P(-1.32f,top,-2.03f);
+            Barrel(art,foot+P(-.67f,0,.27f),.65f);
+            SupplyCrate(art,foot+P(.73f,0,.14f),.78f);
+            art.Tube(foot,foot+Vector3.Up*4.23f,.153f,.078f,Nightwood);
+            for (int i=0;i<2;i++)
+            {
+                float r=1.92f-i*.6f;
+                var yard=foot+Vector3.Up*(2.35f+1.48f*i);
+                art.Tube(yard-Vector3.Right*r,yard+Vector3.Right*r,.067f,.067f,Wood);
+                Vector3 Sail(float x,int j) => yard+P(x*(r-j*.038f),-j*.15f,.075f+.32f*Mathf.Sin(j*.37f)*(1-x*x));
+                for (int k=-8;k<8;k++)
+                for (int j=0;j<8;j++)
+                {
+                    float x=k/8f;
+                    art.Quad(Sail(x,j),Sail(x+.125f,j),Sail(x+.125f,j+1),Sail(x,j+1),j==6 ? Ochre : WineCloth);
+                }
+            }
+            Lanterns(art,foot+P(-1.8f,1.25f,.21f),foot+P(1.8f,1.25f,.21f),9);
+            foreach (int side in new[]{-1,1})
+            {
+                var tack=foot+P(side*1.6f,1.19f,.18f);
+                art.Tube(tack,foot+P(side*2.55f,0,.87f),.026f,.026f,Linen,6);
+                art.Tube(tack,foot+P(side*1.87f,2.35f,0),.018f,.018f,Linen,6);
+            }
+            return;
+        }
         if (index==10)
         {
-            House(art,P(1.45f,top,-1.7f),1.32f,-.36f,true);
-            House(art,P(1.45f,top+1.58f,-1.94f),.86f,-.36f,false);
-            Barrel(art,P(.26f,top,-1.85f),.62f);
-            SupplyCrate(art,P(-.45f,top,-2.12f),.77f);
+            House(art,P(-.8f,top,-2.2f),1.32f,-.36f,true);
+            House(art,P(-.8f,top+1.58f,-2.44f),.86f,-.36f,false);
+            Barrel(art,P(-1.85f,top,-1.52f),.62f);
+            SupplyCrate(art,P(-2.25f,top,-.94f),.77f);
             return;
         }
         if (index==11)
@@ -74,7 +121,8 @@ public static partial class EnvironmentArt3D
             art.Lights.Add((pole+Vector3.Up*1.82f,1.3f,false));
             return;
         }
-        if (index is 6 or 7 or 8) House(art,right,.87f,-.37f,true);
+        if (index is 6 or 8) House(art,right,.87f,-.37f,true);
+        if (index==7) House(art,P(-1.93f,top,.86f),.87f,.48f,true);
         if (index==9) House(art,left,.85f,.39f,false);
         if (index==8) TreeAt(art,P(-2.11f,top,-1.51f),1.85f,391,style:Tree.Citrus);
         if (index==7)
@@ -123,7 +171,7 @@ public static partial class EnvironmentArt3D
         }
         if (index==8)
         {
-            for(int i=-4;i<=4;i++)
+            for(int i=-4;i<=2;i++)
             {
                 float x=i*.7f;
                 var foot=P(x,top-.13f,-3.18f+.083f*x*x);
@@ -131,7 +179,7 @@ public static partial class EnvironmentArt3D
                 var crest=joint+P(x*.04f,rng.Range(.52f,1.53f),.21f);
                 art.Tube(foot,joint,.135f,.106f,Nightwood,6);
                 art.Tube(joint,crest,.11f,.078f,Wood,6);
-                if(i<4)
+                if(i<2)
                     for(int k=0;k<3;k++)
                     {
                         var a=joint+P(0,k*.218f,.014f*k);

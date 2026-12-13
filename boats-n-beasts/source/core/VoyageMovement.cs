@@ -4,6 +4,8 @@ namespace BoatsNBeasts.Core;
 public sealed partial class Voyage
 {
     public bool Tailwind { get; private set; }
+    float veilUntil;
+    public float VeilGuard => Math.Clamp(veilUntil - CombatTime,0,Invulnerable);
     public bool IsBoosting { get; private set; }
     public Vector2 CurrentFlow { get; private set; }
     public int BoostStarts { get; private set; }
@@ -23,7 +25,9 @@ public sealed partial class Voyage
         var forward = new Vector2(MathF.Sin(Heading), -MathF.Cos(Heading));
         if (boosting && !IsBoosting)
         {
-            Invulnerable = Math.Max(Invulnerable, .22f);
+            float protection = Veil ? .44f : .22f;
+            Invulnerable = Math.Max(Invulnerable, protection);
+            if (Veil) veilUntil = CombatTime + protection;
             Boost = Math.Max(0, Boost - 8);
             Velocity = Vector2.Lerp(Velocity, direction * Speed * 2.05f, .75f);
             BoostStarts++; Events.Add(new("boostStart", Position));

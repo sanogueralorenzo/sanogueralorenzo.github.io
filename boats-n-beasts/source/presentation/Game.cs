@@ -124,6 +124,7 @@ public partial class Game : Node2D
             sound.Cue(ev.Kind switch
             {
                 "clear" when run.Stage==2 && run.Beach==null => "voices",
+                "boostStart" when run.Veil => "silkBoost",
                 "boostStart" when run.Tailwind => "windBoost",
                 "tidalWave" => run.Beach == null ? "aura" : "tide",
                 "lightning" when run.Beach == null => "arc",
@@ -141,7 +142,7 @@ public partial class Game : Node2D
                 sound.Cue("gulls");
                 break;
             case "answer":
-                Say("Nell", "Light all three beacons. Mara will know it’s you.", 4);
+                Say("Nell", "Mara knows that tune. Follow the gold to Blossom Key!", 4);
                 break;
             case "wave" when run.Stage == 0 && run.Beach != null && log.Lit == 0:
                 if (ev.Value == 2) Say("Nell", "Out of the circle before it bursts!", 3);
@@ -152,7 +153,7 @@ public partial class Game : Node2D
                 if (run.Stage == 0) Say("Nell", "When the arrows close, dodge. Then strike!", 4);
                 else if (run.Stage == 1) Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
                     "Stay in the lit circle. Its light will stun the choir.", 4);
-                else Say("Vesper", "Give me the last note and you can go home.");
+                else Say("Vesper", run.Beach!.Chorus ? "Your last note for Mara." : "Give me the last note and you can go home.");
                 break;
             case "choice":
                 Say("Pip",run.PipsBell ? "That’s my bell! Did Dad send you? Help me find my lanterns." : "Over here! The choir scattered my lanterns.");
@@ -314,6 +315,9 @@ public partial class Game : Node2D
         {
             if (run.Deckhand == Stop.Diver) Say("Minnow","My spoon says the tide’s turning. Keep moving so I can lay mines.",5);
             else if (run.Deckhand == Stop.Hunter) Say("Pike","Lights in the storm, Captain. I’ll pull them in close.",5);
+            else if (run.Choosing && log.Wins > 0)
+                Say("Mara   ·   back home", ForkStory() ?? (Received(1) ? "Pick a course, Captain. I’ll put the kettle on." :
+                    "Did you light all four lamps in Lantern Village?"), 5);
             else Say("Nell", run.Choosing ? "The wreck has crew for hire. You’ll reload faster on the last crossing." : "Those lights in the storm are moving.");
         }
         else if (run.Mode == VoyageMode.Landing) messageLife = 0;

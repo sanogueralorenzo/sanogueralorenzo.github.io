@@ -65,7 +65,7 @@ public partial class Game
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
             if (run.LitHere && run.AtBell && shore.Sailcloth) return $"[ {Use} ]   Glide to the pier";
-            if (run.Stage==0 && run.LitHere && !shore.Sailcloth && shore.Elevation>=shore.Map.Areas[12].Height)
+            if (shore.GuideToLoft && !shore.Sailcloth && shore.Elevation>=shore.Map.Areas[12].Height)
                 return "Glide from the sailmaker’s loft";
             if (run.LitHere) return run.AtPier ? $"[ {Use} ]   Board ship" : "Return to the pier";
             if (run.AtBell) return run.Stage==2 ? $"[ {Use} ]   Answer Mara" : $"[ {Use} ]   Light the beacon";
@@ -275,6 +275,19 @@ public partial class Game
             Label($"Protected   ·   {Mathf.CeilToInt(run.CompassGuard)}s",160,127,20,Paper,bold,236);
         }
         Bar(103,44,168,16,run.Health / Voyage.MaxHealth,run.Health < 30 ? Danger : new("e35a52"));
+        if (run.Rations>0)
+        {
+            float mark = 105+164*Voyage.MealThreshold/Voyage.MaxHealth;
+            DrawLine(new(mark,44),new(mark,60),Dark,5);
+            DrawLine(new(mark,42),new(mark,60),SeaGlass,2);
+            for (int i=0;i<run.Rations;i++)
+            {
+                float x = mark+i*26;
+                DrawColoredPolygon([new(x-10,34),new(x+10,34),new(x+5,41),new(x-5,41)],SeaGlass);
+                DrawLine(new(x-10,34),new(x+10,34),Paper,3);
+                DrawLine(new(x+3,34),new(x+10,28),Brass,3,true);
+            }
+        }
         Label($"{Math.Ceiling(run.Health)} / 100",144,78,17,Paper,bold,84);
         string purse = log.Silver.ToString();
         float coin = 235 - Mathf.Min(69,bold.GetStringSize(purse,fontSize:log.Large ? 20 : 17).X)*.5f;
@@ -291,9 +304,10 @@ public partial class Game
             Label(recovery,397,62+extra,21,new(SeaGlass,alpha),bold,166);
         }
         var boss = beach?.Crown ?? run.Enemies.Find(e => e.Kind == EnemyKind.Vesper);
-        bool hover = !Pad && (run.CanAnswer || run.CanDock || run.CanInteractAshore) && OrderPanel.HasPoint(GetLocalMousePosition());
+        bool overNell = run.CanAnswer && !Pad && ocean.OverNell(GetViewport().GetMousePosition());
+        bool hover = overNell || !Pad && (run.CanAnswer || run.CanDock || run.CanInteractAshore) && OrderPanel.HasPoint(GetLocalMousePosition());
         Frame(OrderPanel,hover ? Ink : new(Dark,.86f),hover ? Paper : new(Brass,.65f),14);
-        Label(Goal(),720,53,22,beach is { Silenced:true } ? SeaGlass : run.CanDock || run.CanInteractAshore ? Brass : Paper,bold,377);
+        Label(overNell ? "Click to answer Nell" : Goal(),720,53,22,beach is { Silenced:true } ? SeaGlass : run.CanAnswer || run.CanDock || run.CanInteractAshore ? Brass : Paper,bold,377);
         if (boss is { Health: > 0 })
         {
             bool hidden = beach != null && (beach.Buried || boss.Emerging);
@@ -308,6 +322,12 @@ public partial class Game
                 }
                 Verse(Shore.SecondVerse);
                 Verse(Shore.LastVerse);
+                if (beach.Silenced)
+                {
+                    float left = boss.AttackClock / Shore.SilenceDuration;
+                    Bar(564,20,312,10,left,SeaGlass);
+                    Jewel(new(566+308*left,25),7,Paper);
+                }
             }
         }
         else for (int i=0;i<3;i++)
@@ -381,12 +401,13 @@ public partial class Game
         }
         if (beach == null) HelmSignal(hull);
         bool evade = escape.HasValue;
-        string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : run.Tailwind ? "Wind boost" : "Boost";
-        string movement = evade ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" : $"[ {Dash} ]   {mobile}";
+        string mobile = beach != null ? "Dodge" : run.Tailwind ? "Wind boost" : "Boost";
+        string movement = evade ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" :
+            beach == null && run.BoostExhausted ? "Release to boost again" : $"[ {Dash} ]   {mobile}";
         bool overBoost = !Pad && BoostPanel.HasPoint(GetLocalMousePosition());
         Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost ? Paper : new(Brass,.5f),13);
         Label(movement,186,819,20,evade ? Dark : Paper,bold,282);
-        Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,evade ? Dark : beach == null && run.Tailwind ? Brass : SeaGlass);
+        Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,beach == null && run.Tailwind ? Brass : SeaGlass);
         if (beach != null && (beach.Exploring || beach.Enemies.Count > 0 || run.Risky && beach.Signal.HasValue)
             && !(beach.Searching && beach.Secret==Secret.Relay))
         {
@@ -418,8 +439,12 @@ public partial class Game
             V2.Distance(map.Position,map.Site(Stop.Hoard))<980) TreasureMap();
         else if (beach is { Exploring:true, Searching:false } area)
         {
-            string errand = area.CanSlide ? "Ride the cargo line from the golden figurehead to the rigger" :
+            string errand = area.Nearby==Stop.Canvas && area.BeaconLit ? "Glide to the pier or take the trail on foot" :
+                area.Nearby==Stop.Runner ? "Ride to the rigger or take the trail on foot" :
+                area.HasSilk && !area.Sewn ? "Take the silk to Lark at the foot of the ladder" :
+                area.GuideToLine ? "Ride the cargo line from the golden figurehead to the rigger" :
                 area.Dug && !area.Rigged && V2.Distance(area.Position,area.Site(Stop.Rigger)) < 420 ? "Take the brass block to the rigger under the torn sail" :
+                area.Available(Stop.GhostFlag) && V2.Distance(area.Position,area.Site(Stop.GhostFlag))<560 ? "Ghost flag   ·   Hit a foe with Pulse to restore 4 HP" :
                 area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
                 area.Nearby==Stop.Vista && area.Lantern && !area.Released ? "Sal’s crew will shield you from the first hit" :
                 area.Lantern && !area.Released && area.Lights>0 ? $"Mara’s shells   {area.Lights}/3   ·   Float Sal’s lantern at the overlook" :
@@ -444,8 +469,16 @@ public partial class Game
             }
         }
         else if (beach == null && !run.SeaClear && !run.Choosing && run.Weapon == (int)WeaponKind.Mine &&
-            (run.Wave <= 1 || run.Velocity.Length() < run.Speed*.2f))
-            Label("Keep moving to drop mines   ·   Draw beasts into your wake",720,834,21,Paper,bold,680,true);
+            (run.Wave <= 1 || run.TooSlowForMines))
+        {
+            bool stopped = Battle && run.TooSlowForMines;
+            var color = stopped ? Brass : SeaGlass;
+            string hint = "Keep moving to drop mines   ·   Draw beasts into your wake";
+            if (stopped) hint = Pad ? "Mines paused   ·   Circle with the left stick" :
+                "Mines paused   ·   Click the sea or steer with WASD";
+            Frame(new(379,810,682,49),new(Dark,.86f),new(color,.46f),12);
+            Label(hint,720,834,20,color,bold,650);
+        }
         else if (beach == null && Battle && run.Stage == 0 && run.Wave != 2 &&
             (WeaponKind)run.Weapon is WeaponKind.Coil or WeaponKind.Undertow)
         {
@@ -501,6 +534,16 @@ public partial class Game
             }
         }
         else pos.X = Mathf.Clamp(pos.X + shift,120,1320);
+        if (!fork && run.Beach==null && course.HasValue && target!=course.Value)
+        {
+            var ship = ocean.Screen(run.Position,.52f);
+            if (Math.Abs(pos.X-ship.X)<178 && Math.Abs(pos.Y+offset-ship.Y)<100)
+            {
+                float away = pos.X<ship.X ? -1 : 1;
+                pos.X = ship.X+away*185;
+                offset = 0;
+            }
+        }
         var tip = arrow + dir * (7 + Mathf.Sin(clock * 3)*3);
         DrawColoredPolygon([tip+dir*22,tip-dir*7+dir.Orthogonal()*14,tip-dir*7-dir.Orthogonal()*14],Dark);
         DrawColoredPolygon([tip+dir*17,tip-dir*4+dir.Orthogonal()*10,tip-dir*4-dir.Orthogonal()*10],color);

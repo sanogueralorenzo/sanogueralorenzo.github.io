@@ -5,6 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
+    const string ClosedTrails = "Trails reopen after combat";
     static readonly Rect2 ChartBounds = new(88,77,810,746);
 
     void IslandChart(Shore shore)
@@ -45,6 +46,21 @@ public partial class Game
         float scale = Math.Min(683/span,636/(south-north));
         Vector2 At(V2 p) => ChartBounds.GetCenter()+new Vector2(p.X-map.MidpointX,p.Y-(north+south)*.5f)*scale;
         DrawChartLand(shore,At,scale,ref rng);
+        if (shore.Flying)
+        {
+            var route = new Vector2[33];
+            for (int i=0;i<route.Length;i++) route[i]=At(shore.FlightPoint(i/32f));
+            DrawPolyline(route,Dark,8,true);
+            DrawPolyline(route,SeaGlass,4,true);
+            for (int i=9;i<=23;i+=14)
+            {
+                var tip=route[i];
+                var dir=route[i-1].DirectionTo(tip);
+                var wing=dir.Orthogonal()*12;
+                DrawColoredPolygon([tip,tip-dir*24+wing,tip-dir*24-wing],Dark);
+                DrawColoredPolygon([tip-dir*5,tip-dir*21+wing*.62f,tip-dir*21-wing*.62f],SeaGlass);
+            }
+        }
         ChartKey(shore,At);
     }
 
@@ -116,20 +132,26 @@ public partial class Game
                 DrawLine(At(path.Start),At(path.End),outline,13,true);
                 DrawLine(At(path.Start),At(path.End),new("c38152"),9,true);
             }
-            bool main=shore.BeaconLit ? map.PierTrail(path) : map.BeaconTrail(path);
-            DrawLine(a,b,new Color("664533"),main ? 8 : 3,true);
-            if(main) DrawDashedLine(a,b,Paper,4,6);
+            DrawLine(a,b,new("664533"),3,true);
         }
-        DrawLine(Point(5),At(Shore.Beacon),new("664533"),8,true);
-        DrawDashedLine(Point(5),At(Shore.Beacon),Paper,4,6);
+        DrawLine(Point(5),At(Shore.Beacon),new("664533"),3,true);
         DrawLine(Point(0),At(Headlands.Jetty),outline,12,true);
         DrawLine(Point(0),At(Headlands.Jetty),Brass,7,true);
-        if (shore.BeaconLit) DrawDashedLine(Point(0),At(Headlands.Jetty),Paper,4,6);
+        var start = shore.Flying ? shore.Destination : shore.Position;
+        var last = At(start);
+        foreach (var place in map.WalkingRoute(start,shore.BeaconLit))
+        {
+            var at = At(place);
+            if (last.DistanceTo(at)<1) continue;
+            DrawLine(last,at,new("664533"),8,true);
+            DrawDashedLine(last,at,Paper,4,6);
+            last = at;
+        }
     }
 
     void ChartKey(Shore shore,Func<V2,Vector2> At)
     {
-        Label("I S L A N D   C H A R T",1130,119,17,SeaGlass,bold,380);
+        Label(shore.Exploring ? "I S L A N D   C H A R T" : ClosedTrails,1130,119,17,SeaGlass,bold,380);
         Label(Port,1130,170,43,Paper,title,391);
         Divider(1130,220,351);
         var captain = At(shore.Position);
@@ -150,10 +172,18 @@ public partial class Game
                 Label(number,center.X,center.Y,18,Dark,bold);
             }
             var site=At(p);
+            bool Clear(Vector2 point) => ChartBounds.Grow(-19).HasPoint(point) && point.DistanceTo(captain)>=34 &&
+                seals.All(s=>s.DistanceTo(point)>=39) && shore.Map.Trails.All(path=>
+                    point.DistanceTo(Geometry2D.GetClosestPointToSegment(point,At(shore.Map.Areas[path.From].Center),At(shore.Map.Areas[path.To].Center)))>=24);
             var at=site;
-            for (int i=0;i<8 && (!ChartBounds.Grow(-19).HasPoint(at) || at.DistanceTo(captain)<34 || seals.Any(s=>s.DistanceTo(at)<39));i++)
-                at=site+Vector2.FromAngle(i*Mathf.Pi/4)*42;
-            if (site!=at) DrawLine(site,at,Dark,4,true);
+            for (int i=0;i<36 && !Clear(at);i++)
+                at=site+Vector2.FromAngle(i*Mathf.Pi/6)*(30+18*(i/12));
+            if (site!=at)
+            {
+                DrawLine(site,at,Dark,4,true);
+                DrawCircle(site,5,Dark,true,-1,true);
+                DrawCircle(site,3,Brass,true,-1,true);
+            }
             seals.Add(at);
             Seal(at);
             Seal(new(978,y));
@@ -162,6 +192,8 @@ public partial class Game
         Mark(Headlands.Jetty,"Ship at the pier");
         Mark(Shore.Beacon,shore.BeaconLit ? "Beacon lit" : "Beacon");
         Mark(shore.Site(Stop.Lookout),"Spyglass");
+        if (shore.Available(Stop.Silk)) Mark(shore.Site(Stop.Silk),"Smugglers’ silk");
+        else if (shore.Available(Stop.Weaver)) Mark(shore.Site(Stop.Weaver),"Lark’s loom");
         if (shore.Available(Stop.Hoard)) Mark(shore.Site(Stop.Hoard),"Mara’s red flag");
         if (shore.AskedWren && !shore.Mail) Mark(shore.Site(Stop.Letter),"Fig’s letter");
         if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),Cook+"’s stall");
@@ -182,7 +214,13 @@ public partial class Game
             Mark(shore.Site(Stop.Diver),"Minnow");
             Mark(shore.Site(Stop.Hunter),"Pike");
         }
+        if (shore.BeaconLit && shore.Available(Stop.Canvas))
+            Mark(shore.Site(Stop.Canvas),"Glide from the loft");
         if (shore.CanSlide) Mark(shore.Site(Stop.Runner),"Cargo line");
+        if (shore.Charter && shore.Available(Stop.GhostFlag) && seals.Count<8) Mark(shore.Site(Stop.GhostFlag),"Ghost flag");
+        if (shore.Secret==Secret.Relay && shore.Lights is >0 and <4)
+            foreach (var (lamp,name) in new[]{(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop")})
+                if (!shore.HasLight(lamp) && seals.Count<8) Mark(shore.Site(lamp),name+" lantern");
         if (shore.Lantern && !shore.Released) Mark(shore.Site(Stop.Vista),"Overlook");
         if (shore.Secret==Secret.Chimes && shore.Lights is >0 and <3)
             foreach (var stop in new[]{Stop.Pearl,Stop.Conch,Stop.Shell})
@@ -201,6 +239,11 @@ public partial class Game
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
         KeyLabel(shore.BeaconLit ? "Walk to the pier" : "Beacon trail",697,SeaGlass);
-        Row("Back",1130,775,342,Back);
+        if (shore.Flying)
+        {
+            DrawLine(new(958,739),new(998,739),SeaGlass,4,true);
+            KeyLabel(shore.Sliding ? "Cargo line" : shore.Chorus ? "Song flight" : shore.ToPort ? "Glide to port" : "Kite to cove",739,SeaGlass);
+        }
+        Row("Back",1130,shore.Flying ? 795 : 775,342,Back);
     }
 }

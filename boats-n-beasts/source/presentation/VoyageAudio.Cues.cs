@@ -248,6 +248,9 @@ public partial class VoyageAudio
         float Wick(float t) => Bell(659.26f,t-.04f) + .78f*Bell(987.77f,t-.19f);
         Add("oil",1.8f,-14,t => .82f*Wick(t) + .51f*Pluck(t,220));
         Add("boostStart",.83f,-14,FillSail,.06f,180);
+        Add("silk",1.1f,-14,t => Wood(587,t)+Wood(880,t-.1f)+Bell(1175,t-.22f));
+        Add("veil",1.85f,-13,t => Bell(587,t)+Bell(880,t-.16f)+Bell(1175,t-.32f));
+        Add("silkBoost",1.1f,-14,t => FillSail(t)+.23f*(Bell(880,t)+Bell(1175,t-.11f)),gap:180);
         Add("windBoost",1.25f,-14,t => FillSail(t) + .18f*Wick(t),gap:180);
         Add("pulseReady", .32f, -14, t => (Bell(587.33f,t) + Bell(880,t-.085f))*Decay(t,5), gap: 390);
         Add("rung", .16f, -24, t => .86f*Timber(t) + .54f*Wood(246,t)*Decay(t,16)
@@ -256,5 +259,6 @@ public partial class VoyageAudio
         Add("voices",3.35f,-11,t => Pluck(t,146.83f) + .46f*Pluck(t-.12f,293.66f) +
             1.24f*(Answer(220,t-.4f) + Answer(261.63f,t-.9f) + Answer(293.66f,t-1.4f)) +
             .4f*Bell(587.33f,t-1.48f));
+        Add("ghostFlag",2.5f,-13,t => FillSail(t) + Answer(196,t-.22f) + Answer(293.66f,t-.54f) + .5f*Bell(587.33f,t-.76f));
     }
 }

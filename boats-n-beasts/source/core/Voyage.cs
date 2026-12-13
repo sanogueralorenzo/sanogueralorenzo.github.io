@@ -61,6 +61,7 @@ public sealed partial class Voyage
     public bool CanInteractAshore => Mode == VoyageMode.Ashore && Beach is { Flying:false, Searching:false, Riding:false } shore &&
         (shore.Watching || shore.Nearby != Stop.None || AtBell && (!LitHere || shore.Sailcloth) || LitHere && AtPier);
     public const float MaxHealth = 100;
+    public const int MealThreshold = 45, MealHealing = 26;
     public float Speed => (Charm == Keepsake.Feather ? 290 : 248) + Rigging * 24;
     public float CoilRadius => 285 * Area;
     public float WhirlpoolRadius => 250 + 34 * (Weapons[4] - 1);
@@ -96,9 +97,9 @@ public sealed partial class Voyage
         if (Mode == VoyageMode.Sailing) Sail(dt, input);
         else if (Mode == VoyageMode.Ashore) Walk(dt, input);
         else CrossPier(dt);
-        if (Rations > 0 && Health <= 45)
+        if (Rations > 0 && Health <= MealThreshold)
         {
-            Heal(26);
+            Heal(MealHealing);
             Events.Add(new("ration", Beach?.Position ?? Position, rations.Dequeue()));
         }
         if (Health > 0) return;

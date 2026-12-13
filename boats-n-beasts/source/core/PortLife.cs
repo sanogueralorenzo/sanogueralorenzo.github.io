@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Bottle, Hoard, Market, Net, Lookout }
+public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Bottle, Hoard, Market, Net, Silk, Weaver, GhostFlag, Lookout }
 
 public sealed partial class Shore
 {
@@ -18,15 +18,18 @@ public sealed partial class Shore
             Stop.Post => Map.Areas[6].Center + new Vector2(-136,96),
             Stop.Market => new(465,-1415),
             Stop.Bottle => new(-574,950),
+            Stop.Silk => Map.Areas[15].Center + new Vector2(-46,-69),
+            Stop.Weaver => Map.Areas[14].Center + new Vector2(76,35),
+            Stop.GhostFlag => Map.Areas[14].Center + new Vector2(-41,-88),
             Stop.Net => Map.Areas[15].Center + new Vector2(0,-65),
             Stop.Hoard => new(-380,-1635),
             Stop.Honey => Map.Areas[9].Center + new Vector2(-152,36),
             Stop.Letter => Map.Areas[8].Center + new Vector2(0,-166),
             Stop.Kite => Map.Areas[7].Center + new Vector2(165,108),
-            Stop.EastGate => Map.Areas[6].Center + new Vector2(105,0),
-            Stop.Roof => Map.Areas[7].Center + new Vector2(0,-108),
-            Stop.Garden => Map.Areas[8].Center + new Vector2(-85,-92),
-            Stop.WestGate => Map.Areas[9].Center + new Vector2(-97,25),
+            Stop.EastGate => Map.Areas[6].Center + new Vector2(-183,-12),
+            Stop.Roof => Map.Areas[7].Center + new Vector2(-21,-78),
+            Stop.Garden => Map.Areas[8].Center + new Vector2(-19,55),
+            Stop.WestGate => Map.Areas[9].Center + new Vector2(-8,35),
             Stop.Diver or Stop.Hunter when AtGallery && stop==Crew => Map.Areas[12].Center + new Vector2(125,70),
             Stop.Diver or Stop.Shell => Map.Areas[7].Center + new Vector2(-128,76),
             Stop.Charter or Stop.Conch => Map.Areas[8].Center + new Vector2(0,-122),
@@ -64,6 +67,9 @@ public sealed partial class Shore
         Stop.Post => island==0 && !Mail,
         Stop.Market => Secret==Secret.Relay && !Fed,
         Stop.Bottle => island==0 && !FoundMap,
+        Stop.Silk => Secret==Secret.Relay && !HasSilk,
+        Stop.Weaver => Secret==Secret.Relay && !Sewn,
+        Stop.GhostFlag => risky && !SalvagedFlag,
         Stop.Net => island==0 && !FreedGull,
         Stop.Hoard => FoundMap && !Unearthed,
         Stop.Honey => island==0 && !Honey,
@@ -73,7 +79,8 @@ public sealed partial class Shore
         Stop.Cache => !Dug, Stop.Rigger => !Rigged, Stop.Lookout => true,
         _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
-    public bool FreedGull, FoundMap, Unearthed, Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
+    public bool HasSilk, Sewn;
+    public bool SalvagedFlag, FreedGull, FoundMap, Unearthed, Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
     public bool LetterReturned, Oiled, Lantern, Released, Guarded;
     public bool HasCatch => Caught && !Fed;
     public bool Delivering => Mail && !LetterReturned;
@@ -130,6 +137,7 @@ public sealed partial class Shore
 
 public sealed partial class Voyage
 {
+    public bool Veil { get; private set; }
     public bool Gull { get; private set; }
     public bool FirstHaul { get; private set; }
     public int Rigging { get; private set; }
@@ -210,6 +218,18 @@ public sealed partial class Voyage
             case Stop.Bottle:
                 shore.FoundMap = true;
                 Tell("bottle");
+                break;
+            case Stop.Silk:
+                shore.HasSilk = true;
+                Tell("silk");
+                break;
+            case Stop.Weaver:
+                if (!shore.HasSilk) Tell("loom");
+                else
+                {
+                    Veil = shore.Sewn = true;
+                    Tell("veil");
+                }
                 break;
             case Stop.Net:
                 Gull = shore.FreedGull = true;

@@ -7,6 +7,8 @@ public partial class Beacons : Node3D
 {
     readonly Dictionary<Stop,Node3D> locals = new();
     readonly Dictionary<Secret,Node3D> secrets = new();
+    readonly float[] lanternLaunch = new float[4];
+    readonly ArrayMesh silk = SalvageArt.SkyLantern(false), flame = SalvageArt.SkyLantern(true);
     readonly Node3D[] lanterns = new Node3D[3];
     float release, lastWatch;
     Vector3 lanternOrigin;
@@ -18,7 +20,7 @@ public partial class Beacons : Node3D
         for(var stop=Stop.Cook;stop<=Stop.Lookout;stop++)
             AddChild(locals[stop] = stop switch
             {
-                Stop.EastGate or Stop.Roof or Stop.Garden or Stop.WestGate => SalvageArt.Signal(true),
+                Stop.EastGate or Stop.Roof or Stop.Garden or Stop.WestGate => new MeshInstance3D { Mesh = silk },
                 Stop.Charter => SalvageArt.Chart(),
                 _ => SalvageArt.Local(stop)
             });
@@ -94,15 +96,28 @@ public partial class Beacons : Node3D
                 actor.Scale = Vector3.One*Mathf.Lerp(.36f,1,Mathf.SmoothStep(96,222,V2.Distance(shore.Position,site)));
             }
             if (stop==Stop.Charter) actor.Position += Vector3.Up*(.44f+.065f*Mathf.Sin(t*3));
-            if (shore.HasLight(stop) && shore.Secret==Secret.Relay)
+            if (stop is >=Stop.EastGate and <=Stop.WestGate && actor is MeshInstance3D paper)
             {
-                actor.Position += Vector3.Up*(1.82f+.14f*Mathf.Sin(t*2+(int)stop));
-                actor.Rotation = new(.07f*Mathf.Cos(t),t*.4f,0);
+                int i = stop-Stop.EastGate;
+                bool lit = shore.HasLight(stop);
+                var mesh = lit ? flame : silk;
+                if (paper.Mesh!=mesh) paper.Mesh = mesh;
+                if (!lit)
+                {
+                    lanternLaunch[i] = t;
+                    actor.Rotation = Vector3.Zero;
+                    continue;
+                }
+                float lift = still ? 1 : Mathf.SmoothStep(0,.76f,t-lanternLaunch[i]);
+                float sway = still ? 0 : Mathf.Sin(t*2+i);
+                actor.Position += Vector3.Up*lift*(1.82f+.14f*sway);
+                actor.Rotation = new(.07f*sway,1.4f*lift,.12f*sway);
+                continue;
             }
             if (stop is Stop.Shell or Stop.Conch or Stop.Pearl)
                 actor.Scale = Vector3.One*(shore.HasLight(stop) && !shore.Chorus ? .55f : 1);
             if (stop==Stop.Letter) actor.Position += Vector3.Up*(.18f+.067f*Mathf.Sin(t*3));
-            if (stop is Stop.Sal or Stop.Cook or Stop.Keeper or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
+            if (stop is Stop.Weaver or Stop.Sal or Stop.Cook or Stop.Keeper or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
             {
                 var d = shore.Position-site;
                 actor.Rotation = new(.04f*Mathf.Sin(t*2),d.Length()<250 ? -Mathf.Atan2(d.X,-d.Y) : Mathf.Pi,0);

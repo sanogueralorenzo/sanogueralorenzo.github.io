@@ -4,6 +4,7 @@ namespace BoatsNBeasts.Core;
 public sealed partial class Voyage
 {
     public int ArcaneCasts { get; private set; }
+    public bool TooSlowForMines => Velocity.Length() < Speed * .2f;
     public int MinesDropped { get; private set; }
     public int MinesExploded { get; private set; }
     public int CannonRicochets { get; private set; }
@@ -35,7 +36,7 @@ public sealed partial class Voyage
             if (rank == 0 || Cooldowns[w] > 0 || Shots.Count >= 360) continue;
             if (w == 2)
             {
-                if (Velocity.Length() < Speed * .2f || Shots.Count(s => !s.Hostile && s.Kind == WeaponKind.Mine && s.Life > 0) >= 8) continue;
+                if (TooSlowForMines || Shots.Count(s => !s.Hostile && s.Kind == WeaponKind.Mine && s.Life > 0) >= 8) continue;
                 var stern = Position - forward * 70;
                 if (!World.IsWater(stern, 12)) continue;
                 Shots.Add(new() { Kind = WeaponKind.Mine, Position = stern, Previous = stern, Damage = 48 * rank, Life = 10, Radius = (109+(rank-1)*30)*Area });

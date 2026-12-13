@@ -8,6 +8,7 @@ public sealed partial class Voyage
     public Vector2 ReplyFrom { get; private set; }
     public float ReplyAge { get; private set; }
     int echoes;
+    public bool ChimeActive(int index) => Stage==0 && !SeaClear && index<echoes && Position.X<StartingArea.Chimes[index].X+180;
 
     void Departure(float dt, bool interact)
     {

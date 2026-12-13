@@ -14,7 +14,7 @@ public static partial class ActorArt3D
         DarkWood = new("704429"), Brass = new("d5a664"), Glass = new("284958"),
         Coral = new("e65b3c"), Pupil = new("192e31"), Teal = new("28bdc441"), Purple = new("8146ba");
 
-    public static Node3D Boat(int weapon, int rank, int rigging)
+    public static Node3D Boat(int weapon, int rank, int rigging, bool ghostFlag = false)
     {
         string key = $"boat-{weapon}-{rank}";
         if (!Cache.TryGetValue(key, out var mesh))
@@ -27,10 +27,10 @@ public static partial class ActorArt3D
         }
         var root = Instance(mesh, key);
         root.GetChild<MeshInstance3D>(0).SetInstanceShaderParameter("subject", 1f);
-        string cloth = $"main-sail-{rigging}";
+        string cloth = $"main-sail-{rigging}-{ghostFlag}";
         if (!Cache.TryGetValue(cloth,out var sailMesh))
         {
-            var sailGeometry = new ActorGeometry(); MainSail(sailGeometry,rigging);
+            var sailGeometry = new ActorGeometry(); MainSail(sailGeometry,rigging,ghostFlag);
             Cache[cloth] = sailMesh = sailGeometry.Mesh(Material);
         }
         var sail = new MeshInstance3D { Name = "MainSail", Mesh = sailMesh, Scale = BoatScale * new Vector3(1.22f, 1, 1),
@@ -170,7 +170,7 @@ public static partial class ActorArt3D
         b.Sphere(new(0, MastHeight, .015f), new(.025f, .025f, .025f), Brass);
     }
 
-    static void MainSail(ActorGeometry b,int rigging)
+    static void MainSail(ActorGeometry b,int rigging,bool ghostFlag)
     {
         b.Tube([new(-.39f,1.41f,.015f),new(.39f,1.41f,.015f)],.015f,Wood);
         b.Tube([new(-.31f,.68f,.015f),new(.31f,.68f,.015f)],.011f,Wood);
@@ -180,6 +180,23 @@ public static partial class ActorArt3D
             for (int side=-1;side<=1;side+=2)
             {
                 var pin = new Vector3(side*.393f,1.41f,.015f);
+                float reach = rigging==2 ? .65f : .565f;
+                var tip = new Vector3(side*reach,1.41f,.015f);
+                b.Tube([pin,tip],.012f,Wood,6);
+                b.Sphere(tip,Vector3.One*.022f,sun,7,4);
+                Vector3 Wing(int x,int y)
+                {
+                    float u=x/4f, v=y/8f;
+                    float inner=.36f+.034f*v+.067f*Mathf.Sin(v*Mathf.Pi);
+                    float outer=Mathf.Lerp(.377f,reach,v);
+                    return new(side*Mathf.Lerp(inner,outer,u),.77f+v*.61f,.015f-.034f*Mathf.Sin(u*Mathf.Pi)*Mathf.Sin(v*Mathf.Pi));
+                }
+                b.Tube([new(side*.31f,.68f,.015f),Wing(0,0)],.008f,Wood,5);
+                for (int y=0;y<8;y++) for (int x=0;x<4;x++)
+                {
+                    var tint = y==6 ? Cream : rigging==1 ? scarlet : y==7 || x==3 ? sun : ocean;
+                    b.Polygon([Wing(x,y),Wing(x+1,y),Wing(x+1,y+1),Wing(x,y+1)],tint,Vector3.Forward);
+                }
                 var block = pin-Vector3.Up*.095f;
                 b.Tube([pin,block],.012f,DarkWood,6);
                 b.Sphere(pin,Vector3.One*.026f,sun,7,4);
@@ -188,7 +205,8 @@ public static partial class ActorArt3D
             }
         }
         Vector3 Flag(float u, float v) => new((rigging==2 ? .63f : .45f)*u,1.55f+.088f*v,.015f+.18f*u);
-        for (int i=0;i<10;i++)
+        if (ghostFlag) SalvageArt.GhostFlag(b,Flag(0,0)+Vector3.Up*.05f,true);
+        else for (int i=0;i<10;i++)
         {
             float u=i*.1f, end=u+.1f;
             foreach (int side in new[]{-1,1})

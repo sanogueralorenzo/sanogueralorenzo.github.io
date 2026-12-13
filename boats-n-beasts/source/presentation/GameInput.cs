@@ -26,10 +26,12 @@ public partial class Game
         var site = stop==Stop.None ? Shore.Beacon : shore.Site(stop);
         var point = run.Island.Position+site;
         if (stop==Stop.Hoard) point.X+=32;
+        if (stop==Stop.GhostFlag) point.X+=98;
         float height = shore.Map.Height(site)*.01f;
         var (width,top) = stop switch
         {
             Stop.Market => (66,2f),
+            Stop.GhostFlag => (110,2f),
             Stop.Kite => (60,1.15f),
             Stop.Bottle or Stop.Honey or Stop.Canvas => (32,1f),
             _ => (40,1.55f)
@@ -66,6 +68,18 @@ public partial class Game
             attackTapped = true;
             return;
         }
+        if (run.Stage==0 && run.Wave==0 && ocean.OverNell(screen))
+        {
+            if (run.CanAnswer) interact = true;
+            return;
+        }
+        if (run.Answered)
+            for (int i=0;i<StartingArea.Chimes.Length;i++)
+                if (run.ChimeActive(i) && ocean.Screen(StartingArea.Chimes[i],.36f).DistanceSquaredTo(cursor)<34*34)
+                {
+                    destination = run.Dock;
+                    return;
+                }
         var point = ocean.WorldPoint(screen);
         foreach (var marker in seaMarkers)
             if (marker.Bounds.HasPoint(cursor) || marker.Arrow.DistanceSquaredTo(cursor) <= 26*26)

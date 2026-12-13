@@ -15,7 +15,9 @@ public partial class Game
         ("Pike", "Red Wreck", "Sign the articles and offer Pike a berth.",
          ["Captain,", "Minnow says I lost three ships.", "One was a raft. The second’s still tied up", "below the wreck. On a clear day you can", "see it right through the water.", "I’ll give her the third."]),
         ("Mara", "Crown Reef", "Find all three notes of Mara’s song.",
-         ["You always rush the fourth note.", "I used to wait, just to make you cross.", "Then one night out there I heard somebody", "play it perfectly. Every beat in its place.", "That’s how I knew it wasn’t you.", "I kept looking."])
+         ["You always rush the fourth note.", "I used to wait, just to make you cross.", "Then one night out there I heard somebody", "play it perfectly. Every beat in its place.", "That’s how I knew it wasn’t you.", "I kept looking."]),
+        ("Nell", "Gull Rock", "Free the lookout tangled in the net above the loft.",
+         ["Captain,", "Pickle flew right past my open window.", "I thought she’d forgotten me.", "Then the bell rang.", "There she was, swinging from the rope", "just like you taught her."])
     ];
     readonly Font handwriting = new SystemFont { FontNames = ["Baskerville", "Georgia", "Palatino", "DejaVu Serif"], FontItalic = true };
     int letter, lettersAtLaunch;
@@ -29,7 +31,7 @@ public partial class Game
     {
         int i = kind switch
         {
-            "delivered" => 0, "festival" => 1, "diver" => 2, "hunter" => 3,
+            "gull" => 5, "delivered" => 0, "festival" => 1, "diver" => 2, "hunter" => 3,
             "shell" or "conch" or "pearl" when run.Beach is { Chorus:true } => 4,
             _ => -1
         };
@@ -85,6 +87,16 @@ public partial class Game
             Stroke(new(-3,-1),new(-6,-34),new(18,-9),new(-3,-6));
             Stroke(new(-9,-26),new(-25,-6),new(-7,-8));
             Stroke(new(-37,20),new(-20,22),new(0,18),new(16,21),new(32,17));
+            return;
+        }
+        if (letter==5)
+        {
+            Stroke(new(-38,4),new(-26,-3),new(-24,-12),new(-16,-17),new(-8,-15),new(0,-4),
+                new(16,2),new(37,-1),new(22,9),new(8,16),new(-9,16),new(-20,11),new(-25,4),new(-38,4));
+            Stroke(new(-8,2),new(1,0),new(24,6),new(11,10),new(2,10),new(-8,2));
+            Stroke(new(-5,16),new(-6,24),new(-12,25));
+            Stroke(new(5,16),new(6,24),new(0,25));
+            DrawCircle(at+new Vector2(-18,-8),2.5f,color);
             return;
         }
         if (letter==4)
@@ -147,7 +159,7 @@ public partial class Game
         }
         for (int i=0;i<Postbag.Length;i++)
         {
-            var dot = new Vector2(656+i*32,561);
+            var dot = new Vector2(720+(2*i-Postbag.Length+1)*16,561);
             Jewel(dot,i==letter ? 10 : 6,i==letter || IsNew(i) ? wax : Received(i) ? Ink : new("c89664"));
             if (IsNew(i)) DrawCircle(dot,11,wax,false,2,true);
         }

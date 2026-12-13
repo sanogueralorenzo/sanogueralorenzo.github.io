@@ -4,7 +4,7 @@ namespace BoatsNBeasts;
 
 internal partial class HarborLife : Node3D
 {
-    readonly Node3D arm, lamp;
+    readonly Node3D nell, arm, lamp;
     readonly MeshInstance3D scarf, mara;
     readonly Node3D[] steam = new Node3D[8];
 
@@ -14,7 +14,7 @@ internal partial class HarborLife : Node3D
         AddChild(shore);
         var life = new Node3D { Scale = Vector3.One * (radius / 2.8f) };
         AddChild(life);
-        var nell = SalvageArt.Nell(out arm, out lamp);
+        nell = SalvageArt.Nell(out arm, out lamp);
         nell.Position = new(1.48f,.191f,2.25f);
         nell.Rotation = new(0,-2.42f,0);
         life.AddChild(nell);
@@ -32,6 +32,13 @@ internal partial class HarborLife : Node3D
         for (int i=0;i<steam.Length;i++)
             life.AddChild(steam[i] = new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         Animate(0,0);
+    }
+
+    public bool OverNell(Camera3D lens,Vector2 cursor)
+    {
+        var shoulder = lens.UnprojectPosition(nell.ToGlobal(Vector3.Up*.41f));
+        var light = lens.UnprojectPosition(lamp.ToGlobal(Vector3.Down*.18f));
+        return cursor.DistanceSquaredTo(shoulder)<=33*33 || cursor.DistanceSquaredTo(light)<=21*21;
     }
 
     public void Animate(float time, float homecoming, float? replyAge = null)

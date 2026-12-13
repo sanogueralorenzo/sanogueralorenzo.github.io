@@ -49,7 +49,7 @@ public partial class ShoreEffects : Node3D
             paint.Ribbon(a, a + Vector3.Up * .10f + Vector3.Right * .02f, .023f, 0, new(color, 1-t));
         }
     }
-    void Answer(Voyage v)
+    void Answer(Voyage v,bool still)
     {
         var from = v.ReplyFrom;
         for (int i=0;i<StartingArea.Chimes.Length;i++)
@@ -57,7 +57,7 @@ public partial class ShoreEffects : Node3D
             var to = StartingArea.Chimes[i];
             float t = v.ReplyAge/.48f-i;
             if (t < 0) break;
-            if (t <= 1)
+            if (!still && t <= 1)
             {
                 for (int j=0;j<12;j++)
                 {
@@ -68,20 +68,9 @@ public partial class ShoreEffects : Node3D
                 }
             }
             var p = Point(to,.074f);
-            if (t >= 1 && t < 4)
+            if (!still && t >= 1 && t < 4)
                 paint.Arc(p,.22f+(t-1)*.56f,0,Mathf.Tau,.036f,new(Gold,(4-t)/3),48);
-            if (t >= 1 && v.Position.X < to.X+180)
-            {
-                var tip = p+Vector3.Up*.48f;
-                for (int j=0;j<6;j++)
-                {
-                    var a = p+Vector3.Up*.22f+Polar(j*Mathf.Tau/6,.117f);
-                    var b = p+Vector3.Up*.22f+Polar((j+1)*Mathf.Tau/6,.117f);
-                    paint.Triangle(p,a,b,Gold);
-                    paint.Triangle(tip,a,b,j%2==0 ? Pearl : Gold);
-                }
-                paint.Arc(p,.27f,0,Mathf.Tau,.018f,Gold);
-            }
+            if (v.ChimeActive(i)) Note(p,still ? 0 : Mathf.Sin((t-1)*1.44f),1,Gold);
             from = to;
         }
     }
@@ -101,7 +90,7 @@ public partial class ShoreEffects : Node3D
         if (shore == null)
         {
             Position = Vector3.Zero;
-            if (v.Stage == 0 && v.Answered && !v.SeaClear) Answer(v);
+            if (v.Stage == 0 && v.Answered && !v.SeaClear) Answer(v,still);
             Warnings(v.Warnings,.066f);
             foreach (var lantern in v.Lanterns) Mark(Point(lantern,.078f), Gold);
             if (v.Skiff is { } pip && v.Stage == 2 && v.PipTarget.HasValue)
@@ -156,15 +145,20 @@ public partial class ShoreEffects : Node3D
             float wave = still ? 0 : Mathf.Sin(age*3);
             float scale = Mathf.SmoothStep(3,5,path.Length())*(still ? 1 : Mathf.SmoothStep(0,.2f,age));
             var p = Point(v.Position,.08f)+path*(.31f+i*.235f)+side*(i==1 ? -.26f : .26f);
-            paint.Arc(p,(.22f+.04f*wave)*scale,0,Mathf.Tau,.014f,new(Foam,.75f),24);
-            p.Y += (.26f+.09f*wave)*scale;
-            Disc(p,.13f*scale,Gold);
-            Disc(p,.082f*scale,Pearl);
-            var stem = p+new Vector3(.087f,0,0)*scale;
-            var top = stem+new Vector3(.048f,.33f,-.26f)*scale;
-            paint.Ribbon(stem,top,.028f*scale,.028f*scale,Pearl);
-            paint.Ribbon(top,top+new Vector3(.17f,-.11f,.07f)*scale,.062f*scale,.008f*scale,Gold);
+            Note(p,wave,scale,Foam);
         }
+    }
+
+    void Note(Vector3 p,float wave,float scale,Color wake)
+    {
+        paint.Arc(p,(.22f+.04f*wave)*scale,0,Mathf.Tau,.014f,new(wake,.75f),24);
+        p.Y += (.26f+.09f*wave)*scale;
+        Disc(p,.13f*scale,Gold);
+        Disc(p,.082f*scale,Pearl);
+        var stem = p+new Vector3(.087f,0,0)*scale;
+        var top = stem+new Vector3(.048f,.33f,-.26f)*scale;
+        paint.Ribbon(stem,top,.028f*scale,.028f*scale,Pearl);
+        paint.Ribbon(top,top+new Vector3(.17f,-.11f,.07f)*scale,.062f*scale,.008f*scale,Gold);
     }
 
     void Compass(Vector3 center, float radius, float remaining, bool still)

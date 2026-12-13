@@ -36,6 +36,7 @@ public sealed class Headlands
     public float Peak => Areas[5].Height;
     public static readonly Vector2 Port = new(0, 2640), Jetty = Port + new Vector2(0,475);
     readonly (Vector2 Center, float Radius)[] buildings;
+    readonly (Vector2 Center, float Radius)[] landmarks;
     public readonly Terrace[] Areas;
     public readonly Crossing[] Trails;
     public readonly (int Area, Terrace Hill)[] Slopes;
@@ -75,7 +76,9 @@ public sealed class Headlands
             (12,new(new(-684,-531),543,1030)),
             (13,new(new(-686,183),632,844)),
             (8,new(new(-883,817),541,530)),
-            (9,new(new(-847,1427),437,281))
+            (9,new(new(-847,1427),437,281)),
+            (14,new(new(2500,-620),528,690)),
+            (15,new(new(1865,-1740),525,1050))
         ] : style==2 ? [
             (6,new(new(-1590,-422),722,336)),
             (8,new(new(-2550,-1515),829,388)),
@@ -107,19 +110,18 @@ public sealed class Headlands
             .. style==0 ? new (Vector2,float)[] {
                 (Areas[6].Center+new Vector2(222,-189),89),
                 (Areas[8].Center+new Vector2(0,-305),116),
-                (Areas[9].Center+new Vector2(-278,-69),53),
-                (Areas[9].Center+new Vector2(-222,-145),53),
-                (Areas[9].Center+new Vector2(-166,-221),53),
                 (Areas[11].Center+new Vector2(-95,-236),91),
                 (Areas[15].Center+new Vector2(0,-208),83)
             } : style==1 ? new (Vector2,float)[] {
                 (Areas[6].Center+new Vector2(168,-141),68),
-                (Areas[7].Center+new Vector2(168,-141),68),
+                (Areas[7].Center+new Vector2(-193,86),68),
                 (Areas[8].Center+new Vector2(168,-141),68),
                 (Areas[9].Center+new Vector2(-168,-141),68),
-                (Areas[10].Center+new Vector2(145,-170),100),
+                (Areas[10].Center+new Vector2(-80,-220),100),
                 (Areas[11].Center+new Vector2(0,-200),90),
-                (Areas[12].Center+new Vector2(-165,-124),86)
+                (Areas[12].Center+new Vector2(-165,-124),86),
+                (Areas[14].Center+new Vector2(193,-143),98),
+                (Areas[15].Center+new Vector2(-132,-203),91)
             } : style==2 ? new (Vector2,float)[] {
                 (Areas[6].Center+new Vector2(206,-145),65),
                 (Areas[8].Center+new Vector2(0,-196),62),
@@ -138,6 +140,16 @@ public sealed class Headlands
                 (Areas[13].Center+new Vector2(-166,-147),76)
             }
         ];
+        landmarks = buildings;
+        if (style==0)
+        {
+            landmarks = [.. buildings, (Areas[9].Center+new Vector2(-222,-145),147)];
+            buildings = [.. buildings,
+                (Areas[9].Center+new Vector2(-278,-69),53),
+                (Areas[9].Center+new Vector2(-222,-145),53),
+                (Areas[9].Center+new Vector2(-166,-221),53),
+            ];
+        }
         Crossing Join(int from, int to, float width,Trail kind=Trail.Bridge,float shoulder=0)
         {
             var a = Areas[from]; var b = Areas[to];
@@ -150,9 +162,10 @@ public sealed class Headlands
                   Join(3,10,89,Trail.Ridge),Join(10,11,83,Trail.Ladder),Join(11,12,98,Trail.Ridge,240),Join(12,13,85),Join(13,14,90,Trail.Ridge),
                   Join(8,15,87,Trail.Ridge,207),Join(15,12,78)],
             1 => [Join(3,6,89),Join(6,7,87),Join(7,10,79,Trail.Lift),Join(10,11,90,Trail.Ridge,220),Join(11,12,84),Join(12,13,90,Trail.Ridge,128),
-                  Join(13,8,71),Join(8,9,72),Join(9,4,81)],
+                  Join(13,8,71),Join(8,9,72),Join(9,4,81),Join(7,14,87,Trail.Ridge,173),Join(14,15,87,Trail.Ladder),Join(15,10,76)],
             2 => [Join(3,6,91,Trail.Ridge,211),Join(6,7,76,Trail.Ridge,225),Join(7,8,62),Join(6,9,85,Trail.Ridge,250),Join(9,8,70),
-                  Join(9,10,94),Join(10,11,82,Trail.Ladder),Join(11,12,95,Trail.Ridge,345),Join(12,13,91)],
+                  Join(9,10,94),Join(10,11,82,Trail.Ladder),Join(11,12,95,Trail.Ridge,345),Join(12,13,91),
+                  Join(8,14,84,Trail.Ladder),Join(14,11,80)],
             _ => [Join(3,6,85,Trail.Ridge,214),Join(6,7,91,Trail.Ridge),Join(7,8,68),Join(9,8,73,Trail.Ridge,250),Join(6,9,72),
                   Join(7,10,87,Trail.Ladder),Join(10,11,91,Trail.Ridge,225),Join(11,12,87),Join(12,13,94,Trail.Ridge),Join(13,14,92)]
         };
@@ -182,10 +195,13 @@ public sealed class Headlands
         {
             Junction(8,13,9);
             Junction(9,8,4);
+            Junction(14,15,7);
+            Junction(15,10,14);
         }
         else
         {
-            if (style==0) Junction(15,12,8);
+            if (style==0) Junction(15,12,12);
+            if (style==2) Junction(14,11,8);
             Junction(6,7,3);
             Junction(7,style==0 ? 11 : 8,6);
             Junction(8,style==2 ? 9 : 7,7);
@@ -209,11 +225,13 @@ public sealed class Headlands
         1 => [new(new(1920,805),336,485),new(new(1760,-240),338,645),
               new(new(-1150,935),286,857),new(new(-964,1640),287,455),
               new(new(1055,-1290),355,1210),new(new(-36,-1135),323,1380),
-              new(new(-849,-793),301,1400),new(new(-1030,138),343,1425)],
+              new(new(-849,-793),301,1400),new(new(-1030,138),343,1425),
+              new(new(2820,-760),367,974),new(new(1890,-2030),378,1340)],
         2 => [new(new(-1900,-180),389,447),new(new(-3210,-480),451,91),
               new(new(-2800,-1980),478,584),new(new(-1420,-1510),405,870),
               new(new(-200,-1930),365,1020),new(new(180,-3190),368,1350),
-              new(new(1610,-1880),420,1390),new(new(1710,235),390,1430)],
+              new(new(1610,-1880),420,1390),new(new(1710,235),390,1430),
+              new(new(-1450,-3330),377,1250)],
         _ => [new(new(2220,535),453,485),new(new(2770,-880),384,810),
               new(new(4040,-1770),432,1060),new(new(4080,130),503,420),
               new(new(2410,-2220),374,1180),new(new(1180,-2680),360,1330),
@@ -231,12 +249,6 @@ public sealed class Headlands
         int i = Array.IndexOf(ascent,trail.From);
         return i>=0 && i+1<ascent.Length && ascent[i+1]==trail.To;
     }
-    public bool PierTrail(Crossing trail)
-    {
-        for (int i=5;i!=0;i=downhill[i])
-            if (trail.From==i && trail.To==downhill[i] || trail.To==i && trail.From==downhill[i]) return true;
-        return false;
-    }
     public Crossing? LadderAt(Vector2 position)
     {
         foreach (var path in Trails)
@@ -248,9 +260,8 @@ public sealed class Headlands
         return null;
     }
 
-    public Vector2 Guide(Vector2 point,bool back,bool cargoLine)
+    (int Area, bool OnTrail) Locate(Vector2 point, int[] next)
     {
-        var next = back ? downhill : uphill;
         int area = 0;
         float best = float.MaxValue;
         for (int i=0;i<Areas.Length;i++)
@@ -265,10 +276,52 @@ public sealed class Headlands
             foreach (var crossing in Trails)
             {
                 if (Vector2.Distance(point,crossing.Nearest(point)) > crossing.WidthAt(crossing.Progress(point))) continue;
-                bool forward = next[crossing.From]==crossing.To;
-                return Areas[forward ? crossing.To : crossing.From].Center;
+                bool forward = next[crossing.From]==crossing.To || crossing.Ladder && next==uphill;
+                return (forward ? crossing.To : crossing.From,true);
             }
         }
+        return (area,false);
+    }
+
+    public IEnumerable<Vector2> WalkingRoute(Vector2 point,bool back)
+    {
+        var next = back ? downhill : uphill;
+        var (area,onTrail) = Locate(point,next);
+        int end = back ? 0 : 5;
+        yield return point;
+        while (area != end)
+        {
+            yield return Areas[area].Center;
+            area = next[area];
+            onTrail = true;
+        }
+        if (onTrail) yield return Areas[end].Center;
+        yield return back ? Jetty : Shore.Beacon;
+    }
+
+    public Vector2 Guide(Vector2 point,bool back,bool cargoLine)
+    {
+        var goal = TrailGoal(point,back,cargoLine);
+        var direction = OceanWorld.Unit(goal-point);
+        foreach (var (center,radius) in landmarks)
+        {
+            var offset = center-point;
+            if (offset.LengthSquared() > (radius+65)*(radius+65)) continue;
+            var face = OceanWorld.Unit(offset);
+            if (Vector2.Dot(direction,face)<.60f) continue;
+            var tangent = new Vector2(-face.Y,face.X);
+            var side = tangent*MathF.CopySign(116,Vector2.Dot(direction,tangent));
+            var detour = point + side;
+            return Vector2.DistanceSquared(detour,Walk(point,detour))>45*45 ? point-side : detour;
+        }
+        return goal;
+    }
+
+    Vector2 TrailGoal(Vector2 point,bool back,bool cargoLine)
+    {
+        var next = back ? downhill : uphill;
+        var (area,onTrail) = Locate(point,next);
+        if (onTrail) return Areas[area].Center;
         if (cargoLine && area==Summit.From) return RunnerStart;
         if (area==0 && back) return Jetty;
         if (area==5 && !back) return Vector2.Zero;
@@ -276,13 +329,16 @@ public sealed class Headlands
         var destination = Areas[next[area]].Center;
         var axis = Vector2.Normalize(destination-center);
         float off = MathF.Abs(Vector2.Dot(point-center,new Vector2(-axis.Y,axis.X)));
-        if (off<=42) return destination;
+        if (area==4 || off<=42) return destination;
         float along = Vector2.Dot(point-center,axis);
         return center + axis*Math.Clamp(along+95,95,Areas[area].Radius-75);
     }
 
     public Vector2 FollowTrail(Vector2 position, Vector2 move)
     {
+        float speed = move.Length();
+        if (speed == 0) return move;
+        move /= speed;
         var result = move;
         float alignment = 0;
         foreach (var path in Trails)
@@ -307,14 +363,20 @@ public sealed class Headlands
                     continue;
                 }
             }
-            if (offset.LengthSquared()>155*155) continue;
             if (MathF.Abs(forward)<.88f || Vector2.Dot(move,offset)<-45) continue;
+            if (path.Kind==Trail.Bridge && Vector2.DistanceSquared(position,forward>0 ? path.Start : path.End)<270*270)
+            {
+                alignment = MathF.Abs(forward);
+                result = OceanWorld.Unit(axis*MathF.Sign(forward)+offset*.005f,move);
+                continue;
+            }
+            if (offset.LengthSquared()>155*155) continue;
             var side = offset-axis*Vector2.Dot(offset,axis);
             float correction = Math.Clamp(side.Length()/path.WidthAt(path.Progress(position))-.35f,0,1);
             alignment = MathF.Abs(forward);
             result = Vector2.Lerp(move,OceanWorld.Unit(move+side*.009f,move),correction);
         }
-        return result;
+        return result*speed;
     }
 
     public Vector2 Walk(Vector2 origin, Vector2 point)

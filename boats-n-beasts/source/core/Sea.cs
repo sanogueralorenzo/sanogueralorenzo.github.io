@@ -56,7 +56,6 @@ public sealed partial class Voyage
                 var line = target - Position;
                 if (Clear(line / Math.Max(reach, line.Length())).HasValue) return Vector2.Zero;
             }
-            else if (Velocity.LengthSquared() > 25) return Vector2.Zero;
             var side = MathF.Abs(escape.X) > MathF.Abs(escape.Y) ? Vector2.UnitX : Vector2.UnitY;
             var other = new Vector2(side.Y,side.X);
             var diagonal = Vector2.Normalize(Vector2.One);
@@ -133,7 +132,7 @@ public sealed partial class Voyage
         PulseCooldown = Math.Max(0, PulseCooldown - dt);
         if (input.Attack && !attacking && PulseCooldown <= 0)
         {
-            bool interrupted = false;
+            bool interrupted = false, connected = false;
             PulseCooldown = PulseDelay;
             if (Gull && Boost < 100)
             {
@@ -145,6 +144,7 @@ public sealed partial class Voyage
             foreach (var e in Enemies)
             {
                 if (!InPulse(e)) continue;
+                connected = true;
                 Hit(e, 25 + Stage * 6);
                 if (e.Kind == EnemyKind.Vesper) continue;
                 if (e.Telegraph > 0)
@@ -155,6 +155,7 @@ public sealed partial class Voyage
                 }
                 e.Position = World.Slide(e.Position, e.Position + OceanWorld.Unit(e.Position - Position) * 100, e.Radius);
             }
+            if (GhostFlag && connected) Heal(4);
             int scattered = Shots.RemoveAll(s => s.Hostile && Vector2.Distance(s.Target, Position) < PulseRadius);
             if (interrupted || scattered > 0) Events.Add(new("interrupt",Position));
         }

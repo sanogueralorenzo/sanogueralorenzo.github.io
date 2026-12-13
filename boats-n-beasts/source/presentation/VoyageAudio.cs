@@ -14,7 +14,8 @@ public partial class VoyageAudio : Node
     readonly Score score = new();
     float musicLevel, effectsLevel, duck;
     bool paused, onBeat, bracing;
-    int limiter = -1;
+    int limiter = -1, capacity;
+    float lookahead;
 
     public override void _Ready()
     {
@@ -24,8 +25,9 @@ public partial class VoyageAudio : Node
         AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1.25f });
         effectsPlayer = Start(new AudioStreamPolyphonic { Polyphony = 20 });
         effectsPlayback = (AudioStreamPlaybackPolyphonic)effectsPlayer.GetStreamPlayback();
-        var music = Start(new AudioStreamGenerator { MixRate = Rate, BufferLength = .16f });
+        var music = Start(new AudioStreamGenerator { MixRate = Rate, BufferLength = .3f });
         backing = (AudioStreamGeneratorPlayback)music.GetStreamPlayback();
+        capacity = backing.GetFramesAvailable();
     }
 
     public override void _Notification(int what)
@@ -116,7 +118,11 @@ public partial class VoyageAudio : Node
     {
         if (backing == null || effectsPlayer.StreamPaused) return;
         duck = Math.Max(0, duck - (float)delta);
-        int available = backing.GetFramesAvailable();
+        int free = backing.GetFramesAvailable();
+        int queued = capacity - free;
+        if (lookahead > 0 && queued < Rate / 20) lookahead = .3f;
+        else lookahead = Math.Max(.17f, lookahead - (float)delta * .015f);
+        int available = Math.Min(free, (int)(Rate * lookahead) - queued);
         float gain = paused ? musicLevel * .34f : musicLevel - .65f * Math.Min(musicLevel,effectsLevel) * Math.Min(duck,1);
         while (available > 0)
         {

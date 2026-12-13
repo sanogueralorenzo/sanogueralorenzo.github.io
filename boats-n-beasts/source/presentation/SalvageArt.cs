@@ -13,6 +13,29 @@ public static partial class SalvageArt
         Name = name, Mesh = b.Mesh(DioramaSurface.Material)
     };
 
+    internal static void GhostFlag(ActorGeometry b,Vector3 root,bool atSea)
+    {
+        float scale = atSea ? 1 : 2.65f;
+        Color glow = new("62fff633");
+        Vector3 Cloth(float x,float y) => root+new Vector3(x,y+.023f*Mathf.Sin(10*x),
+            .31f*x+.05f*Mathf.Sin(12*x)+(atSea ? Mathf.Min(1,4*x)*y : 0))*scale;
+        for (int i=0;i<16;i++)
+        {
+            float u=i*.05f,v=u+.05f;
+            foreach (int side in new[]{-1,1})
+            {
+                float h=.13f*side;
+                b.Polygon([Cloth(u,h),Cloth(v,h),Cloth(.65f*v,0),Cloth(.65f*u,0)],i<2 ? Gold : new("16499c"),Vector3.Back);
+                b.Tube([Cloth(u,h),Cloth(v,h)],.01f*scale,glow,5);
+            }
+        }
+        var skull=Cloth(.24f,0);
+        b.Sphere(skull,new Vector3(.094f,.088f,.047f)*scale,glow);
+        b.RoundBox(skull-Vector3.Up*.073f*scale,new Vector3(.103f,.057f,.054f)*scale,.009f*scale,glow);
+        foreach(int side in new[]{-1,1})
+            b.Tube([skull+new Vector3(.038f*side,0,-.051f)*scale,skull+new Vector3(.038f*side,0,.051f)*scale],.021f*scale,Ink,7);
+    }
+
     public static Node3D Chart()
     {
         var b = new ActorGeometry();
@@ -35,6 +58,27 @@ public static partial class SalvageArt
         b.Tube([star-Vector3.Up*.148f,star,star+Vector3.Up*.148f],[.001f,.027f,.001f],Light,5);
         b.Tube([star-Vector3.Right*.084f,star,star+Vector3.Right*.084f],[.001f,.019f,.001f],Light,5);
         return Model(b, "Chart");
+    }
+
+    public static ArrayMesh SkyLantern(bool lit)
+    {
+        var b = new ActorGeometry();
+        Color silk = lit ? new("ff802639") : new("139696");
+        Color band = lit ? Light : new("b5f4de");
+        Vector3[] Hoop(float y,float r) => Enumerable.Range(0,8).Select(i =>
+        {
+            float a = Mathf.Pi*(i+.5f)/4;
+            return new Vector3(r*Mathf.Cos(a),y,r*Mathf.Sin(a));
+        }).ToArray();
+        var rings = new[]{ Hoop(.125f,.148f),Hoop(.286f,.217f),Hoop(.52f,.25f),Hoop(.668f,.214f),Hoop(.706f,.119f) };
+        b.Loft(rings,[silk,band,silk,Red]);
+        b.Polygon(rings[^1],Gold,Vector3.Up);
+        for (int i=0;i<8;i++)
+            b.Tube(rings.Select(h => h[i]).ToArray(),.01f,Brass,5);
+        b.Tube([new(0,.095f,0),new(0,.143f,0)],.158f,Gold);
+        b.Crystal(new(0,.397f,.222f),new(.082f,.101f,.034f),Red);
+        b.Crystal(new(0,.75f,0),new(.065f,.075f,.065f),lit ? Light : Gold);
+        return b.Mesh(DioramaSurface.Material);
     }
 
     public static Node3D Signal(bool green)
@@ -115,6 +159,15 @@ public static partial class SalvageArt
         rower.Position = new(0,.236f,.102f-.069f*stroke);
     }
 
+    internal static void Handbell(ActorGeometry b, Vector3 hand, float size)
+    {
+        Vector3 At(float h) => hand + Vector3.Up*(h*size);
+        b.Tube([At(.023f),At(.13f)],.018f*size,Timber);
+        b.Tube([At(.076f),At(.184f)],[.035f*size,.094f*size],Brass,10);
+        b.Sphere(At(.182f),new Vector3(.094f,.026f,.094f)*size,Gold);
+        b.Sphere(At(.209f),Vector3.One*(.031f*size),Light);
+    }
+
     public static MeshInstance3D Mara()
     {
         var b = new ActorGeometry();
@@ -161,10 +214,7 @@ public static partial class SalvageArt
         }
         else if (mara)
         {
-            b.Tube([P(.237f,.63f,-.102f),P(.237f,.737f,-.102f)],.018f*size,Timber);
-            b.Tube([P(.237f,.683f,-.102f),P(.237f,.791f,-.102f)],[.035f*size,.094f*size],Brass,10);
-            Oval(P(.237f,.789f,-.102f),new(.094f,.026f,.094f),Gold);
-            Oval(P(.237f,.816f,-.102f),Vector3.One*.031f,Light);
+            Handbell(b,P(.237f,.607f,-.102f),size);
             Oval(P(0,.609f,-.058f),new(.175f,.036f,.168f),Gold);
             for (int side = -1; side <= 1; side += 2)
                 Oval(P(.106f*side,.564f,-.123f),new(.034f,.05f,.031f),Timber);

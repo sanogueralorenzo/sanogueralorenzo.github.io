@@ -17,7 +17,13 @@ public sealed partial class Shore
     float Travel => ToPort ? Ease(flight) : flight;
     float Progress => UsedLine && !Flying ? 1 : Ease(Math.Max(0,(flight-.1f)/.9f));
     public float PlatformHeight => Map.LineHeight(Progress);
-    public Vector2 Platform => Vector2.Lerp(Map.RunnerStart,Map.RunnerEnd,Progress);
+    public Vector2 Platform => FlightPoint(Progress);
+    public Vector2 FlightPoint(float t)
+    {
+        if (risky) return Vector2.Lerp(Map.RunnerStart,Map.RunnerEnd,t);
+        var point = Vector2.Lerp(Launch,Destination,t);
+        return FromLoft ? point + Bay*(t*(1-t)) : point;
+    }
     public bool Flying => flight > 0;
     public float FlightHeight => risky ? PlatformHeight + 96*Boarding*(1-Boarding) : float.Lerp(launchHeight,Landing.Height,FromLoft ? flight : Travel) + Lift*MathF.Sin(flight*MathF.PI);
 
@@ -36,12 +42,8 @@ public sealed partial class Shore
     void Glide(float dt)
     {
         flight = Math.Min(1,flight+dt/(risky ? 3.3f : FromLoft ? 6.8f : 5.6f));
-        Position = risky ? Vector2.Lerp(Launch,Platform,Boarding) : Vector2.Lerp(Launch,Destination,Travel);
-        if (FromLoft)
-        {
-            Position += Bay*(Travel*(1-Travel));
-            Heading = Angle(Destination-Launch + Bay*(1-2*Travel));
-        }
+        Position = risky ? Vector2.Lerp(Launch,Platform,Boarding) : FlightPoint(Travel);
+        if (FromLoft) Heading = Angle(Destination-Launch + Bay*(1-2*Travel));
         if (flight<1) return;
         flight = 0;
         events.Add(new(risky ? "moor" : "landed",Position));
