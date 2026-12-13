@@ -8,22 +8,32 @@ public static partial class EnvironmentArt3D
     static void OrchardPost(Sculptor art,int index,float top,ref SeedRandom rng)
     {
         Vector3 At(float x,float z) => P(x,top,z);
-        void Pennant(Vector3 foot,float height)
+        void Pennant(Vector3 foot,float height,bool letter = false)
         {
             var tip = foot + Vector3.Up*height;
             art.Tube(foot,tip,.062f,.043f,Nightwood,7);
             art.Ellipsoid(tip,P(.081f,.093f,.081f),Brass);
+            if (letter)
+            {
+                var seal = tip+P(0,-.48f,.18f);
+                art.RoundedBox(seal-P(0,0,.11f),P(1.12f,.78f,.16f),.06f,Nightwood);
+                art.RoundedBox(seal-P(0,0,.03f),P(1,.66f,.08f),.03f,Linen);
+                foreach (int side in new[]{-1,1})
+                    art.Tube(seal+P(.46f*side,.29f,.01f),seal-P(0,.06f,0),.027f,.031f,Wood,6);
+                art.Ellipsoid(seal+P(0,-.06f,.04f),P(.12f,.12f,.06f),WineCloth);
+                return;
+            }
             art.Face(tip-P(0,.064f,0),tip-P(.92f,.17f,.09f),tip-P(0,.42f,0),Leaves(Coral));
             art.Face(tip-P(0,.43f,0),tip-P(.51f,.51f,.06f),tip-P(0,.59f,0),Leaves(Linen));
         }
-        if (index==3) Pennant(At(-2.16f,-2.55f),1.96f);
+        if (index==3) Pennant(At(-2.16f,-2.55f),1.96f,true);
         if (index==6)
         {
             var coop = At(2.22f,-1.89f);
             House(art,coop,1.05f,-.46f,true);
             Lanterns(art,coop+P(-.62f,1.49f,.52f),At(3.62f,.66f)+Vector3.Up*1.66f,9);
             Pennant(At(3.62f,.66f),1.76f);
-            Pennant(At(-2.32f,1.13f),1.53f);
+            Pennant(At(-2.32f,1.13f),1.53f,true);
             SupplyCrate(art,At(-2.76f,.63f),.69f);
             for (int j=0;j<4;j++)
             {

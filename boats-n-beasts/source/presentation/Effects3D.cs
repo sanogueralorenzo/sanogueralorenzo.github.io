@@ -76,13 +76,18 @@ public partial class Effects3D : Node3D
         DrawWake(wake, .34f, 1.9f, 1);
         DrawWake(skiffWake, .25f, 1.28f, .85f);
         if (voyage.Beach == null) DrawWhirlpool(voyage);
+        if (voyage.Weapon == (int)WeaponKind.Coil && voyage.Enemies.Count > 0) DrawCoil(voyage);
         foreach (var enemy in voyage.Enemies)
         {
             if (enemy.Health <= 0) continue;
             if (creatureWakes.TryGetValue(enemy.Id, out var history)) DrawWake(history, enemy.Radius * .006f, .72f, .24f);
             DrawEmergence(enemy);
-            if (enemy.Burn > 0 && !enemy.Emerging) DrawEmbers(enemy);
+            if (enemy.Burn > 0 && !enemy.Emerging) DrawEmbers(enemy,World(enemy.Position,.12f));
         }
+        if (voyage.Beach is { } shore)
+            foreach (var enemy in shore.Enemies)
+                if (enemy.Burn > 0 && !enemy.Emerging)
+                    DrawEmbers(enemy,World(voyage.Island.Position+enemy.Position,.25f+shore.Map.Peak*.01f));
         foreach (var shot in voyage.Shots) if (shot.Life > 0) DrawShot(shot);
         foreach (var b in bursts) DrawBurst(b);
         foreach (var p in sparks) Ball(p.P, Vector3.One * p.Size * (1 - p.Age / p.Life), p.Color);
@@ -275,6 +280,24 @@ public partial class Effects3D : Node3D
         }
     }
     static Vector3 Ray(float a) => new(Mathf.Cos(a),0,Mathf.Sin(a));
+    void DrawCoil(Voyage v)
+    {
+        var center = World(v.Position,.055f);
+        float radius = v.CoilRadius * .01f;
+        for (int i = 0; i < 8; i++)
+        {
+            float angle = i * Mathf.Tau / 8;
+            foam.Arc(center,radius,angle-.20f,.4f,.015f,Fade(Aqua,.53f),7);
+            var ray = Ray(angle);
+            var along = new Vector3(-ray.Z,0,ray.X);
+            var p = center + ray * radius;
+            var a = p - along*.04f + ray*.06f;
+            var b = p + along*.04f - ray*.06f;
+            foam.Ribbon(p-along*.24f,a,.004f,.026f,Aqua);
+            foam.Ribbon(a,b,.026f,.026f,Foam);
+            foam.Ribbon(b,p+along*.24f,.026f,.004f,Aqua);
+        }
+    }
     void DrawWhirlpool(Voyage v)
     {
         if (v.Weapons[(int)WeaponKind.Undertow] <= 0) return;
@@ -316,9 +339,8 @@ public partial class Effects3D : Node3D
             }
         }
     }
-    void DrawEmbers(Enemy e)
+    void DrawEmbers(Enemy e,Vector3 center)
     {
-        var center = World(e.Position,.12f);
         float radius = e.Radius*.014f;
         float glow = Mathf.SmoothStep(0,.4f,e.Burn);
         for (int i=0;i<7;i++)

@@ -34,7 +34,7 @@ public sealed class Headlands
     public readonly Crossing[] Trails;
     public readonly (int Area, Terrace Hill)[] Slopes;
 
-    readonly int[] uphill, downhill;
+    readonly int[] ascent, uphill, downhill;
     public Vector2 Pine { get; }
 
     public Headlands(uint style)
@@ -149,7 +149,7 @@ public sealed class Headlands
             _ => [Join(3,6,85,Trail.Ridge),Join(6,7,91,Trail.Ridge),Join(7,8,68),Join(9,8,73,Trail.Ridge),Join(6,9,72),
                   Join(7,10,87,Trail.Ladder),Join(10,11,91,Trail.Ridge),Join(11,12,87),Join(12,13,94,Trail.Ridge),Join(13,14,92)]
         };
-        int[] ascent = style switch
+        ascent = style switch
         {
             0 => [0,1,3,10,11,12,13,14,5],
             1 => [0,1,3,6,7,10,11,12,13,5],
@@ -215,6 +215,11 @@ public sealed class Headlands
     public float LineHeight(float t) => float.Lerp(Areas[13].Height,Areas[4].Height,Math.Clamp((t-.10f)/.79f,0,1));
     public Crossing? Cable { get; }
     public Crossing Summit => Trails[1];
+    public bool BeaconTrail(Crossing trail)
+    {
+        int i = Array.IndexOf(ascent,trail.From);
+        return i>=0 && i+1<ascent.Length && ascent[i+1]==trail.To;
+    }
     public Crossing? LadderAt(Vector2 position)
     {
         foreach (var path in Trails)

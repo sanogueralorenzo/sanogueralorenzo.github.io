@@ -151,12 +151,16 @@ public partial class Game
             Jewel(dot,i==letter ? 10 : 6,i==letter || IsNew(i) ? wax : Received(i) ? Ink : new("c89664"));
             if (IsNew(i)) DrawCircle(dot,11,wax,false,2,true);
         }
+        int next = (letter+1)%Postbag.Length;
+        while (next != letter && !IsNew(next)) next = (next+1)%Postbag.Length;
+        string action = next == letter ? "Turn the page" : $"Unread · {Postbag[next].From}";
         void Turn(int d)
         {
-            letter = (letter+d+Postbag.Length)%Postbag.Length;
+            if (d == 0 && next != letter) letter = next;
+            else letter = (letter+(d < 0 ? -1 : 1)+Postbag.Length)%Postbag.Length;
             readingTime = 0;
         }
-        Row("Turn the page",720,692,465,()=>Turn(1),$"‹   {letter+1} / {Postbag.Length}   ›",Turn);
+        Row(action,720,692,465,()=>Turn(0),$"‹   {letter+1} / {Postbag.Length}   ›",Turn);
         Row("Back to log",720,762,465,Back);
     }
 }

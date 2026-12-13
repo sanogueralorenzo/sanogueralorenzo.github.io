@@ -62,6 +62,7 @@ public sealed partial class Voyage
         (shore.Watching || shore.Nearby != Stop.None || AtBell && (!LitHere || shore.Sailcloth) || LitHere && AtPier);
     public const float MaxHealth = 100;
     public float Speed => (Charm == Keepsake.Feather ? 290 : 248) + Rigging * 24;
+    public float CoilRadius => 285 * Area;
     public float WhirlpoolRadius => 250 + 34 * (Weapons[4] - 1);
     public float Area => Risky && Stage == 2 ? 1.25f : 1;
     public int ReloadRank => Stage + (Risky && Stage == 2 ? 2 : 0);

@@ -35,7 +35,7 @@ public partial class Game
     };
     string Goal()
     {
-        if (run.Choosing) return "Choose a passage";
+        if (run.Choosing) return "Sail to a marker to choose";
         if (run.Mode == VoyageMode.Landing) return Port;
         if (run.Mode == VoyageMode.Returning) return "Casting off";
         if (run.Beach is { } shore)
@@ -71,7 +71,7 @@ public partial class Game
         if (run.Ambush && run.Cover < 1) return "Sail around Pip inside the ring";
         if (run.Ambush) return run.Weapon == (int)WeaponKind.Mine ? "Pip covered   ·   Circle tight" : "Pip covered   ·   Clear the ambush";
         if (run.PipTarget.HasValue) return "Answer Pip’s distress call";
-        if (run.CanDock) return $"[ {Use} ]   Go ashore";
+        if (run.CanDock) return Pad ? "[ A ]   Go ashore" : "[ E ] or click the pier to land";
         if (run.SeaClear) return "Approach the pier";
         if (run.Boss) return "Drive Vesper ashore";
         if (run.Stage == 2 && run.Wave == run.Waves - 1 && !Battle) return "Find Vesper at the reef";
@@ -137,12 +137,15 @@ public partial class Game
             Label(Goal(),720,853,19,Paper,bold,450,true);
             return;
         }
+        if (beach is { Surveying:true } || log.Still && beach is { Flying:true, Sliding:false })
+        {
+            var captain = ocean.Screen(run.Island.Position+beach.Position,(beach.Flying ? .96f : .4f)+beach.Elevation*.01f);
+            DrawArc(captain,23,0,Mathf.Tau,48,Dark,7,true);
+            DrawArc(captain,23,0,Mathf.Tau,48,Brass,3,true);
+        }
         if (beach is { Surveying:true })
         {
             TrailGuide(beach);
-            var captain = ocean.Screen(run.Island.Position+beach.Position,.4f+beach.Elevation*.01f);
-            DrawArc(captain,23,0,Mathf.Tau,48,Dark,7,true);
-            DrawArc(captain,23,0,Mathf.Tau,48,Brass,3,true);
             Label(Port,720,51,33,Paper,title,580,true);
             Label(beach switch
             {
@@ -154,7 +157,7 @@ public partial class Game
                 { Drank:true, Dug:false } => TackleClue(beach),
                 { LetterReturned:true } => "Fig’s bell recharges Pulse faster. Climb to the beacon.",
                 { AskedWren:true } => "Find Fig’s letter at the shrine on the far ridge.",
-                { Secret:Secret.Chest } => "Follow the red pennants beyond the pine to Wren’s post.",
+                { Secret:Secret.Chest } => "Turn west at the envelope sign to find Wren’s post.",
                 { Secret:Secret.Relay } => LanternErrand(beach),
                 { Hired:true } => $"{(beach.Crew==Stop.Diver ? "Minnow" : "Pike")} has signed on. Climb the ratlines to the beacon.",
                 { Charter:true } => "Hire Minnow for mines or Pike for a harpoon.",
@@ -204,7 +207,8 @@ public partial class Game
             Label(recovery,397,62+extra,21,new(SeaGlass,alpha),bold,166);
         }
         var boss = beach?.Crown ?? run.Enemies.Find(e => e.Kind == EnemyKind.Vesper);
-        Frame(new(513,25,414,60),new(Dark,.86f),new(Brass,.65f),14);
+        bool hover = !Pad && (run.CanAnswer || run.CanDock || run.CanInteractAshore) && OrderPanel.HasPoint(GetLocalMousePosition());
+        Frame(OrderPanel,hover ? Ink : new(Dark,.86f),hover ? Paper : new(Brass,.65f),14);
         Label(Goal(),720,53,22,beach is { Silenced:true } ? SeaGlass : run.CanDock || run.CanInteractAshore ? Brass : Paper,bold,377);
         if (boss is { Health: > 0 })
         {
@@ -234,8 +238,8 @@ public partial class Game
             if (run.Ambush && run.Cover < 1) Bar(602,105,236,12,run.Cover,SeaGlass);
             if (run.Choosing)
             {
-                Marker(Itinerary.Village,"Village   ·   Heal",SeaGlass);
-                Marker(Itinerary.Wreck,"Wreck   ·   Power",Brass);
+                Marker(Itinerary.Village,"Lantern Village",SeaGlass,detail:"Fewer foes   ·   Extra healing");
+                Marker(Itinerary.Wreck,"Red Wreck",Brass,detail:"More foes   ·   Extra silver");
             }
             else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.RoundPoint ? "Channel" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
             else if (run.Stage==0 && run.InPort && !run.SeaClear && !run.World.Depletion.ContainsKey(StartingArea.Salvage.Id) &&
@@ -287,7 +291,8 @@ public partial class Game
         bool evade = escape.HasValue;
         string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : run.Tailwind ? "Wind boost" : "Boost";
         string movement = evade ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" : $"[ {Dash} ]   {mobile}";
-        Frame(new(27,793,318,80),evade ? Brass : new(Dark,.87f),new(Brass,.5f),13);
+        bool overBoost = !Pad && BoostPanel.HasPoint(GetLocalMousePosition());
+        Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost ? Paper : new(Brass,.5f),13);
         Label(movement,186,819,20,evade ? Dark : Paper,bold,282);
         Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,evade ? Dark : beach == null && run.Tailwind ? Brass : SeaGlass);
         if (beach != null && (beach.Exploring || beach.Enemies.Count > 0 || run.Risky && beach.Signal.HasValue)
@@ -296,17 +301,19 @@ public partial class Game
             bool interact = beach.Exploring && !(beach.Searching && beach.Secret==Secret.Salvage);
             string action = interact ? $"[ {Use} ]   Interact" : log.Hold ? $"[ {Strike} ]   Hold to strike" : $"[ {Strike} ]   Strike";
             string hint = beach.Exploring ? (Pad ? "Left stick to walk" : "WASD to walk") :
-                run.Gift == Blessing.None ? "Dodge as arrows close" : run.Gift.ToString();
-            Frame(new(1095,793,318,80),new(Dark,.87f),new(Brass,.5f),13);
+                run.Gift == Blessing.None ? "Dodge as arrows close" : GiftHint;
+            bool overAction = !Pad && (!interact || run.CanInteractAshore) && ActionPanel.HasPoint(GetLocalMousePosition());
+            Frame(ActionPanel,overAction ? Ink : new(Dark,.87f),overAction ? Paper : new(Brass,.5f),13);
             Label(action,1254,819,20,Paper,bold,286);
             Label(hint,1254,850,17,Brass,bold,286);
         }
-        else if (beach == null && (counterLife > 0 || !run.SeaClear && !run.Choosing))
+        else if (ShowPulse)
         {
             bool interrupt = !evade && run.CanInterrupt;
             bool restored = rechargeLife > 0 && run.PulseCooldown <= 0;
             string action = interrupt ? "Pulse to interrupt" : restored ? "Pulse recharged" : "Pulse";
-            Frame(new(1095,793,318,80),interrupt ? Brass : new(Dark,.87f),new(Brass,.5f),13);
+            bool overPulse = !Pad && ActionPanel.HasPoint(GetLocalMousePosition());
+            Frame(ActionPanel,interrupt ? Brass : overPulse ? Ink : new(Dark,.87f),overPulse ? Paper : new(Brass,.5f),13);
             Label(counterLife > 0 && !interrupt ? "Interrupted!" : $"[ {Strike} ]   {action}",1254,819,20,interrupt ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
             Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,interrupt ? Dark : restored ? SeaGlass : Brass);
         }
@@ -359,12 +366,12 @@ public partial class Game
             Label((!Pad && run.Wave == 0 ? "Click a marker to set course" : "Keep moving") +
                 "   ·   Ship fires automatically",720,834,21,Paper,bold,680,true);
         else if (beach == null && run.Stage == 0 && run.Wave == 2)
-            Label("Pulse stops close attacks   ·   Steer and boost to dodge",720,834,21,Paper,bold,680,true);
+            Label(Pad ? "Pulse stops close attacks   ·   Steer and boost to dodge" : "Click Pulse to stop close attacks   ·   Boost to dodge",720,834,21,Paper,bold,680,true);
         else if (run.Gift != Blessing.None && beach == null)
-            Label($"{ShipGear}   ·   {run.Gift}",720,834,20,Brass,bold,580,true);
+            Label($"{ShipGear}   ·   {GiftName}",720,834,20,Brass,bold,580,true);
     }
 
-    void Marker(V2 target, string name, Color color, V2? course = null)
+    void Marker(V2 target, string name, Color color, V2? course = null, string detail = "")
     {
         var p = ocean.Screen(target,run.Beach is { } shore ? .5f + shore.Map.Height(target-run.Island.Position)*.01f : .1f);
         Vector2 center = new(720,450);
@@ -380,28 +387,38 @@ public partial class Game
             dir = new Vector2(-side*sign,1-side).Normalized();
             pos -= dir*46;
         }
+        bool fork = detail.Length>0;
+        float width = fork ? 264 : 202;
+        float height = fork ? 68 : 38;
         float shift = sign*side*(ratio == 1 ? 132 : 178);
         var arrow = pos;
-        pos.X = Mathf.Clamp(pos.X + shift,120,1320);
         float offset = Mathf.Lerp(dir.Y < -.5f ? 30 : -30,60*edge,Mathf.SmoothStep(.75f,1,side));
-        if (run.Choosing && seaMarkers.Count>0)
+        if (fork)
         {
-            var other = seaMarkers[0].Bounds.GetCenter();
-            if (Math.Abs(pos.X-other.X)<212 && Math.Abs(pos.Y+offset-other.Y)<100)
+            offset = dir.Y < -.5f || pos.Y<210 ? 45 : -45;
+            pos.X = Mathf.Clamp(pos.X,152,1288);
+            if (seaMarkers.Count>0)
             {
-                float x = other.X + (pos.X<other.X ? -212 : 212);
-                if (x is >=120 and <=1320) pos.X = x;
-                else pos.Y = other.Y + (other.Y<450 ? 100 : -100) - offset;
+                var other = seaMarkers[0].Bounds.GetCenter();
+                if (Math.Abs(pos.X-other.X)<274 && Math.Abs(pos.Y+offset-other.Y)<150)
+                {
+                    float x = other.X + (pos.X<other.X ? -274 : 274);
+                    if (x is >=152 and <=1288) pos.X = x;
+                    else pos.Y = other.Y + (other.Y<450 ? 150 : -150) - offset;
+                    arrow = pos;
+                }
             }
         }
+        else pos.X = Mathf.Clamp(pos.X + shift,120,1320);
         var tip = arrow + dir * (7 + Mathf.Sin(clock * 3)*3);
         DrawColoredPolygon([tip+dir*22,tip-dir*7+dir.Orthogonal()*14,tip-dir*7-dir.Orthogonal()*14],Dark);
         DrawColoredPolygon([tip+dir*17,tip-dir*4+dir.Orthogonal()*10,tip-dir*4-dir.Orthogonal()*10],color);
         pos.Y += offset;
-        var bounds = name.Length == 0 ? default : new Rect2(pos.X-101,pos.Y-19,202,38);
+        var bounds = name.Length == 0 ? default : new Rect2(pos.X-width*.5f,pos.Y-height*.5f,width,height);
         if (run.Beach == null) seaMarkers.Add((bounds,tip,course ?? target));
         if (name.Length == 0) return;
         Frame(bounds,new(Dark,.86f),new(color,.66f),9);
-        Label(name,pos.X,pos.Y,18,color,bold,190);
+        Label(name,pos.X,pos.Y-(fork ? 13 : 0),18,color,bold,width-12);
+        if (fork) Label(detail,pos.X,pos.Y+14,17,Paper,bold,width-18);
     }
 }

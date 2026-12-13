@@ -43,7 +43,7 @@ public sealed partial class Voyage
             }
             else
             {
-                float range = w == 4 ? WhirlpoolRadius : w == 3 ? 285 * Area : 570;
+                float range = w == 4 ? WhirlpoolRadius : w == 3 ? CoilRadius : 570;
                 var target = NearestTarget(Position,range,w == 4);
                 if (target == null) continue;
                 float damage = w switch { 0 => 15, 1 => 23 * rank, 4 => 12 * rank, 5 => 26, _ => 23 * rank };

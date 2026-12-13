@@ -31,7 +31,7 @@ public partial class Game
         Stop.Charter => "Sign the ship’s articles",
         Stop.Shell or Stop.Conch or Stop.Pearl => shore.Chorus ? "Ride the song to the beacon trail" : "Listen to the shell",
         Stop.Tea => "Share a pot of tea",
-        Stop.Canvas => "Take sailcloth to glide back",
+        Stop.Canvas => shore.BeaconLit ? "Glide to the pier" : "Take sailcloth to glide back",
         Stop.Runner => "Ride the cargo line",
         Stop.Keeper => shore.Lights>=2 ? "Collect Wick’s wind oil" : "Talk to Wick",
         Stop.Sal => "Talk to Sal",
@@ -79,7 +79,7 @@ public partial class Game
                 },5);
                 break;
             case "post": Say("Wren",Received(0) ? "More post for Fig at the shrine. Pip’s getting good at writing." :
-                "Both trails lead to Fig’s letter. West for honey, north for kites.",5); break;
+                "Pip left Fig a letter at the shrine. West for honey, north for kites.",5); break;
             case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
             case "tea": Say("Clover",run.Beach!.Honey ? "Wild honey! Now you can dodge early and still counter." :
                 "Steady hands, Captain. Dodge early and you can still counter.",5); break;
@@ -97,6 +97,9 @@ public partial class Game
                 if (run.Stage==2) Say("Mara", "Hear the tap? Ring on the white diamond.");
                 else if (run.Risky) Say("Old Salt","Cut the three glowing knots. The cargo’s yours.");
                 else Say("Dot","Take my light down the ladder to the inn. Quick!");
+                break;
+            case "missed" when run.Beach?.Secret==Secret.Relay:
+                Say("Dot","Light’s out! Climb the east cove ladder to try again.",5);
                 break;
             case "missed": Say("Lost trail","Return to the pine to try again."); break;
             case "offbeat": Say("Mara","Wait for gold. You’ve got time.",1.1f); break;
@@ -116,7 +119,15 @@ public partial class Game
             case "rig":
                 Say("Rigger",run.Beach!.Drank ? $"Try the spyglass uphill. It overlooks the {Bank(Stop.Angler)} cove." : "Lost my tackle. Ask at the inn, by the pier.");
                 break;
-            case "fitted": Say("Rigger",run.Stage==2 ? "Honed for the reef. Your strikes hit 15% harder." : "Faster sails and reload. Sharper strikes on this island."); break;
+            case "fitted":
+                Say("Rigger",(run.Stage,run.Beach!.Clear) switch
+                {
+                    (2,true) => "My old block! I thought I’d lost it to the tide.",
+                    (2,false) => "Honed for the reef. Your strikes hit 15% harder.",
+                    (_,true) => "Haul away! You’ll sail and reload faster from here on.",
+                    _ => "Faster sails and reload. Strikes hit 15% harder here."
+                });
+                break;
         }
     }
 
@@ -270,7 +281,7 @@ public partial class Game
             if (shore.Delivering || shore.HasCatch)
                 Pin(shore.Site(Stop.Cook),Cook,shore.Caught ? bank : -bank,Brass,-42);
             if (!shore.Caught) Pin(shore.Site(Stop.Angler),"Fishing cove",bank,shore.Asked ? Brass : SeaGlass,-19);
-            if (shore.Drank && !shore.Dug)
+            if ((shore.Drank || shore.SearchTime>0) && !shore.Dug)
                 Pin(shore.Site(Stop.Cache),shore.Secret switch
                 {
                     Secret.Chest => "Red X", Secret.Relay => "Lantern run",
@@ -322,6 +333,7 @@ public partial class Game
             Frame(new(at.X-width*.5f,at.Y-18,width,36),new(Dark,.87f),new(SeaGlass,.7f),8);
             Label(name,at.X,at.Y,19,SeaGlass,bold);
         }
+        if (shore.Available(Stop.Post) && !shore.AskedWren) Sign(3,6,"Wren’s post");
         if (shore.AskedWren && !shore.Mail)
         {
             Sign(6,9,"Honey trail");
@@ -329,22 +341,27 @@ public partial class Game
             Sign(9,8,"Shrine");
             Sign(7,8,"Shrine");
         }
+        bool retry = shore.Secret==Secret.Relay && !shore.Dug && shore.SearchTime>Shore.RelayTime;
+        if (retry)
+        {
+            Sign(0,2,"East cove");
+            Sign(2,3,"Lantern run");
+        }
         if (shore.Delivering) Sign(8,7,"Kite to cove");
         if (shore.Delivering || shore.HasCatch) Sign(2,0,$"{Cook}’s stall");
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
             (Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
-            (Stop.Sal,"Sal"),(Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,"Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
+            (Stop.Sal,"Sal"),(Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,shore.BeaconLit ? "Glide to pier" : "Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
         {
             if (!shore.Available(stop) || stop==shore.Nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
             var at = ocean.Screen(run.Island.Position+p,1.32f+shore.Map.Height(p)*.01f);
             if (at.X < 100 || at.X>1340 || at.Y<122 || at.Y>747)
             {
-                if (stop==Stop.Angler) Sign(0,2,"Fishing cove");
+                if (!retry && stop==Stop.Angler) Sign(0,2,"Fishing cove");
                 if (stop==Stop.Rigger) Sign(0,4,"Rigger");
                 continue;
             }
-            if (stop==Stop.Vista && shore.CanSlide) at.Y -= 42;
             Label(name,at.X,at.Y,18,stop==Stop.Runner ? Brass : SeaGlass,bold,158,true);
         }
     }

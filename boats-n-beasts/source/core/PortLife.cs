@@ -28,11 +28,11 @@ public sealed partial class Shore
             Stop.Charter or Stop.Conch => Map.Areas[8].Center + new Vector2(0,-122),
             Stop.Hunter or Stop.Pearl => Map.Areas[9].Center + new Vector2(108,99),
             Stop.Tea => Map.Areas[11].Center + new Vector2(0,-90),
-            Stop.Canvas => Map.Areas[12].Center + new Vector2(0,-90),
+            Stop.Canvas => Map.Areas[12].Center + new Vector2(-54,-20),
             Stop.Sal => Map.Areas[6].Center + new Vector2(94,75),
             Stop.Runner => Map.RunnerStart,
             Stop.Keeper => Map.Areas[11].Center + new Vector2(164,-105),
-            Stop.Vista => Map.Areas[Map.Summit.From].Center + new Vector2(-65,island==2 ? 233 : 135),
+            Stop.Vista => Map.Areas[Map.Summit.From].Center + (risky ? new Vector2(-205,241) : new Vector2(-65,island==2 ? 233 : 135)),
             Stop.Lookout => Map.Areas[1].Center + new Vector2(-side*153,177),
             _ => default
         };
@@ -52,7 +52,7 @@ public sealed partial class Shore
         Stop.Diver or Stop.Hunter => risky && (!Hired || AtGallery && stop==Crew),
         Stop.Charter => risky && !Charter,
         Stop.Tea => island==0 && !Tea,
-        Stop.Canvas => island==0 && !Sailcloth,
+        Stop.Canvas => island==0 && (!Sailcloth || BeaconLit && !Flying),
         Stop.Keeper => Secret==Secret.Relay && !Oiled,
         Stop.Sal => island==2 && !Lantern,
         Stop.Vista => true,
@@ -209,7 +209,8 @@ public sealed partial class Voyage
                 break;
             case Stop.Canvas:
                 shore.Sailcloth = true;
-                Tell("canvas");
+                if (shore.BeaconLit) shore.TakeFlight(true);
+                else Tell("canvas");
                 break;
             case Stop.Runner:
                 shore.UsedLine = true;

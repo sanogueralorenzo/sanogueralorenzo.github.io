@@ -6,6 +6,53 @@ namespace BoatsNBeasts;
 public partial class Game
 {
     readonly List<(Rect2 Bounds,Vector2 Arrow,V2 Target)> seaMarkers = new(2);
+    static readonly Rect2 OrderPanel = new(513,25,414,60);
+    static readonly Rect2 BoostPanel = new(27,793,318,80);
+    static readonly Rect2 ActionPanel = new(1095,793,318,80);
+    bool ShowPulse => run.Beach == null && (counterLife > 0 || !run.SeaClear && !run.Choosing);
+
+    V2? mouseBoost;
+    bool mouseStrike;
+
+    void PlayClick(Vector2 screen)
+    {
+        var cursor = screen-Position;
+        if (run.Beach is { } shore)
+        {
+            if (shore.Watching || shore is { Searching:true, Secret:Secret.Chimes } ||
+                run.CanInteractAshore && (OrderPanel.HasPoint(cursor) || ActionPanel.HasPoint(cursor))) interact = true;
+            else if (BoostPanel.HasPoint(cursor)) dashInput = Steering();
+            else mouseStrike = attackTapped = true;
+            return;
+        }
+        if (OrderPanel.HasPoint(cursor))
+        {
+            if (run.CanAnswer || run.CanDock) interact = true;
+            return;
+        }
+        if (BoostPanel.HasPoint(cursor))
+        {
+            var escape = run.DiveEscape().GetValueOrDefault();
+            mouseBoost = destination.HasValue || Steering() != default ? V2.Zero :
+                escape != default ? escape : new V2(MathF.Sin(run.Heading),-MathF.Cos(run.Heading));
+            dashInput = mouseBoost;
+            return;
+        }
+        if (ShowPulse && ActionPanel.HasPoint(cursor))
+        {
+            attackTapped = true;
+            return;
+        }
+        var point = ocean.WorldPoint(screen);
+        foreach (var marker in seaMarkers)
+            if (marker.Bounds.HasPoint(cursor) || marker.Arrow.DistanceSquaredTo(cursor) <= 26*26)
+                point = marker.Target;
+        var pier = point-run.Island.Position-Headlands.Jetty;
+        bool onPier = Math.Abs(pier.X) < 60 && pier.Y is >= -40 and <= 285;
+        if (onPier && run.CanDock) interact = true;
+        else destination = onPier || V2.Distance(point,run.Dock)<160 ? run.Dock : point;
+    }
+
     static bool Down(Key key) => Input.IsPhysicalKeyPressed(key);
     bool Button(JoyButton key) => Pad && Input.IsJoyButtonPressed(device, key);
     const float MoveThresholdSquared = .055f;
@@ -43,12 +90,13 @@ public partial class Game
             if (dock && run.CanDock || V2.Distance(point,run.Position) < reach) destination = null;
             else move = (dock ? run.Channel : point) - run.Position;
         }
-        bool fire = Down(Key.F) || Button(JoyButton.X) || run.Beach != null && Input.IsMouseButtonPressed(MouseButton.Left);
+        if (run.Beach == null && move == default) move = mouseBoost ?? dashInput ?? default;
+        bool fire = Down(Key.F) || Button(JoyButton.X) || mouseStrike && Input.IsMouseButtonPressed(MouseButton.Left);
         if (!fire) confirmHeld = false;
         bool back = Button(JoyButton.B);
         if (!back) backHeld = false;
         bool boost = dashInput.HasValue || run.Beach == null &&
-            (Down(Key.Space) || Down(Key.Shift) || back && !backHeld || Input.IsMouseButtonPressed(MouseButton.Right));
+            (mouseBoost.HasValue || Down(Key.Space) || Down(Key.Shift) || back && !backHeld || Input.IsMouseButtonPressed(MouseButton.Right));
         var input = new SailInput(move, boost, !confirmHeld && (attackTapped || run.Beach!=null && fire && log.Hold), interact, destination);
         interact = attackTapped = false;
         dashInput = null;
@@ -111,21 +159,16 @@ public partial class Game
                 device = -1;
             if (Playing)
             {
-                if (!mouse.Pressed) return;
-                if (mouse.ButtonIndex == MouseButton.Left)
+                if (!mouse.Pressed)
                 {
-                    if (run.Beach is { Fishing:true } or { Searching:true, Secret:Secret.Chimes }) interact = true;
-                    else if (run.Beach != null) attackTapped = true;
-                    else
+                    if (mouse.ButtonIndex == MouseButton.Left)
                     {
-                        var point = ocean.WorldPoint(mouse.Position);
-                        var cursor = mouse.Position-Position;
-                        foreach (var marker in seaMarkers)
-                            if (marker.Bounds.HasPoint(cursor) || marker.Arrow.DistanceSquaredTo(cursor) <= 26*26)
-                                point = marker.Target;
-                        destination = V2.Distance(point,run.Dock)<160 ? run.Dock : point;
+                        mouseBoost = null;
+                        mouseStrike = false;
                     }
+                    return;
                 }
+                if (mouse.ButtonIndex == MouseButton.Left) PlayClick(mouse.Position);
                 if (mouse.ButtonIndex == MouseButton.Right) dashInput = Steering();
             }
             else if (mouse.ButtonIndex == MouseButton.Left)
@@ -138,8 +181,8 @@ public partial class Game
                     {
                         var row = buttons[hover];
                         float x = (mouse.Position.X-Position.X-row.Rect.Position.X)/row.Rect.Size.X;
-                        bool previous = x < .75f && (page != Page.Post || x > .53f);
-                        Choose(hover,row.Adjust != null && previous ? -1 : 0);
+                        bool action = row.Adjust == null || page == Page.Post && x <= .53f;
+                        Choose(hover,action ? 0 : x < .75f ? -1 : 1);
                     }
                     pressed = -1;
                 }

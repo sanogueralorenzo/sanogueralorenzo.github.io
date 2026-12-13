@@ -12,6 +12,6 @@ On macOS 14 or later, use .NET 10 and Godot 4.7.2 .NET with Forward+. Set `GODOT
 ./run.command --export
 ```
 
-Move with WASD, arrows or the left stick. Use Space or B to boost or dodge, F or X to pulse or strike, E or A to interact, and Esc or Start to pause. Your ship fires automatically.
+Move with WASD, arrows or the left stick. Use Space or B to boost or dodge, F or X to pulse or strike, E or A to interact, and Esc or Start to pause. Your ship fires automatically. Click sea markers to steer, the pier to land or action panels to use them.
 
 The preview uses R for lighthouses and C for zoom. Export requires the macOS .NET templates and creates a locally signed demo ZIP under `build/`.

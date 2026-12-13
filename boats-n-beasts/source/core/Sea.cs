@@ -36,12 +36,14 @@ public sealed partial class Voyage
     public Vector2? DiveEscape()
     {
         if (!CanBoost || IsBoosting) return null;
+        float reach;
         foreach (var cue in Warnings)
         {
-            if (cue.Shape is not (CueShape.Lane or CueShape.Ring) || cue.Remaining <= Invulnerable || !cue.Contains(Position)) continue;
-            if (cue.Owner.Kind != EnemyKind.Vesper && PulseCooldown <= 0 && Vector2.Distance(Position,cue.Position) <= PulseRadius + cue.Owner.Radius) continue;
+            if (cue.Remaining <= Invulnerable || !cue.Contains(Position)) continue;
+            if (cue.Owner.Kind != EnemyKind.Vesper && PulseCooldown <= 0 && InPulse(cue.Owner)) continue;
             if (Velocity.LengthSquared() > 25) return Vector2.Zero;
-            var escape = cue.Shape == CueShape.Lane ? new Vector2(-cue.Direction.Y, cue.Direction.X) : Position - cue.Position;
+            reach = cue.Shape is CueShape.Fan or CueShape.Disc ? 215 : 140;
+            var escape = cue.Shape is CueShape.Lane or CueShape.Fan ? new Vector2(-cue.Direction.Y, cue.Direction.X) : Position - cue.Position;
             var side = MathF.Abs(escape.X) > MathF.Abs(escape.Y) ? Vector2.UnitX : Vector2.UnitY;
             if (Clear(side)) return side;
             if (Clear(-side)) return -side;
@@ -53,13 +55,16 @@ public sealed partial class Voyage
             if (Clear(-diagonal)) return -diagonal;
             return Vector2.Zero;
         }
+        if (PulseCooldown > 0)
+            foreach (var shot in Shots)
+                if (shot.Hostile && shot.Life > Invulnerable && Vector2.Distance(Position,shot.Target) < shot.Radius) return Vector2.Zero;
         return null;
 
         bool Clear(Vector2 side)
         {
-            var end = Position + side * 140;
+            var end = Position + side * reach;
             var near = Position + side * 110;
-            if (!World.IsWater(end,55)) return false;
+            if (!World.IsWater(near,55) || !World.IsWater(end,55)) return false;
             foreach (var shot in Shots)
                 if (shot.Hostile && Vector2.Distance(end,shot.Target) < shot.Radius + 30) return false;
             foreach (var cue in Warnings)

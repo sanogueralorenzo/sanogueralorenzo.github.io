@@ -26,7 +26,7 @@ public partial class Game
         if (direction != 0 && selected.Adjust == null) return;
         focus = index;
         sound.Cue("click");
-        if (selected.Adjust != null) selected.Adjust(direction == 0 ? 1 : direction);
+        if (direction != 0) selected.Adjust!(direction);
         else selected.Act();
     }
     void Row(string label, float x, float y, float width, Action act, string detail = "", Action<int>? adjust = null, float h = 54)
@@ -52,7 +52,8 @@ public partial class Game
     }
     void Adjust(string name, float y, string state, Action<int> apply)
     {
-        Row(name,720,y,620,() => {}, "‹   "+state+"   ›", d => { apply(d); log.Save(); });
+        void Change(int d) { apply(d); log.Save(); }
+        Row(name,720,y,620,() => Change(1), "‹   "+state+"   ›", Change);
     }
     void Panel(string heading, string eyebrow, float width, float height, float x = 720)
     {
@@ -96,7 +97,9 @@ public partial class Game
             case Page.Blessing: Blessings(); break;
             case Page.Result: Result(); break;
         }
-        if (page != Page.Harbor) Label(Pad ? "D-pad    Move       A    Select" : page == Page.Blessing ? "← →    Choose       Enter    Accept" : "↑ ↓    Move       Enter    Select",720,872,17,Paper,bold,680,true);
+        if (page == Page.Post && focus == 0)
+            Label(Pad ? "D-pad ← →    Browse       A    Select       B    Back" : "← →    Browse       Enter    Select       Esc    Back",720,872,17,Paper,bold,680,true);
+        else if (page != Page.Harbor) Label(Pad ? "D-pad    Move       A    Select" : page == Page.Blessing ? "← →    Choose       Enter    Accept" : "↑ ↓    Move       Enter    Select",720,872,17,Paper,bold,680,true);
     }
     string VoyageTime => $"{(int)run.CombatTime/60:00}:{(int)run.CombatTime%60:00}";
 
@@ -130,7 +133,7 @@ public partial class Game
         }
         Entry(ShipGear);
         Entry(Charms[(int)run.Charm] + (run.Rescued ? "   ·   Used" : ""));
-        if (run.Gift != Blessing.None) Entry(run.Gift.ToString().Replace(", "," + "));
+        if (run.Gift != Blessing.None) Entry($"{GiftName}   ·   {GiftHint}");
         if (run.Rations > 0) Entry($"Soup × {run.Rations}   ·   Heal at 45 HP or less");
         if (run.PipsBell) Entry($"Pip’s bell   ·   Pulse every {run.PulseDelay}s");
         if (run.Rigging > 0) Entry($"Rigging +{run.Rigging}   ·   Faster sailing and reload");
@@ -140,7 +143,7 @@ public partial class Game
             if (shore.Rigged) Entry("Brass tackle   ·   +15% strike damage",true);
             if (shore.Honey) Entry("Honey   ·   Faster dodge recovery",true);
             if (shore.Tea) Entry("Tea   ·   Longer counter window",true);
-            if (shore.Sailcloth) Entry("Sailcloth   ·   Glide from the beacon",true);
+            if (shore.Sailcloth) Entry("Sailcloth   ·   Glide from beacon or loft",true);
             if (shore.Secret == Secret.Relay && shore.Lights > 0)
                 Entry($"Lanterns × {shore.Lights}   ·   Faster circle charge",true);
             if (shore.Guarded) Entry("Sal’s crew   ·   Blocks the next hit",true);
@@ -303,7 +306,8 @@ public partial class Game
         Divider(720,528,635);
         Label("Your ship fires automatically. With mines, keep moving to deploy them.",720,576,20,Paper,text,775);
         Label("On land, dodge as the arrows close. Strike back to counter.",720,614,20,Paper,text,775);
-        Label("Pulse repels enemies and clears blasts. Click sea markers to steer.",720,652,20,Paper,text,775);
+        Label("Pulse repels enemies and clears blasts.",720,652,20,Paper,text,775);
+        Label("Click markers to steer, the pier to land or action panels to use them.",720,690,20,Paper,text,775);
         Row("Back",720,750,390,Back);
     }
     string Advice() => run.Beach == null ? run.LastHit switch

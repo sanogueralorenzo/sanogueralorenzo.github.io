@@ -76,7 +76,7 @@ public partial class VoyageAudio
                 Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Rate, Stereo = stereo, Data = data
             };
             var sound = new Sound(Clip(pcm), db, gap, variation);
-            if (name is "knell" or "quill" or "bloom" or "cantor" or "vesper")
+            if (name is "knell" or "quill" or "bloom" or "cantor" or "vesper" or "fallingStars")
             {
                 byte[] left = new byte[count * 4], right = new byte[count * 4];
                 for (int i = 0; i < count; i++)

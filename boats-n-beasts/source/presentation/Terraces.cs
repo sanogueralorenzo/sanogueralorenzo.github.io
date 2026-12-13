@@ -75,21 +75,26 @@ public static partial class EnvironmentArt3D
             }
             else if (i%3!=0) Shrub(art,p,rng.Range(.17f,.47f),rng.Next());
         }
+        bool fork = nearby.Count() >= 3;
         foreach (var crossing in nearby)
         {
             var end = V2.Distance(crossing.Start,area.Center)<area.Radius ? crossing.Start : crossing.End;
+            bool climb = map.BeaconTrail(crossing);
             if (crossing.From == index)
             {
                 if (island==Isle.Wreck && index==12) SignalFlags(art,crossing,area.Center);
                 if (crossing.Lift) LiftCable(art,crossing,area.Center);
-                else if (crossing.Ridge) Ridge(art,crossing,area.Center,grass,path,ref rng);
-                else Trestle(art,crossing,area.Center,ref rng);
+                else if (crossing.Ridge) Ridge(art,crossing,area.Center,grass,path,climb,ref rng);
+                else Trestle(art,crossing,area.Center,climb,ref rng);
             }
             var d = NativeStage3D.Point(end-area.Center);
-            for (int j=1;j<11;j++)
+            if (fork && climb && crossing.From==index) CompassStone(art,Vector3.Up*(top+.018f),d.Normalized());
+            int count = Mathf.CeilToInt(d.Length()/.47f);
+            var step = d/count;
+            for (int j=2;j<count;j++)
             {
-                var p = d*j/11 + P(rng.Range(-.19f,.19f),top-.018f,rng.Range(-.08f,.08f));
-                art.Boulder(p,P(.42f,.077f,.271f),Pale.Darkened(rng.Range(.02f,.23f)),rng.Next());
+                var p = step*j + Vector3.Up*(top+.025f);
+                Paving(art,p,step,grass,climb,rng.Next());
             }
         }
         foreach (var (owner,hill) in map.Slopes)
@@ -187,7 +192,85 @@ public static partial class EnvironmentArt3D
         Band(1,.87f,1,1,stone.Lightened(.12f));
     }
 
-    static void Ridge(Sculptor art,Crossing trail,V2 origin,Color grass,Color path,ref SeedRandom rng)
+    static void CompassStone(Sculptor art,Vector3 center,Vector3 north)
+    {
+        var east = north.Cross(Vector3.Up);
+        Vector3 Point(float a) => north*Mathf.Cos(a)+east*Mathf.Sin(a);
+        for (int i=0;i<32;i++)
+        {
+            float a = i*Mathf.Tau/32;
+            var u = Point(a);
+            var v = Point(a+Mathf.Tau/32);
+            art.Triangle(center,center+u*.54f,center+v*.54f,Jade,Stone,Stone,Vector3.Up,Vector3.Up,Vector3.Up);
+            art.Quad(center+u*.54f,center+v*.54f,center+v*.61f,center+u*.61f,i%4==0 ? Pale : Brass,Vector3.Up);
+            if (i%4!=0) continue;
+            var basePoint = center+Vector3.Up*.014f;
+            var tip = basePoint+u*(i==0 ? .7f : i%8==0 ? .48f : .32f);
+            var wing = u.Cross(Vector3.Up)*(i%8==0 ? .103f : .066f);
+            art.Face(basePoint,basePoint+wing,tip,i==0 ? Lamp : Pale);
+            art.Face(basePoint,basePoint-wing,tip,i==0 ? Brass : Ochre);
+        }
+        art.Ellipsoid(center+Vector3.Up*.014f,P(.154f,.054f,.154f),Brass,10,5);
+        art.Ellipsoid(center+Vector3.Up*.046f,P(.076f,.026f,.076f),Nightwood,8,4);
+    }
+
+    static void Grasses(Sculptor art,Vector3 at,Color grass,uint seed)
+    {
+        var rng = new SeedRandom(seed);
+        var root = Leaves(grass.Lerp(Jade,.39f));
+        float size = rng.Range(.16f,.34f);
+        for (int j=0;j<11;j++)
+        {
+            float angle = j*2.4f;
+            var blade = Around(angle,size,0);
+            var basePoint = at+blade*rng.Range(.06f,.58f)-Vector3.Up*.035f;
+            var edge = blade.Cross(Vector3.Up)*.117f;
+            var tip = basePoint+blade*.46f+Vector3.Up*(size*rng.Range(.44f,1.32f));
+            var tint = Leaves(grass.Lerp(Pale,rng.Range(.04f,.5f)));
+            var n = (Vector3.Up+blade).Normalized();
+            art.Triangle(basePoint-edge,basePoint+edge,tip,root,root,tint,n,n,n);
+        }
+    }
+
+    static void Paving(Sculptor art,Vector3 at,Vector3 stride,Color grass,bool climb,uint seed)
+    {
+        var rng = new SeedRandom(seed);
+        var side = stride.Cross(Vector3.Up).Normalized();
+        if (!climb)
+        {
+            art.Boulder(at+side*rng.Range(-.21f,.21f)-Vector3.Up*.019f,P(.44f,.098f,.26f),Pale,seed);
+            return;
+        }
+        float width = rng.Range(.36f,.65f);
+        var middle = at+side*rng.Range(-.17f,.17f);
+        float split = rng.Range(.34f,.66f);
+        var n = side.Cross(stride).Normalized();
+        if (seed%5<2)
+        {
+            Slab(middle-side*(width*(1-split)),width*split-.014f);
+            Slab(middle+side*(width*split),width*(1-split)-.014f);
+        }
+        else Slab(middle,width);
+        void Slab(Vector3 center,float span)
+        {
+            var color = Pale.Lerp(Stone,rng.Range(.08f,.39f));
+            var border = color.Lerp(grass,.24f).Darkened(.3f);
+            float tilt = rng.Range(-.07f,.07f);
+            ReadOnlySpan<Vector2> rim = [new(-.77f,-.44f),new(.39f,-.42f),new(.96f,-.25f),new(1,.14f),
+                new(.69f,.39f),new(-.24f,.45f),new(-.94f,.32f),new(-1,-.14f)];
+            var last = center-side*span-stride*(.14f+tilt);
+            foreach (var corner in rim)
+            {
+                var p = center+side*(corner.X*span)+stride*(corner.Y+corner.X*tilt);
+                var bevel = Vector3.Up*.087f;
+                art.Triangle(center,last,p,color.Lightened(.16f),color,color,n,n,n);
+                art.Quad(last,p,center.Lerp(p,1.06f)-bevel,center.Lerp(last,1.06f)-bevel,border,Vector3.Up);
+                last=p;
+            }
+        }
+    }
+
+    static void Ridge(Sculptor art,Crossing trail,V2 origin,Color grass,Color path,bool climb,ref SeedRandom rng)
     {
         var along = NativeStage3D.Point(trail.End-trail.Start);
         var side = along.Normalized().Cross(Vector3.Up);
@@ -198,7 +281,7 @@ public static partial class EnvironmentArt3D
             var p = Step((float)i/count);
             var q = Step((float)(i+1)/count);
             var c = path.Lerp(Sand,rng.Range(.05f,.25f));
-            if (i%2==1) art.Boulder(p-Vector3.Up*.019f,P(.61f,.103f,.25f),Pale,rng.Next());
+            if (i%2==1) Paving(art,p+Vector3.Up*.038f,q-Step((float)(i-1)/count),grass,climb,rng.Next());
             foreach (int sign in new[]{-1,1})
             {
                 var dir = side*sign;
@@ -209,10 +292,12 @@ public static partial class EnvironmentArt3D
                 art.Quad(u,v,v with { Y=0 },u with { Y=0 },Stone,dir);
                 if (i%2==0)
                 {
-                    Rock(art,u with { Y=-.06f },P(1.42f,u.Y+.21f,1.36f),rng.Next(),moss:true);
-                    Shrub(art,u+Vector3.Up*.08f,.33f,rng.Next());
+                    var key = rng.Next();
+                    Rock(art,u with { Y=-.06f },P(1.42f,u.Y*.97f+.16f,1.36f),key);
+                    if (key%5<3) Shrub(art,u+Vector3.Up*.03f,.18f+.041f*(key%7),key);
+                    Grasses(art,u.Lerp(p,.21f),grass,rng.Next());
                 }
-                if (i==1 && trail.Width>80)
+                if (i==1 && climb)
                 {
                     var foot = p+dir*.97f;
                     art.Tube(foot,foot+Vector3.Up*.85f,.059f,.044f,Wood,6);
@@ -224,7 +309,7 @@ public static partial class EnvironmentArt3D
         }
     }
 
-    static void Trestle(Sculptor art,Crossing trail,V2 origin,ref SeedRandom rng)
+    static void Trestle(Sculptor art,Crossing trail,V2 origin,bool climb,ref SeedRandom rng)
     {
         var along = NativeStage3D.Point(trail.End-trail.Start);
         var side = along.Normalized().Cross(Vector3.Up);
@@ -287,7 +372,7 @@ public static partial class EnvironmentArt3D
                 var sag = post.Lerp(next,.5f)-Vector3.Up*.13f;
                 art.Tube(post,sag,.018f,.018f,Linen,4);
                 art.Tube(sag,next,.018f,.018f,Linen,4);
-                if (i==0 && width>.8f)
+                if (i==0 && climb)
                 {
                     art.Ellipsoid(post+Vector3.Up*.17f,P(.117f,.18f,.117f),Lamp,8,5);
                     art.Tube(post+Vector3.Up*.33f,post+Vector3.Up*.46f,.184f,.014f,Jade,7);

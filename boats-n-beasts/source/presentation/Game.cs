@@ -89,8 +89,8 @@ public partial class Game : Node2D
         focus = index;
         buttons.Clear();
         pressed = -1;
-        interact = attackTapped = false;
-        dashInput = null;
+        interact = attackTapped = mouseStrike = false;
+        dashInput = mouseBoost = null;
         heldSteering = default;
         backHeld = Button(JoyButton.B);
         stickHeld = Stick.LengthSquared() > .23f;
@@ -292,7 +292,7 @@ public partial class Game : Node2D
         {
             if (run.Deckhand == Stop.Diver) Say("Minnow","My spoon says the tide’s turning. Keep moving so I can lay mines.",5);
             else if (run.Deckhand == Stop.Hunter) Say("Pike","Lights in the storm, Captain. I’ll pull them in close.",5);
-            else Say("Nell", run.Choosing ? "Green for shelter. Gold for the wreck. You choose." : "Those lights in the storm are moving.");
+            else Say("Nell", run.Choosing ? "The wreck has crew for hire. You’ll reload faster on the last crossing." : "Those lights in the storm are moving.");
         }
         else if (run.Mode == VoyageMode.Landing) messageLife = 0;
         else if (run.Mode == VoyageMode.Ashore)

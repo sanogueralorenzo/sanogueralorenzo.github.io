@@ -5,30 +5,28 @@ public sealed partial class Shore
 {
     public Vector2 Launch { get; private set; }
     float flight, launchHeight;
+    static readonly Vector2 Bay = new(4*1860,0);
+    bool FromLoft => ToPort && launchHeight < Map.Peak;
+    float Lift => Chorus ? 690 : !ToPort ? 390 : FromLoft ? 1040 : 558;
     public bool ToPort { get; private set; }
     Terrace Landing => Map.Areas[ToPort ? 0 : Chorus ? 12 : 2];
     public Vector2 Destination => risky ? Map.RunnerEnd : Landing.Center;
     public bool Sliding => risky && Flying;
     float Boarding => Math.Min(1,flight*10);
-    float Progress
-    {
-        get
-        {
-            float t = Math.Max(0,(flight-.1f)/.9f);
-            return t*t*(3-2*t);
-        }
-    }
+    static float Ease(float t) => t*t*(3-2*t);
+    float Travel => ToPort ? Ease(flight) : flight;
+    float Progress => Ease(Math.Max(0,(flight-.1f)/.9f));
     public float PlatformHeight => Map.LineHeight(Progress);
     public Vector2 Platform => Vector2.Lerp(Map.RunnerStart,Map.RunnerEnd,Progress);
     public bool Flying => flight > 0;
-    public float FlightHeight => risky ? PlatformHeight + 96*Boarding*(1-Boarding) : float.Lerp(launchHeight,Landing.Height,flight) + (Chorus ? 690 : ToPort ? 558 : 390)*MathF.Sin(flight*MathF.PI);
+    public float FlightHeight => risky ? PlatformHeight + 96*Boarding*(1-Boarding) : float.Lerp(launchHeight,Landing.Height,FromLoft ? flight : Travel) + Lift*MathF.Sin(flight*MathF.PI);
 
     public void TakeFlight(bool toPort = false)
     {
         ToPort = toPort;
         Launch = Position;
         launchHeight = Elevation;
-        Heading = Angle(Destination-(risky ? Map.RunnerStart : Launch));
+        Heading = Angle(Destination-(risky ? Map.RunnerStart : Launch) + (FromLoft ? Bay : default));
         Velocity = default;
         DashTime = dashBuffer = 0;
         flight = .001f;
@@ -37,8 +35,13 @@ public sealed partial class Shore
 
     void Glide(float dt)
     {
-        flight = Math.Min(1,flight+dt/(risky ? 3.3f : 5.6f));
-        Position = risky ? Vector2.Lerp(Launch,Platform,Boarding) : Vector2.Lerp(Launch,Destination,flight);
+        flight = Math.Min(1,flight+dt/(risky ? 3.3f : FromLoft ? 6.8f : 5.6f));
+        Position = risky ? Vector2.Lerp(Launch,Platform,Boarding) : Vector2.Lerp(Launch,Destination,Travel);
+        if (FromLoft)
+        {
+            Position += Bay*(Travel*(1-Travel));
+            Heading = Angle(Destination-Launch + Bay*(1-2*Travel));
+        }
         if (flight<1) return;
         flight = 0;
         events.Add(new(risky ? "moor" : "landed",Position));

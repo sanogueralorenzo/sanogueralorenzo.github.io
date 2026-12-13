@@ -8,6 +8,19 @@ public partial class Game
     static readonly string[] GiftMoves = ["Your hits chain lightning", "Your boosts and dodges", "Your hits ignite foes"];
     static readonly string[] GiftResults = ["to another enemy.", "release a tidal wave.", "for lingering damage."];
 
+    string GiftName => run.Gift.ToString().Replace(", "," + ");
+    string WaveAction => run.Beach == null ? "Boost" : "Dodge";
+    string GiftHint => run.Gift switch
+    {
+        Blessing.Storm => "Hits chain lightning",
+        Blessing.Tide => $"{WaveAction} for waves",
+        Blessing.Ember => "Hits ignite foes",
+        Blessing.Ember | Blessing.Tide => $"{WaveAction} for fire waves",
+        Blessing.Storm | Blessing.Tide => $"{WaveAction} for lightning",
+        Blessing.Storm | Blessing.Ember => "Lightning spreads fire",
+        _ => ""
+    };
+
     void Blessings()
     {
         DrawRect(Canvas,new(Dark,.77f));
@@ -34,7 +47,7 @@ public partial class Game
                 ShowPage(Page.Play);
                 Say(link ? "Mara" : "Nell", link ? "Two notes together. I heard you all the way out here." :
                     run.Beach!.Sailcloth ? "Spread your sailcloth here. The wind will carry you to the pier." :
-                    "Back to the boat. Your gift travels with you.");
+                    "Catch the wind at the sailmaker’s loft. Glide to your ship.");
             },null));
             Frame(r.Grow(5),Dark,active ? Brass : new(tint,.4f),33);
             Frame(r,Ink.Lerp(tint,pressed == index ? .34f : active ? .14f : .04f),active ? Paper : new(tint,.4f),30);
