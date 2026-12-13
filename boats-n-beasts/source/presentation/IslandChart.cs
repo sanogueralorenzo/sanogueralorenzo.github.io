@@ -44,12 +44,13 @@ public partial class Game
         float span = areas.Max(a=>a.Center.X+a.Radius)-areas.Min(a=>a.Center.X-a.Radius);
         float scale = Math.Min(683/span,636/(south-north));
         Vector2 At(V2 p) => ChartBounds.GetCenter()+new Vector2(p.X-map.MidpointX,p.Y-(north+south)*.5f)*scale;
-        DrawChartLand(map,At,scale,ref rng);
+        DrawChartLand(shore,At,scale,ref rng);
         ChartKey(shore,At);
     }
 
-    void DrawChartLand(Headlands map,Func<V2,Vector2> At,float scale,ref SeedRandom rng)
+    void DrawChartLand(Shore shore,Func<V2,Vector2> At,float scale,ref SeedRandom rng)
     {
+        var map = shore.Map;
         var areas = map.Areas;
         var outline = new Color("183742");
         Vector2 Point(int area) => At(areas[area].Center);
@@ -115,7 +116,7 @@ public partial class Game
                 DrawLine(At(path.Start),At(path.End),outline,13,true);
                 DrawLine(At(path.Start),At(path.End),new("c38152"),9,true);
             }
-            bool main=map.BeaconTrail(path);
+            bool main=shore.BeaconLit ? map.PierTrail(path) : map.BeaconTrail(path);
             DrawLine(a,b,new Color("664533"),main ? 8 : 3,true);
             if(main) DrawDashedLine(a,b,Paper,4,6);
         }
@@ -123,6 +124,7 @@ public partial class Game
         DrawDashedLine(Point(5),At(Shore.Beacon),Paper,4,6);
         DrawLine(Point(0),At(Headlands.Jetty),outline,12,true);
         DrawLine(Point(0),At(Headlands.Jetty),Brass,7,true);
+        if (shore.BeaconLit) DrawDashedLine(Point(0),At(Headlands.Jetty),Paper,4,6);
     }
 
     void ChartKey(Shore shore,Func<V2,Vector2> At)
@@ -164,7 +166,9 @@ public partial class Game
         if (shore.AskedWren && !shore.Mail) Mark(shore.Site(Stop.Letter),"Fig’s letter");
         if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),Cook+"’s stall");
         if (shore.Asked && !shore.Caught) Mark(shore.Site(Stop.Angler),"Fishing cove");
-        if (shore.Drank && !shore.Dug)
+        if (shore.Searching && shore.Secret==Secret.Relay)
+            Mark(shore.SearchPoint,$"Lantern run   ·   {RelayTarget(shore)}");
+        else if ((shore.Drank || shore.SearchTime>0) && !shore.Dug)
             Mark(shore.Site(Stop.Cache),shore.Secret switch
             {
                 Secret.Chest => "Red X", Secret.Relay => "Lantern run",
@@ -196,7 +200,7 @@ public partial class Game
         KeyLabel("You are here",653,SeaGlass);
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
-        KeyLabel("Beacon trail",697,SeaGlass);
+        KeyLabel(shore.BeaconLit ? "Walk to the pier" : "Beacon trail",697,SeaGlass);
         Row("Back",1130,775,342,Back);
     }
 }

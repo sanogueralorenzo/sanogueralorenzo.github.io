@@ -231,6 +231,12 @@ public sealed class Headlands
         int i = Array.IndexOf(ascent,trail.From);
         return i>=0 && i+1<ascent.Length && ascent[i+1]==trail.To;
     }
+    public bool PierTrail(Crossing trail)
+    {
+        for (int i=5;i!=0;i=downhill[i])
+            if (trail.From==i && trail.To==downhill[i] || trail.To==i && trail.From==downhill[i]) return true;
+        return false;
+    }
     public Crossing? LadderAt(Vector2 position)
     {
         foreach (var path in Trails)
@@ -270,7 +276,7 @@ public sealed class Headlands
         var destination = Areas[next[area]].Center;
         var axis = Vector2.Normalize(destination-center);
         float off = MathF.Abs(Vector2.Dot(point-center,new Vector2(-axis.Y,axis.X)));
-        if (off<=70) return destination;
+        if (off<=42) return destination;
         float along = Vector2.Dot(point-center,axis);
         return center + axis*Math.Clamp(along+95,95,Areas[area].Radius-75);
     }

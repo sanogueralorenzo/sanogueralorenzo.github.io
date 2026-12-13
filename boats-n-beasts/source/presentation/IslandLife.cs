@@ -93,7 +93,7 @@ public partial class Game
             case "canvas": Say("Sailmaker’s loft","Enough silk for a kite. Glide to the pier after lighting the bell.",5); break;
             case "bottle": Say("Mara’s map","“Past the tea house, before the loft. Dig under my red flag.”",6); break;
             case "gull": Say("Nell","Pickle! You found my lookout. She’ll bring back 35 boost with each Pulse.",5); break;
-            case "hoard": Say("Two silver","“Our first haul. One for you, one for me. Keep mine safe.”  — Mara",6); break;
+            case "hoard": Say("Two silver","“Our first haul! Keep my half safe.”  — Mara",6); break;
             case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
             case "delivered": Say("Fig",Received(0) ? "He drew the stove again! Take his bell. Four seconds to recharge." :
                 "My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
@@ -222,6 +222,8 @@ public partial class Game
         return $"Lanterns   {shore.Lights}/4   ·   {next}";
     }
 
+    static string RelayTarget(Shore shore) => shore.Recovered switch { 0 => "Cove", 1 => "Port", _ => "Inn" };
+
     void TrailGuide(Shore shore)
     {
         if (shore.Flying || shore.Riding || shore.Climbing && !shore.Searching) return;
@@ -338,7 +340,7 @@ public partial class Game
             {
                 float left = Shore.RelayTime-shore.SearchTime;
                 Bar(537,118,366,14,left/Shore.RelayTime,left<=5 ? Brass : SeaGlass);
-                Marker(run.Island.Position+shore.SearchPoint,shore.Recovered switch { 0 => "Cove", 1 => "Port", _ => "Inn" },SeaGlass);
+                Marker(run.Island.Position+shore.SearchPoint,RelayTarget(shore),SeaGlass);
             }
             return;
         }
