@@ -40,7 +40,8 @@ public sealed partial class Shore
             Stop.Sal => Map.Areas[6].Center + new Vector2(-58,46),
             Stop.Runner => Map.RunnerStart,
             Stop.Keeper => Map.Areas[11].Center + new Vector2(164,-130),
-            Stop.Vista => Map.Areas[Map.Summit.From].Center + (risky ? new Vector2(-205,241) : new Vector2(-65,island==2 ? 233 : 135)),
+            Stop.Vista when island==2 => Map.Areas[15].Center + new Vector2(-65,198),
+            Stop.Vista => Map.Areas[Map.Summit.From].Center + (risky ? new Vector2(-205,241) : new Vector2(-65,135)),
             Stop.Lookout => Map.Areas[1].Center + new Vector2(-side*153,177),
             _ => Map.PortSite(stop) ?? default
         };

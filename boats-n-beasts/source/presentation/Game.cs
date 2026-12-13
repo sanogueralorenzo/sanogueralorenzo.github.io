@@ -134,10 +134,12 @@ public partial class Game : Node2D
 
     void Dispatch(GameEvent ev)
     {
+        const string watch = "Sal’s crew";
         if (run.Mode!=VoyageMode.Victory || ev.Kind!="bell")
             sound.Cue(ev.Kind switch
             {
                 "clear" when run.Stage==2 => run.Beach==null ? "voices" : "homeward",
+                "vista" when run.Stage==0 && run.BrineTow>0 => "brine",
                 "boostStart" when run.Veil => "silkBoost",
                 "boostStart" when run.Tailwind => "windBoost",
                 "lanternBurst" => "tide",
@@ -241,6 +243,7 @@ public partial class Game : Node2D
                 Say("Nell", "Get close to the conductors, inside their song.");
                 break;
             case "hurt":
+                if (meal == watch) healLife = 0;
                 freeze = .045f;
                 if (log.Lit==0 && run.Stage==0 && run.Beach is { Wave:1 } shore && shore.DamageTaken==ev.Value)
                     Say("Nell","Listen for the chime. Tap {dash} as the arrows double!",4);
@@ -250,7 +253,7 @@ public partial class Game : Node2D
             case "counter": counterLife = .48f; break;
             case "riposte": freeze = .065f; break;
             case "watch" when run.Beach is { Guarded:false }:
-                meal = "Sal’s crew";
+                meal = watch;
                 recovery = "Hit blocked";
                 healLife = 1.8f;
                 break;

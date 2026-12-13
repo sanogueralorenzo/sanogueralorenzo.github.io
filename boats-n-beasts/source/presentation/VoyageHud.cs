@@ -73,6 +73,7 @@ public partial class Game
                 string goal = shore.Charter ? "the crew" : "the articles";
                 return Pad ? $"Down-left to {goal}" : $"[ A + S ]   Descend to {goal}";
             }
+            if (shore.Secret==Secret.Chimes && shore.Ladder is { From:14 }) return Pad ? "Up-left to climb   ·   Down-right to descend" : "W + A   Climb   ·   S + D   Descend";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
@@ -91,6 +92,7 @@ public partial class Game
             if (shore.Candidate==Stop.Diver) return "Meet Minnow at the tide pools";
             if (shore.Candidate==Stop.Hunter) return "Meet Pike on the ridge";
             if (shore.ChoosingCrew) return "Choose a deckhand";
+            if (shore.DeliveryStop==Stop.Vista) return "Climb to Sal’s overlook";
             if (shore.DeliveryStop==Stop.Weaver) return "Bring the silk to Lark";
             if (shore.DeliveryStop==Stop.Letter) return "Find Fig’s letter at the shrine";
             if (shore.DeliveryStop==Stop.Kite) return "Kite to the fishing cove";
@@ -443,8 +445,8 @@ public partial class Game
             }
             else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1))
                 Marker(next,next!=run.SignalPoint ? "Channel" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass,run.SignalPoint);
-            else if (run.Stage==0 && run.InPort && !run.SeaClear && !run.World.Depletion.ContainsKey(StartingArea.Salvage.Id) &&
-                V2.DistanceSquared(run.Position,StartingArea.Salvage.Position)>235*235)
+            else if (run.Stage==0 && !run.SeaClear && !run.World.Depletion.ContainsKey(StartingArea.Salvage.Id) &&
+                (run.InPort || V2.DistanceSquared(run.Position,StartingArea.Salvage.Position)<300*300))
                 Marker(StartingArea.Salvage.Position,run.PulseCooldown>0 ? "+2 silver  ·  Recharge" : "+2 silver",SeaGlass);
             else if (Battle && !run.Ambush && !Guardian && !run.InPort) Marker(run.ChannelMarker,"",Brass,run.Dock);
             else if (!run.InPort && !Battle && !run.Ambush) Marker(run.ChannelMarker,run.ChannelMarker!=run.Dock ? "Channel" : run.SeaClear ? "Pier" : "Bell",Brass,run.Dock);
@@ -531,7 +533,7 @@ public partial class Game
             string action = interact ? $"[ {Use} ]   Interact" : log.Hold ? $"[ {Strike} ]   Hold to strike" : $"[ {Strike} ]   Strike";
             string hint = beach.Exploring ? (Pad ? "Left stick   ·   View for chart" : "WASD   ·   M for chart") :
                 beach.Enemies.Count == 0 && run.Risky && beach.Signal.HasValue ? "Strike inside the ring" :
-                run.Gift == Blessing.None ? "Dodge as arrows close" : GiftHint;
+                run.Gift == Blessing.None ? "Dodge on double arrows" : GiftHint;
             bool overAction = !Pad && (!interact || run.CanInteractAshore) && ActionPanel.HasPoint(GetLocalMousePosition());
             Frame(ActionPanel,overAction ? Ink : new(Dark,.87f),overAction ? Paper : new(Brass,.5f),13);
             Label(action,1254,819,20,Paper,bold,286);
@@ -620,7 +622,7 @@ public partial class Game
                 area.HasCatch && area.Secret==Secret.Relay ? CodDelivery :
                 area.HasCatch ? $"Bring the {Fish} to {Cook} by the pier" :
                 area.Asked && !area.Fed ? $"Catch a {Fish} in the {Bank(Stop.Angler)} cove" :
-                area.Dug && !area.Rigged ? $"Find the rigger across the {Bank(Stop.Rigger)} bridge by the pier" : "";
+                area.Dug && !area.Rigged ? $"Find the rigger {Bank(Stop.Rigger)} of the spyglass and pier" : "";
             if (errand.Length>0)
             {
                 Frame(new(379,810,682,49),new(Dark,.86f),new(SeaGlass,.46f),12);
@@ -681,7 +683,7 @@ public partial class Game
         float edge = Mathf.SmoothStep(1130,1200,sign > 0 ? pos.X : 1440-pos.X);
         if (ratio == 1)
         {
-            dir = target == StartingArea.Salvage.Position && p.Y < 655 ? Vector2.Up : new Vector2(-side*sign,1-side).Normalized();
+            dir = target == StartingArea.Salvage.Position && p.Y < 655 && p.Y >= ocean.Screen(run.Position,.1f).Y-14 ? Vector2.Up : new Vector2(-side*sign,1-side).Normalized();
             pos -= dir*46;
         }
         if (melody)

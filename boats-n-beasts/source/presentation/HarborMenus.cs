@@ -249,9 +249,10 @@ public partial class Game
     string? ForkStory()
     {
         if ((log.Charts & 2)==0) return "Tell it again. Take me by Lantern Village.";
-        if ((log.Charts & 4)==0) return "This time, tell me what’s past Red Wreck.";
-        if (!Received(2)) return Received(3) ? "What if you’d hired Minnow at Red Wreck?" : "Did you ever hire a hand at Red Wreck?";
-        if (!Received(3)) return "What if you’d given Pike the berth at Red Wreck?";
+        if ((log.Charts & 4)==0) return log.Weapon==(int)WeaponKind.Mine ?
+            "Red Wreck next? Minnow knows her mines." : "Ask Pike at Red Wreck about his harpoon.";
+        if (!Received(2)) return Received(3) ? "Minnow lays mines. Find her at Red Wreck." : "Did you ever hire a hand at Red Wreck?";
+        if (!Received(3)) return "Give Pike a berth. He brings a harpoon.";
         return null;
     }
     string Welcome()
@@ -328,7 +329,14 @@ public partial class Game
         else
         {
             int preview = Fitting;
-            Frame(new(786,690,574,130),new(Dark,.94f),Brass,16);
+            string? crew = log.Runs==0 ? null : (WeaponKind)preview switch
+            {
+                WeaponKind.Harpoon => "Hire Pike at Red Wreck for a stronger pull.",
+                WeaponKind.Mine => "Hire Minnow at Red Wreck for a wider blast.",
+                _ => null
+            };
+            Frame(new(786,690,574,crew==null ? 130 : 167),new(Dark,.94f),Brass,16);
+            if (crew!=null) Label(crew,1073,822,18,SeaGlass,bold,523);
             Label(Arms[preview],1073,732,31,Brass,title,520);
             Label(ArmDetails[preview],1073,779,21,Paper,text,523);
             Label(selected == preview ? "Equipped for your next voyage" : log.Owns(preview) ? "Select to equip" :
@@ -406,7 +414,8 @@ public partial class Game
     {
         CueShape.Disc or CueShape.Ring when run.Beach is { Crown:not null, Buried:false } => "Dodge toward Vesper on double arrows. Stay close.",
         CueShape.Lane => "Dodge sideways when the narrow lane lights up.",
-        CueShape.Fan => "Dodge as the arrows close. Strike back while you can.",
+        CueShape.Fan when run.Beach is { Crown:not null, Buried:false } => "Dodge away on double arrows. Vesper swings again.",
+        CueShape.Fan => "Dodge on double arrows. Strike back while you can.",
         CueShape.Disc => "When the circle fills, dodge past its edge.",
         _ => "Dodge inward as the first ring breaks."
     };

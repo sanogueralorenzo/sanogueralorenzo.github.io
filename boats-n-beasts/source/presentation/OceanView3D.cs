@@ -245,10 +245,10 @@ public partial class OceanView3D : Node3D
         squall = Mathf.MoveToward(squall, !Menu && Voyage.Stage == 2 && !Voyage.Ended ? 1 : 0, dt * .26f);
         stage.Advance(Clock, night, squall);
         SyncScenery();
-        beacons.Sync(Voyage, Clock, Finale, ReducedMotion, Clock-vistaStart);
+        beacons.Sync(Voyage, Clock, Finale, ReducedMotion, Clock-vistaStart, Spyglass);
         SyncBoat(dt);
         shoreEffects.Visible = shore is not { LookingBack:true };
-        if (!shoreEffects.Visible) stage.Overlook(hero.Position,boat.Position,Spyglass,Voyage.Stage==0);
+        if (!shoreEffects.Visible) stage.Overlook(hero.Position,boat.Position,Spyglass,Voyage.Stage);
 
         var subject = hero.Visible ? hero : boat;
         Highlight(subject);
@@ -332,7 +332,7 @@ public partial class OceanView3D : Node3D
 
     float StepPhase(Shore shore, Crossing? ladder, float dt, out float speed)
     {
-        speed = Math.Min(1, shore.Velocity.Length() / (ladder.HasValue ? 80 : 200));
+        speed = Math.Min(1, shore.Velocity.Length() / (ladder?.ClimbSpeed ?? 200));
         if (Voyage.Mode != VoyageMode.Ashore || shore.Flying || shore.Riding || shore.DashTime > 0)
         {
             lastStep = null;

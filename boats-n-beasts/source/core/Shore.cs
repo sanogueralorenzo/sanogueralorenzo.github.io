@@ -38,6 +38,7 @@ public sealed partial class Shore
             if (!Exploring) return Stop.None;
             if (Secret==Secret.Relay && HasCatch && !passedMarket && Vector2.DistanceSquared(Position,Site(Stop.Market))<520*520)
                 return Stop.Market;
+            if (Lantern && !Released && !visitedOverlook && Map.UphillArea(Position) is 13 or 14 or 15) return Stop.Vista;
             bool shrine = AskedWren && !Mail && !Flying;
             bool cook = (Delivering || HasCatch) && !passedCook;
             bool loom = (AskedLark || HasSilk) && !Sewn;
@@ -72,8 +73,8 @@ public sealed partial class Shore
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
         }
         if (delivery==Stop.Market) return Site(delivery);
-        if (delivery==Stop.Silk && Vector2.Distance(Position,Map.Areas[15].Center)<Map.Areas[15].Radius)
-            return Site(Stop.Silk);
+        if (delivery is Stop.Silk or Stop.Vista && Vector2.Distance(Position,Map.Areas[15].Center)<Map.Areas[15].Radius)
+            return Site(delivery);
         if (delivery==Stop.Weaver && Vector2.Distance(Position,Map.Areas[14].Center)<Map.Areas[14].Radius)
             return Site(Stop.Weaver);
         if (delivery==Stop.Letter && Vector2.Distance(Position,Map.Areas[8].Center)<Map.Areas[8].Radius)
@@ -187,7 +188,7 @@ public sealed partial class Shore
     }
 
     bool visitedKite, passedCook, passedMarket, passedCloth, visitedOverlook, visitedLoft, visitedLine;
-    internal bool GuideToOverlook(bool back) => (!back || Lantern) && !Released && !visitedOverlook;
+    internal bool GuideToOverlook(bool back) => island!=2 && !back && !visitedOverlook;
     public bool GuideToLoft => island==0 && BeaconLit && !visitedLoft;
     public bool GuideToLine => !visitedLine && CanSlide;
     float ride;
@@ -285,8 +286,6 @@ public sealed partial class Shore
         return d.LengthSquared() < radius * radius ? center + Unit(d, Vector2.UnitY) * radius : p;
     }
 
-    const float ClimbSpeed = 83;
-
     bool StepTo(Vector2 point, float dt)
     {
         Position = OnLand(point,17);
@@ -296,8 +295,9 @@ public sealed partial class Shore
         float along = path.Progress(Position)*path.Length;
         float edge = path.LadderStart + (speed>0 ? 0 : Crossing.LadderSpan);
         float travel = along-edge;
-        Position += axis*(Math.Clamp(travel,-ClimbSpeed*dt,ClimbSpeed*dt)-travel);
-        Velocity = axis*Math.Clamp(speed,-ClimbSpeed,ClimbSpeed);
+        float limit = path.ClimbSpeed;
+        Position += axis*(Math.Clamp(travel,-limit*dt,limit*dt)-travel);
+        Velocity = axis*Math.Clamp(speed,-limit,limit);
         Heading = Angle(axis);
         DashTime = dashBuffer = 0;
         return true;
@@ -311,7 +311,7 @@ public sealed partial class Shore
             var axis = Unit(path.End-path.Start,Vector2.UnitY);
             Heading = Angle(axis);
             DashTime = dashBuffer = 0;
-            Velocity = axis * (Vector2.Dot(move,axis)*ClimbSpeed);
+            Velocity = axis * (Vector2.Dot(move,axis)*path.ClimbSpeed);
             Position = Vector2.Lerp(Position,path.Nearest(Position),1-MathF.Exp(-dt*7)) + Velocity*dt;
             return;
         }
@@ -358,7 +358,9 @@ public sealed partial class Shore
                 if (e.Emerging) continue;
                 bool boss = e.Kind == EnemyKind.Vesper;
                 float space = boss ? 144 : e.Radius + 24;
-                float separate = Vector2.Distance(Position,e.Position) + (boss ? 500 : 125)*dt;
+                float gap = Vector2.Distance(Position,e.Position);
+                if (boss && gap < 12 && dashVector != default) step = e.Position + Unit(Position-e.Position,dashVector);
+                float separate = gap + (boss ? 500 : 125)*dt;
                 step = Outside(step,e.Position,Math.Min(space,separate));
             }
         StepTo(step,dt);

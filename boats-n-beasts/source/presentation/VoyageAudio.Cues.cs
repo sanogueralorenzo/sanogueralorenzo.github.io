@@ -297,5 +297,13 @@ public partial class VoyageAudio
             float hz = imitation[i];
             Add($"imitation{i}",ImitationLength-i*ImitationBeat,-10,t => Bell(hz,t));
         }
+        Add("brine",2.35f,-13,t =>
+        {
+            float breath = (.32f*spray+.81f*rumble)*Math.Min(1,t*11)*Decay(t,5);
+            float u = Math.Max(0,t-.12f);
+            float voice = 137*u+81*u*u-25*u*u*u+.09f*Sin(3.3f*u);
+            float swell = MathF.Sin(MathF.PI*u/2.23f);
+            return breath+swell*(.48f*Sin(voice)+.26f*Sin(voice*2+.18f*Sin(u))+.085f*Sin(voice*3));
+        },gap:2500);
     }
 }

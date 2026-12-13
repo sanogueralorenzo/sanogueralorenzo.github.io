@@ -15,6 +15,7 @@ public readonly record struct Crossing(int From, int To, Vector2 Start, Vector2 
     public const float LadderSpan = 107;
     public float LadderStart => Length*.44f;
     public int Rungs => (int)MathF.Round((Top-Bottom)/27);
+    public float ClimbSpeed => Math.Min(83,7.5f*LadderSpan/Rungs);
     public float UpperStation => 1-188/Length;
     public float Progress(Vector2 point) => Math.Clamp(Vector2.Dot(point - Start, End - Start) / Vector2.DistanceSquared(Start, End), 0, 1);
     public float WidthAt(float t)
@@ -49,7 +50,7 @@ public sealed class Headlands
     public readonly Crossing[] Trails;
     public readonly (int Area, Terrace Hill)[] Slopes;
 
-    readonly int[] ascent, uphill, downhill, shrine, loom;
+    readonly int[] ascent, uphill, downhill, shrine, loom, watch;
     public Vector2 Pine { get; }
 
     readonly int sign;
@@ -157,7 +158,8 @@ public sealed class Headlands
                 (Areas[10].Center+new Vector2(91,-220),71),
                 (Areas[11].Center+new Vector2(-48,-175),105),
                 (Areas[12].Center+new Vector2(0,-232),84),
-                (Areas[13].Center+new Vector2(-166,-147),76)
+                (Areas[13].Center+new Vector2(-166,-147),76),
+                (Areas[15].Center+new Vector2(89,-166),47)
             }
         ];
         landmarks = buildings;
@@ -187,7 +189,7 @@ public sealed class Headlands
                   Join(9,10,94),Join(10,11,82,Trail.Ladder),Join(11,12,95,Trail.Ridge,345),Join(12,13,91),
                   Join(8,14,84,Trail.Ladder),Join(14,11,80)],
             _ => [Join(3,6,85,Trail.Ridge,214),Join(6,7,91,Trail.Ridge),Join(7,8,68),Join(9,8,73,Trail.Ridge,250),Join(6,9,72),
-                  Join(7,10,87,Trail.Ladder),Join(10,11,91,Trail.Ridge,225),Join(11,12,87),Join(12,13,94,Trail.Ridge),Join(13,14,92)]
+                  Join(7,10,87,Trail.Ladder),Join(10,11,91,Trail.Ridge,225),Join(11,12,87),Join(12,13,94,Trail.Ridge),Join(13,14,92),Join(14,15,85,Trail.Ladder)]
         };
         ascent = style switch
         {
@@ -221,6 +223,7 @@ public sealed class Headlands
         }
         else
         {
+            if (style==3) Junction(15,14,14);
             if (style==0) Junction(15,12,12);
             if (style==2) Junction(14,11,8);
             Junction(6,7,3);
@@ -234,6 +237,8 @@ public sealed class Headlands
             downhill[ascent[i]] = ascent[i-1];
         }
         if (style==1) downhill[13] = 8;
+        watch = style==3 ? [.. uphill] : [];
+        if (style==3) watch[14] = 15;
         loom = style==1 ? [.. downhill] : [];
         if (style==1) loom[7] = 14;
         shrine = style==0 ? [.. uphill] : [];
@@ -261,7 +266,7 @@ public sealed class Headlands
               new(new(4040,-1770),432,1060),new(new(4080,130),503,420),
               new(new(2410,-2220),374,1180),new(new(1180,-2680),360,1330),
               new(new(-150,-2170),409,1480),new(new(-1240,-1190),355,1570),
-              new(new(-1220,120),370,1640)]
+              new(new(-1220,120),370,1640),new(new(-2210,-1010),310,2050)]
     };
 
     public Vector2 RunnerStart => Areas[13].Center+new Vector2(123,215);
@@ -309,7 +314,7 @@ public sealed class Headlands
                 if (Vector2.Distance(point,crossing.Nearest(point)) > crossing.WidthAt(crossing.Progress(point))) continue;
                 bool forward = next[crossing.From]==crossing.To ||
                     next==shrine && crossing is { From:6, To:9 } ||
-                    next==uphill && (crossing.Ladder || crossing is { From:8, To:15 });
+                    next==uphill && (crossing.Ladder && crossing.From!=14 || crossing is { From:8, To:15 });
                 return (forward ? crossing.To : crossing.From,true);
             }
         }
@@ -328,6 +333,7 @@ public sealed class Headlands
 
     int[] Route(bool back,Stop delivery) => delivery switch
     {
+        Stop.Vista => watch,
         Stop.Letter => shrine,
         Stop.Weaver => loom,
         Stop.Kite or Stop.Silk => uphill,
@@ -357,7 +363,7 @@ public sealed class Headlands
         bool back = shore.BeaconLit || delivery is Stop.Cook or Stop.Weaver;
         var next = Route(back,delivery);
         var (area,onTrail) = Locate(point,next);
-        int end = delivery switch { Stop.Letter => 8, Stop.Kite => 7, Stop.Canvas => 12, Stop.Weaver => 14, Stop.Silk => 15, _ => back ? 0 : 5 };
+        int end = delivery switch { Stop.Letter => 8, Stop.Kite => 7, Stop.Canvas => 12, Stop.Weaver => 14, Stop.Silk or Stop.Vista => 15, _ => back ? 0 : 5 };
         while (area != end)
         {
             if (area==12 && shore.GuideToLoft || area==Summit.From && shore.GuideToLine)
@@ -366,7 +372,7 @@ public sealed class Headlands
                 yield return shore.GuideToLine ? RunnerStart : shore.Site(Stop.Canvas);
                 yield break;
             }
-            if (area==Summit.From && !back)
+            if (area==Summit.From && !back && delivery!=Stop.Vista)
             {
                 if (onTrail) yield return Areas[area].Center;
                 if (shore.GuideToOverlook(back)) yield return shore.Site(Stop.Vista);

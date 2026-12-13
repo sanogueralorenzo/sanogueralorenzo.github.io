@@ -479,6 +479,7 @@ public partial class Game
             shore.Candidate==Stop.Diver ? "Meet Minnow" : shore.Candidate==Stop.Hunter ? "Meet Pike" :
             shore.Seeking ? "Recover the scrap" : delivery==Stop.Letter ? "Trail to the shrine" :
             shore.GuideToLoft && destination==shore.Site(Stop.Canvas) ? "Walk to the loft" :
+            delivery==Stop.Vista ? "Sal’s lantern" :
             delivery==Stop.Silk ? "Silk ladder" :
             delivery==Stop.Weaver ? "Silk delivery" :
             delivery==Stop.Cook && shore.Delivering && shore.HasCatch ? "Letter and trout for Fig" :

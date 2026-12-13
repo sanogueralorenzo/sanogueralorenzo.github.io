@@ -48,7 +48,7 @@ public partial class Game
         float height = shore.Map.Height(site)*.01f;
         var (width,top) = stop switch
         {
-            Stop.Market => (66,2f),
+            Stop.Market => (66,2.35f),
             Stop.GhostFlag => (110,2f),
             Stop.Kite => (60,1.15f),
             Stop.Bottle or Stop.Honey or Stop.Canvas => (32,1f),

@@ -10,7 +10,9 @@ public sealed partial class Voyage
 
     public void SpotBrine()
     {
-        if (Stage==0 && Beach is { LookingBack:true }) BrineTow = TowDuration;
+        if (Stage!=0 || BrineTow>0 || Beach is not { LookingBack:true }) return;
+        BrineTow = TowDuration;
+        Events.Add(new("brine",Beach.Position));
     }
 
     public float VeilGuard => Math.Clamp(veilUntil - CombatTime,0,Invulnerable);

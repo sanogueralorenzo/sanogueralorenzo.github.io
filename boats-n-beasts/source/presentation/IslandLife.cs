@@ -141,8 +141,8 @@ public partial class Game
                 Say("Pike",run.Weapon==(int)WeaponKind.Harpoon ? "That’s a fine harpoon. Wait till we pull together." :
                     "I’ll pull them close. Watch for my harpoon.");
                 break;
-            case "sal": Say("Sal",Received(7) ? "They’ve asked for first watch again. Float this one at the overlook." :
-                "Lost my crew out there. Float this lantern for them at the overlook.",5); break;
+            case "sal": Say("Sal",Received(7) ? "Three sugars in my tea. That’s my crew. Meet them up the west ladder." :
+                "Lost my crew out there. Take this up the west ladder. Float it for them.",5); break;
             case "watch" when run.Beach is { Guarded:true } shore:
                 Say("Sal",shore.Clear ? "First time in years I can turn in before dawn." :
                     "They’ve got first watch. They’ll take the first hit.",4);
@@ -614,6 +614,12 @@ public partial class Game
                 Sign(9,8,"Ship’s articles");
             }
         }
+        if (shore.Secret==Secret.Chimes)
+        {
+            Sign(14,15,shore.Lantern && !shore.Released ? "Sal’s lantern" : "Ship view");
+            Sign(14,5,"Beacon");
+            Sign(15,14,"Down to beacon");
+        }
         if (shore.Secret==Secret.Chimes && !shore.Chorus)
         {
             bool shell = !shore.HasLight(Stop.Shell);
@@ -661,7 +667,12 @@ public partial class Game
         if (shore.Available(Stop.Kite)) Sign(11,7,shore.AskedWren && !shore.Mail ? "Shrine trail" : "Kite to cove");
         if (shore.Delivering) Sign(8,7,"Kite to cove");
         bool brass = shore.Dug && !shore.Rigged;
-        if (brass) Sign(3,2,"Pier via ladder");
+        if (brass)
+        {
+            Sign(3,1,"Rigger via spyglass");
+            Sign(1,4,"Rigger");
+            Sign(3,2,"Pier via ladder");
+        }
         if (shore.Delivering || shore.HasCatch) Sign(2,0,$"{Cook}’s stall");
         else if (brass) Sign(2,0,"Pier");
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
@@ -670,7 +681,7 @@ public partial class Game
         {
             if (!shore.Available(stop) || stop==nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
-            float height = stop switch { Stop.Market => 2.29f, Stop.Diver or Stop.Hunter => 1.98f, Stop.Keeper or Stop.Inn or Stop.Cook => 1.65f, Stop.GhostFlag => 2.45f, Stop.Hoard => 1.88f, _ => 1.32f };
+            float height = stop switch { Stop.Market => 2.74f, Stop.Diver or Stop.Hunter => 1.98f, Stop.Keeper or Stop.Inn or Stop.Cook => 1.65f, Stop.GhostFlag => 2.45f, Stop.Hoard => 1.88f, _ => 1.32f };
             var at = ocean.Screen(run.Island.Position+p,height+shore.Map.Height(p)*.01f);
             if (arrow is { } pointer)
             {
@@ -892,11 +903,16 @@ public static partial class SalvageArt
             foreach(int sign in new[]{-1,1})
                 b.Tube([new(sign*.49f,-.32f,0),new(sign*.49f,1.28f,0)],.046f,Timber);
             b.RoundBox(new(0,.35f,0),new(1.16f,.15f,.56f),.035f,Oak);
-            b.RoundBox(new(0,.77f,0),new(.93f,.64f,.09f),.036f,Brass);
-            b.RoundBox(new(0,.77f,.05f),new(.84f,.56f,.04f),.019f,Ink);
-            b.Sphere(new(.046f,.78f,.078f),new(.224f,.126f,.022f),Ivory);
-            b.Sphere(new(.16f,.81f,.1f),new(.027f,.027f,.011f),Ink);
-            b.Tube([new(-.3f,.88f,.079f),new(-.15f,.78f,.079f),new(-.3f,.68f,.079f)],.035f,Ivory);
+            b.RoundBox(new(0,1.74f,-.17f),new(1.02f,.76f,.11f),.036f,Brass);
+            b.RoundBox(new(0,1.74f,-.11f),new(.93f,.66f,.04f),.019f,Ink);
+            b.Sphere(new(.07f,1.74f,-.07f),new(.267f,.162f,.028f),Ivory);
+            b.Sphere(new(.207f,1.79f,-.04f),new(.038f,.04f,.014f),Ink);
+            b.Tube([new(-.35f,1.9f,-.07f),new(-.17f,1.74f,-.07f),new(-.35f,1.58f,-.07f)],.046f,Ivory);
+            foreach(int side in new[]{-1,1})
+            {
+                b.Sphere(new(.28f*side,.47f,.12f),new(.164f,.106f,.14f),Ivory);
+                b.Sphere(new(.28f*side,.54f,.12f),new(.14f,.066f,.12f),Gold);
+            }
             for(int i=-3;i<=3;i++)
             {
                 var c=i%2==0 ? Ivory : Red;

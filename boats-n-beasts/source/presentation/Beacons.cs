@@ -10,6 +10,8 @@ public partial class Beacons : Node3D
     readonly float[] lanternLaunch = new float[4];
     readonly ArrayMesh silk = SalvageArt.SkyLantern(false), flame = SalvageArt.SkyLantern(true);
     readonly Node3D[] lanterns = new Node3D[3];
+    readonly MeshInstance3D[] festival = new MeshInstance3D[8];
+    float? festivalStart;
     float release, offered, toast;
     Vector3 handoff;
     float lastCarry;
@@ -30,6 +32,7 @@ public partial class Beacons : Node3D
         AddChild(secrets[Secret.Relay] = SalvageArt.Signal(true));
         AddChild(secrets[Secret.Salvage] = SalvageArt.Cargo());
         AddChild(secrets[Secret.Chimes] = SalvageArt.Chimes());
+        for (int i=0;i<festival.Length;i++) AddChild(festival[i] = new MeshInstance3D { Mesh = flame, Visible = false });
         AddChild(brine);
         AddChild(pickle);
         foreach (var gull in gulls) AddChild(gull);
@@ -43,6 +46,23 @@ public partial class Beacons : Node3D
         AddChild(chart = SalvageArt.Chart());
         AddChild(mara = SalvageArt.Mara());
         for (int i = 0; i < lanterns.Length; i++) AddChild(lanterns[i] = SalvageArt.Signal(false));
+    }
+
+    void Festival(int i, Vector3 origin, float t, bool still)
+    {
+        for (int j=0;j<2;j++)
+        {
+            var lamp = festival[2*i+j];
+            float age = t-.36f*j-.11f*i;
+            float rise = still ? 1 : Mathf.SmoothStep(0,2.1f,age);
+            float sway = still ? 0 : Mathf.Sin(t*1.75f+i+3*j);
+            lamp.Visible = rise>0;
+            if (rise<=0) continue;
+            lamp.Scale = Vector3.One*((.61f+.13f*j)*(still ? 1 : Mathf.SmoothStep(0,.35f,age)));
+            lamp.Position = origin + new Vector3((2*j-1)*(.38f+1.53f*rise)+.09f*sway,
+                .3f+(4.6f-.72f*j)*rise+.12f*sway,.12f);
+            lamp.Rotation = new(.06f*sway,i+j,.13f*sway);
+        }
     }
 
     static void Float(Node3D root, V2 spot, float t, float heading = 0)
@@ -59,8 +79,14 @@ public partial class Beacons : Node3D
         actor.GetChild<Node3D>(0).Rotation = new(-.76f*point,.85f*point,Mathf.Lerp(wave,.15f,point));
     }
 
-    public void Sync(Voyage v, float t, float finale, bool still, float vistaAge)
+    public void Sync(Voyage v, float t, float finale, bool still, float vistaAge, bool spyglass)
     {
+        if (v.Beach is { Secret:Secret.Relay, Lights:4 }) festivalStart ??= t;
+        else if (festivalStart.HasValue)
+        {
+            festivalStart = null;
+            foreach (var lamp in festival) lamp.Visible = false;
+        }
         Whale(v,t,still);
         PierGulls(v,t,still);
         LookoutGull(v,t,still,vistaAge);
@@ -163,6 +189,7 @@ public partial class Beacons : Node3D
                     actor.Rotation = Vector3.Zero;
                     continue;
                 }
+                if (festivalStart is float start) Festival(i,actor.Position,t-start,still);
                 float lift = still ? 1 : Mathf.SmoothStep(0,.76f,t-lanternLaunch[i]);
                 float sway = still ? 0 : Mathf.Sin(t*2+i);
                 actor.Position += Vector3.Up*lift*(1.82f+.14f*sway);
@@ -219,6 +246,7 @@ public partial class Beacons : Node3D
             float age = still ? .42f : Mathf.Min(1,(t-release)*.25f);
             if (captain.LookingBack)
             {
+                watch.Visible = !spyglass;
                 watch.Position = point + drift*(.58f+age*7) + Vector3.Up*(lift+age*1.61f)
                     - Vector3.Up.Cross(drift)*(1.04f+age*2.58f);
                 watch.Scale = Vector3.One;
@@ -264,7 +292,17 @@ public partial class Beacons : Node3D
         for (int i = 0; i < lanterns.Length; i++)
         {
             var light = lanterns[i];
-            if (v.Beach is { WatchLeft:>0 } crew)
+            if (v.Beach is { LookingBack:true, Guarded:true } lookout)
+            {
+                float answer = still ? 1 : Mathf.SmoothStep(0,.55f,vistaAge-.52f-i*.32f);
+                var side = Vector3.Up.Cross(NativeStage3D.Point(Itinerary.Pier-lookout.Position).Normalized());
+                var point = NativeStage3D.Point(v.Position,1.42f+.53f*i);
+                light.Visible = answer>0;
+                light.Scale = Vector3.One*answer;
+                light.Position = point + side*(i==1 ? -1.72f : 1.61f) + Vector3.Up*(answer-1);
+                light.Rotation = Vector3.Zero;
+            }
+            else if (v.Beach is { WatchLeft:>0 } crew)
             {
                 float age = 1-crew.WatchLeft;
                 float swell = still ? 0 : Mathf.Sin(Mathf.Pi*Mathf.Clamp((age-.14f*i)*1.6f,0,1));

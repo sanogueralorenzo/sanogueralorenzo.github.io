@@ -39,6 +39,14 @@ public static partial class EnvironmentArt3D
     {
         if (index==14)
         {
+            var post = P(-1.92f,top,.54f);
+            art.Tube(post,post+Vector3.Up*1.64f,.083f,.061f,Wood);
+            Lanterns(art,post+Vector3.Up*1.6f,post+P(-1.16f,0,1.38f),6);
+            PrisonAnchor(art,post+P(0,.76f,.11f),1.12f,Brass);
+            return;
+        }
+        if (index==15)
+        {
             OverlookDeck(art,top);
             return;
         }
@@ -100,6 +108,24 @@ public static partial class EnvironmentArt3D
 
     static void OverlookDeck(Sculptor art,float top)
     {
+        var heel=P(.89f,top,-1.66f);
+        var yard=heel+P(-.28f,2.69f,0);
+        var peak=heel+P(-.41f,3.89f,0);
+        art.Tube(heel,peak,.16f,.07f,Wood,9);
+        art.Tube(yard-P(1.96f,.16f,0),yard+P(1.96f,.16f,0),.074f,.065f,Plank);
+        art.Tube(peak-P(0,.19f,0),peak,.086f,.086f,Brass);
+        art.Face(peak,peak-P(1.22f,.19f,0),peak-P(0,.54f,0),WineCloth);
+        for (int i=-1;i<=1;i++)
+        {
+            var hook=yard+P(1.47f*i,.12f*i,.08f);
+            var light=hook-P(0,i==0 ? 1.25f : .82f,0);
+            art.Tube(hook,light,.021f,.021f,Nightwood,5);
+            art.Tube(light,light+Vector3.Up*.48f,.208f,.201f,Lamp,8);
+            art.Tube(light+Vector3.Up*.48f,light+Vector3.Up*.62f,.28f,.078f,WineCloth,8);
+            art.Tube(light-Vector3.Up*.066f,light,.23f,.23f,Brass,8);
+            art.Lights.Add((light,1.18f,false));
+            if (i!=0) Lanterns(art,peak,hook,6);
+        }
         for (int i=-4;i<=4;i++)
         {
             var plank=P(-.65f+i*.27f,top+.01f,1.89f);
