@@ -47,6 +47,21 @@ public static partial class ShoreChoir
                 b.Tube([new(.965f * Cos(a), .965f * Sin(a), 0), new(1.26f * Cos(a), 1.26f * Sin(a), 0)], [.056f, .001f], Vermilion);
             }
         }, body);
+        var sea = new Color("38dacc38");
+        var song = rig.Part("Mara’s song", b => Arc(b,Vector3.Zero,1.02f,0,Tau,.04f,sea));
+        ((MeshInstance3D)song).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        var notes = new Node3D[4];
+        for (int i=0;i<notes.Length;i++)
+        {
+            float angle = (i+.5f)*Pi/notes.Length;
+            notes[i] = rig.Part("Mara’s note", b =>
+            {
+                b.Sphere(Vector3.Zero,new(.115f,.087f,.065f),new("affff038"));
+                b.Tube([new(.08f,0,0),new(.08f,.32f,0),new(.24f,.213f,0)], [.024f,.04f,.01f],sea);
+            },song);
+            ((MeshInstance3D)notes[i]).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            notes[i].Position = new Vector3(Cos(angle),Sin(angle),0)*1.31f;
+        }
         var face = new Node3D[2];
         var drapes = new Node3D[5];
         var hands = new Node3D[6];
@@ -61,14 +76,30 @@ public static partial class ShoreChoir
             int phase = e.Health <= e.MaxHealth * Shore.LastVerse ? 2 : e.Health <= e.MaxHealth * Shore.SecondVerse ? 1 : 0;
             float call = SmoothStep(0, .82f, e.Windup);
             float release = Max(rig.Beat, e.Recovery * e.Recovery);
+            float hush = rig.Hush;
             float drift = Sin(t * 2.3f);
-            body.Position = new(0, 1.092f + .068f * drift + .207f * call - .264f * release, .195f * call - .244f * release + .61f * Max(0,-e.Direction.Y));
-            body.Rotation = new(.426f + .14f * call - .287f * release, Pi - rig.Rotation.Y + .51f * e.Direction.X + .067f * Sin(t * 1.67f), .069f * Sin(t * 1.43f));
+            body.Position = new(0, 1.092f + .068f * drift + .207f * call - .264f * release - .23f*hush, .195f * call - .244f * release + .61f * Max(0,-e.Direction.Y));
+            body.Rotation = new(.426f + .14f * call - .287f * release - .44f*hush, Pi - rig.Rotation.Y + .51f * e.Direction.X + .067f * Sin(t * 1.67f), .069f * Sin(t * 1.43f));
             halo.Position = new(0, .169f, .358f);
             halo.Rotation = new(.121f, 0, t * (.15f + .088f * phase) + .22f * call);
-            eclipse.Visible = phase == 2;
+            song.Visible = hush > 0;
+            if (song.Visible)
+            {
+                song.Position = body.Position + Vector3.Up*.52f;
+                song.Rotation = new(-Asin(NativeStage3D.Foreshortening),-rig.Rotation.Y,0);
+                song.Scale = Vector3.One*(.72f+.28f*hush);
+                float left = notes.Length*e.AttackClock/Shore.SilenceDuration;
+                for (int i=0;i<notes.Length;i++)
+                {
+                    var note = notes[notes.Length-1-i];
+                    note.Visible = left>i;
+                    if (note.Visible) note.Scale = Vector3.One*SmoothStep(0,.23f,left-i);
+                }
+            }
+            eclipse.Visible = phase == 2 && hush < .5f;
             eclipse.Position = halo.Position - Vector3.Back * .084f;
             eclipse.Rotation = new(.12f, 0, -t * .38f);
+            voice.Visible = hush < .5f;
             voice.Position = new(0, -.213f, -.6f);
             voice.Scale = new(1 + .82f * call, .61f + .94f * call + .23f * phase - .39f * release + .14f * Sin(5 * t), 1);
             for (int i = 0; i < face.Length; i++)
@@ -98,6 +129,13 @@ public static partial class ShoreChoir
                 hand.Position = new(orbit * side * reach, 1.06f + Sin(angle) * .891f + .37f * call - .395f * release,
                     -.476f + .289f * Sin(t * 1.46f + i) - .715f * release);
                 hand.Rotation = new(.36f + .163f * Sin(t * 3 + i) - 1.79f * release, side * .338f, side * (.26f + .61f * angle - .57f * call));
+                if (hush > 0)
+                {
+                    var rest = i<2 ? new Vector3(.26f*side,.71f,-.74f) : new Vector3(side*(.93f+.32f*(i/2)),.27f+.21f*(i/2),-.54f+.42f*(i/2));
+                    var turn = i<2 ? new Vector3(.1f,side*.32f,side*.66f) : new Vector3(-1.24f,side*.5f,side*.48f);
+                    hand.Position = hand.Position.Lerp(rest,hush);
+                    hand.Rotation = hand.Rotation.Lerp(turn,hush);
+                }
                 hand.Scale = new Vector3(side, 1, 1) * (i < 2 ? 1.85f : 1.45f);
             }
         };

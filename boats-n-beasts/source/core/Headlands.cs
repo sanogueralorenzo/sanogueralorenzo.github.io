@@ -168,7 +168,7 @@ public sealed class Headlands
         Crossing[] spur = style switch
         {
             0 => [Join(3,6,80,Trail.Ridge),Join(6,7,93,Trail.Ridge),Join(6,9,70),Join(9,8,80,Trail.Ridge),Join(7,8,75,Trail.Ridge,195),Join(7,11,73),
-                  Join(3,10,89,Trail.Ridge),Join(10,11,83,Trail.Ladder),Join(11,12,98,Trail.Ridge,240),Join(12,13,85),Join(13,14,90,Trail.Ridge),
+                  Join(3,10,89,Trail.Ridge,328),Join(10,11,83,Trail.Ladder),Join(11,12,98,Trail.Ridge,240),Join(12,13,85),Join(13,14,90,Trail.Ridge),
                   Join(8,15,87,Trail.Ridge,207),Join(15,12,78,Trail.Suspension)],
             1 => [Join(3,6,89),Join(6,7,87),Join(7,10,79,Trail.Lift),Join(10,11,90,Trail.Ridge,220),Join(11,12,84),Join(12,13,90,Trail.Ridge,128),
                   Join(13,8,71),Join(8,9,72),Join(9,4,81),Join(7,14,87,Trail.Ridge,173),Join(14,15,87,Trail.Ladder),Join(15,10,76)],
@@ -296,12 +296,16 @@ public sealed class Headlands
         return (area,false);
     }
 
-    public IEnumerable<Vector2> WalkingRoute(Vector2 point,bool back)
+    public int UphillArea(Vector2 point) => Locate(point,uphill).Area;
+
+    public IEnumerable<Vector2> WalkingRoute(Shore shore)
     {
+        var point = shore.Flying ? shore.Destination : shore.Position;
+        var letter = shore.LetterStop;
+        bool back = shore.BeaconLit || letter==Stop.Cook;
         var next = back ? downhill : uphill;
         var (area,onTrail) = Locate(point,next);
-        int end = back ? 0 : 5;
-        yield return point;
+        int end = letter==Stop.Kite ? 7 : back ? 0 : 5;
         while (area != end)
         {
             yield return Areas[area].Center;
@@ -309,7 +313,7 @@ public sealed class Headlands
             onTrail = true;
         }
         if (onTrail) yield return Areas[end].Center;
-        yield return back ? Jetty : Shore.Beacon;
+        yield return letter!=Stop.None ? shore.Site(letter) : back ? Jetty : Shore.Beacon;
     }
 
     public Vector2 Guide(Vector2 point,bool back,bool cargoLine)

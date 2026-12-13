@@ -37,7 +37,7 @@ public partial class Game
         Stop.Bottle => "Uncork the bottle",
         Stop.Silk => "Salvage the smugglers’ silk",
         Stop.Weaver => shore.HasSilk ? "Have Lark sew a veil" : "Talk to Lark",
-        Stop.Net => "Cut the gull free",
+        Stop.Net => Received(5) ? "Cut Pickle free" : "Cut the gull free",
         Stop.Hoard => "Dig beneath the red flag",
         Stop.Honey => "Taste the wild honey",
         Stop.EastGate => "Light the east gate lantern",
@@ -79,9 +79,9 @@ public partial class Game
         };
     }
 
-    void PortEvent(string kind)
+    void PortEvent(GameEvent ev)
     {
-        switch (kind)
+        switch (ev.Kind)
         {
             case "wick": Say("Wick","Light two roofs for me. I’ll put some wind in your sails.",5); break;
             case "loom": Say("Lark","Customs came calling. I hid my silk up the ladder, under the red sails.",5); break;
@@ -104,8 +104,22 @@ public partial class Game
             case "articles": Say("Pike","Need a harpoon? Sign across the west bridge. That wreck wasn’t mine.",5); break;
             case "ghostFlag": Say("Drowned crew","Fly our colours, Captain. Every Pulse that hits a foe mends 4 HP.",5); break;
             case "charter": Say("Ship’s articles","Choose Minnow by the water for mines or Pike up high for a harpoon.",5); break;
-            case "minnowLine": Say("Minnow","I’ve rigged the cargo sling. Light the bell, then ride it down.",5); break;
-            case "pikeLine": Say("Pike","I owe you a shortcut. Try the cargo line once the bell’s lit.",5); break;
+            case "minnowLine":
+                Say("Minnow",run.Beach! switch
+                {
+                    { UsedLine:true } => "Sling’s down at the pier. The ratlines still hold, Captain.",
+                    { BeaconLit:true } => "I’ve rigged the sling! Ride down from the golden figurehead.",
+                    _ => "I’ve rigged the cargo sling. Light the bell, then ride it down."
+                },5);
+                break;
+            case "pikeLine":
+                Say("Pike",run.Beach! switch
+                {
+                    { UsedLine:true } => "You got the only sling. Meet you down the ratlines!",
+                    { BeaconLit:true } => "See that golden figurehead? Your ride to the rigger starts there.",
+                    _ => "I owe you a shortcut. Try the cargo line once the bell’s lit."
+                },5);
+                break;
             case "diver": Say("Minnow","I’ll lay mines off the stern. Keep her moving, Captain."); break;
             case "hunter": Say("Pike","I’ll pull them close. Watch for my harpoon."); break;
             case "sal": Say("Sal","Lost my crew out there. Float this lantern for them at the overlook.",5); break;
@@ -125,9 +139,15 @@ public partial class Game
                 "Steady hands, Captain. Dodge early and you can still counter.",5); break;
             case "canvas": Say("Sailmaker’s loft","Enough silk for a kite. Glide to the pier after lighting the bell.",5); break;
             case "bottle": Say("Mara’s map","“Past the tea house, before the loft. Dig under my red flag.”",6); break;
-            case "gull": Say("Nell","Pickle! You found my lookout. She’ll bring back 35 boost with each Pulse.",5); break;
+            case "gull":
+                Say("Nell",Received(5) ? "She knew your bell before I did. Each Pulse brings back 35 boost." :
+                    "Pickle! You found my lookout. She’ll bring back 35 boost with each Pulse.",5);
+                break;
             case "hoard": Say("Two silver","“Our first haul! Keep my half safe.”  — Mara",6); break;
             case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
+            case "delivered" when ev.Value>0:
+                Say("Fig","A letter! Take Pip’s bell. Pulse every four seconds. Stew for you both!",5);
+                break;
             case "delivered": Say("Fig",Received(0) ? "He drew the stove again! Take his bell. Four seconds to recharge." :
                 "My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
             case "landed":
@@ -165,10 +185,12 @@ public partial class Game
             case "miss": Say("Fishing","It slipped the hook. Cast again.",2); break;
             case "catch" when run.Beach!.Secret==Secret.Relay: Say(Cook,"A lantern cod! Bring it to the pier or my stall above the lift.",5); break;
             case "catch": Say(Cook,$"A {Fish}! Bring it to my striped stall by the pier."); break;
+            case "supper" when run.Stage==0:
+                Say("Fig","Two bowls. One for you, one for Pip. His spoon should stand up in it.",5);
+                break;
             case "supper":
                 Say(Cook,run.Rations>0 ? $"{Dish(run.Stage)} packed. Restores {Voyage.MealHealing} HP at {Voyage.MealThreshold} or less." : run.Stage switch
                 {
-                    0 => "You left the bowl as clean as Pip does.",
                     1 when run.Risky => "That pepper put the wind back in your sails!",
                     1 => "You got the crispy bits. Best part of the pot.",
                     _ => "Feel that warmth? Even the moon needs a little fire."
@@ -403,8 +425,8 @@ public partial class Game
             return;
         }
         var nearby = shore.Nearby;
-        bool walking = nearby==Stop.Runner && !shore.GuideToLine || nearby==Stop.Canvas && shore.BeaconLit && !shore.GuideToLoft;
-        if ((nearby is Stop.None or Stop.Vista or Stop.Lookout || walking) && !(run.LitHere && run.AtBell && shore.Sailcloth))
+        if (run.LitHere || nearby is Stop.None or Stop.Vista or Stop.Lookout ||
+            nearby==Stop.Kite && shore.Delivering && shore.LetterStop!=Stop.Kite)
         {
             var goal = shore.Waypoint(run.LitHere);
             var captain = ocean.Screen(run.Island.Position+shore.Position,.5f+shore.Elevation*.01f);
@@ -518,7 +540,7 @@ public partial class Game
         if (shore.Delivering || shore.HasCatch) Sign(2,0,$"{Cook}’s stall");
         else if (brass) Sign(2,0,"Pier");
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
-            (Stop.Silk,"Silk"),(Stop.Weaver,"Lark"),(Stop.GhostFlag,"Ghost flag"),(Stop.Net,"Trapped gull"),(Stop.Bottle,"Bottle"),(Stop.Hoard,"Red flag"),(Stop.Market,"Dot’s stall"),(Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
+            (Stop.Silk,"Silk"),(Stop.Weaver,"Lark"),(Stop.GhostFlag,"Ghost flag"),(Stop.Net,Received(5) ? "Pickle" : "Trapped gull"),(Stop.Bottle,"Bottle"),(Stop.Hoard,"Red flag"),(Stop.Market,"Dot’s stall"),(Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
             (Stop.Sal,"Sal"),(Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,shore.BeaconLit ? "Glide to pier" : "Sailcloth"),(Stop.Vista,"Ship view"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
         {
             if (!shore.Available(stop) || stop==nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;

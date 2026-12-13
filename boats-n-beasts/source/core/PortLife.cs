@@ -174,6 +174,7 @@ public sealed partial class Voyage
                     shore.Fed = true;
                     SilverEarned += payment;
                     rations.Enqueue(Stage);
+                    if (Stage==0) PipsSupper = true;
                 }
                 if (shore.Delivering)
                 {

@@ -120,8 +120,8 @@ public partial class VoyageAudio
         float Answer(float hz, float t) => t <= 0 ? 0 : VoicePair(hz, t) * Decay(t, 2.7f);
         Add("chorus", 3.7f, -10, t => Mara(t) + Answer(220, t - .83f) +
             Answer(261.63f, t - 1.25f) + Answer(293.66f, t - 1.55f), gap: 2600);
-        float Soar(float hz,float t) => t is <= 0 or >= 2.4f ? 0 :
-            VoicePair(hz,t)*MathF.Sin(MathF.PI*t/2.4f);
+        float Soar(float hz,float t,float duration=2.4f) => t<=0 || t>=duration ? 0 :
+            VoicePair(hz,t)*MathF.Sin(MathF.PI*t/duration);
         Add("songflight",5.6f,-13,t => Swish(t,196)*.35f + Soar(220,t-.56f) +
             Soar(261.63f,t-1.66f) + Soar(293.66f,t-2.76f) + .48f*Bell(587.33f,t-4.65f));
         Add("note1", 1.63f, -10, t => Bell(440, t));
@@ -263,6 +263,7 @@ public partial class VoyageAudio
             Answer(261.63f,t-.24f) + Answer(293.66f,t-.44f) + .6f*Bell(587.33f,t-.72f));
         Add("ghostFlag",2.5f,-13,t => FillSail(t) + Answer(196,t-.22f) + Answer(293.66f,t-.54f) + .5f*Bell(587.33f,t-.76f));
         Add("mend",1.56f,-14,t => Answer(174.61f,t-.07f) + Answer(261.63f,t-.22f));
+        Add("lastVerse",2.4f,-10,t => Mara(t) + .57f*Soar(349.23f,t-.96f,1.36f));
         Add("plank",.24f,-24,t => .68f*Timber(t) + .54f*Wood(136,t)*Decay(t,9) +
             .21f*Wood(219,t-.024f)*Decay(t,16) + .32f*Timber(t-.038f),.13f,65);
     }

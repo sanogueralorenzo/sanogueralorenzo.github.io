@@ -11,7 +11,7 @@ public partial class ShoreEffects
         if (wait>.55f) return;
         var p = Point(shore.Position,.29f);
         bool ready = wait<=0;
-        float close = 1-Mathf.SmoothStep(0, .15f, wait);
+        float close = 1-Mathf.SmoothStep(0, Shore.BraceLead, wait);
         float gap = .32f+.43f*wait/.55f;
         if (ready)
         {
@@ -29,10 +29,10 @@ public partial class ShoreEffects
                 var end=tip+axis*.128f+wing;
                 paint.Ribbon(tip-axis*.02f,end,.058f,.037f,Navy);
                 paint.Ribbon(tip,end,.034f+.012f*close,.014f+.012f*close,ready ? Gold : Pearl);
-                if (!ready) continue;
+                if (wait>Shore.BraceLead) continue;
                 var tail=tip+axis*.32f;
                 paint.Triangle(tip,end,tail,Navy);
-                paint.Triangle(tip+axis*.025f,end-wing*.28f,tail-axis*.043f,Gold);
+                paint.Triangle(tip+axis*.025f,end-wing*.28f,tail-axis*.043f,ready ? Gold : Pearl);
                 paint.Triangle(tip+axis*.025f,end-wing*.68f,tail-axis*.118f,Pearl);
             }
         }

@@ -79,6 +79,22 @@ public partial class Game
             shapes[id]=place.Shape!.Shore.Where((_,i)=>i%6==0).Select(p=>Point(id)+NauticalPalette.G(p)*scale).ToArray();
         }
         shapes[5]=run.Island.Shape!.Shore.Where((_,i)=>i%6==0).Select(p=>Point(5)+NauticalPalette.G(p)*scale).ToArray();
+        void Foothills(float border,Color pigment,float rise=0)
+        {
+            var edge=new Vector2[36];
+            foreach (var (owner,hill) in map.Slopes)
+            {
+                float r=hill.Radius*scale;
+                var center=At(hill.Center);
+                for (int k=0;k<edge.Length;k++)
+                {
+                    float a=Mathf.Tau*k/edge.Length;
+                    float fold=.064f*Mathf.Sin(5*a+owner)+.039f*Mathf.Cos(9*a+rise*3);
+                    edge[k]=center+Vector2.FromAngle(a)*(r*(1-rise+fold)+border);
+                }
+                DrawColoredPolygon(edge,pigment);
+            }
+        }
         float Cliff(int i) => 19*areas[i].Height/map.Peak;
         void Land(float border,Color pigment,bool shadow=false)
         {
@@ -107,9 +123,24 @@ public partial class Game
                 DrawColoredPolygon(coast.Select(p=>p+center.DirectionTo(p)*border+offset).ToArray(),pigment);
             }
         }
-        Land(14,new("286572"),true);
-        Land(9,new("46948a"),true);
-        Land(5,outline,true);
+        void Coast(float border,Color pigment)
+        {
+            Foothills(border,pigment);
+            Land(border,pigment,true);
+        }
+        Coast(14,new("286572"));
+        Coast(9,new("46948a"));
+        Coast(5,outline);
+        Foothills(2,new("dbad6c"));
+        var (slope,ground,top) = shore.Secret switch
+        {
+            Secret.Salvage => ("b05e47","bd764f","d8956a"),
+            Secret.Chimes => ("8678b4","738db9","93bfd0"),
+            Secret.Relay => ("3b947c","6ca880","98c986"),
+            _ => ("719d50","96ad72","afc97f")
+        };
+        for (int layer=0;layer<5;layer++)
+            Foothills(-1,outline.Lerp(new(slope),.39f+layer*.15f),layer*.16f);
         Land(2,new("99543c"),true);
         for(int i=0;i<areas.Length;i++)
         {
@@ -125,20 +156,37 @@ public partial class Game
         Land(4,outline);
         Land(2,new("fbd58e"));
         Land(-4,new("dbad6c"));
-        Land(-8,new("96ad72"));
+        Land(-8,new(ground));
         for(int i=0;i<areas.Length;i++)
         {
             var p=Point(i);
             float r=scale*areas[i].Radius;
-            var tint=new Color("afc97f").Lerp(new("e7ca8b"),areas[i].Height/map.Peak);
+            var tint=new Color(top).Lerp(new("e7ca8b"),.56f*areas[i].Height/map.Peak);
             DrawColoredPolygon(shapes[i].Select(q=>p.Lerp(q,.64f)).ToArray(),tint);
             for(int j=0;j<6;j++)
             {
                 var spot=p+Vector2.FromAngle(j*1.07f)*r*rng.Range(.40f,.73f);
                 float z=rng.Range(3.8f,7.4f);
-                var peak=spot-Vector2.Up*z;
-                DrawColoredPolygon([peak-Vector2.Right*z,peak+Vector2.Right*z,spot+Vector2.Up*z*1.5f],new("527856"));
-                DrawColoredPolygon([peak,peak+Vector2.Right*z,spot+Vector2.Up*z*1.5f],new("285854"));
+                if (shore.Secret==Secret.Chest && j%2==0)
+                {
+                    DrawLine(spot,spot+Vector2.Down*z,new("734344"),2);
+                    DrawCircle(spot,z*.81f,new("b85966"));
+                    DrawCircle(spot+Vector2.Up*z*.42f,z*.73f,new("ffacaa"));
+                }
+                else if (shore.Secret==Secret.Salvage)
+                {
+                    var plank=new Vector2(z,-z*.34f);
+                    DrawLine(spot-plank,spot+plank,new("834330"),3,true);
+                    DrawLine(spot-plank+Vector2.Down*4,spot+plank+Vector2.Down*4,new("ad593a"),2,true);
+                }
+                else
+                {
+                    bool crystal=shore.Secret==Secret.Chimes;
+                    var foot=spot+Vector2.Down*z;
+                    var peak=spot+Vector2.Up*z*1.5f;
+                    DrawColoredPolygon([foot-Vector2.Right*z,foot+Vector2.Right*z,peak],new(crystal?"c9fafa":"527856"));
+                    DrawColoredPolygon([foot,foot+Vector2.Right*z,peak],new(crystal?"534c8d":"285854"));
+                }
             }
         }
         foreach(var path in map.Trails)
@@ -178,7 +226,7 @@ public partial class Game
         DrawLine(Point(0),At(Headlands.Jetty),Brass,7,true);
         var start = shore.Flying ? shore.Destination : shore.Position;
         var last = At(start);
-        foreach (var place in map.WalkingRoute(start,shore.BeaconLit))
+        foreach (var place in map.WalkingRoute(shore))
         {
             var at = At(place);
             if (last.DistanceTo(at)<1) continue;
@@ -232,6 +280,7 @@ public partial class Game
         else if (shore.Available(Stop.Weaver)) Mark(shore.Site(Stop.Weaver),"Lark’s loom");
         if (shore.Available(Stop.Hoard)) Mark(shore.Site(Stop.Hoard),"Mara’s red flag");
         if (shore.AskedWren && !shore.Mail) Mark(shore.Site(Stop.Letter),"Fig’s letter");
+        if (shore.LetterStop==Stop.Kite) Mark(shore.Site(Stop.Kite),"Kite to the cove");
         if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),Cook+"’s stall");
         if (shore.Asked && !shore.Caught) Mark(shore.Site(Stop.Angler),"Fishing cove");
         if (shore.Searching && shore.Secret==Secret.Relay)
@@ -272,7 +321,6 @@ public partial class Game
             {
                 if (seals.Count<9 && shore.Available(stop)) Mark(shore.Site(stop),name);
             }
-            if (shore.Delivering) Note(Stop.Kite,"Kite to the cove");
             if (!shore.AskedWren) Note(Stop.Post,"Wren’s post");
             Note(Stop.Net,"Gull Rock");
             if (!shore.BeaconLit) Note(Stop.Canvas,"Sailmaker’s loft");
@@ -303,7 +351,7 @@ public partial class Game
         KeyLabel("You are here",653,SeaGlass);
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
-        KeyLabel(shore.BeaconLit ? "Walk to the pier" : "Beacon trail",697,SeaGlass);
+        KeyLabel(shore.LetterStop!=Stop.None ? "Letter delivery" : shore.BeaconLit ? "Walk to the pier" : "Beacon trail",697,SeaGlass);
         if (showRide)
         {
             DrawLine(new(958,739),new(998,739),SeaGlass,4,true);

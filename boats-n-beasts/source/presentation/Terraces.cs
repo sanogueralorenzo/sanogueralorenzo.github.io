@@ -276,18 +276,25 @@ public static partial class EnvironmentArt3D
         var along = NativeStage3D.Point(trail.End-trail.Start);
         var side = along.Normalized().Cross(Vector3.Up);
         int count = Mathf.CeilToInt(along.Length()/.28f);
-        Vector3 Step(float t) => NativeStage3D.Point(trail.Start-origin,Plateau+.027f+trail.Rise(t)*.01f)+along*t;
+        Vector3 Center(float t) => NativeStage3D.Point(trail.Start-origin,Plateau+.027f+trail.Rise(t)*.01f)+along*t;
+        Vector3 Bend(float t)
+        {
+            if (island!=Isle.Orchard || trail.Shoulder==0) return Vector3.Zero;
+            float bend = Mathf.Sin(Mathf.Tau*t+.83f*trail.From);
+            return side*((trail.WidthAt(t)-trail.Width)*.0038f*bend);
+        }
         for (int i=0;i<count;i++)
         {
-            var p = Step((float)i/count);
-            var q = Step((float)(i+1)/count);
+            float t = (float)i/count, next = (float)(i+1)/count;
+            var start = Center(t); var end = Center(next);
+            var p = start+Bend(t); var q = end+Bend(next);
             var c = path.Lerp(Sand,rng.Range(.05f,.25f));
-            if (i%2==1) Paving(art,p+Vector3.Up*.038f,q-Step((float)(i-1)/count),grass,climb,rng.Next());
+            if (i%2==1) Paving(art,p+Vector3.Up*.038f,end-Center((float)(i-1)/count),grass,climb,rng.Next());
             foreach (int sign in new[]{-1,1})
             {
                 var dir = side*sign;
                 Vector3 Verge(int j) => dir*(trail.WidthAt((float)j/count)*.01f+.58f+.17f*Mathf.Sin(.72f*j+sign)+.19f*Mathf.Cos(.31f*j));
-                var u=p+Verge(i); var v=q+Verge(i+1);
+                var u=start+Verge(i); var v=end+Verge(i+1);
                 var a = trail.Shoulder>0 ? p.MoveToward(u,1.24f) : u;
                 var b = trail.Shoulder>0 ? q.MoveToward(v,1.24f) : v;
                 art.Triangle(p,q,a,c,c,grass,Vector3.Up,Vector3.Up,Vector3.Up);

@@ -31,6 +31,12 @@ public sealed partial class Shore
     public Crossing? Ladder => !Flying && Exploring ? Map.LadderAt(Position) : null;
     public bool Climbing => Ladder.HasValue;
     public bool Exploring => Wave == 0 || Clear;
+    public Stop LetterStop => Delivering && !BeaconLit && Exploring ? Map.UphillArea(Flying ? Destination : Position) switch
+    {
+        7 or 8 when !visitedKite => Stop.Kite,
+        0 or 2 => Stop.Cook,
+        _ => Stop.None
+    } : Stop.None;
     public Vector2 Waypoint(bool back)
     {
         var offset = Position-Beacon;
@@ -43,7 +49,12 @@ public sealed partial class Shore
             var overlook = Map.Areas[Map.Summit.From];
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
         }
-        return Map.Guide(Position,back,GuideToLine);
+        var letter = LetterStop;
+        if (letter==Stop.Kite && Vector2.Distance(Position,Map.Areas[7].Center)<Map.Areas[7].Radius)
+            return Site(Stop.Kite);
+        if (letter==Stop.Cook && Vector2.Distance(Position,Headlands.Port)<Map.Areas[0].Radius)
+            return Position.X<Site(Stop.Inn).X ? Site(Stop.Inn)+new Vector2(0,150) : Site(Stop.Cook);
+        return Map.Guide(Position,back || letter==Stop.Cook,GuideToLine);
     }
     public float Elevation => Flying ? FlightHeight : Exploring ? Map.Height(Position,CarPosition) : Map.Peak;
     readonly int island;
@@ -72,7 +83,6 @@ public sealed partial class Shore
         if (dt == 0) return;
         Invulnerable = Math.Max(0, Invulnerable - dt);
         Hurt = Math.Max(0, Hurt - dt);
-        Riposte = Math.Max(0, Riposte - dt);
         counterWindow -= dt;
         Strike = Math.Max(0, Strike - dt);
         DashCooldown = Math.Max(0, DashCooldown - dt);
@@ -94,10 +104,12 @@ public sealed partial class Shore
         if (Watch(dt,move)) return;
         Move(dt, move);
         if (GuideToLoft && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 42*42) visitedLoft = true;
+        if (Delivering && Vector2.DistanceSquared(Position,Site(Stop.Kite)) < 45*45) visitedKite = true;
         if (GuideToLine && Vector2.DistanceSquared(Position,Map.RunnerStart) < 46*46) visitedLine = true;
         if (Lantern && !visitedOverlook && Vector2.DistanceSquared(Position,Site(Stop.Vista)) < 46*46) visitedOverlook = true;
         if (Exploring)
         {
+            Riposte = 0;
             if (Clear || Position.Length() > 449) return;
             StartWave();
             Invulnerable = 1.25f;
@@ -105,12 +117,13 @@ public sealed partial class Shore
             return;
         }
         if (strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && (Enemies.Count > 0 || risky && Signal.HasValue)) Slash();
+        if (DashTime <= 0 || strikeBuffer <= 0) Riposte = Math.Max(0, Riposte - dt);
         if (!risky && InSignal) ChargeSignal(dt);
         if (gift.HasFlag(Blessing.Ember)) Burn(dt);
         AdvanceEncounter(dt);
     }
 
-    bool visitedOverlook, visitedLoft, visitedLine;
+    bool visitedKite, visitedOverlook, visitedLoft, visitedLine;
     public bool GuideToLoft => island==0 && BeaconLit && !visitedLoft;
     public bool GuideToLine => !visitedLine && CanSlide;
     float ride;
@@ -284,13 +297,14 @@ public sealed partial class Shore
         StepTo(step,dt);
     }
 
-    void Slash()
+    const float FinisherReach = Reach + 35;
+    bool CanEcho => riposteSource is { Health: > 0, Emerging: false } && Enemies.Contains(riposteSource);
+    public bool CounterReady => CanEcho || risky && InSignal || StrikeTarget(FinisherReach,false,true).Target != null;
+
+    (Enemy? Target, Vector2 Landing) StrikeTarget(float reach, bool strikingSignal, bool counter)
     {
-        bool counter = Riposte > 0;
-        int next = counter ? 3 : comboTime <= 0 ? 1 : Combo % 3 + 1;
-        float reach = next == 3 ? Reach + 35 : Reach;
-        bool strikingSignal = risky && InSignal;
         float range = strikingSignal && counter ? reach : reach + Lunge;
+        var landing = Position;
         Enemy? target = null;
         float best = float.MaxValue;
         foreach (var e in Enemies)
@@ -300,10 +314,26 @@ public sealed partial class Shore
             float gap = to.Length() - e.Radius;
             float score = gap - 25 * Vector2.Dot(Unit(to, Forward), Forward);
             if (gap > range || score >= best) continue;
+            if (!strikingSignal)
+            {
+                var step = OnLand(Position + Unit(to, Forward) * Math.Clamp(gap - reach + 12, 0, 20), 17);
+                if (Vector2.Distance(step, e.Position) > reach + e.Radius) continue;
+                landing = step;
+            }
             best = score;
             target = e;
         }
-        bool echo = counter && target == null && riposteSource is { Health: > 0, Emerging: false } && Enemies.Contains(riposteSource);
+        return (target,landing);
+    }
+
+    void Slash()
+    {
+        bool counter = Riposte > 0;
+        int next = counter ? 3 : comboTime <= 0 ? 1 : Combo % 3 + 1;
+        float reach = next == 3 ? FinisherReach : Reach;
+        bool strikingSignal = risky && InSignal;
+        var (target,landing) = StrikeTarget(reach,strikingSignal,counter);
+        bool echo = counter && target == null && CanEcho;
         if (echo) target = riposteSource;
         if (counter && target == null && !strikingSignal) return;
         Combo = next;
@@ -314,11 +344,9 @@ public sealed partial class Shore
         if (strikingSignal && !echo) Heading = Angle(Unit(Signal!.Value - Position, Forward));
         else if (target != null)
         {
-            var to = target.Position - Position;
-            var dir = Unit(to, Forward);
-            Heading = Angle(dir);
+            Heading = Angle(Unit(target.Position - Position, Forward));
             if (echo) events.Add(new("echo", Position, 0, target.Position));
-            else Position = OnLand(Position + dir * Math.Clamp(to.Length() - target.Radius - reach + 12, 0, 20), 17);
+            else Position = landing;
         }
         if (strikingSignal) ChargeSignal(1);
         var aim = Forward;

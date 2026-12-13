@@ -14,6 +14,7 @@ public sealed partial class Voyage
     public Vector2? Skiff { get; private set; }
     public Vector2 SkiffVelocity { get; private set; }
     public bool Ambush => Stage == 2 && Wave == 2 && Skiff.HasValue && !departing;
+    public bool PipsSupper { get; private set; }
     public float Cover { get; private set; }
     public Vector2? SignalPoint => lanterns.Count > 0
         ? lanterns.MinBy(p => Vector2.DistanceSquared(Position,p))
@@ -89,6 +90,7 @@ public sealed partial class Voyage
         if (Wave == 1 && Enemies.Count == 0)
         {
             departing = false;
+            if (PipsSupper) Cover = .25f;
             Skiff = Risky ? new(9720,480) : new(8360,2320);
             waveDelay = 0;
             Events.Add(new("distress", Skiff.Value));

@@ -134,7 +134,7 @@ public partial class Game : Node2D
                 _ => ev.Kind
             }, ev.Position.X - (run.Beach?.Position.X ?? run.Position.X));
         ocean.Effect(ev);
-        PortEvent(ev.Kind);
+        PortEvent(ev);
         CollectLetter(ev.Kind);
         switch (ev.Kind)
         {
@@ -151,13 +151,17 @@ public partial class Game : Node2D
                 if (ev.Value == 5) Say("Nell", "Get close to the singer. It’s safe inside the rings.", 3.5f);
                 break;
             case "summit":
-                if (run.Stage == 0) Say("Nell", "When the arrows close, dodge. Then strike!", 4);
+                if (run.Stage == 0) Say("Nell", "White arrows? Get ready. Dodge on gold, then strike!", 4);
                 else if (run.Stage == 1) Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
                     "Fill the circle to stun the choir. Dodge out and back!", 4);
                 else Say("Vesper", run.Beach!.Chorus ? "Your last note for Mara." : "Give me the last note and you can go home.");
                 break;
             case "choice":
                 Say("Pip",run.PipsBell ? "That’s my bell! Did Dad send you? Help me find my lanterns." : "Over here! The choir scattered my lanterns.");
+                break;
+            case "pip" when run.PipsSupper:
+                Say("Pip",run.Risky ? "Dad’s stew! Two silver for the lanterns. I’m keeping the spoon." :
+                    ev.Value > 0 ? "Dad’s stew! I patched your hull while it cooled." : "Dad’s stew! Look, the spoon stands straight up!");
                 break;
             case "pip":
                 Say("Pip", run.Risky ? "Two silver for your trouble. Don’t tell the guild." :
@@ -167,7 +171,8 @@ public partial class Game : Node2D
                 Say("Pip", "Captain! I hear them under my boat.");
                 break;
             case "ambush":
-                Say("Pip", "Hold the ring! I’ll patch up to 25 HP after the fight.");
+                Say("Pip",run.PipsSupper ? "Dad’s stew gave me a head start! Hold the ring for up to 25 HP!" :
+                    "Hold the ring! I’ll patch up to 25 HP after the fight.");
                 break;
             case "saved":
                 Say("Pip",run.PipsBell ? "I’m going home. Bet Dad’s still got the stove on." : ev.Value > 0 ? "You saved my boat! One bell left, Captain." : "I can make it home from here.");
@@ -210,7 +215,11 @@ public partial class Game : Node2D
             case "surge":
                 Say("Nell", "Get close to the conductors, inside their song.");
                 break;
-            case "hurt": freeze = .045f; break;
+            case "hurt":
+                freeze = .045f;
+                if (log.Lit==0 && run.Stage==0 && run.Beach is { Wave:1 } shore && shore.DamageTaken==ev.Value)
+                    Say("Nell",$"Watch your feet. Tap {Dash} as the arrows turn gold, then {Strike} to counter.",4);
+                break;
             case "kill" when run.Beach != null: freeze = .035f; break;
             case "interrupt": counterLife = .88f; break;
             case "counter": counterLife = .48f; break;

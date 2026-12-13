@@ -475,7 +475,7 @@ public partial class OceanView3D : Node3D
             {
                 root.Scale = Vector3.One * Math.Max(.001f, rise);
                 root.Position = NativeStage3D.Point(Voyage.Island.Position + e.Position, .215f+Voyage.Beach!.Map.Peak*.01f);
-                ShoreChoir.Animate(root, e, Clock, land.Warnings);
+                ShoreChoir.Animate(root, e, Clock, land);
             }
         }
     }

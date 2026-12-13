@@ -142,7 +142,8 @@ public partial class Game
             y += 29;
         }
         Entry(ShipGear);
-        Entry(Charms[(int)run.Charm] + (run.Rescued ? "   ·   Used" : ""));
+        string protection = run.CompassGuard > 0 ? $"   ·   Protected {Mathf.CeilToInt(run.CompassGuard)}s" : run.Rescued ? "   ·   Used" : "";
+        Entry(Charms[(int)run.Charm] + protection);
         if (run.Gift != Blessing.None) Entry($"{GiftName}   ·   {GiftHint}");
         if (run.Rations > 0) Entry($"Meals × {run.Rations}   ·   +{Voyage.MealHealing} HP at {Voyage.MealThreshold} or less");
         if (run.Gull) Entry("Pickle   ·   Pulse restores 35 boost");
@@ -211,7 +212,7 @@ public partial class Game
         int next = NextFitting();
         bool affordable = next >= 0 && log.Silver >= Price[next];
         bool offer = affordable && focus == buttons.Count;
-        Row(affordable ? "Shipyard   ·   Refit available" : "Shipyard",x,515,390,() => Open(Page.Gear,log.Weapon));
+        Row(affordable ? "Shipyard   ·   Refit available" : "Shipyard",x,515,390,() => Open(Page.Gear,affordable ? next : log.Weapon));
         Row("Keepsakes",x,582,390,() => Open(Page.Keepsakes,(int)log.Charm));
         Row(Unread != 0 ? "Captain’s log   ·   New post" : log.Letters == 0 ? "Captain’s log" : $"Captain’s log   ·   {LetterCount} / {Postbag.Length} letters",x,649,390,() => Open(Page.Journal));
         Row("Options",x,716,390,() => Open(Page.Settings));
@@ -355,7 +356,7 @@ public partial class Game
         }
         Divider(720,528,635);
         Label("Your ship fires automatically. With mines, keep moving to deploy them.",720,576,20,Paper,text,775);
-        Label("On land, dodge as the arrows close. Strike back to counter.",720,614,20,Paper,text,775);
+        Label("White arrows warn you. Dodge on gold, then strike to counter.",720,614,20,Paper,text,775);
         Label("Pulse repels enemies and clears blasts.",720,652,20,Paper,text,775);
         Label("Click markers to steer, the pier to land or action panels to use them.",720,690,20,Paper,text,775);
         Row("Back",720,750,390,Back);
@@ -408,6 +409,8 @@ public partial class Game
         Label($"{VoyageTime} at sea and ashore",720,545,20,Mist);
         if (newKeepsakes.Length > 0)
             Label($"New in Keepsakes   ·   {newKeepsakes}",720,587,20,SeaGlass,bold,760);
+        else if (!won && log.Wins==0 && log.Runs>1 && !log.Assist)
+            Label("You can turn on Half damage in Options",720,582,19,SeaGlass,bold,760);
         float y = newKeepsakes.Length > 0 ? 651 : 636;
         Row("Return to harbor",720,y,458,Home);
         if (LetterCount > lettersAtLaunch)

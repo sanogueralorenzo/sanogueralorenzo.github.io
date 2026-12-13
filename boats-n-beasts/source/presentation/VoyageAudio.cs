@@ -66,7 +66,7 @@ public partial class VoyageAudio : Node
         bool beat = shore is { Secret: Secret.Chimes, Searching: true, OnBeat: true };
         if (beat && !onBeat) Cue("beat");
         onBeat = beat;
-        bool brace = shore is { CounterIn: <= .15f };
+        bool brace = shore is { CounterIn: <= Shore.BraceLead };
         if (brace && !bracing && !paused) Cue("brace");
         bracing = brace;
         float blossom = shore is { Secret: Secret.Chest, Exploring: true, Flying: false, LookingBack: false }
@@ -95,7 +95,7 @@ public partial class VoyageAudio : Node
         ulong now = Time.GetTicksMsec();
         if (now < cue.Next) return;
         cue.Next = now + cue.Gap;
-        if (kind is "signal" or "return" or "rescue" or "defeat") duck = 2.3f;
+        if (kind is "signal" or "lastVerse" or "return" or "rescue" or "defeat") duck = 2.3f;
         if (kind is "chorus" or "victory") duck = 3.3f;
         float pitch = 1 + cue.Variation * (variation.NextSingle() * 2 - 1);
         var side = offset < -50 ? cue.Left : offset > 50 ? cue.Right : null;

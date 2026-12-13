@@ -64,6 +64,8 @@ public partial class Game
             }
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
+            if (shore.LetterStop==Stop.Kite) return "Kite to the fishing cove";
+            if (shore.LetterStop==Stop.Cook) return "Deliver Pip’s letter to Fig";
             if (run.LitHere && run.AtBell && shore.Sailcloth) return $"[ {Use} ]   Glide to the pier";
             if (shore.GuideToLoft && !shore.Sailcloth && shore.Elevation>=shore.Map.Areas[12].Height)
                 return "Glide from the sailmaker’s loft";
@@ -351,7 +353,7 @@ public partial class Game
             else if (run.Stage==0 && run.InPort && !run.SeaClear && !run.World.Depletion.ContainsKey(StartingArea.Salvage.Id) &&
                 V2.DistanceSquared(run.Position,StartingArea.Salvage.Position)>235*235)
                 Marker(StartingArea.Salvage.Position,run.PulseCooldown>0 ? "+2 silver  ·  Recharge" : "+2 silver",SeaGlass);
-            else if (Battle && run.Stage == 0 && !run.InPort) Marker(run.ChannelMarker,"",Brass,run.Dock);
+            else if (Battle && !run.Ambush && !Guardian && !run.InPort) Marker(run.ChannelMarker,"",Brass,run.Dock);
             else if (!run.InPort && !Battle && !run.Ambush) Marker(run.ChannelMarker,run.ChannelMarker!=run.Dock ? "Channel" : run.SeaClear ? "Pier" : "Bell",Brass,run.Dock);
         }
         else if (run.Mode == VoyageMode.Ashore)
@@ -399,18 +401,28 @@ public partial class Game
             return;
         }
         if (beach == null) HelmSignal(hull);
-        bool evade = escape.HasValue || beach is { CounterIn:<=0 };
-        string mobile = beach != null ? "Dodge" : run.Tailwind ? "Wind boost" : "Boost";
+        float wait = beach?.CounterIn ?? float.PositiveInfinity;
+        bool evade = escape.HasValue || wait<=0;
+        bool brace = wait is >0 and <=Shore.BraceLead;
+        string mobile = beach != null ? (evade ? "Dodge now" : brace ? "Ready" : "Dodge") : run.Tailwind ? "Wind boost" : "Boost";
         string movement = escape.HasValue ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" :
             beach == null && run.BoostExhausted ? "Release to boost again" : $"[ {Dash} ]   {mobile}";
         bool overBoost = !Pad && BoostPanel.HasPoint(GetLocalMousePosition());
-        Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost ? Paper : new(Brass,.5f),13);
+        Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost || brace ? Paper : new(Brass,.5f),13);
+        if (brace)
+            for (int side=-1;side<=1;side+=2)
+            {
+                var tip = new Vector2(186+side*109,820);
+                DrawLine(tip+new Vector2(side*13,-12),tip,Paper,6,true);
+                DrawLine(tip+new Vector2(side*13,12),tip,Paper,6,true);
+            }
         Label(movement,186,819,20,evade ? Dark : Paper,bold,282);
         Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,beach == null && run.Tailwind ? Brass : SeaGlass);
         if (beach is { Riposte:>0, Enemies.Count:>0 })
         {
-            Frame(ActionPanel,Brass,Paper,13);
-            Label($"[ {Strike} ]   Counter",1254,819,20,Dark,bold,286);
+            bool ready = beach.CounterReady;
+            Frame(ActionPanel,ready ? Brass : Dark,ready ? Paper : Brass,13);
+            Label(ready ? $"[ {Strike} ]   Counter" : "Close in to counter",1254,819,20,ready ? Dark : Brass,bold,286);
             Bar(1122,844,264,10,beach.Riposte/Shore.RiposteDuration,Brass);
         }
         else if (beach != null && (beach.Exploring || beach.Enemies.Count > 0 || run.Risky && beach.Signal.HasValue)
@@ -448,7 +460,7 @@ public partial class Game
                 area.Nearby==Stop.Angler ? $"{Cook} pays {Voyage.FishPrice} silver and a meal for a {Fish}" :
                 area.HasCatch && area.Nearby is Stop.Cook or Stop.Market ?
                     $"{Voyage.FishPrice} silver   ·   {Dish(run.Stage)}   ·   +{Voyage.MealHealing} HP {(run.Health<=Voyage.MealThreshold ? "now" : $"at {Voyage.MealThreshold} or less")}" :
-                area.Nearby==Stop.Canvas && area.BeaconLit ? "Glide to the pier or take the trail on foot" :
+                run.LitHere && (area.Nearby==Stop.Canvas || run.AtBell && area.Sailcloth) ? "Glide to the pier or take the trail on foot" :
                 area.Nearby==Stop.Runner ? "Ride to the rigger or take the trail on foot" :
                 area.Secret==Secret.Salvage && !area.CanSlide && V2.Distance(area.Position,area.Map.RunnerStart)<130 ?
                     area.UsedLine ? "The sling is down by the rigger. Take the trail back." :

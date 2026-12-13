@@ -42,6 +42,7 @@ public sealed partial class Shore
     float respite, warningDelay;
     public bool Buried { get; private set; }
 
+    public const float BraceLead = .15f;
     public const float RiposteDuration = 1.1f;
     public float CounterIn
     {
@@ -174,12 +175,14 @@ public sealed partial class Shore
             Warnings.RemoveAt(i);
             if (hit.Owner.Health <= 0) continue;
             bool caught = hit.Contains(Position);
-            if (counterWindow > 0 && (caught || hit.Contains(dashStart)))
+            if (counterWindow > hit.Remaining && (caught || hit.Contains(dashStart)))
             {
-                counterWindow = recovery = 0;
+                counterWindow = float.NegativeInfinity;
+                recovery = 0;
                 Riposte = RiposteDuration;
                 riposteSource = hit.Owner;
                 events.Add(new("riposte", Position));
+                continue;
             }
             if (!caught || Invulnerable > 0) continue;
             Invulnerable = .82f;
@@ -280,7 +283,7 @@ public sealed partial class Shore
             e.AttackClock = SilenceDuration;
             events.Add(new("silence",e.Position,phase));
             events.Add(new("tide",e.Position,225));
-            events.Add(new("signal",e.Position));
+            events.Add(new(phase==2 ? "lastVerse" : "signal",e.Position));
             return;
         }
         song = Song.Spent;
