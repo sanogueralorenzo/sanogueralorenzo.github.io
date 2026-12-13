@@ -162,7 +162,7 @@ public static partial class SalvageArt
         }
         else if (stop is Stop.Cook or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
         {
-            Traveler(b, Vector3.Zero, 1, false);
+            Traveler(b, Vector3.Zero, 1, TravelerKind.Pip);
             if (stop==Stop.Cook)
             {
                 for (int i=-1;i<=1;i++) b.Sphere(new(i*.105f,.731f,0),new(.119f,.12f,.137f),Ivory);

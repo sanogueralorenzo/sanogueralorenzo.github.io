@@ -14,8 +14,10 @@ public sealed partial class Shore
     public float SignalRadius => risky ? Reach : 135;
     bool InSignal => Signal is { } point && Vector2.Distance(Position, point) <= SignalRadius;
     public int Wave { get; private set; }
+    public const float ReadingTime = 4.8f;
     public int WaveCount => island == 2 ? 1 : Packs[island].Length;
     public string Objective => Wave == 0 ? "Climb to the beacon" : Clear ? "Reach the beacon" : Seeking ? "Recover the chart scrap"
+        : Wave == 2 && Relic != default ? "Mara’s chart recovered"
         : Signal.HasValue ? risky ? $"Strike the lantern  ·  {(int)(SignalProgress * 3)}/3" : "Stay in the lantern circle"
         : buried ? "Break the guard" : island == 2 ? "Defeat Vesper" : $"Clear the shore  ·  {Wave}/{WaveCount}";
     public bool Seeking { get; private set; }
@@ -128,7 +130,7 @@ public sealed partial class Shore
                 if (Vector2.Distance(Position, Relic) > 64) return;
                 Seeking = false;
                 events.Add(new("relic", Relic));
-                respite = 2;
+                respite = ReadingTime;
             }
             else if (respite <= 0) respite = .95f;
             else if ((respite -= dt) <= 0) StartWave();

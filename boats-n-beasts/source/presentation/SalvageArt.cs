@@ -89,19 +89,22 @@ public static partial class SalvageArt
         b.Tube([new(0,.175f,-.708f),new(0,.449f,-.82f)],[.068f,.041f],Timber);
         b.Sphere(new(0,.463f,-.82f),Vector3.One*.052f,Gold);
         for (int i = 0; i < 3; i++) b.Ring(new(0,.258f+.023f*i,-.385f),.127f-.018f*i,.014f,Ivory);
-        Traveler(b, new(0,.236f,.33f), .675f, false);
+        Traveler(b, new(0,.236f,.33f), .675f, TravelerKind.Pip);
         return Model(b, "Pip");
     }
 
     public static Node3D Mara()
     {
         var b = new ActorGeometry();
-        Traveler(b, Vector3.Zero, 1, true);
+        Traveler(b, Vector3.Zero, 1, TravelerKind.Mara);
         return Model(b, "Mara");
     }
 
-    static void Traveler(ActorGeometry b, Vector3 feet, float size, bool mara)
+    enum TravelerKind { Pip, Mara, Nell }
+
+    static void Traveler(ActorGeometry b, Vector3 feet, float size, TravelerKind kind)
     {
+        bool mara = kind == TravelerKind.Mara, nell = kind == TravelerKind.Nell;
         Vector3 P(float x, float y, float z = 0) => feet + size * new Vector3(x,y,z);
         void Oval(Vector3 center, Vector3 radii, Color color) => b.Sphere(center, radii*size, color);
         Color coat = mara ? Gold : Jade;
@@ -110,8 +113,9 @@ public static partial class SalvageArt
             float x = side*.069f;
             b.Tube([P(x,.036f),P(x,.21f)], .052f*size, Ink);
             b.RoundBox(P(x,.044f,-.018f),new Vector3(.105f,.078f,.162f)*size,.023f*size,Timber);
-            var hand = side > 0 ? P(.237f,.607f,-.102f) : P(-.178f,.243f,-.099f);
-            var elbow = side > 0 ? P(.224f,.435f) : P(-.193f,.322f);
+            if (nell && side < 0) continue;
+            var hand = !nell && side > 0 ? P(.237f,.607f,-.102f) : P(side*.178f,.243f,-.099f);
+            var elbow = !nell && side > 0 ? P(.224f,.435f) : P(side*.193f,.322f);
             b.Tube([P(.098f*side,.382f),elbow,hand],[.062f*size,.05f*size,.039f*size],coat);
             b.Tube([elbow.Lerp(hand,.72f),elbow.Lerp(hand,.9f)],.05f*size,Ivory);
             Oval(hand,Vector3.One*.046f,Skin);
@@ -125,7 +129,15 @@ public static partial class SalvageArt
         foreach (int side in new[] { -1, 1 })
             Oval(P(.052f*side,.531f,-.165f),new(.014f,.024f,.012f),Ink);
         Oval(P(0,.498f,-.172f),new(.022f,.018f,.018f),Skin);
-        if (mara)
+        if (nell)
+        {
+            Oval(P(0,.687f,.021f),new(.193f,.091f,.18f),Ink);
+            Oval(P(0,.704f,-.104f),new(.19f,.025f,.106f),Ink);
+            b.Tube([P(0,.659f,.021f),P(0,.694f,.021f)],.192f*size,Gold,14);
+            Oval(P(0,.71f,-.183f),new(.04f,.045f,.021f),Light);
+            Oval(P(0,.544f,.17f),new(.105f,.103f,.11f),Ivory);
+        }
+        else if (mara)
         {
             Oval(P(0,.609f,-.058f),new(.175f,.036f,.168f),Gold);
             for (int side = -1; side <= 1; side += 2)

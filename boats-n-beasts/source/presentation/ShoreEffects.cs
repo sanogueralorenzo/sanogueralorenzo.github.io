@@ -15,6 +15,7 @@ public partial class ShoreEffects : Node3D
     {
         float life = ev.Kind switch
         {
+            "counter" => .32f,
             "swipe" or "note" => .27f,
             "slam" or "bloomExplosion" or "tide" or "riposte" => .42f,
             "slash" or "lightning" or "dash" => .23f,
@@ -40,6 +41,42 @@ public partial class ShoreEffects : Node3D
             paint.Ribbon(a, a + Vector3.Up * .10f + Vector3.Right * .02f, .023f, 0, new(color, 1-t));
         }
     }
+    void Answer(Voyage v)
+    {
+        var from = v.ReplyFrom;
+        for (int i=0;i<StartingArea.Chimes.Length;i++)
+        {
+            var to = StartingArea.Chimes[i];
+            float t = v.ReplyAge/.48f-i;
+            if (t < 0) break;
+            if (t <= 1)
+            {
+                for (int j=0;j<12;j++)
+                {
+                    float f = t-j*.023f;
+                    if (f < 0) break;
+                    var spark = Point(V2.Lerp(from,to,f),.1f+.29f*Mathf.Sin(f*Mathf.Pi));
+                    Disc(spark,.093f-j*.007f,j<3 ? Pearl : Gold);
+                }
+            }
+            var p = Point(to,.074f);
+            if (t >= 1 && t < 4)
+                paint.Arc(p,.22f+(t-1)*.56f,0,Mathf.Tau,.036f,new(Gold,(4-t)/3),48);
+            if (t >= 1 && v.Position.X < to.X+180)
+            {
+                var tip = p+Vector3.Up*.48f;
+                for (int j=0;j<6;j++)
+                {
+                    var a = p+Vector3.Up*.22f+Polar(j*Mathf.Tau/6,.117f);
+                    var b = p+Vector3.Up*.22f+Polar((j+1)*Mathf.Tau/6,.117f);
+                    paint.Triangle(p,a,b,Gold);
+                    paint.Triangle(tip,a,b,j%2==0 ? Pearl : Gold);
+                }
+                paint.Arc(p,.27f,0,Mathf.Tau,.018f,Gold);
+            }
+            from = to;
+        }
+    }
     public void Sync(Voyage v, float clock, float dt)
     {
         time = clock;
@@ -48,6 +85,7 @@ public partial class ShoreEffects : Node3D
         if (shore == null)
         {
             Position = Vector3.Zero;
+            if (v.Stage == 0 && v.Answered && !v.SeaClear) Answer(v);
             Warnings(v.Warnings,.066f);
             foreach (var lantern in v.Lanterns) Mark(Point(lantern,.078f), Gold);
             if (v.Skiff is { } pip && v.Stage == 2 && v.PipTarget.HasValue)
@@ -163,9 +201,20 @@ public partial class ShoreEffects : Node3D
             {
                 "slam" or "bloomExplosion" or "ember" => Red, "lightning" or "dash" or "tide" => Foam, _ => Gold
             };
-            if (ev.Kind == "slash")
+            if (ev.Kind is "slash" or "counter")
             {
                 float angle = Mathf.Atan2(target.Z-p.Z, target.X-p.X);
+                bool counter = ev.Kind == "counter";
+                if (counter)
+                {
+                    var center = p.Lerp(target,.65f);
+                    for (int side=-1; side<=1; side+=2)
+                    {
+                        var blade = Polar(angle+side*.76f,.75f+t*.46f)+Vector3.Up*.34f;
+                        paint.Ribbon(center-blade,center+blade,.135f*(1-t),0,new(Foam,1-t*t));
+                        paint.Ribbon(center-blade,center+blade,.052f*(1-t),0,new(Pearl,1-t*t));
+                    }
+                }
                 float sweep = ev.Value == 3 ? Mathf.Tau : Mathf.Pi;
                 int sign = ev.Value == 2 ? -1 : 1;
                 float r = (target - p).Length();
@@ -175,7 +224,7 @@ public partial class ShoreEffects : Node3D
                     float a = angle + sign * (f - .5f + .4f * (t-.5f)) * sweep;
                     float width = .095f * Mathf.Sin(f * Mathf.Pi) * (1-t);
                     paint.Ribbon(p + Polar(a, r), p + Polar(a+sign*sweep/30, r), width, width, new(Pearl, 1-t*t));
-                    paint.Ribbon(p + Polar(a, r*.89f), p + Polar(a+sign*sweep/30, r*.89f), width, width, new(Gold,.7f*(1-t)));
+                    paint.Ribbon(p + Polar(a, r*.89f), p + Polar(a+sign*sweep/30, r*.89f), width, width, new(counter ? Foam : Gold,.7f*(1-t)));
                 }
             }
             else if (ev.Kind is "dash" or "lightning")

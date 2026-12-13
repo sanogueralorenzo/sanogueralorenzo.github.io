@@ -74,12 +74,13 @@ public sealed class Headlands
         }
         Crossing[] spur = style switch
         {
-            0 => [Join(3,6,84,true),Join(6,7,93,true),Join(6,9,70),Join(9,8,80,true),Join(7,8,75,true)],
+            0 => [Join(3,6,80,true),Join(6,7,93,true),Join(6,9,70),Join(9,8,80,true),Join(7,8,75,true)],
             1 => [Join(3,6,78),Join(6,7,68),Join(7,8,79,true),Join(8,9,65),Join(9,4,81,true)],
             2 => [Join(3,6,80,true),Join(6,7,67),Join(7,8,62),Join(6,9,85,true),Join(9,8,70)],
             _ => [Join(3,6,85,true),Join(6,7,74,true),Join(7,8,64),Join(8,9,86,true),Join(9,6,72)]
         };
-        Trails = [Join(0,1,94,true),Join(1,5,85),Join(0,2,68),Join(2,3,60),Join(1,3,63,true),Join(0,4,71),Join(4,1,64,true),.. spur];
+        int approach = style==0 ? 3 : 1;
+        Trails = [Join(0,1,94,true),Join(approach,5,85),Join(0,2,68),Join(2,3,60),Join(1,3,style==0 ? 87 : 63,true),Join(0,4,71),Join(4,1,64,true),.. spur];
         downhill = style switch { 1 => [3,6,9,4], 3 => [3,6,9,6], _ => [3,6,7,6] };
     }
 
@@ -95,6 +96,7 @@ public sealed class Headlands
               new(new(4040,-1770),432,1060),new(new(4080,130),503,320)]
     };
 
+    public Crossing Summit => Trails[1];
     public Crossing Ladder => Trails[3];
     public bool Climbing(Vector2 position)
     {
@@ -105,6 +107,16 @@ public sealed class Headlands
 
     public Vector2 Guide(Vector2 point,bool back)
     {
+        int Next(int from) => from switch
+        {
+            0 => back ? 0 : 1,
+            1 => back ? 0 : Summit.From==3 ? 3 : 5,
+            2 => back ? 0 : 3,
+            3 => !back && Summit.From==3 ? 5 : 1,
+            4 => back ? 0 : 1,
+            5 => Summit.From,
+            _ => downhill[from-6]
+        };
         int area = 0;
         float best = float.MaxValue;
         for (int i=0;i<Areas.Length;i++)
@@ -119,15 +131,14 @@ public sealed class Headlands
             foreach (var crossing in Trails)
             {
                 if (Vector2.Distance(point,crossing.Nearest(point)) > crossing.Width) continue;
-                bool forward = crossing.From switch { >= 6 => downhill[crossing.From-6]==crossing.To, 3 => false, 0 => crossing.To==1 && !back, 1 => crossing.To==5 && !back, _ => !back };
+                bool forward = Next(crossing.From)==crossing.To;
                 return Areas[forward ? crossing.To : crossing.From].Center;
             }
         }
         if (area==0 && back) return Jetty;
         if (area==5 && !back) return Vector2.Zero;
-        int next = area switch { 0 or 5 or 3 => 1, 1 => back ? 0 : 5, 2 => back ? 0 : 3, >= 6 => downhill[area-6], _ => back ? 0 : 1 };
         var center = Areas[area].Center;
-        var destination = Areas[next].Center;
+        var destination = Areas[Next(area)].Center;
         var axis = Vector2.Normalize(destination-center);
         float off = MathF.Abs(Vector2.Dot(point-center,new Vector2(-axis.Y,axis.X)));
         if (off<=70) return destination;

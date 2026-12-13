@@ -6,7 +6,7 @@ namespace BoatsNBeasts;
 public partial class OceanView3D : Node3D
 {
     public Voyage Voyage = null!;
-    public bool Menu, ReducedMotion;
+    public bool Menu, ReducedMotion, Rescued;
     public float Clock { get; private set; }
     public float Impact { get; private set; }
     public float LandZoom { get; private set; }
@@ -187,6 +187,8 @@ public partial class OceanView3D : Node3D
             root.Position = NativeStage3D.Point(incoming.Position, incoming.Kind == PlaceKind.Landing ? Headlands.Peak*.01f : 0);
             scenery.Add(incoming.Id, root);
         }
+        if (scenery.GetValueOrDefault("home:harbor") is HarborLife { Visible: true } port)
+            port.Animate(ReducedMotion ? 0 : Clock, Rescued, Voyage.Answered ? Voyage.ReplyAge : null);
         foreach (var island in Itinerary.Islands)
             if (scenery.TryGetValue(island.Id, out var ground))
                 ground.GetNode<Node3D>("Flame").Visible = island.Style switch

@@ -7,7 +7,8 @@ public static class StartingArea
 {
     public static readonly Vector2 Harbor = new(-120, -490);
     // Alongside the outer dock, with bow/stern clearance for every boat.
-    public static readonly Vector2 Spawn = Harbor + new Vector2(295, 295);
+    public static readonly Vector2 Spawn = Harbor + new Vector2(315, 295);
+    public static readonly Vector2[] Chimes = [new(715,-177), new(1250,-160), new(1900,-140)];
     public static readonly IReadOnlyList<Place> Places = Array.AsReadOnly<Place>([
         .. Itinerary.Islands,
         .. Itinerary.Foothills(),
@@ -18,7 +19,7 @@ public static class StartingArea
         new("home:twins", PlaceKind.Island, new(9030, 1270), 210, 32),
         new("home:bone", PlaceKind.Rock, new(9080, 410), 52, 7),
         new("home:vortex", PlaceKind.Whirlpool, new(8430, 950), 236, 1),
-        new("home:stream", PlaceKind.Current, new(1900, -140), 245, 0),
+        new("home:stream", PlaceKind.Current, Chimes[2], 245, 0),
         new("home:keg", PlaceKind.Barrel, new(2730, 84), 23, 55),
         new("home:keg2", PlaceKind.Barrel, new(8050, 680), 23, 4),
         new("home:harbor", PlaceKind.Harbor, Harbor, 280, 147),
@@ -28,7 +29,7 @@ public static class StartingArea
         new("home:mill", PlaceKind.Island, new(1110, -624), 205, 282),
         new("home:arch", PlaceKind.Island, new(-730, 265), 214, 197),
         new("home:rock", PlaceKind.Rock, new(-1010, -587), 52, 73),
-        new("home:current", PlaceKind.Current, new(1250, -160), 245, 0)
+        new("home:current", PlaceKind.Current, Chimes[1], 245, 0)
     ]);
     public static bool Contains(ChunkKey key) => key.X is >= -1 and <= 13 && key.Y is >= -8 and <= 3;
     public static OceanChunk Generate(ChunkKey key) => new(key, Places.Where(p => OceanWorld.KeyAt(p.Position) == key).ToArray());

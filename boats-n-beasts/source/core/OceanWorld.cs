@@ -244,6 +244,16 @@ public sealed class OceanWorld(uint seed)
         if (place.Shape is { } shape) return shape.Overlap(offset, clearance, out normal, out depth);
         float distance = offset.Length();
         normal = Unit(offset, Vector2.UnitX); depth = place.Radius + clearance - distance;
+        if (place.Kind == PlaceKind.Harbor)
+        {
+            var edge = offset - Vector2.Clamp(offset,new(88,95),new(226,395));
+            float pierDepth = clearance - edge.Length();
+            if (pierDepth > depth)
+            {
+                normal = Unit(edge,Vector2.UnitX);
+                depth = pierDepth;
+            }
+        }
         return depth > 0;
     }
     public bool IsWater(Vector2 position, float clearance = 24) => !Places.Any(p => IsSolid(p) && Overlap(p, position, clearance, out _, out _));

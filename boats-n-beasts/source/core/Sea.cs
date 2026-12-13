@@ -34,6 +34,7 @@ public sealed partial class Voyage
     {
         UpdateMovement(dt, input);
         CollectEncounters();
+        if (Stage == 0) Departure(dt,input.Interact);
         if (Choosing)
         {
             float village = Vector2.Distance(Position, Itinerary.Village);

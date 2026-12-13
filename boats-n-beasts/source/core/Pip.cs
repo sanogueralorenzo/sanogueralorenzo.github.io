@@ -67,7 +67,7 @@ public sealed partial class Voyage
 
     bool CanStartWave()
     {
-        if (Stage == 0) return Distance >= 300;
+        if (Stage == 0) return Wave > 0 || Vector2.DistanceSquared(Position,Dock) < 2800*2800;
         if (Stage == 1) return lanterns.Count == 0 || Wave == 0 && lanterns.Count < 3;
         if (Stage != 2) return true;
         if (Wave == 1) return BesidePip;

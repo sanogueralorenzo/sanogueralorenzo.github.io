@@ -37,7 +37,7 @@ public static partial class EnvironmentArt3D
             if (place.Kind == PlaceKind.Harbor)
             {
                 Port(art, r);
-                return art.Finish("LanternPort");
+                return new HarborLife(art.Finish("LanternPort"), r);
             }
             scenery = IslandInterior(art, r, place.Style, SelectLandmark(place.Radius, place.Style));
             for (int i = 0; i < 12; i++)

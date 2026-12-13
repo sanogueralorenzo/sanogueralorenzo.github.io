@@ -209,16 +209,18 @@ public sealed partial class Shore
             Position = OnLand(Position + dir * Math.Clamp(to.Length() - target.Radius - reach + 12, 0, 20), 17);
         }
         var aim = Forward;
-        events.Add(new("slash", Position, combo, Position + aim * reach));
+        bool connected = false;
         foreach (var e in Enemies)
         {
             if (e.Health <= 0 || e.Emerging) continue;
             var to = e.Position - Position;
             if (to.Length() > reach + e.Radius || combo != 3 && Vector2.Dot(to, aim) < -e.Radius) continue;
+            connected = true;
             Hit(e, (counter ? 54 : combo == 3 ? 32 : 16) * (Rigged ? 1.15f : 1));
             if (e.Kind != EnemyKind.Vesper && e.Telegraph <= 0)
                 e.Position = OnLand(e.Position + Unit(to, aim) * (combo == 3 ? 24 : 6), e.Radius);
         }
+        events.Add(new(counter && connected ? "counter" : "slash", Position, combo, Position + aim * reach));
         if (gift.HasFlag(Blessing.Storm) && target != null)
         {
             Enemy? other = null;

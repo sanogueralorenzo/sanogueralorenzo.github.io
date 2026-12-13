@@ -1,0 +1,82 @@
+using Godot;
+
+namespace BoatsNBeasts;
+
+internal partial class HarborLife : Node3D
+{
+    readonly Node3D arm, lamp, scarf;
+    readonly Node3D[] steam = new Node3D[8];
+
+    public HarborLife(Node3D shore, float radius)
+    {
+        Name = "LanternPort";
+        AddChild(shore);
+        var life = new Node3D { Scale = Vector3.One * (radius / 2.8f) };
+        AddChild(life);
+        var nell = SalvageArt.Nell(out arm, out lamp);
+        nell.Position = new(1.48f,.191f,2.25f);
+        nell.Rotation = new(0,-2.42f,0);
+        life.AddChild(nell);
+        var silk = new ActorGeometry();
+        silk.Ring(new(1.96f,1.58f,1.8f),.067f,.042f,new("ec2928"));
+        silk.Tube([new(1.96f,1.58f,1.8f),new(2.14f,1.47f,1.83f),new(2.42f,1.52f,1.8f),new(2.69f,1.41f,1.75f)],
+            [.061f,.091f,.074f,.038f],new("f83332"),6);
+        life.AddChild(scarf = new MeshInstance3D { Mesh = silk.Mesh(DioramaSurface.Material) });
+        var puff = new ActorGeometry();
+        puff.Sphere(Vector3.Zero,new(.125f,.105f,.114f),new("e0dfe0"),7,5);
+        puff.Sphere(new(.086f,.039f,0),new(.094f,.09f,.087f),new("fcf0da"),7,5);
+        var mesh = puff.Mesh(DioramaSurface.Material);
+        for (int i=0;i<steam.Length;i++)
+            life.AddChild(steam[i] = new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        Animate(0,false);
+    }
+
+    public void Animate(float time, bool rescued, float? replyAge = null)
+    {
+        float lift = Mathf.SmoothStep(-.7f,.7f,Mathf.Cos(time*1.95f));
+        float angle = .33f - .71f*lift;
+        if (replyAge is float age)
+        {
+            float reach = time <= 0 ? 1 : Mathf.SmoothStep(0,.34f,age);
+            angle = Mathf.Lerp(angle,-.88f + .09f*Mathf.Sin(time*5),reach);
+        }
+        arm.Rotation = new(0,0,angle);
+        lamp.Rotation = new(0,0,-angle);
+        scarf.Visible = rescued;
+        for (int i=0;i<steam.Length;i++)
+        {
+            var cap = i<4 ? new Vector3(-.157f,2.408f,-.207f) : new Vector3(1.043f,2.498f,-.933f);
+            float t = (time*.29f + i*.25f + (i<4 ? 0 : .13f)) % 1;
+            steam[i].Position = cap + new Vector3(t*t*.68f+.07f*t*Mathf.Sin(i+time*2),t*1.22f,-t*.16f);
+            steam[i].Scale = Vector3.One*(.01f+.76f*Mathf.Sin(Mathf.Pi*t));
+        }
+    }
+}
+
+public static partial class SalvageArt
+{
+    internal static Node3D Nell(out Node3D arm, out Node3D lamp)
+    {
+        var b = new ActorGeometry();
+        Traveler(b,Vector3.Zero,1,TravelerKind.Nell);
+        var nell = Model(b,"Nell");
+        b = new ActorGeometry();
+        Vector3 elbow = new(-.134f,.008f,-.074f), hand = new(-.298f,.11f,-.162f);
+        b.Tube([Vector3.Zero,elbow,hand],[.066f,.053f,.042f],Jade);
+        b.Tube([elbow.Lerp(hand,.71f),elbow.Lerp(hand,.9f)],.053f,Ivory);
+        b.Sphere(hand,Vector3.One*.048f,Skin);
+        arm = Model(b,"Sleeve");
+        arm.Position = new(-.098f,.382f,0);
+        nell.AddChild(arm);
+        b = new ActorGeometry();
+        b.Tube([new(-.073f,-.107f,0),new(0,0,0),new(.073f,-.107f,0)],.013f,Ink,5);
+        b.Tube([new(0,-.104f,0),new(0,-.264f,0)],.094f,Light,8);
+        b.Tube([new(0,-.111f,0),new(0,-.063f,0)],[.125f,.04f],Brass,8);
+        b.Tube([new(0,-.284f,0),new(0,-.255f,0)],.108f,Ink,8);
+        lamp = Model(b,"NellLamp");
+        Lantern.Mount(lamp,new(0,-.18f,0),.58f,false);
+        lamp.Position = hand;
+        arm.AddChild(lamp);
+        return nell;
+    }
+}

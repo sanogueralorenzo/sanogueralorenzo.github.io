@@ -103,8 +103,9 @@ public partial class Game
     }
     void Harbor()
     {
-        DrawPolygon([Canvas.Position,new(832,-Position.Y),new(832,Canvas.End.Y),new(-Position.X,Canvas.End.Y)],
-            [new(Dark,.95f),new(Dark,.04f),new(Dark,.04f),new(Dark,.95f)]);
+        DrawRect(new(Canvas.Position,new(480+Position.X,Canvas.Size.Y)),new(Dark,.92f));
+        DrawPolygon([new(480,-Position.Y),new(832,-Position.Y),new(832,Canvas.End.Y),new(480,Canvas.End.Y)],
+            [new(Dark,.92f),new(Dark,0),new(Dark,0),new(Dark,.92f)]);
         const float x = 345;
         Rose(new(x,90),39,.05f*Mathf.Sin(clock));
         Label("B O A T S   ’n’",x,166,49,Paper,title,530,true);

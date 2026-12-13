@@ -14,7 +14,7 @@ public partial class Game : Node2D
     int banked, focus, device = -1;
     bool closing, paused, interact, confirmHeld, attackTapped, dashTapped, backHeld, stickHeld;
     V2? destination;
-    float clock, screenAge, messageLife, freeze, stickDelay;
+    float clock, screenAge, messageLife, counterLife, freeze, stickDelay;
     string message = "", firstLine = "", speaker = "";
     bool Pad => device >= 0;
     bool Playing => page == Page.Play;
@@ -107,6 +107,9 @@ public partial class Game : Node2D
         CollectLetter(ev.Kind);
         switch (ev.Kind)
         {
+            case "answer":
+                Say("Nell", "The channel sings back! Follow the gold.", 4);
+                break;
             case "summit":
                 if (run.Stage == 0) Say("Nell", "Dodge just before they strike. Then hit back.", 4);
                 else if (run.Stage == 1) Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
@@ -145,7 +148,7 @@ public partial class Game : Node2D
                 log.Save();
                 Say("Mara’s log", run.Stage == 0 ? "I tied my red scarf to the bell. You’ll know it’s mine." :
                     run.Risky ? "Vesper sang in your voice. I followed it onto the rocks." :
-                    "Vesper took my voice. I can still ring the bells.", 4.8f);
+                    "Vesper took my voice. I can still ring the bells.", Shore.ReadingTime);
                 break;
             case "bell":
                 log.Lit = Math.Max(log.Lit, run.Lit);
@@ -160,6 +163,7 @@ public partial class Game : Node2D
                 break;
             case "hurt": freeze = .045f; break;
             case "kill" when run.Beach != null: freeze = .035f; break;
+            case "counter": counterLife = .48f; break;
             case "riposte": freeze = .065f; break;
             case "heal" when run.Beach == null: Say("Supplies", $"+{ev.Value:0} health", 1.5f); break;
         }
@@ -174,9 +178,11 @@ public partial class Game : Node2D
         stickDelay -= dt;
         if (!Playing) BrowseStick();
         ocean.ReducedMotion = log.Still;
+        ocean.Rescued = log.Wins > 0;
         if (Playing)
         {
             messageLife -= dt;
+            counterLife -= dt;
             if (freeze > 0) freeze -= dt;
             else
             {

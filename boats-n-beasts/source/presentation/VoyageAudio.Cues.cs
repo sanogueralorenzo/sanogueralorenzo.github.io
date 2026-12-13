@@ -65,6 +65,7 @@ public partial class VoyageAudio
 
         Add("click", .17f, -15, t => Pluck(t, 659) * Decay(t, 12) + .34f * Timber(t));
         Add("choice", .68f, -15, t => Pluck(t, 440) + Pluck(t - .068f, 659));
+        Add("answer",1.6f,-11,t => Pluck(t,220) + .6f*Bell(293.66f,t-.14f));
         Add("signal", 2.72f, -10, t => Mara(t) + .21f * Mara(t - .85f), gap: 1250);
         Add("note1", 1.63f, -10, t => Bell(440, t));
         Add("note2", 1.63f, -10, t => Bell(523.25f, t));
@@ -90,6 +91,7 @@ public partial class VoyageAudio
         Add("step", .16f, -24, t => Timber(t) * .66f + .54f * Impact(t, 102), .14f);
         Add("dash", .51f, -14, t => Swish(t, 180) + .43f * Impact(t, 81), .085f);
         Add("slash", .34f, -13, t => Swish(t, 520) + .29f * Bell(970, t - .043f) * Decay(t, 14), .19f, 105);
+        Add("counter",.76f,-12,t => Swish(t,690) + .63f*Bell(1318.51f,t-.04f) + .41f*Bell(1760,t-.09f));
         Add("riposte", .89f, -14, t => Spark(t) + Bell(880, t) + Bell(1174.66f, t - .052f));
         Add("slam", .8f, -11, t => Blast(t) + .63f * Swish(t, 230), .12f);
         Add("knell", .84f, -15, t => Bell(174.61f, t) + .71f * Bell(146.83f, t - .4f), gap: 240);

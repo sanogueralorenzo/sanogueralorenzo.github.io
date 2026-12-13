@@ -50,6 +50,7 @@ public partial class Game
         if (run.SeaClear) return "Approach the pier";
         if (run.Boss) return "Drive Vesper ashore";
         if (run.Stage == 2 && run.Wave == run.Waves - 1 && !Battle) return "Find Vesper at the reef";
+        if (run.CanAnswer) return (Pad ? "Left stick" : "WASD") + $" to sail   ·   [ {Use} ] Answer Nell";
         if (run.Wave == 0) return run.Stage == 0 ? (Pad ? "Left stick" : "WASD") + "   ·   Sail to the bell" : "Cross the channel";
         return $"Clear the channel   ·   {run.Wave}/{run.Waves}";
     }
@@ -121,6 +122,7 @@ public partial class Game
                 Marker(Itinerary.Wreck,"Wreck   ·   Power",Brass);
             }
             else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.RoundPoint ? "East pass" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
+            else if (Battle && run.Stage == 0 && !run.InPort) Marker(run.Channel,"",Brass);
             else if (!run.CanDock && !Battle && !run.Ambush) Marker(run.Channel,run.Channel!=run.Dock ? "Channel" : run.SeaClear ? "Pier" : "Bell",Brass);
         }
         else if (run.Mode == VoyageMode.Ashore)
@@ -129,12 +131,13 @@ public partial class Game
             if (beach.Searching || beach.Wave==0 || run.LitHere && !run.AtPier) TrailGuide(beach);
             else if (beach.Seeking) Marker(run.Island.Position+beach.Relic,"Chart scrap",Brass);
             else if (beach.Clear && !run.LitHere && !run.AtBell) Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
-            if (beach.Riposte > 0) Label("COUNTER",720,182,22,Brass,bold,320,true);
+            if (counterLife > 0) Label("PERFECT COUNTER",720,182,22,SeaGlass,bold,320,true);
+            else if (beach.Riposte > 0) Label($"[ {Strike} ]   Counter",720,182,22,Brass,bold,320,true);
         }
         var enemies = beach?.Enemies ?? run.Enemies;
         foreach(var e in enemies)
         {
-            if (e.Health >= e.MaxHealth || e.Kind == EnemyKind.Vesper) continue;
+            if (e.Emerging || e.Health >= e.MaxHealth || e.Kind == EnemyKind.Vesper) continue;
             var p = ocean.Screen(e.Position + (beach == null ? V2.Zero : run.Island.Position),(beach == null ? 1.01f : Headlands.Peak*.01f+1.28f) + (e.Kind == EnemyKind.Cantor ? .34f : 0));
             if (p.Y > 104 && p.Y < 775) Bar(p.X-21,p.Y,42,7,e.Health/e.MaxHealth,Danger);
         }

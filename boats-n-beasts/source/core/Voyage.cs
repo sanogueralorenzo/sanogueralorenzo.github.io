@@ -72,7 +72,7 @@ public sealed partial class Voyage
         Weapons[weapon] = 1;
         Health = MaxHealth;
         Position = StartingArea.Spawn;
-        Heading = MathF.PI;
+        Heading = MathF.PI / 2;
         World.Stream(Position);
     }
 

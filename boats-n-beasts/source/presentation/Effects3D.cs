@@ -246,12 +246,37 @@ public partial class Effects3D : Node3D
     }
     void DrawEmergence(Enemy e)
     {
-        if (!e.Emerging) return;
-        var p = World(e.Position, .065f);
         float t = e.Time / Enemy.EmergenceDuration;
-        float radius = e.Radius * .01f * (.7f + t * .5f);
-        foam.Arc(p, radius, e.Id, 1.2f, .016f, Fade(Foam, (1 - t) * .6f));
-        foam.Arc(p, radius, e.Id + 3.1f, 1.7f, .016f, Fade(Foam, (1 - t) * .5f));
+        if (t >= 1.5f) return;
+        var p = World(e.Position,.063f);
+        float scale = e.Radius / 27;
+        var shadow = Fade(Ink,.92f*(1 - Mathf.SmoothStep(.04f,.81f,t)));
+        float fade = 1 - Mathf.SmoothStep(.66f,1.5f,t);
+        Vector3 Ray(float a) => new(Mathf.Cos(a),0,Mathf.Sin(a));
+        float radius = scale * (.38f + .44f*t);
+        Vector3 Crest(int i) => Ray(Mathf.Tau*i/24)*radius*(1+.061f*Mathf.Sin(e.Id+i*1.57f));
+        for (int i=0;i<24;i++)
+        {
+            var edge = Crest(i);
+            var next = Crest(i+1);
+            if (shadow.A>0) foam.Triangle(p,p+edge,p+next,shadow);
+            if (i%7<2) continue;
+            float width = (.024f+.016f*Mathf.Sin(i*3.62f))*scale;
+            foam.Ribbon(p+edge,p+next,width,.021f*scale,Fade(Foam,.86f*fade));
+            foam.Ribbon(p+edge*.93f,p+next*.92f,.052f*scale,width,Fade(Aqua,.58f*fade));
+        }
+        for (int i=0;i<12;i++)
+        {
+            float jump = t-.13f-i%4*.054f;
+            if (jump<=0 || jump>=1) continue;
+            var dir = Ray(e.Id+i*2.4f);
+            float height = jump*(1-jump)*(.94f+i%5*.49f);
+            var tip = p+scale*(dir*(.23f+.73f*jump) + Vector3.Up*height);
+            var heel = p+scale*(dir*(.19f+.34f*jump) + Vector3.Up*height*.23f);
+            if (jump<.65f)
+                foam.Ribbon(heel,tip,.062f*scale,.009f*scale,Fade(Aqua,.78f*(1-jump/.65f)));
+            Ball(tip,new Vector3(.71f,1,.71f)*scale*(.05f+i%3*.044f)*(1-jump),Foam);
+        }
     }
     void Ball(Vector3 p, Vector3 scale, Color color)
     {

@@ -3,6 +3,29 @@ namespace BoatsNBeasts.Core;
 
 public sealed partial class Voyage
 {
+    public bool Answered { get; private set; }
+    public bool CanAnswer => Stage == 0 && Wave == 0 && !Answered && Vector2.DistanceSquared(Position,StartingArea.Spawn) < 260*260;
+    public Vector2 ReplyFrom { get; private set; }
+    public float ReplyAge { get; private set; }
+    int echoes;
+
+    void Departure(float dt, bool interact)
+    {
+        if (interact && CanAnswer)
+        {
+            Answered = true;
+            ReplyFrom = Position;
+            Events.Add(new("answer",Position));
+        }
+        if (!Answered) return;
+        ReplyAge += dt;
+        if (echoes < StartingArea.Chimes.Length && ReplyAge >= .48f + echoes*.48f)
+        {
+            Events.Add(new("lantern",StartingArea.Chimes[echoes],echoes+1));
+            echoes++;
+        }
+    }
+
     Vector2 plottedFrom, plottedDock, turn;
 
     public Vector2 Channel
@@ -28,7 +51,7 @@ public sealed partial class Voyage
             foreach (var p in coast)
             {
                 float r=(p.Shape?.Bounds ?? p.Radius)+gap;
-                if (Vector2.DistanceSquared(point,p.Position)<r*r && OceanWorld.Overlap(p,point,gap,out _,out _)) return false;
+                if ((p.Kind == PlaceKind.Harbor || Vector2.DistanceSquared(point,p.Position)<r*r) && OceanWorld.Overlap(p,point,gap,out _,out _)) return false;
             }
             return true;
         }

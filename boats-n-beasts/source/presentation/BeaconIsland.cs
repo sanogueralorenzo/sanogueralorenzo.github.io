@@ -58,7 +58,13 @@ public static partial class EnvironmentArt3D
             Isle.Orchard or Isle.Village => new("226557"), Isle.Wreck => new("684453"), _ => new("2d3449")
         };
         float phase = rng.Range(0, Mathf.Tau);
-        float Path(float z) => place == Isle.Crown ? 0 : .44f * Mathf.Sin(z*1.36f) + .18f * Mathf.Sin(z*2.48f);
+        var entry = Itinerary.Terrain[(int)place].Summit.End;
+        float Path(float z) => place switch
+        {
+            Isle.Crown => 0,
+            Isle.Orchard when z>0 => z*entry.X/entry.Y*Mathf.SmoothStep(0,2.6f,z),
+            _ => .44f * Mathf.Sin(z*1.36f) + .18f * Mathf.Sin(z*2.48f)
+        };
         Color Grass(Vector3 p)
         {
             float d = Mathf.Abs(p.X - Path(p.Z));
@@ -137,6 +143,7 @@ public static partial class EnvironmentArt3D
             float z = 4.67f - .344f*i;
             if (Mathf.Abs(z) < (place == Isle.Crown ? 3.6f : 1.43f)) continue;
             float x = Path(z);
+            if (place==Isle.Orchard && z>entry.Y*.01f) continue;
             for (int j = -1; j <= 1; j++)
             {
                 if (j != 0 && rng.Unit()<.41f) continue;

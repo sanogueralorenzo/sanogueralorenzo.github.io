@@ -16,7 +16,8 @@ public partial class ArtSample : Node3D
     const string SettingsPath = "user://art-preview.cfg";
     Label status = null!;
     Node3D rocky = null!;
-    Node3D home = null!, boat = null!, knell = null!;
+    HarborLife home = null!;
+    Node3D boat = null!, knell = null!;
     readonly Enemy sample = new() { Kind = EnemyKind.Knell, Health = 1, MaxHealth = 1 };
     int islandStyle;
     int islandSize = 1;
@@ -41,7 +42,7 @@ public partial class ArtSample : Node3D
             landmarkSizes.Load(settings);
         }
         stage = new(); AddChild(stage);
-        home = EnvironmentArt3D.Build(new Place("sample", PlaceKind.Harbor, default, 140, 147));
+        home = (HarborLife)EnvironmentArt3D.Build(new Place("sample", PlaceKind.Harbor, default, 140, 147));
         AddChild(home); home.Position = new(-3.2f, 0, -1.4f);
         boat = ActorArt3D.Boat(weapon, 1);
         AddChild(boat); boat.Rotation = new(0, -.7f, 0);
@@ -67,6 +68,7 @@ public partial class ArtSample : Node3D
             center = new Vector2(deck.X, deck.Z - .4f) * 100;
         }
         stage.Follow(center, boatDetail ? 1.7f : close ? detailSize : 0); stage.Advance(clock);
+        home.Animate(clock, false);
         sample.Time = clock;
         SeaChoir.Animate(knell, sample, clock);
         ActorArt3D.AnimateBoat(boat, clock, 0, 0);

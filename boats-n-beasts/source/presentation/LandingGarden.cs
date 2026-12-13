@@ -5,6 +5,14 @@ namespace BoatsNBeasts;
 
 public static partial class EnvironmentArt3D
 {
+    static bool OnBridge(Isle place,Vector3 p)
+    {
+        if (place!=Isle.Orchard) return false;
+        var bridge = Itinerary.Terrain[(int)place].Summit;
+        System.Numerics.Vector2 at = new(p.X*100,p.Z*100);
+        return System.Numerics.Vector2.Distance(bridge.Nearest(at),at) < bridge.Width+80;
+    }
+
     static void IslandGarden(Sculptor art, Isle place, IslandShape coast, ref SeedRandom rng)
     {
         bool stone = place is Isle.Wreck or Isle.Crown;
@@ -18,7 +26,7 @@ public static partial class EnvironmentArt3D
             float bluff = Mathf.SmoothStep(5.84f, 7.05f, rim);
             if (!stone && back < .4f && rim < 5.88f) continue;
             var p = Around(a,rim - rng.Range(.08f,.24f),.055f);
-            if (p.Z > 4 && Mathf.Abs(p.X) < 3.2f) continue;
+            if (OnBridge(place,p) || p.Z > 4 && Mathf.Abs(p.X) < 3.2f) continue;
             float width = rng.Range(.32f,.64f) + bank*.45f + bluff*.57f;
             float height = rng.Range(.18f,.35f) + back*back*rng.Range(.32f,1.05f) + .24f*bank + bluff*(.27f + .62f*back);
             if (place == Isle.Crown) height += .39f * (.56f + back) * rng.Unit();
@@ -80,7 +88,7 @@ public static partial class EnvironmentArt3D
         {
             float a = Mathf.Pi*i/30;
             var p = NativeStage3D.Point(coast.Point(a),-depth);
-            if (Mathf.Abs(p.X)<3.12f) continue;
+            if (Mathf.Abs(p.X)<3.12f || OnBridge(place,p)) continue;
             float h = depth*(.46f+.38f*Mathf.Sin(7*a)+rng.Range(-.09f,.15f));
             var rock = p + Around(a,.19f,0);
             Rock(art,rock,P(1.29f,h,1.27f),rng.Next());
