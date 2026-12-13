@@ -1,0 +1,102 @@
+using Godot;
+namespace BoatsNBeasts;
+
+public partial class Game
+{
+    static readonly (string From, string Port, string Clue, string[] Lines)[] Postbag =
+    [
+        ("Fig", "Blossom Key", "Bring the letter from the high shrine to the cook.",
+         ["Captain,", "I steamed that letter twice.", "First time to get the salt off. Second time", "because a drawing came up under Pip’s name.", "It’s my stove. He even got the dent right.", "I’ve copied it for you."]),
+        ("Dot", "Lantern Village", "Light all four lanterns above the village.",
+         ["Captain,", "When the last lamp went up, the whole street", "came outside in their nightshirts.", "Old Rue waved at her husband across the bay.", "He’s been gone twelve years.", "Something waved back."]),
+        ("Minnow", "Red Wreck", "Sign the articles and offer Minnow a berth.",
+         ["Captain,", "I owe you a silver for the missing spoon.", "I tied it to the stern so I can hear the current.", "Pike says that’s no way to steer a ship.", "Ask him how many ships he’s had.", "Then ask him how many he’s still got."]),
+        ("Pike", "Red Wreck", "Sign the articles and offer Pike a berth.",
+         ["Captain,", "Minnow says I lost three ships.", "One was a raft. The second’s still tied up", "below the wreck. On a clear day you can", "see it right through the water.", "I’ll give her the third."]),
+        ("Mara", "Crown Reef", "Find all three notes of Mara’s song.",
+         ["You always rush the fourth note.", "I used to wait, just to make you cross.", "Then one night out there I heard somebody", "play it perfectly. Every beat in its place.", "That’s how I knew it wasn’t you.", "I kept looking."])
+    ];
+    readonly Font handwriting = new SystemFont { FontNames = ["Baskerville", "Georgia", "Palatino", "DejaVu Serif"], FontItalic = true };
+    int letter, lettersAtLaunch;
+    int LetterCount => System.Numerics.BitOperations.PopCount((uint)log.Letters);
+    bool Received(int i) => (log.Letters & (1 << i)) != 0;
+
+    void CollectLetter(string kind)
+    {
+        int i = kind switch
+        {
+            "delivered" => 0, "festival" => 1, "diver" => 2, "hunter" => 3,
+            "shell" or "conch" or "pearl" when run.Beach is { Chorus:true } => 4,
+            _ => -1
+        };
+        if (i < 0 || Received(i)) return;
+        log.Letters |= 1 << i;
+        letter = i;
+        log.Save();
+    }
+
+    void OpenPost()
+    {
+        if (!Received(letter) && log.Letters != 0)
+            letter = System.Numerics.BitOperations.TrailingZeroCount((uint)log.Letters);
+        ShowPage(Page.Post);
+    }
+
+    void Stove(Vector2 at,Color color)
+    {
+        void Stroke(params Vector2[] points) => DrawPolyline(points.Select(p=>at+p).ToArray(),color,2.3f,true);
+        Stroke(new(-31,15),new(-30,-17),new(30,-20),new(29,-6),new(23,0),new(28,4),new(27,13),new(-31,15));
+        Stroke(new(-37,-21),new(36,-24));
+        Stroke(new(-24,-21),new(-24,-39),new(-16,-39),new(-16,-22));
+        Stroke(new(-26,15),new(-27,22));
+        Stroke(new(22,14),new(23,22));
+        Stroke(new(-23,8),new(-22,-11),new(7,-12),new(7,8),new(-23,8));
+        Stroke(new(-16,6),new(-13,-5),new(-10,0),new(-6,-9),new(0,6));
+        DrawCircle(at+new Vector2(16,-10),3,color);
+    }
+
+    void IslandPost()
+    {
+        var item = Postbag[letter];
+        bool got = Received(letter);
+        DrawRect(Canvas,new(Dark,.68f));
+        Frame(new(279,79,882,554),new(Dark,.48f),Colors.Transparent,22);
+        Frame(new(279,67,882,554),new("e8c496"),Brass,22);
+        Frame(new(289,77,862,534),new("fbe6b9"),new("ac693f"),15);
+        Frame(new(295,83,850,522),Colors.Transparent,new("bb8252"),12);
+        Color wax = new("aa3634"), sepia = new("7d422b");
+        Label("I S L A N D   P O S T",720,126,18,sepia,bold,462);
+        Label(item.Port,720,173,36,Dark,title,580);
+        DrawLine(new(355,215),new(1085,215),sepia,1.6f,true);
+        Jewel(new(720,215),7,sepia);
+        Vector2 mark = new(1052,153);
+        DrawCircle(mark+new Vector2(0,3),39,new("743128"));
+        DrawCircle(mark,39,wax);
+        DrawArc(mark,33,0,Mathf.Tau,48,new("e59962"),2,true);
+        Rose(mark,24,-.26f);
+        if (got)
+        {
+            int size = log.Large ? 33 : 30;
+            for (int i=0;i<item.Lines.Length;i++)
+            {
+                float y = 273+i*43;
+                DrawLine(new(366,y+8),new(1074,y+8),new(Ink,.12f),1,true);
+                string line = item.Lines[i];
+                float width = handwriting.GetStringSize(line,fontSize:size).X;
+                DrawString(handwriting,new(384,y),line,fontSize:Math.Min(size,(int)(size*670/width)),modulate:Ink);
+            }
+            DrawString(handwriting,new(885,563),"— "+item.From,fontSize:38,modulate:sepia);
+            if (letter==0) Stove(new(420,553),sepia);
+        }
+        else
+        {
+            Label("No letter yet",720,321,32,sepia,title,600);
+            Label(item.Clue,720,394,23,Ink,text,747);
+        }
+        for (int i=0;i<Postbag.Length;i++)
+            Jewel(new(656+i*32,561),i==letter ? 10 : 6,i==letter ? wax : Received(i) ? Ink : new("c89664"));
+        void Turn(int d) => letter = (letter+d+Postbag.Length)%Postbag.Length;
+        Row("Turn the page",720,692,465,()=>Turn(1),$"‹   {letter+1} / {Postbag.Length}   ›",Turn);
+        Row("Back to log",720,762,465,Back);
+    }
+}

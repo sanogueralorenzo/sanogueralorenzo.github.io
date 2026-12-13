@@ -7,6 +7,7 @@ public sealed class CaptainLog
 {
     const string Path = "user://captain.cfg";
     public int Silver, Runs, Wins, Weapon, Charts, Lit, Weapons = 1;
+    public int Letters;
     public Keepsake Charm;
     public int Music = 7, Effects = 8;
     public bool Assist, Still, Large, Fullscreen, Hold = true;
@@ -35,6 +36,7 @@ public sealed class CaptainLog
         Weapon = Number("weapon",0,5);
         if (!Owns(Weapon)) Weapon = 0;
         Charts = Number("charts",0,7);
+        Letters = Number("letters",0,31);
         Lit = Number("lit",0,3);
         Charm = (Keepsake)Number("charm",0,2);
         if (!Owns(Charm)) Charm = Keepsake.Compass;
@@ -57,6 +59,7 @@ public sealed class CaptainLog
         Set("weapons", Weapons);
         Set("weapon", Weapon);
         Set("charts", Charts);
+        Set("letters", Letters);
         Set("lit", Lit);
         Set("charm", (int)Charm);
         Set("music", Music);

@@ -46,10 +46,12 @@ public partial class Game
             case "conch": Say("Mara","When the lights went out, I followed your voice."); break;
             case "pearl": Say("Mara","Sing it back to me. Drown her out."); break;
             case "silence": Say("Mara","She can’t sing over both of us. Now!",2); break;
-            case "post": Say("Wren","Fig’s letter blew to the far shrine. West for honey, north for kites.",5); break;
+            case "post": Say("Wren",Received(0) ? "More post for Fig at the shrine. Pip’s getting good at writing." :
+                "Fig’s letter blew to the far shrine. West for honey, north for kites.",5); break;
             case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
             case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
-            case "delivered": Say("Fig","My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
+            case "delivered": Say("Fig",Received(0) ? "He drew the stove again! Take his bell. Four seconds to recharge." :
+                "My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
             case "landed": if (run.Beach!.Delivering) Say("Wren","Fig’s at the striped stall, east of here."); break;
             case "search":
                 if (run.Stage==2) Say("Mara", "Remember our game? Ring when the needle hits gold.");

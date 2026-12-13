@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Harbor, Gear, Keepsakes, Journal, Settings, Help, Pause, Leave, Blessing, Result, Play }
+    enum Page { Harbor, Gear, Keepsakes, Journal, Post, Settings, Help, Pause, Leave, Blessing, Result, Play }
     readonly CaptainLog log = new();
     readonly VoyageAudio sound = new();
     readonly OceanView3D ocean = new();
@@ -59,6 +59,7 @@ public partial class Game : Node2D
     void Launch()
     {
         banked = 0;
+        lettersAtLaunch = LetterCount;
         ocean.Menu = false;
         ShowPage(Page.Play);
         sound.Cue("signal");
@@ -103,6 +104,7 @@ public partial class Game : Node2D
         sound.Cue(ev.Kind == "lantern" ? $"note{(int)ev.Value}" : ev.Kind);
         ocean.Effect(ev);
         PortEvent(ev.Kind);
+        CollectLetter(ev.Kind);
         switch (ev.Kind)
         {
             case "summit":

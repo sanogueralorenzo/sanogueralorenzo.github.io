@@ -73,6 +73,7 @@ public partial class Game
             case Page.Gear: Loadout(false); break;
             case Page.Keepsakes: Loadout(true); break;
             case Page.Journal: Journal(); break;
+            case Page.Post: IslandPost(); break;
             case Page.Settings: Settings(); break;
             case Page.Help: Help(); break;
             case Page.Pause:
@@ -113,7 +114,7 @@ public partial class Game
         Row(log.Runs == 0 ? "Set sail" : "New voyage",x,444,390,Launch);
         Row("Shipyard",x,515,390,() => ShowPage(Page.Gear,log.Weapon));
         Row("Keepsakes",x,582,390,() => ShowPage(Page.Keepsakes,(int)log.Charm));
-        Row("Captain’s log",x,649,390,() => ShowPage(Page.Journal));
+        Row(log.Letters == 0 ? "Captain’s log" : $"Captain’s log   ·   {LetterCount} / 5 letters",x,649,390,() => ShowPage(Page.Journal));
         Row("Options",x,716,390,() => Open(Page.Settings));
         Row("Quit",x,783,390,CloseGame);
         Label("D E M O     /     O N E   V O Y A G E",x,856,15,Mist,bold,450,true);
@@ -171,10 +172,11 @@ public partial class Game
         for (int i = 0; i < entries.Length; i++)
         {
             bool found = i == 0 || (i == 4 ? log.Wins > 0 : (log.Charts & 1 << (i-1)) != 0);
-            Label(headings[i],720,258+i*86,23,found ? Brass : Mist,title);
-            Label(found ? entries[i] : "Still hidden in the fog",720,291+i*86,20,found ? Paper : Mist,text,802);
+            Label(headings[i],720,242+i*78,23,found ? Brass : Mist,title);
+            Label(found ? entries[i] : "Still hidden in the fog",720,273+i*78,20,found ? Paper : Mist,text,802);
         }
-        Row("Controls",720,690,428,() => Open(Page.Help));
+        Row($"Island post   ·   {LetterCount} / 5",720,636,428,OpenPost);
+        Row("Controls",720,698,428,() => Open(Page.Help));
         Row("Back to harbor",720,760,428,() => ShowPage(Page.Harbor,3));
     }
     void Settings()
@@ -226,6 +228,7 @@ public partial class Game
         Label($"{run.Lit} / 3 lights      ·      {run.Kills} voices freed      ·      {banked} silver",720,497,24,Brass,bold,710);
         Label($"{(int)run.CombatTime/60:00}:{(int)run.CombatTime%60:00} at sea and ashore",720,545,20,Mist);
         Row("Return to harbor",720,636,458,Home);
-        Label(won ? "Thank you for playing the demo" : "Visit the shipyard before your next voyage",720,710,18,Paper);
+        Label(LetterCount > lettersAtLaunch ? "New island post in your captain’s log" :
+            won ? "Thank you for playing the demo" : "Visit the shipyard before your next voyage",720,710,18,Paper);
     }
 }

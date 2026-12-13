@@ -61,6 +61,7 @@ public partial class Game
             case Page.Pause: Resume(); break;
             case Page.Settings or Page.Help: ShowPage(returnPage); break;
             case Page.Leave: ShowPage(Page.Pause); break;
+            case Page.Post: ShowPage(Page.Journal); break;
             case Page.Result: Home(); break;
             case Page.Gear or Page.Journal or Page.Keepsakes: ShowPage(Page.Harbor); break;
         }

@@ -1,6 +1,6 @@
 # Boats ’n’ Beasts · The Last Light
 
-Follow your sister’s signal through three passages. Climb to the beacons, fish for the cooks, hunt buried treasure and fight the drowned choir at sea and on foot. Silver, equipment and recovered charts carry over between voyages.
+Follow your sister’s signal through three passages. Climb to the beacons, fish for the cooks, hunt buried treasure and fight the drowned choir at sea and on foot. Silver, equipment, letters and recovered charts carry over between voyages.
 
 ## Play on macOS
 
