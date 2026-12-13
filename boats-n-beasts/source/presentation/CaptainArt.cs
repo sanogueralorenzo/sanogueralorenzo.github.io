@@ -83,7 +83,7 @@ public static class CaptainArt
         tail.Polygon([new(-.041f,0,0),new(.04f,0,0),new(.027f,0,.196f),new(0,0,.121f),new(-.036f,0,.147f)], Scarf, Up);
         tail.Tube([new(-.039f,0,0),new(-.033f,0,.147f)],.006f,Gold,5);
         Part(knot, "Tail", Vector3.Back*.162f, tail);
-        Animate(root, 0, 0, 0, 0, 0,null,0);
+        Animate(root, 0, 0, 0, 0, 0, 0,null,0);
         return root;
     }
 
@@ -131,13 +131,13 @@ public static class CaptainArt
             if (i == 0) continue;
             art.Polygon([Up*.05f,rim[i-1],rim[i]], Ink, Up);
         }
-        art.Tube(rim, .014f, Gold, 5);
+        art.Tube(rim, .019f, new("ffd47048"), 6);
         art.Tube([new(-.118f,.094f,-.117f),new(0,.105f,-.168f),new(.118f,.094f,-.117f)],.014f,Scarf);
         art.Crystal(new(0,.124f,-.175f),new(.033f,.046f,.022f), Ivory);
         art.Sphere(Up*.17f,Vector3.One*.018f,Gold);
         var quill = new Vector3(-.144f,.113f,.036f);
-        var end = new Vector3(-.342f,.197f,.152f);
-        art.Tube([quill,quill.Lerp(end,.62f)+Up*.023f,end],[.007f,.039f,.002f],Ivory,7);
+        var end = new Vector3(-.382f,.219f,.166f);
+        art.Tube([quill,quill.Lerp(end,.62f)+Up*.023f,end],[.009f,.052f,.002f],new("fff1b04a"),7);
         art.Tube([quill,quill.Lerp(end,.55f),end],.004f,Gold,5);
         return art;
     }
@@ -157,7 +157,7 @@ public static class CaptainArt
         leg.GetNode<Node3D>(ShoePath).Position = reach;
     }
 
-    public static void Animate(Node3D root, float clock, float speed, float strike, float dash, float hurt, Crossing? ladder, float elevation)
+    public static void Animate(Node3D root, float clock, float speed, float strike, int combo, float dash, float hurt, Crossing? ladder, float elevation)
     {
         var hips = root.GetNode<Node3D>(HipsPath);
         var body = hips.GetNode<Node3D>(CoatPath);
@@ -179,7 +179,8 @@ public static class CaptainArt
         crescent.Visible = !ladder.HasValue;
         float step = Mathf.Sin(clock * 17) * speed;
         float thrust = Mathf.Sin(strike * Mathf.Pi);
-        float swing = Mathf.SmoothStep(.08f,.86f,strike);
+        float swing = (combo == 2 ? -1 : 1) * (.5f-Mathf.SmoothStep(.18f,.95f,strike)) * thrust;
+        float finish = combo == 3 ? thrust : 0;
         if (ladder is { } path)
         {
             float phase = Mathf.Pi*path.Rungs*(elevation-path.Bottom)/(path.Top-path.Bottom);
@@ -201,15 +202,16 @@ public static class CaptainArt
         }
         else
         {
-            hips.Position = Up * (.215f + .032f*Mathf.Abs(step) + .004f*Mathf.Sin(clock*3) - .035f*dash);
-            port.Rotation = new(.78f*step-.5f*dash,0,.055f);
-            starboard.Rotation = new(-.78f*step+.7f*dash,0,-.055f);
-            body.Rotation = new(-.23f*speed-.61f*dash+.29f*hurt,.19f*step+(.5f-swing)*thrust*1.35f,.22f*hurt);
+            hips.Position = Up * (.215f + .032f*Mathf.Abs(step) + .004f*Mathf.Sin(clock*3) - .035f*dash - .038f*finish)
+                + Fore*(.053f*thrust) + Right*(.06f*swing);
+            port.Rotation = new(.78f*step-.5f*dash-.29f*finish,0,.055f+.22f*finish);
+            starboard.Rotation = new(-.78f*step+.7f*dash+.45f*finish,0,-.055f-.22f*finish);
+            body.Rotation = new(-.23f*speed-.61f*dash+.29f*hurt-.24f*finish,.19f*step+swing*(1.56f+1.22f*finish),.22f*hurt-.37f*swing);
             sleeve.Rotation = new(-.64f*step-.76f*thrust-.72f*dash,0,-.15f-.63f*thrust);
-            bell.Rotation = new(.14f+.55f*step+.64f*thrust-.68f*dash,(.45f-swing)*thrust*2.7f-.4f,.2f+.75f*thrust);
+            bell.Rotation = new(.14f+.55f*step+.64f*thrust-.68f*dash,swing*2.86f-.4f,.2f+.75f*thrust);
         }
         body.GetNode<Node3D>(HeadPath).Rotation = new(.18f+.09f*speed,-.13f*step,.045f*Mathf.Sin(clock*2.7f));
-        ribbon.Rotation = new(.78f-.61f*speed-.22f*dash+.14f*Mathf.Sin(clock*4),-.43f+.21f*Mathf.Sin(clock*7),.37f);
+        ribbon.Rotation = new(.78f-.61f*speed-.22f*dash+.14f*Mathf.Sin(clock*4),-.43f+.21f*Mathf.Sin(clock*7)-swing,.37f);
         ribbon.GetNode<Node3D>(TailPath).Rotation = new(.33f*Mathf.Sin(clock*9.2f),.44f*Mathf.Sin(clock*7.3f),.42f*Mathf.Sin(clock*5));
     }
 }

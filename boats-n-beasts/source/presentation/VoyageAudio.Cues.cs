@@ -200,5 +200,11 @@ public partial class VoyageAudio
         cues["calm"] = cues["wave"];
         cues["pull"] = cues["mineDrop"];
         cues["barrel"] = cues["heal"];
+        Add("brace", .19f, -13, t => Wood(987.77f,t) + .45f*Wood(1480,t-.047f), gap: 290);
+        Add("backhand", .3f, -14, t => Swish(t, 690) + .23f * Wood(1174.66f,t-.034f), .08f);
+        Add("finish", .52f, -13, t => Swish(t, 310) + .64f * Impact(t, 94) + .38f * Bell(587.33f,t-.055f), .06f);
+        Add("fallingStars", 1.25f, -13, t => Organ(146.83f,t) + .78f * Organ(130.81f,t-.4f) + .72f * Organ(110,t-.8f)
+            + .78f * (Wood(587.33f,t) + Wood(523.25f,t-.4f) + Wood(440,t-.8f))
+            + .13f * Sin(1174.66f*t - 360*t*t) * Sin(.4f*t), gap: 400);
     }
 }

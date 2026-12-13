@@ -29,7 +29,7 @@ public partial class Game
     }
     SailInput ReadSail()
     {
-        var move = Steering();
+        var move = run.Beach != null && dashInput is V2 direction && direction != default ? direction : Steering();
         if (heldSteering != default)
         {
             if (move != default && V2.Dot(V2.Normalize(move),V2.Normalize(heldSteering)) > .9f) move = default;
@@ -47,10 +47,11 @@ public partial class Game
         if (!fire) confirmHeld = false;
         bool back = Button(JoyButton.B);
         if (!back) backHeld = false;
-        bool boost = dashTapped || run.Beach == null &&
+        bool boost = dashInput.HasValue || run.Beach == null &&
             (Down(Key.Space) || Down(Key.Shift) || back && !backHeld || Input.IsMouseButtonPressed(MouseButton.Right));
         var input = new SailInput(move, boost, !confirmHeld && (attackTapped || run.Beach!=null && fire && log.Hold), interact, destination);
-        interact = attackTapped = dashTapped = false;
+        interact = attackTapped = false;
+        dashInput = null;
         return input;
     }
     void BrowseStick()
@@ -125,7 +126,7 @@ public partial class Game
                         destination = V2.Distance(point,run.Dock)<160 ? run.Dock : point;
                     }
                 }
-                if (mouse.ButtonIndex == MouseButton.Right) dashTapped = true;
+                if (mouse.ButtonIndex == MouseButton.Right) dashInput = Steering();
             }
             else if (mouse.ButtonIndex == MouseButton.Left)
             {
@@ -170,7 +171,7 @@ public partial class Game
         {
             if (k is Key.E or Key.Enter || joy == JoyButton.A) interact = true;
             if (k == Key.F || joy == JoyButton.X) attackTapped = true;
-            if (k is Key.Space or Key.Shift || joy == JoyButton.B) dashTapped = true;
+            if (k is Key.Space or Key.Shift || joy == JoyButton.B) dashInput = Steering();
             return;
         }
         if (joy == JoyButton.B) Back();

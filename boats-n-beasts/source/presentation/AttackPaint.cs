@@ -7,29 +7,28 @@ public partial class ShoreEffects
     static readonly Color Ruby = new("ff244a"), Shade = new("670e40");
     void CounterMark(Shore shore)
     {
-        float lead = float.PositiveInfinity;
-        foreach (var cue in shore.Warnings)
-            if (cue.Contains(shore.Position)) lead = Mathf.Min(lead,cue.Remaining);
-        float wait = lead-shore.CounterWindow;
+        float wait = shore.CounterIn;
         if (wait>.55f) return;
         var p = Point(shore.Position,.29f);
         bool ready = wait<=0;
-        float gap = .32f+.43f*Mathf.Max(0,wait)/.55f;
+        float close = 1-Mathf.SmoothStep(0, .15f, wait);
+        float gap = .32f+.43f*wait/.55f;
         if (ready)
         {
             paint.Arc(p,.31f,0,Mathf.Tau,.043f,Navy,32);
             paint.Arc(p,.31f,0,Mathf.Tau,.024f,Pearl,32);
         }
+        p += GetViewport().GetCamera3D().GlobalBasis.Z * 3.5f;
         for (int side=-1;side<=1;side+=2)
         {
             var axis=Vector3.Right*side;
             var tip=p+axis*gap;
             for (int sign=-1;sign<=1;sign+=2)
             {
-                var wing=Vector3.Back*(.138f*sign);
+                var wing=Vector3.Back*((.138f+.042f*close)*sign);
                 var end=tip+axis*.128f+wing;
                 paint.Ribbon(tip-axis*.02f,end,.058f,.037f,Navy);
-                paint.Ribbon(tip,end,.034f,.014f,ready ? Gold : Pearl);
+                paint.Ribbon(tip,end,.034f+.012f*close,.014f+.012f*close,ready ? Gold : Pearl);
                 if (!ready) continue;
                 var tail=tip+axis*.32f;
                 paint.Triangle(tip,end,tail,Navy);

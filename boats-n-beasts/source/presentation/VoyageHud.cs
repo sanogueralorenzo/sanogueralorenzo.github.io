@@ -115,7 +115,9 @@ public partial class Game
             Label(beach switch
             {
                 { Delivering:true } => "Bring the letter to Fig’s striped stall by the pier.",
+                { Caught:true, Fed:false } => $"Bring the {Fish} to {Cook} at the striped stall by the pier.",
                 { BeaconLit:true } => "The beacon is lit. Return to your ship at the pier.",
+                { Asked:true, Caught:false } => $"Cast a line in the fishing cove. {Cook} needs a {Fish}.",
                 { LetterReturned:true } => "Fig’s bell recharges Pulse faster. Climb to the beacon.",
                 { AskedWren:true } => "Find Fig’s letter at the shrine on the far ridge.",
                 { Secret:Secret.Chest } => "Follow the red pennants beyond the pine to Wren’s post.",
@@ -164,7 +166,7 @@ public partial class Game
         }
         var boss = beach?.Crown ?? run.Enemies.Find(e => e.Kind == EnemyKind.Vesper);
         Frame(new(513,25,414,60),new(Dark,.86f),new(Brass,.65f),14);
-        Label(Goal(),720,53,22,run.CanDock || run.CanInteractAshore ? Brass : Paper,bold,377);
+        Label(Goal(),720,53,22,beach is { Silenced:true } ? SeaGlass : run.CanDock || run.CanInteractAshore ? Brass : Paper,bold,377);
         if (boss is { Health: > 0 })
         {
             Bar(535,79,370,10,boss.Health/boss.MaxHealth,Danger);
@@ -203,9 +205,12 @@ public partial class Game
         else if (run.Mode == VoyageMode.Ashore)
         {
             if (beach.Signal.HasValue) Bar(602,105,236,12,beach.SignalProgress,run.Risky ? Brass : SeaGlass);
-            if (beach.Searching || beach.Wave==0 || run.LitHere && !run.AtPier) TrailGuide(beach);
-            else if (beach.Seeking) Marker(run.Island.Position+beach.Relic,"Chart scrap",Brass);
-            else if (beach.Clear && !run.LitHere && !run.AtBell) Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
+            if (beach.Seeking) Marker(run.Island.Position+beach.Relic,"Chart scrap",Brass);
+            else if (beach.Clear && !run.LitHere && beach.Position.Length() <= beach.Map.Areas[5].Radius)
+            {
+                if (!run.AtBell) Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
+            }
+            else if (beach.Exploring && !(run.LitHere && run.AtPier)) TrailGuide(beach);
             if (counterLife > 0) Label("PERFECT COUNTER",720,182,22,SeaGlass,bold,320,true);
             else if (beach.Riposte > 0) Label($"[ {Strike} ]   Counter",720,182,22,Brass,bold,320,true);
         }
@@ -262,10 +267,12 @@ public partial class Game
                 area.Lantern && !area.Released ? "Float Sal’s lantern at the overlook above your ship" :
                 area.Chorus && !area.Clear ? "Mara will silence Vesper at the start of each verse" :
                 area.Lights is >0 and <4 && area.Secret==Secret.Relay ? $"Light the rooftops   ·   {area.Lights}/4 lanterns" :
-                area.Delivering ? "Take the letter to Fig by the pier" : area.AskedWren && !area.Mail ? "Find Fig’s letter at the far shrine" :
-                area.Caught && !area.Fed ? $"Bring the {Fish} to {Cook}" :
-                area.Asked && !area.Fed ? $"Catch a {Fish} in the cove" :
-                area.Dug && !area.Rigged ? "Bring the tackle to the torn sail" : "";
+                area.Delivering && area.Position.X<area.Site(Stop.Kite).X && area.Position.Y<area.Site(Stop.Kite).Y ? "Ride the kite to the cove, then head east to Fig" :
+                area.Delivering ? "Take the letter to Fig at the striped stall by the pier" :
+                area.AskedWren && !area.Mail ? "Find Fig’s letter at the northwest shrine" :
+                area.Caught && !area.Fed ? $"Bring the {Fish} to {Cook} by the pier" :
+                area.Asked && !area.Fed ? $"Catch a {Fish} in the {Bank(Stop.Angler)} cove" :
+                area.Dug && !area.Rigged ? $"Find the rigger across the {Bank(Stop.Rigger)} bridge by the pier" : "";
             if (errand.Length>0)
             {
                 Frame(new(379,810,682,49),new(Dark,.86f),new(SeaGlass,.46f),12);

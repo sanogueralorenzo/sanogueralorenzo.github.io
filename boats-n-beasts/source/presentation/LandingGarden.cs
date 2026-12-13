@@ -207,12 +207,15 @@ public static partial class EnvironmentArt3D
                 art.Tube(p+Vector3.Up*.32f,p+Vector3.Up*.374f,.081f,.081f,Brass,8);
                 art.Tube(p+Vector3.Up*.398f,p+Vector3.Up*.442f,.078f,.071f,Nightwood,7);
             }
-            var lamp = P(sign*.51f,.38f,5.11f);
-            art.Tube(lamp,lamp+Vector3.Up*.63f,.068f,.045f,Nightwood,6);
+            var post = P(sign*.468f,.38f,5.11f);
+            var lamp = post + Vector3.Right*(sign*.39f);
+            art.Tube(post,lamp+Vector3.Up*.31f,.066f,.052f,Nightwood,6);
+            art.Tube(post+Vector3.Up*.29f,lamp+Vector3.Up*.29f,.051f,.051f,Nightwood,6);
+            art.Tube(post,post+Vector3.Up*.36f,.069f,.056f,Nightwood,6);
             art.Tube(lamp+Vector3.Up*.29f,lamp+Vector3.Up*.365f,.167f,.107f,Brass,7);
             art.Ellipsoid(lamp+Vector3.Up*.52f,P(.14f,.219f,.14f),Lamp,8,5);
             art.Tube(lamp+Vector3.Up*.7f,lamp+Vector3.Up*.845f,.203f,.022f,Jade,7);
-            art.Lights.Add((lamp+Vector3.Up*.52f,.97f,false));
+            art.Lights.Add((lamp+Vector3.Up*.52f,.74f,false));
             var foot = P(sign*2.11f,Plateau,3.74f);
             var top = foot + Vector3.Up*1.89f;
             art.Tube(foot,top,.088f,.063f,Nightwood,7);

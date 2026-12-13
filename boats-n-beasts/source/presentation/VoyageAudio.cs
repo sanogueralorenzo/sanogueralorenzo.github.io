@@ -13,7 +13,7 @@ public partial class VoyageAudio : Node
     readonly Vector2[] buffer = new Vector2[1024];
     readonly Score score = new();
     float musicLevel, effectsLevel, duck, stride;
-    bool paused, onBeat;
+    bool paused, onBeat, bracing;
     int limiter = -1;
 
     public override void _Ready()
@@ -58,6 +58,9 @@ public partial class VoyageAudio : Node
         bool beat = shore is { Secret: Secret.Chimes, Searching: true, OnBeat: true };
         if (beat && !onBeat) Cue("beat");
         onBeat = beat;
+        bool brace = shore is { CounterIn: <= .15f };
+        if (brace && !bracing && !paused) Cue("brace");
+        bracing = brace;
         float blossom = shore is { Secret: Secret.Chest, Exploring: true, Flying: false, LookingBack: false }
             ? .32f + .68f * shore.Elevation / shore.Map.Peak : 0;
         score.Blossom = Mathf.Lerp(score.Blossom, blossom, ease);

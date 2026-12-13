@@ -13,8 +13,8 @@ public partial class Game : Node2D
     Page page;
     readonly Stack<(Page Page,int Focus)> history = new();
     int banked, focus, device = -1;
-    bool closing, backgrounded, paused, interact, confirmHeld, attackTapped, dashTapped, backHeld, stickHeld;
-    V2? destination;
+    bool closing, backgrounded, paused, interact, confirmHeld, attackTapped, backHeld, stickHeld;
+    V2? destination, dashInput;
     float clock, screenAge, messageLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
     string recovery = "", meal = "", message = "", firstLine = "", speaker = "";
     bool Pad => device >= 0;
@@ -81,7 +81,8 @@ public partial class Game : Node2D
         focus = index;
         buttons.Clear();
         pressed = -1;
-        interact = attackTapped = dashTapped = false;
+        interact = attackTapped = false;
+        dashInput = null;
         heldSteering = default;
         backHeld = Button(JoyButton.B);
         stickHeld = Stick.LengthSquared() > .23f;
@@ -108,7 +109,13 @@ public partial class Game : Node2D
     void Dispatch(GameEvent ev)
     {
         if (run.Mode!=VoyageMode.Victory || ev.Kind!="bell")
-            sound.Cue(ev.Kind == "lantern" ? $"note{(int)ev.Value}" : ev.Kind);
+            sound.Cue(ev.Kind switch
+            {
+                "lantern" => $"note{(int)ev.Value}",
+                "slash" when ev.Value == 3 => "finish",
+                "slash" when ev.Value == 2 => "backhand",
+                _ => ev.Kind
+            });
         ocean.Effect(ev);
         PortEvent(ev.Kind);
         CollectLetter(ev.Kind);
@@ -116,6 +123,11 @@ public partial class Game : Node2D
         {
             case "answer":
                 Say("Nell", "Light all three beacons. Mara will know it’s you.", 4);
+                break;
+            case "wave" when run.Stage == 0 && run.Beach != null && log.Lit == 0:
+                if (ev.Value == 2) Say("Nell", "Out of the circle before it bursts!", 3);
+                if (ev.Value == 3) Say("Nell", "Dodge sideways across the narrow lanes.", 3);
+                if (ev.Value == 5) Say("Nell", "Get close to the singer. It’s safe inside the rings.", 3.5f);
                 break;
             case "summit":
                 if (run.Stage == 0) Say("Nell", "When the arrows close, dodge. Then strike!", 4);
@@ -140,6 +152,14 @@ public partial class Game : Node2D
                 break;
             case "boss":
                 Say("Vesper", "I keep the voices of the lost. Do you want to hear hers?");
+                break;
+            case "silence":
+                Say("Mara",ev.Value switch
+                {
+                    0 => "The shells! I can sing again.",
+                    1 => "Hear us now, Vesper?",
+                    _ => "Leave the fourth note to me."
+                },2);
                 break;
             case "burrow":
                 Say("Mara", ev.Value == 1 ? "Don’t listen. That’s my voice, but it isn’t me." : "I can see your sail!");
@@ -249,7 +269,11 @@ public partial class Game : Node2D
             ShowPage(won ? Page.Reunion : Page.Result);
         }
         else if (run.Mode == VoyageMode.Sailing)
-            Say("Nell", run.Choosing ? "Green for shelter. Gold for the wreck. You choose." : "Those lights in the storm are moving.");
+        {
+            if (run.Deckhand == Stop.Diver) Say("Minnow","My spoon says the tide’s turning. Keep moving so I can lay mines.",5);
+            else if (run.Deckhand == Stop.Hunter) Say("Pike","Lights in the storm, Captain. I’ll pull them in close.",5);
+            else Say("Nell", run.Choosing ? "Green for shelter. Gold for the wreck. You choose." : "Those lights in the storm are moving.");
+        }
         else if (run.Mode == VoyageMode.Landing) messageLife = 0;
         else if (run.Mode == VoyageMode.Ashore)
             Say("Nell", "Golden lamps mark the climb. The other paths are yours.", 4);

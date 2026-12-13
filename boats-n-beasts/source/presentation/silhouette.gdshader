@@ -9,5 +9,8 @@ void fragment() {
     float covered = smoothstep(focus.w,focus.w+.28,front)*smoothstep(.12,.35,hit.z/hit.w-VERTEX.z);
     float stripe = smoothstep(.23,.37,fract((FRAGCOORD.x+FRAGCOORD.y)/9.));
     ALBEDO = mix(vec3(.77,.46,.13),vec3(1.,.76,.31),stripe);
-    ALPHA = covered*.68;
+    if (focus.w < 1.) {
+        ALBEDO = mix(vec3(.012,.025,.065),vec3(.22,1.,.88),stripe);
+    }
+    ALPHA = covered*.86;
 }

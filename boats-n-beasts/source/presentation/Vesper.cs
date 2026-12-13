@@ -60,7 +60,7 @@ public static partial class ShoreChoir
         {
             int phase = e.Health <= e.MaxHealth * Shore.LastVerse ? 2 : e.Health <= e.MaxHealth * Shore.SecondVerse ? 1 : 0;
             float call = SmoothStep(0, .82f, e.Windup);
-            float release = SmoothStep(.88f, 1, e.Windup) + e.Recovery * e.Recovery;
+            float release = Max(rig.Beat, e.Recovery * e.Recovery);
             float drift = Sin(t * 2.3f);
             body.Position = new(0, 1.092f + .068f * drift + .207f * call - .264f * release, .195f * call - .244f * release);
             body.Rotation = new(.426f + .14f * call - .287f * release, .067f * Sin(t * 1.67f), .069f * Sin(t * 1.43f));
@@ -70,7 +70,7 @@ public static partial class ShoreChoir
             eclipse.Position = halo.Position - Vector3.Back * .084f;
             eclipse.Rotation = new(.12f, 0, -t * .38f);
             voice.Position = new(0, -.213f, -.6f);
-            voice.Scale = new(1 + .82f * call, .61f + .94f * call + .23f * phase + .14f * Sin(5 * t), 1);
+            voice.Scale = new(1 + .82f * call, .61f + .94f * call + .23f * phase - .39f * release + .14f * Sin(5 * t), 1);
             for (int i = 0; i < face.Length; i++)
             {
                 int side = 2 * i - 1;

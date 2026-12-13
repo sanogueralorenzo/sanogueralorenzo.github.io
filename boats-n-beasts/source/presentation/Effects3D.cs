@@ -7,7 +7,7 @@ namespace BoatsNBeasts;
 public partial class Effects3D : Node3D
 {
     static readonly Color Foam = new("f5ebcd"), Aqua = new("82dcca"), Coral = new("ff765a"),
-        Cream = new("ffd382"), Magic = new("b59aed"), Ink = new("163742");
+        Cream = new("ffd382"), Magic = new("b59aed"), Rose = new("ed2756"), Ink = new("163742");
     readonly List<Sample> wake = new(80), skiffWake = new(32);
     readonly Dictionary<Shot, List<Sample>> trails = new();
     readonly Dictionary<int, List<Sample>> creatureWakes = new();
@@ -179,29 +179,49 @@ public partial class Effects3D : Node3D
         }
     }
 
-    void DrawBlastWarning(Vector3 center, float radius, float progress)
+    void FallingStar(Shot s)
     {
-        foam.Arc(center, radius, 0, Mathf.Tau, .048f, Fade(Ink, .80f), 36);
-        center.Y += .003f;
-        foam.Arc(center, radius, 0, Mathf.Tau, .024f, Fade(Coral, .68f + progress * .23f), 36);
-        if (progress > .05f)
-            foam.Arc(center, radius - .076f, -Mathf.Pi * .5f, Mathf.Tau * progress, .024f, Fade(Cream, .74f), 32);
+        var center = World(s.Target,.066f);
+        float radius = s.Radius*.01f;
+        float heat = 1 - Mathf.SmoothStep(0,.66f,s.Life);
+        var fill = Fade(Rose,.16f + .33f*heat);
+        var rim = Coral.Lerp(Cream,heat);
+        for (int i=0; i<32; i++)
+        {
+            var a = Ray(i*Mathf.Tau/32);
+            var b = Ray((i+1)*Mathf.Tau/32);
+            foam.Triangle(center,center+a*radius,center+b*radius,fill);
+            if (i%8 != 4) continue;
+            var side = new Vector3(-a.Z,0,a.X)*.12f;
+            var basePoint = center+a*(radius-.025f);
+            foam.Triangle(basePoint-side,basePoint+side,basePoint-a*(.12f+.28f*heat),rim);
+        }
+        foam.Arc(center,radius,0,Mathf.Tau,.052f,Ink,32);
+        foam.Arc(center,radius,0,Mathf.Tau,.027f,rim,32);
+        if (heat>0) foam.Arc(center,radius*heat,0,Mathf.Tau,.027f,Fade(Foam,heat),32);
+
+        Vector3 At(float age)
+        {
+            float t = age/s.FlightDuration;
+            return World(s.Position-s.Velocity*(s.Age-age),.12f+.4f*(1-t)+Mathf.Sin(t*Mathf.Pi)*1.8f);
+        }
+        var head = At(s.Age);
+        var tail = At(Mathf.Max(0,s.Age-.22f));
+        foam.Ribbon(tail,head,0,.126f,Fade(Coral,.77f));
+        foam.Ribbon(tail,head,0,.065f,Cream);
+        var up = new Vector3(0,.48f,-.88f);
+        for (int sign=-1;sign<=1;sign+=2)
+        {
+            foam.Triangle(head-Vector3.Right*.096f,head+Vector3.Right*.096f,head+up*(sign*.29f),Foam);
+            foam.Triangle(head-up*.094f,head+up*.094f,head+Vector3.Right*(sign*.22f),Cream);
+        }
     }
 
     void DrawShot(Shot s)
     {
+        if (s.Hostile) { FallingStar(s); return; }
         var p = World(s.Position, s.Kind == WeaponKind.Mine ? .1f : .24f);
         var dir = World(OceanWorld.Unit(s.Velocity),0)*100;
-        if (s.Hostile)
-        {
-            float flight = Mathf.Clamp(s.Age / s.FlightDuration, 0, 1);
-            DrawBlastWarning(World(s.Target, .066f), s.Radius * .01f, flight);
-            p.Y = .12f + .4f * (1 - flight) + Mathf.Sin(flight * Mathf.Pi) * 1.8f;
-            Ball(p, Vector3.One * .27f, new("733b3c"));
-            Ball(p + new Vector3(-.025f, .07f, -.025f), Vector3.One * .20f, Coral);
-            Ball(p + Vector3.Up * .17f, Vector3.One * .055f, Cream);
-            return;
-        }
         if (s.Kind == WeaponKind.Arcane)
         {
             if (trails.TryGetValue(s,out var trail))
@@ -303,12 +323,14 @@ public partial class Effects3D : Node3D
     {
         float t = e.Time / Enemy.EmergenceDuration;
         if (t >= 1.5f) return;
-        var p = World(e.Position,.063f);
-        float scale = e.Radius / 27;
+        DrawSurf(World(e.Position,.063f),t,e.Radius / 27,e.Id);
+    }
+    void DrawSurf(Vector3 p, float t, float scale, int seed)
+    {
         var shadow = Fade(Ink,.92f*(1 - Mathf.SmoothStep(.04f,.81f,t)));
         float fade = 1 - Mathf.SmoothStep(.66f,1.5f,t);
         float radius = scale * (.38f + .44f*t);
-        Vector3 Crest(int i) => Ray(Mathf.Tau*i/24)*radius*(1+.061f*Mathf.Sin(e.Id+i*1.57f));
+        Vector3 Crest(int i) => Ray(Mathf.Tau*i/24)*radius*(1+.061f*Mathf.Sin(seed+i*1.57f));
         for (int i=0;i<24;i++)
         {
             var edge = Crest(i);
@@ -323,7 +345,7 @@ public partial class Effects3D : Node3D
         {
             float jump = t-.13f-i%4*.054f;
             if (jump<=0 || jump>=1) continue;
-            var dir = Ray(e.Id+i*2.4f);
+            var dir = Ray(seed+i*2.4f);
             float height = jump*(1-jump)*(.94f+i%5*.49f);
             var tip = p+scale*(dir*(.23f+.73f*jump) + Vector3.Up*height);
             var heel = p+scale*(dir*(.19f+.34f*jump) + Vector3.Up*height*.23f);
@@ -370,6 +392,12 @@ public partial class Effects3D : Node3D
             }
             foam.Arc(b.P, .28f + t * .48f, .3f, 4.8f, .02f, Fade(Foam, alpha * .45f));
             return;
+        }
+        if (b.Kind == "calm" && t >= .17f)
+        {
+            var at = b.P.Lerp(b.End,Mathf.SmoothStep(.12f,.8f,t));
+            at.Y = .063f;
+            DrawSurf(at,(t-.17f)*1.82f,2.4f,0);
         }
         if (b.Kind is "bloomExplosion" or "bossExplosion")
         {

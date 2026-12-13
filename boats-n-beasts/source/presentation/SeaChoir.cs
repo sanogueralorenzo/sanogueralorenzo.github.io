@@ -72,10 +72,11 @@ public partial class SeaChoir : Node3D
     public static void Animate(Node3D root, Enemy e, float clock)
     {
         var choir = (SeaChoir)root;
-        if (e.HitFlash > 0 || choir.flashing)
+        float flash = e.Health > 0 ? e.HitFlash : 0;
+        if (flash > 0 || choir.flashing)
         {
-            foreach (var part in choir.parts) part.SetInstanceShaderParameter(Hit, e.HitFlash * 7);
-            choir.flashing = e.HitFlash > 0;
+            foreach (var part in choir.parts) part.SetInstanceShaderParameter(Hit, flash * 7);
+            choir.flashing = flash > 0;
         }
         float t = clock * e.SpeedMultiplier + e.Id * 2.4f;
         float follow = Mathf.SmoothStep(.83f, 1, e.Recovery);

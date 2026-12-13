@@ -16,7 +16,7 @@ public static partial class ShoreChoir
     {
         public Action<Enemy, float> Pose = null!;
         public readonly List<MeshInstance3D> Pieces = [];
-        public float Flash;
+        public float Flash, Beat, LastPose;
 
         public Node3D Part(string name, Action<ActorGeometry> build, Node3D? parent = null)
         {
@@ -48,10 +48,19 @@ public static partial class ShoreChoir
         return rig;
     }
 
-    public static void Animate(Node3D root, Enemy e, float clock)
+    public static void Animate(Node3D root, Enemy e, float clock, List<AttackCue> cues)
     {
         var rig = (Rig)root;
         float hit = Clamp(e.HitFlash * 8, 0, 1);
+        hit *= e.Kind == EnemyKind.Vesper ? .23f : .61f;
+        if (e.Kind == EnemyKind.Vesper)
+        {
+            rig.Beat = MoveToward(rig.Beat, 0, (e.Time-rig.LastPose)*5);
+            rig.LastPose = e.Time;
+            foreach (var cue in cues)
+                if (cue.Owner == e)
+                    rig.Beat = Max(rig.Beat,1-SmoothStep(0,.24f,cue.Remaining));
+        }
         if (rig.Flash != hit)
         {
             rig.Flash = hit;

@@ -22,9 +22,10 @@ public partial class OceanView3D : Node3D
     readonly ShoreEffects shoreEffects = new();
     Node3D boat = null!, hero = null!, skipper = null!;
     public int? PreviewFitting;
-    (int Weapon,int Stage,int Rigging)? fitting;
+    (int Weapon,int Rank,int Rigging,Stop Hand)? fitting;
     public float Finale { get; private set; }
-    float pitch, arrival, night = .64f, squall, panorama, soaring;
+    V2 diveTravel;
+    float diveEnd, pitch, arrival, night = .64f, squall, panorama, soaring;
     public V2? Destination { set => effects.Destination = value; }
 
     static readonly StringName FocusParameter = "focus";
@@ -69,7 +70,7 @@ public partial class OceanView3D : Node3D
         creatures.Clear();
         effects.Reset();
         shoreEffects.Reset();
-        pitch = Finale = Impact = LandZoom = arrival = squall = panorama = soaring = 0;
+        diveEnd = pitch = Finale = Impact = LandZoom = arrival = squall = panorama = soaring = 0;
         night = .64f;
         Camera = Home;
         stage.Follow(Camera, 9.38f);
@@ -78,6 +79,13 @@ public partial class OceanView3D : Node3D
     public void Effect(GameEvent ev)
     {
         if (ev.Kind == "hurt") Impact = 1;
+        if (ev.Kind == "calm")
+        {
+            diveEnd = Clock + .9f;
+            var delta = Voyage.Dock - ev.Position;
+            diveTravel = ReducedMotion ? V2.Zero : delta * (200 / Math.Max(200,delta.Length()));
+            ev = ev with { End = ev.Position + diveTravel };
+        }
         if (Voyage.Beach != null || ev.Kind is "swipe" or "note" or "slam") shoreEffects.Play(ev);
         else effects.Effect(ev);
     }
@@ -175,7 +183,7 @@ public partial class OceanView3D : Node3D
 
         var subject = hero.Visible ? hero : boat;
         Highlight(subject);
-        silhouette.SetShaderParameter(FocusParameter,new Vector4(subject.Position.X,subject.Position.Y,subject.Position.Z,hero.Visible ? .92f : 1.36f));
+        silhouette.SetShaderParameter(FocusParameter,new Vector4(subject.Position.X,subject.Position.Y,subject.Position.Z,hero.Visible ? .78f : 1.36f));
         SyncEnemies();
         if (!Menu) effects.Sync(Voyage, Clock, dt);
         shoreEffects.Sync(Voyage, Clock, Finale, ReducedMotion);
@@ -248,17 +256,20 @@ public partial class OceanView3D : Node3D
     void SyncBoat()
     {
         int weapon = PreviewFitting ?? Voyage.Weapon;
-        var signature = (weapon,Voyage.Stage,Voyage.Rigging);
+        int rank = Math.Max(1,Voyage.Weapons[weapon]);
+        var crew = Voyage.Stage==2 || Voyage.Mode==VoyageMode.Returning ? Voyage.Deckhand : Stop.None;
+        var signature = (weapon,rank,Voyage.Rigging,crew);
         if (fitting != signature)
         {
             fitting = signature;
             boat?.QueueFree();
-            boat = ActorArt3D.Boat(weapon,Math.Max(1,Voyage.Weapons[weapon]),Voyage.Rigging);
+            boat = ActorArt3D.Boat(weapon,rank,Voyage.Rigging);
             skipper = boat.GetNode<Node3D>("Sculpture/Skipper");
-            if (Voyage.Stage==2 && Voyage.Deckhand!=Stop.None)
+            if (crew!=Stop.None)
             {
-                var hand = SalvageArt.Local(Voyage.Deckhand);
-                hand.Position = new(.236f,.45f,.461f);
+                var hand = SalvageArt.Local(crew);
+                hand.Position = new(.188f,.45f,.608f);
+                if (crew==Stop.Diver) hand.RotateY(Mathf.Pi);
                 hand.Scale = Vector3.One*.47f;
                 boat.GetChild(0).AddChild(hand);
             }
@@ -307,7 +318,7 @@ public partial class OceanView3D : Node3D
         hero.Position = NativeStage3D.Point(Voyage.Island.Position + local, height);
         hero.Scale = Vector3.One * scale;
         hero.Rotation = new(0, -heading, 0);
-        CaptainArt.Animate(hero, Clock, speed, Math.Max(0,shore.Strike-Finale)/.22f,
+        CaptainArt.Animate(hero, Clock, speed, Math.Max(0,shore.Strike-Finale)/.22f, shore.Combo,
             Math.Max(0,shore.DashTime-Finale)/.18f, Math.Max(0,shore.Hurt-Finale)/.23f, shore.Ladder, shore.Elevation);
     }
 
@@ -317,6 +328,14 @@ public partial class OceanView3D : Node3D
         var active = land?.Enemies ?? Voyage.Enemies;
         foreach (var e in creatures.Keys.Where(e => !active.Contains(e)).ToArray())
         {
+            if (e.Kind == EnemyKind.Vesper && creatures[e] is SeaChoir sea && Clock < diveEnd)
+            {
+                float t = 1 - (diveEnd-Clock)/.9f;
+                sea.Position = NativeStage3D.Point(e.Position + diveTravel*t*t, .3f*Mathf.Sin(t*Mathf.Pi)-2.9f*t*t);
+                sea.Rotation = new(ReducedMotion ? 0 : -.65f*t,sea.Rotation.Y,0);
+                SeaChoir.Animate(sea,e,Clock);
+                continue;
+            }
             creatures[e].QueueFree();
             creatures.Remove(e);
         }
@@ -342,7 +361,7 @@ public partial class OceanView3D : Node3D
             {
                 root.Scale = Vector3.One * Math.Max(.001f, rise);
                 root.Position = NativeStage3D.Point(Voyage.Island.Position + e.Position, .215f+Voyage.Beach!.Map.Peak*.01f);
-                ShoreChoir.Animate(root, e, Clock);
+                ShoreChoir.Animate(root, e, Clock, land.Warnings);
             }
         }
     }

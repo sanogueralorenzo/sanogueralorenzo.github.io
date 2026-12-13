@@ -353,7 +353,8 @@ public sealed partial class Voyage
 
     void Conduct(Enemy boss, float distance)
     {
-        if (refrain++ % 2 == 0 || distance > 550)
+        bool stars = refrain++ % 2 == 0 || distance > 550;
+        if (stars)
         {
             ThrowBossBombs(boss);
             boss.Prepare(1.25f, .62f, 3.8f - fury * .32f);
@@ -368,7 +369,7 @@ public sealed partial class Voyage
                 Warnings.Add(new(boss, boss.Position, 245, duration, 11));
             boss.Prepare(duration, .88f, 3.7f);
         }
-        Events.Add(new("vesper", boss.Position, boss.Telegraph));
+        Events.Add(new(stars ? "fallingStars" : "vesper", boss.Position, boss.Telegraph));
     }
 
     void ThrowBossBombs(Enemy boss)

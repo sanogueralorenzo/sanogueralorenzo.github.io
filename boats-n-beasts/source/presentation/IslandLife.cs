@@ -6,6 +6,7 @@ namespace BoatsNBeasts;
 public partial class Game
 {
     string Fish => run.Stage switch { 0 => "cherry trout", 1 => run.Risky ? "ghost eel" : "lantern cod", _ => "moon ray" };
+    string Bank(Stop stop) => run.Beach!.Site(stop).X<0 ? "west" : "east";
     string Cook => CookAt(run.Stage);
     string CookAt(int stage) => stage switch { 0 => "Fig", 1 => run.Risky ? "Old Salt" : "Dot", _ => "Echo" };
     string PortAction(Shore shore) => shore.Nearby switch
@@ -41,7 +42,6 @@ public partial class Game
 
     void PortEvent(string kind)
     {
-        string bank = run.Stage==0 || run.Stage==1 && run.Risky ? "west" : "east";
         switch (kind)
         {
             case "wick": Say("Wick","Light two roofs for me. I’ll put some wind in your sails.",5); break;
@@ -65,7 +65,6 @@ public partial class Game
                     _ => "There you are. Touch the shell again. I’ll lift you up."
                 },5);
                 break;
-            case "silence": Say("Mara","She can’t sing over both of us. Now!",2); break;
             case "post": Say("Wren",Received(0) ? "More post for Fig at the shrine. Pip’s getting good at writing." :
                 "Fig’s letter blew to the far shrine. West for honey, north for kites.",5); break;
             case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
@@ -88,13 +87,13 @@ public partial class Game
                 break;
             case "missed": Say("Lost trail","Return to the pine to try again."); break;
             case "offbeat": Say("Mara","Wait for gold. You’ve got time.",1.1f); break;
-            case "order": Say(Cook,$"Bring me a {Fish} from the {bank} cove. I’ll pack lunch."); break;
+            case "order": Say(Cook,$"Bring me a {Fish} from the {Bank(Stop.Angler)} cove. I’ll pack lunch."); break;
             case "miss": Say("Fishing","It slipped the hook. Cast again.",2); break;
             case "catch": Say(Cook,$"A {Fish}! Bring it to my striped stall by the pier."); break;
             case "supper": Say(Cook,"Two silver and soup. Restores 26 HP at 45 or less."); break;
             case "drink": Say("Innkeeper",run.Stage==0 ? "To your health! Dig by the pine above the west cove." :
-                $"There’s a secret by the pine above the {bank} cove."); break;
-            case "buried": Say(run.Beach?.Secret switch { Secret.Salvage => "Lost cargo", Secret.Relay => "Lantern prize", Secret.Chimes => "Mara’s gift", _ => "Buried chest" },"Three silver and a brass block. Find the torn sail."); break;
+                $"There’s a secret by the pine above the {Bank(Stop.Angler)} cove."); break;
+            case "buried": Say(run.Beach?.Secret switch { Secret.Salvage => "Lost cargo", Secret.Relay => "Lantern prize", Secret.Chimes => "Mara’s gift", _ => "Buried chest" },"Three silver and a brass block. Take it to the rigger."); break;
             case "rig": Say("Rigger","Lost my tackle. Ask at the inn, by the pier."); break;
             case "fitted": Say("Rigger",run.Stage==2 ? "Honed for the reef. Your strikes hit 15% harder." : "Faster sails and reload. Sharper strikes on this island."); break;
         }
@@ -121,8 +120,7 @@ public partial class Game
             int bank = shore.Site(Stop.Angler).X<0 ? -1 : 1;
             if (run.Stage==0)
             {
-                if (shore.Delivering) Pin(shore.Site(Stop.Cook),"Fig",1,Brass,-42);
-                else if (shore.AskedWren && !shore.Mail) Pin(shore.Site(Stop.Letter),"Shrine",-1,Brass,-39);
+                if (shore.AskedWren && !shore.Mail) Pin(shore.Site(Stop.Letter),"Shrine",-1,Brass,-39);
                 else if (!shore.Mail) Pin(shore.Site(Stop.Post),"Post",-1,SeaGlass,-39);
                 Pin(shore.Site(Stop.Vista),"Overlook",1,SeaGlass,-12);
             }
@@ -150,10 +148,12 @@ public partial class Game
                 Pin(shore.Site(Stop.Conch),"Conch",1,shore.HasLight(Stop.Conch) ? Brass : SeaGlass,-20);
                 Pin(shore.Site(Stop.Vista),"Overlook",-1,shore.Lantern && !shore.Released ? Brass : SeaGlass,16);
             }
-            Pin(Headlands.Jetty,"Pier",-bank,SeaGlass,9);
-            Pin(Shore.Beacon,"Beacon",shore.Secret==Secret.Salvage ? 1 : bank,Brass,-32);
-            Pin(shore.Site(Stop.Angler),"Fishing cove",bank,SeaGlass,-19);
-            Pin(shore.Site(Stop.Rigger),"Rigger",-bank,SeaGlass,-31);
+            Pin(Headlands.Jetty,"Pier",-1,shore.BeaconLit ? Brass : SeaGlass,9);
+            Pin(Shore.Beacon,"Beacon",1,shore.BeaconLit ? SeaGlass : Brass,run.Stage==0 ? 0 : -32);
+            if (shore.Delivering || shore.Caught && !shore.Fed)
+                Pin(shore.Site(Stop.Cook),Cook,shore.Caught ? bank : -bank,Brass,-42);
+            if (!shore.Caught) Pin(shore.Site(Stop.Angler),"Fishing cove",bank,shore.Asked ? Brass : SeaGlass,-19);
+            Pin(shore.Site(Stop.Rigger),"Rigger",-bank,shore.Dug && !shore.Rigged ? Brass : SeaGlass,-31);
             return;
         }
         if (shore.Searching)
@@ -174,7 +174,16 @@ public partial class Game
         if (shore.Nearby==Stop.None && !(run.LitHere && run.AtBell && shore.Sailcloth))
         {
             var goal = shore.Waypoint(run.LitHere);
-            Marker(run.Island.Position+goal,"",Brass);
+            var captain = ocean.Screen(run.Island.Position+shore.Position,.5f+shore.Elevation*.01f);
+            var target = ocean.Screen(run.Island.Position+goal,.5f+shore.Map.Height(goal)*.01f);
+            var dir = captain.DirectionTo(target);
+            var side = dir.Orthogonal();
+            float distance = Mathf.Clamp(captain.DistanceTo(target)-32,96,222);
+            if (dir.Y>0) distance = Mathf.Min(distance,Mathf.Max(58,(732-captain.Y)/dir.Y));
+            var at = captain + dir*distance;
+            DrawColoredPolygon([at+dir*24,at-dir*12+side*16,at-dir*5,at-dir*12-side*16],Dark);
+            DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir,at-dir*7-side*11],Brass);
+            DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir],Paper);
         }
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
             (Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),

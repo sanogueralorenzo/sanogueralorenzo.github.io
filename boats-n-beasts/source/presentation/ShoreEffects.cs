@@ -130,6 +130,7 @@ public partial class ShoreEffects : Node3D
             if (finale>0) LastLight(finale);
         }
         Sparks(shore == null);
+        if (shore is { Exploring:false }) CounterMark(shore);
         paint.End();
     }
     void LastLight(float finale)
@@ -232,7 +233,6 @@ public partial class ShoreEffects : Node3D
             }
         }
         Warnings(shore.Warnings,.25f);
-        if (shore.DashCooldown<=0 && !shore.Exploring) CounterMark(shore);
     }
     void Sparks(bool atSea)
     {

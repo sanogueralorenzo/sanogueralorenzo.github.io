@@ -46,8 +46,9 @@ public sealed partial class Shore
             case Secret.Salvage:
                 if (gap>Reach || !input.Attack || Strike>0 || DashTime>0) return false;
                 Heading = Angle(Unit(SearchPoint-Position,Forward));
+                Combo = 3;
                 Strike = .22f;
-                events.Add(new("slash",Position,3,SearchPoint));
+                events.Add(new("slash",Position,Combo,SearchPoint));
                 break;
             case Secret.Chimes:
                 if (!input.Interact) return false;

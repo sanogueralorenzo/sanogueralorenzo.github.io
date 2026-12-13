@@ -40,7 +40,7 @@ public sealed partial class Shore
     float recovery, comboTime, dashBuffer, strikeBuffer, burnTick, counterWindow;
     Vector2 dashVector, dashStart;
     bool dashHeld;
-    int combo;
+    public int Combo { get; private set; }
 
     public Shore(int island, bool risky, Blessing gift, uint seed, List<GameEvent> events)
     {
@@ -64,7 +64,12 @@ public sealed partial class Shore
         DashCooldown = Math.Max(0, DashCooldown - dt);
         recovery -= dt;
         comboTime -= dt;
-        dashBuffer = dash && !dashHeld ? .12f : dashBuffer - dt;
+        dashBuffer -= dt;
+        if (dash && !dashHeld && DashTime <= 0)
+        {
+            dashBuffer = .12f;
+            dashVector = Unit(move, Forward);
+        }
         dashHeld = dash;
         strikeBuffer = attack ? .12f : strikeBuffer - dt;
         if (Hired && !AtGallery && Vector2.DistanceSquared(Position,Site(Crew))>1200*1200) AtGallery = true;
@@ -184,7 +189,6 @@ public sealed partial class Shore
         }
         if (dashBuffer > 0 && DashCooldown <= 0)
         {
-            dashVector = Unit(move, Forward);
             dashStart = Position;
             counterWindow = CounterWindow;
             Heading = Angle(dashVector);
@@ -221,15 +225,20 @@ public sealed partial class Shore
         var step = Position + Velocity * dt;
         if (!Exploring)
             foreach (var e in Enemies)
-                if (!e.Emerging)
-                    step = Outside(step,e.Position,Math.Min(e.Radius+24, Vector2.Distance(Position,e.Position)+125*dt));
+            {
+                if (e.Emerging) continue;
+                bool boss = e.Kind == EnemyKind.Vesper;
+                float space = boss ? 144 : e.Radius + 24;
+                float separate = Vector2.Distance(Position,e.Position) + (boss ? 500 : 125)*dt;
+                step = Outside(step,e.Position,Math.Min(space,separate));
+            }
         Position = OnLand(step,17);
     }
 
     void Slash()
     {
         bool counter = Riposte > 0;
-        int next = counter ? 3 : comboTime <= 0 ? 1 : combo % 3 + 1;
+        int next = counter ? 3 : comboTime <= 0 ? 1 : Combo % 3 + 1;
         float reach = next == 3 ? Reach + 35 : Reach;
         Enemy? target = null;
         float best = float.MaxValue;
@@ -245,11 +254,11 @@ public sealed partial class Shore
         }
         bool strikingSignal = risky && InSignal;
         if (counter && target == null && !strikingSignal) return;
-        combo = next;
+        Combo = next;
         comboTime = .78f;
         strikeBuffer = Riposte = 0;
         Strike = .22f;
-        recovery = combo == 3 ? .48f : .32f;
+        recovery = Combo == 3 ? .48f : .32f;
         if (strikingSignal)
         {
             Heading = Angle(Unit(Signal!.Value - Position, Forward));
@@ -268,13 +277,13 @@ public sealed partial class Shore
         {
             if (e.Health <= 0 || e.Emerging) continue;
             var to = e.Position - Position;
-            if (to.Length() > reach + e.Radius || combo != 3 && Vector2.Dot(to, aim) < -e.Radius) continue;
+            if (to.Length() > reach + e.Radius || Combo != 3 && Vector2.Dot(to, aim) < -e.Radius) continue;
             connected = true;
-            Hit(e, (counter ? 54 : combo == 3 ? 32 : 16) * (Rigged ? 1.15f : 1));
+            Hit(e, (counter ? 54 : Combo == 3 ? 32 : 16) * (Rigged ? 1.15f : 1), contact: e.Position - Unit(to,aim)*e.Radius);
             if (e.Kind != EnemyKind.Vesper && e.Telegraph <= 0)
-                e.Position = OnLand(e.Position + Unit(to, aim) * (combo == 3 ? 24 : 6), e.Radius);
+                e.Position = OnLand(e.Position + Unit(to, aim) * (Combo == 3 ? 24 : 6), e.Radius);
         }
-        events.Add(new(counter && connected ? "counter" : "slash", Position, combo, Position + aim * reach));
+        events.Add(new(counter && connected ? "counter" : "slash", Position, Combo, Position + aim * reach));
         if (gift.HasFlag(Blessing.Storm) && target != null)
         {
             Enemy? other = null;
@@ -292,7 +301,7 @@ public sealed partial class Shore
                 events.Add(new("lightning", target.Position, 0, other.Position));
                 Hit(other, 18);
             }
-            else if (target.Health > 0 && combo==3)
+            else if (target.Health > 0 && Combo==3)
             {
                 events.Add(new("lightning",Position,0,target.Position));
                 Hit(target,24);
@@ -314,13 +323,16 @@ public sealed partial class Shore
         }
     }
 
-    void Hit(Enemy e, float damage, bool ignite = true)
+    void Hit(Enemy e, float damage, bool ignite = true, Vector2? contact = null)
     {
         if (e.Health <= 0) return;
         if (ignite && gift.HasFlag(Blessing.Ember)) e.Burn = 1.8f;
         e.Health -= damage;
-        e.HitFlash = .12f;
-        events.Add(new("hit", e.Position, damage));
+        if (ignite)
+        {
+            e.HitFlash = .12f;
+            events.Add(new("hit", contact ?? e.Position, damage));
+        }
         if (e.Health > 0) return;
         Kills++;
         events.Add(new("kill", e.Position, e.Kind == EnemyKind.Vesper ? 2 : 1));
