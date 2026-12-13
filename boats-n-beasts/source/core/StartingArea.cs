@@ -11,7 +11,7 @@ public static class StartingArea
     public static readonly IReadOnlyList<Place> Places = Array.AsReadOnly<Place>([
         .. Itinerary.Islands,
         new("home:archway", PlaceKind.Island, new(2360, 830), 260, 197),
-        new("home:reef", PlaceKind.Rock, new(2450, -785), 58, 55),
+        new("home:reef", PlaceKind.Rock, new(2090, -1310), 58, 55),
         new("home:millrock", PlaceKind.Island, new(4100, -1550), 198, 282),
         new("home:westpass", PlaceKind.Island, new(4940, 510), 210, 590),
         new("home:harborlight", PlaceKind.Island, new(5300, 1940), 250, 14),

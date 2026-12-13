@@ -24,6 +24,7 @@ public partial class SeaChoir : Node3D
             Cache[(draw, side)] = mesh = b.Mesh(DioramaSurface.Material);
         }
         var part = new MeshInstance3D { Mesh = mesh };
+        part.SetInstanceShaderParameter("subject", .56f);
         parent.AddChild(part);
         parts.Add(part);
         return part;

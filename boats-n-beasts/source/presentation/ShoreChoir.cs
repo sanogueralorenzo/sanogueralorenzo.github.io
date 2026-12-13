@@ -27,6 +27,7 @@ public static partial class ShoreChoir
                 Library.Add(name, mesh = b.Mesh(DioramaSurface.Material));
             }
             var node = new MeshInstance3D { Mesh = mesh };
+            node.SetInstanceShaderParameter("subject", .56f);
             (parent ?? this).AddChild(node);
             Pieces.Add(node);
             return node;

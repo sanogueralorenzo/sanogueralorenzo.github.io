@@ -20,11 +20,15 @@ if [[ -z "$engine" ]]; then
   exit 1
 fi
 if [[ "${1:-}" == --export ]]; then
-  package="$PWD/build/Boats n Beasts - The Last Light Demo"
+  output="$PWD/build/Boats n Beasts - The Last Light Demo"
+  mkdir -p "$PWD/build"
+  staging=$(mktemp -d "$PWD/build/export.XXXXXXXX")
+  trap 'rm -rf -- "$staging"' EXIT
+  package="$staging/${output:t}"
   app="$package/Boats n Beasts.app"
   mkdir -p "$package"
   "$engine" --headless --path "$PWD" --export-release macOS "$app"
-  codesign --verify --deep --strict "$app"
+  codesign --verify --deep --strict --all-architectures "$app"
   packages=$(dotnet nuget locals global-packages --list --force-english-output)
   version=$(plutil -extract runtimeOptions.includedFrameworks.0.version raw -o - "$app/Contents/Resources/data_BoatsNBeasts_macos_arm64/BoatsNBeasts.runtimeconfig.json")
   runtime="${packages#*: }/microsoft.netcore.app.runtime.osx-arm64/$version"
@@ -35,7 +39,10 @@ if [[ "${1:-}" == --export ]]; then
   install -m 644 "$runtime/THIRD-PARTY-NOTICES.TXT" "$notices/Dotnet-Third-Party.txt"
   "$engine" --headless --path "$PWD" --script tools/notices.gd -- "$notices/Godot.txt"
   ditto -c -k --keepParent "$package" "$package.zip"
-  print -r -- "$package.zip"
+  if [[ -d "$output" ]]; then mv "$output" "$staging/previous"; fi
+  mv "$package" "$output"
+  mv -f "$package.zip" "$output.zip"
+  print -r -- "$output.zip"
   exit 0
 fi
 preview_mode=false

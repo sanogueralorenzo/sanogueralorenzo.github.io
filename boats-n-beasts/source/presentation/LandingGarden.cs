@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public static partial class EnvironmentArt3D
 {
-    static void IslandGarden(Sculptor art, Isle place, ref SeedRandom rng)
+    static void IslandGarden(Sculptor art, Isle place, IslandShape coast, ref SeedRandom rng)
     {
         bool stone = place is Isle.Wreck or Isle.Crown;
         float phase = rng.Range(0, Mathf.Tau);
@@ -14,23 +14,26 @@ public static partial class EnvironmentArt3D
             float a = i * Mathf.Tau / 61 + rng.Range(-.022f,.022f);
             float back = 1-Mathf.SmoothStep(-.69f,.39f,Mathf.Sin(a));
             float bank = .51f + .33f*Mathf.Sin(6*a+phase) + .16f*Mathf.Cos(13*a);
-            var p = Around(a,rng.Range(5.68f,5.85f)+.17f*bank,.055f);
+            float rim = coast.Point(a).Length() * .01f;
+            float bluff = Mathf.SmoothStep(5.84f, 7.05f, rim);
+            if (!stone && back < .4f && rim < 5.88f) continue;
+            var p = Around(a,rim - rng.Range(.08f,.24f),.055f);
             if (p.Z > 4 && Mathf.Abs(p.X) < 1.17f) continue;
-            float width = rng.Range(.32f,.64f) + bank*.45f;
-            float height = rng.Range(.18f,.35f) + back*back*rng.Range(.32f,1.05f) + .24f*bank;
+            float width = rng.Range(.32f,.64f) + bank*.45f + bluff*.57f;
+            float height = rng.Range(.18f,.35f) + back*back*rng.Range(.32f,1.05f) + .24f*bank + bluff*(.27f + .62f*back);
             if (place == Isle.Crown) height += .39f * (.56f + back) * rng.Unit();
-            bool ridge = bank > .47f || back > .26f || stone;
+            bool ridge = bluff > .31f || bank > .47f || back > .26f || stone;
             bool town = place == Isle.Village && (Mathf.Abs(p.X) < 4f && p.Z<0 || Mathf.Abs(p.Z+2.3f)<.83f);
             if (ridge && !town) Rock(art,p,P(width,height,width*.88f),rng.Next());
             for (int shard=0; shard<3; shard++)
             {
-                var chip = Around(a + rng.Range(-.06f,.06f),rng.Range(5.57f,6.16f)+bank*.23f,.064f);
+                var chip = Around(a + rng.Range(-.06f,.06f),rim+rng.Range(-.23f,.27f)+bank*.23f,.064f);
                 float size = rng.Range(.052f,.138f);
                 art.Tube(chip-Vector3.Up*.09f,chip+Vector3.Up*size,size,size*.58f,stone ? Stone : Sand,5);
             }
             if (bank > .66f && !town)
             {
-                var shelf = Around(a-.032f,6.11f,.056f);
+                var shelf = Around(a-.032f,rim+.18f,.056f);
                 Rock(art,shelf,P(.81f,height*.64f,.84f),rng.Next());
                 if(!stone) Shrub(art,shelf+Vector3.Up*(height*.56f),rng.Range(.14f,.31f),rng.Next());
             }
@@ -52,7 +55,7 @@ public static partial class EnvironmentArt3D
             if (ridge || bank>.29f) Shrub(art,p*.958f+Vector3.Up*.128f,rng.Range(.21f,.41f),rng.Next());
             for(int j=0;j<4;j++)
             {
-                var tuft = Around(a+rng.Range(-.11f,.11f),rng.Range(5.32f,5.55f)-bank*bank*.65f,.174f);
+                var tuft = Around(a+rng.Range(-.11f,.11f),rim-rng.Range(.32f,.64f)-bank*bank*.43f,.174f);
                 if (j==0 && bank>.44f) Shrub(art,tuft,rng.Range(.08f,.18f),rng.Next());
                 else Frond(art,tuft,rng.Range(-Mathf.Pi,Mathf.Pi),rng.Range(.13f,.52f),.08f,.17f,Leaves(Fern.Lerp(Leaf,rng.Unit())));
             }

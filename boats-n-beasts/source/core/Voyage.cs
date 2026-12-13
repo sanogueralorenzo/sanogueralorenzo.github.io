@@ -164,6 +164,7 @@ public sealed partial class Voyage
             Beach = null;
             Mode = VoyageMode.Sailing;
             Heading = MathF.PI;
+            BoostExhausted = false;
             PulseCooldown = 0;
             Boost = 100;
             ResetWaves();

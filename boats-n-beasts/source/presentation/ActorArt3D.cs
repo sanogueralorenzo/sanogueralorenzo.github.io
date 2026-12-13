@@ -26,6 +26,7 @@ public static partial class ActorArt3D
             Cache[key] = mesh = b.Mesh(Material);
         }
         var root = Instance(mesh, key);
+        root.GetChild<MeshInstance3D>(0).SetInstanceShaderParameter("subject", 1f);
         if (!Cache.TryGetValue("main-sail", out var sailMesh))
         {
             var sailGeometry = new ActorGeometry(); MainSail(sailGeometry);
@@ -34,6 +35,7 @@ public static partial class ActorArt3D
         var sail = new MeshInstance3D { Name = "MainSail", Mesh = sailMesh, Scale = BoatScale * new Vector3(SailWidth, 1, 1),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
         sail.SetInstanceShaderParameter("sail_motion", true);
+        sail.SetInstanceShaderParameter("subject", 1f);
         sail.SetInstanceShaderParameter("light_through_surface", .72f);
         root.GetChild(0).AddChild(sail);
         if (weapon is 0 or 1) AddAimedWeapon(root, weapon, rank, new(0, .26f, -.325f), 1, "AimPrimary");

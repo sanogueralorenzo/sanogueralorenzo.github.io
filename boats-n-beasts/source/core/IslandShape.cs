@@ -13,6 +13,32 @@ public sealed class IslandShape
     public Vector2[] Shore { get; }
     public float Bounds => radius * 1.04f;
 
+    public static IslandShape Landing(uint style) => new(style);
+
+    IslandShape(uint style)
+    {
+        float[] heights = style switch
+        {
+            0 => [590, 569, 644, 702, 583, 566, 585, 692, 741, 656, 585, 626, 667, 648, 574, 566],
+            1 => [624, 686, 580, 566, 584, 681, 734, 598, 575, 632, 694, 716, 652, 685, 735, 597],
+            2 => [711, 613, 568, 569, 585, 630, 710, 735, 622, 571, 578, 658, 714, 673, 583, 665],
+            _ => [713, 574, 670, 586, 585, 586, 670, 574, 713, 579, 677, 590, 706, 590, 677, 579]
+        };
+        contour = new Vector2[Sides];
+        for (int i = 0; i < Sides; i++)
+        {
+            float a = i * MathF.Tau / Sides;
+            float t = i * heights.Length / (float)Sides;
+            int start = (int)t;
+            t -= start;
+            float r = float.Lerp(heights[start], heights[(start + 1) % heights.Length], t*t*(3-2*t));
+            r += 9 * MathF.Sin(19*a) + 5 * MathF.Sin(31*a);
+            contour[i] = new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
+        }
+        Shore = contour;
+        radius = heights.Max() + 14;
+    }
+
     public IslandShape(float radius, uint seed)
     {
         this.radius = radius;

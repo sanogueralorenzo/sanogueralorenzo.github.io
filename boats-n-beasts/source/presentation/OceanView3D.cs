@@ -76,9 +76,9 @@ public partial class OceanView3D : Node3D
         if (shore != null)
         {
             var center = NauticalPalette.G(Voyage.Island.Position);
-            var track = NauticalPalette.G(shore.Position) * new Vector2(.19f, .49f);
-            focus = focus.Lerp(center + track + new Vector2(0, -15), crossing);
-            size = Mathf.Lerp(seaSize, 8.9f, crossing);
+            var track = NauticalPalette.G(shore.Position) * new Vector2(.13f, .17f);
+            focus = focus.Lerp(center + track + new Vector2(0, -51), crossing);
+            size = Mathf.Lerp(seaSize, 10.65f, crossing);
         }
         bool victory = Voyage.Mode == VoyageMode.Victory;
         if (victory)
@@ -123,7 +123,7 @@ public partial class OceanView3D : Node3D
         if (incoming != null)
         {
             var root = incoming.Kind == PlaceKind.Landing
-                ? EnvironmentArt3D.Landing(incoming.Style switch { 0 => 0, 3 => 2, _ => 1 }, incoming.Style == 2, Voyage.World.Seed)
+                ? EnvironmentArt3D.Landing(incoming, Voyage.World.Seed)
                 : EnvironmentArt3D.Build(incoming);
             AddChild(root);
             root.Position = NativeStage3D.Point(incoming.Position);
@@ -160,7 +160,7 @@ public partial class OceanView3D : Node3D
         if (shore == null || !hero.Visible) return;
         var local = shore.Position;
         float height = .205f;
-        float scale = 1;
+        float scale = 1.10f;
         float heading = shore.Heading;
         float speed = Math.Min(1, shore.Velocity.Length() / 200);
         if (Voyage.Mode is VoyageMode.Landing or VoyageMode.Returning)
@@ -171,7 +171,7 @@ public partial class OceanView3D : Node3D
             var plank = new V2(0, 688);
             local = t < .5f ? V2.Lerp(Itinerary.Pier + new V2(-8, 47), plank, jump) : V2.Lerp(plank, local, t * 2 - 1);
             height += .24f * (1 - jump) + .78f * Mathf.Sin(jump * Mathf.Pi);
-            scale = .60f + jump * .40f;
+            scale = .60f + jump * .50f;
             heading = (arrive ? 0 : Mathf.Pi) - (1 - Mathf.SmoothStep(.35f, .6f, t)) * 1.25f;
             speed = 1;
         }

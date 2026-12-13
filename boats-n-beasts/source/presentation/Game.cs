@@ -12,7 +12,7 @@ public partial class Game : Node2D
     Voyage run = null!;
     Page page, returnPage;
     int banked, focus, device = -1;
-    bool closing, paused, interact, confirmHeld, attackTapped, dashTapped;
+    bool closing, paused, interact, confirmHeld, attackTapped, dashTapped, backHeld, stickHeld;
     V2? destination;
     float clock, screenAge, messageLife, freeze, stickDelay;
     string message = "", speaker = "";
@@ -25,6 +25,7 @@ public partial class Game : Node2D
     {
         GetWindow().Title = "Boats ’n’ Beasts   ·   The Last Light";
         GetTree().AutoAcceptQuit = false;
+        if (log.Fullscreen) GetWindow().Mode = Window.ModeEnum.Fullscreen;
         LoadType();
         ocean.Menu = true;
         ocean.Voyage = run = NewRun();
@@ -67,6 +68,9 @@ public partial class Game : Node2D
         pressed = -1;
         interact = attackTapped = dashTapped = false;
         destination = null;
+        backHeld = Button(JoyButton.B);
+        stickHeld = Stick.LengthSquared() > .23f;
+        stickDelay = 0;
         confirmHeld = Down(Key.F) || Input.IsMouseButtonPressed(MouseButton.Left) || Pad && Button(JoyButton.X);
         QueueRedraw();
     }
@@ -192,6 +196,9 @@ public partial class Game : Node2D
         else if (run.Mode == VoyageMode.Landing) messageLife = 0;
         else if (run.Mode == VoyageMode.Ashore && run.Stage == 0)
             Say("Nell", "Dodge just before they strike. Then hit back.", 4);
+        else if (run.Mode == VoyageMode.Ashore && run.Stage == 1)
+            Say("Pip", run.Risky ? "Strike the gold lantern three times to blast the choir!" :
+                "Stay in the green circle. Its light will stun the choir.", 4);
     }
 
     public override void _Notification(int what)
@@ -204,7 +211,7 @@ public partial class Game : Node2D
         if (closing) return;
         closing = true;
         sound.StopAll();
-        await ToSignal(GetTree().CreateTimer(.15), SceneTreeTimer.SignalName.Timeout);
+        await ToSignal(GetTree().CreateTimer(.4), SceneTreeTimer.SignalName.Timeout);
         GetTree().Quit();
     }
 

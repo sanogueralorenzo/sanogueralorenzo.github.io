@@ -75,11 +75,24 @@ public partial class ShoreEffects : Node3D
         if (v.Mode == VoyageMode.Ashore)
         {
             var foot = Point(shore.Position);
+            paint.Arc(foot, .275f, 0, Mathf.Tau, .033f, Navy, 28);
             Disc(foot, .235f, new(Navy, .34f));
             paint.Arc(foot, .266f, 0, Mathf.Tau, .015f, shore.Riposte > 0 ? Pearl : Gold, 28);
+            if (shore.Signal is { } signal)
+            {
+                var at = Point(signal);
+                float radius = shore.SignalRadius * .01f;
+                var color = v.Risky ? Gold : Foam;
+                Mark(at, color);
+                paint.Arc(at, radius, 0, Mathf.Tau, .046f, Navy, 64);
+                paint.Arc(at, radius, 0, Mathf.Tau, .021f, color, 64);
+                if (shore.SignalProgress > 0)
+                    paint.Arc(at, radius - .09f, -Mathf.Pi / 2, Mathf.Tau * shore.SignalProgress, .044f, Pearl, 64);
+            }
             if (shore.Seeking) Mark(Point(shore.Relic), Gold);
             if (shore.Clear) Mark(Point(v.LitHere ? new(0,470) : Shore.Beacon), Foam);
         }
+        if (v.Mode == VoyageMode.Landing) return;
         foreach (var e in shore.Enemies)
         {
             var p = Point(e.Position);

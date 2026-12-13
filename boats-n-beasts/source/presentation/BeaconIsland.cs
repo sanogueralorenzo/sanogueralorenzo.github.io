@@ -7,13 +7,15 @@ public static partial class EnvironmentArt3D
 {
     enum Isle { Orchard, Village, Wreck, Crown }
 
-    public static Node3D Landing(int island, bool risky, uint seed)
+    public static Node3D Landing(Place landing, uint seed)
     {
-        Isle place = island switch { 0 => Isle.Orchard, 1 => risky ? Isle.Wreck : Isle.Village, _ => Isle.Crown };
+        var place = (Isle)landing.Style;
+        int island = place switch { Isle.Orchard => 0, Isle.Crown => 2, _ => 1 };
+        var coast = landing.Shape!;
         var art = new Sculptor(DefaultLandmarkSizes);
         var rng = new SeedRandom(seed ^ ((uint)place + 1) * 72937);
-        LandingFloor(art, place, ref rng);
-        IslandGarden(art, place, ref rng);
+        LandingFloor(art, place, coast, ref rng);
+        IslandGarden(art, place, coast, ref rng);
         switch (place)
         {
             case Isle.Orchard: BlossomHill(art); break;
@@ -30,7 +32,7 @@ public static partial class EnvironmentArt3D
     static Vector3 Around(float angle, float radius, float height = Plateau) =>
         P(Mathf.Cos(angle) * radius, height, Mathf.Sin(angle) * radius);
 
-    static void LandingFloor(Sculptor art, Isle place, ref SeedRandom rng)
+    static void LandingFloor(Sculptor art, Isle place, IslandShape coast, ref SeedRandom rng)
     {
         Color turf = place switch
         {
@@ -73,17 +75,19 @@ public static partial class EnvironmentArt3D
             point += Around(angle, reach, 0);
             reef.AddVertex(point with { Y = .013f - .011f * distance });
         }
-        const int sides = 96, steps = 18;
-        Vector3 Rim(float a) => Around(a,5.89f+.19f*Mathf.Sin(7*a+phase)+.117f*Mathf.Cos(13*a)+.066f*Mathf.Sin(23*a),.019f);
+        const int sides = IslandShape.Sides, steps = 18;
+        Vector3 Rim(float a) => NativeStage3D.Point(coast.Point(a), .019f);
+        float Turf(float a) => 5.36f + .58f * (Rim(a).Length() - 5.53f);
         for (int i = 0; i < sides; i++)
         {
             float a = i * Mathf.Tau / sides, b = (i + 1) * Mathf.Tau / sides;
+            float turfA = Turf(a), turfB = Turf(b);
             var p = Around(a, 0); var q = p;
             var first = Grass(p); var second = first;
             for (int j = 1; j <= steps; j++)
             {
-                var r = Around(a, j * 5.45f / steps);
-                var s = Around(b, j * 5.45f / steps);
+                var r = Around(a, j * turfA / steps);
+                var s = Around(b, j * turfB / steps);
                 var left = Grass(r); var right = Grass(s);
                 Band(p,q,s,r,first,second,right,left);
                 p = r; q = s; first = left; second = right;
@@ -181,17 +185,19 @@ public static partial class EnvironmentArt3D
     static void CompassInlay(Sculptor art, Isle place, Color stone)
     {
         bool crown = place == Isle.Crown;
-        float size = crown ? 2.25f : 1.18f;
+        float size = crown ? 2.25f : .93f;
         Vector3 At(float angle, float r) => Around(angle, r*size, Plateau+.005f);
         Color shell = crown ? new("dfae68") : stone;
-        Color edge = crown ? new("423d57") : new("af8754");
+        Color edge = crown ? new("423d57") : new("bc995f");
         for (int i = 0; i < 64; i++)
         {
             float a = i * Mathf.Tau / 64, b = a + Mathf.Tau / 64;
+            if (!crown && i%8 != 0 && i%13 is 2 or 3 or 7) continue;
             art.Quad(At(a,.16f),At(b,.16f),At(b,.974f),At(a,.974f),stone.Darkened(.23f+i%5*.013f),Vector3.Up);
             art.Quad(At(a,.974f),At(b,.974f),At(b,.991f),At(a,.991f),edge,Vector3.Up);
             if (i%8 != 0)
             {
+                if (!crown && i%5 < 2) continue;
                 art.Quad(At(a,1),At(b,1),At(b,1.06f),At(a,1.06f),shell,Vector3.Up);
                 continue;
             }

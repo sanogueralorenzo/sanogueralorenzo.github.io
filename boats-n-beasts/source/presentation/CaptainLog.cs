@@ -9,7 +9,7 @@ public sealed class CaptainLog
     public int Silver, Runs, Wins, Weapon, Charts, Lit, Weapons = 1;
     public Keepsake Charm;
     public int Music = 7, Effects = 8;
-    public bool Assist, Still, Large, Hold = true;
+    public bool Assist, Still, Large, Fullscreen, Hold = true;
     public bool Unsaved { get; private set; }
     public bool Owns(int index) => (Weapons & 1 << index) != 0;
     public bool Owns(Keepsake charm) => charm switch
@@ -18,8 +18,14 @@ public sealed class CaptainLog
     };
     public CaptainLog()
     {
+        if (!TryLoad(Path)) TryLoad(Path + ".bak");
+    }
+    bool TryLoad(string path)
+    {
         using var file = new ConfigFile();
-        if (file.Load(Path) != Error.Ok && file.Load(Path + ".bak") != Error.Ok) return;
+        if (file.Load(path) != Error.Ok) return false;
+        string[] keys = ["silver", "runs", "wins", "weapons", "weapon", "charts", "lit", "charm", "music", "effects", "assist", "still", "large", "fullscreen", "hold"];
+        if (keys.Any(key => !file.HasSectionKey("log", key) || file.GetValue("log", key).VariantType != Variant.Type.Int)) return false;
         int Number(string key, int fallback = 0, int limit = 9999999) =>
             Mathf.Clamp(file.GetValue("log", key, fallback).AsInt32(), 0, limit);
         Silver = Number("silver");
@@ -37,7 +43,9 @@ public sealed class CaptainLog
         Assist = Number("assist") == 1;
         Still = Number("still") == 1;
         Large = Number("large") == 1;
+        Fullscreen = Number("fullscreen") == 1;
         Hold = Number("hold",1) == 1;
+        return true;
     }
     public void Save()
     {
@@ -56,6 +64,7 @@ public sealed class CaptainLog
         Set("assist", Assist ? 1 : 0);
         Set("still", Still ? 1 : 0);
         Set("large", Large ? 1 : 0);
+        Set("fullscreen", Fullscreen ? 1 : 0);
         Set("hold", Hold ? 1 : 0);
         Unsaved = true;
         if (file.Save(Path + ".tmp") != Error.Ok) return;

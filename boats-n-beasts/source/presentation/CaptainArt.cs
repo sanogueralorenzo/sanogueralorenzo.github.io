@@ -13,6 +13,7 @@ public static class CaptainArt
     {
         var mesh = new MeshInstance3D { Name = name, Position = pivot, Mesh = art.Mesh(DioramaSurface.Material) };
         parent.AddChild(mesh);
+        mesh.SetInstanceShaderParameter("subject", 1f);
         return mesh;
     }
 

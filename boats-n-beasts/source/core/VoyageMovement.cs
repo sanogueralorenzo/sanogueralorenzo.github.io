@@ -22,16 +22,15 @@ public sealed partial class Voyage
         {
             Invulnerable = Math.Max(Invulnerable, .22f);
             Boost = Math.Max(0, Boost - 8);
-            Velocity = Vector2.Lerp(Velocity, forward * Speed * 2.05f, .65f);
+            Velocity = Vector2.Lerp(Velocity, direction * Speed * 2.05f, .75f);
             BoostStarts++; Events.Add(new("boostStart", Position));
         }
-        Boost = Math.Clamp(Boost + dt * (boosting ? -38 : input.Boost && BoostExhausted ? 0 : 23), 0, 100);
+        Boost = Math.Clamp(Boost + dt * (boosting ? -38 : 23), 0, 100);
         if (boosting && Boost <= 0) { BoostExhausted = true; boosting = false; }
         IsBoosting = boosting;
         CurrentFlow = World.FlowAt(Position);
         if (CurrentFlow.LengthSquared() > 100) CurrentRideTime += dt;
-        // The bow responds first; a short velocity lag lets the stern drift through the turn.
-        var wanted = (direction == Vector2.Zero ? Vector2.Zero : forward * Speed * (boosting ? 2.05f : 1)) + CurrentFlow;
+        var wanted = (boosting ? direction * Speed * 2.05f : direction == Vector2.Zero ? Vector2.Zero : forward * Speed) + CurrentFlow;
         Velocity = Vector2.Lerp(Velocity, wanted, 1 - MathF.Exp(-dt * (direction == Vector2.Zero ? 4.5f : boosting ? 7 : 4)));
         var old = Position;
         const float hullRadius = 30;

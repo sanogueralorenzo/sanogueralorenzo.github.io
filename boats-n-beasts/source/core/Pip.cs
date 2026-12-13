@@ -59,10 +59,11 @@ public sealed partial class Voyage
         if (Ambush && BesidePip) Cover = Math.Min(1, Cover + dt * .25f);
     }
 
-    bool BesidePip => Skiff is { } p && Vector2.Distance(p, Position) <= EscortRadius;
+    public bool BesidePip => Skiff is { } p && Vector2.Distance(p, Position) <= EscortRadius;
 
     bool CanStartWave()
     {
+        if (Stage == 0) return Distance >= 300;
         if (Stage == 1) return lanterns.Count == 0 || Wave == 0 && lanterns.Count < 3;
         if (Stage != 2) return true;
         if (Wave == 1) return BesidePip;

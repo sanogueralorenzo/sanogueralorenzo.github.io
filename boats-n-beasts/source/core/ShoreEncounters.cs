@@ -6,12 +6,17 @@ public sealed partial class Shore
     static readonly string[][] Packs =
     [
         ["ccc", "ccp", "ccrr", "pcpcr", "sccp"],
-        ["cppr", "cccrr", "spp", "cprpr", "sccrr", "spcps"]
+        ["cppr", "sccrr", "cprpr", "spcps"]
     ];
 
+    public Vector2? Signal { get; private set; }
+    public float SignalProgress { get; private set; }
+    public float SignalRadius => risky ? Reach : 135;
+    bool InSignal => Signal is { } point && Vector2.Distance(Position, point) <= SignalRadius;
     public int Wave { get; private set; }
     public int WaveCount => island == 2 ? 1 : Packs[island].Length;
     public string Objective => Clear ? "Reach the beacon" : Seeking ? "Recover the chart scrap"
+        : Signal.HasValue ? risky ? $"Strike the lantern  ·  {(int)(SignalProgress * 3)}/3" : "Stay in the lantern circle"
         : buried ? "Break the guard" : island == 2 ? "Defeat Vesper" : $"Clear the shore  ·  {Wave}/{WaveCount}";
     public bool Seeking { get; private set; }
     public Vector2 Relic { get; private set; }
@@ -29,6 +34,17 @@ public sealed partial class Shore
             return;
         }
         events.Add(new("wave", Position, Wave));
+        if (island == 1)
+        {
+            SignalProgress = 0;
+            Signal = Wave switch
+            {
+                1 => new(233, 234),
+                2 => new(-318, 57),
+                4 => new(54, -173),
+                _ => null
+            };
+        }
         var pack = Packs[island][Wave - 1];
         Pack(risky ? pack + "r" : pack);
     }
@@ -71,19 +87,38 @@ public sealed partial class Shore
         return e;
     }
 
+    void ChargeSignal(float amount)
+    {
+        SignalProgress = Math.Min(1, SignalProgress + amount / 3);
+        var point = Signal!.Value;
+        if (risky) events.Add(new("hit", point));
+        if (SignalProgress < 1) return;
+        Signal = null;
+        events.Add(new($"note{Math.Min(3, Wave)}", point));
+        events.Add(new("tide", point, 325));
+        foreach (var e in Enemies)
+        {
+            if (e.Health <= 0 || Vector2.Distance(e.Position, point) > 325 + e.Radius) continue;
+            e.ResetAttack();
+            Warnings.RemoveAll(cue => cue.Owner == e);
+            Hit(e, 85);
+        }
+    }
+
     void AdvanceEncounter(float dt)
     {
         Enemies.RemoveAll(e => e.Health <= 0);
         if (Enemies.Count == 0)
         {
             Warnings.Clear();
+            if (Signal.HasValue) return;
             if (buried) Rise();
             else if (Wave == WaveCount)
             {
                 Clear = true;
                 events.Add(new("clear", Position));
             }
-            else if (Wave == island + 2 && Relic == default)
+            else if (Wave == 2 && Relic == default)
             {
                 Seeking = true;
                 Relic = new(Position.X > 0 ? -405 : 405, island == 0 ? -87 : 110);

@@ -9,7 +9,11 @@ public partial class Game
     {
         if (Playing || paused) DrawVoyage();
         if (!Playing) DrawMenu();
-        if (log.Unsaved) Label("Could not save progress",1220,50,20,Danger,bold,355,true);
+        if (log.Unsaved)
+        {
+            Frame(new(1100,21,320,84),Dark,Danger,12);
+            Label("Could not save progress",1260,63,20,Danger,bold,300);
+        }
     }
     string Port => run.Stage switch { 0 => "Blossom Key", 1 => run.Risky ? "Red Wreck" : "Lantern Village", _ => "Crown Reef" };
     string Use => Pad ? "A" : "E";
@@ -33,7 +37,7 @@ public partial class Game
         if (run.SeaClear) return "Approach the pier";
         if (run.Boss) return "Drive Vesper ashore";
         if (run.Stage == 2 && run.Wave == run.Waves - 1 && !Battle) return "Find Vesper at the reef";
-        if (run.Wave == 0) return run.Stage == 0 ? "Follow the bell" : "Cross the channel";
+        if (run.Wave == 0) return run.Stage == 0 ? (Pad ? "Left stick" : "WASD") + "   ·   Sail to the bell" : "Cross the channel";
         return $"Clear the channel   ·   {run.Wave}/{run.Waves}";
     }
     void DrawVoyage()
@@ -58,9 +62,11 @@ public partial class Game
         DrawCircle(new(226,78),6,Ink);
         Jewel(new(226,78),3,Paper);
         Label($"{banked}",252,78,17,Paper,bold,34);
+        var boss = beach?.Crown ?? run.Enemies.Find(e => e.Kind == EnemyKind.Vesper);
         Frame(new(513,25,414,60),new(Dark,.86f),new(Brass,.65f),14);
         Label(Goal(),720,53,22,run.CanDock || run.AtBell && !run.LitHere || run.AtPier && run.LitHere ? Brass : Paper,bold,377);
-        for (int i=0;i<3;i++)
+        if (boss is { Health: > 0 }) Bar(535,79,370,10,boss.Health/boss.MaxHealth,Danger);
+        else for (int i=0;i<3;i++)
         {
             float x = 692+i*28;
             Jewel(new(x,85),9,Dark);
@@ -76,11 +82,12 @@ public partial class Game
                 Marker(Itinerary.Village,"Village   ·   Heal",SeaGlass);
                 Marker(Itinerary.Wreck,"Wreck   ·   Power",Brass);
             }
-            else if (run.PipTarget is { } next && !run.Ambush) Marker(next,run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
+            else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
             else if (!run.CanDock && !Battle && !run.Ambush) Marker(run.Dock,run.SeaClear ? "Pier" : "Bell",Brass);
         }
         else if (run.Mode == VoyageMode.Ashore)
         {
+            if (beach.Signal.HasValue) Bar(602,105,236,12,beach.SignalProgress,run.Risky ? Brass : SeaGlass);
             if (beach.Seeking) Marker(run.Island.Position+beach.Relic,"Chart scrap",Brass);
             else if (beach.Clear && !run.LitHere && !run.AtBell) Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
             else if (run.LitHere && !run.AtPier) Marker(run.Island.Position+new V2(0,471),"Board",SeaGlass);
@@ -93,14 +100,8 @@ public partial class Game
             var p = ocean.Screen(e.Position + (beach == null ? V2.Zero : run.Island.Position),(beach == null ? 1.01f : 1.28f) + (e.Kind == EnemyKind.Cantor ? .34f : 0));
             if (p.Y > 104 && p.Y < 775) Bar(p.X-21,p.Y,42,7,e.Health/e.MaxHealth,Danger);
         }
-        var boss = beach?.Crown ?? run.Enemies.Find(e => e.Kind == EnemyKind.Vesper);
-        if (boss is { Health: > 0 })
-        {
-            Label("V E S P E R   ·   T H E   D R O W N E D   C H O I R",720,128,18,Paper,bold,440,true);
-            Bar(491,151,458,10,boss.Health/boss.MaxHealth,Danger);
-        }
         string action = beach == null ? "Pulse" : log.Hold ? "Hold to strike" : "Strike";
-        string mobile = beach == null ? "Boost" : "Dodge";
+        string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : "Boost";
         Frame(new(27,793,318,80),new(Dark,.87f),new(Brass,.5f),13);
         Label($"[ {Dash} ]   {mobile}",186,819,20,Paper,bold,282);
         Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/Shore.DashDelay,SeaGlass);
@@ -114,9 +115,9 @@ public partial class Game
             Label(speaker.ToUpperInvariant(),720,812,15,Brass,bold,636);
             Label(message,720,847,21,Paper,title,664);
         }
-        else if (run.CombatTime < 20 && beach == null)
+        else if (beach == null && run.Stage == 0 && run.Wave < 2)
             Label((Pad ? "Left stick" : "WASD") + " to sail   ·   Ship fires automatically",720,834,21,Paper,bold,680,true);
-        else if (beach == null && run.Wave == 2 && run.Stage == 0)
+        else if (beach == null && run.Stage == 0 && run.Wave == 2)
             Label("Pulse interrupts nearby attacks   ·   Boost to dodge",720,834,21,Paper,bold,680,true);
         else if (run.Gift != Blessing.None && beach == null)
             Label($"{Arms[run.Weapon]}   ·   {run.Gift}",720,834,20,Brass,bold,580,true);

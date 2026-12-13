@@ -67,8 +67,9 @@ void fragment() {
         shell = mix(shell, vec3(.10,.17,.19), sail_ink(pigment_position.xy));
     }
     vec3 p = pigment_position;
-    float grain = sin(dot(p, vec3(5.4,7.1,3.7)) + 1.3*sin(dot(p,vec3(6.9,-2.1,4.4))));
-    float dry = smoothstep(.13,.78,grain) * (.51 + .49*sin(dot(p,vec3(11.0,16.1,-3.2))));
+    vec3 stroke = p + .19*sin(p.zxy*3.6 + sin(p.yzx*5.1));
+    float grain = sin(dot(stroke, vec3(5.4,7.1,3.7)) + 1.3*sin(dot(stroke,vec3(6.9,-2.1,4.4))));
+    float dry = smoothstep(.13,.78,grain) * (.51 + .49*sin(dot(stroke,vec3(11.0,16.1,-3.2))));
     ALBEDO = linear_color(shell * mix(vec3(.968,.96,.983),vec3(1.053,1.036,1.019),dry));
     if(COLOR.a>.42 && COLOR.a<.7) {
         vec2 leaf=vec2(p.x+.43*p.z,p.z-p.y*.74)*13.;

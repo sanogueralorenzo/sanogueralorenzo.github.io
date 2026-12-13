@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
+#include "sunbreak.gdshaderinc"
 uniform float clock;
 uniform float night;
 uniform float squall;
@@ -46,12 +47,13 @@ void fragment() {
     float depth=field(p*.22+swell*.32+8.3);
     float shoal=smoothstep(.01,.97,.63*depth+.37*cloud);
     float distance_out = reef ? UV.x : 1.;
-    float wash = reef ? (1.-smoothstep(.02,1.,distance_out+.18*(swell.x-.5))) : 0.;
+    float wash = reef ? (1.-smoothstep(.02,.90,distance_out+.18*(swell.x-.5))) : 0.;
     vec2 brush=vec2(wind.x-.6*wind.y,wind.y+.24*wind.x);
     float streak=field(brush*vec2(1.2,7.3)+flow*2.);
     float wave=field(brush*vec2(.56,2.83)-flow);
     float shafts = field(vec2(p.x*.72+p.y*.39+flow.x*1.3,p.y*.047));
-    float daylight=.72+.28*cloud+.08*smoothstep(.56,.87,shafts)*(1.-night);
+    float sunlit = sunbreak(p,t);
+    float daylight=.66+.18*cloud+.19*sunlit+.08*smoothstep(.56,.87,shafts)*(1.-night);
     vec3 deep=mix(vec3(.038,.26,.47),vec3(.015,.595,.67),shoal);
     vec3 middle=vec3(.05,.83,.76);
     vec3 rim=vec3(.70,1.,.79);
@@ -100,7 +102,7 @@ void fragment() {
     light*=1.-.26*squall;
     sea=mix(sea,mix(vec3(.98,1.,.91),vec3(.68,1.,1.),night),clamp(light,0.,1.));
     ALBEDO=pow(max(sea,vec3(.0)),vec3(2.2));
-    EMISSION=gleam*shine*(.3+cloud*1.55)+.07*night*light*middle;
+    EMISSION=gleam*shine*(.18+cloud*1.12)*(.25+.75*sunlit)+.07*night*light*middle;
 }
 void light() {
     if (LIGHT_IS_DIRECTIONAL) {

@@ -188,7 +188,10 @@ public partial class Game
         Adjust("Hold to strike",510,State(log.Hold),_ => log.Hold = !log.Hold);
         Adjust("Half damage",575,State(log.Assist),_ => run.Assist = log.Assist = !log.Assist);
         Adjust("Fullscreen",640,State(GetWindow().Mode == Window.ModeEnum.Fullscreen),_ =>
-            GetWindow().Mode = GetWindow().Mode == Window.ModeEnum.Fullscreen ? Window.ModeEnum.Windowed : Window.ModeEnum.Fullscreen);
+        {
+            log.Fullscreen = GetWindow().Mode != Window.ModeEnum.Fullscreen;
+            GetWindow().Mode = log.Fullscreen ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed;
+        });
         Label(Pad ? "Use the D-pad or A to adjust" : "Use ← → or click to adjust",720,705,18,Mist);
         Row("Back",720,774,390,Back);
     }

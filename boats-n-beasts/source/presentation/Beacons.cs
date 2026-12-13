@@ -26,11 +26,19 @@ public partial class Beacons : Node3D
 
     public void Sync(Voyage v, float t, float finale)
     {
-        wreck.Visible = village.Visible = v.Choosing;
+        var signal = v.Beach?.Signal;
+        wreck.Visible = v.Choosing || signal.HasValue && v.Risky;
+        village.Visible = v.Choosing || signal.HasValue && !v.Risky;
         if (v.Choosing)
         {
             Float(village, Itinerary.Village, t);
             Float(wreck, Itinerary.Wreck, t + 1);
+        }
+        if (signal is { } atSignal)
+        {
+            var lantern = v.Risky ? wreck : village;
+            lantern.Position = NativeStage3D.Point(v.Island.Position + atSignal, .23f);
+            lantern.Rotation = Vector3.Zero;
         }
         pip.Visible = v.Skiff.HasValue;
         if (v.Skiff is { } position)

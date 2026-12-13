@@ -60,7 +60,8 @@ public sealed partial class Shore
         strikeBuffer = attack ? .12f : strikeBuffer - dt;
         Move(dt, move);
         if (Clear) return;
-        if (strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && Enemies.Count > 0) Slash();
+        if (strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && (Enemies.Count > 0 || risky && Signal.HasValue)) Slash();
+        if (!risky && InSignal) ChargeSignal(dt);
         if (gift == Blessing.Ember) Burn(dt);
         AdvanceEncounter(dt);
     }
@@ -138,13 +139,19 @@ public sealed partial class Shore
             best = score;
             target = e;
         }
-        if (counter && target == null) return;
+        bool strikingSignal = risky && InSignal;
+        if (counter && target == null && !strikingSignal) return;
         combo = next;
         comboTime = .78f;
         strikeBuffer = Riposte = 0;
         Strike = .22f;
         recovery = combo == 3 ? .48f : .32f;
-        if (target != null)
+        if (strikingSignal)
+        {
+            Heading = Angle(Unit(Signal!.Value - Position, Forward));
+            ChargeSignal(1);
+        }
+        else if (target != null)
         {
             var to = target.Position - Position;
             var dir = Unit(to, Forward);

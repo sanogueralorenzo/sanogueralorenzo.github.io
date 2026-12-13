@@ -20,7 +20,12 @@ public enum PlaceKind { Island, Rock, Harbor, Landing, Treasure, Current, Barrel
 public sealed record Place(string Id, PlaceKind Kind, Vector2 Position, float Radius, uint Style, float Heading = 0)
 {
     IslandShape? shape;
-    public IslandShape? Shape => Kind == PlaceKind.Island ? shape ??= new(Radius, Style) : null;
+    public IslandShape? Shape => Kind switch
+    {
+        PlaceKind.Island => shape ??= new(Radius, Style),
+        PlaceKind.Landing => shape ??= IslandShape.Landing(Style),
+        _ => null
+    };
 }
 public sealed record OceanChunk(ChunkKey Key, Place[] Places);
 
@@ -259,7 +264,7 @@ public sealed class OceanWorld(uint seed)
         {
             if (!IsSolid(p)) continue;
             var to = p.Position - position; float distance = to.Length();
-            if (distance > p.Radius * 1.04f + radius + 90 || Vector2.Dot(to, forward) < 0) continue;
+            if (distance > (p.Shape?.Bounds ?? p.Radius) + radius + 90 || Vector2.Dot(to, forward) < 0) continue;
             if (p.Shape != null && !Overlap(p, position + forward * 90, radius, out _, out _)) continue;
             var normal = Unit(to); float cross = forward.X * normal.Y - forward.Y * normal.X;
             float side = Math.Abs(cross) < .08f ? (id % 2 == 0 ? 1 : -1) : -MathF.Sign(cross);

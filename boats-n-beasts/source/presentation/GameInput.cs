@@ -23,7 +23,9 @@ public partial class Game
         }
         bool fire = Down(Key.F) || Button(JoyButton.X) || run.Beach != null && Input.IsMouseButtonPressed(MouseButton.Left);
         if (!fire) confirmHeld = false;
-        bool boost = dashTapped || Down(Key.Space) || Down(Key.Shift) || Button(JoyButton.B) || Input.IsMouseButtonPressed(MouseButton.Right);
+        bool back = Button(JoyButton.B);
+        if (!back) backHeld = false;
+        bool boost = dashTapped || Down(Key.Space) || Down(Key.Shift) || back && !backHeld || Input.IsMouseButtonPressed(MouseButton.Right);
         var input = new SailInput(move, boost, !confirmHeld && (attackTapped || fire && log.Hold), interact);
         interact = attackTapped = dashTapped = false;
         return input;
@@ -31,6 +33,8 @@ public partial class Game
     void BrowseStick()
     {
         if (!Pad || stickDelay > 0) return;
+        if (stickHeld && Stick.LengthSquared() > .23f) return;
+        stickHeld = false;
         float axis = page == Page.Blessing ? Stick.X : Stick.Y;
         if (Math.Abs(axis) > .64f)
         {
