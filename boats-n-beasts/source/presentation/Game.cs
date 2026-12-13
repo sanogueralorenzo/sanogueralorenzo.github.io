@@ -57,6 +57,7 @@ public partial class Game : Node2D
         ocean.Voyage = run = NewRun();
         ocean.Reset();
         destination = null;
+        diversion = null;
         messageLife = healLife = rechargeLife = counterLife = freeze = 0;
         history.Clear();
         paused = false;
@@ -74,7 +75,7 @@ public partial class Game : Node2D
     void Launch()
     {
         banked = 0;
-        lettersAtLaunch = log.Letters;
+        newLetters = 0;
         lockedAtLaunch = Enum.GetValues<Keepsake>().Where(k => !log.Owns(k)).ToArray();
         ocean.Menu = false;
         ShowPage(Page.Play);
@@ -128,7 +129,7 @@ public partial class Game : Node2D
                 "boostStart" when run.Tailwind => "windBoost",
                 "tidalWave" => run.Beach == null ? "aura" : "tide",
                 "lightning" when run.Beach == null => "arc",
-                "lantern" => $"note{(int)ev.Value}",
+                "lantern" or "chime" => $"note{(int)ev.Value}",
                 "slash" when ev.Value == 3 => "finish",
                 "slash" when ev.Value == 2 => "backhand",
                 _ => ev.Kind
@@ -141,9 +142,11 @@ public partial class Game : Node2D
             case "dock" when run.Stage==0 && run.Mode==VoyageMode.Landing:
                 sound.Cue("gulls");
                 break;
+            case "chime" when destination == ev.Position:
+                destination = run.Dock;
+                break;
             case "answer":
-                Say("Nell", log.Runs==1 ? "Mara heard you! Light three beacons to bring her home." :
-                    "Mara knows that tune. Follow the gold to Blossom Key!", 4);
+                Say("Nell","Mara heard you! Sail through her three gold notes for a wider Pulse.",5);
                 break;
             case "wave" when run.Stage == 0 && run.Beach != null && log.Lit == 0:
                 if (ev.Value == 2) Say("Nell", "Out of the circle before it bursts!", 3);
@@ -304,7 +307,7 @@ public partial class Game : Node2D
         var input = ReadSail();
         ocean.Destination = destination;
         var prior = run.Mode;
-        var discoveries = (log.Charts, log.Letters, log.Lit);
+        var discoveries = (log.Charts, log.Letters, log.PipHome, log.Lit);
         run.Tick(dt, input);
         SeaWarning();
         foreach (var ev in run.Events) Dispatch(ev);
@@ -318,9 +321,10 @@ public partial class Game : Node2D
         bool ended = prior != run.Mode && run.Ended;
         bool won = ended && run.Mode == VoyageMode.Victory;
         if (won) log.Wins++;
-        if (earned || ended || discoveries != (log.Charts, log.Letters, log.Lit)) log.Save();
+        if (earned || ended || discoveries != (log.Charts, log.Letters, log.PipHome, log.Lit)) log.Save();
         if (prior == run.Mode) return;
         destination = null;
+        diversion = null;
         if (run.Mode == VoyageMode.Blessing) ShowPage(Page.Blessing);
         else if (ended)
         {

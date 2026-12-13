@@ -67,7 +67,7 @@ public partial class OceanView3D : Node3D
     }
     public Vector2 Screen(V2 p, float height = 0) => stage.Screen(p,height) - (GetViewport().GetVisibleRect().Size-new Vector2(1440,900))*.5f;
     HarborLife? Harbor => scenery.GetValueOrDefault("home:harbor") as HarborLife;
-    public bool OverNote(Vector2 screen) => shoreEffects.OverNote(stage.Lens,screen);
+    public V2? NoteTarget(Vector2 screen) => shoreEffects.NoteTarget(stage.Lens,screen,Voyage.Dock);
     public bool OverNell(Vector2 screen) => Harbor is { Visible:true } port && port.OverNell(stage.Lens,screen);
     public V2 WorldPoint(Vector2 screen)
     {

@@ -64,8 +64,9 @@ public partial class Game
             }
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
-            if (shore.LetterStop==Stop.Kite) return "Kite to the fishing cove";
-            if (shore.LetterStop==Stop.Cook) return "Deliver Pip’s letter to Fig";
+            if (shore.DeliveryStop==Stop.Kite) return "Kite to the fishing cove";
+            if (shore.DeliveryStop==Stop.Canvas) return "Sailcloth at the loft";
+            if (shore.DeliveryStop==Stop.Cook) return shore.Delivering ? "Deliver Pip’s letter to Fig" : $"Bring the {Fish} to {Cook}";
             if (run.LitHere && run.AtBell && shore.Sailcloth) return $"[ {Use} ]   Glide to the pier";
             if (shore.GuideToLoft && !shore.Sailcloth && shore.Elevation>=shore.Map.Areas[12].Height)
                 return "Glide from the sailmaker’s loft";
@@ -450,13 +451,18 @@ public partial class Game
         else if (ShowPulse)
         {
             bool restored = rechargeLife > 0 && run.PulseCooldown <= 0;
-            string action = pulseWindow ? "Pulse to interrupt" : restored ? "Pulse recharged" : "Pulse";
+            bool ready = pulseWindow || run.MarasPulse && Battle;
+            string action = run.MarasPulse ? "Mara’s Pulse" : pulseWindow ? "Pulse to interrupt" :
+                run.Stage==0 && run.Answered && run.Notes<3 && run.Wave<=1 ? $"Pulse   ·   Notes {run.Notes}/3" :
+                restored ? "Pulse recharged" : "Pulse";
             bool overPulse = !Pad && ActionPanel.HasPoint(GetLocalMousePosition());
-            Frame(ActionPanel,pulseWindow ? Brass : overPulse ? Ink : new(Dark,.87f),overPulse ? Paper : new(Brass,.5f),13);
-            Label(counterLife > 0 && !pulseWindow ? "Interrupted!" : $"[ {Strike} ]   {action}",1254,819,20,pulseWindow ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
-            Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,pulseWindow ? Dark : restored ? SeaGlass : Brass);
+            Frame(ActionPanel,ready ? Brass : overPulse ? Ink : new(Dark,.87f),overPulse ? Paper : new(Brass,.5f),13);
+            Label(counterLife > 0 && !ready ? "Interrupted!" : $"[ {Strike} ]   {action}",1254,819,20,ready ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
+            Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,ready ? Dark : restored ? SeaGlass : Brass);
         }
-        if (messageLife > 0) DrawDialogue();
+        if (run.MarasPulse && Battle)
+            Label($"[ {Strike} ]   Send Mara’s Pulse across the channel",720,834,21,Paper,bold,680,true);
+        else if (messageLife > 0) DrawDialogue();
         else if (beach is { Exploring:true, Secret:Secret.Chimes, Lights:>0 and <3 } song &&
             song.Position is { X:>1800, Y:>-2040 and <760 })
             SongTrail(song);
@@ -498,7 +504,9 @@ public partial class Game
                     area.Lights>=2 && !area.Oiled ? "Cod for Dot’s stall   ·   Wind oil from Wick next door" : "Sell the cod for two silver and chowder" :
                 area.Secret==Secret.Relay && area.Lights>0 && (!area.Oiled || area.Lights<4) ? LanternErrand(area) :
                 area.Delivering && V2.Distance(area.Position,area.Site(Stop.Kite)) < 500 ? "Kite for Fig’s delivery   ·   Bridge to Clover’s tea house" :
-                area.Delivering && area.Position.X<area.Site(Stop.Kite).X && area.Position.Y<area.Site(Stop.Kite).Y ? "Ride the kite to the cove, then head east to Fig" :
+                area.DeliveryStop==Stop.Kite ? "Ride the kite to the cove, then head east to Fig" :
+                area.DeliveryStop==Stop.Canvas ? "Take sailcloth to fly Pip’s letter home" :
+                area.Delivering && area.Sailcloth && !area.BeaconLit && area.DeliveryStop!=Stop.Cook ? "Light the beacon, then glide back to Fig" :
                 area.Delivering ? "Take the letter to Fig at the striped stall by the pier" :
                 area.AskedWren && !area.Mail && area.Position.X < -1100 ? "Find Fig’s letter at the northwest shrine" :
                 area.HasCatch && area.Secret==Secret.Relay ? CodDelivery :

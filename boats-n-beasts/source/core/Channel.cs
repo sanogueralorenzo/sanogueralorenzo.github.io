@@ -7,8 +7,10 @@ public sealed partial class Voyage
     public bool CanAnswer => Stage == 0 && Wave == 0 && !Answered && Vector2.DistanceSquared(Position,StartingArea.Spawn) < 260*260;
     public Vector2 ReplyFrom { get; private set; }
     public float ReplyAge { get; private set; }
-    int echoes;
-    public bool ChimeActive(int index) => Stage==0 && !SeaClear && index<echoes && Position.X<StartingArea.Chimes[index].X+180;
+    int chimes;
+    public int Notes => BitOperations.PopCount((uint)chimes);
+    public bool MarasPulse { get; private set; }
+    public bool ChimeActive(int index) => Stage==0 && !SeaClear && ReplyAge >= .48f*(index+1) && (chimes & 1<<index)==0;
 
     void Departure(float dt, bool interact)
     {
@@ -20,10 +22,17 @@ public sealed partial class Voyage
         }
         if (!Answered) return;
         ReplyAge += dt;
-        if (echoes < StartingArea.Chimes.Length && ReplyAge >= .48f + echoes*.48f)
+        for (int i=0;i<StartingArea.Chimes.Length;i++)
         {
-            Events.Add(new("lantern",StartingArea.Chimes[echoes],echoes+1));
-            echoes++;
+            var note = StartingArea.Chimes[i];
+            if (!ChimeActive(i) || Vector2.DistanceSquared(Position,note)>140*140) continue;
+            chimes |= 1<<i;
+            Events.Add(new("chime",note,Notes));
+            if (Notes==StartingArea.Chimes.Length)
+            {
+                MarasPulse = true;
+                PulseCooldown = 0;
+            }
         }
     }
 

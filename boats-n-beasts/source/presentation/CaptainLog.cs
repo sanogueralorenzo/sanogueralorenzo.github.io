@@ -8,6 +8,7 @@ public sealed class CaptainLog
     const string Path = "user://captain.cfg";
     public int Silver, Runs, Wins, Weapon, Charts, Lit, Weapons = 1;
     public int Letters, ReadPost;
+    public bool PipHome;
     public Keepsake Charm;
     public int Music = 7, Effects = 8;
     public bool Assist, Still, Large, Fullscreen, Hold = true;
@@ -61,6 +62,7 @@ public sealed class CaptainLog
         Fullscreen = Number("fullscreen",0,1) == 1;
         Hold = Number("hold",1,1) == 1;
         Letters = Number("letters",0,byte.MaxValue);
+        PipHome = (Letters & 1) != 0 && Number("pip_home",0,1)==1;
         ReadPost = Number("read_post",0,byte.MaxValue) & Letters;
         return true;
     }
@@ -79,6 +81,7 @@ public sealed class CaptainLog
         Set("weapon", Weapon);
         Set("charts", Charts);
         Set("letters", Letters);
+        Set("pip_home", PipHome ? 1 : 0);
         Set("read_post", ReadPost);
         Set("lit", Lit);
         Set("charm", (int)Charm);

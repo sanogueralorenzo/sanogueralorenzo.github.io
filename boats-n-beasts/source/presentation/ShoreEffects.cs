@@ -8,17 +8,17 @@ public partial class ShoreEffects : Node3D
     static readonly Color Gold = new("ffce4e"), Pearl = new("fff5cc"), Foam = new("6affed"), Red = new("ff4737"), Navy = new("271933");
     readonly List<(GameEvent Ev, float At, float Life)> sparks = new();
     EffectsGeometry paint = null!;
-    readonly List<(Vector3 Head,Vector3 Tip)> notes = new(3);
+    readonly List<(Vector3 Head,Vector3 Tip,V2? Chime)> notes = new(3);
     float time, lastBattle;
 
-    public bool OverNote(Camera3D lens,Vector2 cursor)
+    public V2? NoteTarget(Camera3D lens,Vector2 cursor,V2 dock)
     {
-        foreach (var (head,tip) in notes)
+        foreach (var (head,tip,chime) in notes)
         {
             var nearest = Geometry2D.GetClosestPointToSegment(cursor,lens.UnprojectPosition(head),lens.UnprojectPosition(tip));
-            if (cursor.DistanceSquaredTo(nearest)<30*30) return true;
+            if (cursor.DistanceSquaredTo(nearest)<30*30) return chime ?? dock;
         }
-        return false;
+        return null;
     }
 
     public override void _Ready()
@@ -83,7 +83,7 @@ public partial class ShoreEffects : Node3D
             var p = Point(to,.074f);
             if (!still && t >= 1 && t < 4)
                 paint.Arc(p,.22f+(t-1)*.56f,0,Mathf.Tau,.036f,new(Gold,(4-t)/3),48);
-            if (v.ChimeActive(i)) Note(p,still ? 0 : Mathf.Sin((t-1)*1.44f),1,Gold);
+            if (v.ChimeActive(i)) Note(p,still ? 0 : Mathf.Sin((t-1)*1.44f),1,Gold,to);
             from = to;
         }
     }
@@ -164,7 +164,7 @@ public partial class ShoreEffects : Node3D
         }
     }
 
-    void Note(Vector3 p,float wave,float scale,Color wake)
+    void Note(Vector3 p,float wave,float scale,Color wake,V2? chime=null)
     {
         paint.Arc(p,(.22f+.04f*wave)*scale,0,Mathf.Tau,.014f,new(wake,.75f),24);
         p.Y += (.26f+.09f*wave)*scale;
@@ -172,7 +172,7 @@ public partial class ShoreEffects : Node3D
         Disc(p,.082f*scale,Pearl);
         var stem = p+new Vector3(.087f,0,0)*scale;
         var top = stem+new Vector3(.048f,.33f,-.26f)*scale;
-        if (scale>.35f) notes.Add((p,top));
+        if (scale>.35f) notes.Add((p,top,chime));
         paint.Ribbon(stem,top,.028f*scale,.028f*scale,Pearl);
         paint.Ribbon(top,top+new Vector3(.17f,-.11f,.07f)*scale,.062f*scale,.008f*scale,Gold);
     }

@@ -31,9 +31,10 @@ public sealed partial class Shore
     public Crossing? Ladder => !Flying && Exploring ? Map.LadderAt(Position) : null;
     public bool Climbing => Ladder.HasValue;
     public bool Exploring => Wave == 0 || Clear;
-    public Stop LetterStop => Delivering && !BeaconLit && Exploring ? Map.UphillArea(Flying ? Destination : Position) switch
+    public Stop DeliveryStop => (Delivering || HasCatch) && !passedCook && Exploring ? Map.UphillArea(Flying ? Destination : Position) switch
     {
-        7 or 8 when !visitedKite => Stop.Kite,
+        7 or 8 when Delivering && !BeaconLit && !visitedKite => Stop.Kite,
+        15 or 12 when Delivering && !BeaconLit && !Sailcloth && !passedCloth => Stop.Canvas,
         0 or 2 => Stop.Cook,
         _ => Stop.None
     } : Stop.None;
@@ -42,19 +43,22 @@ public sealed partial class Shore
         var offset = Position-Beacon;
         if (back && offset.Y<0 && MathF.Abs(offset.X)<75 && offset.LengthSquared()<150*150)
             return Beacon + new Vector2(MathF.CopySign(120,offset.X),0);
-        if (back && GuideToLoft && Vector2.Distance(Position,Map.Areas[12].Center)<Map.Areas[12].Radius)
+        var delivery = DeliveryStop;
+        if ((back && GuideToLoft || delivery==Stop.Canvas) && Vector2.Distance(Position,Map.Areas[12].Center)<Map.Areas[12].Radius)
             return Site(Stop.Canvas);
-        if ((!back || Lantern) && !Released && !visitedOverlook)
+        if (GuideToOverlook(back))
         {
             var overlook = Map.Areas[Map.Summit.From];
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
         }
-        var letter = LetterStop;
-        if (letter==Stop.Kite && Vector2.Distance(Position,Map.Areas[7].Center)<Map.Areas[7].Radius)
+        if (delivery==Stop.Kite && Vector2.Distance(Position,Map.Areas[7].Center)<Map.Areas[7].Radius)
             return Site(Stop.Kite);
-        if (letter==Stop.Cook && Vector2.Distance(Position,Headlands.Port)<Map.Areas[0].Radius)
-            return Position.X<Site(Stop.Inn).X ? Site(Stop.Inn)+new Vector2(0,150) : Site(Stop.Cook);
-        return Map.Guide(Position,back || letter==Stop.Cook,GuideToLine);
+        if (delivery==Stop.Cook && Vector2.Distance(Position,Headlands.Port)<Map.Areas[0].Radius)
+        {
+            var inn = Site(Stop.Inn);
+            return (Position.X-inn.X)*inn.X>0 ? new Vector2(inn.X*.65f,inn.Y+150) : Site(Stop.Cook);
+        }
+        return Map.Guide(Position,back || delivery==Stop.Cook,GuideToLine);
     }
     public float Elevation => Flying ? FlightHeight : Exploring ? Map.Height(Position,CarPosition) : Map.Peak;
     readonly int island;
@@ -104,7 +108,12 @@ public sealed partial class Shore
         if (LookingBack) visitedOverlook = true;
         if (Watch(dt,move)) return;
         Move(dt, move);
-        if (GuideToLoft && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 42*42) visitedLoft = true;
+        if ((Delivering || HasCatch) && !passedCook && (Nearby==Stop.Cook || BeaconLit && Position.Y>Headlands.Port.Y+235)) passedCook = true;
+        if ((GuideToLoft || Delivering) && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 42*42)
+        {
+            if (BeaconLit) visitedLoft = true;
+            else passedCloth = true;
+        }
         if (Delivering && Vector2.DistanceSquared(Position,Site(Stop.Kite)) < 45*45) visitedKite = true;
         if (GuideToLine && Vector2.DistanceSquared(Position,Map.RunnerStart) < 46*46) visitedLine = true;
         if (!visitedOverlook && Vector2.DistanceSquared(Position,Site(Stop.Vista)) < 60*60) visitedOverlook = true;
@@ -112,6 +121,7 @@ public sealed partial class Shore
         {
             Riposte = 0;
             if (Clear || Position.Length() > 449) return;
+            passedCook = false;
             StartWave();
             Invulnerable = 1.25f;
             events.Add(new("summit",Position));
@@ -124,7 +134,8 @@ public sealed partial class Shore
         AdvanceEncounter(dt);
     }
 
-    bool visitedKite, visitedOverlook, visitedLoft, visitedLine;
+    bool visitedKite, passedCook, passedCloth, visitedOverlook, visitedLoft, visitedLine;
+    internal bool GuideToOverlook(bool back) => (!back || Lantern) && !Released && !visitedOverlook;
     public bool GuideToLoft => island==0 && BeaconLit && !visitedLoft;
     public bool GuideToLine => !visitedLine && CanSlide;
     float ride;

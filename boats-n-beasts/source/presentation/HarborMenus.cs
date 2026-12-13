@@ -432,10 +432,11 @@ public partial class Game
             Label("You can turn on Half damage in Options",720,582,19,SeaGlass,bold,760);
         float y = newKeepsakes.Length > 0 ? 651 : 636;
         Row("Return to harbor",720,y,458,Home);
-        if (NewLetters != 0)
+        if (newLetters != 0)
         {
             string more = UnreadCount > 1 ? $"   ·   {UnreadCount} unread" : "";
-            Row($"Read {Postbag[letter].From}’s letter{more}",720,y+65,458,() => ReturnToHarbor(true));
+            string note = letter == 0 && log.PipHome ? "Read Pip’s postscript" : $"Read {Postbag[letter].From}’s letter";
+            Row($"{note}{more}",720,y+65,458,() => ReturnToHarbor(true));
         }
         else Label(won ? "Thank you for playing the demo" : ShipyardHint(),720,710,18,Paper,text,760);
     }

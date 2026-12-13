@@ -184,7 +184,10 @@ public partial class Game
                     _ => "Hear the singing in the east cove? Bring me a moon ray."
                 },5);
                 break;
-            case "miss": Say("Fishing","It slipped the hook. Cast again.",2); break;
+            case "miss":
+                Say("Fishing",run.Beach!.Bobber<1 ? "Too soon. Wait for the reel prompt." :
+                    "It got away. Reel before the bar runs out.",3);
+                break;
             case "catch" when run.Beach!.Secret==Secret.Relay: Say(Cook,"A lantern cod! Bring it to the pier or my stall above the lift.",5); break;
             case "catch": Say(Cook,$"A {Fish}! Bring it to my striped stall by the pier."); break;
             case "supper" when run.Stage==0:
@@ -428,7 +431,8 @@ public partial class Game
         }
         var nearby = shore.Nearby;
         if (run.LitHere || nearby is Stop.None or Stop.Vista or Stop.Lookout ||
-            nearby==Stop.Kite && shore.Delivering && shore.LetterStop!=Stop.Kite)
+            nearby==Stop.Kite && shore.Delivering && shore.DeliveryStop!=Stop.Kite ||
+            nearby==Stop.Cook && (shore.Delivering || shore.HasCatch) && shore.DeliveryStop!=Stop.Cook)
         {
             var goal = shore.Waypoint(run.LitHere);
             var captain = ocean.Screen(run.Island.Position+shore.Position,.5f+shore.Elevation*.01f);

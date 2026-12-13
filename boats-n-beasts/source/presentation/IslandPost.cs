@@ -24,8 +24,7 @@ public partial class Game
          ["Captain,", "I slept through first watch.", "I haven’t done that since the wreck.", "When I woke, there was tea by my bunk.", "Three lumps of sugar.", "I’d forgotten how they spoiled me."])
     ];
     readonly Font handwriting = new SystemFont { FontNames = ["Baskerville", "Georgia", "Palatino", "DejaVu Serif"], FontItalic = true };
-    int letter, lettersAtLaunch;
-    int NewLetters => log.Letters & ~lettersAtLaunch;
+    int letter, newLetters;
     int LetterCount => BitOperations.PopCount((uint)log.Letters);
     int Unread => log.Letters & ~log.ReadPost;
     int UnreadCount => BitOperations.PopCount((uint)Unread);
@@ -36,14 +35,22 @@ public partial class Game
     {
         int i = kind switch
         {
+            "saved" when run.PipsBell && run.Cover >= 1 && !log.PipHome => 0,
             "veil" => 6, "watch" when run.Beach is { Guarded:true } => 7,
             "gull" => 5, "delivered" => 0, "festival" => 1, "diver" => 2, "hunter" => 3,
             "shell" or "conch" or "pearl" when run.Beach is { Chorus:true } => 4,
             _ => -1
         };
-        if (i < 0 || Received(i)) return;
+        if (i < 0) return;
+        if (kind == "saved")
+        {
+            log.PipHome = true;
+            log.ReadPost &= ~1;
+        }
+        else if (Received(i)) return;
         log.Letters |= 1 << i;
-        letter = (NewLetters & (1 << 4)) != 0 ? 4 : i;
+        newLetters |= 1 << i;
+        letter = (newLetters & (1 << 4)) != 0 ? 4 : i;
     }
 
     float readingTime;
@@ -188,6 +195,8 @@ public partial class Game
             }
             DrawString(handwriting,new(885,563),"— "+item.From,fontSize:38,modulate:sepia);
             Sketch(new(420,553),sepia);
+            if (letter == 0 && log.PipHome)
+                DrawString(handwriting,new(482,562),"P.S. Still warm!  — Pip",fontSize:size,modulate:new Color("235974"));
         }
         else
         {

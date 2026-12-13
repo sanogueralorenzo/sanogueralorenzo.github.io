@@ -281,7 +281,7 @@ public partial class Game
         else if (shore.Available(Stop.Weaver)) Mark(shore.Site(Stop.Weaver),"Lark’s loom");
         if (shore.Available(Stop.Hoard)) Mark(shore.Site(Stop.Hoard),"Mara’s red flag");
         if (shore.AskedWren && !shore.Mail) Mark(shore.Site(Stop.Letter),"Fig’s letter");
-        if (shore.LetterStop==Stop.Kite) Mark(shore.Site(Stop.Kite),"Kite to the cove");
+        if (shore.DeliveryStop==Stop.Kite) Mark(shore.Site(Stop.Kite),"Kite to the cove");
         if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),Cook+"’s stall");
         if (shore.Asked && !shore.Caught) Mark(shore.Site(Stop.Angler),"Fishing cove");
         if (shore.Searching && shore.Secret==Secret.Relay)
@@ -297,6 +297,7 @@ public partial class Game
             Mark(shore.Site(Stop.Diver),"Minnow");
             Mark(shore.Site(Stop.Hunter),"Pike");
         }
+        if (shore.DeliveryStop==Stop.Canvas) Mark(shore.Site(Stop.Canvas),"Sailmaker’s loft");
         if (shore.BeaconLit && shore.Available(Stop.Canvas))
             Mark(shore.Site(Stop.Canvas),"Glide from the loft");
         if (shore.CanSlide) Mark(shore.Site(Stop.Runner),"Cargo line");
@@ -324,7 +325,7 @@ public partial class Game
             }
             if (!shore.AskedWren) Note(Stop.Post,"Wren’s post");
             Note(Stop.Net,"Gull Rock");
-            if (!shore.BeaconLit) Note(Stop.Canvas,"Sailmaker’s loft");
+            if (!shore.BeaconLit && shore.DeliveryStop!=Stop.Canvas) Note(Stop.Canvas,"Sailmaker’s loft");
             Note(Stop.Tea,"Tea house");
             Note(Stop.Bottle,"Falls");
             Note(Stop.Sal,"Sal");
@@ -352,7 +353,9 @@ public partial class Game
         KeyLabel("You are here",653,SeaGlass);
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
-        KeyLabel(shore.Seeking ? "Recover the scrap" : shore.LetterStop!=Stop.None ? "Letter delivery" : shore.BeaconLit ? "Walk to the pier" : "Beacon trail",697,SeaGlass);
+        string trail = shore.Seeking ? "Recover the scrap" : shore.DeliveryStop!=Stop.None ? shore.Delivering ? "Letter delivery" : "Fish delivery" :
+            shore.BeaconLit ? "Walk to the pier" : shore.Exploring && shore.GuideToOverlook(false) ? "Beacon via overlook" : "Beacon trail";
+        KeyLabel(trail,697,SeaGlass);
         if (showRide)
         {
             DrawLine(new(958,739),new(998,739),SeaGlass,4,true);

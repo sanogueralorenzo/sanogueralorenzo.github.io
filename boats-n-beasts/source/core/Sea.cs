@@ -31,7 +31,7 @@ public sealed partial class Voyage
         Array.Clear(Cooldowns);
     }
 
-    const float PulseRadius = 340;
+    float PulseRadius => MarasPulse ? 1060 : 340;
     bool InPulse(Enemy enemy) => Vector2.Distance(Position,enemy.Position) <= PulseRadius + enemy.Radius;
     public Vector2? DiveEscape(Vector2? course)
     {
@@ -146,7 +146,7 @@ public sealed partial class Voyage
             {
                 if (!InPulse(e)) continue;
                 connected = true;
-                Hit(e, 25 + Stage * 6);
+                Hit(e, MarasPulse ? 40 : 25 + Stage * 6);
                 if (e.Kind == EnemyKind.Vesper) continue;
                 if (e.Telegraph > 0)
                 {
@@ -158,6 +158,7 @@ public sealed partial class Voyage
             }
             if (GhostFlag && connected && Heal(4)>0) Events.Add(new("mend",Position));
             int scattered = Shots.RemoveAll(s => s.Hostile && Vector2.Distance(s.Target, Position) < PulseRadius);
+            MarasPulse = false;
             if (interrupted || scattered > 0) Events.Add(new("interrupt",Position));
         }
         attacking = input.Attack;
@@ -181,6 +182,7 @@ public sealed partial class Voyage
         if (fighting && Stage == 2) CheckSkiff(fallen);
         if (Enemies.Count > 0 || Wave < Waves) return;
         SeaClear = true;
+        MarasPulse = false;
         Shots.Clear();
         SilverEarned++;
         Events.Add(new("clear", Position));

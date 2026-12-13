@@ -22,6 +22,7 @@ public static partial class EnvironmentArt3D
         };
         Color path = island == Isle.Crown ? new("99838c") : new("ecbd7e");
         IEnumerable<Crossing> nearby = map.Trails.Where(c => V2.Distance(c.Start,area.Center)<area.Radius || V2.Distance(c.End,area.Center)<area.Radius);
+        float clearance = nearby.Any(c=>c.Arched) ? 1.72f : 1.25f;
         var exits = nearby.Select(c => V2.Distance(c.Start,area.Center)<area.Radius ? c.Start : c.End)
             .Select(p => NativeStage3D.Point(p-area.Center)).ToArray();
         float Trail(Vector3 p) => exits.Min(d => p.DistanceTo(d * Mathf.Clamp(p.Dot(d)/d.LengthSquared(),0,1.4f)));
@@ -64,7 +65,7 @@ public static partial class EnvironmentArt3D
             }
             if (island==Isle.Village && index>=6 && u.Z<-.42f || island==Isle.Wreck && index>=10) continue;
             if (island==Isle.Orchard && index>=10 && (u.Z<-.42f || index==14)) continue;
-            if (index==2 && u.Z>0 && Mathf.Abs(u.X)<1.35f || Trail(u)<1.25f || index==0 && u.Z>0 && Mathf.Abs(u.X)<1.6f) continue;
+            if (index==2 && u.Z>0 && Mathf.Abs(u.X)<1.35f || Trail(u)<clearance || index==0 && u.Z>0 && Mathf.Abs(u.X)<1.6f) continue;
             var p = u*.944f + Vector3.Up*top;
             if (i%4==0) Rock(art,p-Vector3.Up*.12f,P(.83f,.48f,.69f),rng.Next());
             if (i%6==0 && u.Z<-.42f && Trail(u)>2.06f)
@@ -364,7 +365,7 @@ public static partial class EnvironmentArt3D
     {
         var along = NativeStage3D.Point(trail.End-trail.Start);
         var side = along.Normalized().Cross(Vector3.Up);
-        int count = Mathf.CeilToInt(along.Length()/.208f);
+        int count = trail.Arched ? 60 : Mathf.CeilToInt(along.Length()/.208f);
         float width = trail.Width*.01f;
         int foot = trail.Ladder ? Mathf.RoundToInt(count*trail.LadderStart/trail.Length) : count;
         int head = trail.Ladder ? Mathf.RoundToInt(count*(trail.LadderStart+Crossing.LadderSpan)/trail.Length) : count;
@@ -408,6 +409,24 @@ public static partial class EnvironmentArt3D
             {
                 var a = p + side*width*sign;
                 var b = q + side*width*sign;
+                if (trail.Arched)
+                {
+                    var rise = Vector3.Up;
+                    art.Quad(a,b,b-rise*.39f,a-rise*.39f,WineCloth);
+                    art.Tube(a-rise*.38f,b-rise*.38f,.087f,.087f,Brass,6);
+                    art.Tube(a+rise*.57f,b+rise*.57f,.062f,.062f,Coral,7);
+                    art.Tube(a+rise*.28f,b+rise*.28f,.047f,.047f,WineCloth,6);
+                    if (i%3==0 && i%12!=0)
+                        art.Tube(a-rise*.33f,a+rise*.61f,.059f,.059f,WineCloth,6);
+                    if (i%12!=0 && i!=count-1) continue;
+                    var basePoint = i==count-1 ? b : a;
+                    var light = basePoint+rise*.91f;
+                    art.Tube(basePoint-rise*.44f,light,.094f,.076f,Coral,8);
+                    art.Ellipsoid(light,P(.148f,.226f,.148f),Lamp,8,6);
+                    art.Tube(light+rise*.19f,light+rise*.36f,.211f,.023f,Jade,8);
+                    art.Lights.Add((light,1.02f,false));
+                    continue;
+                }
                 art.Tube(a-Vector3.Up*.089f,b-Vector3.Up*.089f,.089f,.089f,Nightwood,5);
                 if ((i>=head ? i-head : i)%5!=0) continue;
                 var post = a+Vector3.Up*.51f;

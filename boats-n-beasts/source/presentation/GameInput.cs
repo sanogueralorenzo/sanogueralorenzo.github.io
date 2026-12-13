@@ -12,6 +12,7 @@ public partial class Game
     static readonly Rect2 ActionPanel = new(1095,793,318,80);
     bool ShowPulse => run.Beach == null && (counterLife > 0 || !run.SeaClear && !run.Choosing);
 
+    (V2 Point,float Until)? diversion;
     V2? mouseBoost;
     bool mouseStrike;
 
@@ -75,9 +76,10 @@ public partial class Game
             if (run.CanAnswer) interact = true;
             return;
         }
-        if (ocean.OverNote(screen))
+        diversion = null;
+        if (ocean.NoteTarget(screen) is V2 note)
         {
-            destination = run.Dock;
+            destination = note;
             return;
         }
         var point = ocean.WorldPoint(screen);
@@ -125,15 +127,34 @@ public partial class Game
             var escape = run.DiveEscape(destination).GetValueOrDefault();
             if (escape != default)
             {
-                destination = run.Position + escape;
+                var evade = run.Position + escape;
+                if (destination is V2 goal && (goal == run.Dock || goal == run.SignalPoint))
+                {
+                    float delay = 0;
+                    foreach (var cue in run.Warnings) delay = Math.Max(delay,cue.Remaining);
+                    foreach (var shot in run.Shots)
+                        if (shot.Hostile) delay = Math.Max(delay,shot.Life);
+                    diversion = (evade,run.CombatTime + delay);
+                }
+                else
+                {
+                    diversion = null;
+                    destination = evade;
+                }
                 if (mouseBoost.HasValue) mouseBoost = V2.Zero;
             }
         }
+        if (run.CombatTime >= diversion?.Until || destination == null) diversion = null;
         if (destination is V2 point)
         {
             bool dock = point == run.Dock;
             float reach = run.Ambush && point == run.Skiff ? Voyage.EscortRadius * .75f : 44;
             if (dock && run.CanDock || V2.Distance(point,run.Position) < reach) destination = null;
+            else if (diversion is { } turn)
+            {
+                if (V2.Distance(turn.Point,run.Position) >= 44) move = turn.Point - run.Position;
+                else diversion = (run.Position,turn.Until);
+            }
             else move = run.CourseTurn(point) - run.Position;
         }
         if (run.Beach == null && move == default) move = mouseBoost ?? dashInput ?? default;
