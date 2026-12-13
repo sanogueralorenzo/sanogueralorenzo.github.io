@@ -1,6 +1,8 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
+public enum CoinSlide { Idle, Rolling, Missed, Won }
+
 public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Bottle, Hoard, Market, Net, Silk, Weaver, GhostFlag, Lookout }
 
 public sealed partial class Shore
@@ -102,7 +104,9 @@ public sealed partial class Shore
     public bool Bite => Bobber >= 1 && BiteRemaining > 0;
     float wait;
 
-    public bool WonCoin, PlayingSlide;
+    public CoinSlide Slide;
+    public bool PlayingSlide => Slide is CoinSlide.Rolling or CoinSlide.Missed;
+    public bool WonCoin => Slide == CoinSlide.Won;
     public bool OffersSlide => Drank && (!Rigged || Toasted) && !WonCoin;
     public float CoinTime;
     public float Coin => 1-MathF.Abs(CoinTime%2-1);
@@ -140,10 +144,11 @@ public sealed partial class Shore
         if (move.LengthSquared() <= .1f) heldDirection = default;
         else if (Vector2.Dot(heldDirection,Vector2.Normalize(move)) < .5f)
         {
-            Fishing = Surveying = LookingBack = PlayingSlide = false;
+            Fishing = Surveying = LookingBack = false;
+            if (PlayingSlide) Slide = CoinSlide.Idle;
             return false;
         }
-        if (PlayingSlide)
+        if (Slide == CoinSlide.Rolling)
         {
             bool inside = InsideRing;
             CoinTime += dt*.6f;
@@ -222,14 +227,13 @@ public sealed partial class Voyage
                     Tell(shore.Caught ? "catch" : "miss");
                 }
                 break;
-            case Stop.Inn when shore.PlayingSlide:
-                shore.PlayingSlide = false;
-                shore.WonCoin = shore.InsideRing;
+            case Stop.Inn when shore.Slide == CoinSlide.Rolling:
+                shore.Slide = shore.InsideRing ? CoinSlide.Won : CoinSlide.Missed;
                 if (shore.WonCoin) SilverEarned++;
                 Tell(shore.WonCoin ? "coin" : "rim");
                 break;
             case Stop.Inn when shore.OffersSlide:
-                shore.PlayingSlide = true;
+                shore.Slide = CoinSlide.Rolling;
                 shore.CoinTime = 0;
                 Tell("slide");
                 break;

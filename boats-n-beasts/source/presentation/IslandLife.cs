@@ -210,7 +210,6 @@ public partial class Game
                     _ => "Feel that warmth? Even the moon needs a little fire."
                 });
                 break;
-            case "rim": Say(Inn.Name,"Just missed! Have another go, Captain.",2); break;
             case "coin":
                 Say(Inn.Name,run.Beach!.Secret switch
                 {
@@ -294,7 +293,7 @@ public partial class Game
         DrawArc(here,14,0,Mathf.Tau,32,Paper,3,true);
     }
 
-    void CoinSlide(Shore shore)
+    void DrawCoinSlide(Shore shore)
     {
         Frame(new(391,636,658,232),new(Dark,.95f),Brass,14);
         Label($"{Inn.Name}   ·   Coin slide   ·   Win 1 silver",720,668,21,Brass,bold,600);
@@ -320,7 +319,7 @@ public partial class Game
         var coin = new Vector2(490+460*shore.Coin,752);
         DrawCircle(ring,460*Shore.RingRadius,shore.InsideRing ? Brass : new(Paper,.22f));
         DrawArc(ring,460*Shore.RingRadius,0,Mathf.Tau,64,Paper,4,true);
-        if (!log.Still)
+        if (!log.Still && shore.Slide==CoinSlide.Rolling)
         {
             float sign = shore.CoinTime%2 < 1 ? 1 : -1;
             float trail = Math.Min(68,460*(sign>0 ? shore.Coin : 1-shore.Coin));
@@ -336,7 +335,10 @@ public partial class Game
         DrawCircle(coin,14,Paper);
         Jewel(coin,8,Ink);
         string tap = Pad ? "[ A ]" : "[ E ] or click";
-        Label($"{tap}   {(shore.InsideRing ? "Stop now!" : "Stop the coin in the ring")}   ·   Move to leave",720,838,20,shore.InsideRing ? Brass : Paper,bold,600);
+        bool early = (shore.CoinTime%2<1)==(shore.Coin<shore.Ring);
+        string action = shore.Slide==CoinSlide.Missed ? $"{(early ? "Too soon!" : "Too late!")}   ·   {tap} to retry" :
+            $"{tap}   {(shore.InsideRing ? "Stop now!" : "Stop the coin in the ring")}";
+        Label($"{action}   ·   Move to leave",720,838,20,shore.InsideRing ? Brass : Paper,bold,600);
     }
 
     static readonly Rect2 BerthPanel = new(365,759,710,118);

@@ -318,7 +318,7 @@ public partial class Game
         }
         if (beach is { PlayingSlide:true })
         {
-            CoinSlide(beach);
+            DrawCoinSlide(beach);
             return;
         }
         if (beach is { Fishing:true })
