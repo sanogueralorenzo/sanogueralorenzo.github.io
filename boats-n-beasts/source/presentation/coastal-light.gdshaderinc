@@ -1,31 +1,22 @@
 instance uniform float light_through_surface : hint_range(0.0, 1.0) = 0.0;
-
+uniform float night;
+uniform float squall;
 varying vec3 pigment_position;
-
-float brush_mark(vec3 p) {
-    float line = dot(p, vec3(10.8, -10.2, 6.8));
-    line += .24 * sin(dot(p, vec3(5.0, 3.0, -4.0)));
-    float filter_width = clamp(fwidth(line), .04, .48);
-    float groove = 1.0 - smoothstep(.07, .07 + filter_width, abs(fract(line) - .5));
-    float broken = smoothstep(-.4, .7, sin(dot(p, vec3(6.0, 4.0, 9.0))) + .42 * cos(p.y * 13.0));
-    return groove * broken * (1.0 - smoothstep(.24, .5, filter_width));
-}
-
 void light() {
-    float facing = dot(NORMAL, LIGHT);
-    float facing_blend = clamp(fwidth(facing), .035, .10);
-    float side = smoothstep(.08 - facing_blend, .08 + facing_blend, facing);
-    float top = smoothstep(.45 - facing_blend, .45 + facing_blend, facing);
-    float sunlight = max(side * .81 + top * .19, light_through_surface);
-    float warm_pigment = smoothstep(.29, .68, ALBEDO.r - ALBEDO.g);
-    vec3 cast_shadow = mix(vec3(.18, .19, .94), vec3(.38, .32, .83), warm_pigment);
-    vec3 facing_shade = mix(vec3(.42,.43,1.02), vec3(.43,.36,.88), warm_pigment);
-    vec3 daylight = LIGHT_COLOR / PI;
-    vec3 local_light = mix(facing_shade, daylight, sunlight);
-    vec3 transmitted_shadow = mix(cast_shadow, daylight, light_through_surface);
-    vec3 lit = mix(transmitted_shadow, local_light, ATTENUATION);
-    float shade = 1.0 - sunlight * ATTENUATION;
-    float ink = brush_mark(pigment_position) * (.13 + .43 * shade);
-    float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 3.8) * max(facing, 0.0) * ATTENUATION;
-    DIFFUSE_LIGHT += lit * mix(vec3(1.0), vec3(.58,.46,.69), ink) + edge * vec3(.34,.20,.065);
+    float facing=dot(NORMAL,LIGHT);
+    float wrap=smoothstep(-.25,.62,facing);
+    float transmission=light_through_surface;
+    float sun=max(.74*wrap+.26*max(0.,facing),transmission);
+    float shadow=mix(ATTENUATION,1.,transmission);
+    vec3 daylight=LIGHT_COLOR/PI;
+    vec3 sky=mix(vec3(.45,.48,.73),vec3(.18,.28,.61),night);
+    vec3 occlusion=mix(vec3(.22,.23,.43),vec3(.12,.14,.30),night);
+    vec3 light=mix(occlusion,mix(sky,daylight,sun),shadow);
+    float rim=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),3.);
+    vec3 sheen=mix(vec3(.72,.46,.19),vec3(.26,.56,.96),night);
+    if (LIGHT_IS_DIRECTIONAL) {
+        DIFFUSE_LIGHT+=light+sheen*rim*(.3+.9*sun*shadow);
+    } else {
+        DIFFUSE_LIGHT+=ATTENUATION*daylight*(.2+.8*max(facing,0.))*(.13+.75*night);
+    }
 }

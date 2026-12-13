@@ -8,6 +8,7 @@ instance uniform float phase=0.0;
 instance uniform float movement_rate=1.0;
 instance uniform float swelling=0.0;
 instance uniform bool sail_motion=false;
+instance uniform bool rotor=false;
 vec3 linear_color(vec3 srgb) { return mix(srgb/12.92,pow((srgb+vec3(.055))/1.055,vec3(2.4)),step(vec3(.04045),srgb)); }
 float sail_offset(vec2 p) {
     float v=clamp((p.y-.68)/.72,0.0,1.0);
@@ -16,7 +17,26 @@ float sail_offset(vec2 p) {
     return weight*(.018*sin(clock*1.6)+.004*sin(clock*2.7+p.x*12.0-v*3.0));
 }
 void vertex() {
+    if (rotor) {
+        float t = clock * (.57+.49*squall);
+        mat2 turn = mat2(vec2(cos(t),sin(t)),vec2(-sin(t),cos(t)));
+        VERTEX.xy = turn * VERTEX.xy;
+        NORMAL.xy = turn * NORMAL.xy;
+    }
     pigment_position = VERTEX;
+    if(COLOR.a>.42 && COLOR.a<.7){
+        vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+        float gust=sin(clock*1.8+world.x*1.5+world.z*.6)+.28*sin(3.7*clock+VERTEX.y*4.);
+        VERTEX.x+=gust*(.021+.025*squall);
+        VERTEX.y+=.011*sin(clock*2.1+world.x*3.);
+    }
+    if (COLOR.a > .85 && COLOR.a < .91) {
+        float phase_offset = MODEL_MATRIX[3].x*4.1 + MODEL_MATRIX[3].z*8. + floor(VERTEX.y*8.);
+        float drift = fract(clock*(.18+squall*.21)+phase_offset+.37*floor(VERTEX.y*8.));
+        VERTEX.x += drift*.58;
+        VERTEX.y += .21 - drift*.94 + .076*sin(phase_offset+clock*2.);
+        VERTEX.z += sin(clock*1.36+phase_offset)*.13;
+    }
     if(sail_motion) {
         float motion=sail_offset(VERTEX.xy);
         float dx=(sail_offset(VERTEX.xy+vec2(.001,0))-motion)/.001;
@@ -61,5 +81,20 @@ void fragment() {
     float grain = sin(dot(p, vec3(5.4,7.1,3.7)) + 1.3*sin(dot(p,vec3(6.9,-2.1,4.4))));
     float dry = smoothstep(.13,.78,grain) * (.51 + .49*sin(dot(p,vec3(11.0,16.1,-3.2))));
     ALBEDO = linear_color(shell * mix(vec3(.985,.975,.982),vec3(1.024,1.018,1.008),dry));
+    if(COLOR.a>.42 && COLOR.a<.7) {
+        vec2 leaf=vec2(p.x+.43*p.z,p.z-p.y*.74)*13.;
+        vec2 site=fract(leaf)-.5;
+        float ridge=1.-smoothstep(.14,.29,abs(site.x*.7+site.y)+.31*abs(site.x));
+        float mottling=.5+.5*sin(floor(leaf.x)*2.65+floor(leaf.y)*9.72);
+        ALBEDO*=.9+.19*mottling;
+        ALBEDO+=vec3(.19,.14,.021)*ridge*step(.61,mottling);
+    }
+    if (COLOR.a > .73 && COLOR.a < .83) {
+        float stream = sin(p.y*11.0 + clock*8.0 + sin((p.x+.58*p.z)*28.)*4.);
+        ALBEDO += vec3(.34,.52,.62)*smoothstep(.48,.96,stream);
+        EMISSION = ALBEDO*.29;
+    }
+    if (COLOR.a > .85 && COLOR.a < .91) EMISSION = linear_color(shell)*(.26+2.3*night);
+    if(COLOR.a<.35) EMISSION=linear_color(shell)*(.94+2.6*night);
     ROUGHNESS=1.0; SPECULAR=0.0;
 }

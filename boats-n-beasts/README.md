@@ -1,6 +1,6 @@
 # Boats ’n’ Beasts
 
-A procedural pirate sailing game with painted coasts, lighting, and ship art.
+A procedural pirate sailing game with lantern-lit ports, animated reefs and a changing sky. Upgrade your ship and survive until the Crownclaw arrives.
 
 ## Play
 

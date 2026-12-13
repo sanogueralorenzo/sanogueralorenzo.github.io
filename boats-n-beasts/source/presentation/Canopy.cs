@@ -8,7 +8,7 @@ public static partial class EnvironmentArt3D
     static readonly Dictionary<(Tree? Kind, uint Variation), ArrayMesh> Plants = new();
     static void Plant(Sculptor art, Vector3 at, float scale, float radius, uint seed, Tree? tree, bool worldSpace)
     {
-        var key = (Kind: tree, Variation: seed % 12);
+        var key = (Kind: tree, Variation: seed % 3);
         if (!Plants.TryGetValue(key, out var mesh))
         {
             var plant = new Sculptor(DefaultLandmarkSizes);
@@ -18,7 +18,7 @@ public static partial class EnvironmentArt3D
         }
         var old = art.PlaceProp(at, radius, worldSpace);
         var basis = new Basis(Vector3.Up, (seed % 47) * .263f).Scaled(Vector3.One * scale);
-        art.Append(mesh, art.Transform * new Transform3D(basis,Vector3.Zero));
+        art.AddPlant(mesh, art.Transform * new Transform3D(basis, Vector3.Zero));
         art.EndProp(old);
     }
 

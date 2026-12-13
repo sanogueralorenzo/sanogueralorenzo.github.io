@@ -10,6 +10,7 @@ public partial class OceanView3D : Node3D
     public bool Menu;
     public Vector2 Camera;
     public float Clock;
+    float clearing;
     public float DepartureTime { get; private set; }
     public double DrawMs;
     public V2? Destination;
@@ -38,7 +39,7 @@ public partial class OceanView3D : Node3D
         foreach (var root in creatures.Values) root.QueueFree(); creatures.Clear();
         boat?.QueueFree(); boat = null; boatSignature = "";
         ActorArt3D.ResetCache();
-        effects.Reset(); Clock = 0; DepartureTime = 0; Camera = HomeCamera();
+        effects.Reset(); Clock = clearing = 0; DepartureTime = 0; Camera = HomeCamera();
         stage.Follow(Camera); stage.SetWhirlpools(System.Array.Empty<Whirlpool3D>());
     }
     Vector2 HomeCamera() => new Vector2(StartingArea.Harbor.X, StartingArea.Harbor.Y) +
@@ -58,11 +59,21 @@ public partial class OceanView3D : Node3D
             float follow = Mathf.SmoothStep(0, 1, Mathf.Clamp((DepartureTime - .8f) / 2, 0, 1));
             Camera = Camera.Lerp(target, 1 - Mathf.Exp(-dt * 5 * follow));
         }
-        stage.Follow(Camera); stage.Advance(Clock);
+        stage.Follow(Camera);
+        AdvanceLight(dt);
         SyncScenery(); SyncActors();
         effects.Destination = Destination;
         effects.Sync(Voyage, Clock, dt);
         DrawMs = DrawMs * .95 + System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds * .05;
+    }
+    void AdvanceLight(float dt)
+    {
+        if (Voyage.BossSlain && Voyage.IsActive) clearing = Mathf.MoveToward(clearing, 1, dt / 12);
+        float time = Voyage.CombatTime;
+        float dawn = .68f * (1 - Mathf.SmoothStep(0, 15, time));
+        float night = Mathf.SmoothStep(8 * 60, 16 * 60, time);
+        float squall = Mathf.SmoothStep(SpawnDirector.BossArrivalSeconds - 90, SpawnDirector.BossArrivalSeconds, time);
+        stage.Advance(Clock, dawn + night * (1 - clearing), squall * (1 - clearing));
     }
     void SyncScenery()
     {

@@ -11,7 +11,11 @@ public static class StartingArea
     public static readonly IReadOnlyList<Place> Places = Array.AsReadOnly<Place>([
         new("home:harbor", PlaceKind.Harbor, Harbor, 280, 147),
         new("home:island", PlaceKind.Island, new(990, 275), 125, 921),
-        new("home:upper-rock", PlaceKind.Rock, new(1050, -625), 40, 73),
+        new("home:lighthouse", PlaceKind.Island, new(1420, 1200), 330, 590),
+        new("home:tavern", PlaceKind.Island, new(-1380, 800), 330, 14),
+        new("home:mill", PlaceKind.Island, new(1110, -624), 205, 282),
+        new("home:arch", PlaceKind.Island, new(-730, 265), 214, 197),
+        new("home:rock", PlaceKind.Rock, new(-1010, -587), 52, 73),
         new("home:current", PlaceKind.Current, new(1250, -160), 245, 0)
     ]);
     public static bool Contains(ChunkKey key) => Math.Abs(key.X) <= 1 && Math.Abs(key.Y) <= 1;

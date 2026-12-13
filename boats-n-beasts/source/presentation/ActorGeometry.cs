@@ -8,6 +8,12 @@ internal sealed class ActorGeometry
 {
     readonly List<Vector3> vertices = new(), normals = new();
     readonly List<Color> colors = new();
+    public void Vertex(Vector3 point, Vector3 normal, Color color)
+    {
+        vertices.Add(point);
+        normals.Add(normal);
+        colors.Add(color);
+    }
     void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc, Color color)
     {
         // Godot uses clockwise front faces. Normals are supplied independently of winding.
@@ -15,9 +21,9 @@ internal sealed class ActorGeometry
         var face=(c-a).Cross(b-a);
         if(face.LengthSquared()<1e-12f) return;
         na=nb=nc=face.Normalized();
-        vertices.Add(a); vertices.Add(b); vertices.Add(c);
-        normals.Add(na); normals.Add(nb); normals.Add(nc);
-        colors.Add(color); colors.Add(color); colors.Add(color);
+        Vertex(a, na, color);
+        Vertex(b, nb, color);
+        Vertex(c, nc, color);
     }
     void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Color color)
     {
@@ -33,7 +39,7 @@ internal sealed class ActorGeometry
     }
     public ArrayMesh Mesh(Material material)
     {
-        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Godot.Mesh.ArrayType.Max);
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Godot.Mesh.ArrayType.Normal] = normals.ToArray();
         arrays[(int)Godot.Mesh.ArrayType.Color] = colors.ToArray();

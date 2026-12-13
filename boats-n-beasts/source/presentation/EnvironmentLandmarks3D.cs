@@ -45,151 +45,29 @@ internal sealed class LandmarkSizes
 
 public static partial class EnvironmentArt3D
 {
-    private static void PirateTavern(Sculptor art)
+    private static void LanternTavern(Sculptor art)
     {
-        Color plaster = new("c4b58e"), wood = new("765334"), cut = new("ad8050"), roof = new("d67a36"), glass = new("31555c"), iron = new("394b4c");
-        var house = art.Transform;
-        // A broad main hall and a lower cross-gabled wing give the tavern its silhouette.
-        art.RoundedBox(new(-.15f, .065f, 0), new(1.50f, .13f, 1.02f), .025f, new("a5a38c"));
-        art.RoundedBox(new(-.15f, .59f, 0), new(1.38f, .98f, .90f), .018f, plaster);
-        art.RoundedBox(new(.74f, .065f, 0), new(.70f, .13f, .79f), .025f, new("a5a38c"));
-        art.RoundedBox(new(.74f, .52f, 0), new(.64f, .84f, .68f), .015f, plaster);
-        for (int side = -1; side <= 1; side += 2)
+        var frame = art.Transform;
+        House(art, P(.24f, 0, -.16f), 1.09f, 0, false);
+        art.RoundedBox(P(.24f,1.67f,-.14f),P(1.95f,.18f,1.31f),.04f,Nightwood);
+        House(art, P(.24f, 1.72f, -.16f), .78f, 0, true);
+        House(art, P(-.78f, 0, .27f), .67f, .46f, true);
+        for(int i=-1; i<=1; i+=2)
         {
-            float z = side * .46f;
-            art.Face(new(-.15f - side * .69f, 1.08f, z), new(-.15f + side * .69f, 1.08f, z), new(-.15f, 1.83f, z), plaster);
-            for (int end = -1; end <= 1; end += 2)
-                art.RoundedBox(new(-.15f + end * .665f, .59f, z), new(.09f, 1.02f, .085f), .009f, wood);
-            art.RoundedBox(new(-.15f, 1.045f, z), new(1.44f, .095f, .09f), .008f, wood);
-            art.RoundedBox(new(-.15f, .17f, z), new(1.42f, .09f, .075f), .008f, wood);
-            art.RoundedBox(new(-.15f, 1.38f, z), new(.055f, .60f, .065f), .007f, wood);
-            art.RoundedBox(new(1.055f, .52f, side * .335f), new(.085f, .88f, .085f), .008f, wood);
-            art.RoundedBox(new(.79f, .92f, side * .35f), new(.60f, .085f, .075f), .008f, wood);
-            art.RoundedBox(new(.79f, .17f, side * .35f), new(.60f, .08f, .07f), .008f, wood);
+            var pole=P(.24f+i*.85f,0,.99f);
+            art.Tube(pole,pole+Vector3.Up*1.41f,.042f,.034f,Coral);
+            art.Ellipsoid(pole+Vector3.Up*1.44f,P(.09f,.12f,.09f),Lamp);
+            Barrel(art,pole+P(-.12f,.02f,0),.24f);
         }
-        void WeatheredWall(Vector3 center, float width, float height)
+        Lanterns(art,P(-.61f,1.39f,1),P(1.09f,1.39f,1),10);
+        for(int i=0; i<8; i++)
         {
-            const int columns = 6, rows = 5;
-            Vector3 Point(int x, int y) => center + new Vector3((x / (float)columns - .5f) * width, (y / (float)rows - .5f) * height, 0);
-            Color Tone(int x, int y)
-            {
-                float u = x / (float)columns, v = y / (float)rows;
-                float dampHeight = .25f + .10f * Mathf.Sin(u * 11 + center.X * 7);
-                float damp = MathF.Max(0, 1 - v / dampHeight);
-                float mottling = .035f * (1 + Mathf.Sin(u * 13 + v * 8) * Mathf.Cos(v * 11 - u * 4));
-                return plaster.Lerp(new Color("827b58"), damp * .42f).Darkened(mottling + .07f * MathF.Pow(v, 5));
-            }
-            for (int y = 0; y < rows; y++) for (int x = 0; x < columns; x++)
-            {
-                var a = Point(x, y); var b = Point(x + 1, y); var c = Point(x + 1, y + 1); var d = Point(x, y + 1);
-                art.Triangle(a, b, c, Tone(x, y), Tone(x + 1, y), Tone(x + 1, y + 1), Vector3.Back, Vector3.Back, Vector3.Back);
-                art.Triangle(a, c, d, Tone(x, y), Tone(x + 1, y + 1), Tone(x, y + 1), Vector3.Back, Vector3.Back, Vector3.Back);
-            }
+            var p=P(-.65f+i*.25f,1.74f,.53f);
+            art.Tube(p,p+Vector3.Up*.26f,.027f,.027f,Coral,6);
         }
-        for (int side = -1; side <= 1; side += 2)
-        {
-            art.Transform = house * new Transform3D(Basis.FromEuler(new(0, side > 0 ? 0 : Mathf.Pi, 0)), Vector3.Zero);
-            WeatheredWall(new(-side * .15f, .59f, .451f), 1.28f, .94f);
-            WeatheredWall(new(side * .74f, .52f, .341f), .55f, .80f);
-        }
-        art.Transform = house * new Transform3D(Basis.FromEuler(new(0, -Mathf.Pi / 2, 0)), new(-.841f, 0, 0));
-        WeatheredWall(new(0, .59f, 0), .81f, .94f);
-        art.Transform = house * new Transform3D(Basis.FromEuler(new(0, Mathf.Pi / 2, 0)), new(1.061f, 0, 0));
-        WeatheredWall(new(0, .52f, 0), .59f, .80f);
-        art.Transform = house;
-
-        // Dark inset panels sit behind substantial jambs and a lintel, not on top of them.
-        art.RoundedBox(new(-.39f, .435f, .468f), new(.35f, .61f, .028f), .006f, iron);
-        for (int i = 0; i < 6; i++)
-            art.RoundedBox(new(-.535f + i * .058f, .43f, .487f), new(.053f, .58f, .018f), .003f, new Color("365660").Lightened(i % 2 * .035f));
-        for (int side = -1; side <= 1; side += 2)
-            art.RoundedBox(new(-.39f + side * .205f, .435f, .495f), new(.07f, .67f, .09f), .008f, cut);
-        art.RoundedBox(new(-.39f, .795f, .50f), new(.51f, .085f, .12f), .01f, cut);
-        art.Ellipsoid(new(-.28f, .43f, .51f), new(.016f, .018f, .012f), new("c6ab6a"), 6, 4);
-        Window(art, new(.22f, .64f, .472f), .20f, .30f, glass, cut);
-        Window(art, new(-.15f, 1.295f, .476f), .15f, .23f, glass, cut);
-        Window(art, new(.80f, .56f, .356f), .18f, .28f, glass, cut);
-        art.Transform = house * new Transform3D(Basis.FromEuler(new(0, Mathf.Pi / 2, 0)), new(1.07f, 0, 0));
-        Window(art, new(0, .56f, .01f), .22f, .30f, glass, cut);
-        art.Face(new(-.34f, .94f, 0), new(.34f, .94f, 0), new(0, 1.39f, 0), plaster);
-        art.RoundedBox(new(0, .94f, .02f), new(.73f, .08f, .07f), .008f, wood);
-        art.RoundedBox(new(0, 1.16f, .02f), new(.055f, .42f, .065f), .005f, wood);
-        art.Transform = house;
-
-        void TiledRoof(float halfWidth, float halfLength, float peak, float eave, int rows, int columns)
-        {
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 Point(float t, float z, float lift = 0) => new(side * halfWidth * t, Mathf.Lerp(peak, eave, t) + lift, -side * z);
-                art.Quad(Point(0, -halfLength), Point(1, -halfLength), Point(1, halfLength), Point(0, halfLength), roof.Darkened(.22f));
-                float tileLength = halfLength * 2 / columns;
-                for (int row = 0; row < rows; row++) for (int column = 0; column < columns; column++)
-                {
-                    float a = row / (float)rows, b = (row + 1f) / rows - .009f;
-                    float z = -halfLength + column * tileLength;
-                    art.Quad(Point(a, z, .008f), Point(b, z, .015f), Point(b, z + tileLength - .007f, .015f), Point(a, z + tileLength - .007f, .008f), roof.Lightened((row + column * 2) % 4 * .018f));
-                }
-                art.Quad(Point(1, halfLength), Point(1, -halfLength), Point(1, -halfLength, -.035f), Point(1, halfLength, -.035f), roof.Darkened(.20f));
-                for (int end = -1; end <= 1; end += 2)
-                {
-                    var a = Point(0, end * halfLength); var b = Point(1, end * halfLength);
-                    if (end > 0) art.Quad(a, b, b - Vector3.Up * .035f, a - Vector3.Up * .035f, roof.Darkened(.10f));
-                    else art.Quad(b, a, a - Vector3.Up * .035f, b - Vector3.Up * .035f, roof.Darkened(.10f));
-                }
-            }
-            art.Tube(new(0, peak + .018f, -halfLength - .025f), new(0, peak + .018f, halfLength + .025f), .033f, .033f, roof.Lightened(.12f), 4);
-        }
-        art.Transform = house * new Transform3D(Basis.Identity, new(-.15f, 0, 0));
-        TiledRoof(.83f, .64f, 1.84f, .95f, 2, 5);
-        art.Transform = house * new Transform3D(Basis.FromEuler(new(0, Mathf.Pi / 2, 0)), new(.68f, 0, 0));
-        TiledRoof(.39f, .46f, 1.40f, .88f, 2, 3);
-        art.Transform = house;
-
-        // Open chimney throat with a raised rain cap, held up by two stone cheeks.
-        art.RoundedBox(new(-.58f, 1.72f, -.22f), new(.20f, .79f, .22f), .016f, plaster);
-        art.RoundedBox(new(-.58f, 2.10f, -.22f), new(.28f, .07f, .30f), .011f, new("d1c7a9"));
-        art.RoundedBox(new(-.58f, 2.14f, -.22f), new(.15f, .014f, .16f), .003f, iron);
-        for (int side = -1; side <= 1; side += 2)
-            art.RoundedBox(new(-.58f + side * .091f, 2.21f, -.22f), new(.045f, .17f, .19f), .006f, plaster);
-        art.RoundedBox(new(-.58f, 2.31f, -.22f), new(.29f, .07f, .30f), .011f, plaster);
-        for (int i = 0; i < 2; i++)
-            art.RoundedBox(new(-.62f + i * .055f, 1.90f - i * .15f, -.104f), new(.028f, .065f, .008f), .003f, new("b5ac91"));
-
-        // A horizontal iron bracket really meets both hanging links; the anchor has a ring and curved flukes.
-        art.RoundedBox(new(1.083f, 1.20f, .17f), new(.04f, .22f, .075f), .007f, iron);
-        art.Tube(new(1.09f, 1.29f, .17f), new(1.54f, 1.29f, .17f), .019f, .019f, iron, 6);
-        art.Tube(new(1.09f, 1.12f, .17f), new(1.33f, 1.29f, .17f), .013f, .013f, iron, 6);
-        void Ring(Vector3 center, float radius, float thickness, Color color)
-        {
-            for (int i = 0; i < 12; i++)
-            {
-                float a = i * Mathf.Tau / 12, b = (i + 1) * Mathf.Tau / 12;
-                art.Tube(center + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * radius,
-                    center + new Vector3(Mathf.Cos(b), Mathf.Sin(b), 0) * radius, thickness, thickness, color, 5);
-            }
-        }
-        Ring(new(1.54f, 1.31f, .17f), .041f, .012f, iron);
-        for (int side = -1; side <= 1; side += 2)
-            art.Tube(new(1.35f + side * .11f, 1.29f, .17f), new(1.35f + side * .11f, 1.18f, .17f), .008f, .008f, iron, 5);
-        art.RoundedBox(new(1.35f, .99f, .17f), new(.37f, .43f, .05f), .009f, wood);
-        art.RoundedBox(new(1.35f, .99f, .201f), new(.315f, .375f, .015f), .004f, new("304c56"));
-        Color ivory = new("eee2b6");
-        Ring(new(1.35f, 1.115f, .219f), .024f, .007f, ivory);
-        art.Tube(new(1.35f, 1.093f, .219f), new(1.35f, .865f, .219f), .009f, .009f, ivory, 5);
-        art.Tube(new(1.28f, 1.055f, .219f), new(1.42f, 1.055f, .219f), .009f, .009f, ivory, 5);
-        for (int side = -1; side <= 1; side += 2)
-        {
-            Vector3[] curve = [new(1.35f, .865f, .219f), new(1.35f + side * .065f, .89f, .219f), new(1.35f + side * .105f, .945f, .219f)];
-            for (int i = 0; i < 2; i++) art.Tube(curve[i], curve[i + 1], .009f, .009f, ivory, 5);
-            art.Face(curve[2] + new Vector3(-.018f, -.005f, 0), curve[2] + new Vector3(.018f, -.005f, 0), curve[2] + new Vector3(0, .033f, 0), ivory);
-        }
-        art.RoundedBox(new(-.39f, .085f, .57f), new(.52f, .14f, .24f), .018f, new("929c94"));
-        Barrel(art, new(-1.04f, .02f, .28f), .23f);
-        Barrel(art, new(.57f, .02f, .65f), .25f);
-        Barrel(art, new(.84f, .02f, .72f), .22f);
-        Shrub(art, new(-.88f, .02f, .56f), .16f, 41);
-        Shrub(art, new(-.02f, .02f, .53f), .14f, 42);
-        Shrub(art, new(1.01f, .02f, .44f), .17f, 43);
+        art.Tube(P(-.67f,2,.53f),P(1.12f,2,.53f),.037f,.037f,Brass,6);
+        art.Lights.Add((frame*P(.3f,1.24f,1.15f),frame.Basis.X.Length()*.79f,false));
+        TreeAt(art,P(1.13f,0,-.61f),1.84f,37,style:Tree.Blossom);
     }
 
     private static void SeaCave(Sculptor art, uint seed)
