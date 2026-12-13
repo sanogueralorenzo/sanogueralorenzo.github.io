@@ -10,8 +10,9 @@ public sealed partial class Shore
     public int Recovered { get; private set; }
     public float SearchTime { get; private set; }
     public const float RelayTime = 19;
-    public float Rhythm => SearchTime % 1.4f;
-    public bool OnBeat => Rhythm is >= .66f and <= 1.29f;
+    public const float Period = 1.4f, BeatStart = .66f, BeatEnd = 1.29f;
+    public float Rhythm => SearchTime % Period;
+    public bool OnBeat => Rhythm is >= BeatStart and <= BeatEnd;
     public Vector2 SearchPoint => Secret switch
     {
         Secret.Relay => Recovered switch { 0 => Map.Areas[2].Center, 1 => Headlands.Port + new Vector2(-38,137), _ => Site(Stop.Inn) },

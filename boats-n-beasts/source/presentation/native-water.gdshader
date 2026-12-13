@@ -86,6 +86,7 @@ void fragment() {
     float crest=smoothstep(.734,.78,streak*.64+wave*.36);
     float edge = abs(fract(brush.y*1.69+.86*wave+t*.22)-.5);
     float chop=(1.-smoothstep(.004,.043,edge))*smoothstep(.59,.79,streak);
+    if (PROJECTION_MATRIX[3][3]==0.) chop*=1.-smoothstep(17.,38.,-VERTEX.z);
     light+=crest*(.105+.13*squall)+chop*(.21+.31*squall);
     float whitecap = smoothstep(.49,.70,wave)*smoothstep(.58,.84,streak);
     light+=squall*whitecap*.19;
@@ -101,6 +102,17 @@ void fragment() {
     shine += glint * (reflection+.052) * (.42+.20*sin(t*2.7+wind.x*4.));
     light*=1.-.26*squall;
     sea=mix(sea,mix(vec3(.98,1.,.91),vec3(.68,1.,1.),night),clamp(light,0.,1.));
+    if (PROJECTION_MATRIX[3][3]==0.) {
+        float reach=smoothstep(22.,59.,-VERTEX.z);
+        float mist=smoothstep(32.,66.,-VERTEX.z);
+        vec3 air=mix(vec3(.58,.87,.89),vec3(.52,.43,.74),night);
+        vec3 dawn=mix(vec3(1.,.83,.52),vec3(.75,.68,1.),night);
+        float ripple=field(vec2(VERTEX.x*.67,-VERTEX.z*2.18)+vec2(wave,t*.58));
+        float lane=1.-smoothstep(.0,.23,abs(SCREEN_UV.x-.27+(ripple-.5)*.10));
+        sea=mix(sea,air,reach*(.22+.54*mist));
+        shine*=1.-smoothstep(17.,38.,-VERTEX.z);
+        sea=mix(sea,dawn,lane*reach*(.18+.63*smoothstep(.48,.79,ripple)));
+    }
     ALBEDO=pow(max(sea,vec3(.0)),vec3(2.2));
     EMISSION=gleam*shine*(.18+cloud*1.12)*(.25+.75*sunlit)+.07*night*light*middle;
 }

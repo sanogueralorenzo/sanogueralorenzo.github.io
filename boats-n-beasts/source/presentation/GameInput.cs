@@ -88,7 +88,11 @@ public partial class Game
             bool dock = point == run.Dock;
             float reach = run.Ambush && point == run.Skiff ? Voyage.EscortRadius * .75f : 44;
             if (dock && run.CanDock || V2.Distance(point,run.Position) < reach) destination = null;
-            else move = (dock ? run.Channel : point) - run.Position;
+            else
+            {
+                var turn = dock ? run.Channel : point == run.SignalPoint && run.PipTarget is V2 next ? next : point;
+                move = turn - run.Position;
+            }
         }
         if (run.Beach == null && move == default) move = mouseBoost ?? dashInput ?? default;
         bool fire = Down(Key.F) || Button(JoyButton.X) || mouseStrike && Input.IsMouseButtonPressed(MouseButton.Left);

@@ -89,8 +89,13 @@ public partial class Game
                 "My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
             case "landed":
                 if (run.Beach!.ToPort)
-                    Say("Fig",run.Beach.Delivering ? "Captain! Is that Pip’s seal? Over here by the striped stall!" :
-                        "A fine landing! Your ship’s just down the pier.");
+                    Say("Fig",run.Beach switch
+                    {
+                        { Delivering:true } => "Captain! Is that Pip’s seal? Over here by the striped stall!",
+                        { HasCatch:true } => "Is that a cherry trout? Bring it here! My pot’s still hot.",
+                        { Dug:true, Rigged:false } => "I know that brass block! The rigger’s across the east bridge.",
+                        _ => "A fine landing! Your ship’s just down the pier."
+                    });
                 else if (run.Beach.Delivering) Say("Wren","Fig’s at the striped stall, east of here.");
                 break;
             case "search":
@@ -297,8 +302,11 @@ public partial class Game
             if (shore.Secret==Secret.Chimes)
             {
                 Bar(537,118,366,14,0,Dark);
-                DrawRect(new(537+366*.66f/1.4f,118,366*.63f/1.4f,14),Brass);
-                Jewel(new(537+366*shore.Rhythm/1.4f,125),11,shore.OnBeat ? Paper : SeaGlass);
+                DrawRect(new(537+366*Shore.BeatStart/Shore.Period,118,366*(Shore.BeatEnd-Shore.BeatStart)/Shore.Period,14),Brass);
+                var beat = new Vector2(537+366*shore.Rhythm/Shore.Period,125);
+                float size = shore.OnBeat ? 15 : 10;
+                Jewel(beat,size+4,Dark);
+                Jewel(beat,size,shore.OnBeat ? Paper : SeaGlass);
             }
             else if (shore.Secret==Secret.Relay)
             {
@@ -309,6 +317,13 @@ public partial class Game
             return;
         }
         Vector2? arrow = null;
+        if (run.LitHere && run.AtPier)
+        {
+            if (shore.Dug && !shore.Rigged) Sign(0,4,"Rigger");
+            if (shore.Delivering || shore.HasCatch)
+                Plaque(ocean.Screen(run.Island.Position+shore.Site(Stop.Cook),1.76f),Cook);
+            return;
+        }
         if (shore.Nearby==Stop.None && !(run.LitHere && run.AtBell && shore.Sailcloth))
         {
             var goal = shore.Waypoint(run.LitHere);
@@ -317,7 +332,7 @@ public partial class Game
             var dir = captain.DirectionTo(target);
             var side = dir.Orthogonal();
             float distance = Mathf.Clamp(captain.DistanceTo(target)-32,96,222);
-            if (dir.Y>0) distance = Mathf.Min(distance,Mathf.Max(58,(732-captain.Y)/dir.Y));
+            if (dir.Y!=0) distance = Mathf.Min(distance,Mathf.Max(58,((dir.Y>0 ? 732 : 132)-captain.Y)/dir.Y));
             var at = captain + dir*distance;
             arrow = at;
             DrawColoredPolygon([at+dir*24,at-dir*12+side*16,at-dir*5,at-dir*12-side*16],Dark);
@@ -332,6 +347,10 @@ public partial class Game
             if (V2.DistanceSquared(shore.Position,start.Center)>start.Radius*start.Radius) return;
             if (V2.DistanceSquared(shore.Position,point)<150*150) return;
             var at = ocean.Screen(run.Island.Position+point,(from==0 ? .24f : 1.1f)+start.Height*.01f);
+            Plaque(at,name);
+        }
+        void Plaque(Vector2 at,string name)
+        {
             if (at.X<115 || at.X>1325 || at.Y<130 || at.Y>742) return;
             float width = bold.GetStringSize(name,fontSize:log.Large ? 22 : 19).X+30;
             var bounds = new Rect2(at.X-width*.5f,at.Y-18,width,36);

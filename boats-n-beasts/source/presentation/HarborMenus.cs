@@ -118,7 +118,7 @@ public partial class Game
         Label($"{log.Silver} silver in your purse",451,750,19,Mist,text,370);
 
         Label($"T H I S   V O Y A G E   ·   {VoyageTime}",945,349,17,Brass,bold);
-        float y = 395;
+        float y = 388;
         bool island = false;
         void Entry(string value, bool local = false)
         {
@@ -129,7 +129,7 @@ public partial class Game
                 y += 51;
             }
             Label(value,945,y,20,local ? SeaGlass : Paper,text,463);
-            y += 32;
+            y += 31;
         }
         Entry(ShipGear);
         Entry(Charms[(int)run.Charm] + (run.Rescued ? "   ·   Used" : ""));
@@ -140,12 +140,21 @@ public partial class Game
         if (run.Tailwind) Entry("Wind oil   ·   Longer boosts");
         if (run.Beach is { } shore)
         {
+            if (shore.Delivering) Entry(shore.HasCatch ? "Take Pip’s letter and trout to Fig" : "Take Pip’s letter to Fig by the pier",true);
+            else if (shore.AskedWren && !shore.Mail) Entry("Find Fig’s letter at the northwest shrine",true);
+            if (shore.HasCatch && !shore.Delivering) Entry($"Bring the {Fish} to {Cook}",true);
+            if (shore.Asked && !shore.Caught) Entry($"{Cook}   ·   Catch a {Fish} in the {Bank(Stop.Angler)} cove",true);
+            if (shore.Dug && !shore.Rigged) Entry($"Brass block   ·   Rigger by the {Bank(Stop.Rigger)} bridge",true);
+            if (shore.Charter && !shore.Hired) Entry("Ship’s articles   ·   Hire Minnow or Pike",true);
             if (shore.Rigged) Entry("Brass tackle   ·   +15% strike damage",true);
             if (shore.Honey) Entry("Honey   ·   Faster dodge recovery",true);
             if (shore.Tea) Entry("Tea   ·   Longer counter window",true);
             if (shore.Sailcloth) Entry("Sailcloth   ·   Glide from beacon or loft",true);
             if (shore.Secret == Secret.Relay && shore.Lights > 0)
                 Entry($"Lanterns × {shore.Lights}   ·   Faster circle charge",true);
+            if (shore.Lantern && !shore.Released) Entry("Float Sal’s lantern at the overlook",true);
+            if (shore.Secret == Secret.Chimes && shore.Lights is > 0 and < 3)
+                Entry($"Mara’s song   ·   Find {MissingNotes(shore)}",true);
             if (shore.Guarded) Entry("Sal’s crew   ·   Blocks the next hit",true);
             if (shore.Chorus) Entry("Mara’s song   ·   Silences Vesper",true);
         }
@@ -195,6 +204,8 @@ public partial class Game
             if (!Received(2)) return Received(3) ? "What if you’d taken Minnow instead of Pike?" : "Did you ever hire a hand at Red Wreck?";
             if (!Received(3)) return "What if Pike had got that berth?";
             if (!Received(4)) return "I left a song in the shells on Crown Reef.";
+            if (!Received(0)) return "Did Fig get Pip’s letter from the shrine?";
+            if (!Received(1)) return "What did Dot see when all four lamps lit?";
             return "Tell it again. I like the bit where I get home.";
         }
         if (log.Lit >= 2) return "Two lights! I can see the reef from here.";

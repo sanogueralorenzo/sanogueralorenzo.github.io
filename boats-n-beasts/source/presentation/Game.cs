@@ -159,10 +159,10 @@ public partial class Game : Node2D
                 Say("Pip", "Captain! I hear them under my boat.");
                 break;
             case "ambush":
-                Say("Pip", "Keep them off me! I’ll patch your hull.");
+                Say("Pip", "Hold the ring! I’ll patch up to 25 HP after the fight.");
                 break;
             case "saved":
-                Say("Pip",run.PipsBell ? "I’m going home. Bet Dad’s still got the stove on." : ev.Value > 0 ? "Good as new. You’ve got one bell left." : "I can make it home from here.");
+                Say("Pip",run.PipsBell ? "I’m going home. Bet Dad’s still got the stove on." : ev.Value > 0 ? "You saved my boat! One bell left, Captain." : "I can make it home from here.");
                 break;
             case "boss":
                 Say("Vesper", "I keep the voices of the lost. Do you want to hear hers?");

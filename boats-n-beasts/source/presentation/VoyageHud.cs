@@ -56,7 +56,7 @@ public partial class Game
                 string task = shore.Secret switch
                 {
                     Secret.Salvage => $"[ {Strike} ]   Cut the knots",
-                    _ => Pad ? "[ A ]   Ring on gold" : "[ E ] or click   ·   Ring on gold"
+                    _ => $"{(Pad ? "[ A ]" : "[ E ] or click")}   ·   {(shore.OnBeat ? "Ring now" : "Ring on gold")}"
                 };
                 return $"{task}   ·   {shore.Recovered}/3";
             }
@@ -72,12 +72,13 @@ public partial class Game
         if (run.Lanterns.Count > 0) return $"Collect Pip’s lanterns   ·   {3-run.Lanterns.Count}/3";
         if (run.Ambush && run.Cover < 1) return "Sail around Pip inside the ring";
         if (run.Ambush) return run.Weapon == (int)WeaponKind.Mine ? "Pip covered   ·   Circle tight" : "Pip covered   ·   Clear the ambush";
-        if (run.PipTarget.HasValue) return "Answer Pip’s distress call";
+        if (run.SignalPoint.HasValue) return "Answer Pip’s distress call";
         if (run.CanDock) return Pad ? "[ A ]   Go ashore" : "[ E ] or click the pier to land";
         if (run.SeaClear) return "Approach the pier";
         if (run.Boss) return "Drive Vesper ashore";
         if (run.Stage == 2 && run.Wave == run.Waves - 1 && !Battle) return "Find Vesper at the reef";
         if (run.CanAnswer) return (Pad ? "Left stick" : "WASD") + $" to sail   ·   [ {Use} ] Answer Nell";
+        if (run.Wave == 0 && destination == run.Dock) return $"Sailing to {Port}";
         if (run.Wave == 0) return run.Stage == 0 ? (Pad ? "Left stick" : "WASD") + "   ·   Follow the gold" : "Cross the channel";
         return $"Clear the channel   ·   {run.Wave}/{run.Waves}";
     }
@@ -114,6 +115,15 @@ public partial class Game
                 DrawLine(At(-.72f,.72f),At(.72f,-.72f),Paper,.11f*r,true);
             }
         }
+    }
+
+    void DrawDialogue()
+    {
+        int lift = firstLine.Length > 0 ? 30 : 0;
+        Frame(new(365,789-lift,710,88+lift),new(Dark,.93f),new(Brass,.45f),13);
+        Label(speaker,720,812-lift,15,Brass,bold,636);
+        Label(firstLine,720,817,21,Paper,title,664);
+        Label(message,720,847,21,Paper,title,664);
     }
 
     void DrawVoyage()
@@ -244,7 +254,8 @@ public partial class Game
                 Marker(Itinerary.Village,"Lantern Village",SeaGlass,detail:"Fewer foes   ·   Extra healing");
                 Marker(Itinerary.Wreck,"Red Wreck",Brass,detail:"More foes   ·   Extra silver");
             }
-            else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.RoundPoint ? "Channel" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
+            else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1))
+                Marker(next,next!=run.SignalPoint ? "Channel" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass,run.SignalPoint);
             else if (run.Stage==0 && run.InPort && !run.SeaClear && !run.World.Depletion.ContainsKey(StartingArea.Salvage.Id) &&
                 V2.DistanceSquared(run.Position,StartingArea.Salvage.Position)>235*235)
                 Marker(StartingArea.Salvage.Position,run.PulseCooldown>0 ? "+2 silver  ·  Recharge" : "+2 silver",SeaGlass);
@@ -259,7 +270,7 @@ public partial class Game
             {
                 if (!run.AtBell) Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
             }
-            else if (beach.Exploring && (beach.Searching || !run.LitHere || !run.AtPier)) TrailGuide(beach);
+            else if (beach.Exploring) TrailGuide(beach);
             if (counterLife > 0) Label("PERFECT COUNTER",720,182,22,SeaGlass,bold,320,true);
             else if (beach.Riposte > 0) Label($"[ {Strike} ]   Counter",720,182,22,Brass,bold,320,true);
         }
@@ -290,6 +301,12 @@ public partial class Game
             Bar(p.X-21,p.Y,42,7,e.Health/e.MaxHealth,Danger);
         }
         if (beach is { Flying:true } or { Climbing:true } or { Riding:true }) return;
+        if (beach is { Searching:true, Secret:Secret.Chimes })
+        {
+            Label("Move away to cancel",720,177,19,Paper,bold,360,true);
+            if (messageLife > 0) DrawDialogue();
+            return;
+        }
         var escape = beach == null ? run.DiveEscape() : null;
         bool evade = escape.HasValue;
         string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : run.Tailwind ? "Wind boost" : "Boost";
@@ -320,14 +337,7 @@ public partial class Game
             Label(counterLife > 0 && !interrupt ? "Interrupted!" : $"[ {Strike} ]   {action}",1254,819,20,interrupt ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
             Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,interrupt ? Dark : restored ? SeaGlass : Brass);
         }
-        if (messageLife > 0)
-        {
-            int lift = firstLine.Length > 0 ? 30 : 0;
-            Frame(new(365,789-lift,710,88+lift),new(Dark,.93f),new(Brass,.45f),13);
-            Label(speaker,720,812-lift,15,Brass,bold,636);
-            Label(firstLine,720,817,21,Paper,title,664);
-            Label(message,720,847,21,Paper,title,664);
-        }
+        if (messageLife > 0) DrawDialogue();
         else if (beach is { Exploring:true, Secret:Secret.Chimes, Lights:>0 and <3 } song &&
             song.Position is { X:>1800, Y:>-2040 and <760 })
             SongTrail(song);
@@ -343,6 +353,7 @@ public partial class Game
                 area.Lantern && !area.Released ? "Float Sal’s lantern at the overlook above your ship" :
                 area.Chorus && !area.Clear ? "Mara will silence Vesper at the start of each verse" :
                 area.Secret==Secret.Relay && area.Lights>0 && (!area.Oiled || area.Lights<4) ? LanternErrand(area) :
+                area.Delivering && V2.Distance(area.Position,area.Site(Stop.Kite)) < 500 ? "Kite for Fig’s delivery   ·   Bridge to Clover’s tea house" :
                 area.Delivering && area.Position.X<area.Site(Stop.Kite).X && area.Position.Y<area.Site(Stop.Kite).Y ? "Ride the kite to the cove, then head east to Fig" :
                 area.Delivering ? "Take the letter to Fig at the striped stall by the pier" :
                 area.AskedWren && !area.Mail ? "Find Fig’s letter at the northwest shrine" :
@@ -366,7 +377,7 @@ public partial class Game
                 "Circle close to draw beasts into the tide",720,834,20,SeaGlass,bold,650);
         }
         else if (beach == null && run.Stage == 0 && run.Wave < 2)
-            Label((!Pad && run.Wave == 0 ? "Click a marker to set course" : "Keep moving") +
+            Label((Pad || run.Wave > 0 ? "Keep moving" : destination.HasValue ? "Click the sea to steer" : "Click a marker to set course") +
                 "   ·   Ship fires automatically",720,834,21,Paper,bold,680,true);
         else if (beach == null && run.Stage == 0 && run.Wave == 2)
             Label(Pad ? "Pulse stops close attacks   ·   Steer and boost to dodge" : "Click Pulse to stop close attacks   ·   Boost to dodge",720,834,21,Paper,bold,680,true);
@@ -418,10 +429,12 @@ public partial class Game
         DrawColoredPolygon([tip+dir*17,tip-dir*4+dir.Orthogonal()*10,tip-dir*4-dir.Orthogonal()*10],color);
         pos.Y += offset;
         var bounds = name.Length == 0 ? default : new Rect2(pos.X-width*.5f,pos.Y-height*.5f,width,height);
-        if (run.Beach == null) seaMarkers.Add((bounds,tip,course ?? target));
+        var goal = course ?? target;
+        if (run.Beach == null) seaMarkers.Add((bounds,tip,goal));
         if (name.Length == 0) return;
-        Frame(bounds,new(Dark,.86f),new(color,.66f),9);
-        Label(name,pos.X,pos.Y-(fork ? 13 : 0),18,color,bold,width-12);
-        if (fork) Label(detail,pos.X,pos.Y+14,17,Paper,bold,width-18);
+        bool sailing = destination == goal;
+        Frame(bounds,sailing ? color : new(Dark,.86f),sailing ? Paper : new(color,.66f),9);
+        Label(name,pos.X,pos.Y-(fork ? 13 : 0),18,sailing ? Dark : color,bold,width-12);
+        if (fork) Label(detail,pos.X,pos.Y+14,17,sailing ? Dark : Paper,bold,width-18);
     }
 }
