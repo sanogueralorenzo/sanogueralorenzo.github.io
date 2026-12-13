@@ -247,6 +247,11 @@ public partial class Game : Node2D
                 recovery = $"+{ev.Value:0} silver";
                 healLife = 3;
                 break;
+            case "coin":
+                meal = "Coin slide";
+                recovery = "+1 silver";
+                healLife = 1.8f;
+                break;
             case "heal" or "treasure":
                 meal = "";
                 recovery = ev.Kind=="heal" ? $"+{ev.Value:0.#} HP" : $"+{ev.Value:0} silver";
@@ -279,13 +284,14 @@ public partial class Game : Node2D
         float dt = (float)Math.Min(delta,.05);
         bool wasUnsaved = log.Unsaved;
         log.Retry(dt);
+        if (backgrounded) return;
         clock += dt;
         if (homeReply && screenAge < 1.6f && screenAge+dt >= 1.6f) sound.Cue("homeBell");
         screenAge += dt;
         ocean.HomeBell = homeReply ? Mathf.SmoothStep(1.49f,1.6f,screenAge)*(1-Mathf.SmoothStep(1.6f,2.28f,screenAge)) : 0;
         stickDelay -= dt;
-        if (!Playing && !backgrounded) BrowseStick();
-        if (page == Page.Post && !backgrounded) ReadPost(dt);
+        if (!Playing) BrowseStick();
+        if (page == Page.Post) ReadPost(dt);
         ocean.ReducedMotion = log.Still;
         ocean.PreviewFitting = page == Page.Gear ? Fitting : null;
         ocean.Rescued = log.Wins > 0;
@@ -304,7 +310,7 @@ public partial class Game : Node2D
                 if (ocean.Footfall is { } cue) sound.Cue(cue);
             }
         }
-        else if (AtHome || page == Page.Result || page == Page.Reunion && !backgrounded)
+        else if (AtHome || page == Page.Result || page == Page.Reunion)
         {
             ocean.Advance(dt);
             if (page == Page.Reunion && ocean.Finale >= 4.8f) ShowPage(Page.Result);
@@ -373,6 +379,7 @@ public partial class Game : Node2D
         if (what == NotificationApplicationFocusIn)
         {
             backgrounded = false;
+            QueueRedraw();
             stickHeld = Stick.LengthSquared() > .23f;
         }
         if (what == NotificationApplicationFocusOut)

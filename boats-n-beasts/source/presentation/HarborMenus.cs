@@ -21,7 +21,7 @@ public partial class Game
 
     void Choose(int index, int direction = 0)
     {
-        if (index < 0 || index >= buttons.Count || screenAge < .12f) return;
+        if (index < 0 || index >= buttons.Count || screenAge < (page == Page.Gear ? .35f : .12f)) return;
         var selected = buttons[index];
         if (direction != 0 && selected.Adjust == null) return;
         focus = index;

@@ -18,6 +18,7 @@ public partial class Game
     bool mouseBoost, boostAhead;
     bool BoostHeld => Down(Key.Space) || Down(Key.Shift) || Button(JoyButton.B) || Input.IsMouseButtonPressed(MouseButton.Right);
     bool mouseStrike;
+    Page clickPage;
 
     bool ClickedStop(Shore shore,Vector2 cursor)
     {
@@ -232,6 +233,11 @@ public partial class Game
         }
         if (ev is InputEventMouseButton mouse)
         {
+            if (mouse.Pressed && mouse.ButtonIndex == MouseButton.Left)
+            {
+                if (mouse.DoubleClick && clickPage != page) return;
+                clickPage = page;
+            }
             if (mouse.Pressed && page!=Page.Chart && (!Playing || PadMove() == default || run.Beach == null && mouse.ButtonIndex == MouseButton.Left))
                 device = -1;
             if (Playing)
