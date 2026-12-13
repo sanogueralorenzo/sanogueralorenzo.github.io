@@ -12,7 +12,7 @@ public partial class VoyageAudio : Node
     AudioStreamGeneratorPlayback? backing;
     readonly Vector2[] buffer = new Vector2[1024];
     readonly Score score = new();
-    float musicLevel, effectsLevel, duck, stride;
+    float musicLevel, effectsLevel, duck;
     bool paused, onBeat, bracing;
     int limiter = -1;
 
@@ -85,12 +85,6 @@ public partial class VoyageAudio : Node
         score.Storm = Mathf.Lerp(score.Storm, boss ? 1 : 0, ease);
         musicLevel = shore is { Secret: Secret.Chimes, Searching: true } ? music - .7f * Math.Min(music,effects) : music;
         effectsLevel = effects;
-        if (!ashore || speed < .1f) stride = 0;
-        else if (!paused && (stride += speed * dt) >= .28f)
-        {
-            stride %= .28f;
-            Cue("step");
-        }
     }
 
     public void Cue(string kind, float offset = 0)

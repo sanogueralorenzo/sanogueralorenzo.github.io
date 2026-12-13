@@ -112,6 +112,7 @@ public partial class Game
         Row("Controls",451,542,342,() => Open(Page.Help));
         Row("Options",451,614,342,() => Open(Page.Settings));
         Row("Return to harbor",451,686,342,() => Open(Page.Leave));
+        Label($"{log.Silver} silver in your purse",451,750,19,Mist,text,370);
 
         Label($"T H I S   V O Y A G E   ·   {VoyageTime}",945,349,17,Brass,bold);
         float y = 395;
@@ -341,7 +342,7 @@ public partial class Game
         Label(won ? "Three notes from your bell. A fourth from hers." :
             $"“{Advice()}”",720,384,21,Mist,text,775);
         Divider(720,439,540);
-        Label($"{run.Lit} / 3 lights      ·      {run.Kills} voices freed      ·      {banked} silver",720,497,24,Brass,bold,710);
+        Label($"{run.Lit} / 3 lights      ·      {run.Kills} voices freed      ·      {banked} silver earned",720,497,24,Brass,bold,710);
         Label($"{VoyageTime} at sea and ashore",720,545,20,Mist);
         if (newKeepsakes.Length > 0)
             Label($"New in Keepsakes   ·   {newKeepsakes}",720,587,20,SeaGlass,bold,760);
@@ -350,12 +351,7 @@ public partial class Game
         if (LetterCount > lettersAtLaunch)
         {
             string more = UnreadCount > 1 ? $"   ·   {UnreadCount} unread" : "";
-            Row($"Read {Postbag[letter].From}’s letter{more}",720,y+65,458,() =>
-            {
-                ReturnToHarbor(false);
-                Open(Page.Journal);
-                OpenPost();
-            });
+            Row($"Read {Postbag[letter].From}’s letter{more}",720,y+65,458,() => ReturnToHarbor(true));
         }
         else Label(won ? "Thank you for playing the demo" : ShipyardHint(),720,710,18,Paper,text,760);
     }

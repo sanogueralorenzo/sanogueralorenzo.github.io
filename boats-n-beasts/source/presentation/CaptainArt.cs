@@ -157,7 +157,7 @@ public static class CaptainArt
         leg.GetNode<Node3D>(ShoePath).Position = reach;
     }
 
-    public static void Animate(Node3D root, float clock, float speed, float strike, int combo, float dash, float hurt, Crossing? ladder, float elevation, float glide)
+    public static void Animate(Node3D root, float clock, float speed, float strike, int combo, float dash, float hurt, Crossing? ladder, float phase, float glide)
     {
         var hips = root.GetNode<Node3D>(HipsPath);
         var body = hips.GetNode<Node3D>(CoatPath);
@@ -177,13 +177,12 @@ public static class CaptainArt
             }
         }
         crescent.Visible = !ladder.HasValue;
-        float step = Mathf.Sin(clock * 17) * speed;
+        float step = Mathf.Sin(phase) * speed;
         float thrust = Mathf.Sin(strike * Mathf.Pi);
         float swing = (combo == 2 ? -1 : 1) * (.5f-Mathf.SmoothStep(.18f,.95f,strike)) * thrust;
         float finish = combo == 3 ? thrust : 0;
         if (ladder is { } path)
         {
-            float phase = Mathf.Pi*path.Rungs*(elevation-path.Bottom)/(path.Top-path.Bottom);
             step = Mathf.Cos(phase);
             hips.Position = new(.019f*step,.151f+.018f*step*step,.102f);
             var spacing = new Vector3(0,path.Bottom-path.Top,Crossing.LadderSpan)*(.01f/path.Rungs);

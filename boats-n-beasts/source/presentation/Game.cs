@@ -46,8 +46,8 @@ public partial class Game : Node2D
         Input.JoyConnectionChanged -= ConnectionChanged;
     }
     Voyage NewRun() => new((uint)Random.Shared.NextInt64(1, 1L << 32), log.Weapon, log.Charm) { Assist = log.Assist };
-    void Home() => ReturnToHarbor(true);
-    void ReturnToHarbor(bool playTheme)
+    void Home() => ReturnToHarbor(false);
+    void ReturnToHarbor(bool readLetter)
     {
         ocean.Menu = true;
         ocean.Voyage = run = NewRun();
@@ -56,8 +56,13 @@ public partial class Game : Node2D
         messageLife = healLife = rechargeLife = counterLife = freeze = 0;
         history.Clear();
         paused = false;
-        ShowPage(Page.Harbor);
-        if (playTheme) sound.Cue("return");
+        ShowPage(Page.Harbor,readLetter ? 3 : 0);
+        if (readLetter)
+        {
+            Open(Page.Journal);
+            OpenPost();
+        }
+        else sound.Cue("return");
     }
 
     Keepsake[] lockedAtLaunch = [];
@@ -244,6 +249,7 @@ public partial class Game : Node2D
             {
                 Tick(dt);
                 ocean.Advance(dt);
+                if (ocean.Footfall is { } cue) sound.Cue(cue);
             }
         }
         else if (AtHome || page == Page.Result || page == Page.Reunion && !backgrounded)

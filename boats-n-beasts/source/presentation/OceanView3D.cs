@@ -185,7 +185,7 @@ public partial class OceanView3D : Node3D
         stage.Advance(Clock, night, squall);
         SyncScenery();
         beacons.Sync(Voyage, Clock, Finale, ReducedMotion);
-        SyncBoat();
+        SyncBoat(dt);
         shoreEffects.Visible = shore is not { LookingBack:true };
         if (!shoreEffects.Visible) stage.Overlook(hero.Position,boat.Position);
 
@@ -261,8 +261,38 @@ public partial class OceanView3D : Node3D
         stage.SetWhirlpools(scenery.Values.OfType<Whirlpool3D>().Where(v => v.Visible));
     }
 
-    void SyncBoat()
+    public string? Footfall { get; private set; }
+    V2? lastStep;
+    float stride;
+
+    float StepPhase(Shore shore, Crossing? ladder, float dt, out float speed)
     {
+        speed = Math.Min(1, shore.Velocity.Length() / (ladder.HasValue ? 80 : 200));
+        if (Voyage.Mode != VoyageMode.Ashore || shore.Flying || shore.Riding || shore.DashTime > 0)
+        {
+            lastStep = null;
+            return Clock * 17;
+        }
+        var from = lastStep ?? shore.Position;
+        lastStep = shore.Position;
+        if (ladder is { } path)
+        {
+            float Rung(V2 point) => path.Rungs * (path.Rise(path.Progress(point))-path.Bottom)/(path.Top-path.Bottom);
+            float next = Rung(shore.Position);
+            if (Mathf.RoundToInt(Rung(from)) != Mathf.RoundToInt(next)) Footfall = "rung";
+            return next * Mathf.Pi;
+        }
+        float distance = V2.Distance(from,shore.Position);
+        if (dt > 0) speed = Math.Min(speed, distance / (200 * dt));
+        float steps = stride + distance / 44;
+        if (speed > .1f && (int)steps != (int)stride) Footfall = "step";
+        stride = steps % 2;
+        return stride * Mathf.Pi;
+    }
+
+    void SyncBoat(float dt)
+    {
+        Footfall = null;
         int weapon = PreviewFitting ?? Voyage.Weapon;
         int rank = Math.Max(1,Voyage.Weapons[weapon]);
         var crew = Voyage.Stage==2 || Voyage.Mode==VoyageMode.Returning ? Voyage.Deckhand : Stop.None;
@@ -303,12 +333,18 @@ public partial class OceanView3D : Node3D
             float pulse = ReducedMotion ? 0 : 1-Mathf.SmoothStep(0,.34f,beat);
             mastLight.Scale = Vector3.One*(.78f+1.34f*pulse);
         }
-        if (shore == null || !hero.Visible) return;
+        if (shore == null || !hero.Visible)
+        {
+            lastStep = null;
+            stride = 0;
+            return;
+        }
         var local = shore.Position;
         float height = .205f + shore.Elevation*.01f;
         float scale = 1.10f;
         float heading = shore.Heading;
-        float speed = Math.Min(1, shore.Velocity.Length() / (shore.Climbing ? 80 : 200));
+        var ladder = shore.Ladder;
+        float phase = StepPhase(shore, ladder, dt, out float speed);
         if (crossing)
         {
             bool arrive = Voyage.Mode == VoyageMode.Landing;
@@ -345,7 +381,7 @@ public partial class OceanView3D : Node3D
         hero.Scale = Vector3.One * scale;
         hero.Rotation = new(0, -heading, 0);
         CaptainArt.Animate(hero, Clock, speed, Math.Max(0,shore.Strike-Finale)/.22f, shore.Combo,
-            Math.Max(0,shore.DashTime-Finale)/.18f, Math.Max(0,shore.Hurt-Finale)/.23f, shore.Ladder, shore.Elevation, glide);
+            Math.Max(0,shore.DashTime-Finale)/.18f, Math.Max(0,shore.Hurt-Finale)/.23f, ladder, phase, glide);
     }
 
     void SyncEnemies()

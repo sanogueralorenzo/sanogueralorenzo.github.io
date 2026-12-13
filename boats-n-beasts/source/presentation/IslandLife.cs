@@ -188,7 +188,7 @@ public partial class Game
 
     void TrailGuide(Shore shore)
     {
-        if (shore.Flying || shore.Riding || shore.Climbing) return;
+        if (shore.Flying || shore.Riding || shore.Climbing && !shore.Searching) return;
         if (shore.Surveying)
         {
             void Pin(V2 point,string name,int side,Color color,float rise=0,bool note=false)
@@ -289,7 +289,8 @@ public partial class Game
             }
             else if (shore.Secret==Secret.Relay)
             {
-                Bar(537,118,366,14,1-shore.SearchTime/Shore.RelayTime,SeaGlass);
+                float left = Shore.RelayTime-shore.SearchTime;
+                Bar(537,118,366,14,left/Shore.RelayTime,left<=5 ? Brass : SeaGlass);
                 Marker(run.Island.Position+shore.SearchPoint,shore.Recovered switch { 0 => "Cove", 1 => "Port", _ => "Inn" },SeaGlass);
             }
             return;

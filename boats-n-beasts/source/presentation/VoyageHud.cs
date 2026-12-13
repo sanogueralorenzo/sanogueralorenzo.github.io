@@ -45,12 +45,17 @@ public partial class Game
             if (shore.Sliding) return "Sliding to the rigger";
             if (shore.Flying) return shore.ToPort ? "Gliding to the pier" : shore.Chorus ? "Following Mara’s song" : "Gliding to the cove";
             if (shore.Riding) return "Riding the lantern lift";
+            if (shore.Searching && shore.Secret==Secret.Relay)
+            {
+                string leg = shore.Climbing ? Pad ? "Stick down to descend" : "[ S ]   Descend" : $"Lantern run   ·   {shore.Recovered}/3";
+                return $"{leg}   ·   {Mathf.CeilToInt(Shore.RelayTime-shore.SearchTime)}s";
+            }
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
                 string task = shore.Secret switch
                 {
-                    Secret.Salvage => $"[ {Strike} ]   Cut the knots", Secret.Relay => "Carry the light",
+                    Secret.Salvage => $"[ {Strike} ]   Cut the knots",
                     _ => Pad ? "[ A ]   Ring on gold" : "[ E ] or click   ·   Ring on gold"
                 };
                 return $"{task}   ·   {shore.Recovered}/3";
@@ -183,11 +188,13 @@ public partial class Game
             Label($"Protected   ·   {Mathf.CeilToInt(run.CompassGuard)}s",160,127,20,Paper,bold,236);
         }
         Bar(103,44,168,16,run.Health / Voyage.MaxHealth,run.Health < 30 ? Danger : new("e35a52"));
-        Label($"{Math.Ceiling(run.Health)} / 100",151,78,17,Paper,bold,100);
-        DrawCircle(new(226,78),8,Mist);
-        DrawCircle(new(226,78),6,Ink);
-        Jewel(new(226,78),3,Paper);
-        Label($"{banked}",252,78,17,Paper,bold,34);
+        Label($"{Math.Ceiling(run.Health)} / 100",144,78,17,Paper,bold,84);
+        string purse = log.Silver.ToString();
+        float coin = 235 - Mathf.Min(69,bold.GetStringSize(purse,fontSize:log.Large ? 20 : 17).X)*.5f;
+        DrawCircle(new(coin,78),8,Mist);
+        DrawCircle(new(coin,78),6,Ink);
+        Jewel(new(coin,78),3,Paper);
+        Label(purse,250,78,17,Paper,bold,69);
         if (healLife > 0)
         {
             float alpha = Mathf.Min(1,healLife * 4);
@@ -245,7 +252,7 @@ public partial class Game
             {
                 if (!run.AtBell) Marker(run.Island.Position+Shore.Beacon,"Beacon",Brass);
             }
-            else if (beach.Exploring && !(run.LitHere && run.AtPier)) TrailGuide(beach);
+            else if (beach.Exploring && (beach.Searching || !run.LitHere || !run.AtPier)) TrailGuide(beach);
             if (counterLife > 0) Label("PERFECT COUNTER",720,182,22,SeaGlass,bold,320,true);
             else if (beach.Riposte > 0) Label($"[ {Strike} ]   Counter",720,182,22,Brass,bold,320,true);
         }
@@ -316,7 +323,7 @@ public partial class Game
             SongTrail(song);
         else if (beach is { Nearby:Stop.Charter } or { Charter:true, Hired:false, Nearby:Stop.Diver or Stop.Hunter })
             Berth(beach);
-        else if (beach is { Exploring:true } area)
+        else if (beach is { Exploring:true, Searching:false } area)
         {
             string errand = area.CanSlide ? "Ride the cargo line from the golden figurehead to the rigger" :
                 area.Dug && !area.Rigged && V2.Distance(area.Position,area.Site(Stop.Rigger)) < 420 ? "Take the brass block to the rigger under the torn sail" :

@@ -247,5 +247,7 @@ public partial class VoyageAudio
         Add("oil",1.8f,-14,t => .82f*Wick(t) + .51f*Pluck(t,220));
         Add("boostStart",.83f,-14,FillSail,.06f,180);
         Add("windBoost",1.25f,-14,t => FillSail(t) + .18f*Wick(t),gap:180);
+        Add("rung", .16f, -24, t => .86f*Timber(t) + .54f*Wood(246,t)*Decay(t,16)
+            + .21f*Timber(t-.033f), .095f, 65);
     }
 }
