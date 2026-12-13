@@ -109,6 +109,7 @@ public static partial class EnvironmentArt3D
             {
                 if (island==Isle.Wreck && index==12) SignalFlags(art,crossing,area.Center);
                 if (island==Isle.Wreck && index==8) GhostMast(art,crossing,area.Center);
+                if (island==Isle.Wreck && index==10) Ratlines(art,crossing,area.Center);
                 if (crossing==map.BellSpan) BellPipes(art,crossing,area.Center);
                 if (crossing.Suspended) Suspension(art,crossing,area.Center);
                 if (crossing.Lift) LiftCable(art,crossing,area.Center);
@@ -210,14 +211,29 @@ public static partial class EnvironmentArt3D
     static void Bluff(Sculptor art, Vector3 u, Vector3 v, float top, Color stone, int i)
     {
         var baseColor = stone.Lerp(Nightwood,.3f+.11f*Mathf.Sin(i*1.7f));
-        Vector3 At(Vector3 p,float r,float h) => p*r+Vector3.Up*(h*top);
-        void Band(float r, float h, float s, float k, Color c) =>
-            art.Quad(At(u,r,h),At(u,s,k),At(v,s,k),At(v,r,h),c,(u+v).Normalized());
-        Band(1.04f,-.1f,1.02f,.21f,baseColor.Darkened(.28f));
-        Band(1.02f,.21f,.97f,.3f,stone);
-        Band(.97f,.3f,.985f,.81f,baseColor);
-        Band(.985f,.81f,1,.87f,baseColor.Darkened(.27f));
-        Band(1,.87f,1,1,stone.Lightened(.12f));
+        float Fold(Vector3 p) => .073f*Mathf.Sin(.74f*p.X+.36f*p.Z+top)+.038f*Mathf.Cos(1.39f*p.Z-.83f*p.X);
+        float left = Fold(u), right = Fold(v);
+        var a = u*1.06f-Vector3.Up*.18f;
+        var b = v*1.06f-Vector3.Up*.18f;
+        void Layer(float r,float h,float slope,Color color)
+        {
+            Vector3 Edge(Vector3 p,float fold) => p*(r+fold*slope)+Vector3.Up*((h+fold*Mathf.Sin(h*Mathf.Pi))*top);
+            var c = Edge(u,left);
+            var d = Edge(v,right);
+            var normal = (b-a).Cross(c-a).Normalized();
+            if (normal.Dot(u+v)<0) normal = -normal;
+            art.Quad(a,c,d,b,color,normal);
+            a=c;
+            b=d;
+        }
+        Layer(1.03f,.21f,.38f,baseColor.Darkened(.29f));
+        Layer(.97f,.28f,.24f,stone);
+        Layer(.946f,.54f,-.35f,baseColor);
+        Layer(1.014f,.59f,-.22f,baseColor.Darkened(.27f));
+        Layer(.985f,.64f,-.26f,stone.Lerp(Jade,.19f));
+        Layer(.97f,.83f,.27f,baseColor);
+        Layer(1,.87f,.17f,baseColor.Darkened(.27f));
+        Layer(1,1,0,stone.Lightened(.12f));
     }
 
     static void CompassStone(Sculptor art,Vector3 center,Vector3 north)
@@ -478,13 +494,70 @@ public static partial class EnvironmentArt3D
         }
     }
 
+    static void Inn(Sculptor art, Isle isle, Vector3 spot, int side)
+    {
+        var pose = art.Transform = new Transform3D(new Basis(Vector3.Up,-side*.32f),spot);
+        House(art,Vector3.Zero,1.24f,0,isle is Isle.Orchard or Isle.Village);
+        var crest = P(-.13f,2.27f,.15f);
+        if (isle==Isle.Orchard)
+        {
+            art.Transform *= new Transform3D(Basis.Identity.Scaled(Vector3.One*1.36f),crest);
+            CliffGull(art,Vector3.Zero,1);
+            art.Ellipsoid(P(.16f,.38f,.166f),P(.059f,.044f,.026f),Coral);
+            art.Transform = pose;
+            for (int i=-1;i<=1;i+=2)
+            {
+                var cherry = crest+P(i*.204f,-.35f,.448f);
+                art.Tube(crest+P(0,.05f,.137f),cherry,.031f,.018f,Jade,6);
+                art.Ellipsoid(cherry,Vector3.One*.163f,new("cc1538"));
+                art.Ellipsoid(cherry+P(-.049f,.105f,.105f),Vector3.One*.036f,Linen,6,4);
+            }
+        }
+        else if (isle==Isle.Village)
+        {
+            var at = crest+P(-.013f,.138f,.313f);
+            art.Ellipsoid(at,P(.508f,.342f,.268f),new("138399"));
+            art.Ellipsoid(at+P(-.06f,-.089f,.077f),P(.43f,.255f,.221f),Linen);
+            art.Ellipsoid(at+P(-.226f,.068f,.245f),Vector3.One*.057f,Nightwood);
+            art.Tube(at+P(.315f,0,0),at+P(.72f,.336f,.078f),.201f,.083f,Jade);
+            for (int i=-1;i<=1;i+=2)
+            {
+                art.Tube(at+P(.72f,.336f,.078f),at+P(.69f+i*.287f,.553f,.098f),.131f,.012f,new("26cbc0"));
+                var jet = at+P(-.16f+i*.121f,.561f,0);
+                art.Tube(at+P(-.16f,.258f,0),jet,.046f,.024f,Linen,6);
+                art.Ellipsoid(jet+P(i*.103f,.024f,0),Vector3.One*.061f,Lamp,7,4);
+            }
+        }
+        else if (isle==Isle.Wreck)
+        {
+            var bowl = crest+P(-.218f,-.025f,.322f);
+            art.Tube(bowl,bowl+P(.854f,.771f,0),.054f,.105f,Brass);
+            art.Ellipsoid(bowl,P(.356f,.323f,.115f),Brass);
+            art.Ellipsoid(bowl+P(0,.016f,.051f),P(.275f,.244f,.093f),Wood);
+            for (int i=0;i<2;i++)
+                art.Ellipsoid(bowl+P(.014f,-.313f-i*.16f,.168f+i*.14f),P(.066f,.092f,.069f),Lamp);
+        }
+        else
+        {
+            var bell = crest+P(0,.154f,.318f);
+            for (int i=-1;i<=1;i+=2)
+                art.Tube(crest+P(i*.476f,-.222f,.318f),crest+P(i*.426f,.824f,.318f),.09f,.077f,Nightwood);
+            art.Tube(crest+P(-.67f,.813f,.318f),crest+P(.67f,.813f,.318f),.091f,.091f,Brass);
+            art.Tube(bell,bell+Vector3.Up*.219f,.369f,.263f,Brass);
+            art.Tube(bell+Vector3.Up*.218f,bell+Vector3.Up*.659f,.263f,.179f,Brass);
+            art.Tube(bell,bell+Vector3.Up*.093f,.389f,.33f,Lamp);
+            art.Ellipsoid(bell+P(0,-.124f,.139f),Vector3.One*.112f,Brass);
+        }
+        art.Transform = Transform3D.Identity;
+    }
+
     static void District(Sculptor art,Isle isle,int index,float top,ref SeedRandom rng)
     {
         int side = isle is Isle.Village or Isle.Crown ? -1 : 1;
         var spot = P(-side*2.32f,top,-2.50f);
         if (index==0)
         {
-            House(art,spot,1.24f,-side*.32f,true);
+            Inn(art,isle,spot,side);
             art.Lights.Add((spot+P(0,1.14f,1),1.17f,false));
             art.Transform = new Transform3D(new Basis(Vector3.Up,side*.35f),P(side*2.75f,top,-2.07f));
             MarketStall(art);

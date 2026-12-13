@@ -141,6 +141,12 @@ public partial class OceanView3D : Node3D
                 float port = Mathf.SmoothStep(2180,3100,player.Y)*(1-Mathf.SmoothStep(240,850,Mathf.Abs(player.X)));
                 track.Y -= 638*port;
                 size = Mathf.Lerp(seaSize,Mathf.Lerp(10.65f,8.5f,explore)+port*12.6f,crossing);
+                if (shore.Secret==Secret.Salvage)
+                {
+                    float nest = 1-Mathf.SmoothStep(310,1380,V2.Distance(shore.Position,shore.Map.Areas[11].Center));
+                    track += new Vector2(-542,-89)*nest;
+                    size += 9.6f*nest;
+                }
             }
             focus = focus.Lerp(center + track + new Vector2(0,-51-shore.Elevation), crossing);
         }

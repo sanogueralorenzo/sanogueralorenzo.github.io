@@ -495,11 +495,6 @@ public partial class Game
         }
         if (shore.Secret==Secret.Salvage)
         {
-            if (!shore.SalvagedFlag)
-            {
-                Sign(8,14,"Ghost flag");
-                Sign(11,14,"Ghost flag");
-            }
             Sign(14,8,shore.Charter ? "Crew trail" : "Ship’s articles");
             Sign(14,11,"Crow’s nest");
         }
@@ -582,6 +577,11 @@ public partial class Game
             }
             if (at.X < 100 || at.X>1340 || at.Y<122 || at.Y>747)
             {
+                if (stop==Stop.GhostFlag)
+                {
+                    Sign(8,14,name);
+                    Sign(11,14,name);
+                }
                 if (!clue && stop==Stop.Angler) Sign(0,2,"Fishing cove");
                 if (stop==Stop.Rigger) Sign(0,4,"Rigger");
                 continue;

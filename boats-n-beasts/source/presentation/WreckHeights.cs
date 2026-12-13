@@ -5,6 +5,48 @@ namespace BoatsNBeasts;
 
 public static partial class EnvironmentArt3D
 {
+    static void ReefSpur(Sculptor art,Vector3 peak,Vector3 side,uint seed)
+    {
+        var along = Vector3.Up.Cross(side);
+        for (int i=-3;i<=4;i++)
+        {
+            var ledge = peak+side*(i*.67f)+along*(.61f*Mathf.Sin(i*3.8f));
+            float height = peak.Y-.31f*i*i-.81f*Mathf.Sin(4*i);
+            Rock(art,ledge with {Y=-.17f},P(2.46f,height+.17f,2.13f),(uint)(seed+i));
+        }
+    }
+
+    static void Ratlines(Sculptor art,Crossing path,System.Numerics.Vector2 origin)
+    {
+        var along = NativeStage3D.Point(path.End-path.Start).Normalized();
+        var side = along.Cross(Vector3.Up);
+        var foot = NativeStage3D.Point(path.Start-origin,Plateau+path.Bottom*.01f)+along*(path.LadderStart*.01f);
+        var head = foot+along*(Crossing.LadderSpan*.01f)+Vector3.Up*((path.Top-path.Bottom)*.01f);
+        ReefSpur(art,head-side*3.71f+along*.74f-Vector3.Up*1.87f,side,247);
+        foreach (int sign in new[]{-1,1})
+        {
+            var beam = side*sign;
+            Vector3 Peg(float t) => foot+beam*t+along*.12f-Vector3.Up*.14f;
+            var pin = head+beam*1.05f+along*.15f;
+            art.Tube(Peg(.73f),Peg(3.59f),.123f,.091f,Nightwood,8);
+            art.Tube(Peg(3.31f),Peg(3.57f),.123f,.119f,Brass,8);
+            for (int i=0;i<4;i++)
+                art.Tube(Peg(1.1f+.78f*i),pin+beam*(.074f*i),.037f,.024f,Wood,6);
+            for (int i=1;i<path.Rungs;i++)
+            {
+                float t = (float)i/path.Rungs;
+                art.Tube(Peg(1.1f).Lerp(pin,t),Peg(3.44f).Lerp(pin+beam*.222f,t),.017f,.017f,Linen,5);
+            }
+            art.Tube(head+beam*.77f,pin+beam*.52f,.108f,.092f,Nightwood,7);
+            var lamp = pin+beam*.42f-Vector3.Up*.49f;
+            art.Tube(pin+beam*.42f,lamp,.021f,.021f,Brass,5);
+            art.Ellipsoid(lamp,P(.123f,.213f,.123f),Lamp,8,5);
+            art.Tube(lamp+Vector3.Up*.17f,lamp+Vector3.Up*.29f,.186f,.061f,WineCloth,8);
+            art.Lights.Add((lamp,.95f,false));
+        }
+        CliffGull(art,foot-side*3.35f,1);
+    }
+
     static void GhostMast(Sculptor art,Crossing path,System.Numerics.Vector2 origin)
     {
         var along = NativeStage3D.Point(path.End-path.Start).Normalized();
@@ -56,6 +98,36 @@ public static partial class EnvironmentArt3D
                     art.Face(a,b,Cloth(i+1,j+1+i*i%5),tint);
                 else art.Quad(a,b,Cloth(i+1,j+1),Cloth(i,j+1),tint);
             }
+        }
+    }
+
+    static void GhostPennant(Sculptor art,float top)
+    {
+        var glow = new Color("62fff633");
+        var basePoint = P(-3.96f,top-.14f,-1.2f);
+        var head = basePoint+P(-.22f,2.22f,0);
+        art.Tube(basePoint-Vector3.Up*.36f,head,.117f,.064f,Nightwood,8);
+        art.Tube(head-Vector3.Up*.11f,head,.134f,.124f,Brass,8);
+        var lamp = head+Vector3.Up*.19f;
+        art.Ellipsoid(lamp,P(.16f,.25f,.16f),glow,8,6);
+        art.Tube(lamp+Vector3.Up*.19f,lamp+Vector3.Up*.32f,.19f,.062f,Brass,8);
+        art.Lights.Add((lamp,1.14f,false));
+        Vector3 Rag(float t,int edge) => head+P(-2.36f*t+.39f*t*(1-edge*edge),
+            -.63f+.12f*Mathf.Sin(7*t)+edge*(.32f+.14f*t),.16f*Mathf.Sin(5*t));
+        for (int i=0;i<12;i++)
+        {
+            float a=i/12f,b=(i+1)/12f;
+            foreach (int edge in new[]{-1,1})
+            {
+                art.Quad(Rag(a,edge),Rag(b,edge),Rag(b,0),Rag(a,0),i<2 ? Brass : new Color("16499c"),Vector3.Back);
+                art.Tube(Rag(a,edge),Rag(b,edge),.025f,.025f,glow,5);
+            }
+        }
+        for (int i=0;i<3;i++)
+        {
+            var point = Rag(.32f+i*.21f,0)+P(0,.08f,.065f);
+            foreach (int edge in new[]{-1,1})
+                art.Tube(point-Vector3.Right*.12f,point+P(.12f,.18f*edge,0),.042f,.042f,glow,5);
         }
     }
 
@@ -207,6 +279,7 @@ public static partial class EnvironmentArt3D
         }
         if (index==14)
         {
+            ReefSpur(art,P(2.47f,top-1.43f,3.18f),P(.96f,0,-.28f),941);
             var basePoint = P(0,top,-2.83f);
             var tip = basePoint+P(.86f,2.57f,-3.38f);
             art.Tube(basePoint-Vector3.Up*.36f,tip,.21f,.074f,Nightwood,9);
@@ -248,6 +321,7 @@ public static partial class EnvironmentArt3D
         }
         if (index==11)
         {
+            GhostPennant(art,top);
             var foot = P(-1.06f,top,-1.84f);
             var peak = foot+P(-.62f,3.04f,-.24f);
             var perch = foot.Lerp(peak,.53f);
