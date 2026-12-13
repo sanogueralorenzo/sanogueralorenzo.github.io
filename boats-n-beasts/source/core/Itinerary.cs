@@ -11,9 +11,9 @@ public static class Itinerary
     public static readonly Place[] Islands =
     [
         new("bell", PlaceKind.Landing, new(3250, -3590), 585, 0),
-        new("shelter", PlaceKind.Landing, new(6600, -1080), 585, 1),
+        new("shelter", PlaceKind.Landing, new(7010, -1080), 585, 1),
         new("salvage", PlaceKind.Landing, new(6600, -6190), 585, 2),
-        new("crown", PlaceKind.Landing, new(10100, -3240), 585, 3)
+        new("crown", PlaceKind.Landing, new(11250, -3240), 585, 3)
     ];
     public static readonly Headlands[] Terrain = Islands.Select(p => new Headlands(p.Style)).ToArray();
     public static IEnumerable<Place> Foothills()
@@ -21,6 +21,8 @@ public static class Itinerary
         foreach (var island in Islands)
         {
             var map = Terrain[island.Style];
+            foreach (var (area,hill) in map.Slopes)
+                yield return new($"{island.Id}:hill:{area}", PlaceKind.Causeway, island.Position + hill.Center, hill.Radius, 0);
             foreach (var path in map.Trails)
             {
                 float width = path.Width + (path.Ridge ? 85 : 9);

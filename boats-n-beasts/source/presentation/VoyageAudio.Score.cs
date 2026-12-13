@@ -43,7 +43,7 @@ public partial class VoyageAudio
         readonly Random wind = new(1023);
         Vector2 swell, foam, breakwater;
 
-        public float Motion, Land, Danger, Storm, Glide;
+        public float Motion, Land, Danger, Storm, Glide, Village, Lanterns, Relay;
 
         static float[] Sample(float time, Func<float, float> waveform)
         {
@@ -61,6 +61,8 @@ public partial class VoyageAudio
         }
 
         readonly float[] lute = Sample(1.9f, t => Pluck(t, 293.665f) + .33f * Pluck(t - .009f, 294.38f));
+        readonly float[] reeds = Sample(1, t => Organ(220, t));
+        readonly float[] chime = Sample(1.6f, t => Bell(880, t));
         readonly float[] pipe = Sample(3, Flute);
         readonly float[] fiddle = Sample(3, t => Math.Min(1, 7 * t) *
             (.47f * Sin(110 * t + .036f * Sin(4 * t)) + .28f * Sin(110.48f * t) +
@@ -90,8 +92,8 @@ public partial class VoyageAudio
             int phrase = bar / 4;
             var chord = Chart[bar % Chart.Length];
             float stride = Math.Max(Land, Motion) * (1 - Glide);
-            float drive = Math.Max(stride * .55f, Danger);
-            float beat = .29f - .035f * stride - .04f * Danger - .02f * Storm;
+            float drive = Math.Max(stride * .55f + .33f * Relay, Danger);
+            float beat = .29f - .035f * stride - .04f * Danger - .02f * Storm - .045f * Relay;
             untilPulse = (int)(Rate * beat);
             bool reply = (phrase % 4 == 1 || phrase % 4 == 3) && (phrase / 8 + phrase) % 3 != 0;
 
@@ -111,6 +113,18 @@ public partial class VoyageAudio
             {
                 int pitch = eighth == 2 ? chord.Fifth : chord.Third;
                 Strike(lute, pitch + 12 - 62, beat * 2.15f, .08f * drive, .18f);
+            }
+
+            if (eighth is 2 or 5)
+            {
+                float push = Village * (eighth == 2 ? .064f : .048f);
+                Strike(reeds, chord.Third - 57, beat * 1.45f, push, -.45f);
+                Strike(reeds, chord.Fifth - 57, beat * 1.45f, push, -.18f);
+            }
+            if (eighth == 0 || eighth == 4 && bar % 2 == 0)
+            {
+                int pitch = eighth == 0 ? chord.Root + 48 : chord.Fifth + 24;
+                Strike(chime, pitch - 81, 1.5f, .085f * Lanterns, eighth == 0 ? .48f : -.48f);
             }
 
             var phraseNotes = Airs[phrase % Airs.Length];

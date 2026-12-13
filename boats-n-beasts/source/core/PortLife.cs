@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Lookout }
+public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Lookout }
 
 public sealed partial class Shore
 {
@@ -28,7 +28,8 @@ public sealed partial class Shore
             Stop.Hunter or Stop.Pearl => Map.Areas[9].Center + new Vector2(108,99),
             Stop.Tea => Map.Areas[11].Center + new Vector2(0,-90),
             Stop.Canvas => Map.Areas[12].Center + new Vector2(0,-90),
-            Stop.Vista => Map.Areas[14].Center + new Vector2(-65,135),
+            Stop.Keeper => Map.Areas[11].Center + new Vector2(75,-98),
+            Stop.Vista => Map.Areas[Map.Summit.From].Center + new Vector2(-65,135),
             Stop.Lookout => Map.Areas[1].Center + new Vector2(-side*153,177),
             _ => default
         };
@@ -37,7 +38,7 @@ public sealed partial class Shore
     {
         get
         {
-            if (!Exploring || Searching || Flying || Climbing) return Stop.None;
+            if (!Exploring || Searching || Riding || Flying || Climbing) return Stop.None;
             for (var stop=Stop.Cook;stop<=Stop.Lookout;stop++)
                 if (Available(stop) && Vector2.DistanceSquared(Position,Site(stop)) < 114*114) return stop;
             return Stop.None;
@@ -49,7 +50,8 @@ public sealed partial class Shore
         Stop.Charter => risky && !Charter,
         Stop.Tea => island==0 && !Tea,
         Stop.Canvas => island==0 && !Sailcloth,
-        Stop.Vista => island==0,
+        Stop.Keeper => Secret==Secret.Relay && !Oiled,
+        Stop.Vista => island==0 || Secret==Secret.Relay,
         Stop.Post => island==0 && !Mail,
         Stop.Honey => island==0 && !Honey,
         Stop.Letter => island==0 && !Mail,
@@ -59,7 +61,7 @@ public sealed partial class Shore
         _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
     public bool Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
-    public bool LetterReturned;
+    public bool LetterReturned, Oiled;
     public bool Delivering => Mail && !LetterReturned;
     public bool Caught, Fed, Drank, Dug, Rigged, Fishing, Surveying, Asked;
     public float Bobber { get; private set; }
@@ -186,6 +188,14 @@ public sealed partial class Voyage
             case Stop.Canvas:
                 shore.Sailcloth = true;
                 Tell("canvas");
+                break;
+            case Stop.Keeper:
+                if (shore.Lights<2) Tell("wick");
+                else
+                {
+                    shore.Oiled = Tailwind = true;
+                    Tell("oil");
+                }
                 break;
             case Stop.Vista:
                 shore.LookingBack = !shore.LookingBack;

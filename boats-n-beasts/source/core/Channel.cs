@@ -26,25 +26,24 @@ public sealed partial class Voyage
         }
     }
 
-    Vector2 plottedFrom, plottedDock, turn;
+    Vector2 plottedFrom, plottedTarget, turn;
 
-    public Vector2 Channel
+    public Vector2 Channel => Bearing(Dock);
+
+    Vector2 Bearing(Vector2 target)
     {
-        get
+        if (Vector2.DistanceSquared(Position,target)<275*275) return target;
+        if (plottedTarget!=target || Vector2.DistanceSquared(Position,plottedFrom)>72*72)
         {
-            if (plottedDock!=Dock || Vector2.DistanceSquared(Position,plottedFrom)>72*72)
-            {
-                plottedFrom = Position;
-                plottedDock = Dock;
-                turn = PlotChannel();
-            }
-            return turn;
+            plottedFrom = Position;
+            plottedTarget = target;
+            turn = PlotChannel(target);
         }
+        return turn;
     }
 
-    Vector2 PlotChannel()
+    Vector2 PlotChannel(Vector2 target)
     {
-        if (InPort) return Dock;
         var coast = World.Places.Where(OceanWorld.IsSolid).ToArray();
         bool Open(Vector2 point,float gap)
         {
@@ -62,7 +61,7 @@ public sealed partial class Voyage
                 if (!Open(Vector2.Lerp(Position,end,d/length),Math.Min(100,27+d*.42f))) return false;
             return true;
         }
-        if (Clear(Dock)) return Dock;
+        if (Clear(target)) return target;
         var queue = new PriorityQueue<Vector2,float>();
         var previous = new Dictionary<Vector2,Vector2>();
         var origin = new Vector2(MathF.Round(Position.X),MathF.Round(Position.Y));
@@ -70,7 +69,7 @@ public sealed partial class Voyage
         queue.Enqueue(origin,0);
         while (queue.TryDequeue(out var point,out _) && cost.Count<3000)
         {
-            if (Vector2.DistanceSquared(point,Dock)<155*155)
+            if (Vector2.DistanceSquared(point,target)<155*155)
             {
                 while (previous[point]!=origin && !Clear(point)) point = previous[point];
                 return point;
@@ -85,9 +84,9 @@ public sealed partial class Voyage
                 if (!Open(next,point==origin ? 64 : 101) || point==origin && !Clear(next)) continue;
                 previous[next] = point;
                 cost[next] = distance;
-                queue.Enqueue(next,distance+Vector2.Distance(next,Dock));
+                queue.Enqueue(next,distance+Vector2.Distance(next,target));
             }
         }
-        return Dock;
+        return target;
     }
 }

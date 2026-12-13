@@ -252,7 +252,7 @@ public partial class OceanView3D : Node3D
         hero.Position = NativeStage3D.Point(Voyage.Island.Position + local, height);
         hero.Scale = Vector3.One * scale;
         hero.Rotation = new(0, -heading, 0);
-        CaptainArt.Animate(hero, Clock, speed, shore.Strike / .22f, shore.DashTime / .18f, shore.Hurt / .23f, shore.Climbing);
+        CaptainArt.Animate(hero, Clock, speed, shore.Strike / .22f, shore.DashTime / .18f, shore.Hurt / .23f, shore.Ladder, shore.Elevation);
     }
 
     void SyncEnemies()

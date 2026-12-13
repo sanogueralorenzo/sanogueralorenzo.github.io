@@ -62,6 +62,7 @@ public static partial class EnvironmentArt3D
                     art.Ellipsoid(leaf,P(.21f-.018f*j,.23f,.188f),Jade.Lerp(Fern,.22f+.13f*j),6,4);
                 }
             }
+            if (island==Isle.Village && index>=6 && u.Z<-.42f) continue;
             if (island==Isle.Orchard && index>=10 && (u.Z<-.42f || index==14)) continue;
             if (index==2 && u.Z>0 && Mathf.Abs(u.X)<1.35f || Trail(u)<1.25f || index==0 && u.Z>0 && Mathf.Abs(u.X)<1.6f) continue;
             var p = u*.944f + Vector3.Up*top;
@@ -79,7 +80,8 @@ public static partial class EnvironmentArt3D
             var end = V2.Distance(crossing.Start,area.Center)<area.Radius ? crossing.Start : crossing.End;
             if (crossing.From == index)
             {
-                if (crossing.Ridge) Ridge(art,crossing,area.Center,grass,path,ref rng);
+                if (crossing.Lift) LiftCable(art,crossing,area.Center);
+                else if (crossing.Ridge) Ridge(art,crossing,area.Center,grass,path,ref rng);
                 else Trestle(art,crossing,area.Center,ref rng);
             }
             var d = NativeStage3D.Point(end-area.Center);
@@ -89,9 +91,73 @@ public static partial class EnvironmentArt3D
                 art.Boulder(p,P(.42f,.077f,.271f),Pale.Darkened(rng.Range(.02f,.23f)),rng.Next());
             }
         }
+        foreach (var (owner,hill) in map.Slopes)
+            if (owner==index) Hillside(art,map,hill,area.Center,seed);
+        if (island==Isle.Village && index>=6)
+        {
+            for (int i=-3;i<=3;i++)
+            {
+                float angle = Mathf.Pi*.5f+i*.45f;
+                var outward = Around(angle,1,0);
+                var ledge = outward*(Radius(angle)+.29f);
+                var site = area.Center+new V2(ledge.X,ledge.Z)*100;
+                if (map.Trails.Any(c=>V2.Distance(site,c.Nearest(site))<c.Width+108)) continue;
+                ledge.Y = top-2.5f-.67f*(i&1);
+                Rock(art,ledge-Vector3.Up*.52f,P(2.04f,1.01f,1.98f),rng.Next());
+                House(art,ledge,.84f,-i*.39f,(i&1)==0);
+            }
+        }
         if (index==0) LandingPier(art);
         District(art,island,index,top,ref rng);
         return art.Finish("Terrace");
+    }
+
+    static void Hillside(Sculptor art, Headlands map, Terrace hill, V2 origin, uint seed)
+    {
+        var center = NativeStage3D.Point(hill.Center-origin);
+        var rng = new SeedRandom(81109+seed*537);
+        const int sides = 40;
+        var shade = new Color("15595b");
+        var lime = new Color("a0bf53");
+        var last = new Vector3[sides];
+        for (int j=0;j<7;j++)
+        {
+            var row = new Vector3[sides];
+            for (int i=0;i<sides;i++)
+            {
+                float a = Mathf.Tau*i/sides;
+                float fold = .067f*Mathf.Sin(5*a+seed)+.04f*Mathf.Sin(9*a+j*.65f);
+                float r = j switch { 0=>1,1=>.91f,2=>.72f,3=>.62f,4=>.42f,5=>.24f,_=>0 };
+                float h = j switch { 0=>-.02f,1=>.22f,2=>.34f,3=>.61f,4=>.74f,5=>.91f,_=>.93f };
+                if (j is >0 and <6) { r+=.62f*fold; h+=fold; }
+                row[i]=center+Around(a,r*hill.Radius*.01f,h*hill.Height*.01f);
+            }
+            if (j>0) for (int i=0;i<sides;i++)
+            {
+                int k = (i+1)%sides;
+                bool cliff = j is 1 or 3;
+                var color = cliff ? Stone.Lerp(Jade,rng.Range(.08f,.32f)) : shade.Lerp(lime,.29f+.085f*Mathf.Sin(i*.68f+seed));
+                var cap = cliff ? Stone.Lightened(.13f) : color.Lerp(lime,.48f);
+                var n = (last[i]-center) with {Y=cliff ? .32f : 6};
+                n=n.Normalized();
+                art.Triangle(last[i],last[k],row[i],color,color,cap,n,n,n);
+                art.Triangle(last[k],row[k],row[i],color,cap,cap,n,n,n);
+                if (cliff || i%2==1 || j>=5 && i%4==0) continue;
+                var p=last[i].Lerp(row[i],rng.Range(.2f,.75f));
+                var point=origin+new V2(p.X,p.Z)*100;
+                if (map.Areas.Any(t=>V2.Distance(point,t.Center)<t.Radius+31) ||
+                    map.Trails.Any(t=>V2.Distance(point,t.Nearest(point))<t.Width+63)) continue;
+                if (j>=5 && rng.Unit()<.57f)
+                {
+                    Shrub(art,p,.61f,rng.Next());
+                    continue;
+                }
+                if (rng.Unit()<.19f) Rock(art,p-Vector3.Up*.32f,P(1.15f,1.12f,1.24f),rng.Next(),true);
+                else TreeAt(art,p-Vector3.Up*.13f,rng.Range(1.12f,j>=5 ? 1.61f : 2.42f),rng.Next(),
+                    style:rng.Unit()<.27f ? Tree.Blossom : i%4==0 ? Tree.Bay : Tree.Cypress);
+            }
+            last=row;
+        }
     }
 
     static void Bluff(Sculptor art, Vector3 u, Vector3 v, float top, Color stone, int i)
@@ -150,19 +216,40 @@ public static partial class EnvironmentArt3D
         var side = along.Normalized().Cross(Vector3.Up);
         int count = Mathf.CeilToInt(along.Length()/.208f);
         float width = trail.Width*.01f;
-        Vector3 Step(float t) => NativeStage3D.Point(trail.Start-origin,Plateau+.018f+trail.Rise(t)*.01f)+along*t;
+        int foot = trail.Ladder ? Mathf.RoundToInt(count*trail.LadderStart/trail.Length) : count;
+        int head = trail.Ladder ? Mathf.RoundToInt(count*(trail.LadderStart+Crossing.LadderSpan)/trail.Length) : count;
+        Vector3 Step(int i)
+        {
+            float t = (float)i/count;
+            if (trail.Ladder && i==foot) t=trail.LadderStart/trail.Length;
+            if (trail.Ladder && i==head) t=(trail.LadderStart+Crossing.LadderSpan)/trail.Length;
+            return NativeStage3D.Point(trail.Start-origin,Plateau+.018f+trail.Rise(t)*.01f)+along*t;
+        }
         for (int i=0;i<count;i++)
         {
-            var p = Step((float)i/count);
-            var q = Step((float)(i+1)/count);
+            var p = Step(i);
+            var q = Step(i+1);
             var end = p.Lerp(q,.963f);
             var d = side*(width+rng.Range(.04f,.106f));
             var timber = Plank.Lerp(Ochre,rng.Range(.05f,.78f));
-            if (trail.Ladder && q.Y-p.Y>.18f)
+            if (i>=foot && i<head)
             {
-                art.Tube(p-d,p+d,.064f,.064f,Pale,6);
-                art.Tube(p-d,q-d,.098f,.098f,Wood,6);
-                art.Tube(p+d,q+d,.098f,.098f,Wood,6);
+                if (i!=foot) continue;
+                var top=Step(head);
+                var rail=side*(width+.044f);
+                foreach (int sign in new[]{-1,1})
+                    art.Tube(p+rail*sign,top+rail*sign,.077f,.077f,Wood,7);
+                for (int j=0;j<=trail.Rungs;j++)
+                {
+                    var at=p.Lerp(top,(float)j/trail.Rungs);
+                    art.Tube(at-rail,at+rail,.041f,.041f,Pale,7);
+                    foreach (int sign in new[]{-1,1})
+                    {
+                        var joint=at+rail*sign;
+                        var wrap=(top-p).Normalized()*.043f;
+                        art.Tube(joint-wrap,joint+wrap,.087f,.087f,j%3==0 ? Brass : Linen,7);
+                    }
+                }
                 continue;
             }
             art.Quad(p-d,p+d,end+d,end-d,timber,Vector3.Up);
@@ -172,13 +259,13 @@ public static partial class EnvironmentArt3D
                 var a = p + side*width*sign;
                 var b = q + side*width*sign;
                 art.Tube(a-Vector3.Up*.089f,b-Vector3.Up*.089f,.089f,.089f,Nightwood,5);
-                if (i%5!=0) continue;
+                if ((i>=head ? i-head : i)%5!=0) continue;
                 var post = a+Vector3.Up*.51f;
                 art.Tube(a-Vector3.Up*.34f,post,.062f,.051f,Wood,6);
                 art.Tube(post-Vector3.Up*.08f,post,.071f,.068f,Brass,6);
-                int last = Math.Min(count,i+5);
-                var next = Step((float)last/count)+side*width*sign+Vector3.Up*.44f;
-                if (last==count)
+                int last = Math.Min(i<foot ? foot : count,i+5);
+                var next = Step(last)+side*width*sign+Vector3.Up*.44f;
+                if (last==count || last==foot)
                 {
                     art.Tube(next-Vector3.Up*.78f,next,.062f,.051f,Wood,6);
                     art.Tube(next,next+Vector3.Up*.07f,.071f,.068f,Brass,6);

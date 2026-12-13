@@ -5,12 +5,77 @@ namespace BoatsNBeasts;
 
 public static partial class EnvironmentArt3D
 {
+    static void LiftCable(Sculptor art,Crossing line,System.Numerics.Vector2 origin)
+    {
+        var start = NativeStage3D.Point(line.Start-origin,Plateau+line.Bottom*.01f);
+        var landing = NativeStage3D.Point(line.End-origin,Plateau+line.Top*.01f);
+        var end = NativeStage3D.Point(line.Start-origin,landing.Y).Lerp(landing,line.UpperStation);
+        var across = (end-start).Cross(Vector3.Up).Normalized();
+        for (int i=0;i<9;i++)
+        {
+            var board = end.Lerp(landing,i/9f);
+            art.Tube(board-across*.91f,board+across*.91f,.105f,.105f,i%3==0 ? WineCloth : Plank,8);
+        }
+        foreach (var stop in new[]{start,end})
+        {
+            var beam = stop+Vector3.Up*2.27f;
+            art.Tube(beam-across*1.29f,beam+across*1.29f,.099f,.099f,WineCloth,8);
+            foreach (int side in new[]{-1,1})
+            {
+                var foot = stop+across*side*.93f;
+                art.Tube(foot,foot+Vector3.Up*2.55f,.11f,.083f,Nightwood,8);
+                art.Tube(foot+Vector3.Up*2.53f,foot+Vector3.Up*2.79f,.168f,.01f,Brass,8);
+                art.Ellipsoid(foot+Vector3.Up*1.86f+across*side*.23f,P(.15f,.29f,.15f),Lamp);
+                var offset = Vector3.Up*2.17f+across*side*.67f;
+                if (stop==start) art.Tube(start+offset,end+offset,.033f,.033f,Nightwood,6);
+            }
+            art.Lights.Add((beam-Vector3.Up*.67f,1.91f,false));
+        }
+    }
+
     static void Rooftops(Sculptor art,int index,float top)
     {
         var left=P(-1.68f,top,-1.41f);
         var right=P(1.68f,top,-1.41f);
-        if (index is 6 or 8) House(art,right,.87f,-.37f,true);
-        if (index is 7 or 9) House(art,left,.85f,.39f,false);
+        if (index==10)
+        {
+            House(art,P(1.45f,top,-1.7f),1.32f,-.36f,true);
+            House(art,P(1.45f,top+1.58f,-1.94f),.86f,-.36f,false);
+            Barrel(art,P(.26f,top,-1.85f),.62f);
+            SupplyCrate(art,P(-.45f,top,-2.12f),.77f);
+            return;
+        }
+        if (index==11)
+        {
+            art.Transform = new Transform3D(Basis.Identity,P(0,top,-2));
+            MarketStall(art);
+            art.Transform = Transform3D.Identity;
+            for (int i=-5;i<=5;i++)
+                art.RoundedBox(P(i*.35f,top+.021f,-.36f),P(.342f,.061f,2.42f),.013f,i%4==0 ? WineCloth : Plank);
+            for (int i=-1;i<=1;i++)
+            {
+                var basePoint=P(-.82f+i*.22f,top,-1.22f);
+                art.Tube(basePoint,basePoint+Vector3.Up*.32f,.087f,.11f,Jade,8);
+                art.Tube(basePoint+Vector3.Up*.32f,basePoint+Vector3.Up*.41f,.055f,.045f,Brass,6);
+            }
+            art.Lights.Add((P(0,top+1.14f,-1.45f),1.62f,false));
+            return;
+        }
+        if (index==12)
+        {
+            House(art,P(-1.65f,top,-1.24f),1.13f,.49f,false);
+            var pole=P(.87f,top,-2);
+            art.Tube(pole,pole+Vector3.Up*2.83f,.082f,.056f,Nightwood);
+            for (int i=0;i<4;i++)
+            {
+                var at=pole+Vector3.Up*(1.24f+i*.44f);
+                art.Ellipsoid(at,P(.21f,.23f,.21f),i%2==0 ? Lamp : WineCloth,9,6);
+            }
+            art.Lights.Add((pole+Vector3.Up*1.82f,1.3f,false));
+            return;
+        }
+        if (index is 6 or 7 or 8) House(art,right,.87f,-.37f,true);
+        if (index==9) House(art,left,.85f,.39f,false);
         if (index==8) TreeAt(art,P(-2.11f,top,-1.51f),1.85f,391,style:Tree.Citrus);
         if (index==7)
         {
@@ -19,6 +84,7 @@ public static partial class EnvironmentArt3D
                 var p=P(0,top+.012f,-2.22f+i*.188f);
                 art.RoundedBox(p,P(1.49f,.076f,.181f),.018f,i%3==0 ? WineCloth : Wood);
             }
+            return;
         }
         foreach(var end in new[]{left,right})
         {

@@ -29,6 +29,7 @@ public partial class Game
         Stop.Shell or Stop.Conch or Stop.Pearl => shore.Chorus ? "Ride the song to the beacon trail" : "Listen to the shell",
         Stop.Tea => "Share a pot of tea",
         Stop.Canvas => "Take spare sailcloth",
+        Stop.Keeper => shore.Lights>=2 ? "Collect Wick’s wind oil" : "Talk to Wick",
         Stop.Vista => "Look back at the ship",
         Stop.Lookout => shore.Surveying ? "Put away spyglass" : "Survey the island",
         _ => ""
@@ -39,7 +40,10 @@ public partial class Game
         string bank = run.Stage==0 || run.Stage==1 && run.Risky ? "west" : "east";
         switch (kind)
         {
-            case "kindle": Say("Dot","Each lantern you light shortens the wait in the summit circle."); break;
+            case "wick": Say("Wick","Light two roofs for me. I’ll put some wind in your sails.",5); break;
+            case "oil": Say("Wick","Rub this into the canvas. Your boost lasts a third longer.",5); break;
+            case "kindle": Say("Dot",run.Beach!.Lights==2 && !run.Beach.Oiled ? "Two lit! Ask Wick for wind oil at the high market." :
+                "Each lantern you light shortens the wait in the summit circle."); break;
             case "festival": Say("Dot","The whole street is lit! Three silver for the lamplighter."); break;
             case "articles": Say("Deckhands","Sign the articles at the far wreck. One berth, two of us."); break;
             case "charter": Say("Ship’s articles","Choose Minnow by the water for mines or Pike up high for a harpoon.",5); break;
@@ -82,7 +86,7 @@ public partial class Game
 
     void TrailGuide(Shore shore)
     {
-        if (shore.Flying || shore.Climbing) return;
+        if (shore.Flying || shore.Riding || shore.Climbing) return;
         if (shore.Surveying)
         {
             void Pin(V2 point,string name,int side,Color color,float rise=0)
@@ -103,6 +107,11 @@ public partial class Game
             {
                 Pin(shore.Site(Stop.Post),"Post",-1,SeaGlass,-39);
                 Pin(shore.Site(Stop.Vista),"Overlook",1,SeaGlass,-12);
+            }
+            if (shore.Secret==Secret.Relay)
+            {
+                Pin(shore.Site(Stop.Keeper),"Market",1,SeaGlass,-46);
+                Pin(shore.Map.Areas[7].Center,"Lift",1,SeaGlass,6);
             }
             Pin(Headlands.Jetty,"Pier",-bank,SeaGlass,9);
             Pin(Shore.Beacon,"Beacon",bank,Brass,-32);
@@ -132,7 +141,7 @@ public partial class Game
         }
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
             (Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
-            (Stop.Tea,"Clover"),(Stop.Canvas,"Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
+            (Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,"Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
         {
             if (!shore.Available(stop) || stop==shore.Nearby && stop is not (Stop.Cook or Stop.Rigger)) continue;
             var p = shore.Site(stop);
@@ -145,6 +154,24 @@ public partial class Game
 
 public static partial class SalvageArt
 {
+    public static Node3D Gondola()
+    {
+        var b = new ActorGeometry();
+        for (int i=-4;i<=4;i++)
+            b.RoundBox(new(0,-.065f,i*.158f),new(1.53f,.13f,.153f),.018f,i%2==0 ? Oak : Straw);
+        foreach (int sign in new[]{-1,1})
+        {
+            float x = sign*.67f;
+            b.RoundBox(new(x,.172f,0),new(.135f,.34f,1.5f),.026f,Red);
+            b.RoundBox(new(x,.36f,0),new(.156f,.064f,1.53f),.013f,Gold);
+            var axle = new Vector3(x,2.14f,0);
+            b.Tube([new(x,.31f,-.61f),axle,new(x,.31f,.61f)],.038f,Timber);
+            b.Tube([axle-Vector3.Right*.081f,axle+Vector3.Right*.081f],.153f,Brass,12);
+            b.Sphere(new(x,.56f,0),new(.12f,.178f,.12f),Light);
+        }
+        return Model(b,"Gondola");
+    }
+
     public static Node3D Cargo()
     {
         var b = new ActorGeometry();
@@ -185,13 +212,19 @@ public static partial class SalvageArt
             }
             b.Sphere(new(0,.189f,.025f),Vector3.One*.096f,Ivory);
         }
-        else if (stop is Stop.Cook or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
+        else if (stop is Stop.Cook or Stop.Keeper or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
         {
             Traveler(b, Vector3.Zero, 1, TravelerKind.Pip);
             if (stop==Stop.Cook)
             {
                 for (int i=-1;i<=1;i++) b.Sphere(new(i*.105f,.731f,0),new(.119f,.12f,.137f),Ivory);
                 b.RoundBox(new(0,.276f,-.139f),new(.218f,.199f,.023f),.01f,Ivory);
+            }
+            else if (stop==Stop.Keeper)
+            {
+                b.Sphere(new(0,.675f,0),new(.22f,.144f,.213f),Red);
+                b.Tube([new(-.225f,.311f,0),new(-.225f,.55f,0)],[.083f,.054f],Brass,8);
+                b.Sphere(new(-.225f,.534f,0),new(.071f,.117f,.071f),Light);
             }
             else if (stop==Stop.Tea)
             {

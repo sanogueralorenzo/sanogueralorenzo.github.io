@@ -126,7 +126,7 @@ public partial class Game : Node2D
                 Say("Pip", "Captain! I hear them under my boat.");
                 break;
             case "ambush":
-                Say("Pip", "Stay inside the circle. I’ll patch you up!");
+                Say("Pip", "Keep them off me! I’ll patch your hull.");
                 break;
             case "saved":
                 Say("Pip",run.PipsBell ? "I’m going home. Bet Dad’s still got the stove on." : ev.Value > 0 ? "Good as new. You’ve got one bell left." : "I can make it home from here.");
@@ -192,7 +192,7 @@ public partial class Game : Node2D
         }
         else if (AtHome || page == Page.Result) ocean.Advance(dt);
         float speed = !Playing ? 0 : run.Beach is { } shore ? shore.Velocity.Length() / 235 : run.Velocity.Length() / run.Speed;
-        sound.Mix(dt, speed, run.Beach != null, run.Beach?.Flying == true, Playing && Battle, Playing && Guardian, paused, log.Music * .1f, log.Effects * .1f);
+        sound.Mix(dt, speed, run.Beach, Playing && Battle, Playing && Guardian, paused, log.Music * .1f, log.Effects * .1f);
         QueueRedraw();
     }
 

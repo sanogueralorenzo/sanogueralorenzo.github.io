@@ -63,6 +63,14 @@ public partial class VoyageAudio
         float Spark(float t) => (.33f * Sin(780 * t + 4 * Sin(119 * t)) + spray) * Decay(t, 20);
         float Timber(float t) => (.33f * Sin(184 * t) + .18f * Sin(327 * t) + .66f * spray) * Decay(t, 41);
 
+        float Windlass(float t)
+        {
+            float turn = t * 4 - .34f * Sin(t / 3.2f);
+            float tooth = (turn % 1) * .25f;
+            float rope = Sin(154 * t + .48f * Sin(turn * .5f)) + .45f * Sin(310 * t);
+            return .64f * Timber(tooth) + .18f * rope * Decay(tooth, 13) + .33f * rumble;
+        }
+
         Add("click", .17f, -15, t => Pluck(t, 659) * Decay(t, 12) + .34f * Timber(t));
         Add("choice", .68f, -15, t => Pluck(t, 440) + Pluck(t - .068f, 659));
         Add("answer",1.6f,-11,t => Pluck(t,220) + .6f*Bell(293.66f,t-.14f));
@@ -142,6 +150,9 @@ public partial class VoyageAudio
             + .62f * Bell(1174.66f,t - 1.74f) + Organ(146.83f,t - 1.74f));
         Add("defeat", 2.84f, -11, t => .56f * Blast(t) + Bell(293.66f, t) + Bell(261.63f, t - .42f) +
             Bell(220, t - .87f) + Pluck(t - 1.24f, 146.83f));
+
+        Add("lift", 3.2f, -16, t => Impact(t, 98) + Windlass(t) * Math.Min(1, (3.2f - t) * 4));
+        Add("moor", 1.3f, -15, t => Impact(t, 78) + (t > .09f ? Timber(t - .09f) : 0) + .64f * Bell(659.25f, t - .14f));
 
         cues["boostStart"] = cues["dash"];
         cues["aura"] = cues["bulwark"] = cues["pulse"];

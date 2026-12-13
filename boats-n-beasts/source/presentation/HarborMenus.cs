@@ -184,8 +184,8 @@ public partial class Game
     {
         Panel("Options","S O U N D    /    D I S P L A Y    /    P L A Y",790,788);
         string State(bool v) => v ? "On" : "Off";
-        Adjust("Music",250,$"{log.Music * 10}%",d => log.Music = (log.Music+d+11)%11);
-        Adjust("Sound effects",315,$"{log.Effects * 10}%",d => log.Effects = (log.Effects+d+11)%11);
+        Adjust("Music",250,$"{log.Music * 10}%",d => log.Music = Math.Clamp(log.Music+d,0,10));
+        Adjust("Sound effects",315,$"{log.Effects * 10}%",d => log.Effects = Math.Clamp(log.Effects+d,0,10));
         Adjust("Reduced motion",380,State(log.Still),_ => log.Still = !log.Still);
         Adjust("Larger text",445,State(log.Large),_ => log.Large = !log.Large);
         Adjust("Hold to strike",510,State(log.Hold),_ => log.Hold = !log.Hold);

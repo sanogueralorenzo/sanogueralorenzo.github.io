@@ -8,7 +8,7 @@ public partial class Beacons : Node3D
     readonly Dictionary<Stop,Node3D> locals = new();
     readonly Dictionary<Secret,Node3D> secrets = new();
     readonly Node3D[] lanterns = new Node3D[3];
-    Node3D village = null!, wreck = null!, pip = null!, chart = null!, mara = null!;
+    Node3D car = null!, village = null!, wreck = null!, pip = null!, chart = null!, mara = null!;
 
     public override void _Ready()
     {
@@ -22,6 +22,7 @@ public partial class Beacons : Node3D
         AddChild(secrets[Secret.Relay] = SalvageArt.Signal(true));
         AddChild(secrets[Secret.Salvage] = SalvageArt.Cargo());
         AddChild(secrets[Secret.Chimes] = SalvageArt.Chimes());
+        AddChild(car = SalvageArt.Gondola());
         AddChild(village = SalvageArt.Signal(true));
         AddChild(wreck = SalvageArt.Signal(false));
         AddChild(pip = SalvageArt.Skiff());
@@ -39,6 +40,15 @@ public partial class Beacons : Node3D
 
     public void Sync(Voyage v, float t, float finale)
     {
+        car.Visible = v.Beach?.Map.Cable != null;
+        if (v.Beach?.Map.Cable is { } cable)
+        {
+            float progress = v.Beach.CarPosition;
+            var point = V2.Lerp(cable.Start,cable.End,progress);
+            car.Position = NativeStage3D.Point(v.Island.Position+point,.205f+cable.Rise(progress)*.01f);
+            var d = cable.End-cable.Start;
+            car.Rotation = new(0,-Mathf.Atan2(d.X,-d.Y),0);
+        }
         foreach (var (kind,prop) in secrets)
         {
             prop.Visible = v.Beach is { Exploring:true, Dug:false } hill && hill.Secret == kind;
@@ -77,7 +87,7 @@ public partial class Beacons : Node3D
             if (stop is Stop.Shell or Stop.Conch or Stop.Pearl)
                 actor.Scale = Vector3.One*(shore.HasLight(stop) && !shore.Chorus ? .55f : 1);
             if (stop==Stop.Letter) actor.Position += Vector3.Up*(.18f+.067f*Mathf.Sin(t*3));
-            if (stop is Stop.Cook or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
+            if (stop is Stop.Cook or Stop.Keeper or Stop.Tea or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
             {
                 var d = shore.Position-site;
                 actor.Rotation = new(.04f*Mathf.Sin(t*2),d.Length()<250 ? -Mathf.Atan2(d.X,-d.Y) : Mathf.Pi,0);

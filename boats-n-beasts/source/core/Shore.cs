@@ -26,7 +26,7 @@ public sealed partial class Shore
     public readonly List<AttackCue> Warnings = new();
     public Headlands Map { get; }
     public float DodgeDelay => Honey ? .58f : DashDelay;
-    Crossing? Ladder => !Flying && Exploring ? Map.LadderAt(Position) : null;
+    public Crossing? Ladder => !Flying && Exploring ? Map.LadderAt(Position) : null;
     public bool Climbing => Ladder.HasValue;
     public bool Exploring => Wave == 0 || Clear;
     public Vector2 Waypoint(bool back) => Map.Guide(Position,back);
@@ -67,6 +67,7 @@ public sealed partial class Shore
         dashHeld = dash;
         strikeBuffer = attack ? .12f : strikeBuffer - dt;
         if (Flying) { Glide(dt); return; }
+        if (Map.Cable is { } cable && Ride(cable,dt)) return;
         if (Watch(dt,move)) return;
         Move(dt, move);
         if (Exploring)
@@ -83,6 +84,37 @@ public sealed partial class Shore
         AdvanceEncounter(dt);
     }
 
+    float ride;
+    bool descending;
+    public bool Riding => ride>0;
+    public float CarPosition { get; private set; }
+
+    bool Ride(Crossing cable,float dt)
+    {
+        if (!Riding)
+        {
+            float progress = cable.Progress(Position);
+            CarPosition = progress<.5f ? 0 : cable.UpperStation;
+            if (progress<.015f || progress>cable.UpperStation-.015f || Vector2.Distance(Position,cable.Nearest(Position))>cable.Width) return false;
+            descending = progress>.5f;
+            Heading = Angle(descending ? cable.Start-cable.End : cable.End-cable.Start);
+            Velocity = default;
+            DashTime = 0;
+            events.Add(new("lift",Position));
+        }
+        dashBuffer = 0;
+        ride = Math.Min(1,ride+dt/3.2f);
+        float t = ride*ride*(3-2*ride);
+        CarPosition = (descending ? 1-t : t)*cable.UpperStation;
+        Position = Vector2.Lerp(cable.Start,cable.End,CarPosition);
+        if (ride==1)
+        {
+            ride = 0;
+            events.Add(new("moor",Position));
+        }
+        return true;
+    }
+
     static Vector2 Unit(Vector2 v, Vector2 fallback) => v.LengthSquared() > .0001f ? Vector2.Normalize(v) : fallback;
     static float Angle(Vector2 v) => MathF.Atan2(v.X, -v.Y);
     Vector2 Forward => new(MathF.Sin(Heading), -MathF.Cos(Heading));
@@ -93,6 +125,7 @@ public sealed partial class Shore
         {
             p = Map.Walk(p);
             if (island==0) p = Outside(p,Site(Stop.Post),68);
+            if (Secret==Secret.Relay) p = Outside(p,Site(Stop.Keeper),62);
             if (risky)
             {
                 p = Outside(p,Site(Stop.Diver),64);

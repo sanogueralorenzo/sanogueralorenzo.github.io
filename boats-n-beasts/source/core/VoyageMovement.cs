@@ -3,6 +3,7 @@ namespace BoatsNBeasts.Core;
 
 public sealed partial class Voyage
 {
+    public bool Tailwind { get; private set; }
     public bool IsBoosting { get; private set; }
     public Vector2 CurrentFlow { get; private set; }
     public int BoostStarts { get; private set; }
@@ -25,7 +26,7 @@ public sealed partial class Voyage
             Velocity = Vector2.Lerp(Velocity, direction * Speed * 2.05f, .75f);
             BoostStarts++; Events.Add(new("boostStart", Position));
         }
-        Boost = Math.Clamp(Boost + dt * (boosting ? -38 : 23), 0, 100);
+        Boost = Math.Clamp(Boost + dt * (boosting ? Tailwind ? -28 : -38 : 23), 0, 100);
         if (boosting && Boost <= 0) { BoostExhausted = true; boosting = false; }
         IsBoosting = boosting;
         CurrentFlow = World.FlowAt(Position);

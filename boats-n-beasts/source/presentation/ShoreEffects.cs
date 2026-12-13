@@ -163,6 +163,7 @@ public partial class ShoreEffects : Node3D
                 }
                 return;
             }
+            if (shore.Climbing) return;
             paint.Arc(foot, .275f, 0, Mathf.Tau, .033f, Navy, 28);
             Disc(foot, .235f, new(Navy, .34f));
             paint.Arc(foot, .266f, 0, Mathf.Tau, .015f, shore.Riposte > 0 ? Pearl : Gold, 28);

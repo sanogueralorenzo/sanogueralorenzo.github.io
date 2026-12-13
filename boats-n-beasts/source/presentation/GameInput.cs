@@ -100,7 +100,12 @@ public partial class Game
                 if (mouse.Pressed) pressed = hover;
                 else
                 {
-                    if (hover >= 0 && hover == pressed) Choose(hover);
+                    if (hover >= 0 && hover == pressed)
+                    {
+                        var row = buttons[hover];
+                        float center = row.Rect.Position.X + row.Rect.Size.X*.75f;
+                        Choose(hover,row.Adjust != null && mouse.Position.X-Position.X < center ? -1 : 0);
+                    }
                     pressed = -1;
                 }
             }

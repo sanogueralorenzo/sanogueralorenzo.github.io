@@ -1,4 +1,5 @@
 using Godot;
+using BoatsNBeasts.Core;
 
 namespace BoatsNBeasts;
 
@@ -47,21 +48,32 @@ public static class CaptainArt
         Part(body, "Head", Up * .309f, Head());
         for (int side = -1; side <= 1; side += 2)
         {
+            var leg = new Node3D { Name = side<0 ? "Port" : "Starboard", Position = Right*(side*.058f) };
+            hips.AddChild(leg);
+            var thigh = new ActorGeometry();
+            thigh.Tube([Vector3.Zero,Up*-.10f],[.046f,.04f],Ink);
+            Part(leg,"Thigh",Vector3.Zero,thigh);
             var boot = new ActorGeometry();
-            boot.Tube([Vector3.Zero,new(0,-.11f,.012f),new(0,-.178f,0)], [.046f,.04f,.038f], Ink);
-            boot.Tube([Up*-.076f,Up*-.17f], [.055f,.04f], Hair);
-            boot.Tube([Up*-.076f,Up*-.092f], .055f, Gold);
-            boot.RoundBox(new(0,-.172f,-.022f), new(.09f,.068f,.141f), .028f, Hair);
-            boot.RoundBox(new(0,-.203f,-.022f), new(.094f,.023f,.143f), .01f, Ink);
-            Part(hips, side < 0 ? "Port" : "Starboard", Right*(side*.058f), boot);
+            boot.Tube([Up*.01f,Up*-.09f], [.055f,.04f], Hair);
+            boot.Tube([Up*.01f,Up*-.006f], .055f, Gold);
+            Part(leg,"Shin",Up*-.086f,boot);
+            var shoe = new ActorGeometry();
+            shoe.RoundBox(new(0,0,-.022f), new(.09f,.068f,.141f), .028f, Hair);
+            shoe.RoundBox(new(0,-.031f,-.022f), new(.094f,.023f,.143f), .01f, Ink);
+            Part(leg,"Shoe",Up*-.172f,shoe);
             var arm = new ActorGeometry();
             var elbow = new Vector3(.036f*side,-.091f,.012f);
             var hand = new Vector3(.041f*side,-.135f,-.076f);
             arm.Tube([Vector3.Zero,elbow,hand],[.045f,.038f,.029f],Navy);
             arm.Tube([elbow.Lerp(hand,.49f),elbow.Lerp(hand,.72f)],.042f,Gold);
             arm.Sphere(hand,Vector3.One*.038f,Skin);
-            if (side == 1) Crescent(arm,hand);
-            Part(body, side < 0 ? "Sleeve" : "Bell", new(.11f*side,.151f,0), arm);
+            var sleeve = Part(body, side < 0 ? "Sleeve" : "Bell", new(.11f*side,.151f,0), arm);
+            if (side == 1)
+            {
+                var crescent = new ActorGeometry();
+                Crescent(crescent,hand);
+                Part(sleeve,"Crescent",Vector3.Zero,crescent);
+            }
         }
         var ribbon = new ActorGeometry();
         ribbon.Polygon([new(-.043f,0,0),new(.043f,0,0),new(.041f,0,.173f),new(-.041f,0,.173f)],Scarf,Up);
@@ -71,7 +83,7 @@ public static class CaptainArt
         tail.Polygon([new(-.041f,0,0),new(.04f,0,0),new(.027f,0,.196f),new(0,0,.121f),new(-.036f,0,.147f)], Scarf, Up);
         tail.Tube([new(-.039f,0,0),new(-.033f,0,.147f)],.006f,Gold,5);
         Part(knot, "Tail", Vector3.Back*.162f, tail);
-        Animate(root, 0, 0, 0, 0, 0,false);
+        Animate(root, 0, 0, 0, 0, 0,null,0);
         return root;
     }
 
@@ -130,27 +142,69 @@ public static class CaptainArt
         return art;
     }
 
-    public static void Animate(Node3D root, float clock, float speed, float strike, float dash, float hurt, bool climbing)
+    static void PlantBoot(Node3D leg, Vector3 ankle, float side)
+    {
+        var reach = ankle-leg.Position;
+        var bend = (Fore+Right*side).Slide(reach.Normalized()).Normalized();
+        var knee = .5f*reach+bend*Mathf.Sqrt(Mathf.Max(0,.096f*.096f-.25f*reach.LengthSquared()));
+        leg.Basis = Basis.Identity;
+        leg.GetNode<Node3D>("Thigh").Quaternion = new(Vector3.Down,knee.Normalized());
+        leg.GetNode<Node3D>("Shin").Transform = new(new Basis(new Quaternion(Vector3.Down,(reach-knee).Normalized())),knee);
+        leg.GetNode<Node3D>("Shoe").Position = reach;
+    }
+
+    public static void Animate(Node3D root, float clock, float speed, float strike, float dash, float hurt, Crossing? ladder, float elevation)
     {
         var hips = root.GetNode<Node3D>("Hips");
         var body = hips.GetNode<Node3D>("Coat");
         var ribbon = body.GetNode<Node3D>("Ribbon");
+        var port = hips.GetNode<Node3D>("Port");
+        var starboard = hips.GetNode<Node3D>("Starboard");
+        var sleeve = body.GetNode<Node3D>("Sleeve");
+        var bell = body.GetNode<Node3D>("Bell");
+        var crescent = bell.GetNode<Node3D>("Crescent");
+        if (!ladder.HasValue && !crescent.Visible)
+        {
+            foreach (var leg in new[]{port,starboard})
+            {
+                leg.GetNode<Node3D>("Thigh").Basis = Basis.Identity;
+                leg.GetNode<Node3D>("Shin").Transform = new(Basis.Identity,Up*-.086f);
+                leg.GetNode<Node3D>("Shoe").Position = Up*-.172f;
+            }
+        }
+        crescent.Visible = !ladder.HasValue;
         float step = Mathf.Sin(clock * 17) * speed;
         float thrust = Mathf.Sin(strike * Mathf.Pi);
         float swing = Mathf.SmoothStep(.08f,.86f,strike);
-        hips.Position = Up * (.215f + .032f*Mathf.Abs(step) + .004f*Mathf.Sin(clock*3) - .035f*dash);
-        hips.GetNode<Node3D>("Port").Rotation = new(.78f*step-.5f*dash,0,.055f);
-        hips.GetNode<Node3D>("Starboard").Rotation = new(-.78f*step+.7f*dash,0,-.055f);
-        body.Rotation = new(-.23f*speed-.61f*dash+.29f*hurt,.19f*step+(.5f-swing)*thrust*1.35f,.22f*hurt);
-        body.GetNode<Node3D>("Head").Rotation = new(.18f+.09f*speed,-.13f*step,.045f*Mathf.Sin(clock*2.7f));
-        body.GetNode<Node3D>("Sleeve").Rotation = new(-.64f*step-.76f*thrust-.72f*dash,0,-.15f-.63f*thrust);
-        body.GetNode<Node3D>("Bell").Rotation = new(.14f+.55f*step+.64f*thrust-.68f*dash,(.45f-swing)*thrust*2.7f-.4f,.2f+.75f*thrust);
-        if (climbing)
+        if (ladder is { } path)
         {
-            body.Rotation = new(-.29f, .22f*step,0);
-            body.GetNode<Node3D>("Sleeve").Rotation = new(2.15f+.53f*step,0,-.08f);
-            body.GetNode<Node3D>("Bell").Rotation = new(2.15f-.53f*step,0,.08f);
+            float phase = Mathf.Pi*path.Rungs*(elevation-path.Bottom)/(path.Top-path.Bottom);
+            step = Mathf.Cos(phase);
+            hips.Position = new(.019f*step,.151f+.018f*step*step,.102f);
+            var spacing = new Vector3(0,path.Bottom-path.Top,Crossing.LadderSpan)*(.01f/path.Rungs);
+            var stride = spacing*(Mathf.Asin(Mathf.Sin(phase))/Mathf.Pi);
+            Vector3 Ankle(float side)
+            {
+                float lift = Mathf.Max(0,step*side);
+                var foot = new Vector3(.077f*side,.054f,.022f)-side*stride+new Vector3(0,.025f,.047f)*lift;
+                return foot/root.Scale.X+Up*.0425f-hips.Position;
+            }
+            PlantBoot(port,Ankle(-1),-1);
+            PlantBoot(starboard,Ankle(1),1);
+            body.Rotation = new(-.31f,.21f*step,-.14f*step);
+            sleeve.Rotation = new(1.73f-.72f*step,0,-.27f);
+            bell.Rotation = new(1.73f+.72f*step,0,.27f);
         }
+        else
+        {
+            hips.Position = Up * (.215f + .032f*Mathf.Abs(step) + .004f*Mathf.Sin(clock*3) - .035f*dash);
+            port.Rotation = new(.78f*step-.5f*dash,0,.055f);
+            starboard.Rotation = new(-.78f*step+.7f*dash,0,-.055f);
+            body.Rotation = new(-.23f*speed-.61f*dash+.29f*hurt,.19f*step+(.5f-swing)*thrust*1.35f,.22f*hurt);
+            sleeve.Rotation = new(-.64f*step-.76f*thrust-.72f*dash,0,-.15f-.63f*thrust);
+            bell.Rotation = new(.14f+.55f*step+.64f*thrust-.68f*dash,(.45f-swing)*thrust*2.7f-.4f,.2f+.75f*thrust);
+        }
+        body.GetNode<Node3D>("Head").Rotation = new(.18f+.09f*speed,-.13f*step,.045f*Mathf.Sin(clock*2.7f));
         ribbon.Rotation = new(.78f-.61f*speed-.22f*dash+.14f*Mathf.Sin(clock*4),-.43f+.21f*Mathf.Sin(clock*7),.37f);
         ribbon.GetNode<Node3D>("Tail").Rotation = new(.33f*Mathf.Sin(clock*9.2f),.44f*Mathf.Sin(clock*7.3f),.42f*Mathf.Sin(clock*5));
     }

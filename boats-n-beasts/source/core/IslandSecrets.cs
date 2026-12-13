@@ -14,7 +14,7 @@ public sealed partial class Shore
     public bool OnBeat => Rhythm is >= .66f and <= 1.29f;
     public Vector2 SearchPoint => Secret switch
     {
-        Secret.Relay => Recovered switch { 0 => Map.Areas[2].Center, 1 => Headlands.Port, _ => Site(Stop.Inn) },
+        Secret.Relay => Recovered switch { 0 => Map.Areas[2].Center, 1 => Headlands.Port + new Vector2(-38,137), _ => Site(Stop.Inn) },
         Secret.Salvage => Map.Areas[3].Center + (Recovered switch { 0 => new Vector2(165,-91), 1 => new Vector2(-82,197), _ => new Vector2(-137,-122) }),
         _ => Site(Stop.Cache)
     };

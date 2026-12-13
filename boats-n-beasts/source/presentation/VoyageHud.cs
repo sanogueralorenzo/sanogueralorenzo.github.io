@@ -27,6 +27,7 @@ public partial class Game
         if (run.Beach is { } shore)
         {
             if (shore.Flying) return shore.ToPort ? "Gliding to the pier" : shore.Chorus ? "Following Mara’s song" : "Gliding to the cove";
+            if (shore.Riding) return "Riding the lantern lift";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
@@ -45,7 +46,8 @@ public partial class Game
             return shore.Objective;
         }
         if (run.Lanterns.Count > 0) return $"Collect Pip’s lanterns   ·   {3-run.Lanterns.Count}/3";
-        if (run.Ambush) return run.Cover < 1 ? "Protect Pip inside the circle" : "Finish off the ambush";
+        if (run.Ambush && run.Cover < 1) return "Sail around Pip inside the ring";
+        if (run.Ambush) return run.Weapon == (int)WeaponKind.Mine ? "Keep moving   ·   Clear the ambush" : "Finish off the ambush";
         if (run.PipTarget.HasValue) return "Answer Pip’s distress call";
         if (run.CanDock) return $"[ {Use} ]   Go ashore";
         if (run.SeaClear) return "Approach the pier";
@@ -83,7 +85,7 @@ public partial class Game
             Label(beach.Secret switch
             {
                 Secret.Chest => "Follow the red pennants beyond the pine to Wren’s post.",
-                Secret.Relay => "Walk the rooftops from the pine to the western gate.",
+                Secret.Relay => "Light two roofs. Ride the lift to Wick’s market.",
                 Secret.Salvage => "Beyond the pine, two crews are waiting for a captain.",
                 _ => "Mara’s song echoes from three peaks east of the pine."
             },720,795,19,Paper,bold,665,true);
@@ -128,7 +130,7 @@ public partial class Game
                 Marker(Itinerary.Village,"Village   ·   Heal",SeaGlass);
                 Marker(Itinerary.Wreck,"Wreck   ·   Power",Brass);
             }
-            else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.RoundPoint ? "East pass" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
+            else if (run.PipTarget is { } next && (!run.Ambush || !run.BesidePip && run.Cover < 1)) Marker(next,run.RoundPoint ? "Channel" : run.Stage == 1 ? "Lantern" : "Pip",SeaGlass);
             else if (Battle && run.Stage == 0 && !run.InPort) Marker(run.Channel,"",Brass);
             else if (!run.CanDock && !Battle && !run.Ambush) Marker(run.Channel,run.Channel!=run.Dock ? "Channel" : run.SeaClear ? "Pier" : "Bell",Brass);
         }

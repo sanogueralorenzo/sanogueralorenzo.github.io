@@ -1,4 +1,5 @@
 using Godot;
+using BoatsNBeasts.Core;
 namespace BoatsNBeasts;
 
 public partial class VoyageAudio : Node
@@ -40,14 +41,25 @@ public partial class VoyageAudio : Node
         return player;
     }
 
-    public void Mix(float dt, float speed, bool ashore, bool flying, bool battle, bool boss, bool paused, float music, float effects)
+    public void Mix(float dt, float speed, Shore? shore, bool battle, bool boss, bool paused, float music, float effects)
     {
         if (backing == null) return;
         this.paused = paused;
         effectsPlayer.VolumeLinear = effects;
         float ease = 1 - MathF.Exp(-dt * 2.7f);
+        bool ashore = shore != null;
+        float village = 0, lanterns = 0, relay = 0;
+        if (shore is { Secret: Secret.Relay, Exploring: true, Flying: false })
+        {
+            village = 1;
+            lanterns = .6f * shore.Elevation / shore.Map.Peak + .1f * shore.Lights;
+            relay = shore.Searching ? 1 : 0;
+        }
+        score.Village = Mathf.Lerp(score.Village, village, ease);
+        score.Lanterns = Mathf.Lerp(score.Lanterns, lanterns, ease);
+        score.Relay = Mathf.Lerp(score.Relay, relay, ease);
         score.Land = Mathf.Lerp(score.Land, ashore ? 1 : 0, ease);
-        score.Glide = Mathf.Lerp(score.Glide, flying ? 1 : 0, ease);
+        score.Glide = Mathf.Lerp(score.Glide, shore?.Flying == true ? 1 : 0, ease);
         score.Motion = Mathf.Lerp(score.Motion, Mathf.Clamp(speed, 0, 1), ease);
         score.Danger = Mathf.Lerp(score.Danger, battle || boss ? 1 : 0, ease);
         score.Storm = Mathf.Lerp(score.Storm, boss ? 1 : 0, ease);
