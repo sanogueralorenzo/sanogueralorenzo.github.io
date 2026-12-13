@@ -97,7 +97,22 @@ public partial class ShoreEffects : Node3D
                 Disc(pool,shore.Bite ? .051f : .103f,Ruby);
                 paint.Arc(pool,.18f+(time*1.7f%1)*.34f,0,Mathf.Tau,shore.Bite ? .045f : .014f,Foam);
             }
-            if (shore.Flying) return;
+            if (shore.Flying)
+            {
+                if (shore.Chorus)
+                {
+                    var aft = new Vector3(-Mathf.Sin(shore.Heading),0,Mathf.Cos(shore.Heading));
+                    for (int i=0;i<3;i++)
+                    {
+                        Vector3 Echo(float u) => foot+aft*u+Polar(time*4-u*2+i*Mathf.Tau/3,.22f+u*.124f)
+                            + Vector3.Up*(.14f+.14f*Mathf.Sin(time*5-u*3+i));
+                        for (int j=0;j<24;j++)
+                            paint.Ribbon(Echo(j*.17f),Echo((j+1)*.17f),.055f,.048f,new(i==0 ? Gold : Foam,1-j/24f));
+                    }
+                    paint.Arc(foot,.39f,0,Mathf.Tau,.052f,Pearl);
+                }
+                return;
+            }
             paint.Arc(foot, .275f, 0, Mathf.Tau, .033f, Navy, 28);
             Disc(foot, .235f, new(Navy, .34f));
             paint.Arc(foot, .266f, 0, Mathf.Tau, .015f, shore.Riposte > 0 ? Pearl : Gold, 28);

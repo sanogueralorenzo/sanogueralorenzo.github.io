@@ -27,10 +27,19 @@ public partial class OceanView3D : Node3D
     public V2? Destination { set => effects.Destination = value; }
 
     readonly ShaderMaterial silhouette = new() { Shader = GD.Load<Shader>("res://source/presentation/silhouette.gdshader"), RenderPriority=2 };
+    Node3D? highlighted;
     void Highlight(Node3D root)
     {
+        if (highlighted==root) return;
+        if (IsInstanceValid(highlighted)) Overlay(highlighted!,null);
+        Overlay(root,silhouette);
+        highlighted = root;
+    }
+
+    static void Overlay(Node3D root,ShaderMaterial? material)
+    {
         foreach (var part in root.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>())
-            part.MaterialOverlay = silhouette;
+            part.MaterialOverlay = material;
     }
 
     public override void _Ready()
@@ -41,7 +50,6 @@ public partial class OceanView3D : Node3D
         AddChild(beacons);
         hero = CaptainArt.Build();
         AddChild(hero);
-        Highlight(hero);
         Reset();
     }
     public Vector2 Screen(V2 p, float height = 0) => stage.Screen(p,height) - (GetViewport().GetVisibleRect().Size-new Vector2(1440,900))*.5f;
@@ -101,7 +109,7 @@ public partial class OceanView3D : Node3D
         if (soaring>0)
         {
             float ease = Mathf.SmoothStep(0,1,soaring);
-            focus += new Vector2(430,875)*ease;
+            focus += (shore?.Chorus==true ? new Vector2(-430,720) : new Vector2(430,875))*ease;
             size = Mathf.Lerp(size,32,ease);
         }
         if (panorama > 0)
@@ -133,8 +141,10 @@ public partial class OceanView3D : Node3D
         SyncScenery();
         beacons.Sync(Voyage, Clock, Finale);
         SyncBoat();
-        var subject = hero.Visible ? hero.Position : boat.Position;
-        silhouette.SetShaderParameter("focus",new Vector4(subject.X,subject.Y,subject.Z,hero.Visible ? .92f : 1.36f));
+
+        var subject = hero.Visible ? hero : boat;
+        Highlight(subject);
+        silhouette.SetShaderParameter("focus",new Vector4(subject.Position.X,subject.Position.Y,subject.Position.Z,hero.Visible ? .92f : 1.36f));
         SyncEnemies();
         effects.Sync(Voyage, Clock, dt);
         shoreEffects.Sync(Voyage, Clock, dt);
@@ -196,7 +206,6 @@ public partial class OceanView3D : Node3D
             boat = ActorArt3D.Boat(Voyage.Weapon, Voyage.Weapons[Voyage.Weapon]);
             skipper = boat.GetNode<Node3D>("Sculpture/Skipper");
             AddChild(boat);
-            Highlight(boat);
         }
         boat.Position = NativeStage3D.Point(Voyage.Position);
         boat.Rotation = new(0, -Voyage.Heading, 0);

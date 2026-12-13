@@ -15,7 +15,7 @@ public partial class Game : Node2D
     bool closing, paused, interact, confirmHeld, attackTapped, dashTapped, backHeld, stickHeld;
     V2? destination;
     float clock, screenAge, messageLife, freeze, stickDelay;
-    string message = "", speaker = "";
+    string message = "", firstLine = "", speaker = "";
     bool Pad => device >= 0;
     bool Playing => page == Page.Play;
     bool AtHome => ocean.Menu;
@@ -85,8 +85,16 @@ public partial class Game : Node2D
 
     void Say(string who, string line, float duration = 3.6f)
     {
-        speaker = who;
-        message = line;
+        speaker = who.ToUpperInvariant();
+        int split = -1;
+        if (title.GetStringSize(line,fontSize:24).X > 664)
+        {
+            split = line.LastIndexOf(' ',line.Length/2);
+            int after = line.IndexOf(' ',line.Length/2);
+            if (after > 0 && after+split < line.Length) split = after;
+        }
+        firstLine = split > 0 ? line[..split] : "";
+        message = line[(split+1)..];
         messageLife = duration;
     }
 
@@ -176,7 +184,7 @@ public partial class Game : Node2D
         }
         else if (AtHome || page == Page.Result) ocean.Advance(dt);
         float speed = !Playing ? 0 : run.Beach is { } shore ? shore.Velocity.Length() / 235 : run.Velocity.Length() / run.Speed;
-        sound.Mix(dt, speed, run.Beach != null, Playing && Battle, Playing && Guardian, paused, log.Music * .1f, log.Effects * .1f);
+        sound.Mix(dt, speed, run.Beach != null, run.Beach?.Flying == true, Playing && Battle, Playing && Guardian, paused, log.Music * .1f, log.Effects * .1f);
         QueueRedraw();
     }
 

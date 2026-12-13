@@ -7,7 +7,7 @@ public partial class Game
 {
     public override void _Draw()
     {
-        if (Playing || paused) DrawVoyage();
+        if (Playing) DrawVoyage();
         if (!Playing) DrawMenu();
         if (log.Unsaved)
         {
@@ -26,7 +26,7 @@ public partial class Game
         if (run.Mode == VoyageMode.Returning) return "Casting off";
         if (run.Beach is { } shore)
         {
-            if (shore.Flying) return "Gliding to the cove";
+            if (shore.Flying) return shore.Chorus ? "Following Mara’s song" : "Gliding to the cove";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
@@ -150,8 +150,10 @@ public partial class Game
         else Label(beach.Exploring || beach.Seeking ? "Explore" : run.Gift == Blessing.None ? "Dodge as red fills" : run.Gift.ToString(),1254,850,17,Brass,bold,286);
         if (messageLife > 0)
         {
-            Frame(new(365,789,710,88),new(Dark,.93f),new(Brass,.45f),13);
-            Label(speaker.ToUpperInvariant(),720,812,15,Brass,bold,636);
+            int lift = firstLine.Length > 0 ? 30 : 0;
+            Frame(new(365,789-lift,710,88+lift),new(Dark,.93f),new(Brass,.45f),13);
+            Label(speaker,720,812-lift,15,Brass,bold,636);
+            Label(firstLine,720,817,21,Paper,title,664);
             Label(message,720,847,21,Paper,title,664);
         }
         else if (beach is { Exploring:true } area)

@@ -26,7 +26,7 @@ public partial class Game
         Stop.Diver => shore.Charter ? "Hire Minnow   ·   Mines" : "Talk to Minnow",
         Stop.Hunter => shore.Charter ? "Hire Pike   ·   Harpoon" : "Talk to Pike",
         Stop.Charter => "Sign the ship’s articles",
-        Stop.Shell or Stop.Conch or Stop.Pearl => "Listen to the shell",
+        Stop.Shell or Stop.Conch or Stop.Pearl => shore.Chorus ? "Ride the song to the beacon trail" : "Listen to the shell",
         Stop.Lookout => shore.Surveying ? "Put away spyglass" : "Survey the island",
         _ => ""
     };

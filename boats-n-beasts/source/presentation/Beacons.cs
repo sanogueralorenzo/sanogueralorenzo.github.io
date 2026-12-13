@@ -50,7 +50,7 @@ public partial class Beacons : Node3D
         foreach (var (stop,actor) in locals)
         {
             actor.Visible = v.Beach?.Present(stop)==true;
-            if (stop==Stop.Kite && v.Beach is { Flying:true } flight)
+            if (stop==Stop.Kite && v.Beach is { Flying:true, Chorus:false } flight)
             {
                 actor.Visible = true;
                 actor.Scale = Vector3.One;
@@ -74,7 +74,7 @@ public partial class Beacons : Node3D
                 actor.Rotation = new(.07f*Mathf.Cos(t),t*.4f,0);
             }
             if (stop is Stop.Shell or Stop.Conch or Stop.Pearl)
-                actor.Scale = Vector3.One*(shore.HasLight(stop) ? .55f : 1);
+                actor.Scale = Vector3.One*(shore.HasLight(stop) && !shore.Chorus ? .55f : 1);
             if (stop==Stop.Letter) actor.Position += Vector3.Up*(.18f+.067f*Mathf.Sin(t*3));
             if (stop is Stop.Cook or Stop.Rigger or Stop.Post or Stop.Diver or Stop.Hunter)
             {

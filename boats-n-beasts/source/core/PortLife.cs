@@ -50,7 +50,7 @@ public sealed partial class Shore
         Stop.Kite => island==0 && !Flying,
         Stop.Cook => !Fed || Delivering, Stop.Angler => !Caught, Stop.Inn => !Drank,
         Stop.Cache => !Dug, Stop.Rigger => !Rigged, Stop.Lookout => true,
-        _ => OnTrail(stop) && !HasLight(stop)
+        _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
     public bool Mail, Honey, AskedWren;
     public bool LetterReturned;
@@ -171,8 +171,7 @@ public sealed partial class Voyage
                 Tell("honey");
                 break;
             case Stop.Kite:
-                shore.LaunchKite();
-                Tell("kite");
+                shore.TakeFlight();
                 break;
             case Stop.Lookout:
                 shore.Surveying = !shore.Surveying;

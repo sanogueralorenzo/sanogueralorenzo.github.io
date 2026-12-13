@@ -161,6 +161,7 @@ public sealed partial class Shore
             }
             return;
         }
+        if (Exploring && move!=default) move = Map.FollowTrail(Position,move);
         if (move.LengthSquared() > .01f && Strike <= 0) Heading = Angle(move);
         Velocity = Vector2.Lerp(Velocity, move * (Strike > 0 ? 165 : 235), 1 - MathF.Exp(-23 * dt));
         var step = Position + Velocity * dt;

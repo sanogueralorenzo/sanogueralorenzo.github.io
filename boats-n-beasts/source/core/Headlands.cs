@@ -130,7 +130,26 @@ public sealed class Headlands
         var destination = Areas[next].Center;
         var axis = Vector2.Normalize(destination-center);
         float off = MathF.Abs(Vector2.Dot(point-center,new Vector2(-axis.Y,axis.X)));
-        return off>70 && Vector2.Distance(point,center)>100 ? center + axis * 135 : destination;
+        if (off<=70) return destination;
+        float along = Vector2.Dot(point-center,axis);
+        return center + axis*Math.Clamp(along+95,95,Areas[area].Radius-75);
+    }
+
+    public Vector2 FollowTrail(Vector2 position, Vector2 move)
+    {
+        foreach (var path in Trails)
+        {
+            var nearest = path.Nearest(position);
+            var offset = nearest-position;
+            if (offset.LengthSquared()>155*155) continue;
+            var axis = Vector2.Normalize(path.End-path.Start);
+            float forward = Vector2.Dot(move,axis);
+            if (MathF.Abs(forward)<.88f || Vector2.Dot(move,offset)<-45) continue;
+            var side = offset-axis*Vector2.Dot(offset,axis);
+            float correction = Math.Clamp(side.Length()/path.Width-.35f,0,1);
+            return Vector2.Lerp(move,OceanWorld.Unit(move+side*.009f,move),correction);
+        }
+        return move;
     }
 
     public Vector2 Walk(Vector2 point)

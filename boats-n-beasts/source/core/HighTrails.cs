@@ -38,6 +38,9 @@ public sealed partial class Voyage
         void Tell(string kind) => Events.Add(new(kind,shore.Position));
         switch (stop)
         {
+            case Stop.Shell or Stop.Pearl or Stop.Conch when shore.Chorus:
+                shore.TakeFlight();
+                break;
             case Stop.Charter:
                 shore.Charter = true;
                 Tell("charter");
