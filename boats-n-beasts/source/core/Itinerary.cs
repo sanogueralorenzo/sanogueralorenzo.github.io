@@ -13,7 +13,7 @@ public static class Itinerary
         new("bell", PlaceKind.Landing, new(3250, -3590), 585, 0),
         new("shelter", PlaceKind.Landing, new(7010, -1080), 585, 1),
         new("salvage", PlaceKind.Landing, new(6600, -6190), 585, 2),
-        new("crown", PlaceKind.Landing, new(11250, -3240), 585, 3)
+        new("crown", PlaceKind.Landing, new(11750, -3240), 585, 3)
     ];
     public static readonly Headlands[] Terrain = Islands.Select(p => new Headlands(p.Style)).ToArray();
     public static IEnumerable<Place> Foothills()

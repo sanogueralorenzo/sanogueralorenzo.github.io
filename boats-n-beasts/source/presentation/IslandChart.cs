@@ -209,6 +209,7 @@ public partial class Game
         if (shore.Dug && !shore.Rigged) Mark(shore.Site(Stop.Rigger),"Rigger");
         if (shore.Available(Stop.Market) && shore.HasCatch) Mark(shore.Site(Stop.Market),"Lift market");
         else if (shore.Available(Stop.Keeper) && shore.Lights>=2) Mark(shore.Site(Stop.Keeper),"Wick’s wind oil");
+        if (shore.Available(Stop.Charter)) Mark(shore.Site(Stop.Charter),"Ship’s articles");
         if (shore.Charter && !shore.Hired)
         {
             Mark(shore.Site(Stop.Diver),"Minnow");
@@ -217,7 +218,7 @@ public partial class Game
         if (shore.BeaconLit && shore.Available(Stop.Canvas))
             Mark(shore.Site(Stop.Canvas),"Glide from the loft");
         if (shore.CanSlide) Mark(shore.Site(Stop.Runner),"Cargo line");
-        if (shore.Charter && shore.Available(Stop.GhostFlag) && seals.Count<8) Mark(shore.Site(Stop.GhostFlag),"Ghost flag");
+        if (shore.Available(Stop.GhostFlag) && seals.Count<8) Mark(shore.Site(Stop.GhostFlag),"Ghost flag");
         if (shore.Secret==Secret.Relay && shore.Lights is >0 and <4)
             foreach (var (lamp,name) in new[]{(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop")})
                 if (!shore.HasLight(lamp) && seals.Count<8) Mark(shore.Site(lamp),name+" lantern");

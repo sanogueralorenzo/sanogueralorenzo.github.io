@@ -231,6 +231,10 @@ public partial class Game : Node2D
                 recovery = ev.Kind=="heal" ? $"+{ev.Value:0.#} HP" : $"+{ev.Value:0} silver";
                 healLife = 1.8f;
                 break;
+            case "mend":
+                float boost = run.Events.Find(e => e.Kind=="refill").Value;
+                meal = boost >= .5f ? $"+{boost:0} boost" : "Ghost flag";
+                break;
             case "refill" when healLife <= 0 && ev.Value >= .5f:
                 meal = "Pickle";
                 recovery = $"+{ev.Value:0} boost";

@@ -155,7 +155,7 @@ public sealed partial class Voyage
                 }
                 e.Position = World.Slide(e.Position, e.Position + OceanWorld.Unit(e.Position - Position) * 100, e.Radius);
             }
-            if (GhostFlag && connected) Heal(4);
+            if (GhostFlag && connected && Heal(4)>0) Events.Add(new("mend",Position));
             int scattered = Shots.RemoveAll(s => s.Hostile && Vector2.Distance(s.Target, Position) < PulseRadius);
             if (interrupted || scattered > 0) Events.Add(new("interrupt",Position));
         }
@@ -461,10 +461,11 @@ public sealed partial class Voyage
         if (e.Kind == EnemyKind.Vesper) Events.Add(new("calm", e.Position, 650));
     }
 
-    void Heal(float amount)
+    float Heal(float amount)
     {
         float restored = Math.Min(amount, MaxHealth - Health);
         Health += restored;
         if (restored > 0) Events.Add(new("heal", Position, restored));
+        return restored;
     }
 }
