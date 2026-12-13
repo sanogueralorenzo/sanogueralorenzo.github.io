@@ -6,7 +6,7 @@ public sealed partial class Shore
     public Vector2 Launch { get; private set; }
     float flight, launchHeight;
     static readonly Vector2 Bay = new(4*1860,0);
-    bool FromLoft => ToPort && launchHeight < Map.Peak;
+    public bool FromLoft => ToPort && launchHeight < Map.Peak;
     float Lift => Chorus ? 690 : !ToPort ? 390 : FromLoft ? 1040 : 558;
     public bool ToPort { get; private set; }
     Terrace Landing => Map.Areas[ToPort ? 0 : Chorus ? 12 : 2];

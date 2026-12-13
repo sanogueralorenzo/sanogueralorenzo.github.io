@@ -52,7 +52,7 @@ public static partial class EnvironmentArt3D
             Pennant(At(2.93f,.46f),2.14f);
             Pennant(At(.37f,.46f),2.14f);
             for (int j=0;j<3;j++)
-                TreeAt(art,At(1.46f+j*.69f,-2.79f+.52f*j),2.52f-.44f*j,rng.Next(),style:Tree.Cypress);
+                TreeAt(art,At(-1.33f+j*.76f,-2.87f-.16f*j),2.52f-.44f*j,rng.Next(),style:Tree.Cypress);
         }
         if (index==8)
         {

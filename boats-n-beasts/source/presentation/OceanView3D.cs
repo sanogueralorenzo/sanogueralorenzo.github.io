@@ -135,6 +135,7 @@ public partial class OceanView3D : Node3D
             var to = Project(shore.Destination);
             float headroom = shore.Chorus ? 720 : 240;
             var middle = (from + to - V2.UnitY * headroom) * .5f;
+            if (shore.FromLoft) middle.X = shore.Map.MidpointX;
             focus = NauticalPalette.G(Voyage.Island.Position + middle);
             size = Math.Max(19, Math.Max((Math.Abs(from.Y-to.Y)+headroom+600)*.0092f,
                 (Math.Abs(from.X-to.X)+580)*.01f*height/view.X));
@@ -151,8 +152,7 @@ public partial class OceanView3D : Node3D
             var areas = Voyage.Beach!.Map.Areas;
             float north = areas.Min(a=>a.Center.Y-a.Height-a.Radius);
             float south = Itinerary.Pier.Y+160;
-            float mid = (areas.Min(a=>a.Center.X-a.Radius)+areas.Max(a=>a.Center.X+a.Radius))*.5f;
-            var center = new V2(mid,(north+south)*.5f+175);
+            var center = new V2(Voyage.Beach.Map.MidpointX,(north+south)*.5f+175);
             focus = focus.Lerp(NauticalPalette.G(Voyage.Island.Position + center),fade);
             size = Mathf.Lerp(size,(south-north)*.0102f,fade);
         }

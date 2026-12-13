@@ -346,7 +346,7 @@ public partial class Game
         Label(won ? "Three notes from your bell. A fourth from hers." :
             $"“{Advice()}”",720,384,21,Mist,text,775);
         Divider(720,439,540);
-        Label($"{run.Lit} / 3 lights      ·      {run.Kills} voices freed      ·      {banked} silver earned",720,497,24,Brass,bold,710);
+        Label($"{run.Lit} / 3 lights      ·      {run.Kills} {(run.Kills==1 ? "voice" : "voices")} freed      ·      {banked} silver earned",720,497,24,Brass,bold,710);
         Label($"{VoyageTime} at sea and ashore",720,545,20,Mist);
         if (newKeepsakes.Length > 0)
             Label($"New in Keepsakes   ·   {newKeepsakes}",720,587,20,SeaGlass,bold,760);

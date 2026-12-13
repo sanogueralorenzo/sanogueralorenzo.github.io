@@ -233,6 +233,8 @@ public partial class Game
                 if (shore.AskedWren && !shore.Mail) Pin(shore.Site(Stop.Letter),"Shrine",-1,Brass,-39);
                 else if (!shore.Mail) Pin(shore.Site(Stop.Post),"Post",-1,SeaGlass,-39);
                 Pin(shore.Site(Stop.Vista),"Overlook",1,SeaGlass,-12);
+                Pin(shore.Site(Stop.Canvas),"Sailmaker’s loft",1,SeaGlass,-30);
+                if (!shore.Tea) Pin(shore.Site(Stop.Tea),"Tea house",-1,SeaGlass,-28);
             }
             if (shore.Secret==Secret.Salvage)
             {
@@ -306,6 +308,7 @@ public partial class Game
             }
             return;
         }
+        Vector2? arrow = null;
         if (shore.Nearby==Stop.None && !(run.LitHere && run.AtBell && shore.Sailcloth))
         {
             var goal = shore.Waypoint(run.LitHere);
@@ -316,6 +319,7 @@ public partial class Game
             float distance = Mathf.Clamp(captain.DistanceTo(target)-32,96,222);
             if (dir.Y>0) distance = Mathf.Min(distance,Mathf.Max(58,(732-captain.Y)/dir.Y));
             var at = captain + dir*distance;
+            arrow = at;
             DrawColoredPolygon([at+dir*24,at-dir*12+side*16,at-dir*5,at-dir*12-side*16],Dark);
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir,at-dir*7-side*11],Brass);
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir],Paper);
@@ -330,7 +334,9 @@ public partial class Game
             var at = ocean.Screen(run.Island.Position+point,(from==0 ? .24f : 1.1f)+start.Height*.01f);
             if (at.X<115 || at.X>1325 || at.Y<130 || at.Y>742) return;
             float width = bold.GetStringSize(name,fontSize:log.Large ? 22 : 19).X+30;
-            Frame(new(at.X-width*.5f,at.Y-18,width,36),new(Dark,.87f),new(SeaGlass,.7f),8);
+            var bounds = new Rect2(at.X-width*.5f,at.Y-18,width,36);
+            if (arrow.HasValue && bounds.Grow(25).HasPoint(arrow.Value)) return;
+            Frame(bounds,new(Dark,.87f),new(SeaGlass,.7f),8);
             Label(name,at.X,at.Y,19,SeaGlass,bold);
         }
         if (shore.Available(Stop.Post) && !shore.AskedWren) Sign(3,6,"Wren’s post");
@@ -347,6 +353,8 @@ public partial class Game
             Sign(0,2,"East cove");
             Sign(2,3,"Lantern run");
         }
+        if (shore.Available(Stop.Tea)) Sign(7,11,"Tea house");
+        if (shore.Available(Stop.Kite)) Sign(11,7,shore.AskedWren && !shore.Mail ? "Shrine trail" : "Kite to cove");
         if (shore.Delivering) Sign(8,7,"Kite to cove");
         if (shore.Delivering || shore.HasCatch) Sign(2,0,$"{Cook}’s stall");
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),

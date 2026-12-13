@@ -63,6 +63,8 @@ public partial class Game
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
             if (run.LitHere && run.AtBell && shore.Sailcloth) return $"[ {Use} ]   Glide to the pier";
+            if (run.Stage==0 && run.LitHere && !shore.Sailcloth && shore.Elevation>=shore.Map.Areas[12].Height)
+                return "Glide from the sailmaker’s loft";
             if (run.LitHere) return run.AtPier ? $"[ {Use} ]   Board ship" : "Return to the pier";
             if (run.AtBell) return run.Stage==2 ? $"[ {Use} ]   Answer Mara" : $"[ {Use} ]   Light the beacon";
             return shore.Objective;

@@ -27,6 +27,7 @@ public readonly record struct Crossing(int From, int To, Vector2 Start, Vector2 
 
 public sealed class Headlands
 {
+    public float MidpointX { get; }
     public float Peak => Areas[5].Height;
     public static readonly Vector2 Port = new(0, 2640), Jetty = Port + new Vector2(0,475);
     readonly (Vector2 Center, float Radius)[] buildings;
@@ -50,6 +51,7 @@ public sealed class Headlands
             new(Vector2.Zero, 552, style==0 ? 1190 : style==1 ? 1460 : style==2 ? 1510 : 1710),
             .. Backcountry(style)
         ];
+        MidpointX = (Areas.Min(a=>a.Center.X-a.Radius)+Areas.Max(a=>a.Center.X+a.Radius))*.5f;
         Slopes = style==0 ? [
             (10,new(new(-776,-213),768,495)),
             (11,new(new(-653,-1454),1050,698)),
@@ -140,7 +142,7 @@ public sealed class Headlands
         }
         Crossing[] spur = style switch
         {
-            0 => [Join(3,6,80,Trail.Ridge),Join(6,7,93,Trail.Ridge),Join(6,9,70),Join(9,8,80,Trail.Ridge),Join(7,8,75,Trail.Ridge),
+            0 => [Join(3,6,80,Trail.Ridge),Join(6,7,93,Trail.Ridge),Join(6,9,70),Join(9,8,80,Trail.Ridge),Join(7,8,75,Trail.Ridge),Join(7,11,73),
                   Join(3,10,89,Trail.Ridge),Join(10,11,83,Trail.Ladder),Join(11,12,98,Trail.Ridge),Join(12,13,85),Join(13,14,90,Trail.Ridge)],
             1 => [Join(3,6,89),Join(6,7,87),Join(7,10,79,Trail.Lift),Join(10,11,90),Join(11,12,84),Join(12,13,90,Trail.Ridge),
                   Join(13,8,71),Join(8,9,72),Join(9,4,81)],
@@ -176,10 +178,10 @@ public sealed class Headlands
         }
         else
         {
-            Junction(6,3,3);
-            Junction(7,style==2 ? 8 : 6,6);
+            Junction(6,7,3);
+            Junction(7,style==0 ? 11 : 8,6);
             Junction(8,style==2 ? 9 : 7,7);
-            Junction(9,style==3 ? 8 : 6,6);
+            Junction(9,8,6);
         }
         for (int i=1;i<ascent.Length;i++)
         {
