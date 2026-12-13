@@ -5,6 +5,8 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
+    const string CodDelivery = "Bring the cod to Dot at the pier or her stall above the lift.";
+
     public override void _Draw()
     {
         seaMarkers.Clear();
@@ -117,6 +119,35 @@ public partial class Game
         }
     }
 
+    void TreasureMap()
+    {
+        Color pen = new("61372d"), wax = new("aa2628"), parchment = new("f7d99f");
+        Frame(new(379,764,682,115),Dark,Brass,15);
+        Frame(new(384,769,672,105),parchment,new("aa7341"),12);
+        Frame(new(390,775,660,93),Colors.Transparent,new("b77e4b"),9);
+        void Line(params Vector2[] points) => DrawPolyline(points,pen,3,true);
+        for (int i=0;i<32;i++)
+        {
+            float t = (i+.5f)/32;
+            DrawCircle(new(533+374*t,805+20*Mathf.Sin(t*Mathf.Pi*2.5f-1.1f)),2.5f,pen);
+        }
+        Line(new(466,803),new(466,830),new(518,830),new(518,803));
+        Line(new(457,809),new(492,786),new(527,809),new(457,809));
+        Line(new(502,792),new(502,784),new(511,784),new(511,798));
+        Line(new(487,829),new(487,816),new(498,816),new(498,829));
+        Line(new(916,831),new(916,787),new(979,787),new(979,831));
+        Line(new(946,789),new(945,823));
+        for (int x=918;x<978;x+=30)
+            Line(new(x+3,788),new(x,818),new(x+11,825),new(x+24,818),new(x+27,788));
+        Line(new(706,833),new(706,797));
+        DrawColoredPolygon([new(706,797),new(742,805),new(706,816)],wax);
+        DrawLine(new(697,823),new(715,836),wax,5,true);
+        DrawLine(new(698,836),new(715,823),wax,5,true);
+        Label("Tea house",492,849,18,pen,bold,174);
+        Label("Dig at the red flag",720,851,18,wax,bold,215);
+        Label("Sailmaker’s loft",947,849,18,pen,bold,190);
+    }
+
     void DrawDialogue()
     {
         int lift = firstLine.Length > 0 ? 30 : 0;
@@ -124,6 +155,45 @@ public partial class Game
         Label(speaker,720,812-lift,15,Brass,bold,636);
         Label(firstLine,720,817,21,Paper,title,664);
         Label(message,720,847,21,Paper,title,664);
+    }
+
+    V2? escape;
+    bool pulseWindow;
+    void SeaWarning()
+    {
+        V2? dodge = run.Mode == VoyageMode.Sailing ? run.DiveEscape(destination) : null;
+        bool pulse = run.Mode == VoyageMode.Sailing && !dodge.HasValue && run.CanInterrupt;
+        if (dodge.HasValue && !escape.HasValue) sound.Cue("brace");
+        if (pulse && !pulseWindow) sound.Cue("pulseReady");
+        escape = dodge;
+        pulseWindow = pulse;
+    }
+
+    void HelmSignal(Vector2 hull)
+    {
+        if (pulseWindow)
+        {
+            for (int side = 0; side < 2; side++)
+                for (int r = 74; r <= 90; r += 16)
+                {
+                    float mid = side * Mathf.Pi;
+                    DrawArc(hull,r,mid-.46f,mid+.46f,20,Dark,10,true);
+                    DrawArc(hull,r,mid-.46f,mid+.46f,20,Brass,5,true);
+                }
+        }
+        else if (escape is V2 move && move != default)
+        {
+            var dir = new Vector2(move.X,move.Y).Normalized();
+            var wing = dir.Orthogonal()*17;
+            for (int i = 0; i < 2; i++)
+            {
+                var tip = hull + dir*(91+i*17);
+                var back = tip-dir*14;
+                Vector2[] arrow = [back-wing,tip,back+wing];
+                DrawPolyline(arrow,Dark,12,true);
+                DrawPolyline(arrow,Brass,6,true);
+            }
+        }
     }
 
     void DrawVoyage()
@@ -149,7 +219,7 @@ public partial class Game
             Label(Goal(),720,853,19,Paper,bold,450,true);
             return;
         }
-        if (beach is { Surveying:true } || log.Still && beach is { Flying:true, Sliding:false })
+        if (beach is { Surveying:true } || log.Still && beach is { Flying:true })
         {
             var captain = ocean.Screen(run.Island.Position+beach.Position,(beach.Flying ? .96f : .4f)+beach.Elevation*.01f);
             DrawArc(captain,23,0,Mathf.Tau,48,Dark,7,true);
@@ -162,10 +232,12 @@ public partial class Game
             Label(beach switch
             {
                 { Delivering:true } => "Bring the letter to Fig’s striped stall by the pier.",
+                { HasCatch:true, Secret:Secret.Relay } => CodDelivery,
                 { HasCatch:true } => $"Bring the {Fish} to {Cook} at the striped stall by the pier.",
                 { BeaconLit:true } => "The beacon is lit. Return to your ship at the pier.",
                 { Asked:true, Caught:false } => $"Cast a line in the fishing cove. {Cook} needs a {Fish}.",
                 { Dug:true, Rigged:false } => $"Take the brass block to the rigger across the {Bank(Stop.Rigger)} bridge.",
+                { FoundMap:true, Unearthed:false } => "Dig under Mara’s red flag between the tea house and the loft.",
                 { Drank:true, Dug:false } => TackleClue(beach),
                 { LetterReturned:true } => "Pip’s bell recharges Pulse faster. Climb to the beacon.",
                 { AskedWren:true } => "Find Fig’s letter at the shrine on the far ridge.",
@@ -307,7 +379,7 @@ public partial class Game
             if (messageLife > 0) DrawDialogue();
             return;
         }
-        var escape = beach == null ? run.DiveEscape(destination) : null;
+        if (beach == null) HelmSignal(hull);
         bool evade = escape.HasValue;
         string mobile = beach != null ? "Dodge" : run.BoostExhausted ? "Release to boost again" : run.Tailwind ? "Wind boost" : "Boost";
         string movement = evade ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" : $"[ {Dash} ]   {mobile}";
@@ -329,13 +401,12 @@ public partial class Game
         }
         else if (ShowPulse)
         {
-            bool interrupt = !evade && run.CanInterrupt;
             bool restored = rechargeLife > 0 && run.PulseCooldown <= 0;
-            string action = interrupt ? "Pulse to interrupt" : restored ? "Pulse recharged" : "Pulse";
+            string action = pulseWindow ? "Pulse to interrupt" : restored ? "Pulse recharged" : "Pulse";
             bool overPulse = !Pad && ActionPanel.HasPoint(GetLocalMousePosition());
-            Frame(ActionPanel,interrupt ? Brass : overPulse ? Ink : new(Dark,.87f),overPulse ? Paper : new(Brass,.5f),13);
-            Label(counterLife > 0 && !interrupt ? "Interrupted!" : $"[ {Strike} ]   {action}",1254,819,20,interrupt ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
-            Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,interrupt ? Dark : restored ? SeaGlass : Brass);
+            Frame(ActionPanel,pulseWindow ? Brass : overPulse ? Ink : new(Dark,.87f),overPulse ? Paper : new(Brass,.5f),13);
+            Label(counterLife > 0 && !pulseWindow ? "Interrupted!" : $"[ {Strike} ]   {action}",1254,819,20,pulseWindow ? Dark : counterLife > 0 || restored ? SeaGlass : Paper,bold,286);
+            Bar(1122,844,264,10,1-run.PulseCooldown/run.PulseDelay,pulseWindow ? Dark : restored ? SeaGlass : Brass);
         }
         if (messageLife > 0) DrawDialogue();
         else if (beach is { Exploring:true, Secret:Secret.Chimes, Lights:>0 and <3 } song &&
@@ -343,22 +414,26 @@ public partial class Game
             SongTrail(song);
         else if (beach is { Nearby:Stop.Charter } or { Charter:true, Hired:false, Nearby:Stop.Diver or Stop.Hunter })
             Berth(beach);
+        else if (beach is { Exploring:true, Searching:false } map && map.Available(Stop.Hoard) &&
+            V2.Distance(map.Position,map.Site(Stop.Hoard))<980) TreasureMap();
         else if (beach is { Exploring:true, Searching:false } area)
         {
             string errand = area.CanSlide ? "Ride the cargo line from the golden figurehead to the rigger" :
                 area.Dug && !area.Rigged && V2.Distance(area.Position,area.Site(Stop.Rigger)) < 420 ? "Take the brass block to the rigger under the torn sail" :
                 area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
+                area.Nearby==Stop.Vista && area.Lantern && !area.Released ? "Sal’s crew will shield you from the first hit" :
                 area.Lantern && !area.Released && area.Lights>0 ? $"Mara’s shells   {area.Lights}/3   ·   Float Sal’s lantern at the overlook" :
                 area.Lights is >0 and <3 && area.Secret==Secret.Chimes ? $"Mara’s song   ·   {area.Lights}/3 shells on the eastern peaks" :
                 area.Lantern && !area.Released ? "Float Sal’s lantern at the overlook above your ship" :
                 area.Chorus && !area.Clear ? "Mara will silence Vesper at the start of each verse" :
+                area.HasCatch && area.Secret==Secret.Relay && V2.Distance(area.Position,area.Site(Stop.Market))<640 ?
+                    area.Lights>=2 && !area.Oiled ? "Cod for Dot’s stall   ·   Wind oil from Wick next door" : "Sell the cod for two silver and chowder" :
                 area.Secret==Secret.Relay && area.Lights>0 && (!area.Oiled || area.Lights<4) ? LanternErrand(area) :
-                area.Available(Stop.Hoard) && V2.Distance(area.Position,area.Site(Stop.Hoard)) < 810 ? "Mara’s map   ·   Look for a red flag between tea house and loft" :
                 area.Delivering && V2.Distance(area.Position,area.Site(Stop.Kite)) < 500 ? "Kite for Fig’s delivery   ·   Bridge to Clover’s tea house" :
                 area.Delivering && area.Position.X<area.Site(Stop.Kite).X && area.Position.Y<area.Site(Stop.Kite).Y ? "Ride the kite to the cove, then head east to Fig" :
                 area.Delivering ? "Take the letter to Fig at the striped stall by the pier" :
                 area.AskedWren && !area.Mail && area.Position.X < -1100 ? "Find Fig’s letter at the northwest shrine" :
-                area.HasCatch && area.Secret==Secret.Relay ? "Bring Dot the cod at the pier or the market above the lift" :
+                area.HasCatch && area.Secret==Secret.Relay ? CodDelivery :
                 area.HasCatch ? $"Bring the {Fish} to {Cook} by the pier" :
                 area.Asked && !area.Fed ? $"Catch a {Fish} in the {Bank(Stop.Angler)} cove" :
                 area.Dug && !area.Rigged ? $"Find the rigger across the {Bank(Stop.Rigger)} bridge by the pier" : "";

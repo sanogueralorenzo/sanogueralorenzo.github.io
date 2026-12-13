@@ -87,6 +87,7 @@ public partial class Game
             case Page.Settings: Settings(); break;
             case Page.Help: Help(); break;
             case Page.Pause: AtAnchor(); break;
+            case Page.Chart: IslandChart(run.Beach!); return;
             case Page.Leave:
                 Panel("End this voyage?","L A N T E R N   H A R B O R",720,468);
                 Label("Your next voyage starts at the first passage.",720,402,22,Paper,text,648);
@@ -98,7 +99,7 @@ public partial class Game
             case Page.Result: Result(); break;
         }
         if (page == Page.Post && focus == 0)
-            Label(Pad ? "D-pad ← →    Browse       A    Select       B    Back" : "← →    Browse       Enter    Select       Esc    Back",720,872,17,Paper,bold,680,true);
+            Label(Pad ? "Stick or D-pad ← →    Browse       A    Select       B    Back" : "← →    Browse       Enter    Select       Esc    Back",720,872,17,Paper,bold,680,true);
         else if (page != Page.Harbor) Label(Pad ? "D-pad    Move       A    Select" : page == Page.Blessing ? "← →    Choose       Enter    Accept" : "↑ ↓    Move       Enter    Select",720,872,17,Paper,bold,680,true);
     }
     string VoyageTime => $"{(int)run.CombatTime/60:00}:{(int)run.CombatTime%60:00}";
@@ -111,11 +112,13 @@ public partial class Game
         DrawLine(new(678,338),new(678,724),new(Brass,.4f),1.5f);
         Label($"{Mathf.CeilToInt(run.Health)} HP   ·   {banked} silver earned",451,363,20,SeaGlass,bold,360);
         Bar(294,391,314,12,run.Health/Voyage.MaxHealth,SeaGlass);
-        Row("Resume",451,470,342,Resume);
-        Row("Controls",451,542,342,() => Open(Page.Help));
-        Row("Options",451,614,342,() => Open(Page.Settings));
-        Row("Return to harbor",451,686,342,() => Open(Page.Leave));
-        Label($"{log.Silver} silver in your purse",451,750,19,Mist,text,370);
+        bool chart = run.Mode==VoyageMode.Ashore;
+        Row("Resume",451,chart ? 449 : 470,342,Resume);
+        if (chart) Row("Island chart",451,514,342,() => Open(Page.Chart));
+        Row("Controls",451,chart ? 579 : 542,342,() => Open(Page.Help));
+        Row("Options",451,chart ? 644 : 614,342,() => Open(Page.Settings));
+        Row("Return to harbor",451,chart ? 709 : 686,342,() => Open(Page.Leave));
+        Label($"{log.Silver} silver in your purse",451,chart ? 763 : 750,19,Mist,text,370);
 
         Label($"T H I S   V O Y A G E   ·   {VoyageTime}",945,349,17,Brass,bold);
         float y = 388;
@@ -126,15 +129,16 @@ public partial class Game
             {
                 island = true;
                 Label("O N   T H I S   I S L A N D",945,y+12,17,Brass,bold);
-                y += 51;
+                y += 45;
             }
             Label(value,945,y,20,local ? SeaGlass : Paper,text,463);
-            y += 31;
+            y += 29;
         }
         Entry(ShipGear);
         Entry(Charms[(int)run.Charm] + (run.Rescued ? "   ·   Used" : ""));
         if (run.Gift != Blessing.None) Entry($"{GiftName}   ·   {GiftHint}");
-        if (run.Rations > 0) Entry($"Soup × {run.Rations}   ·   Heal at 45 HP or less");
+        if (run.Rations > 0) Entry($"Meals × {run.Rations}   ·   +26 HP at 45 or less");
+        if (run.Gull) Entry("Pickle   ·   Pulse restores 35 boost");
         if (run.PipsBell) Entry($"Pip’s bell   ·   Pulse every {run.PulseDelay}s");
         if (run.Rigging > 0) Entry($"Rigging +{run.Rigging}   ·   Faster sailing and reload");
         if (run.Tailwind) Entry("Wind oil   ·   Longer boosts");
@@ -150,7 +154,7 @@ public partial class Game
             if (shore.Rigged) Entry("Brass tackle   ·   +15% strike damage",true);
             if (shore.Honey) Entry("Honey   ·   Faster dodge recovery",true);
             if (shore.Tea) Entry("Tea   ·   Longer counter window",true);
-            if (shore.Sailcloth) Entry("Sailcloth   ·   Glide from beacon or loft",true);
+            if (shore.Sailcloth) Entry(shore.BeaconLit ? "Sailcloth   ·   Glide from beacon or loft" : "Sailcloth   ·   Light the beacon to glide",true);
             if (shore.Secret == Secret.Relay && shore.Lights > 0)
                 Entry($"Lanterns × {shore.Lights}   ·   Faster circle charge",true);
             if (shore.Lantern && !shore.Released) Entry("Float Sal’s lantern at the overlook",true);
@@ -185,13 +189,22 @@ public partial class Game
         if (log.Runs > 0 || log.Silver > 0 || log.Weapons != 1)
             Label($"{Arms[run.Weapon]}   ·   {Charms[(int)run.Charm]}   ·   {log.Silver} silver",x,386,18,SeaGlass,bold,410,true);
         Row(log.Wins > 0 ? "Retell the voyage" : log.Runs == 0 ? "Set sail" : "New voyage",x,444,390,Launch);
-        Row("Shipyard",x,515,390,() => Open(Page.Gear,log.Weapon));
+        int next = NextFitting();
+        bool affordable = next >= 0 && log.Silver >= Price[next];
+        bool offer = affordable && focus == buttons.Count;
+        Row(affordable ? "Shipyard   ·   Refit available" : "Shipyard",x,515,390,() => Open(Page.Gear,log.Weapon));
         Row("Keepsakes",x,582,390,() => Open(Page.Keepsakes,(int)log.Charm));
         Row(Unread != 0 ? "Captain’s log   ·   New post" : log.Letters == 0 ? "Captain’s log" : $"Captain’s log   ·   {LetterCount} / 5 letters",x,649,390,() => Open(Page.Journal));
         Row("Options",x,716,390,() => Open(Page.Settings));
         Row("Quit",x,783,390,CloseGame);
         Label("D E M O     /     O N E   V O Y A G E",x,856,15,Mist,bold,450,true);
         Frame(new(808,745,560,99),new(Dark,.85f),new(Brass,.58f),15);
+        if (offer)
+        {
+            Label($"{Arms[next]}   ·   {Price[next]} silver",1088,774,19,Brass,bold,520);
+            Label(ArmDetails[next],1088,811,21,Paper,title,520);
+            return;
+        }
         Label(log.Wins > 0 ? "M A R A    ·    Y O U R   S I S T E R" : "N E L L    ·    L I G H T K E E P E R",1088,774,15,Brass,bold);
         Label(Welcome(),1088,811,21,Paper,title,520);
     }
@@ -299,7 +312,7 @@ public partial class Game
             log.Fullscreen = GetWindow().Mode != Window.ModeEnum.Fullscreen;
             GetWindow().Mode = log.Fullscreen ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed;
         });
-        Label(Pad ? "Use the D-pad or A to adjust" : "Use ← → or click to adjust",720,705,18,Mist);
+        Label(Pad ? "Stick or D-pad  ← →  to adjust" : "Use ← → or click to adjust",720,705,18,Mist);
         Row("Back",720,774,390,Back);
     }
     void Help()
@@ -337,11 +350,17 @@ public partial class Game
         _ => "Dodge inward as the first ring breaks."
     };
 
-    string ShipyardHint()
+    int NextFitting()
     {
         int next = -1;
         for (int i = 1; i < Price.Length; i++)
             if (!log.Owns(i) && (next < 0 || Price[i] < Price[next])) next = i;
+        return next;
+    }
+
+    string ShipyardHint()
+    {
+        int next = NextFitting();
         if (next < 0) return "You own every fitting in the shipyard";
         int gap = Price[next] - log.Silver;
         return gap > 0 ? $"Shipyard   ·   {log.Silver} silver saved   ·   {gap} more for {Arms[next]}"
@@ -352,7 +371,8 @@ public partial class Game
     {
         bool won = run.Mode == VoyageMode.Victory;
         Panel(won ? "A fourth note" : "The tide brings you home",won ? "T H E   L A S T   L I G H T" : "L A N T E R N   H A R B O R",868,640);
-        Label(won ? "You found Mara at the last light." :
+        Label(won && run.FirstHaul ? "Mara holds out her hand. “Still got my half?”" :
+            won ? "You found Mara at the last light." :
             log.Wins > 0 ? "Mara traces your course on the table with a wet finger." :
             "Nell sets a warm cup beside you and unfolds your chart.",720,335,25,Paper,title,790);
         Label(won ? "Three notes from your bell. A fourth from hers." :

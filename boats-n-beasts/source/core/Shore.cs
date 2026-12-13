@@ -35,6 +35,11 @@ public sealed partial class Shore
         var offset = Position-Beacon;
         if (back && offset.Y<0 && MathF.Abs(offset.X)<75 && offset.LengthSquared()<150*150)
             return Beacon + new Vector2(MathF.CopySign(120,offset.X),0);
+        if (Lantern && !Released && !visitedOverlook)
+        {
+            var overlook = Map.Areas[Map.Summit.From];
+            if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
+        }
         return Map.Guide(Position,back,CanSlide);
     }
     public float Elevation => Flying ? FlightHeight : Exploring ? Map.Height(Position) : Map.Peak;
@@ -84,6 +89,7 @@ public sealed partial class Shore
         if (interacting) { StandStill(move); return; }
         if (Watch(dt,move)) return;
         Move(dt, move);
+        if (Lantern && !visitedOverlook && Vector2.DistanceSquared(Position,Site(Stop.Vista)) < 46*46) visitedOverlook = true;
         if (Exploring)
         {
             if (Clear || Position.Length() > 449) return;
@@ -98,6 +104,7 @@ public sealed partial class Shore
         AdvanceEncounter(dt);
     }
 
+    bool visitedOverlook;
     float ride;
     bool descending;
     public bool Riding => ride>0;

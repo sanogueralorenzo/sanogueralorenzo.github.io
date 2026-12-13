@@ -83,7 +83,7 @@ public static class CaptainArt
         tail.Polygon([new(-.041f,0,0),new(.04f,0,0),new(.027f,0,.196f),new(0,0,.121f),new(-.036f,0,.147f)], Scarf, Up);
         tail.Tube([new(-.039f,0,0),new(-.033f,0,.147f)],.006f,Gold,5);
         Part(knot, "Tail", Vector3.Back*.162f, tail);
-        Animate(root, 0, 0, 0, 0, 0, 0,null,0,0);
+        Animate(root, 0, 0, 0, 0, 0, 0,null,0,0,false);
         return root;
     }
 
@@ -157,7 +157,7 @@ public static class CaptainArt
         leg.GetNode<Node3D>(ShoePath).Position = reach;
     }
 
-    public static void Animate(Node3D root, float clock, float speed, float strike, int combo, float dash, float hurt, Crossing? ladder, float phase, float glide)
+    public static void Animate(Node3D root, float clock, float speed, float strike, int combo, float dash, float hurt, Crossing? ladder, float phase, float glide, bool kite)
     {
         var hips = root.GetNode<Node3D>(HipsPath);
         var body = hips.GetNode<Node3D>(CoatPath);
@@ -167,7 +167,7 @@ public static class CaptainArt
         var sleeve = body.GetNode<Node3D>(SleevePath);
         var bell = body.GetNode<Node3D>(BellPath);
         var crescent = bell.GetNode<Node3D>(CrescentPath);
-        if (!ladder.HasValue && !crescent.Visible)
+        if (!ladder.HasValue && !kite && !crescent.Visible)
         {
             foreach (var leg in new[]{port,starboard})
             {
@@ -176,7 +176,7 @@ public static class CaptainArt
                 leg.GetNode<Node3D>(ShoePath).Position = Up*-.172f;
             }
         }
-        crescent.Visible = !ladder.HasValue;
+        crescent.Visible = !ladder.HasValue && !kite;
         float step = Mathf.Sin(phase) * speed;
         float thrust = Mathf.Sin(strike * Mathf.Pi);
         float swing = (combo == 2 ? -1 : 1) * (.5f-Mathf.SmoothStep(.18f,.95f,strike)) * thrust;
@@ -198,6 +198,15 @@ public static class CaptainArt
             body.Rotation = new(-.31f,.21f*step,-.14f*step);
             sleeve.Rotation = new(1.73f-.72f*step,0,-.27f);
             bell.Rotation = new(1.73f+.72f*step,0,.27f);
+        }
+        else if (kite)
+        {
+            float sway = .014f*Mathf.Sin(clock*3);
+            hips.Position = new(0,.221f,.047f);
+            body.Rotation = new(-.27f,0,0);
+            sleeve.Rotation = bell.Rotation = new(1.72f,0,0);
+            PlantBoot(port,new(-.076f,-.122f+sway,.101f),-1);
+            PlantBoot(starboard,new(.076f,-.114f-sway,.122f),1);
         }
         else
         {

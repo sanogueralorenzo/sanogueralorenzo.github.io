@@ -14,13 +14,38 @@ public partial class Game
     V2? mouseBoost;
     bool mouseStrike;
 
+    bool ClickedStop(Shore shore,Vector2 cursor)
+    {
+        var stop = shore.Nearby;
+        if (stop==Stop.None && run.AtPier)
+        {
+            var jetty = ocean.Screen(run.Island.Position+Headlands.Jetty);
+            var ship = ocean.Screen(run.Position,.7f);
+            return cursor.DistanceSquaredTo(Geometry2D.GetClosestPointToSegment(cursor,jetty,ship))<=62*62;
+        }
+        var site = stop==Stop.None ? Shore.Beacon : shore.Site(stop);
+        var point = run.Island.Position+site;
+        if (stop==Stop.Hoard) point.X+=32;
+        float height = shore.Map.Height(site)*.01f;
+        var (width,top) = stop switch
+        {
+            Stop.Market => (66,2f),
+            Stop.Kite => (60,1.15f),
+            Stop.Bottle or Stop.Honey or Stop.Canvas => (32,1f),
+            _ => (40,1.55f)
+        };
+        var corner = ocean.Screen(point-V2.UnitX*width,height+top);
+        var foot = ocean.Screen(point+V2.UnitX*width,height);
+        return new Rect2(corner,foot-corner).Grow(10).HasPoint(cursor);
+    }
+
     void PlayClick(Vector2 screen)
     {
         var cursor = screen-Position;
         if (run.Beach is { } shore)
         {
             if (shore.Watching || shore is { Searching:true, Secret:Secret.Chimes } ||
-                run.CanInteractAshore && (OrderPanel.HasPoint(cursor) || ActionPanel.HasPoint(cursor))) interact = true;
+                run.CanInteractAshore && (OrderPanel.HasPoint(cursor) || ActionPanel.HasPoint(cursor) || ClickedStop(shore,cursor))) interact = true;
             else if (BoostPanel.HasPoint(cursor)) dashInput = Steering();
             else mouseStrike = attackTapped = true;
             return;
@@ -32,8 +57,6 @@ public partial class Game
         }
         if (BoostPanel.HasPoint(cursor))
         {
-            var escape = run.DiveEscape(destination).GetValueOrDefault();
-            if (escape != default) destination = run.Position + escape;
             mouseBoost = destination.HasValue || Steering() != default ? V2.Zero : new V2(MathF.Sin(run.Heading),-MathF.Cos(run.Heading));
             dashInput = mouseBoost;
             return;
@@ -83,6 +106,15 @@ public partial class Game
             else heldSteering = default;
         }
         if (move != default || run.Beach != null) destination = null;
+        else if (dashInput.HasValue)
+        {
+            var escape = run.DiveEscape(destination).GetValueOrDefault();
+            if (escape != default)
+            {
+                destination = run.Position + escape;
+                if (mouseBoost.HasValue) mouseBoost = V2.Zero;
+            }
+        }
         if (destination is V2 point)
         {
             bool dock = point == run.Dock;
@@ -109,9 +141,16 @@ public partial class Game
     void BrowseStick()
     {
         if (!Pad || stickDelay > 0) return;
-        if (stickHeld && Stick.LengthSquared() > .23f) return;
+        var stick = Stick;
+        if (stickHeld && stick.LengthSquared() > .23f) return;
         stickHeld = false;
-        float axis = page == Page.Blessing ? Stick.X : Stick.Y;
+        if (Math.Abs(stick.X) > .72f && Math.Abs(stick.Y) < .45f && focus < buttons.Count && buttons[focus].Adjust != null)
+        {
+            Horizontal(Math.Sign(stick.X));
+            stickHeld = true;
+            return;
+        }
+        float axis = page == Page.Blessing ? stick.X : stick.Y;
         if (Math.Abs(axis) > .64f)
         {
             Step(Math.Sign(axis));
@@ -177,6 +216,7 @@ public partial class Game
             }
             else if (mouse.ButtonIndex == MouseButton.Left)
             {
+                if (page==Page.Chart) QueueRedraw();
                 int hover = buttons.FindIndex(b => b.Rect.HasPoint(mouse.Position-Position));
                 if (mouse.Pressed) pressed = hover;
                 else

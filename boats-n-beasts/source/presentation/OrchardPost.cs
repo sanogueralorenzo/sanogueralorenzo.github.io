@@ -62,13 +62,13 @@ public static partial class EnvironmentArt3D
             TreeAt(art,altar+Vector3.Up*.35f,3.83f,rng.Next(),style:Tree.Blossom);
             foreach (int side in new[]{-1,1})
             {
-                var post=At(side*1.63f,-1.94f);
+                var post=At(side*1.46f,-2.41f);
                 art.Tube(post,post+Vector3.Up*1.58f,.109f,.081f,WineCloth);
                 art.Ellipsoid(post+Vector3.Up*1.66f,P(.228f,.286f,.228f),Lamp);
                 art.Tube(post+Vector3.Up*1.87f,post+Vector3.Up*2.13f,.37f,.067f,Jade,6);
                 art.Lights.Add((post+Vector3.Up*1.67f,1.52f,false));
                 Lanterns(art,post+Vector3.Up*1.52f,altar+Vector3.Up*1.68f,8);
-                Pennant(At(side*2.84f,-1.56f),1.85f);
+                Pennant(At(side*3.95f,-.35f),1.85f);
             }
         }
         if (index!=9) return;

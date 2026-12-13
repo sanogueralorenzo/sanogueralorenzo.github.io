@@ -135,6 +135,12 @@ public sealed partial class Voyage
         {
             bool interrupted = false;
             PulseCooldown = PulseDelay;
+            if (Gull && Boost < 100)
+            {
+                float gain = Math.Min(35,100-Boost);
+                Boost += gain;
+                Events.Add(new("refill",Position,gain));
+            }
             Events.Add(new("pulse", Position, PulseRadius));
             foreach (var e in Enemies)
             {

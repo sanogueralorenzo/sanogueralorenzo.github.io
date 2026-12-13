@@ -15,7 +15,7 @@ public sealed partial class Shore
     float Boarding => Math.Min(1,flight*10);
     static float Ease(float t) => t*t*(3-2*t);
     float Travel => ToPort ? Ease(flight) : flight;
-    float Progress => Ease(Math.Max(0,(flight-.1f)/.9f));
+    float Progress => UsedLine && !Flying ? 1 : Ease(Math.Max(0,(flight-.1f)/.9f));
     public float PlatformHeight => Map.LineHeight(Progress);
     public Vector2 Platform => Vector2.Lerp(Map.RunnerStart,Map.RunnerEnd,Progress);
     public bool Flying => flight > 0;

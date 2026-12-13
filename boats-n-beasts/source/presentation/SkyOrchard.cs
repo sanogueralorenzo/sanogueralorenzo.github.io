@@ -8,6 +8,34 @@ public static partial class EnvironmentArt3D
     static void SkyOrchard(Sculptor art,int index,float top,ref SeedRandom rng)
     {
         Vector3 At(float x,float z) => P(x,top,z);
+        if (index==15)
+        {
+            var mast = At(0,-2.08f);
+            art.Tube(mast,mast+Vector3.Up*4.36f,.17f,.092f,Nightwood,9);
+            var yard = mast+Vector3.Up*2.54f;
+            art.Tube(yard-Vector3.Right*2.88f,yard+Vector3.Right*2.88f,.084f,.084f,Plank);
+            for (int i=-8;i<=8;i++)
+            {
+                var foot = mast+Around(i*Mathf.Tau/17,.61f,3.22f);
+                art.Tube(foot,foot+(foot-mast-Vector3.Up*3.22f)*.31f+Vector3.Up*.61f,.124f,.161f,i%2==0 ? Plank : Wood,6);
+                if (i%4==0) CliffGull(art,foot+Vector3.Up*.75f,i<0 ? -1 : 1);
+            }
+            foreach (int side in new[]{-1,1})
+            {
+                var tip=yard+Vector3.Right*side*2.75f;
+                art.Tube(tip,mast+Vector3.Up*4.18f,.021f,.021f,Bark,5);
+                var anchor=At(side*2.8f,-1.98f);
+                Lanterns(art,anchor+Vector3.Up*.62f,yard+Vector3.Right*side*.41f,9);
+                Barrel(art,anchor,.73f);
+                SupplyCrate(art,anchor+P(-side*.58f,0,.12f),.52f);
+                CliffGull(art,tip+Vector3.Up*.08f,side);
+                for (int i=1;i<=5;i++)
+                {
+                    var knot=yard+Vector3.Right*side*i*.44f;
+                    art.Face(knot,knot+Vector3.Right*side*.39f,knot+P(.19f*side,-.54f,.14f),Leaves(i%2==0 ? Linen : Coral));
+                }
+            }
+        }
         if (index==10)
         {
             foreach (int side in new[]{-1,1})
@@ -39,15 +67,15 @@ public static partial class EnvironmentArt3D
         }
         if (index==12)
         {
-            var rail = At(0,-2.62f)+Vector3.Up*1.97f;
+            var rail = At(1.45f,-2.25f)+Vector3.Up*1.97f;
             foreach (int side in new[]{-1,1})
             {
-                var post = rail+Vector3.Right*(side*2.01f);
+                var post = rail+Vector3.Right*(side*1.81f);
                 art.Tube(post-Vector3.Up*1.98f,post+Vector3.Up*.16f,.089f,.051f,Wood,7);
                 art.Tube(post,post+Vector3.Up*.085f,.076f,.076f,Brass,7);
                 Barrel(art,post+P(-side*.34f,-1.97f,.42f),.33f);
             }
-            art.Tube(rail-Vector3.Right*2.22f,rail+Vector3.Right*2.22f,.046f,.046f,Nightwood,6);
+            art.Tube(rail-Vector3.Right*1.98f,rail+Vector3.Right*1.98f,.046f,.046f,Nightwood,6);
             for (int i=-1;i<=1;i++)
             {
                 Vector3 Sail(float u,float v) => rail+P(i*1.19f+u+.53f*v,

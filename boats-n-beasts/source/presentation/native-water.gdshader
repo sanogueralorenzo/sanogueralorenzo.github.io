@@ -112,6 +112,16 @@ void fragment() {
         sea=mix(sea,air,reach*(.22+.54*mist));
         shine*=1.-smoothstep(17.,38.,-VERTEX.z);
         sea=mix(sea,dawn,lane*reach*(.18+.63*smoothstep(.48,.79,ripple)));
+    } else {
+        float survey = 1.-smoothstep(.032,.055,abs(PROJECTION_MATRIX[1][1]));
+        if (survey>0.) {
+            float tide=field(p*.046+flow*.24+swell*.025);
+            vec3 ink=mix(vec3(.035,.31,.43),vec3(.061,.116,.27),night);
+            vec3 current=mix(vec3(.07,.57,.63),vec3(.11,.33,.51),night);
+            float bank=smoothstep(.17,.83,tide+.08*(cloud-.5));
+            sea=mix(sea,mix(ink,current,bank),survey*.78*(1.-wash));
+            shine*=1.-survey*.94;
+        }
     }
     ALBEDO=pow(max(sea,vec3(.0)),vec3(2.2));
     EMISSION=gleam*shine*(.18+cloud*1.12)*(.25+.75*sunlit)+.07*night*light*middle;

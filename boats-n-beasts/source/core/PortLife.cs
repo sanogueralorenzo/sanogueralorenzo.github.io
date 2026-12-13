@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Bottle, Hoard, Market, Lookout }
+public enum Stop { None, Cook, Angler, Inn, Cache, Rigger, Post, Honey, Letter, Kite, EastGate, Roof, Garden, WestGate, Diver, Hunter, Charter, Shell, Conch, Pearl, Tea, Canvas, Vista, Keeper, Runner, Sal, Bottle, Hoard, Market, Net, Lookout }
 
 public sealed partial class Shore
 {
@@ -18,6 +18,7 @@ public sealed partial class Shore
             Stop.Post => Map.Areas[6].Center + new Vector2(-136,96),
             Stop.Market => new(465,-1415),
             Stop.Bottle => new(-574,950),
+            Stop.Net => Map.Areas[15].Center + new Vector2(0,-65),
             Stop.Hoard => new(-380,-1635),
             Stop.Honey => Map.Areas[9].Center + new Vector2(-152,36),
             Stop.Letter => Map.Areas[8].Center + new Vector2(0,-166),
@@ -32,9 +33,9 @@ public sealed partial class Shore
             Stop.Hunter or Stop.Pearl => Map.Areas[9].Center + new Vector2(108,99),
             Stop.Tea => Map.Areas[11].Center + new Vector2(0,-90),
             Stop.Canvas => Map.Areas[12].Center + new Vector2(-54,-20),
-            Stop.Sal => Map.Areas[6].Center + new Vector2(94,75),
+            Stop.Sal => Map.Areas[6].Center + new Vector2(-58,46),
             Stop.Runner => Map.RunnerStart,
-            Stop.Keeper => Map.Areas[11].Center + new Vector2(164,-105),
+            Stop.Keeper => Map.Areas[11].Center + new Vector2(164,-185),
             Stop.Vista => Map.Areas[Map.Summit.From].Center + (risky ? new Vector2(-205,241) : new Vector2(-65,island==2 ? 233 : 135)),
             Stop.Lookout => Map.Areas[1].Center + new Vector2(-side*153,177),
             _ => default
@@ -63,6 +64,7 @@ public sealed partial class Shore
         Stop.Post => island==0 && !Mail,
         Stop.Market => Secret==Secret.Relay && !Fed,
         Stop.Bottle => island==0 && !FoundMap,
+        Stop.Net => island==0 && !FreedGull,
         Stop.Hoard => FoundMap && !Unearthed,
         Stop.Honey => island==0 && !Honey,
         Stop.Letter => island==0 && !Mail,
@@ -71,7 +73,7 @@ public sealed partial class Shore
         Stop.Cache => !Dug, Stop.Rigger => !Rigged, Stop.Lookout => true,
         _ => OnTrail(stop) && (!HasLight(stop) || Chorus)
     };
-    public bool FoundMap, Unearthed, Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
+    public bool FreedGull, FoundMap, Unearthed, Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
     public bool LetterReturned, Oiled, Lantern, Released, Guarded;
     public bool HasCatch => Caught && !Fed;
     public bool Delivering => Mail && !LetterReturned;
@@ -128,6 +130,8 @@ public sealed partial class Shore
 
 public sealed partial class Voyage
 {
+    public bool Gull { get; private set; }
+    public bool FirstHaul { get; private set; }
     public int Rigging { get; private set; }
     readonly Queue<int> rations = new(3);
     public int Rations => rations.Count;
@@ -161,7 +165,7 @@ public sealed partial class Voyage
                     PipsBell = true;
                     Events.Add(new("delivered",shore.Position,payment));
                 }
-                else if (payment>0) Tell("supper");
+                else if (payment>0) Events.Add(new("supper",shore.Position,payment));
                 else
                 {
                     shore.Asked = true;
@@ -207,8 +211,12 @@ public sealed partial class Voyage
                 shore.FoundMap = true;
                 Tell("bottle");
                 break;
+            case Stop.Net:
+                Gull = shore.FreedGull = true;
+                Tell("gull");
+                break;
             case Stop.Hoard:
-                shore.Unearthed = true;
+                FirstHaul = shore.Unearthed = true;
                 SilverEarned += 2;
                 Tell("hoard");
                 break;

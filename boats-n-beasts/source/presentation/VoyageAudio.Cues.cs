@@ -208,6 +208,7 @@ public partial class VoyageAudio
             float breath = MathF.Sin(t*MathF.PI/.49f);
             return breath*breath*(.52f*Sin(phase)+.29f*Sin(phase*2)+.18f*spray);
         }
+        Add("gull",1.27f,-16,t => Gull(t,886)+.6f*Gull(t-.41f,1050));
         Add("gulls",2.7f,-20,t => Gull(t-.94f,886)+.67f*Gull(t-1.37f,760)+.31f*Gull(t-2.09f,872));
         Add("runner",3.3f,-14,t=>Impact(t,125)+(.65f*rumble+.12f*spray+.15f*Sin(t*(87+42*t)))*MathF.Sin(t*MathF.PI/3.3f));
         Add("lift", 3.2f, -16, t => Impact(t, 98) + Windlass(t) * Math.Min(1, (3.2f - t) * 4));
@@ -225,7 +226,6 @@ public partial class VoyageAudio
         cues["supper"] = cues["treasure"];
         cues["charter"] = cues["letter"];
         cues["diver"] = cues["hunter"] = cues["fitted"];
-        cues["hoard"] = cues["buried"];
         cues["sal"] = cues["watch"];
         cues["bloomExplosion"] = cues["bossExplosion"] = cues["explosion"];
         cues["relic"] = cues["treasure"];
@@ -249,7 +249,12 @@ public partial class VoyageAudio
         Add("oil",1.8f,-14,t => .82f*Wick(t) + .51f*Pluck(t,220));
         Add("boostStart",.83f,-14,FillSail,.06f,180);
         Add("windBoost",1.25f,-14,t => FillSail(t) + .18f*Wick(t),gap:180);
+        Add("pulseReady", .32f, -14, t => (Bell(587.33f,t) + Bell(880,t-.085f))*Decay(t,5), gap: 390);
         Add("rung", .16f, -24, t => .86f*Timber(t) + .54f*Wood(246,t)*Decay(t,16)
             + .21f*Timber(t-.033f), .095f, 65);
+        Add("hoard",1.8f,-13,t => .68f*Timber(t)+.84f*Pluck(t,440)+.67f*Bell(1046.5f,t-.29f)+.61f*Bell(1174.66f,t-.51f));
+        Add("voices",3.35f,-11,t => Pluck(t,146.83f) + .46f*Pluck(t-.12f,293.66f) +
+            1.24f*(Answer(220,t-.4f) + Answer(261.63f,t-.9f) + Answer(293.66f,t-1.4f)) +
+            .4f*Bell(587.33f,t-1.48f));
     }
 }

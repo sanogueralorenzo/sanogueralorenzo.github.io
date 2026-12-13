@@ -31,6 +31,7 @@ public partial class OceanView3D : Node3D
 
     static readonly StringName FocusParameter = "focus";
     readonly ShaderMaterial silhouette = GD.Load<ShaderMaterial>("res://source/presentation/silhouette.tres");
+    ShaderMaterial shoal = null!;
     static readonly NodePath FlamePath = "Flame";
     Node3D? highlighted;
     void Highlight(Node3D root)
@@ -49,6 +50,8 @@ public partial class OceanView3D : Node3D
 
     public override void _Ready()
     {
+        shoal = new ShaderMaterial { Shader = silhouette.Shader, RenderPriority = 1 };
+        shoal.SetShaderParameter("hostile",true);
         AddChild(stage);
         AddChild(effects);
         AddChild(shoreEffects);
@@ -232,8 +235,9 @@ public partial class OceanView3D : Node3D
         {
             if (place.Kind == PlaceKind.Causeway || !(OceanWorld.IsSolid(place) || place.Kind == PlaceKind.Whirlpool)) continue;
             var delta = place.Position - new V2(Camera.X,Camera.Y);
+            float extent = place.Radius + (place.Kind is PlaceKind.Terrace or PlaceKind.Landing ? 1250 : 0);
             bool visible = panorama>0 || soaring>0 || Voyage.Beach is { LookingBack:true } ||
-                Math.Abs(delta.X)<1550+place.Radius && Math.Abs(delta.Y)<1480+place.Radius+(place.Kind is PlaceKind.Terrace or PlaceKind.Landing ? 1250 : 0);
+                Math.Abs(delta.X)<1550+extent && Math.Abs(delta.Y)<1480+extent;
             if (scenery.TryGetValue(place.Id,out var node)) node.Visible = visible;
             else if ((visible || Voyage.Beach!=null) && delta.LengthSquared() < nearest)
             {
@@ -379,9 +383,10 @@ public partial class OceanView3D : Node3D
         }
         hero.Position = NativeStage3D.Point(Voyage.Island.Position + local, height);
         hero.Scale = Vector3.One * scale;
-        hero.Rotation = new(0, -heading, 0);
+        bool kite = shore.Flying && !shore.Chorus && !shore.Sliding;
+        hero.Rotation = kite ? SalvageArt.KiteRotation(heading,Clock,ReducedMotion) : new(0, -heading, 0);
         CaptainArt.Animate(hero, Clock, speed, Math.Max(0,shore.Strike-Finale)/.22f, shore.Combo,
-            Math.Max(0,shore.DashTime-Finale)/.18f, Math.Max(0,shore.Hurt-Finale)/.23f, ladder, phase, glide);
+            Math.Max(0,shore.DashTime-Finale)/.18f, Math.Max(0,shore.Hurt-Finale)/.23f, ladder, phase, glide, kite);
     }
 
     void SyncEnemies()
@@ -407,6 +412,7 @@ public partial class OceanView3D : Node3D
             {
                 root = land == null ? SeaChoir.Build(e.Kind) : ShoreChoir.Build(e.Kind);
                 AddChild(root);
+                if (land==null && e.Kind!=EnemyKind.Vesper) Overlay(root,shoal);
                 creatures.Add(e, root);
             }
             var toward = e.Direction;

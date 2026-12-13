@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Harbor, Gear, Keepsakes, Journal, Post, Settings, Help, Pause, Leave, Blessing, Reunion, Result, Play }
+    enum Page { Harbor, Gear, Keepsakes, Journal, Post, Settings, Help, Pause, Chart, Leave, Blessing, Reunion, Result, Play }
     readonly CaptainLog log = new();
     readonly VoyageAudio sound = new();
     readonly OceanView3D ocean = new();
@@ -23,7 +23,11 @@ public partial class Game : Node2D
     bool Battle => run.Beach?.Enemies.Count > 0 || run.Enemies.Count > 0;
     bool Guardian => run.Boss || run.Stage == 2 && run.Beach is { Exploring: false };
     Rect2 Canvas => new(-Position,GetViewportRect().Size);
-    void CenterHud() => Position = (GetViewportRect().Size-new Vector2(1440,900))*.5f;
+    void CenterHud()
+    {
+        Position = (GetViewportRect().Size-new Vector2(1440,900))*.5f;
+        QueueRedraw();
+    }
     public override void _Ready()
     {
         GetWindow().Title = "Boats ’n’ Beasts   ·   The Last Light";
@@ -119,6 +123,7 @@ public partial class Game : Node2D
         if (run.Mode!=VoyageMode.Victory || ev.Kind!="bell")
             sound.Cue(ev.Kind switch
             {
+                "clear" when run.Stage==2 && run.Beach==null => "voices",
                 "boostStart" when run.Tailwind => "windBoost",
                 "tidalWave" => run.Beach == null ? "aura" : "tide",
                 "lightning" when run.Beach == null => "arc",
@@ -209,8 +214,14 @@ public partial class Game : Node2D
             case "interrupt": counterLife = .88f; break;
             case "counter": counterLife = .48f; break;
             case "riposte": freeze = .065f; break;
+            case "watch" when run.Beach is { Guarded:false }:
+                meal = "Sal’s crew";
+                recovery = "Hit blocked";
+                healLife = 1.8f;
+                break;
+            case "supper":
             case "delivered" when ev.Value>0:
-                meal = "Fig’s soup";
+                meal = Dish(run.Stage);
                 recovery = $"+{ev.Value:0} silver";
                 healLife = 3;
                 break;
@@ -219,12 +230,17 @@ public partial class Game : Node2D
                 recovery = ev.Kind=="heal" ? $"+{ev.Value:0.#} HP" : $"+{ev.Value:0} silver";
                 healLife = 1.8f;
                 break;
+            case "refill" when healLife <= 0 && ev.Value >= .5f:
+                meal = "Pickle";
+                recovery = $"+{ev.Value:0} boost";
+                healLife = 1.3f;
+                break;
             case "recharged":
                 rechargeLife = 1.8f;
                 break;
             case "ration":
-                meal = $"{CookAt((int)ev.Value)}’s soup";
-                float payment = run.Events.Find(e => e.Kind == "delivered").Value;
+                meal = Dish((int)ev.Value);
+                float payment = run.Events.Find(e => e.Kind is "delivered" or "supper").Value;
                 if (payment > 0) recovery += $" · +{payment:0} silver";
                 break;
         }
@@ -264,7 +280,7 @@ public partial class Game : Node2D
         }
         float speed = !Playing ? 0 : run.Beach is { } shore ? shore.Velocity.Length() / 235 : run.Velocity.Length() / run.Speed;
         sound.Mix(dt, speed, run.Beach, Playing && Battle, Playing && Guardian, paused, log.Music * .1f, log.Effects * .1f);
-        QueueRedraw();
+        if (page!=Page.Chart) QueueRedraw();
     }
 
     void Tick(float dt)
@@ -273,6 +289,7 @@ public partial class Game : Node2D
         ocean.Destination = destination;
         var prior = run.Mode;
         run.Tick(dt, input);
+        SeaWarning();
         foreach (var ev in run.Events) Dispatch(ev);
         run.Events.Clear();
         if (run.SilverEarned > banked)
@@ -301,7 +318,8 @@ public partial class Game : Node2D
         }
         else if (run.Mode == VoyageMode.Landing) messageLife = 0;
         else if (run.Mode == VoyageMode.Ashore)
-            Say("Nell", "Golden lamps mark the climb. The other paths are yours.", 4);
+            Say("Nell", run.Stage==2 ? "Sal’s up the trail. Listen for Mara in the shells." :
+                "Golden lamps mark the climb. The other paths are yours.", 4);
     }
 
     public override void _Notification(int what)
@@ -349,6 +367,6 @@ public partial class Game : Node2D
         history.Clear();
         paused = false;
         ShowPage(Page.Play);
-        if (destination.HasValue || run.Beach is { Watching:true }) heldSteering = Steering();
+        if (destination.HasValue || run.Beach is { Watching:true } or { Searching:true, Secret:Secret.Chimes }) heldSteering = Steering();
     }
 }

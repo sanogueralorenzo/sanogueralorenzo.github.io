@@ -110,7 +110,8 @@ public sealed class Headlands
                 (Areas[9].Center+new Vector2(-278,-69),53),
                 (Areas[9].Center+new Vector2(-222,-145),53),
                 (Areas[9].Center+new Vector2(-166,-221),53),
-                (Areas[11].Center+new Vector2(-95,-236),91)
+                (Areas[11].Center+new Vector2(-95,-236),91),
+                (Areas[15].Center+new Vector2(0,-208),83)
             } : style==1 ? new (Vector2,float)[] {
                 (Areas[6].Center+new Vector2(168,-141),68),
                 (Areas[7].Center+new Vector2(168,-141),68),
@@ -125,9 +126,7 @@ public sealed class Headlands
                 (Areas[9].Center+new Vector2(164,-218),64),
                 (Areas[10].Center+new Vector2(174,-115),76),
                 (Areas[11].Center+new Vector2(-106,-184),60),
-                (Areas[12].Center+new Vector2(98,-218),111),
-                (Areas[12].Center+new Vector2(-40,-218),94),
-                (Areas[12].Center+new Vector2(224,-218),88),
+                (Areas[12].Center+new Vector2(98,-445),320),
                 (Areas[13].Center+new Vector2(245,-45),76)
             } : new (Vector2,float)[] {
                 (Areas[7].Center+new Vector2(-264,71),69),
@@ -148,7 +147,8 @@ public sealed class Headlands
         Crossing[] spur = style switch
         {
             0 => [Join(3,6,80,Trail.Ridge),Join(6,7,93,Trail.Ridge),Join(6,9,70),Join(9,8,80,Trail.Ridge),Join(7,8,75,Trail.Ridge,195),Join(7,11,73),
-                  Join(3,10,89,Trail.Ridge),Join(10,11,83,Trail.Ladder),Join(11,12,98,Trail.Ridge,240),Join(12,13,85),Join(13,14,90,Trail.Ridge)],
+                  Join(3,10,89,Trail.Ridge),Join(10,11,83,Trail.Ladder),Join(11,12,98,Trail.Ridge,240),Join(12,13,85),Join(13,14,90,Trail.Ridge),
+                  Join(8,15,87,Trail.Ridge,207),Join(15,12,78)],
             1 => [Join(3,6,89),Join(6,7,87),Join(7,10,79,Trail.Lift),Join(10,11,90,Trail.Ridge,220),Join(11,12,84),Join(12,13,90,Trail.Ridge,128),
                   Join(13,8,71),Join(8,9,72),Join(9,4,81)],
             2 => [Join(3,6,91,Trail.Ridge,211),Join(6,7,76,Trail.Ridge,225),Join(7,8,62),Join(6,9,85,Trail.Ridge,250),Join(9,8,70),
@@ -185,6 +185,7 @@ public sealed class Headlands
         }
         else
         {
+            if (style==0) Junction(15,12,8);
             Junction(6,7,3);
             Junction(7,style==0 ? 11 : 8,6);
             Junction(8,style==2 ? 9 : 7,7);
@@ -203,7 +204,8 @@ public sealed class Headlands
         0 => [new(new(-2340,295),457,520),new(new(-2100,-1120),443,875),
               new(new(-3340,-2020),489,635),new(new(-3650,-475),440,212),
               new(new(-1130,-550),315,590),new(new(-1110,-2030),355,800),
-              new(new(235,-1630),370,950),new(new(1120,-745),305,1030),new(new(1370,645),325,1090)],
+              new(new(235,-1630),370,950),new(new(1120,-745),305,1030),new(new(1370,645),325,1090),
+              new(new(-910,-3890),417,1080)],
         1 => [new(new(1920,805),336,485),new(new(1760,-240),338,645),
               new(new(-1150,935),286,857),new(new(-964,1640),287,455),
               new(new(1055,-1290),355,1210),new(new(-36,-1135),323,1380),
@@ -275,19 +277,38 @@ public sealed class Headlands
 
     public Vector2 FollowTrail(Vector2 position, Vector2 move)
     {
+        var result = move;
+        float alignment = 0;
         foreach (var path in Trails)
         {
             var nearest = path.Nearest(position);
             var offset = nearest-position;
-            if (offset.LengthSquared()>155*155) continue;
             var axis = Vector2.Normalize(path.End-path.Start);
             float forward = Vector2.Dot(move,axis);
+            if (MathF.Abs(forward)<=alignment) continue;
+            if (path.Shoulder>0 && MathF.Abs(forward)>.65f)
+            {
+                var area = Areas[forward>0 ? path.From : path.To];
+                var radial = position-area.Center;
+                float distance = radial.Length();
+                float edge = distance-(area.Radius-59);
+                if (edge is > -45 and <= 1 && Vector2.Dot(move,radial)>.5f*distance &&
+                    Vector2.Dot(radial,axis)*MathF.Sign(forward)>.66f*distance)
+                {
+                    var turn = offset - move*Vector2.Dot(offset,move);
+                    alignment = MathF.Abs(forward);
+                    result = Vector2.Lerp(move,OceanWorld.Unit(move+turn*.009f,move),Math.Min(1,1+edge/45));
+                    continue;
+                }
+            }
+            if (offset.LengthSquared()>155*155) continue;
             if (MathF.Abs(forward)<.88f || Vector2.Dot(move,offset)<-45) continue;
             var side = offset-axis*Vector2.Dot(offset,axis);
             float correction = Math.Clamp(side.Length()/path.WidthAt(path.Progress(position))-.35f,0,1);
-            return Vector2.Lerp(move,OceanWorld.Unit(move+side*.009f,move),correction);
+            alignment = MathF.Abs(forward);
+            result = Vector2.Lerp(move,OceanWorld.Unit(move+side*.009f,move),correction);
         }
-        return move;
+        return result;
     }
 
     public Vector2 Walk(Vector2 origin, Vector2 point)

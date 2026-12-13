@@ -19,6 +19,7 @@ public sealed partial class Shore
         Stop.Tea => island==0,
         Stop.Post => island==0,
         Stop.Diver or Stop.Hunter => risky,
+        Stop.Runner => risky && (Hired || Dug),
         Stop.Angler => !Fishing && !Caught,
         Stop.Cache => Secret==Secret.Chest && !Dug,
         _ => HasLight(stop) || Available(stop)

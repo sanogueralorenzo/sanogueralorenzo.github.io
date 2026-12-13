@@ -8,7 +8,7 @@ public partial class ShoreEffects : Node3D
     static readonly Color Gold = new("ffce4e"), Pearl = new("fff5cc"), Foam = new("6affed"), Red = new("ff4737"), Navy = new("271933");
     readonly List<(GameEvent Ev, float At, float Life)> sparks = new();
     EffectsGeometry paint = null!;
-    float time;
+    float time, lastBattle;
     public override void _Ready()
     {
         paint = new(this,true);
@@ -26,7 +26,8 @@ public partial class ShoreEffects : Node3D
             "swipe" or "note" => .27f,
             "slam" or "bloomExplosion" or "tide" or "tidalWave" or "riposte" => .42f,
             "slash" or "lightning" or "dash" => .23f,
-            "kill" or "bell" or "relic" or "fitted" or "buried" or "hoard" => .85f,
+            "kill" or "bell" or "relic" or "fitted" or "buried" => .85f,
+            "hoard" => 1.23f,
             "hit" or "ember" => .27f,
             _ => 0
         };
@@ -87,6 +88,7 @@ public partial class ShoreEffects : Node3D
     public void Sync(Voyage v, float clock, float finale, bool still)
     {
         time = clock;
+        if (!v.SeaClear) lastBattle = time;
         paint.Begin();
         var shore = v.Beach;
         if (shore != null && (shore.Fishing || shore.Caught && time-reeled<1.45f))
@@ -123,19 +125,46 @@ public partial class ShoreEffects : Node3D
                 Mark(Point(Itinerary.Village, .05f), Foam);
                 Mark(Point(Itinerary.Wreck, .05f), Gold);
             }
-            else if (v.SeaClear) Mark(Point(v.Dock, .05f), Gold);
+            else if (v.SeaClear)
+            {
+                Mark(Point(v.Dock, .05f), Gold);
+                if (v.Stage==2 && !v.InPort) Voices(v,still);
+            }
         }
         else
         {
-            Land(v,shore);
+            Land(v,shore,still);
             if (finale>0) LastLight(finale);
         }
         if (v.CompassGuard > 0 && v.Mode is VoyageMode.Sailing or VoyageMode.Ashore)
             Compass(shore == null ? Point(v.Position,.1f) : Point(shore.Position,.28f),
                 shore == null ? 1.19f : .72f, v.CompassGuard/Voyage.RescueDuration, still);
-        Sparks(shore == null,v.Gift);
+        Sparks(shore,v.Gift,still);
         if (shore is { Exploring:false }) CounterMark(shore);
         paint.End();
+    }
+
+    void Voices(Voyage v, bool still)
+    {
+        var path = Point(v.ChannelMarker-v.Position,0).LimitLength(10);
+        if (path.Length()<3) return;
+        var side = path.Normalized().Cross(Vector3.Up);
+        for (int i=0;i<3;i++)
+        {
+            float age = time-lastBattle-.4f-i*.5f;
+            if (age<0) break;
+            float wave = still ? 0 : Mathf.Sin(age*3);
+            float scale = Mathf.SmoothStep(3,5,path.Length())*(still ? 1 : Mathf.SmoothStep(0,.2f,age));
+            var p = Point(v.Position,.08f)+path*(.31f+i*.235f)+side*(i==1 ? -.26f : .26f);
+            paint.Arc(p,(.22f+.04f*wave)*scale,0,Mathf.Tau,.014f,new(Foam,.75f),24);
+            p.Y += (.26f+.09f*wave)*scale;
+            Disc(p,.13f*scale,Gold);
+            Disc(p,.082f*scale,Pearl);
+            var stem = p+new Vector3(.087f,0,0)*scale;
+            var top = stem+new Vector3(.048f,.33f,-.26f)*scale;
+            paint.Ribbon(stem,top,.028f*scale,.028f*scale,Pearl);
+            paint.Ribbon(top,top+new Vector3(.17f,-.11f,.07f)*scale,.062f*scale,.008f*scale,Gold);
+        }
     }
 
     void Compass(Vector3 center, float radius, float remaining, bool still)
@@ -178,7 +207,7 @@ public partial class ShoreEffects : Node3D
         Chime(bell+new Vector3(.86f,0,.6f),(finale-1.6f)*.59f,Gold);
     }
 
-    void Land(Voyage v, Shore shore)
+    void Land(Voyage v, Shore shore, bool still)
     {
         Position = Point(v.Island.Position, shore.Elevation*.01f);
         if (v.Mode == VoyageMode.Ashore)
@@ -195,7 +224,23 @@ public partial class ShoreEffects : Node3D
                     paint.Ribbon(at+Vector3.Up*.09f,Point(shore.Site(Stop.Cache),.34f),.019f,.019f,Gold);
                 }
             }
-            if (shore.Sliding) return;
+            if (shore.Sliding)
+            {
+                if (still) return;
+                var pulley = foot+Vector3.Up*1.34f;
+                var aft = new Vector3(-Mathf.Sin(shore.Heading),0,Mathf.Cos(shore.Heading));
+                var side = Vector3.Up.Cross(aft);
+                float travel = V2.Distance(shore.Platform,shore.Map.RunnerStart);
+                float speed = Mathf.SmoothStep(0,220,Mathf.Min(travel,V2.Distance(shore.Platform,shore.Destination)));
+                for (int i=0;i<15;i++)
+                {
+                    float t = (time*3.6f+i*.47f)%1;
+                    var trail = aft*(1.6f+.73f*Mathf.Cos(i*7))+side*(.79f*Mathf.Sin(i*11));
+                    var spark = pulley+trail*(speed*t)+Vector3.Up*(.91f-t)*t;
+                    paint.Ribbon(spark,spark+trail*(.18f*speed),.054f,.012f,new(i%3==0 ? Pearl : Gold,(1-t)*speed));
+                }
+                return;
+            }
             if (shore.Flying)
             {
                 var aft = new Vector3(-Mathf.Sin(shore.Heading),0,Mathf.Cos(shore.Heading));
@@ -213,9 +258,11 @@ public partial class ShoreEffects : Node3D
                 else for (int side=-1;side<=1;side+=2)
                 {
                     var wing = Vector3.Up.Cross(aft)*side;
-                    Vector3 Silk(float u) => foot + aft*(.48f+u*3.3f)
-                        + wing*(1.42f+u*(.31f+.12f*Mathf.Sin(time*6-u*8)))
-                        + Vector3.Up*(1.04f-.31f*u+.18f*Mathf.Sin(time*3)*side+.09f*Mathf.Sin(time*7-u*11)*u);
+                    var basis = Basis.FromEuler(SalvageArt.KiteRotation(shore.Heading,time,still));
+                    var tip = Point(shore.Position,.22f) + basis*SalvageArt.KiteWing(side);
+                    Vector3 Silk(float u) => tip + u*(aft*3.3f
+                        + wing*(.31f+.12f*Mathf.Sin(time*6-u*8))
+                        + Vector3.Up*(-.31f+.09f*Mathf.Sin(time*7-u*11)));
                     for (int j=0;j<16;j++)
                     {
                         float t = j/16f;
@@ -302,11 +349,48 @@ public partial class ShoreEffects : Node3D
         }
     }
 
-    void Sparks(bool atSea,Blessing gifts)
+    void SilverPair(Vector3 origin,float age,bool still)
     {
+        for (int side=-1;side<=1;side+=2)
+        {
+            float t = age-(side==1 ? .22f : 0);
+            if (t<=0 || t>=1) continue;
+            float lift = still ? 0 : Mathf.Max(0,1-t/.29f);
+            float fade = 1-Mathf.SmoothStep(.76f,1,t);
+            var center = origin+new Vector3(side*(.31f+.34f*lift),1.91f+.084f*side-1.46f*lift*lift,-.12f);
+            var up = new Vector3(0,.72f,-.69f).Normalized();
+            var axis = Vector3.Right.Rotated(up,side*lift*Mathf.Pi);
+            Vector3 Rim(int i) => axis*Mathf.Cos(i*Mathf.Pi/8)+up*Mathf.Sin(i*Mathf.Pi/8);
+            for (int i=0;i<16;i++)
+            {
+                var a = Rim(i);
+                var b = Rim(i+1);
+                var edge = new Color(i<8 ? Colors.Azure : Colors.LightSteelBlue,fade);
+                paint.Triangle(center,center+a*.234f,center+b*.234f,new(Navy,fade));
+                paint.Triangle(center+a*.134f,center+a*.206f,center+b*.206f,edge);
+                paint.Triangle(center+a*.134f,center+b*.134f,center+b*.206f,edge);
+            }
+            for (int sign=-1;sign<=1;sign+=2)
+                paint.Triangle(center+up*.098f,center+axis*(.069f*sign),center-up*.098f,new(Pearl,fade));
+            float shine = still ? 0 : 1-Mathf.Abs(t-.36f)*5;
+            if (shine<=0) continue;
+            var glint = center+up*.14f+axis*(side*.14f);
+            for (int i=0;i<16;i+=4)
+                paint.Triangle(glint+Rim(i+4)*.035f,glint-Rim(i+4)*.035f,glint+Rim(i)*(.18f*shine),Colors.White);
+        }
+    }
+
+    void Sparks(Shore? shore,Blessing gifts,bool still)
+    {
+        bool atSea = shore == null;
         sparks.RemoveAll(s => time >= s.At + s.Life);
         foreach (var (ev, at, life) in sparks)
         {
+            if (ev.Kind=="hoard")
+            {
+                if (shore!=null) SilverPair(Point(shore.Position),time-at,still);
+                continue;
+            }
             float t = (time - at) / life;
             if (ev.Kind is "swipe" or "note")
             {

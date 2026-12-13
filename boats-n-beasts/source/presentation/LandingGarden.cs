@@ -281,7 +281,39 @@ public static partial class EnvironmentArt3D
 public partial class Beacons
 {
     readonly Node3D[] gulls = [Gull(), Gull()];
-    float liftOff;
+    readonly Node3D pickle = Gull();
+    float liftOff, freed;
+
+    void LookoutGull(Voyage v,float clock,bool still)
+    {
+        pickle.Visible = false;
+        if (!v.Gull) freed = clock;
+        if (v.Beach is { Secret:Secret.Chest, Exploring:true } beach)
+        {
+            float age = clock-freed;
+            if (v.Gull && (still || age>3)) return;
+            var site = beach.Site(Stop.Net);
+            pickle.Position = NativeStage3D.Point(v.Island.Position+site,.22f+beach.Map.Height(site)*.01f)
+                + new Vector3(age*age,age*2.2f,-age*age);
+            pickle.Rotation = new(0,Mathf.Lerp(2.67f,5.5f,Mathf.SmoothStep(0,.7f,age)),0);
+        }
+        else if (v.Gull && v.Mode==VoyageMode.Sailing)
+        {
+            float surge = still ? 0 : Mathf.Max(0,1-(v.PulseDelay-v.PulseCooldown)*.8f);
+            float bank = still ? 0 : Mathf.Sin(clock*1.6f);
+            pickle.Position = NativeStage3D.Point(v.Position,1.53f+.17f*bank+surge)
+                + new Vector3(-1.32f,0,.74f+.22f*bank).Rotated(Vector3.Up,-v.Heading);
+            pickle.Rotation = new(0,-v.Heading,.14f*bank);
+        }
+        else return;
+        pickle.Visible = true;
+        float flap = still ? 0 : Mathf.Sin(clock*14)*.55f;
+        for (int w=0;w<2;w++)
+        {
+            int sign = w==0 ? -1 : 1;
+            pickle.GetChild<Node3D>(w).Rotation = new(0,v.Gull ? 0 : -sign*1.45f,sign*(v.Gull ? flap : -.24f));
+        }
+    }
 
     static Node3D Gull()
     {
