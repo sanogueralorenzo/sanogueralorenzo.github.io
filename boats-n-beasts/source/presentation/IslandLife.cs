@@ -133,7 +133,14 @@ public partial class Game
             case "hunter": Say("Pike","I’ll pull them close. Watch for my harpoon."); break;
             case "sal": Say("Sal",Received(7) ? "They’ve asked for first watch again. Float this one at the overlook." :
                 "Lost my crew out there. Float this lantern for them at the overlook.",5); break;
-            case "watch": Say("Sal",run.Beach!.Guarded ? "They’ve got first watch. They’ll take the first hit." : "That’s our watch over. You’re up, Captain.",4); break;
+            case "watch":
+                Say("Sal",run.Beach! switch
+                {
+                    { Guarded:false } => "That’s our watch over. You’re up, Captain.",
+                    { Clear:true } => "First time in years I can turn in before dawn.",
+                    _ => "They’ve got first watch. They’ll take the first hit."
+                },4);
+                break;
             case "shell" or "conch" or "pearl":
                 Say("Mara",run.Beach!.Lights switch
                 {
@@ -670,7 +677,13 @@ public partial class Game
                 if (stop==Stop.Rigger) Sign(0,4,"Rigger");
                 continue;
             }
-            Label(name,at.X,at.Y,18,stop==Stop.Runner ? Brass : SeaGlass,bold,158,true);
+            string? errand = stop switch
+            {
+                Stop.Vista when shore.Lantern && !shore.Released => "Overlook",
+                Stop.Inn when InnErrand(shore)!=null => shore.RoundWaiting ? "Rigger’s round" : "Inn",
+                _ => null
+            };
+            Label(errand ?? name,at.X,at.Y,18,errand!=null || stop==Stop.Runner ? Brass : SeaGlass,bold,158,true);
         }
     }
 }

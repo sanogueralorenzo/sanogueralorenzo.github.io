@@ -37,6 +37,7 @@ public partial class ShoreEffects : Node3D
             "burrow" or "rise" => .72f,
             "chord" or "carillon" => .8f,
             "counter" or "echo" => .32f,
+            "voice" => .64f,
             "swipe" or "note" => .27f,
             "slam" or "bloomExplosion" or "tide" or "tidalWave" or "riposte" => .42f,
             "slash" or "lightning" or "dash" => .23f,
@@ -207,17 +208,18 @@ public partial class ShoreEffects : Node3D
         }
     }
 
-    void Note(Vector3 p,float wave,float scale,Color wake,V2? chime=null,bool carried=false)
+    void Note(Vector3 p,float wave,float scale,Color accent,V2? chime=null,bool carried=false)
     {
-        if (!carried) paint.Arc(p,(.22f+.04f*wave)*scale,0,Mathf.Tau,.014f,new(wake,.75f),24);
+        if (!carried) paint.Arc(p,(.22f+.04f*wave)*scale,0,Mathf.Tau,.014f,new(accent,.75f),24);
         p.Y += (.26f+.09f*wave)*scale;
-        Disc(p,.13f*scale,Gold);
+        var color = carried ? accent : Gold;
+        Disc(p,.13f*scale,color);
         Disc(p,.082f*scale,Pearl);
         var stem = p+new Vector3(.087f,0,0)*scale;
         var top = stem+new Vector3(.048f,.33f,-.26f)*scale;
         if (!carried && scale>.35f) notes.Add((p,top,chime));
         paint.Ribbon(stem,top,.028f*scale,.028f*scale,Pearl);
-        paint.Ribbon(top,top+new Vector3(.17f,-.11f,.07f)*scale,.062f*scale,.008f*scale,Gold);
+        paint.Ribbon(top,top+new Vector3(.17f,-.11f,.07f)*scale,.062f*scale,.008f*scale,color);
     }
 
     void DrownedCrew(Shore shore,float age,bool still)
@@ -511,6 +513,17 @@ public partial class ShoreEffects : Node3D
                 continue;
             }
             float t = (time - at) / life;
+            if (ev.Kind=="voice")
+            {
+                if (!atSea) continue;
+                float size = 1.12f*(1-Mathf.SmoothStep(.54f,1,t));
+                Vector3 Lift(float u) => Point(ev.Position,.48f+1.28f*u)+Vector3.Left*(.23f*Mathf.Sin(u*Mathf.Pi));
+                if (!still)
+                    for (int i=1;i<=3;i++)
+                        Disc(Lift(t-i*.11f),(.08f-.017f*i)*size,new(Foam,.88f*(1-t)));
+                Note(Lift(still ? .37f : t),0,size,Foam,carried:true);
+                continue;
+            }
             if (ev.Kind=="carillon" && shore!=null)
             {
                 var center = Point(ev.Position,.29f+(shore.Map.Height(ev.Position)-shore.Elevation)*.01f);

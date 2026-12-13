@@ -243,7 +243,7 @@ public partial class Game : Node2D
                 break;
             case "supper":
             case "delivered" when ev.Value>0:
-                meal = Dish(run.Stage);
+                meal = "Meal packed";
                 recovery = $"+{ev.Value:0} silver";
                 healLife = 3;
                 break;

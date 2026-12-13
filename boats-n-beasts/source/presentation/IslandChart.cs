@@ -384,7 +384,6 @@ public partial class Game
             bool chest = shore.Secret==Secret.Chest;
             Mark(shore.Site(Stop.Cache),chest ? "Red X   ·   Inn clue" : CacheName(shore),chest ? ChartMark.Treasure : ChartMark.Number);
         }
-        if (InnErrand(shore) is { } errand) Mark(shore.Site(Stop.Inn),errand,ChartMark.Inn);
         if (shore.CanSlide || shore.Sliding || shore.Dug && !shore.Rigged) Mark(shore.Site(Stop.Rigger),"Rigger");
         if (shore.Available(Stop.Market) && shore.HasCatch) Mark(shore.Site(Stop.Market),"Lift market");
         if (shore.Available(Stop.Keeper) && shore.Lights>=2) Mark(shore.Site(Stop.Keeper),"Wick’s wind oil");
@@ -431,10 +430,11 @@ public partial class Game
             if (!shore.Asked) Note(Stop.Angler,"Fishing cove");
         }
 
-        float spacing = Math.Min(43,330f/(seals.Count-1));
+        if (InnErrand(shore) is { } errand) Mark(shore.Site(Stop.Inn),errand,ChartMark.Inn);
+        float spacing = Math.Min(43,348f/(seals.Count-1));
         for (int i=0;i<seals.Count;i++)
         {
-            float y = 255+i*spacing;
+            float y = 245+i*spacing;
             ChartSeal(new(978,y),Math.Min(17,spacing*.5f-2),seals[i],shore.BeaconLit);
             if (seals[i].Active) Jewel(new(942,y),7,SeaGlass);
             KeyLabel(seals[i].Name,y,seals[i].Active ? SeaGlass : Paper);
@@ -446,7 +446,7 @@ public partial class Game
             DrawCircle(p,10,new("bd3130"),true,-1,true);
             DrawCircle(p,4,Paper,true,-1,true);
         }
-        Divider(1130,611,351);
+        Divider(1130,617,351);
         Captain(captain);
         Captain(new(978,653));
         KeyLabel("You are here",653,SeaGlass);

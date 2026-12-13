@@ -195,8 +195,8 @@ public partial class Game
             if (shore.Lantern && !shore.Released) Entry("Float Sal’s lantern at the overlook",true);
             if (shore.Secret == Secret.Chimes && shore.Lights is > 0 and < 3)
                 Entry($"Mara’s song   ·   Find {MissingNotes(shore)}",true);
-            if (shore.Guarded) Entry("Sal’s crew   ·   Blocks the next hit",true);
-            if (shore.Chorus) Entry("Mara’s song   ·   Silences Vesper",true);
+            if (shore.Guarded) Entry(shore.Clear ? "Sal’s crew   ·   On watch" : "Sal’s crew   ·   Blocks the next hit",true);
+            if (shore.Chorus) Entry(shore.Clear ? "Mara’s song   ·   Fly from any shell" : "Mara’s song   ·   Silences Vesper",true);
         }
         if (!island && y < 582)
         {
@@ -362,7 +362,7 @@ public partial class Game
         Adjust("Sound effects",315,$"{log.Effects * 10}%",d => log.Effects = Math.Clamp(log.Effects+d,0,10));
         Adjust("Reduced motion",380,State(log.Still),_ => log.Still = !log.Still);
         Adjust("Larger text",445,State(log.Large),_ => log.Large = !log.Large);
-        Adjust("Hold to strike",510,State(log.Hold),_ => log.Hold = !log.Hold);
+        Adjust("Hold to strike ashore",510,State(log.Hold),_ => log.Hold = !log.Hold);
         Adjust("Half damage",575,State(log.Assist),_ => run.Assist = log.Assist = !log.Assist);
         Adjust("Fullscreen",640,State(GetWindow().Mode == Window.ModeEnum.Fullscreen),_ =>
         {
@@ -375,7 +375,7 @@ public partial class Game
     void Help()
     {
         Panel("At the helm","C O N T R O L S",854,760);
-        string[] inputs = ["Move", "Boost at sea / dodge ashore", "Ring pulse / strike", "Dock, ring bell or board", "Island chart ashore", "Pause"];
+        string[] inputs = ["Move", "Boost at sea / dodge ashore", log.Hold ? "Tap for Pulse / hold to strike" : "Tap for Pulse / tap to strike", "Dock, interact or board", "Island chart ashore", "Pause"];
         string[] keys = ["WASD or arrows", "Space", "F", "E", "M", "Esc"];
         string[] pad = ["Left stick", "B", "X", "A", "View", "Start"];
         for (int i=0;i<inputs.Length;i++)
@@ -388,7 +388,7 @@ public partial class Game
         Divider(720,528,635);
         Label("Your ship fires automatically. With mines, keep moving to deploy them.",720,576,20,Paper,text,775);
         Label("The arrows double just before gold. Dodge, then strike to counter.",720,614,20,Paper,text,775);
-        Label("Pulse repels enemies and clears blasts.",720,652,20,Paper,text,775);
+        Label("At sea, tap Pulse to interrupt close attacks and clear incoming blasts.",720,652,20,Paper,text,775);
         Label("Click markers to steer, the pier to land or action panels to use them.",720,690,20,Paper,text,775);
         Row("Back",720,750,390,Back);
     }

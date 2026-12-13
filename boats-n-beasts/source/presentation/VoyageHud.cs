@@ -43,7 +43,7 @@ public partial class Game
         if (run.Mode == VoyageMode.Returning) return "Casting off";
         if (run.Beach is { } shore)
         {
-            if (shore.Fishing) return !shore.Bite ? "Wait for a bite" : Pad ? "[ A ]   Reel in!" : "[ E ] or click to reel";
+            if (shore.Fishing) return shore.Bite ? "Reel now!" : "Wait for a bite";
             if (shore.LookingBack) return $"[ {Use} ]   Step away";
             if (shore.Sliding) return "Sliding to the rigger";
             if (shore.Flying) return shore.ToPort ? "Gliding to the pier" : shore.Chorus ? "Following Mara’s song" : "Gliding to the cove";
@@ -77,6 +77,7 @@ public partial class Game
             if (shore.DeliveryStop==Stop.Letter) return "Find Fig’s letter at the shrine";
             if (shore.DeliveryStop==Stop.Kite) return "Kite to the fishing cove";
             if (shore.DeliveryStop==Stop.Canvas) return "Sailcloth at the loft";
+            if (shore.DeliveryStop==Stop.Cook && shore.Delivering && shore.HasCatch) return "Bring Fig the letter and trout";
             if (shore.DeliveryStop==Stop.Cook) return shore.Delivering ? "Deliver Pip’s letter to Fig" : $"Bring the {Fish} to {Cook}";
             if (shore.GuideToLine) return "Return via the cargo line";
             if (run.LitHere && run.AtBell && shore.Sailcloth) return $"[ {Use} ]   Glide to the pier";
@@ -272,7 +273,7 @@ public partial class Game
             if (beach.Guarded && !ocean.Spyglass)
             {
                 Frame(new(487,757,466,47),new(Dark,.87f),new(Brass,.53f),11);
-                Label("Sal’s crew takes the first hit for you",720,779,23,Paper,title,433);
+                Label(beach.Clear ? "Sal’s crew will see you home" : "Sal’s crew takes the first hit for you",720,779,23,Paper,title,433);
             }
             if (ocean.Spyglass) DrawSpyglass();
             Frame(new(465,831,249,44),new(Dark,.87f),new(Brass,.53f),11);
@@ -326,10 +327,12 @@ public partial class Game
             var pool = ocean.Screen(run.Island.Position+beach.FloatPosition,.08f);
             float x = Mathf.Min(pool.X+238,1230);
             float y = Mathf.Min(pool.Y,797);
-            Frame(new(x-164,y-34,328,68),beach.Bite ? Brass : Dark,beach.Bite ? Dark : SeaGlass,16);
-            Label(Goal(),x,y,24,beach.Bite ? Dark : Paper,bold,292);
-            if (beach.Bite) DrawRect(new(x-142,y+22,284*beach.BiteRemaining,5),Dark);
-            Label("Move to cancel",x,y+56,19,Paper,bold,320,true);
+            Frame(new(x-164,y-48,328,96),beach.Bite ? Brass : Dark,beach.Bite ? Dark : SeaGlass,16);
+            Label(Goal(),x,y-18,24,beach.Bite ? Dark : Paper,bold,292);
+            string button = Pad ? "A" : "E or click";
+            Label(beach.Bite ? $"Press {button}" : $"Then press {button}",x,y+14,20,beach.Bite ? Dark : SeaGlass,bold,292);
+            if (beach.Bite) DrawRect(new(x-142,y+33,284*beach.BiteRemaining,5),Dark);
+            Label("Move to cancel",x,y+70,19,Paper,bold,320,true);
             return;
         }
         if (ocean.Impact > 0)
@@ -537,8 +540,9 @@ public partial class Game
         {
             bool hoverChord = !Pad && ChordPanel.HasPoint(GetLocalMousePosition());
             Frame(ChordPanel,hoverChord ? Ink : new(Dark,.87f),hoverChord ? Paper : Brass,13);
-            string cue = attackArmed ? $"Tap [ {Strike} ] again to send Mara’s Pulse" : $"[ {Strike} ]   Send Mara’s Pulse across the channel";
-            Label(cue,720,834,21,Paper,bold,636);
+            string cue = pulseWindow ? (attackArmed ? $"Tap [ {Strike} ] again to interrupt" : $"[ {Strike} ]   Interrupt now with Mara’s Pulse") :
+                attackArmed ? $"Tap [ {Strike} ] again to send Mara’s Pulse" : $"[ {Strike} ]   Send Mara’s Pulse across the channel";
+            Label(cue,720,834,21,pulseWindow ? Brass : Paper,bold,636);
         }
         else if (messageLife > 0) DrawDialogue();
         else if (beach is { Exploring:true, Secret:Secret.Chimes, Lights:>0 and <3 } song &&
@@ -575,7 +579,8 @@ public partial class Game
                 area.Dug && !area.Rigged && V2.Distance(area.Position,area.Site(Stop.Rigger)) < 420 ? "Take the brass block to the rigger under the torn sail" :
                 area.Available(Stop.GhostFlag) && V2.Distance(area.Position,area.Site(Stop.GhostFlag))<560 ? "Ghost flag   ·   Hit a foe with Pulse to restore 4 HP" :
                 area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
-                area.Nearby==Stop.Vista && area.Lantern && !area.Released ? "Sal’s crew will shield you from the first hit" :
+                area.Lantern && !area.Released && V2.Distance(area.Position,area.Site(Stop.Vista))<530 ?
+                    area.Clear ? "Float the lantern in memory of Sal’s crew" : "Float Sal’s lantern at the overlook to block one hit" :
                 area.Lantern && !area.Released && area.Lights>0 ? $"Mara’s shells   {area.Lights}/3   ·   Float Sal’s lantern at the overlook" :
                 area.Lights is >0 and <3 && area.Secret==Secret.Chimes ? $"Mara’s song   ·   {area.Lights}/3 shells on the eastern peaks" :
                 area.Lantern && !area.Released ? "Float Sal’s lantern at the overlook above your ship" :

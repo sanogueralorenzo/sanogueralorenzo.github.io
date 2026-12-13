@@ -106,6 +106,12 @@ public partial class OceanView3D : Node3D
             diveTravel = ReducedMotion ? V2.Zero : delta * (200 / Math.Max(200,delta.Length()));
             ev = ev with { End = ev.Position + diveTravel };
         }
+        if (Voyage.Beach == null && ev is { Kind:"kill", Value:1 })
+        {
+            var offset = ev.Position-Voyage.Position;
+            if (Math.Abs(offset.Y)<145 && Math.Abs(offset.X)<102) offset.X = MathF.CopySign(102,offset.X);
+            shoreEffects.Play(ev with { Kind="voice", Position=Voyage.Position+offset });
+        }
         if (Voyage.Beach != null || ev.Kind is "chord" or "swipe" or "note" or "slam" or "tidalWave" or "lightning") shoreEffects.Play(ev);
         else effects.Effect(ev);
     }
