@@ -130,7 +130,8 @@ public sealed partial class Voyage
             waveDelay -= dt;
             if (waveDelay <= 0) StartWave();
         }
-        PulseCooldown = Math.Max(0, PulseCooldown - dt);
+        PulseCooldown -= dt;
+        if (PulseCooldown < .0001f) PulseCooldown = 0;
         if (input.Attack && !attacking && PulseCooldown <= 0)
         {
             bool interrupted = false, connected = false;
@@ -142,6 +143,7 @@ public sealed partial class Voyage
                 Events.Add(new("refill",Position,gain));
             }
             Events.Add(new("pulse", Position, PulseRadius));
+            if (MarasPulse) Events.Add(new("chord", Position, PulseRadius));
             foreach (var e in Enemies)
             {
                 if (!InPulse(e)) continue;

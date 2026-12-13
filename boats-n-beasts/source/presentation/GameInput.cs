@@ -71,18 +71,14 @@ public partial class Game
             attackTapped = true;
             return;
         }
-        if (run.Stage==0 && run.Wave==0 && ocean.OverNell(screen))
+        if (run.CanAnswer && ocean.OverNell(screen))
         {
-            if (run.CanAnswer) interact = true;
+            interact = true;
             return;
         }
         diversion = null;
-        if (ocean.NoteTarget(screen) is V2 note)
-        {
-            destination = note;
-            return;
-        }
-        var point = ocean.WorldPoint(screen);
+        heldSteering = Steering();
+        var point = ocean.NoteTarget(screen) ?? ocean.WorldPoint(screen);
         foreach (var marker in seaMarkers)
             if (marker.Bounds.HasPoint(cursor) || marker.Arrow.DistanceSquaredTo(cursor) <= 26*26)
                 point = marker.Target;

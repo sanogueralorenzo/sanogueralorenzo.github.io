@@ -5,6 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class ShoreEffects : Node3D
 {
+    const float MelodyRadius = 1.72f;
     static readonly Color Gold = new("ffce4e"), Pearl = new("fff5cc"), Foam = new("6affed"), Red = new("ff4737"), Navy = new("271933");
     readonly List<(GameEvent Ev, float At, float Life)> sparks = new();
     EffectsGeometry paint = null!;
@@ -34,6 +35,7 @@ public partial class ShoreEffects : Node3D
         float life = ev.Kind switch
         {
             "burrow" or "rise" => .72f,
+            "chord" => .8f,
             "counter" or "echo" => .32f,
             "swipe" or "note" => .27f,
             "slam" or "bloomExplosion" or "tide" or "tidalWave" or "riposte" => .42f,
@@ -86,7 +88,39 @@ public partial class ShoreEffects : Node3D
             if (v.ChimeActive(i)) Note(p,still ? 0 : Mathf.Sin((t-1)*1.44f),1,Gold,to);
             from = to;
         }
+        if (v.MarasPulse || v.Notes < StartingArea.Chimes.Length)
+            Melody(Point(v.Position,.08f),v.Notes,MelodyRadius,0,still);
     }
+
+    void Melody(Vector3 p,int count,float radius,float t,bool still)
+    {
+        float fade = 1-t*t;
+        float spread = .32f+1.76f*t;
+        for (int i=0;i<count;i++)
+        {
+            float a = Mathf.Pi*.5f+(1-i)*spread;
+            float wave = still ? 0 : Mathf.Sin(time*4-i);
+            float scale = .8f+1.35f*Mathf.Sin(t*Mathf.Pi);
+            Note(p+Polar(a,radius),wave,scale*fade,Gold,carried:true);
+            if (count<StartingArea.Chimes.Length) continue;
+            for (int side=-1;side<=1;side+=2)
+            {
+                float gap = .3f*scale/radius;
+                float span = (1-i)*side==1 ? .74f-.48f*t : spread*.45f-gap;
+                if (span<.03f) continue;
+                float start = a+side*gap;
+                span *= side;
+                paint.Arc(p,radius,start,span,.026f,new(Gold,fade));
+                paint.Arc(p,radius+.1f,start,span*.77f,.014f,new(Pearl,fade));
+                var tip = p+Polar(start+span,radius);
+                var ray = Vector3.Up*.19f*fade;
+                var across = Vector3.Right*.06f*fade;
+                paint.Triangle(tip-ray,tip+across,tip-across,new(Gold,fade));
+                paint.Triangle(tip+ray,tip+across,tip-across,new(Pearl,fade));
+            }
+        }
+    }
+
     public void Sync(Voyage v, float clock, float finale, bool still)
     {
         notes.Clear();
@@ -164,15 +198,15 @@ public partial class ShoreEffects : Node3D
         }
     }
 
-    void Note(Vector3 p,float wave,float scale,Color wake,V2? chime=null)
+    void Note(Vector3 p,float wave,float scale,Color wake,V2? chime=null,bool carried=false)
     {
-        paint.Arc(p,(.22f+.04f*wave)*scale,0,Mathf.Tau,.014f,new(wake,.75f),24);
+        if (!carried) paint.Arc(p,(.22f+.04f*wave)*scale,0,Mathf.Tau,.014f,new(wake,.75f),24);
         p.Y += (.26f+.09f*wave)*scale;
         Disc(p,.13f*scale,Gold);
         Disc(p,.082f*scale,Pearl);
         var stem = p+new Vector3(.087f,0,0)*scale;
         var top = stem+new Vector3(.048f,.33f,-.26f)*scale;
-        if (scale>.35f) notes.Add((p,top,chime));
+        if (!carried && scale>.35f) notes.Add((p,top,chime));
         paint.Ribbon(stem,top,.028f*scale,.028f*scale,Pearl);
         paint.Ribbon(top,top+new Vector3(.17f,-.11f,.07f)*scale,.062f*scale,.008f*scale,Gold);
     }
@@ -468,6 +502,12 @@ public partial class ShoreEffects : Node3D
                 continue;
             }
             float t = (time - at) / life;
+            if (ev.Kind=="chord")
+            {
+                if (atSea && !still)
+                    Melody(Point(ev.Position,.08f),StartingArea.Chimes.Length,Mathf.Lerp(MelodyRadius,ev.Value*.01f,t),t,false);
+                continue;
+            }
             if (ev.Kind is "swipe" or "note")
             {
                 Impact(ev,t,atSea ? .17f : .46f);

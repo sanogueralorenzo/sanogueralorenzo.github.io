@@ -122,7 +122,7 @@ public sealed partial class Shore
         if (LookingBack) visitedOverlook = true;
         if (Watch(dt,move)) return;
         Move(dt, move);
-        if ((Delivering || HasCatch) && !passedCook && (Nearby==Stop.Cook || BeaconLit && Position.Y>Headlands.Port.Y+235)) passedCook = true;
+        passedCook = (Delivering || HasCatch) && (passedCook || Nearby==Stop.Cook || BeaconLit && Position.Y>Headlands.Port.Y+235);
         if ((GuideToLoft || Delivering) && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 42*42)
         {
             if (BeaconLit) visitedLoft = true;

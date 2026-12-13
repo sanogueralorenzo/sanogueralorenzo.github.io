@@ -171,6 +171,7 @@ public partial class VoyageAudio
         Add("lightning", .54f, -12, t => Spark(t) + .4f * Blast(t) + (t > .069f ? Spark(t - .069f) : 0), .12f, 190);
         Add("ember", .63f, -12, t => Swish(t, 245) + spray * Decay(t, 7) * Sin(27 * t), .1f, 210);
         Add("tide", .92f, -11, t => Swish(t, 316) + (.51f * rumble + .22f * Sin(121 * t + 134 * t * t)) * Decay(t, 4), .08f, 200);
+        Add("chord", 2.14f, -12, t => Bell(440, t) + Bell(523.25f, t-.07f) + Bell(587.33f, t-.14f));
         Add("pulse", .84f, -12, t => Impact(t, 132) + Decay(t, 4) *
             (.33f * Sin(293.66f * t + .87f * Sin(11 * t)) + .23f * Sin(t * 440) + .7f * rumble));
         Add("interrupt", .68f, -12, t => Bell(1174.66f, t) + .84f * Bell(1760, t - .079f), gap: 320);

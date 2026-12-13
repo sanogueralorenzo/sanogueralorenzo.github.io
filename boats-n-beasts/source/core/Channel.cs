@@ -4,7 +4,7 @@ namespace BoatsNBeasts.Core;
 public sealed partial class Voyage
 {
     public bool Answered { get; private set; }
-    public bool CanAnswer => Stage == 0 && Wave == 0 && !Answered && Vector2.DistanceSquared(Position,StartingArea.Spawn) < 260*260;
+    public bool CanAnswer => Stage == 0 && !SeaClear && !Answered && Vector2.DistanceSquared(Position,StartingArea.Spawn) < 260*260;
     public Vector2 ReplyFrom { get; private set; }
     public float ReplyAge { get; private set; }
     int chimes;

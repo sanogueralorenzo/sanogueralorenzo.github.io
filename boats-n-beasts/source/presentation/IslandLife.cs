@@ -140,7 +140,7 @@ public partial class Game
             case "tea": Say("Clover",run.Beach!.Honey ? "Wild honey! Now you can dodge early and still counter." :
                 "Steady hands, Captain. Dodge early and you can still counter.",5); break;
             case "canvas": Say("Sailmaker’s loft","Enough silk for a kite. Glide to the pier after lighting the bell.",5); break;
-            case "bottle": Say("Mara’s map","“Past the tea house, before the loft. Dig under my red flag.”",6); break;
+            case "bottle": Say("Mara’s map","“Past the tea house, before the loft.”",6,sketch:true); break;
             case "gull":
                 Say("Nell",Received(5) ? "She knew your bell before I did. Each Pulse brings back 35 boost." :
                     "Pickle! You found my lookout. She’ll bring back 35 boost with each Pulse.",5);

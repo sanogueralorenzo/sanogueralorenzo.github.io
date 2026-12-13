@@ -154,6 +154,14 @@ public partial class Game
 
     void DrawDialogue()
     {
+        if (mapNote)
+        {
+            Frame(new(379,690,682,95),new(Dark,.93f),Brass,15);
+            Label(speaker,720,712,15,Brass,bold,636);
+            Label(message,720,741,22,Paper,title,636);
+            TreasureMap();
+            return;
+        }
         int lift = firstLine.Length > 0 ? 30 : 0;
         Frame(new(365,789-lift,710,88+lift),new(Dark,.93f),new(Brass,.45f),13);
         Label(speaker,720,812-lift,15,Brass,bold,636);

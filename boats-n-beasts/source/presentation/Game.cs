@@ -104,8 +104,10 @@ public partial class Game : Node2D
         QueueRedraw();
     }
 
-    void Say(string who, string line, float duration = 3.6f)
+    bool mapNote;
+    void Say(string who, string line, float duration = 3.6f, bool sketch = false)
     {
+        mapNote = sketch;
         speaker = who.ToUpperInvariant();
         int split = -1;
         if (title.GetStringSize(line,fontSize:24).X > 664)
