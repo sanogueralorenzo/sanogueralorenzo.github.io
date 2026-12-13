@@ -146,7 +146,7 @@ public sealed partial class Voyage
         if (Gift.HasFlag(Blessing.Tide) && IsBoosting && (tideClock -= dt) <= 0)
         {
             tideClock = .34f;
-            Events.Add(new("aura", Position, 210));
+            Events.Add(new("tidalWave", Position, 210));
             foreach (var e in Enemies)
                 if (Vector2.Distance(e.Position, Position) < 210 + e.Radius) Hit(e, 18);
         }
@@ -423,13 +423,13 @@ public sealed partial class Voyage
             if (next != null)
             {
                 fireClock = .35f;
-                Events.Add(new("arc", e.Position, 0, next.Position));
+                Events.Add(new("lightning", e.Position, 0, next.Position));
                 Hit(next, 23);
             }
             else if (e.Health>0)
             {
                 fireClock = .65f;
-                Events.Add(new("arc",Position,0,e.Position));
+                Events.Add(new("lightning",Position,0,e.Position));
                 e.Health -= 12;
             }
         }

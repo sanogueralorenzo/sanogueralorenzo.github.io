@@ -214,7 +214,7 @@ public sealed partial class Shore
                 Velocity = dashVector * 190;
                 if (!Exploring && gift.HasFlag(Blessing.Tide))
                 {
-                    events.Add(new("tide", Position, 160));
+                    events.Add(new("tidalWave", Position, 160));
                     foreach (var enemy in Enemies)
                     {
                         if (enemy.Emerging || Vector2.Distance(enemy.Position, Position) >= 160 + enemy.Radius) continue;

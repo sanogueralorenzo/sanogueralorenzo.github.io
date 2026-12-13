@@ -88,7 +88,7 @@ public partial class OceanView3D : Node3D
             diveTravel = ReducedMotion ? V2.Zero : delta * (200 / Math.Max(200,delta.Length()));
             ev = ev with { End = ev.Position + diveTravel };
         }
-        if (Voyage.Beach != null || ev.Kind is "swipe" or "note" or "slam") shoreEffects.Play(ev);
+        if (Voyage.Beach != null || ev.Kind is "swipe" or "note" or "slam" or "tidalWave" or "lightning") shoreEffects.Play(ev);
         else effects.Effect(ev);
     }
 

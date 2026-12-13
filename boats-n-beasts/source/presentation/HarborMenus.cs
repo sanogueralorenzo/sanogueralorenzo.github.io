@@ -102,7 +102,8 @@ public partial class Game
 
     void AtAnchor()
     {
-        Panel("At anchor",run.Choosing ? "The Fork" : run.Beach == null ? $"Sailing to {Port}" : Port,1030,690);
+        string location = run.Choosing ? "The Fork" : run.Beach == null ? $"Sailing to {Port}" : Port;
+        Panel("At anchor",controllerLost && !Pad ? "Controller disconnected   ·   Reconnect or use the keyboard" : location,1030,690);
         Label(Goal(),720,282,24,Paper,bold,870);
         DrawLine(new(678,338),new(678,724),new(Brass,.4f),1.5f);
         Label($"{Mathf.CeilToInt(run.Health)} HP   ·   {banked} silver earned",451,363,20,SeaGlass,bold,360);

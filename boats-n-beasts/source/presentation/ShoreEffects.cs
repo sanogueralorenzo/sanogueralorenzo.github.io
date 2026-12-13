@@ -23,7 +23,7 @@ public partial class ShoreEffects : Node3D
         {
             "counter" or "echo" => .32f,
             "swipe" or "note" => .27f,
-            "slam" or "bloomExplosion" or "tide" or "riposte" => .42f,
+            "slam" or "bloomExplosion" or "tide" or "tidalWave" or "riposte" => .42f,
             "slash" or "lightning" or "dash" => .23f,
             "kill" or "bell" or "relic" => .85f,
             "hit" or "ember" => .27f,
@@ -132,7 +132,7 @@ public partial class ShoreEffects : Node3D
         if (v.CompassGuard > 0 && v.Mode is VoyageMode.Sailing or VoyageMode.Ashore)
             Compass(shore == null ? Point(v.Position,.1f) : Point(shore.Position,.28f),
                 shore == null ? 1.19f : .72f, v.CompassGuard/Voyage.RescueDuration, still);
-        Sparks(shore == null);
+        Sparks(shore == null,v.Gift);
         if (shore is { Exploring:false }) CounterMark(shore);
         paint.End();
     }
@@ -257,7 +257,51 @@ public partial class ShoreEffects : Node3D
         }
         Warnings(shore.Warnings,.25f);
     }
-    void Sparks(bool atSea)
+    static readonly Color Violet = new("ba92ff"), Flame = new("ff9146");
+
+    void TideWave(Vector3 p,float radius,float t,Blessing gifts)
+    {
+        float size = radius*Mathf.Sqrt(t), fade = 1-t*t;
+        var crest = gifts.HasFlag(Blessing.Ember) ? Flame : gifts.HasFlag(Blessing.Storm) ? Violet : Pearl;
+        for (int i=0;i<6;i++)
+        {
+            float a = i*Mathf.Tau/6 + t*.42f;
+            paint.Arc(p,size,a,.86f,.028f*fade,new(Foam,fade*.84f),9);
+            paint.Arc(p,size+.055f,a+.28f,.32f,.018f*fade,new(Pearl,fade),5);
+            var last = p+Polar(a,size);
+            for (int j=1;j<=8;j++)
+            {
+                float u = j/8f, curl = Mathf.Sin(u*Mathf.Pi);
+                var next = p+Polar(a+.86f*u,size-.18f*curl)+Vector3.Up*(curl*.28f*fade);
+                paint.Ribbon(last,next,.04f*fade,.045f*fade,new(crest,fade));
+                last = next;
+            }
+        }
+    }
+
+    void StormBolt(Vector3 from,Vector3 to,float t,bool burning)
+    {
+        var side = (to-from).Cross(Vector3.Up).Normalized();
+        var bend = side*(.17f+.44f*Mathf.Abs(side.X))+Vector3.Up*.83f;
+        var last = from;
+        for (int i=1;i<=9;i++)
+        {
+            float u = i/9f, arch = Mathf.Sin(u*Mathf.Pi);
+            var next = from.Lerp(to,u)+arch*(bend+side*(i%2==0 ? -.17f : .17f));
+            float width = .09f*(1-t*t);
+            var color = burning ? Violet.Lerp(Flame,u) : Violet;
+            paint.Ribbon(last,next,width,width,new(color,1-t*t));
+            paint.Ribbon(last,next,width*.36f,width*.36f,new(Pearl,1-t));
+            last = next;
+        }
+        for (int i=0;i<5;i++)
+        {
+            var tip = to+Polar(i*Mathf.Tau/5,.13f+.42f*t);
+            paint.Ribbon(to,tip,.052f*(1-t),0,new(burning ? Flame : Pearl,1-t));
+        }
+    }
+
+    void Sparks(bool atSea,Blessing gifts)
     {
         sparks.RemoveAll(s => time >= s.At + s.Life);
         foreach (var (ev, at, life) in sparks)
@@ -272,7 +316,7 @@ public partial class ShoreEffects : Node3D
             var target = Point(ev.End, .42f);
             var color = ev.Kind switch
             {
-                "slam" or "bloomExplosion" or "ember" => Red, "lightning" or "dash" or "tide" => Foam, _ => Gold
+                "slam" or "bloomExplosion" or "ember" => Red, "tide" => Foam, _ => Gold
             };
             if (ev.Kind is "slash" or "counter")
             {
@@ -316,17 +360,12 @@ public partial class ShoreEffects : Node3D
                 }
                 paint.Arc(target,.32f+t*.45f,0,Mathf.Tau,.044f*(1-t),Pearl);
             }
-            else if (ev.Kind is "dash" or "lightning")
-            {
-                var last = p;
-                for (int i = 1; i <= 10; i++)
-                {
-                    var tip = p.Lerp(target, i * .10f);
-                    if (i < 10 && ev.Kind == "lightning") tip += Polar(i * 2.8f, .087f);
-                    paint.Ribbon(last, tip, .026f, .048f, new(Foam,1-t));
-                    last = tip;
-                }
-            }
+            else if (ev.Kind=="lightning")
+                StormBolt(p+Vector3.Up*.35f,target+Vector3.Up*.35f,t,gifts.HasFlag(Blessing.Ember));
+            else if (ev.Kind=="tidalWave")
+                TideWave(p,ev.Value*.01f,t,gifts);
+            else if (ev.Kind=="dash")
+                paint.Ribbon(p,target,.026f,.048f,new(Foam,1-t));
             else
             {
                 float r = ev.Kind is "slam" or "bloomExplosion" or "tide" ? ev.Value * .01f : ev.Kind is "hit" or "ember" ? .28f : 1;

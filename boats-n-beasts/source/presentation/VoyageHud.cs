@@ -365,8 +365,18 @@ public partial class Game
         float ratio = Math.Max(1,Math.Max(Math.Abs(delta.X)/597,Math.Abs(delta.Y)/282));
         var pos = center + delta / ratio;
         var dir = ratio > 1 ? delta.Normalized() : Vector2.Down;
-        if (ratio == 1) pos -= Vector2.Down*46;
-        float offset = dir.Y < -.5f ? 30 : -30;
+        float side = name.Length == 0 ? 0 : 1-Mathf.SmoothStep(205,338,pos.Y);
+        float sign = target == Itinerary.Village ? -1 : 1;
+        float edge = Mathf.SmoothStep(1130,1200,sign > 0 ? pos.X : 1440-pos.X);
+        if (ratio == 1)
+        {
+            dir = new Vector2(-side*sign,1-side).Normalized();
+            pos -= dir*46;
+        }
+        float shift = sign*side*(ratio == 1 ? 132 : 178);
+        var arrow = pos;
+        pos.X = Mathf.Clamp(pos.X + shift,120,1320);
+        float offset = Mathf.Lerp(dir.Y < -.5f ? 30 : -30,60*edge,Mathf.SmoothStep(.75f,1,side));
         if (run.Choosing && seaMarkers.Count>0)
         {
             var other = seaMarkers[0].Bounds.GetCenter();
@@ -377,11 +387,10 @@ public partial class Game
                 else pos.Y = other.Y + (other.Y<450 ? 100 : -100) - offset;
             }
         }
-        var tip = pos + dir * (7 + Mathf.Sin(clock * 3)*3);
+        var tip = arrow + dir * (7 + Mathf.Sin(clock * 3)*3);
         DrawColoredPolygon([tip+dir*22,tip-dir*7+dir.Orthogonal()*14,tip-dir*7-dir.Orthogonal()*14],Dark);
         DrawColoredPolygon([tip+dir*17,tip-dir*4+dir.Orthogonal()*10,tip-dir*4-dir.Orthogonal()*10],color);
         pos.Y += offset;
-        pos.X = Mathf.Clamp(pos.X,120,1320);
         var bounds = name.Length == 0 ? default : new Rect2(pos.X-101,pos.Y-19,202,38);
         if (run.Beach == null) seaMarkers.Add((bounds,tip,course ?? target));
         if (name.Length == 0) return;

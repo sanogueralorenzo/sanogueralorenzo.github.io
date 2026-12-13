@@ -115,6 +115,8 @@ public partial class Game : Node2D
             sound.Cue(ev.Kind switch
             {
                 "boostStart" when run.Tailwind => "windBoost",
+                "tidalWave" => run.Beach == null ? "aura" : "tide",
+                "lightning" when run.Beach == null => "arc",
                 "lantern" => $"note{(int)ev.Value}",
                 "slash" when ev.Value == 3 => "finish",
                 "slash" when ev.Value == 2 => "backhand",
@@ -313,14 +315,21 @@ public partial class Game : Node2D
         GetTree().Quit();
     }
 
+    bool controllerLost;
     void ConnectionChanged(long id, bool on)
     {
-        if (on || id != device) return;
+        if (on)
+        {
+            controllerLost = false;
+            return;
+        }
+        if (id != device) return;
         device = -1;
-        if (Playing) Pause();
+        if (Playing) Pause(true);
     }
-    void Pause()
+    void Pause(bool disconnected = false)
     {
+        controllerLost = disconnected;
         paused = true;
         ShowPage(Page.Pause);
     }
