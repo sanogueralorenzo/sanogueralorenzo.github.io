@@ -353,7 +353,8 @@ public partial class Game
         KeyLabel("You are here",653,SeaGlass);
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
-        string trail = shore.Seeking ? "Recover the scrap" : shore.DeliveryStop!=Stop.None ? shore.Delivering ? "Letter delivery" : "Fish delivery" :
+        string trail = shore.Seeking ? "Recover the scrap" : shore.DeliveryStop==Stop.Letter ? "Trail to the shrine" :
+            shore.DeliveryStop!=Stop.None ? shore.Delivering ? "Letter delivery" : "Fish delivery" :
             shore.BeaconLit ? "Walk to the pier" : shore.Exploring && shore.GuideToOverlook(false) ? "Beacon via overlook" : "Beacon trail";
         KeyLabel(trail,697,SeaGlass);
         if (showRide)

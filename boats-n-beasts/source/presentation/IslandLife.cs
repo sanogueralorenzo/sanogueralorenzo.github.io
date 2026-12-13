@@ -148,7 +148,8 @@ public partial class Game
             case "hoard": Say("Two silver","“Our first haul! Keep my half safe.”  — Mara",6); break;
             case "honey": Say("Wild honey","Light on your feet. Dodge recovers faster on Blossom."); break;
             case "delivered" when ev.Value>0:
-                Say("Fig","A letter! Take Pip’s bell. Pulse every four seconds. Stew for you both!",5);
+                Say("Fig",Received(0) ? "He drew the stove again! Stew for two. Pip’s bell recharges Pulse in four seconds." :
+                    "My boy’s alive! Save him a bowl. His bell recharges Pulse in four seconds.",5);
                 break;
             case "delivered": Say("Fig",Received(0) ? "He drew the stove again! Take his bell. Four seconds to recharge." :
                 "My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;

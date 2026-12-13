@@ -64,6 +64,7 @@ public partial class Game
             }
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
+            if (shore.DeliveryStop==Stop.Letter) return "Find Fig’s letter at the shrine";
             if (shore.DeliveryStop==Stop.Kite) return "Kite to the fishing cove";
             if (shore.DeliveryStop==Stop.Canvas) return "Sailcloth at the loft";
             if (shore.DeliveryStop==Stop.Cook) return shore.Delivering ? "Deliver Pip’s letter to Fig" : $"Bring the {Fish} to {Cook}";
@@ -199,6 +200,40 @@ public partial class Game
         }
     }
 
+    GradientTexture2D? glassShade;
+    void DrawSpyglass()
+    {
+        var center = new Vector2(720,426);
+        float rim = Canvas.Size.Length()*.25f;
+        DrawArc(center,369+rim,0,Mathf.Tau,160,new(Dark,.94f),2*rim);
+        glassShade ??= new GradientTexture2D
+        {
+            Fill = GradientTexture2D.FillEnum.Radial, FillFrom = Vector2.One*.5f, FillTo = new(1,.5f),
+            Gradient = new Gradient
+            {
+                Offsets = [.72f,.9f,.985f,1],
+                Colors = [new(Dark,0),new(Dark,.09f),new(Dark,.41f),new(Dark,0)]
+            }
+        };
+        DrawTextureRect(glassShade,new(center-Vector2.One*373,Vector2.One*746),false);
+        DrawArc(center,376,0,Mathf.Tau,160,Dark,23,true);
+        DrawArc(center,376,0,Mathf.Tau,160,new("956034"),16,true);
+        DrawArc(center,382,0,Mathf.Tau,160,Brass,4,true);
+        DrawArc(center,370,0,Mathf.Tau,160,Brass,3,true);
+        DrawArc(center,377,3.43f,5.71f,65,new(Paper,.65f),8,true);
+        DrawArc(center,355,3.68f,4.26f,33,new(Paper,.41f),5,true);
+        for (int i=0;i<72;i++)
+        {
+            var axis = Vector2.FromAngle(Mathf.Tau*i/72);
+            DrawLine(center+axis*388,center+axis*(i%3==0 ? 403 : 394),new(Brass,.73f),i%3==0 ? 3 : 2,true);
+            if (i%9!=0) continue;
+            var p = center+axis*376;
+            Jewel(p,12,Dark);
+            Jewel(p,9,Brass);
+            Jewel(p,5,i%18==0 ? SeaGlass : Ink);
+        }
+    }
+
     void DrawVoyage()
     {
         var beach = run.Beach;
@@ -218,14 +253,7 @@ public partial class Game
                 Frame(new(487,757,466,47),new(Dark,.87f),new(Brass,.53f),11);
                 Label("Sal’s crew takes the first hit for you",720,779,23,Paper,title,433);
             }
-            if (ocean.Spyglass)
-            {
-                var center = new Vector2(720,450);
-                float rim = Canvas.Size.Length()*.25f;
-                DrawArc(center,390+rim,0,Mathf.Tau,160,new(Dark,.94f),2*rim);
-                DrawArc(center,390,0,Mathf.Tau,160,Brass,6,true);
-                DrawArc(center,380,0,Mathf.Tau,160,Dark,3,true);
-            }
+            if (ocean.Spyglass) DrawSpyglass();
             Frame(new(465,831,249,44),new(Dark,.87f),new(Brass,.53f),11);
             Label(Goal(),589,853,19,Paper,bold,231,true);
             Frame(SpyglassPanel,new(Dark,.87f),new(Brass,.53f),11);
@@ -508,6 +536,7 @@ public partial class Game
                 area.DeliveryStop==Stop.Canvas ? "Take sailcloth to fly Pip’s letter home" :
                 area.Delivering && area.Sailcloth && !area.BeaconLit && area.DeliveryStop!=Stop.Cook ? "Light the beacon, then glide back to Fig" :
                 area.Delivering ? "Take the letter to Fig at the striped stall by the pier" :
+                area.DeliveryStop==Stop.Letter ? "Ride the kite back to the cove once you have the letter" :
                 area.AskedWren && !area.Mail && area.Position.X < -1100 ? "Find Fig’s letter at the northwest shrine" :
                 area.HasCatch && area.Secret==Secret.Relay ? CodDelivery :
                 area.HasCatch ? $"Bring the {Fish} to {Cook} by the pier" :

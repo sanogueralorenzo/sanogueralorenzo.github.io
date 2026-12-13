@@ -31,13 +31,25 @@ public sealed partial class Shore
     public Crossing? Ladder => !Flying && Exploring ? Map.LadderAt(Position) : null;
     public bool Climbing => Ladder.HasValue;
     public bool Exploring => Wave == 0 || Clear;
-    public Stop DeliveryStop => (Delivering || HasCatch) && !passedCook && Exploring ? Map.UphillArea(Flying ? Destination : Position) switch
+    public Stop DeliveryStop
     {
-        7 or 8 when Delivering && !BeaconLit && !visitedKite => Stop.Kite,
-        15 or 12 when Delivering && !BeaconLit && !Sailcloth && !passedCloth => Stop.Canvas,
-        0 or 2 => Stop.Cook,
-        _ => Stop.None
-    } : Stop.None;
+        get
+        {
+            if (!Exploring) return Stop.None;
+            bool shrine = AskedWren && !Mail && !BeaconLit && !Flying;
+            bool cook = (Delivering || HasCatch) && !passedCook;
+            if (!shrine && !cook) return Stop.None;
+            return Map.UphillArea(Flying ? Destination : Position) switch
+            {
+                6 or 7 or 8 or 9 when shrine => Stop.Letter,
+                7 or 8 when Delivering && !BeaconLit && !visitedKite => Stop.Kite,
+                15 or 12 when Delivering && !BeaconLit && !Sailcloth && !passedCloth => Stop.Canvas,
+                0 or 2 when cook => Stop.Cook,
+                _ => Stop.None
+            };
+        }
+    }
+
     public Vector2 Waypoint(bool back)
     {
         var offset = Position-Beacon;
@@ -51,6 +63,8 @@ public sealed partial class Shore
             var overlook = Map.Areas[Map.Summit.From];
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
         }
+        if (delivery==Stop.Letter && Vector2.Distance(Position,Map.Areas[8].Center)<Map.Areas[8].Radius)
+            return Site(Stop.Letter);
         if (delivery==Stop.Kite && Vector2.Distance(Position,Map.Areas[7].Center)<Map.Areas[7].Radius)
             return Site(Stop.Kite);
         if (delivery==Stop.Cook && Vector2.Distance(Position,Headlands.Port)<Map.Areas[0].Radius)
@@ -58,7 +72,7 @@ public sealed partial class Shore
             var inn = Site(Stop.Inn);
             return (Position.X-inn.X)*inn.X>0 ? new Vector2(inn.X*.65f,inn.Y+150) : Site(Stop.Cook);
         }
-        return Map.Guide(Position,back || delivery==Stop.Cook,GuideToLine);
+        return Map.Guide(Position,back,GuideToLine,delivery);
     }
     public float Elevation => Flying ? FlightHeight : Exploring ? Map.Height(Position,CarPosition) : Map.Peak;
     readonly int island;

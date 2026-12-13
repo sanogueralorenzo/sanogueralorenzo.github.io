@@ -49,7 +49,7 @@ public sealed class Headlands
     public readonly Crossing[] Trails;
     public readonly (int Area, Terrace Hill)[] Slopes;
 
-    readonly int[] ascent, uphill, downhill;
+    readonly int[] ascent, uphill, downhill, shrine;
     public Vector2 Pine { get; }
 
     public Headlands(uint style)
@@ -223,6 +223,8 @@ public sealed class Headlands
             downhill[ascent[i]] = ascent[i-1];
         }
         if (style==1) downhill[13] = 8;
+        shrine = style==0 ? [.. uphill] : [];
+        if (style==0) shrine[7] = 8;
     }
 
     static Terrace[] Backcountry(uint style) => style switch
@@ -309,9 +311,9 @@ public sealed class Headlands
         var point = shore.Flying ? shore.Destination : shore.Position;
         var delivery = shore.DeliveryStop;
         bool back = shore.BeaconLit || delivery==Stop.Cook;
-        var next = back ? downhill : uphill;
+        var next = delivery==Stop.Letter ? shrine : back ? downhill : uphill;
         var (area,onTrail) = Locate(point,next);
-        int end = delivery switch { Stop.Kite => 7, Stop.Canvas => 12, _ => back ? 0 : 5 };
+        int end = delivery switch { Stop.Letter => 8, Stop.Kite => 7, Stop.Canvas => 12, _ => back ? 0 : 5 };
         while (area != end)
         {
             if (area==Summit.From && !back)
@@ -328,9 +330,9 @@ public sealed class Headlands
         yield return delivery!=Stop.None ? shore.Site(delivery) : back ? Jetty : Shore.Beacon;
     }
 
-    public Vector2 Guide(Vector2 point,bool back,bool cargoLine)
+    public Vector2 Guide(Vector2 point,bool back,bool cargoLine,Stop delivery)
     {
-        var goal = TrailGoal(point,back,cargoLine);
+        var goal = TrailGoal(point,back || delivery==Stop.Cook,cargoLine,delivery);
         var direction = OceanWorld.Unit(goal-point);
         foreach (var (center,radius) in landmarks)
         {
@@ -346,9 +348,9 @@ public sealed class Headlands
         return goal;
     }
 
-    Vector2 TrailGoal(Vector2 point,bool back,bool cargoLine)
+    Vector2 TrailGoal(Vector2 point,bool back,bool cargoLine,Stop delivery)
     {
-        var next = back ? downhill : uphill;
+        var next = delivery==Stop.Letter ? shrine : back ? downhill : uphill;
         var (area,onTrail) = Locate(point,next);
         if (onTrail) return Areas[area].Center;
         if (cargoLine && area==Summit.From) return RunnerStart;

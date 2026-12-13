@@ -49,6 +49,7 @@ public partial class Game
         }
         else if (Received(i)) return;
         log.Letters |= 1 << i;
+        speaker += "   ·   NEW POST AT THE HARBOR";
         newLetters |= 1 << i;
         letter = (newLetters & (1 << 4)) != 0 ? 4 : i;
     }

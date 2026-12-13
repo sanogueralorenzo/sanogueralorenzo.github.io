@@ -88,7 +88,8 @@ public sealed partial class Shore
     };
     public bool HasSilk, Sewn;
     public bool SalvagedFlag, FreedGull, FoundMap, Unearthed, Mail, Honey, AskedWren, Tea, Sailcloth, LookingBack;
-    public bool LetterReturned, Oiled, Lantern, Released, Guarded;
+    public bool LetterReturned, Oiled, Released, Guarded;
+    public bool Lantern { get; private set; }
     public bool HasCatch => Caught && !Fed;
     public bool Delivering => Mail && !LetterReturned;
     public bool Caught, Fed, Drank, Dug, Rigged, Fishing, Surveying, Surveyed, Asked;
@@ -109,6 +110,12 @@ public sealed partial class Shore
         heldDirection = move.LengthSquared() > .1f ? Vector2.Normalize(move) : default;
         Velocity = default;
         DashTime = dashBuffer = 0;
+    }
+
+    public void TakeLantern()
+    {
+        Lantern = true;
+        visitedOverlook = false;
     }
 
     public void Cast()
@@ -282,7 +289,7 @@ public sealed partial class Voyage
                 }
                 break;
             case Stop.Sal:
-                shore.Lantern = true;
+                shore.TakeLantern();
                 Tell("sal");
                 break;
             case Stop.Vista:

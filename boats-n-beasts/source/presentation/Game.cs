@@ -136,7 +136,6 @@ public partial class Game : Node2D
             }, ev.Position.X - (run.Beach?.Position.X ?? run.Position.X));
         ocean.Effect(ev);
         PortEvent(ev);
-        CollectLetter(ev.Kind);
         switch (ev.Kind)
         {
             case "dock" when run.Stage==0 && run.Mode==VoyageMode.Landing:
@@ -261,6 +260,7 @@ public partial class Game : Node2D
                 if (payment > 0) recovery += $" · +{payment:0} silver";
                 break;
         }
+        CollectLetter(ev.Kind);
     }
 
     public override void _Process(double delta)
@@ -337,8 +337,9 @@ public partial class Game : Node2D
             if (run.Deckhand == Stop.Diver) Say("Minnow","My spoon says the tide’s turning. Keep moving so I can lay mines.",5);
             else if (run.Deckhand == Stop.Hunter) Say("Pike","Lights in the storm, Captain. I’ll pull them in close.",5);
             else if (run.Choosing && log.Wins > 0)
-                Say("Mara   ·   back home", ForkStory() ?? (Received(1) ? "Pick a course, Captain. I’ll put the kettle on." :
-                    "Did you light all four lamps in Lantern Village?"), 5);
+                Say("Mara   ·   back home", ForkStory() ?? (!Received(1) ? "Did you light all four lamps in Lantern Village?" :
+                    !Received(6) ? "Try Lantern Village. Lark hid her silk under the red sails." :
+                    "Pick a course, Captain. I’ll put the kettle on."), 5);
             else Say("Nell", run.Choosing ? "The wreck has crew for hire. You’ll reload faster on the last crossing." : "Those lights in the storm are moving.");
         }
         else if (run.Mode == VoyageMode.Landing) messageLife = counterLife = 0;

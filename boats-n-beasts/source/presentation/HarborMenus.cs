@@ -125,7 +125,7 @@ public partial class Game
         Row("Controls",451,chart ? 579 : 542,342,() => Open(Page.Help));
         Row("Options",451,chart ? 644 : 614,342,() => Open(Page.Settings));
         Row("Return to harbor",451,chart ? 709 : 686,342,() => Open(Page.Leave));
-        Label($"{log.Silver} silver in your purse",451,chart ? 763 : 750,19,Mist,text,370);
+        Label(newLetters==0 ? $"{log.Silver} silver in your purse" : $"{log.Silver} silver in purse   ·   New post",451,chart ? 763 : 750,19,Mist,text,370);
 
         Label($"T H I S   V O Y A G E   ·   {VoyageTime}",945,349,17,Brass,bold);
         float y = 388;
@@ -250,8 +250,9 @@ public partial class Game
             if (!Received(0)) return "Did Fig get Pip’s letter from the shrine?";
             if (!Received(1)) return "What did Dot see when all four lamps lit?";
             if (!Received(5)) return "Is Pickle still up on Gull Rock?";
-            if (!Received(6)) return "Did Lark ever get her silk back?";
-            if (!Received(7)) return "Who stood first watch for Sal?";
+            if (!Received(6)) return "Did Lark get her silk back in Lantern Village?";
+            if (!Received(7)) return "Who stood first watch for Sal on Crown Reef?";
+            if (!log.PipHome) return "Did you take Pip’s bell and guard his boat?";
             return "Tell it again. I like the bit where I get home.";
         }
         if (log.Lit >= 2) return "Two lights! I can see the reef from here.";
