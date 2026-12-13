@@ -36,6 +36,41 @@ public static partial class SalvageArt
             b.Tube([skull+new Vector3(.038f*side,0,-.051f)*scale,skull+new Vector3(.038f*side,0,.051f)*scale],.021f*scale,Ink,7);
     }
 
+    public static Node3D ChestSeal()
+    {
+        var b = new ActorGeometry();
+        var center = new Vector3(0,-.021f,.204f);
+        b.RoundBox(center,new(.48f,.016f,.352f),.008f,Ink);
+        center.Y -= .013f;
+        b.Ring(center,.108f,.007f,Gold);
+        for (int i=0;i<8;i++)
+        {
+            float a = i*Mathf.Pi/4;
+            var axis = new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+            var side = Vector3.Up.Cross(axis)*.031f;
+            var tip = center+axis*(i%2==0 ? .147f : .082f);
+            b.Polygon([center+side,center-side,tip],i%2==0 ? Ivory : Brass,Vector3.Down);
+        }
+        return Model(b,"Compass rose");
+    }
+
+    public static Node3D Tackle()
+    {
+        var b = new ActorGeometry();
+        Vector3[] Rim(float y,float radius) => Enumerable.Range(0,17).Select(i =>
+            new Vector3(radius*Mathf.Cos(i*Mathf.Pi/8),y+radius*Mathf.Sin(i*Mathf.Pi/8),0)).ToArray();
+        b.Tube(Rim(.29f,.099f),.03f,Gold,7);
+        b.RoundBox(Vector3.Zero,new(.39f,.47f,.20f),.102f,Brass);
+        b.RoundBox(new(0,.02f,.079f),new(.37f,.46f,.113f),.07f,Gold);
+        b.Tube([new(0,0,.13f),new(0,0,.156f)],.146f,Ink,16);
+        b.Tube([new(0,0,.156f),new(0,0,.177f)],.107f,Straw,16);
+        b.Sphere(new(0,0,.19f),Vector3.One*.055f,Light);
+        b.Tube([new(0,-.22f,0),new(0,-.36f,0),new(.105f,-.38f,0),new(.126f,-.30f,0)],[.04f,.04f,.032f,.012f],Gold,8);
+        var block = Model(b,"Brass block");
+        block.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return block;
+    }
+
     public static Node3D Chart()
     {
         var b = new ActorGeometry();

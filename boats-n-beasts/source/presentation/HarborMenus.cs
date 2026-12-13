@@ -404,6 +404,7 @@ public partial class Game
         _ => "Save your Pulse for the falling stars. It scatters them."
     } : run.Beach.LastHit switch
     {
+        CueShape.Disc or CueShape.Ring when run.Beach is { Crown:not null, Buried:false } => "Dodge toward Vesper on double arrows. Stay close.",
         CueShape.Lane => "Dodge sideways when the narrow lane lights up.",
         CueShape.Fan => "Dodge as the arrows close. Strike back while you can.",
         CueShape.Disc => "When the circle fills, dodge past its edge.",

@@ -95,6 +95,7 @@ public partial class Game
             if (shore.DeliveryStop==Stop.Letter) return "Find Fig’s letter at the shrine";
             if (shore.DeliveryStop==Stop.Kite) return "Kite to the fishing cove";
             if (shore.DeliveryStop==Stop.Canvas) return "Sailcloth at the loft";
+            if (shore.DeliveryStop==Stop.Market) return "Bring the cod to Dot’s stall";
             if (shore.DeliveryStop==Stop.Cook && shore.Delivering && shore.HasCatch) return "Bring Fig the letter and trout";
             if (shore.DeliveryStop==Stop.Cook) return shore.Delivering ? "Deliver Pip’s letter to Fig" : $"Bring the {Fish} to {Cook}";
             if (shore.GuideToLine) return "Return via the cargo line";

@@ -254,7 +254,7 @@ public partial class OceanView3D : Node3D
         Highlight(subject);
         silhouette.SetShaderParameter(FocusParameter,new Vector4(subject.Position.X,subject.Position.Y,subject.Position.Z,hero.Visible ? .78f : Mathf.Lerp(1.36f,ActorArt3D.BoatHudHeight,pitch)));
         SyncEnemies();
-        if (!Menu) effects.Sync(Voyage, Clock, dt);
+        if (!Menu) effects.Sync(Voyage, dt, ReducedMotion);
         shoreEffects.Sync(Voyage, Clock, Finale, ReducedMotion, TrailView);
     }
 

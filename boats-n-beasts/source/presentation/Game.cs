@@ -464,6 +464,7 @@ public partial class Game : Node2D
     }
     void Resume()
     {
+        run.Beach?.ReleaseStrike();
         history.Clear();
         paused = false;
         ShowPage(Page.Play);

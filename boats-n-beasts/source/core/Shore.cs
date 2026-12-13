@@ -36,6 +36,8 @@ public sealed partial class Shore
         get
         {
             if (!Exploring) return Stop.None;
+            if (Secret==Secret.Relay && HasCatch && !passedMarket && Vector2.DistanceSquared(Position,Site(Stop.Market))<520*520)
+                return Stop.Market;
             bool shrine = AskedWren && !Mail && !Flying;
             bool cook = (Delivering || HasCatch) && !passedCook;
             bool loom = (AskedLark || HasSilk) && !Sewn;
@@ -69,6 +71,7 @@ public sealed partial class Shore
             var overlook = Map.Areas[Map.Summit.From];
             if (Vector2.Distance(Position,overlook.Center)<overlook.Radius) return Site(Stop.Vista);
         }
+        if (delivery==Stop.Market) return Site(delivery);
         if (delivery==Stop.Silk && Vector2.Distance(Position,Map.Areas[15].Center)<Map.Areas[15].Radius)
             return Site(Stop.Silk);
         if (delivery==Stop.Weaver && Vector2.Distance(Position,Map.Areas[14].Center)<Map.Areas[14].Radius)
@@ -103,6 +106,12 @@ public sealed partial class Shore
         this.events = events;
         random = new(seed ^ (uint)(2307 + island));
         Map = Itinerary.Terrain[Itinerary.Destination(island,risky).Style];
+    }
+
+    public void ReleaseStrike()
+    {
+        strikeHeld = false;
+        if (freeSwing<=0 && counterWindow<=0 && Riposte<=0) strikeBuffer = 0;
     }
 
     public void Tick(float dt, Vector2 move, bool dash, bool attack, bool interacting)
@@ -149,6 +158,7 @@ public sealed partial class Shore
         if (Watch(dt,move)) return;
         Move(dt, move);
         if (risky && Exploring) FollowWreckTrail();
+        if (Secret==Secret.Relay && HasCatch && Nearby==Stop.Market) passedMarket = true;
         passedCook = (Delivering || HasCatch) && (passedCook || Nearby==Stop.Cook || BeaconLit && Position.Y>Headlands.Port.Y+235);
         if ((GuideToLoft || Delivering) && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 42*42)
         {
@@ -176,7 +186,7 @@ public sealed partial class Shore
         AdvanceEncounter(dt);
     }
 
-    bool visitedKite, passedCook, passedCloth, visitedOverlook, visitedLoft, visitedLine;
+    bool visitedKite, passedCook, passedMarket, passedCloth, visitedOverlook, visitedLoft, visitedLine;
     internal bool GuideToOverlook(bool back) => (!back || Lantern) && !Released && !visitedOverlook;
     public bool GuideToLoft => island==0 && BeaconLit && !visitedLoft;
     public bool GuideToLine => !visitedLine && CanSlide;

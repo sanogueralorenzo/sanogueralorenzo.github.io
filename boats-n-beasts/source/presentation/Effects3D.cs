@@ -23,7 +23,8 @@ public partial class Effects3D : Node3D
     Mesh box = null!, sphere = null!, barrelMesh = null!;
     StandardMaterial3D barrelMaterial = null!;
     StandardMaterial3D wood = null!, woodDark = null!, brass = null!;
-    float time, sampleClock;
+    Node3D? chest, lid;
+    float time, sampleClock, unearthed, ground;
     int ballCount;
     bool initialized;
     public V2? Destination { get; set; }
@@ -54,9 +55,10 @@ public partial class Effects3D : Node3D
         wake.Clear(); skiffWake.Clear(); trails.Clear(); creatureWakes.Clear(); bursts.Clear(); sparks.Clear();
         foreach (var e in encounters.Values) e.Root.QueueFree(); encounters.Clear();
         time = sampleClock = 0; Destination = null;
+        if (chest!=null) chest.Visible = false;
         if (initialized) { foam.Begin(); foam.End(); solid.Begin(); solid.End(); balls.VisibleInstanceCount = 0; }
     }
-    public void Sync(Voyage voyage, float clock, float dt)
+    public void Sync(Voyage voyage, float dt, bool still)
     {
         EnsureReady();
         // Use voyage time for transient effects so menus pause them.
@@ -72,6 +74,7 @@ public partial class Effects3D : Node3D
             SampleTrails(voyage, step);
         }
         SyncEncounters(voyage);
+        SyncChest(voyage,still);
         foam.Begin(); solid.Begin(); ballCount = 0;
         DrawWake(wake, .34f, 1.9f, 1, voyage);
         DrawWake(skiffWake, .25f, 1.28f, .85f, voyage);
@@ -570,20 +573,64 @@ public partial class Effects3D : Node3D
         }
         foreach(var id in encounters.Keys.ToArray()) if(!livePlaces.Contains(id)) {encounters[id].Root.QueueFree();encounters.Remove(id);}
     }
-    void BuildTreasure(Node3D root)
+    public static V2 ChestSite(Shore shore,V2 captain)
+    {
+        var mark = shore.Site(Stop.Cache);
+        if (Math.Abs(mark.X-captain.X)<70 && Math.Abs(mark.Y-captain.Y)<68)
+            mark.X = captain.X+(captain.X<mark.X-15 ? 70 : -70);
+        return mark;
+    }
+
+    void SyncChest(Voyage v, bool still)
+    {
+        if (v.Beach is not { Secret:Secret.Chest, Dug:true } shore)
+        {
+            if (chest!=null) chest.Visible = false;
+            return;
+        }
+        if (chest==null)
+        {
+            chest = new Node3D { Visible=false, Rotation=new(0,.22f,0), Scale=Vector3.One*1.48f };
+            AddChild(chest);
+            lid = BuildTreasure(chest);
+            lid.AddChild(SalvageArt.ChestSeal());
+            EffectsGeometry.Part(chest,box,EffectsGeometry.Matte("2b2136"),new(0,.273f,0),new(.47f,.013f,.34f));
+        }
+        if (!chest.Visible)
+        {
+            chest.Visible = true;
+            unearthed = time;
+            var site = ChestSite(shore,shore.Position);
+            ground = .21f+shore.Map.Height(site)*.01f;
+            chest.Position = World(v.Island.Position+site,ground);
+        }
+        if (unearthed<0) return;
+        float age = still ? 1 : time-unearthed;
+        float rise = Mathf.SmoothStep(0,.19f,age);
+        float open = Mathf.SmoothStep(.17f,.41f,age);
+        chest.Position = chest.Position with { Y=ground-.76f*(1-rise) };
+        lid!.Rotation = new(-1.86f*open-.12f*Mathf.Sin(open*Mathf.Pi),0,0);
+        if (open>=1) unearthed = -1;
+    }
+
+    Node3D BuildTreasure(Node3D root)
     {
         EffectsGeometry.Part(root,box,woodDark,new(0,.14f,0),new(.54f,.26f,.4f));
         for(int i=0;i<3;i++)
         {
             foreach(float z in new[]{-.201f,.201f}) EffectsGeometry.Part(root,box,wood,new(0,.062f+i*.078f,z),new(.52f,.067f,.024f));
         }
-        EffectsGeometry.Part(root,ChestArch(.54f,.204f,true),woodDark,new(0,.27f,0),Vector3.One);
+        var hinge = new Node3D { Position=new(0,.27f,-.204f) };
+        root.AddChild(hinge);
+        var top = new Vector3(0,0,.204f);
+        EffectsGeometry.Part(hinge,ChestArch(.54f,.204f,true),woodDark,top,Vector3.One);
+        EffectsGeometry.Part(hinge,box,woodDark,top,new(.54f,.024f,.408f));
         const int slats=9;
         for(int i=0;i<slats;i++)
-            EffectsGeometry.Part(root,ChestArch(.536f,.208f,false,-Mathf.Pi*.5f+i*Mathf.Pi/slats+.008f,Mathf.Pi/slats-.016f),wood,new(0,.27f,0),Vector3.One);
+            EffectsGeometry.Part(hinge,ChestArch(.536f,.208f,false,-Mathf.Pi*.5f+i*Mathf.Pi/slats+.008f,Mathf.Pi/slats-.016f),wood,top,Vector3.One);
         foreach(float x in new[]{-.18f,.18f})
         {
-            EffectsGeometry.Part(root,ChestArch(.04f,.219f,false),brass,new(x,.27f,0),Vector3.One);
+            EffectsGeometry.Part(hinge,ChestArch(.04f,.219f,false),brass,top+Vector3.Right*x,Vector3.One);
             foreach(float z in new[]{-.219f,.219f})
             {
                 EffectsGeometry.Part(root,box,brass,new(x,.14f,z),new(.041f,.26f,.025f));
@@ -595,6 +642,7 @@ public partial class Effects3D : Node3D
         EffectsGeometry.Part(root,box,brass,new(0,.278f,.222f),new(.075f,.115f,.03f));
         EffectsGeometry.Part(root,box,brass,new(0,.239f,.246f),new(.062f,.074f,.03f));
         EffectsGeometry.Part(root,sphere,woodDark,new(0,.24f,.266f),new(.014f,.025f,.007f));
+        return hinge;
     }
     static ArrayMesh BuildBarrelMesh()
     {

@@ -11,6 +11,7 @@ public partial class ShoreEffects : Node3D
     EffectsGeometry paint = null!;
     readonly List<(Vector3 Head,Vector3 Tip,V2? Chime)> notes = new(3);
     float time, lastBattle;
+    readonly Node3D tackle = SalvageArt.Tackle();
 
     public V2? NoteTarget(Camera3D lens,Vector2 cursor,V2 dock)
     {
@@ -25,6 +26,7 @@ public partial class ShoreEffects : Node3D
     public override void _Ready()
     {
         paint = new(this,true);
+        AddChild(tackle);
         foreach (var island in Itinerary.Islands)
             AddChild(fish[island.Style] = SalvageArt.Fish(island.Style));
     }
@@ -41,7 +43,8 @@ public partial class ShoreEffects : Node3D
             "swipe" or "note" => .27f,
             "slam" or "bloomExplosion" or "tide" or "tidalWave" or "riposte" => .42f,
             "slash" or "lightning" or "dash" => .23f,
-            "kill" or "bell" or "relic" or "fitted" or "buried" => .85f,
+            "kill" or "bell" or "relic" => .85f,
+            "buried" => 2.24f, "fitted" => 1.05f,
             "hoard" => 1.23f,
             "summit" => VoyageAudio.ImitationLength,
             "ghostFlag" => 2.1f,
@@ -495,15 +498,17 @@ public partial class ShoreEffects : Node3D
         }
     }
 
-    void SilverPair(Vector3 origin,float age,bool still)
+    void Silver(Vector3 origin,float age,bool still,int count)
     {
-        for (int side=-1;side<=1;side+=2)
+        for (int coin=0;coin<count;coin++)
         {
-            float t = age-(side==1 ? .22f : 0);
+            int side = count==2 ? 2*coin-1 : coin-1;
+            float t = age-(still ? 0 : coin*(count==2 ? .22f : .105f));
             if (t<=0 || t>=1) continue;
             float lift = still ? 0 : Mathf.Max(0,1-t/.29f);
             float fade = 1-Mathf.SmoothStep(.76f,1,t);
-            var center = origin+new Vector3(side*(.31f+.34f*lift),1.91f+.084f*side-1.46f*lift*lift,-.12f);
+            float spread = count==2 ? .31f+.34f*lift : .52f*(1-lift);
+            var center = origin+new Vector3(side*spread,1.91f+.084f*side-1.46f*lift*lift,-.12f);
             var up = new Vector3(0,.72f,-.69f).Normalized();
             var axis = Vector3.Right.Rotated(up,side*lift*Mathf.Pi);
             Vector3 Rim(int i) => axis*Mathf.Cos(i*Mathf.Pi/8)+up*Mathf.Sin(i*Mathf.Pi/8);
@@ -529,9 +534,27 @@ public partial class ShoreEffects : Node3D
     void Sparks(Shore? shore,Blessing gifts,bool still)
     {
         bool atSea = shore == null;
+        tackle.Visible = false;
         sparks.RemoveAll(s => time >= s.At + s.Life);
         foreach (var (ev, at, life) in sparks)
         {
+            if (shore!=null && ev.Kind is "buried" or "fitted")
+            {
+                bool found = ev.Kind=="buried";
+                var site = found && shore.Secret==Secret.Chest ? Effects3D.ChestSite(shore,ev.Position) : ev.Position;
+                var start = Point(site,.30f+(shore.Map.Height(site)-shore.Elevation)*.01f);
+                float age = time-at;
+                if (found) Silver(start,age-.36f,still,3);
+                if (found && age<1.37f) continue;
+                float rise = still ? 1 : Mathf.SmoothStep(found ? 1.37f : 0,found ? 1.56f : .28f,age);
+                float take = still ? 0 : Mathf.SmoothStep(life-.38f,life,age);
+                var goal = found ? Point(shore.Position,.78f) : Point(shore.Site(Stop.Rigger),.81f);
+                tackle.Visible = true;
+                tackle.Position = (start+Vector3.Up*(.45f+rise*(found ? 1.48f : 1.6f))).Lerp(goal,take);
+                tackle.Scale = Vector3.One*Mathf.Max(.001f,rise*(1-take));
+                tackle.Rotation = new(-.67f,.42f*(1-rise)-.23f,take*.67f);
+                continue;
+            }
             if (ev.Kind=="ghostFlag")
             {
                 if (shore!=null) DrownedCrew(shore,time-at,still);
@@ -539,7 +562,7 @@ public partial class ShoreEffects : Node3D
             }
             if (ev.Kind=="hoard")
             {
-                if (shore!=null) SilverPair(Point(shore.Position),time-at,still);
+                if (shore!=null) Silver(Point(shore.Position),time-at,still,2);
                 continue;
             }
             float t = (time - at) / life;

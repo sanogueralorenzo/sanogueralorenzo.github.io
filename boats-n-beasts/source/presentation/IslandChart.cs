@@ -393,7 +393,7 @@ public partial class Game
         if (shore.Available(Stop.Hoard)) Mark(shore.Site(Stop.Hoard),"Mara’s red flag");
         if (shore.AskedWren && !shore.Mail) Mark(shore.Site(Stop.Letter),"Fig’s letter");
         if (delivery==Stop.Kite) Mark(shore.Site(Stop.Kite),"Kite to the cove");
-        if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),Cook+"’s stall",ChartMark.Cook);
+        if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),shore.Secret==Secret.Relay ? "Dot at the pier" : Cook+"’s stall",ChartMark.Cook);
         if (shore.Asked && !shore.Caught) Mark(shore.Site(Stop.Angler),"Fishing cove");
         bool relay = shore.Searching && shore.Secret==Secret.Relay;
         if (relay)
@@ -404,7 +404,7 @@ public partial class Game
             Mark(shore.Site(Stop.Cache),chest ? "Red X   ·   Inn clue" : CacheName(shore),chest ? ChartMark.Treasure : ChartMark.Number);
         }
         if (shore.CanSlide || shore.Sliding || shore.Dug && !shore.Rigged) Mark(shore.Site(Stop.Rigger),"Rigger");
-        if (shore.Available(Stop.Market) && shore.HasCatch) Mark(shore.Site(Stop.Market),"Lift market");
+        if (shore.Available(Stop.Market) && shore.HasCatch) Mark(shore.Site(Stop.Market),"Dot’s lift market");
         if (shore.Available(Stop.Keeper) && shore.Lights>=2) Mark(shore.Site(Stop.Keeper),"Wick’s wind oil");
         if (shore.Available(Stop.Charter)) Mark(shore.Site(Stop.Charter),"Ship’s articles");
         if (shore.Charter && !shore.Hired)

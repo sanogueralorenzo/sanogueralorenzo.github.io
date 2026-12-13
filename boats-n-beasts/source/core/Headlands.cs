@@ -336,7 +336,8 @@ public sealed class Headlands
 
     public IEnumerable<Vector2> WalkingRoute(Shore shore)
     {
-        var stop = shore.LocalGoal;
+        var delivery = shore.ChartDelivery;
+        var stop = delivery==Stop.Market ? delivery : shore.LocalGoal;
         if (stop!=Stop.None)
         {
             yield return shore.Site(stop);
@@ -353,7 +354,6 @@ public sealed class Headlands
             yield break;
         }
         var point = shore.FlagExit ?? shore.TrailStart;
-        var delivery = shore.ChartDelivery;
         bool back = shore.BeaconLit || delivery is Stop.Cook or Stop.Weaver;
         var next = Route(back,delivery);
         var (area,onTrail) = Locate(point,next);
