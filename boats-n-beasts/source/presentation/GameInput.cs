@@ -11,13 +11,30 @@ public partial class Game
     const float MoveThresholdSquared = .055f;
     static V2 LeftStick(int id) => new(Input.GetJoyAxis(id, JoyAxis.LeftX), Input.GetJoyAxis(id, JoyAxis.LeftY));
     V2 Stick => Pad ? LeftStick(device) : default;
+    V2 heldSteering;
+    V2 PadMove()
+    {
+        if (!Pad) return default;
+        var arrows = new V2((Button(JoyButton.DpadRight) ? 1 : 0) - (Button(JoyButton.DpadLeft) ? 1 : 0),
+            (Button(JoyButton.DpadDown) ? 1 : 0) - (Button(JoyButton.DpadUp) ? 1 : 0));
+        if (arrows != default) return arrows;
+        var stick = Stick;
+        return stick.LengthSquared() > MoveThresholdSquared ? stick : default;
+    }
+    V2 Steering()
+    {
+        var move = new V2((Down(Key.D) || Down(Key.Right) ? 1 : 0) - (Down(Key.A) || Down(Key.Left) ? 1 : 0),
+            (Down(Key.S) || Down(Key.Down) ? 1 : 0) - (Down(Key.W) || Down(Key.Up) ? 1 : 0));
+        return move == default ? PadMove() : move;
+    }
     SailInput ReadSail()
     {
-        var move = new V2((Down(Key.D) || Down(Key.Right) || Button(JoyButton.DpadRight) ? 1 : 0)
-            - (Down(Key.A) || Down(Key.Left) || Button(JoyButton.DpadLeft) ? 1 : 0),
-            (Down(Key.S) || Down(Key.Down) || Button(JoyButton.DpadDown) ? 1 : 0)
-            - (Down(Key.W) || Down(Key.Up) || Button(JoyButton.DpadUp) ? 1 : 0));
-        if (move == default && Stick.LengthSquared() > MoveThresholdSquared) move = Stick;
+        var move = Steering();
+        if (heldSteering != default)
+        {
+            if (move != default && V2.Dot(V2.Normalize(move),V2.Normalize(heldSteering)) > .9f) move = default;
+            else heldSteering = default;
+        }
         if (move != default || run.Beach != null) destination = null;
         if (destination is V2 point)
         {
@@ -51,6 +68,7 @@ public partial class Game
     void Step(int direction)
     {
         if (buttons.Count == 0) return;
+        pressed = -1;
         focus = (focus + direction + buttons.Count) % buttons.Count;
         sound.Cue("click");
     }
@@ -69,6 +87,7 @@ public partial class Game
 
     public override void _Input(InputEvent ev)
     {
+        if (backgrounded) return;
         if (ev is InputEventJoypadMotion axis && axis.Axis is JoyAxis.LeftX or JoyAxis.LeftY)
         {
             if (Playing ? LeftStick(axis.Device).LengthSquared() > MoveThresholdSquared : Math.Abs(axis.AxisValue) > .48f)
@@ -87,13 +106,15 @@ public partial class Game
         }
         if (ev is InputEventMouseButton mouse)
         {
-            device = -1;
+            if (mouse.Pressed && (!Playing || PadMove() == default || run.Beach == null && mouse.ButtonIndex == MouseButton.Left))
+                device = -1;
             if (Playing)
             {
                 if (!mouse.Pressed) return;
                 if (mouse.ButtonIndex == MouseButton.Left)
                 {
-                    if (run.Beach != null) attackTapped = true;
+                    if (run.Beach is { Fishing:true }) interact = true;
+                    else if (run.Beach != null) attackTapped = true;
                     else
                     {
                         var point = ocean.WorldPoint(mouse.Position);
@@ -126,9 +147,14 @@ public partial class Game
         if (!ev.IsPressed() || ev.IsEcho()) return;
         Key k = Key.None;
         JoyButton joy = JoyButton.Invalid;
-        if (ev is InputEventKey key) { k = key.PhysicalKeycode; device = -1; }
+        if (ev is InputEventKey key)
+        {
+            k = key.PhysicalKeycode;
+            if (!Playing || k == Key.Escape || PadMove() == default) device = -1;
+        }
         else if (ev is InputEventJoypadButton pad) { device = pad.Device; joy = pad.ButtonIndex; }
         else return;
+        pressed = -1;
         if (page == Page.Reunion)
         {
             if (screenAge >= .35f && (k is Key.Enter or Key.KpEnter or Key.Escape || joy is JoyButton.A or JoyButton.B or JoyButton.Start))

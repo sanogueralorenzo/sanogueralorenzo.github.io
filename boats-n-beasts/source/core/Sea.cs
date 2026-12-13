@@ -37,12 +37,19 @@ public sealed partial class Voyage
         if (!CanBoost || IsBoosting) return null;
         foreach (var cue in Warnings)
         {
-            if (cue.Shape != CueShape.Lane || cue.Remaining <= Invulnerable || !cue.Contains(Position)) continue;
-            if (PulseCooldown <= 0 && Vector2.Distance(Position,cue.Position) <= PulseRadius + cue.Owner.Radius) continue;
+            if (cue.Shape is not (CueShape.Lane or CueShape.Ring) || cue.Remaining <= Invulnerable || !cue.Contains(Position)) continue;
+            if (cue.Owner.Kind != EnemyKind.Vesper && PulseCooldown <= 0 && Vector2.Distance(Position,cue.Position) <= PulseRadius + cue.Owner.Radius) continue;
             if (Velocity.LengthSquared() > 25) return Vector2.Zero;
-            var side = MathF.Abs(cue.Direction.Y) > MathF.Abs(cue.Direction.X) ? Vector2.UnitX : Vector2.UnitY;
+            var escape = cue.Shape == CueShape.Lane ? new Vector2(-cue.Direction.Y, cue.Direction.X) : Position - cue.Position;
+            var side = MathF.Abs(escape.X) > MathF.Abs(escape.Y) ? Vector2.UnitX : Vector2.UnitY;
             if (Clear(side)) return side;
             if (Clear(-side)) return -side;
+            var diagonal = Vector2.Normalize(Vector2.One);
+            if (Clear(diagonal)) return diagonal;
+            if (Clear(-diagonal)) return -diagonal;
+            diagonal.X = -diagonal.X;
+            if (Clear(diagonal)) return diagonal;
+            if (Clear(-diagonal)) return -diagonal;
             return Vector2.Zero;
         }
         return null;
@@ -50,9 +57,12 @@ public sealed partial class Voyage
         bool Clear(Vector2 side)
         {
             var end = Position + side * 140;
+            var near = Position + side * 110;
             if (!World.IsWater(end,55)) return false;
+            foreach (var shot in Shots)
+                if (shot.Hostile && Vector2.Distance(end,shot.Target) < shot.Radius + 30) return false;
             foreach (var cue in Warnings)
-                if (cue.Contains(end)) return false;
+                if (cue.Contains(end) || cue.Shape == CueShape.Ring && cue.Contains(near)) return false;
             return true;
         }
     }
@@ -77,9 +87,9 @@ public sealed partial class Voyage
         bool toWreck = Choosing && input.Course == Itinerary.Wreck;
         if (toVillage || toWreck)
             input = input with { Move = Bearing(toWreck ? Itinerary.Wreck : Itinerary.Village) - Position };
+        if (Stage == 0) Departure(dt,input.Interact);
         if (!input.Interact || !CanDock) UpdateMovement(dt, input);
         CollectEncounters();
-        if (Stage == 0) Departure(dt,input.Interact);
         if (Choosing)
         {
             float village = toWreck ? float.PositiveInfinity : Vector2.Distance(Position, Itinerary.Village);

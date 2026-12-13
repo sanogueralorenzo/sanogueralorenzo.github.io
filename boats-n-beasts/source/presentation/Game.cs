@@ -13,7 +13,7 @@ public partial class Game : Node2D
     Page page;
     readonly Stack<(Page Page,int Focus)> history = new();
     int banked, focus, device = -1;
-    bool closing, paused, interact, confirmHeld, attackTapped, dashTapped, backHeld, stickHeld;
+    bool closing, backgrounded, paused, interact, confirmHeld, attackTapped, dashTapped, backHeld, stickHeld;
     V2? destination;
     float clock, screenAge, messageLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
     string recovery = "", meal = "", message = "", firstLine = "", speaker = "";
@@ -51,6 +51,7 @@ public partial class Game : Node2D
         ocean.Menu = true;
         ocean.Voyage = run = NewRun();
         ocean.Reset();
+        destination = null;
         messageLife = healLife = rechargeLife = counterLife = freeze = 0;
         history.Clear();
         paused = false;
@@ -81,7 +82,7 @@ public partial class Game : Node2D
         buttons.Clear();
         pressed = -1;
         interact = attackTapped = dashTapped = false;
-        destination = null;
+        heldSteering = default;
         backHeld = Button(JoyButton.B);
         stickHeld = Stick.LengthSquared() > .23f;
         stickDelay = 0;
@@ -114,7 +115,7 @@ public partial class Game : Node2D
         switch (ev.Kind)
         {
             case "answer":
-                Say("Nell", "Follow the gold. Three beacons will guide her home.", 4);
+                Say("Nell", "Light all three beacons. Mara will know it’s you.", 4);
                 break;
             case "summit":
                 if (run.Stage == 0) Say("Nell", "When the arrows close, dodge. Then strike!", 4);
@@ -193,7 +194,7 @@ public partial class Game : Node2D
         clock += dt;
         screenAge += dt;
         stickDelay -= dt;
-        if (!Playing) BrowseStick();
+        if (!Playing && !backgrounded) BrowseStick();
         ocean.ReducedMotion = log.Still;
         ocean.PreviewFitting = page == Page.Gear ? Fitting : null;
         ocean.Rescued = log.Wins > 0;
@@ -210,7 +211,7 @@ public partial class Game : Node2D
                 ocean.Advance(dt);
             }
         }
-        else if (AtHome || page is Page.Reunion or Page.Result)
+        else if (AtHome || page == Page.Result || page == Page.Reunion && !backgrounded)
         {
             ocean.Advance(dt);
             if (page == Page.Reunion && ocean.Finale >= 4.8f) ShowPage(Page.Result);
@@ -257,7 +258,13 @@ public partial class Game : Node2D
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest) CloseGame();
-        if (what == NotificationApplicationFocusOut && Playing) Pause();
+        if (what == NotificationApplicationFocusIn) backgrounded = false;
+        if (what == NotificationApplicationFocusOut)
+        {
+            backgrounded = true;
+            pressed = -1;
+            if (Playing) Pause();
+        }
     }
     async void CloseGame()
     {
@@ -284,5 +291,6 @@ public partial class Game : Node2D
         history.Clear();
         paused = false;
         ShowPage(Page.Play);
+        if (destination.HasValue || run.Beach is { Watching:true }) heldSteering = Steering();
     }
 }

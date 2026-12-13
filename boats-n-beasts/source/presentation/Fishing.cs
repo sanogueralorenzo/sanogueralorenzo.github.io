@@ -1,6 +1,5 @@
 using Godot;
 using BoatsNBeasts.Core;
-using V2 = System.Numerics.Vector2;
 namespace BoatsNBeasts;
 
 public partial class ShoreEffects
@@ -11,7 +10,7 @@ public partial class ShoreEffects
 
     void Angling(uint style,Shore shore,bool still)
     {
-        var pool = Point(shore.Site(Stop.Angler)+new V2(18,242),.08f-shore.Elevation*.01f);
+        var pool = Point(shore.FloatPosition,.08f-shore.Elevation*.01f);
         var foot = Point(shore.Position);
         float age = shore.Caught ? time-reeled : 0;
         float rise = shore.Caught && still ? 1 : Mathf.SmoothStep(0,.59f,age);

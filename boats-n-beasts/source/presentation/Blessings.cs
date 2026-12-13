@@ -21,10 +21,11 @@ public partial class Game
             if (run.Gift.HasFlag(gift)) continue;
             int index = buttons.Count;
             bool active = focus == index;
-            float x = link ? 499+index*442 : 354+index*366, y = active ? 495 : 513;
+            float lift = active ? 18 : 0;
+            float x = link ? 499+index*442 : 354+index*366, y = 513-lift;
             var tint = GiftTints[i];
             var r = new Rect2(x-164,y-196,328,451);
-            buttons.Add((r,() =>
+            buttons.Add((r.GrowSide(Side.Bottom,lift),() =>
             {
                 run.Choose(gift);
                 sound.Cue("choice");

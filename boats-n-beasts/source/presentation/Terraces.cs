@@ -367,7 +367,7 @@ public static partial class EnvironmentArt3D
                 art.Tube(post-Vector3.Up*(top+.11f),post+Vector3.Up*.28f,.085f,.071f,Wood,7);
                 art.Tube(post+Vector3.Up*.15f,post+Vector3.Up*.24f,.085f,.085f,Linen,7);
             }
-            Barrel(art,P(-1.07f,top,3.02f),.47f);
+            Barrel(art,P(-1.93f,top,2.26f),.47f);
         }
         if (index==3)
         {

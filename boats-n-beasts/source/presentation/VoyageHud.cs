@@ -31,6 +31,10 @@ public partial class Game
     string Strike => Pad ? "X" : "F";
     string Steer(V2 direction) => direction switch
     {
+        { X: < 0, Y: < 0 } => Pad ? "Up-left" : "W+A",
+        { X: > 0, Y: < 0 } => Pad ? "Up-right" : "W+D",
+        { X: < 0, Y: > 0 } => Pad ? "Down-left" : "S+A",
+        { X: > 0, Y: > 0 } => Pad ? "Down-right" : "S+D",
         { X: > 0 } => Pad ? "Right" : "D",
         { X: < 0 } => Pad ? "Left" : "A",
         { Y: > 0 } => Pad ? "Down" : "S",
@@ -44,7 +48,7 @@ public partial class Game
         if (run.Mode == VoyageMode.Returning) return "Casting off";
         if (run.Beach is { } shore)
         {
-            if (shore.Fishing) return shore.Bite ? $"[ {Use} ]   Reel in!" : "Wait for the splash";
+            if (shore.Fishing) return !shore.Bite ? "Wait for a bite" : Pad ? "[ A ]   Reel in!" : "[ E ] or click to reel";
             if (shore.LookingBack) return $"[ {Use} ]   Step away";
             if (shore.Sliding) return "Sliding to the rigger";
             if (shore.Flying) return shore.ToPort ? "Gliding to the pier" : shore.Chorus ? "Following Mara’s song" : "Gliding to the cove";
@@ -75,7 +79,7 @@ public partial class Game
         if (run.Boss) return "Drive Vesper ashore";
         if (run.Stage == 2 && run.Wave == run.Waves - 1 && !Battle) return "Find Vesper at the reef";
         if (run.CanAnswer) return (Pad ? "Left stick" : "WASD") + $" to sail   ·   [ {Use} ] Answer Nell";
-        if (run.Wave == 0) return run.Stage == 0 ? (Pad ? "Left stick" : "WASD") + "   ·   Sail to the bell" : "Cross the channel";
+        if (run.Wave == 0) return run.Stage == 0 ? (Pad ? "Left stick" : "WASD") + "   ·   Follow the gold" : "Cross the channel";
         return $"Clear the channel   ·   {run.Wave}/{run.Waves}";
     }
     void DrawVoyage()
@@ -131,9 +135,13 @@ public partial class Game
         }
         if (beach is { Fishing:true })
         {
-            Frame(new(535,44,370,64),Dark,beach.Bite ? Brass : SeaGlass,16);
-            Label(Goal(),720,76,24,beach.Bite ? Brass : Paper,bold,322);
-            Label("Move to cancel",720,850,19,Paper,bold,320,true);
+            var pool = ocean.Screen(run.Island.Position+beach.FloatPosition,.08f);
+            float x = Mathf.Min(pool.X+238,1230);
+            float y = Mathf.Min(pool.Y,797);
+            Frame(new(x-164,y-34,328,68),beach.Bite ? Brass : Dark,beach.Bite ? Dark : SeaGlass,16);
+            Label(Goal(),x,y,24,beach.Bite ? Dark : Paper,bold,292);
+            if (beach.Bite) DrawRect(new(x-142,y+22,284*beach.BiteRemaining,5),Dark);
+            Label("Move to cancel",x,y+56,19,Paper,bold,320,true);
             return;
         }
         if (ocean.Impact > 0)

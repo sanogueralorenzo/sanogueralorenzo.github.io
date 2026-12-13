@@ -70,7 +70,10 @@ public sealed partial class Shore
     public bool Delivering => Mail && !LetterReturned;
     public bool Caught, Fed, Drank, Dug, Rigged, Fishing, Surveying, Asked;
     public float Bobber { get; private set; }
-    public bool Bite => Bobber >= 1 && Bobber < 2.14f;
+    const float BiteWindow = 1.14f;
+    public Vector2 FloatPosition => Site(Stop.Angler)+new Vector2(18,242);
+    public float BiteRemaining => (1+BiteWindow-Bobber)/BiteWindow;
+    public bool Bite => Bobber >= 1 && BiteRemaining > 0;
     float wait;
 
     public bool Watching => Fishing || Surveying || LookingBack;
@@ -106,7 +109,7 @@ public sealed partial class Shore
             bool before = Bite;
             Bobber += dt/(Bobber<1 ? wait : 1);
             if (!before && Bite) events.Add(new("bite",Position));
-            if (Bobber>=2.14f)
+            if (BiteRemaining<=0)
             {
                 Fishing = false;
                 events.Add(new("miss",Position));
