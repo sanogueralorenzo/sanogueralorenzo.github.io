@@ -264,7 +264,7 @@ public partial class Game
         return destination;
     }
 
-    enum ChartMark { Number, Ship, Beacon, Scrap, Glass, Overlook, Inn, Treasure }
+    enum ChartMark { Number, Ship, Beacon, Scrap, Glass, Overlook, Inn, Cook, Treasure }
 
     readonly record struct Seal(Vector2 Point,string Name,ChartMark Mark,int Number,bool Active);
 
@@ -312,6 +312,13 @@ public partial class Game
                 DrawCircle(center,5*s,Ink,true,-1,true);
                 DrawCircle(P(1,-1),2*s,SeaGlass,true,-1,true);
                 break;
+            case ChartMark.Cook:
+                for (int i=-1;i<=1;i++)
+                    DrawPolyline([P(i*5,-4),P(i*5+1,-7),P(i*5-1,-10)],Paper,2*s,true);
+                DrawColoredPolygon([P(-11,-1),P(11,-1),P(8,5),P(4,8),P(-4,8),P(-8,5)],Brass);
+                DrawLine(P(-11,-1),P(11,-1),Paper,3*s,true);
+                DrawLine(P(-5,9),P(5,9),Paper,2*s,true);
+                break;
             case ChartMark.Inn:
                 DrawArc(P(5,0),5*s,-1.57f,1.57f,10,Brass,3*s,true);
                 DrawColoredPolygon([P(-9,-6),P(5,-6),P(4,8),P(-8,8)],Brass);
@@ -355,8 +362,11 @@ public partial class Game
                 seals.All(s=>s.Point.DistanceTo(point)>=(active || s.Active ? 49 : 40)) && shore.Map.Trails.All(path=>
                     point.DistanceTo(Geometry2D.GetClosestPointToSegment(point,At(shore.Map.Areas[path.From].Center),At(shore.Map.Areas[path.To].Center)))>=24);
             var at=site;
-            for (int i=0;i<36 && !Clear(at);i++)
-                at=site+Vector2.FromAngle(i*Mathf.Pi/6)*(30+18*(i/12));
+            if (mark is ChartMark.Ship or ChartMark.Inn or ChartMark.Cook)
+                at=new(At(Headlands.Jetty).X+MathF.Sign(p.X)*63,ChartBounds.End.Y-29);
+            else
+                for (int i=0;i<36 && !Clear(at);i++)
+                    at=site+Vector2.FromAngle(i*Mathf.Pi/6)*(30+18*(i/12));
             if (site!=at)
             {
                 DrawLine(site,at,Dark,4,true);
@@ -383,7 +393,7 @@ public partial class Game
         if (shore.Available(Stop.Hoard)) Mark(shore.Site(Stop.Hoard),"Mara’s red flag");
         if (shore.AskedWren && !shore.Mail) Mark(shore.Site(Stop.Letter),"Fig’s letter");
         if (delivery==Stop.Kite) Mark(shore.Site(Stop.Kite),"Kite to the cove");
-        if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),Cook+"’s stall");
+        if (shore.Delivering || shore.HasCatch) Mark(shore.Site(Stop.Cook),Cook+"’s stall",ChartMark.Cook);
         if (shore.Asked && !shore.Caught) Mark(shore.Site(Stop.Angler),"Fishing cove");
         bool relay = shore.Searching && shore.Secret==Secret.Relay;
         if (relay)
@@ -402,6 +412,7 @@ public partial class Game
             Mark(shore.Site(Stop.Diver),"Minnow   ·   Mines");
             Mark(shore.Site(Stop.Hunter),"Pike   ·   Harpoon");
         }
+        if (shore.AtGallery && shore.Exploring) Mark(shore.Site(shore.Crew),shore.Crew==Stop.Diver ? "Minnow   ·   Deckhand" : "Pike   ·   Deckhand");
         if (delivery==Stop.Canvas) Mark(shore.Site(Stop.Canvas),"Sailmaker’s loft");
         if (shore.BeaconLit && shore.Available(Stop.Canvas))
             Mark(shore.Site(Stop.Canvas),"Glide from the loft");

@@ -720,8 +720,10 @@ public partial class Game
                 offset = 0;
             }
         }
+        bool following = run.Stage==1 && Battle && ratio==1 && target==run.SignalPoint && destination==target;
+        if (following) name = "";
         var tip = arrow + dir * (7 + Mathf.Sin(clock * 3)*3);
-        DrawColoredPolygon([tip+dir*22,tip-dir*7+dir.Orthogonal()*14,tip-dir*7-dir.Orthogonal()*14],Dark);
+        DrawColoredPolygon([tip+dir*22,tip-dir*7+dir.Orthogonal()*14,tip-dir*7-dir.Orthogonal()*14],following ? Paper : Dark);
         DrawColoredPolygon([tip+dir*17,tip-dir*4+dir.Orthogonal()*10,tip-dir*4-dir.Orthogonal()*10],color);
         pos.Y += offset;
         var bounds = name.Length == 0 ? default : new Rect2(pos.X-width*.5f,pos.Y-height*.5f,width,height);

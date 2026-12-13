@@ -401,39 +401,39 @@ public sealed partial class Shore
         }
         if (strikingSignal) ChargeSignal(1);
         var aim = Forward;
-        bool connected = strikingSignal;
+        Enemy? struck = null;
         foreach (var e in Enemies)
         {
             if (e.Health <= 0 || e.Emerging) continue;
             var to = e.Position - Position;
             if (echo ? e != target : to.Length() > reach + e.Radius || Combo != 3 && Vector2.Dot(to, aim) < -e.Radius) continue;
-            connected = true;
+            if (struck == null || e == target) struck = e;
             Hit(e, (counter ? 54 : Combo == 3 ? 32 : 16) * (Rigged ? 1.15f : 1), contact: e.Position - Unit(to,aim)*e.Radius);
             if (e.Kind != EnemyKind.Vesper && e.Telegraph <= 0)
                 e.Position = OnLand(e.Position + Unit(to, aim) * (Combo == 3 ? 24 : 6), e.Radius);
         }
-        events.Add(new(counter && connected ? "counter" : "slash", Position, Combo, Position + aim * reach));
-        if (gift.HasFlag(Blessing.Storm) && target != null)
+        events.Add(new(counter && (strikingSignal || struck != null) ? "counter" : "slash", Position, Combo, Position + aim * reach));
+        if (gift.HasFlag(Blessing.Storm) && struck != null)
         {
             Enemy? other = null;
             float distance = 350;
             foreach (var e in Enemies)
             {
-                if (e == target || e.Health <= 0 || e.Emerging) continue;
-                float gap = Vector2.Distance(target.Position, e.Position);
+                if (e == struck || e.Health <= 0 || e.Emerging) continue;
+                float gap = Vector2.Distance(struck.Position, e.Position);
                 if (gap >= distance) continue;
                 other = e;
                 distance = gap;
             }
             if (other != null)
             {
-                events.Add(new("lightning", target.Position, 0, other.Position));
+                events.Add(new("lightning", struck.Position, 0, other.Position));
                 Hit(other, 18);
             }
-            else if (target.Health > 0 && Combo==3)
+            else if (struck.Health > 0 && Combo==3)
             {
-                events.Add(new("lightning",Position,0,target.Position));
-                Hit(target,24);
+                events.Add(new("lightning",Position,0,struck.Position));
+                Hit(struck,24);
             }
         }
     }

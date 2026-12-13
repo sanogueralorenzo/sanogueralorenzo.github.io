@@ -164,6 +164,9 @@ public partial class Game
                 break;
             case "delivered": Say("Fig",Received(0) ? "He drew the stove again! Take his bell. Four seconds to recharge." :
                 "My boy’s alive! Take his old bell. Pulse recharges in four seconds.",5); break;
+            case "runner" when run.Beach is { Dug:true, Rigged:false }:
+                heldSteering = Steering();
+                break;
             case "landed":
                 if (run.Beach!.ToPort)
                     Say("Fig",run.Beach switch
@@ -446,6 +449,7 @@ public partial class Game
                     Pin(shore.Site(Stop.Diver),"Minnow",-1,Brass,-39);
                     Pin(shore.Site(Stop.Hunter),"Pike",-1,Brass,-84);
                 }
+                else if (shore.AtGallery) Pin(shore.Site(shore.Crew),shore.Crew==Stop.Diver ? "Minnow" : "Pike",1,Brass,-8);
                 if (!shore.SalvagedFlag) Pin(shore.Site(Stop.GhostFlag),"Ghost flag",-1,SeaGlass,-12);
                 Pin(shore.Map.Areas[11].Center,"Ratlines",1,SeaGlass,8);
                 if (!shore.UsedLine)

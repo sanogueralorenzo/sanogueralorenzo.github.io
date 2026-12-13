@@ -49,11 +49,12 @@ public partial class Beacons
         brine.Visible = v.Stage==0 && (v.Beach?.LookingBack==true || v.BrineTow>0) || sailing;
         if (!brine.Visible) return;
         float phase = still ? 0 : t*2.8f;
-        var anchor = NativeStage3D.Point(v.Position);
+        float departure = sailing ? 1 : v.Mode==VoyageMode.Returning ? Mathf.SmoothStep(.26f,1,v.Transition) : 0;
+        var beside = v.Position + V2.Lerp(new(139,68),new(225,118),departure);
         float depth = sailing ? 1-Mathf.SmoothStep(0,.6f,v.BrineTow) : 0;
-        if (sailing && !v.World.IsWater(v.Position+new V2(139,68),75)) depth = 1;
-        brine.Position = anchor + new Vector3(1.39f,.078f+.058f*Mathf.Sin(phase)-depth,.68f);
-        brine.Rotation = new(.14f*Mathf.Cos(phase),sailing ? -v.Heading : 1.23f,.07f*Mathf.Sin(phase));
+        if (sailing && !v.World.IsWater(beside,75)) depth = 1;
+        brine.Position = NativeStage3D.Point(beside,.078f+.058f*Mathf.Sin(phase)-depth);
+        brine.Rotation = new(.14f*Mathf.Cos(phase),sailing ? -v.Heading : Mathf.Lerp(1.23f,Mathf.Pi,departure),.07f*Mathf.Sin(phase));
         float jet = still ? 1 : Mathf.SmoothStep(.05f,.65f,Mathf.Sin(phase*.65f));
         brine.GetNode<Node3D>("Spout").Scale = Vector3.One*(jet*(1-depth));
     }

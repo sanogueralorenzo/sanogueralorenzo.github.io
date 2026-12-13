@@ -17,5 +17,6 @@ void fragment() {
     } else if (focus.w < 1.) {
         ALBEDO = mix(vec3(.012,.025,.065),vec3(.22,1.,.88),stripe);
     }
+    if (!hostile && focus.w >= 1. && COLOR.a < .3 && COLOR.g > COLOR.r) ALBEDO = vec3(.05,1.,.79);
     ALPHA = covered*.86;
 }

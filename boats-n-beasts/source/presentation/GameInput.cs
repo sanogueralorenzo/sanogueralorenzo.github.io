@@ -139,7 +139,7 @@ public partial class Game
             if (escape != default)
             {
                 var evade = run.Position + escape;
-                if (destination is V2 goal && (goal == run.Dock || goal == run.SignalPoint))
+                if (destination is V2 goal && (goal == run.Dock || goal == run.SignalPoint || StartingArea.Chimes.Contains(goal)))
                 {
                     float delay = 0;
                     foreach (var cue in run.Warnings) delay = Math.Max(delay,cue.Remaining);

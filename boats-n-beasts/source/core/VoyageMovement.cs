@@ -41,9 +41,14 @@ public sealed partial class Voyage
             BoostStarts++; Events.Add(new("boostStart", Position));
         }
         float recovery = VeilGuard > 0 ? 0 : 23;
+        float paid = dt-BrineTow;
+        if (paid<.0001f) paid = 0;
         if (BrineTow>0 && (boosting || BrineTow<TowDuration))
-            BrineTow = Math.Max(0,BrineTow-dt);
-        if (!boosting || BrineTow<=0) Boost = Math.Clamp(Boost + dt * (boosting ? Tailwind ? -28 : -38 : recovery), 0, 100);
+        {
+            BrineTow -= dt;
+            if (BrineTow<.0001f) BrineTow = 0;
+        }
+        Boost = Math.Clamp(Boost + (boosting ? paid * (Tailwind ? -28 : -38) : dt * recovery), 0, 100);
         if (boosting && Boost <= 0) { BoostExhausted = true; boosting = false; }
         IsBoosting = boosting;
         CurrentFlow = World.FlowAt(Position);
@@ -59,7 +64,9 @@ public sealed partial class Voyage
             Position += World.Slide(old + bow, Position + bow, hullRadius) - (Position + bow);
             Position += World.Slide(old - bow, Position - bow, hullRadius) - (Position - bow);
         }
-        Distance += Vector2.Distance(old, Position); MaxDistance = Math.Max(MaxDistance, Position.Length());
+        float travel = Vector2.Distance(old, Position);
+        if (travel < Speed*dt*.05f && travel < Velocity.Length()*dt*.5f) Velocity = (Position-old)/dt;
+        Distance += travel; MaxDistance = Math.Max(MaxDistance, Position.Length());
         World.Stream(Position);
         foreach (var p in World.Places) if (Vector2.Distance(Position, p.Position) < 680) World.Discovered.Add(p.Id);
 

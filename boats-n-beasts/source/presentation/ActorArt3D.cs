@@ -275,6 +275,8 @@ public static partial class ActorArt3D
         b.Sphere(new(0, .395f, -.727f), new(.065f, .044f, .045f), new("f5e5be"));
         foreach (int side in new[] { -1, 1 })
         {
+            b.Tube([new(side*.213f,.265f,-.37f),new(side*.103f,.299f,-.505f),new(side*.037f,.329f,-.561f)],.035f,Brass,7);
+            b.Tube([new(side*.207f,.29f,-.381f),new(side*.101f,.325f,-.505f),new(side*.037f,.355f,-.561f)],.022f,new("45d6bc45"),7);
             b.Sphere(new(side * .07f, .44f, -.635f), new(.044f, .046f, .028f), Brass);
             b.Sphere(new(side * .087f, .441f, -.65f), new(.020f, .025f, .014f), DarkWood);
             b.Sphere(new(side * .091f, .43f, -.657f), new(.016f, .015f, .015f), Cream);

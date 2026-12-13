@@ -416,21 +416,27 @@ public partial class ShoreEffects : Node3D
     }
     static readonly Color Violet = new("ba92ff"), Flame = new("ff9146");
 
-    void TideWave(Vector3 p,float radius,float t,Blessing gifts)
+    void TideWave(Vector3 p,float radius,float t,Blessing gifts,bool still)
     {
-        float size = radius*Mathf.Sqrt(t), fade = 1-t*t;
+        float size = radius*(still ? 1 : 1-Mathf.Pow(1-t,6)), fade = 1-Mathf.SmoothStep(.4f,1,t);
         var crest = gifts.HasFlag(Blessing.Ember) ? Flame : gifts.HasFlag(Blessing.Storm) ? Violet : Pearl;
         for (int i=0;i<6;i++)
         {
-            float a = i*Mathf.Tau/6 + t*.42f;
-            paint.Arc(p,size,a,.86f,.028f*fade,new(Foam,fade*.84f),9);
+            float a = i*Mathf.Tau/6 + (still ? 0 : t*.42f);
+            paint.Arc(p,size,a,.86f,.046f*fade,new(Foam,fade*.88f),9);
             paint.Arc(p,size+.055f,a+.28f,.32f,.018f*fade,new(Pearl,fade),5);
             var last = p+Polar(a,size);
             for (int j=1;j<=8;j++)
             {
                 float u = j/8f, curl = Mathf.Sin(u*Mathf.Pi);
                 var next = p+Polar(a+.86f*u,size-.18f*curl)+Vector3.Up*(curl*.28f*fade);
-                paint.Ribbon(last,next,.04f*fade,.045f*fade,new(crest,fade));
+                paint.Ribbon(last,next,.069f*fade,.074f*fade,new(crest,fade));
+                if (j is 3 or 5 && gifts.HasFlag(Blessing.Ember))
+                {
+                    var tip = next + Vector3.Up*(j==3 ? .37f : .24f)*fade + Polar(a+1.96f,.1f);
+                    paint.Triangle(last,next,tip,new(Flame,fade));
+                    paint.Triangle(last,next,last.Lerp(tip,.54f),new(Pearl,fade));
+                }
                 last = next;
             }
         }
@@ -658,7 +664,7 @@ public partial class ShoreEffects : Node3D
             else if (ev.Kind=="lightning")
                 StormBolt(p+Vector3.Up*.35f,target+Vector3.Up*.35f,t,gifts.HasFlag(Blessing.Ember));
             else if (ev.Kind=="tidalWave")
-                TideWave(p,ev.Value*.01f,t,gifts);
+                TideWave(p,ev.Value*.01f,t,gifts,still);
             else if (ev.Kind=="dash")
                 paint.Ribbon(p,target,.026f,.048f,new(Foam,1-t));
             else
