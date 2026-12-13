@@ -6,7 +6,7 @@ namespace BoatsNBeasts;
 public partial class OceanView3D : Node3D
 {
     public Voyage Voyage = null!;
-    public bool Menu, ReducedMotion, Rescued;
+    public bool Menu, ReducedMotion, Rescued, PickleHome;
     public float Clock { get; private set; }
     public float Impact { get; private set; }
     public float LandZoom { get; private set; }
@@ -266,7 +266,10 @@ public partial class OceanView3D : Node3D
             scenery.Add(incoming.Id, root);
         }
         if (Harbor is { Visible:true } port)
-            port.Animate(ReducedMotion ? 0 : Clock, Rescued ? 1 - Mathf.SmoothStep(0,.82f,arrival) : 0, Voyage.Answered ? Voyage.ReplyAge : null);
+        {
+            float home = 1 - Mathf.SmoothStep(0,.82f,arrival);
+            port.Animate(ReducedMotion ? 0 : Clock, Rescued ? home : 0, PickleHome ? home : 0, Voyage.Answered ? Voyage.ReplyAge : null);
+        }
         foreach (var island in Itinerary.Islands)
             if (scenery.TryGetValue(island.Id, out var ground))
                 ground.GetNode<Node3D>(FlamePath).Visible = island.Style switch
@@ -300,7 +303,19 @@ public partial class OceanView3D : Node3D
         float distance = V2.Distance(from,shore.Position);
         if (dt > 0) speed = Math.Min(speed, distance / (200 * dt));
         float steps = stride + distance / 44;
-        if (speed > .1f && (int)steps != (int)stride) Footfall = "step";
+        if (speed > .1f && (int)steps != (int)stride)
+        {
+            Footfall = "step";
+            if (shore.Exploring)
+                foreach (var crossing in shore.Map.Trails)
+                {
+                    if (crossing.Ridge || crossing.Lift) continue;
+                    float t = crossing.Progress(shore.Position);
+                    if (t<=0 || t>=1 || V2.DistanceSquared(shore.Position,V2.Lerp(crossing.Start,crossing.End,t))>=crossing.Width*crossing.Width) continue;
+                    Footfall = "plank";
+                    break;
+                }
+        }
         stride = steps % 2;
         return stride * Mathf.Pi;
     }
@@ -387,14 +402,23 @@ public partial class OceanView3D : Node3D
         }
         if (Voyage.Mode == VoyageMode.Victory)
         {
-            float approach = Mathf.SmoothStep(.1f, 1.4f, Finale);
+            float t = Mathf.Clamp((Finale-.1f)/1.3f,0,1);
+            float approach = Mathf.SmoothStep(0,1,t);
             var from = local-Shore.Beacon;
             var beside = new V2(-69,72);
             float start = Mathf.Atan2(from.Y,from.X);
-            float angle = Mathf.LerpAngle(start,Mathf.Atan2(beside.Y,beside.X),approach);
-            local = Shore.Beacon + new V2(Mathf.Cos(angle),Mathf.Sin(angle))*Mathf.Lerp(from.Length(),beside.Length(),approach);
-            heading = 1.66f;
-            speed = approach < 1 ? .6f : 0;
+            float turn = Mathf.AngleDifference(start,Mathf.Atan2(beside.Y,beside.X));
+            float angle = start+turn*approach;
+            var radial = new V2(Mathf.Cos(angle),Mathf.Sin(angle));
+            float radius = Mathf.Lerp(from.Length(),beside.Length(),approach);
+            local = Shore.Beacon + radial*radius;
+            var travel = new V2(beside.Length()-from.Length(),turn*(from.Length()+beside.Length())*.5f);
+            float distance = travel.Length();
+            float facing = distance<8 ? 1.66f : start+Mathf.Atan2(travel.Y,travel.X)+Mathf.Pi/2;
+            heading = Mathf.LerpAngle(heading,facing,Mathf.SmoothStep(0,.24f,Finale)) + turn*approach;
+            heading += Mathf.AngleDifference(facing+turn,1.66f)*Mathf.SmoothStep(1.24f,1.68f,Finale);
+            speed = Math.Min(1,distance*6*t*(1-t)/260);
+            phase = approach*distance*Mathf.Pi/44;
         }
         float glide = 0;
         if (shore.Flying && shore.Chorus)

@@ -45,7 +45,7 @@ public sealed partial class Shore
         }
         return Map.Guide(Position,back,GuideToLine);
     }
-    public float Elevation => Flying ? FlightHeight : Exploring ? Map.Height(Position) : Map.Peak;
+    public float Elevation => Flying ? FlightHeight : Exploring ? Map.Height(Position,CarPosition) : Map.Peak;
     readonly int island;
     readonly bool risky;
     readonly Blessing gift;
@@ -85,14 +85,15 @@ public sealed partial class Shore
             dashVector = Unit(move, Forward);
         }
         dashHeld = dash;
-        strikeBuffer = attack ? .12f : strikeBuffer - dt;
+        if (attack) strikeBuffer = .12f;
+        else if (Riposte<=0 || DashTime<=0) strikeBuffer -= dt;
         if (Hired && !AtGallery && Vector2.DistanceSquared(Position,Site(Crew))>1200*1200) AtGallery = true;
         if (Flying) { Glide(dt); return; }
         if (Map.Cable is { } cable && Ride(cable,dt)) return;
         if (interacting) { StandStill(move); return; }
         if (Watch(dt,move)) return;
         Move(dt, move);
-        if (GuideToLoft && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 62*62) visitedLoft = true;
+        if (GuideToLoft && Vector2.DistanceSquared(Position,Site(Stop.Canvas)) < 42*42) visitedLoft = true;
         if (GuideToLine && Vector2.DistanceSquared(Position,Map.RunnerStart) < 46*46) visitedLine = true;
         if (Lantern && !visitedOverlook && Vector2.DistanceSquared(Position,Site(Stop.Vista)) < 46*46) visitedOverlook = true;
         if (Exploring)
@@ -205,6 +206,24 @@ public sealed partial class Shore
         return d.LengthSquared() < radius * radius ? center + Unit(d, Vector2.UnitY) * radius : p;
     }
 
+    const float ClimbSpeed = 83;
+
+    bool StepTo(Vector2 point, float dt)
+    {
+        Position = OnLand(point,17);
+        if (Ladder is not { } path) return false;
+        var axis = Vector2.Normalize(path.End-path.Start);
+        float speed = Vector2.Dot(Velocity,axis);
+        float along = path.Progress(Position)*path.Length;
+        float edge = path.LadderStart + (speed>0 ? 0 : Crossing.LadderSpan);
+        float travel = along-edge;
+        Position += axis*(Math.Clamp(travel,-ClimbSpeed*dt,ClimbSpeed*dt)-travel);
+        Velocity = axis*Math.Clamp(speed,-ClimbSpeed,ClimbSpeed);
+        Heading = Angle(axis);
+        DashTime = dashBuffer = 0;
+        return true;
+    }
+
     void Move(float dt, Vector2 move)
     {
         if (move.LengthSquared() > 1) move = Vector2.Normalize(move);
@@ -213,7 +232,7 @@ public sealed partial class Shore
             var axis = Unit(path.End-path.Start,Vector2.UnitY);
             Heading = Angle(axis);
             DashTime = dashBuffer = 0;
-            Velocity = axis * (Vector2.Dot(move,axis)*83);
+            Velocity = axis * (Vector2.Dot(move,axis)*ClimbSpeed);
             Position = Vector2.Lerp(Position,path.Nearest(Position),1-MathF.Exp(-dt*7)) + Velocity*dt;
             return;
         }
@@ -231,7 +250,7 @@ public sealed partial class Shore
         if (DashTime > 0)
         {
             Velocity = dashVector * (DashRange / DashDuration);
-            Position = OnLand(Position + Velocity * Math.Min(dt, DashTime), 17);
+            if (StepTo(Position + Velocity * Math.Min(dt, DashTime),dt)) return;
             DashTime = Math.Max(0, DashTime - dt);
             if (DashTime == 0)
             {
@@ -262,7 +281,7 @@ public sealed partial class Shore
                 float separate = Vector2.Distance(Position,e.Position) + (boss ? 500 : 125)*dt;
                 step = Outside(step,e.Position,Math.Min(space,separate));
             }
-        Position = OnLand(step,17);
+        StepTo(step,dt);
     }
 
     void Slash()
@@ -270,6 +289,8 @@ public sealed partial class Shore
         bool counter = Riposte > 0;
         int next = counter ? 3 : comboTime <= 0 ? 1 : Combo % 3 + 1;
         float reach = next == 3 ? Reach + 35 : Reach;
+        bool strikingSignal = risky && InSignal;
+        float range = strikingSignal && counter ? reach : reach + Lunge;
         Enemy? target = null;
         float best = float.MaxValue;
         foreach (var e in Enemies)
@@ -278,27 +299,19 @@ public sealed partial class Shore
             var to = e.Position - Position;
             float gap = to.Length() - e.Radius;
             float score = gap - 25 * Vector2.Dot(Unit(to, Forward), Forward);
-            if (gap > reach + Lunge || score >= best) continue;
+            if (gap > range || score >= best) continue;
             best = score;
             target = e;
         }
-        bool strikingSignal = risky && InSignal;
-        bool echo = counter && target == null && !strikingSignal;
-        if (echo)
-        {
-            if (riposteSource is not { Health: > 0, Emerging: false } source || !Enemies.Contains(source)) return;
-            target = source;
-        }
+        bool echo = counter && target == null && riposteSource is { Health: > 0, Emerging: false } && Enemies.Contains(riposteSource);
+        if (echo) target = riposteSource;
+        if (counter && target == null && !strikingSignal) return;
         Combo = next;
         comboTime = .78f;
         strikeBuffer = Riposte = 0;
         Strike = .22f;
         recovery = Combo == 3 && !echo ? .48f : .32f;
-        if (strikingSignal)
-        {
-            Heading = Angle(Unit(Signal!.Value - Position, Forward));
-            ChargeSignal(1);
-        }
+        if (strikingSignal && !echo) Heading = Angle(Unit(Signal!.Value - Position, Forward));
         else if (target != null)
         {
             var to = target.Position - Position;
@@ -307,6 +320,7 @@ public sealed partial class Shore
             if (echo) events.Add(new("echo", Position, 0, target.Position));
             else Position = OnLand(Position + dir * Math.Clamp(to.Length() - target.Radius - reach + 12, 0, 20), 17);
         }
+        if (strikingSignal) ChargeSignal(1);
         var aim = Forward;
         bool connected = false;
         foreach (var e in Enemies)

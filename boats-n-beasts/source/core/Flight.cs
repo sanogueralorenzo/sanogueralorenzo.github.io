@@ -14,7 +14,7 @@ public sealed partial class Shore
     public bool Sliding => risky && Flying;
     float Boarding => Math.Min(1,flight*10);
     static float Ease(float t) => t*t*(3-2*t);
-    float Travel => ToPort ? Ease(flight) : flight;
+    float Travel => island==0 ? Ease(flight) : flight;
     float Progress => UsedLine && !Flying ? 1 : Ease(Math.Max(0,(flight-.1f)/.9f));
     public float PlatformHeight => Map.LineHeight(Progress);
     public Vector2 Platform => FlightPoint(Progress);

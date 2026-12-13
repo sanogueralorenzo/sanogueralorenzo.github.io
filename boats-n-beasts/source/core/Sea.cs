@@ -40,6 +40,7 @@ public sealed partial class Voyage
         {
             if (cue.Remaining <= Invulnerable || !cue.Contains(Position)) continue;
             if (cue.Owner.Kind != EnemyKind.Vesper && PulseCooldown <= 0 && InPulse(cue.Owner)) continue;
+            if (cue.Shape == CueShape.Ring) course = null;
             var escape = cue.Shape is CueShape.Lane or CueShape.Fan ? new Vector2(-cue.Direction.Y, cue.Direction.X) : Position - cue.Position;
             return Escape(escape, cue.Shape is CueShape.Fan or CueShape.Disc ? 215 : 140);
         }
@@ -53,7 +54,7 @@ public sealed partial class Voyage
         {
             if (course is Vector2 target)
             {
-                var line = target - Position;
+                var line = CourseTurn(target) - Position;
                 if (Clear(line / Math.Max(reach, line.Length())).HasValue) return Vector2.Zero;
             }
             var side = MathF.Abs(escape.X) > MathF.Abs(escape.Y) ? Vector2.UnitX : Vector2.UnitY;

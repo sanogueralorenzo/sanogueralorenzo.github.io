@@ -194,25 +194,23 @@ public partial class Game
         Label(Port,1130,170,43,Paper,title,391);
         Divider(1130,220,351);
         var captain = At(shore.Position);
-        var seals = new List<Vector2>();
+        var seals = new List<(Vector2 Point,string Name)>();
         void KeyLabel(string name,float y,Color color)
         {
             float width = Math.Min(294,bold.GetStringSize(name,fontSize:log.Large ? 24 : 21).X);
             Label(name,1017+width*.5f,y,21,color,bold,294);
         }
+        void Seal(Vector2 center,int number,float radius=15)
+        {
+            DrawCircle(center,radius+3,Dark,true,-1,true);
+            DrawCircle(center,radius,Brass,true,-1,true);
+            Label(number.ToString(),center.X,center.Y,18,Dark,bold);
+        }
         void Mark(V2 p,string name)
         {
-            float y=259+40*seals.Count;
-            string number=(seals.Count+1).ToString();
-            void Seal(Vector2 center)
-            {
-                DrawCircle(center,18,Dark,true,-1,true);
-                DrawCircle(center,15,Brass,true,-1,true);
-                Label(number,center.X,center.Y,18,Dark,bold);
-            }
             var site=At(p);
             bool Clear(Vector2 point) => ChartBounds.Grow(-19).HasPoint(point) && point.DistanceTo(captain)>=34 &&
-                seals.All(s=>s.DistanceTo(point)>=39) && shore.Map.Trails.All(path=>
+                seals.All(s=>s.Point.DistanceTo(point)>=39) && shore.Map.Trails.All(path=>
                     point.DistanceTo(Geometry2D.GetClosestPointToSegment(point,At(shore.Map.Areas[path.From].Center),At(shore.Map.Areas[path.To].Center)))>=24);
             var at=site;
             for (int i=0;i<36 && !Clear(at);i++)
@@ -223,10 +221,8 @@ public partial class Game
                 DrawCircle(site,5,Dark,true,-1,true);
                 DrawCircle(site,3,Brass,true,-1,true);
             }
-            seals.Add(at);
-            Seal(at);
-            Seal(new(978,y));
-            KeyLabel(name,y,Paper);
+            seals.Add((at,name));
+            Seal(at,seals.Count);
         }
         Mark(Headlands.Jetty,"Ship at the pier");
         Mark(Shore.Beacon,shore.BeaconLit ? "Beacon lit" : "Beacon");
@@ -240,15 +236,11 @@ public partial class Game
         if (shore.Asked && !shore.Caught) Mark(shore.Site(Stop.Angler),"Fishing cove");
         if (shore.Searching && shore.Secret==Secret.Relay)
             Mark(shore.SearchPoint,$"Lantern run   ·   {RelayTarget(shore)}");
-        else if ((shore.Drank || shore.SearchTime>0) && !shore.Dug)
-            Mark(shore.Site(Stop.Cache),shore.Secret switch
-            {
-                Secret.Chest => "Red X", Secret.Relay => "Lantern run",
-                Secret.Salvage => "Lost cargo", _ => "Bells"
-            });
+        else if (CacheKnown(shore))
+            Mark(shore.Site(Stop.Cache),CacheName(shore));
         if (shore.Dug && !shore.Rigged) Mark(shore.Site(Stop.Rigger),"Rigger");
         if (shore.Available(Stop.Market) && shore.HasCatch) Mark(shore.Site(Stop.Market),"Lift market");
-        else if (shore.Available(Stop.Keeper) && shore.Lights>=2) Mark(shore.Site(Stop.Keeper),"Wick’s wind oil");
+        if (shore.Available(Stop.Keeper) && shore.Lights>=2) Mark(shore.Site(Stop.Keeper),"Wick’s wind oil");
         if (shore.Available(Stop.Charter)) Mark(shore.Site(Stop.Charter),"Ship’s articles");
         if (shore.Charter && !shore.Hired)
         {
@@ -258,11 +250,11 @@ public partial class Game
         if (shore.BeaconLit && shore.Available(Stop.Canvas))
             Mark(shore.Site(Stop.Canvas),"Glide from the loft");
         if (shore.CanSlide) Mark(shore.Site(Stop.Runner),"Cargo line");
-        if (shore.Available(Stop.GhostFlag) && seals.Count<9) Mark(shore.Site(Stop.GhostFlag),"Ghost flag");
-        if (shore.Secret==Secret.Relay && shore.Lights is >0 and <4)
+        if (shore.Available(Stop.GhostFlag)) Mark(shore.Site(Stop.GhostFlag),"Ghost flag");
+        if (shore.Secret==Secret.Relay && shore.Lights<4 && (shore.Surveyed || shore.Lights>0))
             foreach (var (lamp,name) in new[]{(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop")})
-                if (!shore.HasLight(lamp) && seals.Count<9) Mark(shore.Site(lamp),name+" lantern");
-        if (shore.Secret==Secret.Chimes && shore.Lights>0)
+                if (!shore.HasLight(lamp)) Mark(shore.Site(lamp),name+" lantern");
+        if (shore.Secret==Secret.Chimes && (shore.Surveyed || shore.Lights>0))
         {
             Stop[] shells = [Stop.Pearl,Stop.Conch,Stop.Shell];
             if (shore.Chorus && shore.Exploring && !shore.Flying)
@@ -272,6 +264,31 @@ public partial class Game
             }
             else foreach (var stop in shells)
                 if (!shore.HasLight(stop)) Mark(shore.Site(stop),stop.ToString());
+        }
+
+        if (shore.Surveyed)
+        {
+            void Note(Stop stop,string name)
+            {
+                if (seals.Count<9 && shore.Available(stop)) Mark(shore.Site(stop),name);
+            }
+            if (shore.Delivering) Note(Stop.Kite,"Kite to the cove");
+            if (!shore.AskedWren) Note(Stop.Post,"Wren’s post");
+            Note(Stop.Net,"Gull Rock");
+            if (!shore.BeaconLit) Note(Stop.Canvas,"Sailmaker’s loft");
+            Note(Stop.Tea,"Tea house");
+            Note(Stop.Bottle,"Falls");
+            Note(Stop.Sal,"Sal");
+            if (shore.Secret==Secret.Salvage && seals.Count<9) Mark(shore.Map.Areas[11].Center,"Ratlines");
+            if (!shore.Asked) Note(Stop.Angler,"Fishing cove");
+        }
+
+        float spacing = Math.Min(43,330f/(seals.Count-1));
+        for (int i=0;i<seals.Count;i++)
+        {
+            float y = 255+i*spacing;
+            Seal(new(978,y),i+1,Math.Min(15,spacing*.5f-2));
+            KeyLabel(seals[i].Name,y,Paper);
         }
 
         void Captain(Vector2 p)

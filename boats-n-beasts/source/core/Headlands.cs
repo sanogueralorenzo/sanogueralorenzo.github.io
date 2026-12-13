@@ -2,13 +2,15 @@ using System.Numerics;
 namespace BoatsNBeasts.Core;
 
 public readonly record struct Terrace(Vector2 Center, float Radius, float Height);
-public enum Trail { Bridge, Ridge, Ladder, Lift }
+public enum Trail { Bridge, Ridge, Ladder, Lift, Suspension }
 public readonly record struct Crossing(int From, int To, Vector2 Start, Vector2 End, float Bottom, float Top, float Width, Trail Kind, float Shoulder)
 {
     public float Length => Vector2.Distance(Start,End);
     public bool Ridge => Kind==Trail.Ridge;
     public bool Ladder => Kind==Trail.Ladder;
     public bool Lift => Kind==Trail.Lift;
+    public bool Suspended => Kind==Trail.Suspension;
+    public const float Anchorage = 175;
     public const float LadderSpan = 107;
     public float LadderStart => Length*.44f;
     public int Rungs => (int)MathF.Round((Top-Bottom)/27);
@@ -23,6 +25,11 @@ public readonly record struct Crossing(int From, int To, Vector2 Start, Vector2 
     {
         if (Lift) return float.Lerp(Bottom,Top,Math.Min(1,progress/UpperStation));
         float distance = progress*Length;
+        if (Suspended)
+        {
+            float t = Math.Clamp((distance-Anchorage)/(Length-2*Anchorage),0,1);
+            return float.Lerp(Bottom,Top,t) - 136*4*t*(1-t);
+        }
         float start = Ladder ? LadderStart : Top<Bottom ? 174 : 94;
         float end = Ladder ? start+LadderSpan : Length-(Top<Bottom ? 94 : 174);
         return float.Lerp(Bottom,Top,Math.Clamp((distance-start)/(end-start),0,1));
@@ -162,7 +169,7 @@ public sealed class Headlands
         {
             0 => [Join(3,6,80,Trail.Ridge),Join(6,7,93,Trail.Ridge),Join(6,9,70),Join(9,8,80,Trail.Ridge),Join(7,8,75,Trail.Ridge,195),Join(7,11,73),
                   Join(3,10,89,Trail.Ridge),Join(10,11,83,Trail.Ladder),Join(11,12,98,Trail.Ridge,240),Join(12,13,85),Join(13,14,90,Trail.Ridge),
-                  Join(8,15,87,Trail.Ridge,207),Join(15,12,78)],
+                  Join(8,15,87,Trail.Ridge,207),Join(15,12,78,Trail.Suspension)],
             1 => [Join(3,6,89),Join(6,7,87),Join(7,10,79,Trail.Lift),Join(10,11,90,Trail.Ridge,220),Join(11,12,84),Join(12,13,90,Trail.Ridge,128),
                   Join(13,8,71),Join(8,9,72),Join(9,4,81),Join(7,14,87,Trail.Ridge,173),Join(14,15,87,Trail.Ladder),Join(15,10,76)],
             2 => [Join(3,6,91,Trail.Ridge,211),Join(6,7,76,Trail.Ridge,225),Join(7,8,62),Join(6,9,85,Trail.Ridge,250),Join(9,8,70),
@@ -243,7 +250,11 @@ public sealed class Headlands
 
     public Vector2 RunnerStart => Areas[13].Center+new Vector2(123,215);
     public Vector2 RunnerEnd => Areas[4].Center+new Vector2(-84,-203);
-    public float LineHeight(float t) => float.Lerp(Areas[13].Height,Areas[4].Height,Math.Clamp((t-.10f)/.79f,0,1));
+    public float LineHeight(float t)
+    {
+        float level = float.Lerp(Areas[13].Height,Areas[4].Height,Math.Clamp((t-.10f)/.79f,0,1));
+        return level + 80*Math.Min(1,Math.Min(t/.10f,(1-t)/.11f));
+    }
     public Crossing? Cable { get; }
     public Crossing Summit => Trails[1];
     public bool BeaconTrail(Crossing trail)
@@ -366,7 +377,7 @@ public sealed class Headlands
                 }
             }
             if (MathF.Abs(forward)<.88f || Vector2.Dot(move,offset)<-45) continue;
-            if (path.Kind==Trail.Bridge && Vector2.DistanceSquared(position,forward>0 ? path.Start : path.End)<270*270)
+            if (path.Kind is Trail.Bridge or Trail.Suspension && Vector2.DistanceSquared(position,forward>0 ? path.Start : path.End)<270*270)
             {
                 alignment = MathF.Abs(forward);
                 result = OceanWorld.Unit(axis*MathF.Sign(forward)+offset*.005f,move);
@@ -405,13 +416,13 @@ public sealed class Headlands
         return result;
     }
 
-    public float Height(Vector2 point)
+    public float Height(Vector2 point, float? carPosition = null)
     {
         foreach (var path in Trails)
         {
             float t = path.Progress(point);
             float width = path.WidthAt(t);
-            if (Vector2.DistanceSquared(Vector2.Lerp(path.Start,path.End,t), point) < width*width) return path.Rise(t);
+            if (Vector2.DistanceSquared(Vector2.Lerp(path.Start,path.End,t), point) < width*width) return path.Rise(path.Lift ? carPosition ?? t : t);
         }
         foreach (var area in Areas)
             if (Vector2.DistanceSquared(area.Center, point) <= area.Radius * area.Radius) return area.Height;

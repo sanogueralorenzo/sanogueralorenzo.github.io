@@ -259,7 +259,11 @@ public partial class VoyageAudio
         Add("voices",3.35f,-11,t => Pluck(t,146.83f) + .46f*Pluck(t-.12f,293.66f) +
             1.24f*(Answer(220,t-.4f) + Answer(261.63f,t-.9f) + Answer(293.66f,t-1.4f)) +
             .4f*Bell(587.33f,t-1.48f));
+        Add("homeward",2.2f,-12,t => Pluck(t,146.83f) + Answer(220,t-.04f) +
+            Answer(261.63f,t-.24f) + Answer(293.66f,t-.44f) + .6f*Bell(587.33f,t-.72f));
         Add("ghostFlag",2.5f,-13,t => FillSail(t) + Answer(196,t-.22f) + Answer(293.66f,t-.54f) + .5f*Bell(587.33f,t-.76f));
         Add("mend",1.56f,-14,t => Answer(174.61f,t-.07f) + Answer(261.63f,t-.22f));
+        Add("plank",.24f,-24,t => .68f*Timber(t) + .54f*Wood(136,t)*Decay(t,9) +
+            .21f*Wood(219,t-.024f)*Decay(t,16) + .32f*Timber(t-.038f),.13f,65);
     }
 }

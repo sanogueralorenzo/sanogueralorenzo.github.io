@@ -83,6 +83,7 @@ public static partial class EnvironmentArt3D
             if (crossing.From == index)
             {
                 if (island==Isle.Wreck && index==12) SignalFlags(art,crossing,area.Center);
+                if (crossing.Suspended) Suspension(art,crossing,area.Center);
                 if (crossing.Lift) LiftCable(art,crossing,area.Center);
                 else if (crossing.Ridge) Ridge(art,crossing,area.Center,grass,path,climb,island,ref rng);
                 else Trestle(art,crossing,area.Center,climb,ref rng);

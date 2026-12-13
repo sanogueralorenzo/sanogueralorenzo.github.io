@@ -345,7 +345,7 @@ public partial class Beacons
         }
     }
 
-    static Node3D Gull(bool lookout=false)
+    internal static MeshInstance3D Gull(bool lookout=false)
     {
         var body = new ActorGeometry();
         Color white = new("fff4dc"), bill = new("ffad31"), slate = new("26334e");

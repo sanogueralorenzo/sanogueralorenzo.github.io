@@ -251,7 +251,7 @@ public partial class Game
                 { Chorus:true } => "Touch any shell to ride Mara’s song to the beacon trail.",
                 _ => "Mara’s song echoes from three peaks east of the pine."
             },720,795,19,Paper,bold,665,true);
-            Label($"[ {Use} ]   Lower spyglass",720,854,20,Paper,bold,450,true);
+            Label($"[ {Use} ]   Lower spyglass     ·     [ {(Pad ? "View" : "M")} ]   Chart",720,854,20,Paper,bold,650,true);
             return;
         }
         if (beach is { Fishing:true })
@@ -364,7 +364,6 @@ public partial class Game
             }
             else if (beach.Exploring) TrailGuide(beach);
             if (counterLife > 0) Label("PERFECT COUNTER",720,182,22,SeaGlass,bold,320,true);
-            else if (beach.Riposte > 0) Label($"[ {Strike} ]   Counter",720,182,22,Brass,bold,320,true);
         }
         var enemies = beach?.Enemies ?? run.Enemies;
         Span<Vector2> meters = stackalloc Vector2[enemies.Count];
@@ -400,15 +399,21 @@ public partial class Game
             return;
         }
         if (beach == null) HelmSignal(hull);
-        bool evade = escape.HasValue;
+        bool evade = escape.HasValue || beach is { CounterIn:<=0 };
         string mobile = beach != null ? "Dodge" : run.Tailwind ? "Wind boost" : "Boost";
-        string movement = evade ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" :
+        string movement = escape.HasValue ? $"[ {Steer(escape.GetValueOrDefault())} + {Dash} ]   Dodge" :
             beach == null && run.BoostExhausted ? "Release to boost again" : $"[ {Dash} ]   {mobile}";
         bool overBoost = !Pad && BoostPanel.HasPoint(GetLocalMousePosition());
         Frame(BoostPanel,evade ? Brass : overBoost ? Ink : new(Dark,.87f),overBoost ? Paper : new(Brass,.5f),13);
         Label(movement,186,819,20,evade ? Dark : Paper,bold,282);
         Bar(54,844,264,10,beach == null ? run.Boost/100 : 1 - beach.DashCooldown/beach.DodgeDelay,beach == null && run.Tailwind ? Brass : SeaGlass);
-        if (beach != null && (beach.Exploring || beach.Enemies.Count > 0 || run.Risky && beach.Signal.HasValue)
+        if (beach is { Riposte:>0, Enemies.Count:>0 })
+        {
+            Frame(ActionPanel,Brass,Paper,13);
+            Label($"[ {Strike} ]   Counter",1254,819,20,Dark,bold,286);
+            Bar(1122,844,264,10,beach.Riposte/Shore.RiposteDuration,Brass);
+        }
+        else if (beach != null && (beach.Exploring || beach.Enemies.Count > 0 || run.Risky && beach.Signal.HasValue)
             && !(beach.Searching && beach.Secret==Secret.Relay))
         {
             bool interact = beach.Exploring && !(beach.Searching && beach.Secret==Secret.Salvage);
@@ -440,13 +445,22 @@ public partial class Game
         else if (beach is { Exploring:true, Searching:false } area)
         {
             string errand = area.Nearby==Stop.Inn ? $"{Inn.Name}   ·   {Inn.Cider}   ·   {(area.Rigged ? "Rigger’s treat" : "On the house")}" :
+                area.Nearby==Stop.Angler ? $"{Cook} pays {Voyage.FishPrice} silver and a meal for a {Fish}" :
+                area.HasCatch && area.Nearby is Stop.Cook or Stop.Market ?
+                    $"{Voyage.FishPrice} silver   ·   {Dish(run.Stage)}   ·   +{Voyage.MealHealing} HP {(run.Health<=Voyage.MealThreshold ? "now" : $"at {Voyage.MealThreshold} or less")}" :
                 area.Nearby==Stop.Canvas && area.BeaconLit ? "Glide to the pier or take the trail on foot" :
                 area.Nearby==Stop.Runner ? "Ride to the rigger or take the trail on foot" :
                 area.Secret==Secret.Salvage && !area.CanSlide && V2.Distance(area.Position,area.Map.RunnerStart)<130 ?
                     area.UsedLine ? "The sling is down by the rigger. Take the trail back." :
                     area.Present(Stop.Runner) ? "Light the beacon to ride the cargo line down" :
                     "Hire a hand or salvage the lost cargo to rig this line" :
-                area.Nearby==Stop.Rigger && area.Dug && area.Clear && run.Stage<2 ? "Sail and reload faster for the rest of the voyage" :
+                area.Nearby==Stop.Rigger && area.Dug ? (run.Stage,area.Clear) switch
+                {
+                    (2,true) => "The reef is safe   ·   Return the rigger’s lost block",
+                    (2,false) => "+15% strike damage on Crown Reef",
+                    (_,true) => "Sail and reload faster for the rest of the voyage",
+                    _ => "Faster sailing and reload   ·   +15% strike damage here"
+                } :
                 area.HasSilk && !area.Sewn ? "Take the silk to Lark at the foot of the ladder" :
                 area.Nearby is Stop.Silk or Stop.Weaver ? "Lark’s silk   ·   Double the shield time when you boost" :
                 area.GuideToLine ? "Ride the cargo line from the golden figurehead to the rigger" :

@@ -123,7 +123,7 @@ public partial class Game : Node2D
         if (run.Mode!=VoyageMode.Victory || ev.Kind!="bell")
             sound.Cue(ev.Kind switch
             {
-                "clear" when run.Stage==2 && run.Beach==null => "voices",
+                "clear" when run.Stage==2 => run.Beach==null ? "voices" : "homeward",
                 "boostStart" when run.Veil => "silkBoost",
                 "boostStart" when run.Tailwind => "windBoost",
                 "tidalWave" => run.Beach == null ? "aura" : "tide",
@@ -265,6 +265,7 @@ public partial class Game : Node2D
         ocean.ReducedMotion = log.Still;
         ocean.PreviewFitting = page == Page.Gear ? Fitting : null;
         ocean.Rescued = log.Wins > 0;
+        ocean.PickleHome = Received(5);
         if (Playing)
         {
             messageLife -= dt;

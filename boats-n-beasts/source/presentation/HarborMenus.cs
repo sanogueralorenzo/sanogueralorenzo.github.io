@@ -165,7 +165,7 @@ public partial class Game
             if (shore.Asked && !shore.Caught) Entry($"{Cook}   ·   Catch a {Fish} in the {Bank(Stop.Angler)} cove",true);
             if (shore.Dug && !shore.Rigged) Entry($"Brass block   ·   Rigger by the {Bank(Stop.Rigger)} bridge",true);
             if (shore.Charter && !shore.Hired) Entry("Ship’s articles   ·   Hire Minnow or Pike",true);
-            if (shore.Rigged) Entry("Brass tackle   ·   +15% strike damage",true);
+            if (shore.Rigged && !shore.Clear) Entry("Brass tackle   ·   +15% strike damage here",true);
             if (shore.Honey) Entry("Honey   ·   Faster dodge recovery",true);
             if (shore.Tea) Entry("Tea   ·   Longer counter window",true);
             if (shore.Sailcloth) Entry(shore.BeaconLit ? "Sailcloth   ·   Glide from beacon or loft" : "Sailcloth   ·   Light the beacon to glide",true);

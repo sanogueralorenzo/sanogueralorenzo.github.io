@@ -42,6 +42,7 @@ public sealed partial class Shore
     float respite, warningDelay;
     public bool Buried { get; private set; }
 
+    public const float RiposteDuration = 1.1f;
     public float CounterIn
     {
         get
@@ -176,7 +177,7 @@ public sealed partial class Shore
             if (counterWindow > 0 && (caught || hit.Contains(dashStart)))
             {
                 counterWindow = recovery = 0;
-                Riposte = 1.1f;
+                Riposte = RiposteDuration;
                 riposteSource = hit.Owner;
                 events.Add(new("riposte", Position));
             }

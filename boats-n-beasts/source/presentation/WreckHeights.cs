@@ -55,7 +55,7 @@ public static partial class EnvironmentArt3D
                 art.Tube(seam+across*.072f,seam+across*.072f+Vector3.Up*.013f,.027f,.023f,Nightwood,5);
         }
         float first = index switch { 10 => -2.91f, 11 => -2.78f, 12 => -.41f, 14 => -2.65f, _ => -.98f };
-        int ribs = index switch { 10 => 5, 11 => 10, 12 => 5, _ => 9 };
+        int ribs = index switch { 10 => 5, 11 => 10, 12 => 5, 13 => 8, _ => 9 };
         Vector3 Hull(float i,float y) => Around(first+.239f*i,radius-.27f+y*.18f,top+y);
         for (int i=0;i<=ribs;i++)
         {
@@ -181,7 +181,7 @@ public static partial class EnvironmentArt3D
                 foreach (var side in new[]{-1,1})
                 {
                     var peg = tip+alongLine*side*.79f;
-                    art.Tube(peg-Vector3.Up*1.97f,peg,.076f,.065f,Wood,7);
+                    art.Tube(peg-Vector3.Up*2.32f,peg,.076f,.065f,Wood,7);
                     art.Tube(peg,peg+Vector3.Up*.19f,.094f,.065f,Brass,7);
                     art.Ellipsoid(peg+Vector3.Up*.28f,P(.097f,.153f,.097f),Lamp,7,5);
                 }

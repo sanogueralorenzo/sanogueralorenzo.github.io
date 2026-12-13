@@ -5,6 +5,55 @@ namespace BoatsNBeasts;
 
 public static partial class EnvironmentArt3D
 {
+    static void Suspension(Sculptor art,Crossing trail,System.Numerics.Vector2 origin)
+    {
+        var along = NativeStage3D.Point(trail.End-trail.Start);
+        var side = along.Normalized().Cross(Vector3.Up);
+        var up = Vector3.Up;
+        float edge = Crossing.Anchorage / trail.Length;
+        Vector3 Deck(float t) => NativeStage3D.Point(trail.Start-origin,Plateau+trail.Rise(t)*.01f)+along*t;
+        foreach (int sign in new[]{-1,1})
+        {
+            var dir = side*sign;
+            var rail = dir*(trail.Width*.01f);
+            Vector3 Base(float t) => Deck(Mathf.Lerp(edge,1-edge,t))+rail;
+            Vector3 Cable(float t) => Base(t)+dir*(.48f+.42f*(2*t-1)*(2*t-1))+up*(.91f+1.32f*(2*t-1)*(2*t-1));
+            for (int end=0;end<2;end++)
+            {
+                var foot = Base(end);
+                var head = Cable(end);
+                var axis = (head-foot).Normalized();
+                art.Tube(foot-axis*.58f,head+axis*.14f,.129f,.085f,Nightwood,8);
+                art.Tube(foot+axis*.46f,foot+axis*.62f,.135f,.133f,Coral,8);
+                art.Tube(head-axis*.14f,head+axis*.15f,.107f,.112f,Brass,8);
+                art.Tube(head,Deck(end)+rail+up*.49f,.032f,.032f,Wood,5);
+                if (sign==1-2*end) CliffGull(art,head+axis*.12f,sign);
+                else
+                {
+                    var lamp = head+up*.31f;
+                    art.Ellipsoid(lamp,P(.135f,.19f,.135f),Lamp,8,5);
+                    art.Tube(lamp+up*.14f,lamp+up*.31f,.184f,.022f,Jade,7);
+                }
+            }
+            const int spans = 18;
+            for (int i=0;i<spans;i++)
+            {
+                float t=i/(float)spans;
+                var a = Cable(t);
+                var b = Cable((i+1f)/spans);
+                art.Tube(a,b,.037f,.037f,Wood,6);
+                if (i>0)
+                {
+                    art.Tube(Base(t)-up*.08f,a,.019f,.019f,Linen,4);
+                    art.Tube(a.Lerp(b,-.063f),a.Lerp(b,.063f),.059f,.059f,Brass,6);
+                }
+                var tip = a.Lerp(b,.5f)+dir*.46f-up*.41f;
+                var tint = i%3==1 ? Linen : (i/3)%2==0 ? Coral : Jade;
+                art.Face(a.Lerp(b,.14f),a.Lerp(b,.86f),tip,Leaves(tint));
+            }
+        }
+    }
+
     static void SkyOrchard(Sculptor art,int index,float top,ref SeedRandom rng)
     {
         Vector3 At(float x,float z) => P(x,top,z);

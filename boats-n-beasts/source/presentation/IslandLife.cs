@@ -28,6 +28,7 @@ public partial class Game
             Secret.Relay => "Start the lantern run", Secret.Chimes => "Play Mara’s bells",
             Secret.Salvage => "Free the lost cargo", _ => "Dig for treasure"
         },
+        Stop.Rigger when shore.Dug && shore.Clear && run.Stage==2 => "Return the brass block",
         Stop.Rigger => shore.Dug ? "Fit the brass tackle" : "Talk to the rigger",
         Stop.Post => "Talk to Wren",
         Stop.Kite => "Fly to the cove",
@@ -57,6 +58,13 @@ public partial class Game
         Stop.Vista => "Look back at the ship",
         Stop.Lookout => shore.Surveying ? "Put away spyglass" : "Survey the island",
         _ => ""
+    };
+
+    static bool CacheKnown(Shore shore) => !shore.Dug && (shore.Drank || shore.SearchTime>0);
+    static string CacheName(Shore shore) => shore.Secret switch
+    {
+        Secret.Chest => "Red X", Secret.Relay => "Lantern run",
+        Secret.Salvage => "Lost cargo", _ => "Bells"
     };
 
     string TackleClue(Shore shore)
@@ -362,12 +370,8 @@ public partial class Game
             if (shore.Delivering || shore.HasCatch)
                 Pin(shore.Site(Stop.Cook),Cook,shore.Caught ? bank : -bank,Brass,-42);
             if (!shore.Caught) Pin(shore.Site(Stop.Angler),"Fishing cove",bank,shore.Asked ? Brass : SeaGlass,-19);
-            if ((shore.Drank || shore.SearchTime>0) && !shore.Dug)
-                Pin(shore.Site(Stop.Cache),shore.Secret switch
-                {
-                    Secret.Chest => "Red X", Secret.Relay => "Lantern run",
-                    Secret.Salvage => "Lost cargo", _ => "Bells"
-                },bank,Brass,shore.Secret==Secret.Relay ? 58 : 20);
+            if (CacheKnown(shore))
+                Pin(shore.Site(Stop.Cache),CacheName(shore),bank,Brass,shore.Secret==Secret.Relay ? 58 : 20);
             Pin(shore.Site(Stop.Rigger),"Rigger",-bank,shore.Dug && !shore.Rigged ? Brass : SeaGlass,-31);
             return;
         }
@@ -415,7 +419,7 @@ public partial class Game
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir,at-dir*7-side*11],Brass);
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir],Paper);
         }
-        void Sign(int from,int to,string name)
+        void Sign(int from,int to,string name,float offset=0)
         {
             var start = shore.Map.Areas[from];
             var direction = V2.Normalize(shore.Map.Areas[to].Center-start.Center);
@@ -423,7 +427,7 @@ public partial class Game
             if (V2.DistanceSquared(shore.Position,start.Center)>start.Radius*start.Radius) return;
             if (V2.DistanceSquared(shore.Position,point)<150*150) return;
             var at = ocean.Screen(run.Island.Position+point,(from==0 ? .24f : 1.1f)+start.Height*.01f);
-            Plaque(at,name);
+            Plaque(at+Vector2.Right*offset,name);
         }
         void Plaque(Vector2 at,string name)
         {
@@ -493,11 +497,11 @@ public partial class Game
             if (shore.HasSilk) Sign(15,14,"Lark’s loom");
             else Sign(14,15,"Silk ladder");
         }
-        bool retry = shore.Secret==Secret.Relay && !shore.Dug && shore.SearchTime>Shore.RelayTime;
-        if (retry)
+        bool clue = CacheKnown(shore);
+        if (clue)
         {
-            Sign(0,2,"East cove");
-            Sign(2,3,"Lantern run");
+            Sign(0,2,shore.Site(Stop.Angler).X<0 ? "West cove" : "East cove");
+            Sign(2,3,CacheName(shore),132);
         }
         if (shore.Secret==Secret.Chest)
         {
@@ -509,7 +513,10 @@ public partial class Game
         if (shore.Available(Stop.Tea)) Sign(7,11,"Tea house");
         if (shore.Available(Stop.Kite)) Sign(11,7,shore.AskedWren && !shore.Mail ? "Shrine trail" : "Kite to cove");
         if (shore.Delivering) Sign(8,7,"Kite to cove");
+        bool brass = shore.Dug && !shore.Rigged;
+        if (brass) Sign(3,2,"Pier via ladder");
         if (shore.Delivering || shore.HasCatch) Sign(2,0,$"{Cook}’s stall");
+        else if (brass) Sign(2,0,"Pier");
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
             (Stop.Silk,"Silk"),(Stop.Weaver,"Lark"),(Stop.GhostFlag,"Ghost flag"),(Stop.Net,"Trapped gull"),(Stop.Bottle,"Bottle"),(Stop.Hoard,"Red flag"),(Stop.Market,"Dot’s stall"),(Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
             (Stop.Sal,"Sal"),(Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,shore.BeaconLit ? "Glide to pier" : "Sailcloth"),(Stop.Vista,"Ship view"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
@@ -525,7 +532,7 @@ public partial class Game
             }
             if (at.X < 100 || at.X>1340 || at.Y<122 || at.Y>747)
             {
-                if (!retry && stop==Stop.Angler) Sign(0,2,"Fishing cove");
+                if (!clue && stop==Stop.Angler) Sign(0,2,"Fishing cove");
                 if (stop==Stop.Rigger) Sign(0,4,"Rigger");
                 continue;
             }

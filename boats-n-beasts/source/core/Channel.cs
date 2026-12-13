@@ -58,6 +58,7 @@ public sealed partial class Voyage
     readonly Dictionary<Vector2,(Vector2 Previous,float Cost)> route = new();
 
     public Vector2 Channel => Bearing(Dock);
+    public Vector2 CourseTurn(Vector2 target) => target == Dock ? Channel : target == SignalPoint && PipTarget is Vector2 next ? next : target;
 
     Vector2 Bearing(Vector2 target)
     {

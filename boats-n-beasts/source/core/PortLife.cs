@@ -38,7 +38,7 @@ public sealed partial class Shore
             Stop.Charter or Stop.Conch => Map.Areas[8].Center + new Vector2(0,-122),
             Stop.Hunter or Stop.Pearl => Map.Areas[9].Center + new Vector2(108,99),
             Stop.Tea => Map.Areas[11].Center + new Vector2(0,-90),
-            Stop.Canvas => Map.Areas[12].Center + new Vector2(-54,-20),
+            Stop.Canvas => Map.Areas[12].Center + new Vector2(-54,110),
             Stop.Sal => Map.Areas[6].Center + new Vector2(-58,46),
             Stop.Runner => Map.RunnerStart,
             Stop.Keeper => Map.Areas[11].Center + new Vector2(164,-130),
@@ -91,7 +91,7 @@ public sealed partial class Shore
     public bool LetterReturned, Oiled, Lantern, Released, Guarded;
     public bool HasCatch => Caught && !Fed;
     public bool Delivering => Mail && !LetterReturned;
-    public bool Caught, Fed, Drank, Dug, Rigged, Fishing, Surveying, Asked;
+    public bool Caught, Fed, Drank, Dug, Rigged, Fishing, Surveying, Surveyed, Asked;
     public float Bobber { get; private set; }
     const float BiteWindow = 1.14f;
     public Vector2 FloatPosition => Site(Stop.Angler)+new Vector2(18,242);
@@ -148,6 +148,7 @@ public sealed partial class Voyage
     public bool Gull { get; private set; }
     public bool FirstHaul { get; private set; }
     public int Rigging { get; private set; }
+    public const int FishPrice = 2;
     readonly Queue<int> rations = new(3);
     public int Rations => rations.Count;
 
@@ -167,7 +168,7 @@ public sealed partial class Voyage
         {
             case Stop.Market:
             case Stop.Cook:
-                int payment = shore.HasCatch ? 2 : 0;
+                int payment = shore.HasCatch ? FishPrice : 0;
                 if (payment>0)
                 {
                     shore.Fed = true;
@@ -290,6 +291,7 @@ public sealed partial class Voyage
                 if (shore.LookingBack) Tell("vista");
                 break;
             case Stop.Lookout:
+                shore.Surveyed = true;
                 shore.Surveying = !shore.Surveying;
                 break;
             default:
