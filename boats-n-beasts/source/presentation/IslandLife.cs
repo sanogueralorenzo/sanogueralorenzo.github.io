@@ -84,7 +84,8 @@ public partial class Game
         switch (ev.Kind)
         {
             case "wick": Say("Wick","Light two roofs for me. I’ll put some wind in your sails.",5); break;
-            case "loom": Say("Lark","Customs came calling. I hid my silk up the ladder, under the red sails.",5); break;
+            case "loom": Say("Lark",Received(6) ? "The inspector’s back. Same hiding place, under the red sails." :
+                "Customs came calling. I hid my silk up the ladder, under the red sails.",5); break;
             case "silk": Say("Smuggler’s tag","For Lark. Take the right bridge and climb down. Customs saw nothing.",5); break;
             case "veil": Say("Lark","My veil doubles your boost shield time. Watch for the arc at the bow!",5); break;
             case "oil": Say("Wick","Rub this into the canvas. Your boost lasts a third longer.",5); break;
@@ -122,7 +123,8 @@ public partial class Game
                 break;
             case "diver": Say("Minnow","I’ll lay mines off the stern. Keep her moving, Captain."); break;
             case "hunter": Say("Pike","I’ll pull them close. Watch for my harpoon."); break;
-            case "sal": Say("Sal","Lost my crew out there. Float this lantern for them at the overlook.",5); break;
+            case "sal": Say("Sal",Received(7) ? "They’ve asked for first watch again. Float this one at the overlook." :
+                "Lost my crew out there. Float this lantern for them at the overlook.",5); break;
             case "watch": Say("Sal",run.Beach!.Guarded ? "They’ve got first watch. They’ll take the first hit." : "That’s our watch over. You’re up, Captain.",4); break;
             case "shell" or "conch" or "pearl":
                 Say("Mara",run.Beach!.Lights switch

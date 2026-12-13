@@ -60,8 +60,8 @@ public sealed class CaptainLog
         Large = Number("large",0,1) == 1;
         Fullscreen = Number("fullscreen",0,1) == 1;
         Hold = Number("hold",1,1) == 1;
-        Letters = Number("letters",0,63);
-        ReadPost = Number("read_post",0,63) & Letters;
+        Letters = Number("letters",0,byte.MaxValue);
+        ReadPost = Number("read_post",0,byte.MaxValue) & Letters;
         return true;
     }
     public void Retry(float dt)

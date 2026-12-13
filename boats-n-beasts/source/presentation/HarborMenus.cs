@@ -250,6 +250,8 @@ public partial class Game
             if (!Received(0)) return "Did Fig get Pip’s letter from the shrine?";
             if (!Received(1)) return "What did Dot see when all four lamps lit?";
             if (!Received(5)) return "Is Pickle still up on Gull Rock?";
+            if (!Received(6)) return "Did Lark ever get her silk back?";
+            if (!Received(7)) return "Who stood first watch for Sal?";
             return "Tell it again. I like the bit where I get home.";
         }
         if (log.Lit >= 2) return "Two lights! I can see the reef from here.";
@@ -270,7 +272,7 @@ public partial class Game
             int pick = i;
             bool Owned() => charm ? log.Owns((Keepsake)pick) : log.Owns(pick);
             string detail = selected == i ? "Equipped" : Owned() ? "Equip" : charm ?
-                i == 1 ? "Light a beacon" : "Second island chart" :
+                i == 1 ? "Blossom beacon" : "Chart scrap" :
                 log.Silver < Price[i] ? $"Locked   ·   {Price[i]} silver" : $"Buy   ·   {Price[i]} silver";
             Row(names[i],x,303+i*(charm ? 111 : 64),620,() =>
             {
@@ -293,9 +295,22 @@ public partial class Game
                 Label(CharmDetails[i],720,353+i*111,19,Mist,text,690);
             }
         }
-        if (charm && !log.Owns(Keepsake.Feather))
-            Label("Find the chart scrap at Lantern Village or Red Wreck.",720,691,20,Brass,text,690);
-        if (!charm)
+        if (charm)
+        {
+            var gift = focus < Charms.Length ? (Keepsake)focus : log.Charm;
+            var (heading, line) = gift switch
+            {
+                Keepsake.Bell when !log.Owns(gift) => ("Blossom Key", "Ring the bell at the top of the island."),
+                Keepsake.Feather when !log.Owns(gift) => ("Lantern Village or Red Wreck", "Collect the chart scrap after the second wave ashore."),
+                Keepsake.Bell => ("Nell remembers", "“Two rings for supper. Three if the pie was burning.”"),
+                Keepsake.Feather when Received(5) => ("Gull Rock", "Pickle keeps trying to steal it back."),
+                Keepsake.Feather => ("In the fold of the chart", "Even pressed flat, it twitches in a fair wind."),
+                _ => ("Inside the lid", "Two names. Yours is in Mara’s handwriting.")
+            };
+            Label(heading,720,645,19,Brass,bold,680);
+            Label(line,720,689,24,Paper,log.Owns(gift) ? handwriting : text,688);
+        }
+        else
         {
             int preview = Fitting;
             Frame(new(786,690,574,130),new(Dark,.94f),Brass,16);
@@ -417,7 +432,7 @@ public partial class Game
             Label("You can turn on Half damage in Options",720,582,19,SeaGlass,bold,760);
         float y = newKeepsakes.Length > 0 ? 651 : 636;
         Row("Return to harbor",720,y,458,Home);
-        if (LetterCount > lettersAtLaunch)
+        if (NewLetters != 0)
         {
             string more = UnreadCount > 1 ? $"   ·   {UnreadCount} unread" : "";
             Row($"Read {Postbag[letter].From}’s letter{more}",720,y+65,458,() => ReturnToHarbor(true));

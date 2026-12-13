@@ -15,12 +15,18 @@ public partial class ShoreEffects
         float age = shore.Caught ? time-reeled : 0;
         float rise = shore.Caught && still ? 1 : Mathf.SmoothStep(0,.59f,age);
         float beat = still ? 0 : Mathf.Sin(17*time);
-        if (shore.Fishing)
+        var from = pool+new Vector3(-.29f,.064f+.048f*beat,0);
+        var catchPoint = from.Lerp(foot+Vector3.Up*(style==3 ? 2.05f : 1.83f),rise)+new Vector3(3.92f,3.72f,0)*(rise*(1-rise));
+        float cast = still ? 1 : Mathf.Min(1,shore.CastAge/Shore.CastTime);
+        var bob = pool;
+        if (shore.Fishing || !still && age<.4f)
         {
+            float pull = shore.Caught ? Mathf.SmoothStep(0,.29f,age) : 1-Mathf.SmoothStep(0,.35f,cast);
+            float size = 1-Mathf.SmoothStep(.26f,.4f,age);
             float tug = shore.Bite ? .23f-.09f*beat : .04f*beat;
             var grip = foot+new Vector3(.18f,.39f,.09f);
-            var bend = grip+new Vector3(.71f,1.18f,.36f);
-            var tip = grip+new Vector3(1.15f,1.25f-tug,.84f);
+            var bend = grip+new Vector3(.71f,1.18f,.36f-.73f*pull)*size;
+            var tip = grip+new Vector3(1.15f-.67f*pull,1.25f-tug+.34f*pull,.84f-1.75f*pull)*size;
             var last = grip;
             for (int i=1;i<=8;i++)
             {
@@ -30,12 +36,30 @@ public partial class ShoreEffects
                 paint.Ribbon(last+Vector3.Up*.016f,next+Vector3.Up*.016f,.036f-t*.02f,.034f-t*.02f,Gold);
                 last = next;
             }
-            paint.Ribbon(tip,pool,.009f,.009f,Pearl);
-            Disc(pool,shore.Bite ? .072f : .119f,Pearl);
-            Disc(pool+Vector3.Up*.014f,shore.Bite ? .05f : .088f,Ruby);
-            paint.Arc(pool,.18f+(time*1.7f%1)*.34f,0,Mathf.Tau,shore.Bite ? .045f : .014f,Foam);
+            float flight = Mathf.Clamp((cast-.22f)/.78f,0,1);
+            float arc = flight*(1-flight);
+            bob = shore.Caught ? catchPoint+new Vector3(.23f,.11f,0) :
+                (tip+new Vector3(.17f,-.31f,.18f)).Lerp(pool,flight)+new Vector3(2,5.3f,0)*arc;
+            for (int i=1;i<=8;i++)
+            {
+                float t = i/8f;
+                var next = tip.Lerp(bob,t)+new Vector3(.9f*arc,shore.Bite ? 0 : -.28f,.12f)*t*(1-t);
+                paint.Ribbon(last,next,.012f*size,.012f*size,Pearl);
+                last = next;
+            }
+        }
+        if (shore.Fishing)
+        {
+            Disc(bob,shore.Bite ? .072f : .119f,Pearl);
+            Disc(bob+Vector3.Up*.014f,shore.Bite ? .05f : .088f,Ruby);
+            if (cast<1) return;
+            float landed = shore.CastAge-Shore.CastTime;
+            float ring = still ? .35f : landed*1.7f%1;
+            paint.Arc(pool,.18f+ring*.34f,0,Mathf.Tau,shore.Bite ? .045f : .014f,Foam);
             if (!shore.Bite)
             {
+                if (!still && landed<.36f)
+                    paint.Arc(pool,.12f+landed*1.6f,0,Mathf.Tau,.029f,new(Pearl,1-landed/.36f));
                 float gap = 1-shore.Bobber;
                 var nose = pool+new Vector3(-1.85f*gap,0,.5f*gap);
                 var tail = nose+new Vector3(style==2 ? -1 : -.72f,0,.13f*beat);
@@ -59,8 +83,7 @@ public partial class ShoreEffects
         }
         var model = shown = fish[style];
         model.Visible = true;
-        var from = pool+new Vector3(-.29f,.064f+.048f*beat,0);
-        model.Position = from.Lerp(foot+Vector3.Up*(style==3 ? 2.05f : 1.83f),rise)+new Vector3(3.92f,3.72f,0)*(rise*(1-rise));
+        model.Position = catchPoint;
         model.Rotation = new(-.62f,.15f*beat,.19f+.1f*beat+rise*(1-rise)*2.3f);
         model.GetChild<Node3D>(0).Rotation = new(0,.52f*beat,0);
         model.Scale = Vector3.One*((.93f+.42f*rise)*(1-.99f*Mathf.SmoothStep(1.17f,1.45f,age)));

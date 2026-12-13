@@ -266,5 +266,7 @@ public partial class VoyageAudio
         Add("lastVerse",2.4f,-10,t => Mara(t) + .57f*Soar(349.23f,t-.96f,1.36f));
         Add("plank",.24f,-24,t => .68f*Timber(t) + .54f*Wood(136,t)*Decay(t,9) +
             .21f*Wood(219,t-.024f)*Decay(t,16) + .32f*Timber(t-.038f),.13f,65);
+        float Drop(float t, float hz) => t<=0 ? 0 : Math.Min(1,t*560) * Decay(t,32) * Sin(hz*t*(1+3*t));
+        Add("bob",.34f,-16,t => .86f*Drop(t,346) + .4f*Drop(t-.065f,623) + spray*Decay(t,25));
     }
 }

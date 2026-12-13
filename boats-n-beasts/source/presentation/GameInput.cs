@@ -228,11 +228,22 @@ public partial class Game
             {
                 if (page==Page.Chart) QueueRedraw();
                 int hover = buttons.FindIndex(b => b.Rect.HasPoint(mouse.Position-Position));
+                if (page==Page.Post && hover<0)
+                    for (int i=0;i<Postbag.Length;i++)
+                        if (PostTab(i).HasPoint(mouse.Position-Position)) hover = buttons.Count+i;
                 if (mouse.Pressed) pressed = hover;
                 else
                 {
                     if (hover >= 0 && hover == pressed)
                     {
+                        if (page==Page.Post && hover>=buttons.Count)
+                        {
+                            pressed = -1;
+                            focus = 0;
+                            sound.Cue("click");
+                            SelectLetter(hover-buttons.Count);
+                            return;
+                        }
                         var row = buttons[hover];
                         float x = (mouse.Position.X-Position.X-row.Rect.Position.X)/row.Rect.Size.X;
                         bool action = row.Adjust == null || page == Page.Post && x <= .53f;
@@ -284,7 +295,12 @@ public partial class Game
                 if (run.Beach is { LookingBack:true }) ocean.Spyglass = !ocean.Spyglass;
                 else attackTapped = true;
             }
-            if (k is Key.Space or Key.Shift || joy == JoyButton.B) dashInput = Steering();
+            if (joy==JoyButton.B && run.Beach is { LookingBack:true })
+            {
+                if (ocean.Spyglass) ocean.Spyglass = false;
+                else interact = true;
+            }
+            else if (k is Key.Space or Key.Shift || joy == JoyButton.B) dashInput = Steering();
             return;
         }
         if (joy == JoyButton.B) Back();

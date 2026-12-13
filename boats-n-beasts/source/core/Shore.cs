@@ -89,7 +89,7 @@ public sealed partial class Shore
         recovery -= dt;
         comboTime -= dt;
         dashBuffer -= dt;
-        if (dash && !dashHeld && DashTime <= 0)
+        if (dash && !dashHeld && DashTime <= 0 && !Watching)
         {
             dashBuffer = .12f;
             dashVector = Unit(move, Forward);

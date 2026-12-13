@@ -17,10 +17,15 @@ public partial class Game
         ("Mara", "Crown Reef", "Find all three notes of Mara’s song.",
          ["You always rush the fourth note.", "I used to wait, just to make you cross.", "Then one night out there I heard somebody", "play it perfectly. Every beat in its place.", "That’s how I knew it wasn’t you.", "I kept looking."]),
         ("Nell", "Gull Rock", "Free the lookout tangled in the net above the loft.",
-         ["Captain,", "Pickle flew right past my open window.", "I thought she’d forgotten me.", "Then the bell rang.", "There she was, swinging from the rope", "just like you taught her."])
+         ["Captain,", "Pickle flew right past my open window.", "I thought she’d forgotten me.", "Then the bell rang.", "There she was, swinging from the rope", "just like you taught her."]),
+        ("Lark", "Lantern Village", "Bring the silk from the red sails down to Lark’s loom.",
+         ["Captain,", "Customs came back for the silk.", "I told them to look for a very fast ship.", "“How fast?” the inspector asked.", "I pointed out the window.", "“You’ve just missed it.”"]),
+        ("Sal", "Crown Reef", "Float Sal’s lantern from the overlook above your ship.",
+         ["Captain,", "I slept through first watch.", "I haven’t done that since the wreck.", "When I woke, there was tea by my bunk.", "Three lumps of sugar.", "I’d forgotten how they spoiled me."])
     ];
     readonly Font handwriting = new SystemFont { FontNames = ["Baskerville", "Georgia", "Palatino", "DejaVu Serif"], FontItalic = true };
     int letter, lettersAtLaunch;
+    int NewLetters => log.Letters & ~lettersAtLaunch;
     int LetterCount => BitOperations.PopCount((uint)log.Letters);
     int Unread => log.Letters & ~log.ReadPost;
     int UnreadCount => BitOperations.PopCount((uint)Unread);
@@ -31,13 +36,14 @@ public partial class Game
     {
         int i = kind switch
         {
+            "veil" => 6, "watch" when run.Beach is { Guarded:true } => 7,
             "gull" => 5, "delivered" => 0, "festival" => 1, "diver" => 2, "hunter" => 3,
             "shell" or "conch" or "pearl" when run.Beach is { Chorus:true } => 4,
             _ => -1
         };
         if (i < 0 || Received(i)) return;
         log.Letters |= 1 << i;
-        letter = i;
+        letter = (NewLetters & (1 << 4)) != 0 ? 4 : i;
     }
 
     float readingTime;
@@ -94,6 +100,24 @@ public partial class Game
             Stroke(new(-37,20),new(-20,22),new(0,18),new(16,21),new(32,17));
             return;
         }
+        if (letter==6)
+        {
+            Stroke(new(-23,-21),new(-27,-28),new(3,-28),new(0,-21),new(0,11),new(4,18),new(-28,18),new(-23,11),new(-23,-21));
+            for (int i=0;i<6;i++) Stroke(new(-23,i*5-15),new(0,i*5-20));
+            Stroke(new(0,4),new(9,10),new(17,9),new(25,-16),new(31,-22),new(37,-15),new(35,1),new(23,17),new(13,21));
+            Stroke(new(27,-19),new(6,16),new(20,-23),new(25,-29),new(29,-26),new(27,-19));
+            return;
+        }
+        if (letter==7)
+        {
+            Stroke(new(-32,-13),new(9,-14),new(4,13),new(-5,19),new(-19,19),new(-28,13),new(-32,-13));
+            Stroke(new(8,-9),new(19,-9),new(21,-2),new(16,6),new(5,9));
+            Stroke(new(-39,21),new(-17,23),new(7,21));
+            foreach (int x in new[]{-20,-8}) Stroke(new(x,-18),new(x+3,-24),new(x-2,-30),new(x,-37));
+            foreach (var q in new Vector2[]{new(13,13),new(26,12),new(21,0)})
+                Stroke(q,q+new Vector2(10,-1),q+new Vector2(10,9),q+new Vector2(1,10),q);
+            return;
+        }
         if (letter==5)
         {
             Stroke(new(-38,4),new(-26,-3),new(-24,-12),new(-16,-17),new(-8,-15),new(0,-4),
@@ -122,6 +146,14 @@ public partial class Game
         Stroke(new(-23,8),new(-22,-11),new(7,-12),new(7,8),new(-23,8));
         Stroke(new(-16,6),new(-13,-5),new(-10,0),new(-6,-9),new(0,6));
         DrawCircle(at+new Vector2(16,-10),3,color);
+    }
+
+    static Rect2 PostTab(int index) => new(720+(index-Postbag.Length*.5f)*143+3,628,137,52);
+
+    void SelectLetter(int index)
+    {
+        letter = index;
+        readingTime = 0;
     }
 
     void IslandPost()
@@ -164,20 +196,29 @@ public partial class Game
         }
         for (int i=0;i<Postbag.Length;i++)
         {
-            var dot = new Vector2(720+(2*i-Postbag.Length+1)*16,561);
-            Jewel(dot,i==letter ? 10 : 6,i==letter || IsNew(i) ? wax : Received(i) ? Ink : new("c89664"));
-            if (IsNew(i)) DrawCircle(dot,11,wax,false,2,true);
+            var tab = PostTab(i);
+            bool current = i==letter;
+            bool hover = !Pad && tab.HasPoint(GetLocalMousePosition());
+            var center = tab.GetCenter();
+            Frame(tab,current ? new("fbe6b9") : new(Ink,.95f),hover || current ? Brass : sepia,8);
+            if (hover) DrawLine(tab.Position+new Vector2(8,4),new(tab.End.X-8,tab.Position.Y+4),Brass,3);
+            if (IsNew(i))
+            {
+                var seal = center-Vector2.Right*48;
+                DrawCircle(seal,10,wax);
+                Jewel(seal,5,Paper);
+                center.X+=11;
+            }
+            Label(Postbag[i].From,center.X,center.Y,19,current ? Dark : Received(i) ? Paper : Mist,bold,IsNew(i) ? 97 : 120);
         }
         int next = (letter+1)%Postbag.Length;
         while (next != letter && !IsNew(next)) next = (next+1)%Postbag.Length;
         string action = next == letter ? "Turn the page" : $"Unread · {Postbag[next].From}";
         void Turn(int d)
         {
-            if (d == 0 && next != letter) letter = next;
-            else letter = (letter+(d < 0 ? -1 : 1)+Postbag.Length)%Postbag.Length;
-            readingTime = 0;
+            SelectLetter(d == 0 && next != letter ? next : (letter+(d < 0 ? -1 : 1)+Postbag.Length)%Postbag.Length);
         }
-        Row(action,720,692,465,()=>Turn(0),$"‹   {letter+1} / {Postbag.Length}   ›",Turn);
-        Row("Back to log",720,762,465,Back);
+        Row(action,720,731,465,()=>Turn(0),$"‹   {letter+1} / {Postbag.Length}   ›",Turn);
+        Row("Back to log",720,799,465,Back);
     }
 }

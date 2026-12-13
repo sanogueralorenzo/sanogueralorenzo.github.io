@@ -15,7 +15,8 @@ public sealed partial class Voyage
     public Vector2 SkiffVelocity { get; private set; }
     public bool Ambush => Stage == 2 && Wave == 2 && Skiff.HasValue && !departing;
     public bool PipsSupper { get; private set; }
-    public float Cover { get; private set; }
+    double cover;
+    public float Cover => (float)cover;
     public Vector2? SignalPoint => lanterns.Count > 0
         ? lanterns.MinBy(p => Vector2.DistanceSquared(Position,p))
         : Stage==2 && !departing ? Skiff : null;
@@ -71,7 +72,7 @@ public sealed partial class Voyage
                 break;
             }
         }
-        if (Ambush && BesidePip) Cover = Math.Min(1, Cover + dt * .25f);
+        if (Ambush && BesidePip) cover = Math.Min(1, cover + dt * .25);
     }
 
     public bool BesidePip => Skiff is { } p && Vector2.Distance(p, Position) <= EscortRadius;
@@ -90,14 +91,14 @@ public sealed partial class Voyage
         if (Wave == 1 && Enemies.Count == 0)
         {
             departing = false;
-            if (PipsSupper) Cover = .25f;
+            if (PipsSupper) cover = .25;
             Skiff = Risky ? new(9720,480) : new(8360,2320);
             waveDelay = 0;
             Events.Add(new("distress", Skiff.Value));
         }
         else if (Ambush)
         {
-            if (BesidePip) Cover = Math.Min(1, Cover + fallen * .125f);
+            if (BesidePip) cover = Math.Min(1, cover + fallen * .125);
             if (Enemies.Count > 0) return;
             if (Cover >= 1 && Health > 0) Heal(25);
             Events.Add(new("saved", Skiff!.Value, Cover >= 1 ? 1 : 0));

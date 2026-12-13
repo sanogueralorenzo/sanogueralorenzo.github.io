@@ -74,7 +74,7 @@ public partial class Game : Node2D
     void Launch()
     {
         banked = 0;
-        lettersAtLaunch = LetterCount;
+        lettersAtLaunch = log.Letters;
         lockedAtLaunch = Enum.GetValues<Keepsake>().Where(k => !log.Owns(k)).ToArray();
         ocean.Menu = false;
         ShowPage(Page.Play);
