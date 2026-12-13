@@ -237,8 +237,13 @@ public partial class Game
         DrawLine(Point(0),At(Headlands.Jetty),Brass,7,true);
         var start = shore.TrailStart;
         var last = At(start);
-        if (shore.ChoosingCrew)
+        if (shore.ChoosingCrew || shore.GuideToArticles && shore.Charter)
         {
+            if (shore.GuideToArticles)
+            {
+                DrawDashedLine(last,Point(8),Paper,4,6);
+                last = Point(8);
+            }
             DrawDashedLine(last,Point(7),Paper,4,6);
             DrawDashedLine(last,Point(9),Paper,4,6);
             return null;
@@ -453,6 +458,8 @@ public partial class Game
         DrawLine(new(958,697),new(998,697),new("664533"),9,true);
         DrawDashedLine(new(958,697),new(998,697),Paper,4,6);
         string trail = relay ? $"Lantern run   ·   {Mathf.CeilToInt(Shore.RelayTime-shore.SearchTime)}s" :
+            shore.GuideToFlag ? "Ghost flag detour" :
+            shore.GuideToArticles ? shore.Charter ? "Return to crew" : "Ship’s articles" :
             shore.ChoosingCrew ? "Choose a deckhand" :
             shore.Candidate==Stop.Diver ? "Meet Minnow" : shore.Candidate==Stop.Hunter ? "Meet Pike" :
             shore.Seeking ? "Recover the scrap" : shore.DeliveryStop==Stop.Letter ? "Trail to the shrine" :

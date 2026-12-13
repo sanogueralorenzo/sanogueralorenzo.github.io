@@ -580,13 +580,7 @@ public partial class Game
         }
         if (shore.Secret==Secret.Salvage)
         {
-            if (shore.SalvagedFlag && shore.Charter && !shore.Hired)
-            {
-                var ramp = V2.Lerp(shore.Map.Areas[14].Center,shore.Map.Areas[8].Center,.34f);
-                var at = ocean.Screen(run.Island.Position+ramp,.9f+shore.Map.Height(ramp)*.01f);
-                Plaque(at-new Vector2(151,49),"Crew below");
-            }
-            else Sign(14,8,shore.Charter ? "Crew trail" : "Ship’s articles");
+            Sign(14,8,!shore.Charter ? "Ship’s articles" : shore.Hired ? "Crew trail" : "Crew below");
             Sign(14,11,"Crow’s nest");
         }
         if (shore.Secret==Secret.Salvage && !shore.Hired)

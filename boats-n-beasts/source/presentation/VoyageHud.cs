@@ -55,7 +55,7 @@ public partial class Game
             }
             if (shore.Climbing && shore.DeliveryStop==Stop.Silk) return Pad ? "Stick up to the red sails" : "[ W ]   Climb to the red sails";
             if (shore.Climbing && shore.DeliveryStop==Stop.Weaver) return Pad ? "Stick down to reach Lark" : "[ S ]   Descend to Lark";
-            if (shore.SalvagedFlag && shore.Charter && !shore.Hired && shore.Ladder is { From:8 })
+            if (shore.GuideToArticles && shore.Charter && shore.Climbing)
                 return Pad ? "Down-left to the crew" : "[ A + S ]   Descend to the crew";
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
@@ -70,6 +70,8 @@ public partial class Game
             if (shore.DeliveryStop==Stop.Silk && shore.Nearby is Stop.None or Stop.Weaver) return "Find the silk under the red sails";
             if (shore.Nearby != Stop.None)
                 return $"[ {Use} ]   {PortAction(shore)}";
+            if (shore.GuideToFlag) return "Ghost flag   ·   Optional";
+            if (shore.GuideToArticles) return shore.Charter ? "Return to the crew" : "Find the ship’s articles";
             if (shore.Candidate==Stop.Diver) return "Meet Minnow at the tide pools";
             if (shore.Candidate==Stop.Hunter) return "Meet Pike on the ridge";
             if (shore.ChoosingCrew) return "Choose a deckhand";
@@ -577,7 +579,8 @@ public partial class Game
                 area.Nearby is Stop.Silk or Stop.Weaver || area.DeliveryStop==Stop.Silk ? "Lark’s silk   ·   Double the shield time when you boost" :
                 area.GuideToLine ? "Ride the cargo line from the golden figurehead to the rigger" :
                 area.Dug && !area.Rigged && V2.Distance(area.Position,area.Site(Stop.Rigger)) < 420 ? "Take the brass block to the rigger under the torn sail" :
-                area.Available(Stop.GhostFlag) && V2.Distance(area.Position,area.Site(Stop.GhostFlag))<560 ? "Ghost flag   ·   Hit a foe with Pulse to restore 4 HP" :
+                area.Available(Stop.GhostFlag) && V2.Distance(area.Position,area.Map.Areas[11].Center)<560 ? "Ghost flag to the west   ·   Pulse hits restore 4 HP" :
+                area.GuideToFlag || area.Available(Stop.GhostFlag) && V2.Distance(area.Position,area.Site(Stop.GhostFlag))<560 ? "Ghost flag   ·   Hit a foe with Pulse to restore 4 HP" :
                 area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
                 area.Lantern && !area.Released && V2.Distance(area.Position,area.Site(Stop.Vista))<530 ?
                     area.Clear ? "Float the lantern in memory of Sal’s crew" : "Float Sal’s lantern at the overlook to block one hit" :

@@ -11,6 +11,7 @@ public sealed partial class Shore
 
     public Vector2? Signal { get; private set; }
     public const int SignalCost = 3;
+    public const float BurstRadius = 325;
     public float SignalStart => risky ? 0 : Lights*.16f;
     public float SignalProgress { get; private set; }
     public float SignalRadius => risky ? Reach : 135;
@@ -129,14 +130,16 @@ public sealed partial class Shore
         if (SignalProgress < 1) return;
         Signal = null;
         events.Add(new($"note{Math.Min(3, Wave)}", point));
-        events.Add(new("tide", point, 325));
+        int hits = 0;
         foreach (var e in Enemies)
         {
-            if (e.Health <= 0 || Vector2.Distance(e.Position, point) > 325 + e.Radius) continue;
+            if (e.Health <= 0 || Vector2.Distance(e.Position, point) > BurstRadius + e.Radius) continue;
             e.ResetAttack();
             Warnings.RemoveAll(cue => cue.Owner == e);
             Hit(e, 85);
+            hits++;
         }
+        events.Add(new("lanternBurst",point,hits));
     }
 
     void AdvanceEncounter(float dt)

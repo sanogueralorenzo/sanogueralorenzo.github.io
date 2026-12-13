@@ -34,7 +34,7 @@ public partial class ShoreEffects : Node3D
         if (ev.Kind=="catch") reeled = time;
         float life = ev.Kind switch
         {
-            "burrow" or "rise" => .72f,
+            "burrow" or "rise" or "lanternBurst" => .72f,
             "chord" or "carillon" => .8f,
             "counter" or "echo" => .32f,
             "voice" => .64f,
@@ -533,6 +533,24 @@ public partial class ShoreEffects : Node3D
                 {
                     var pipe = center+new Vector3(side*(1.96f+lift*.78f),3.02f-ev.Value*.43f+lift*.54f,0);
                     Note(pipe,0,size,Gold,carried:true);
+                }
+                continue;
+            }
+            if (ev.Kind=="lanternBurst" && shore!=null)
+            {
+                var center = Point(ev.Position,.29f);
+                var tint = shore.Secret==Secret.Salvage ? Gold : Foam;
+                float fade = 1-Mathf.SmoothStep(.26f,1,t);
+                float radius = Shore.BurstRadius*.01f*(still ? 1 : 1-Mathf.Pow(1-t,5));
+                for (int i=0;i<12;i++)
+                {
+                    float a = i*Mathf.Tau/12;
+                    paint.Arc(center,radius,a+.048f,.428f,.038f,new(tint,.8f*fade),6);
+                    var pike = center+Polar(a,radius);
+                    var ray = Polar(a,.19f*fade);
+                    var cross = Polar(a+Mathf.Pi/2,.07f*fade);
+                    paint.Triangle(pike-ray,pike+cross,pike-cross,new(tint,fade));
+                    paint.Triangle(pike+ray,pike+cross,pike-cross,new(Pearl,fade));
                 }
                 continue;
             }

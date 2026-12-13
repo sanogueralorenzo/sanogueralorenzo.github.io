@@ -326,10 +326,10 @@ public sealed class Headlands
 
     public IEnumerable<Vector2> WalkingRoute(Shore shore)
     {
-        var candidate = shore.Candidate;
-        if (candidate!=Stop.None)
+        var stop = shore.LocalGoal;
+        if (stop!=Stop.None)
         {
-            yield return shore.Site(candidate);
+            yield return shore.Site(stop);
             yield break;
         }
         if (shore.Searching && shore.Secret==Secret.Relay)

@@ -136,6 +136,7 @@ public partial class Game : Node2D
                 "clear" when run.Stage==2 => run.Beach==null ? "voices" : "homeward",
                 "boostStart" when run.Veil => "silkBoost",
                 "boostStart" when run.Tailwind => "windBoost",
+                "lanternBurst" => "tide",
                 "tidalWave" => run.Beach == null ? "aura" : "tide",
                 "lightning" when run.Beach == null => "arc",
                 "lantern" or "chime" or "carillon" => $"note{(int)ev.Value}",
@@ -246,6 +247,12 @@ public partial class Game : Node2D
                 meal = "Meal packed";
                 recovery = $"+{ev.Value:0} silver";
                 healLife = 3;
+                break;
+            case "lanternBurst":
+                if (speaker=="PIP") messageLife = 0;
+                meal = "Lantern burst";
+                recovery = ev.Value switch { 0 => "Ring clear", 1 => "1 foe hit", _ => $"{ev.Value} foes hit" };
+                healLife = 1.45f;
                 break;
             case "coin":
                 meal = "Coin slide";
