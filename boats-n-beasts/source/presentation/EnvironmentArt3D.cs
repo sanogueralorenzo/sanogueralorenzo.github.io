@@ -234,7 +234,8 @@ public static partial class EnvironmentArt3D
 
     private sealed class Sculptor
     {
-        private readonly ActorGeometry surface = new();
+        [ThreadStatic] static ActorGeometry? spare;
+        readonly ActorGeometry surface;
         private readonly List<MeshInstance3D> parts = new();
         private readonly Dictionary<ArrayMesh, List<Transform3D>> plants = new();
         private bool hasGeometry;
@@ -242,6 +243,8 @@ public static partial class EnvironmentArt3D
         public Sculptor(LandmarkSizes sizes)
         {
             Sizes = sizes;
+            surface = spare ?? new();
+            spare = null;
         }
         public Transform3D Transform = Transform3D.Identity;
         // Fit props after terrain; nested details inherit the fitted parent transform.
@@ -424,7 +427,13 @@ public static partial class EnvironmentArt3D
                 Face(a, a + m * ra, a + n * ra, color); Face(b, b + n * rb, b + m * rb, color);
             }
         }
-        public ArrayMesh Mesh() => surface.Mesh(DioramaSurface.Material);
+        public ArrayMesh Mesh()
+        {
+            var mesh = surface.Mesh(DioramaSurface.Material);
+            surface.Clear();
+            spare = surface;
+            return mesh;
+        }
         public Node3D Finish(string name)
         {
             var root = new Node3D { Name = name };

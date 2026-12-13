@@ -90,6 +90,9 @@ public partial class VoyageAudio
             return .64f * Timber(tooth) + .18f * rope * Decay(tooth, 13) + .33f * rumble;
         }
 
+        float Paper(float t) => Timber(t)*.52f + spray*MathF.Sin(t*26)*Decay(t,9);
+        Add("unseal",.46f,-14,Paper);
+        Add("fourth",3.2f,-14,t => Paper(t)+Mara(t-.23f)+Bell(698.46f,t-1.85f));
         Add("click", .17f, -15, t => Pluck(t, 659) * Decay(t, 12) + .34f * Timber(t));
         Add("choice", .68f, -15, t => Pluck(t, 440) + Pluck(t - .068f, 659));
         Add("answer",1.6f,-11,t => Pluck(t,220) + .6f*Bell(293.66f,t-.14f));
@@ -97,6 +100,10 @@ public partial class VoyageAudio
         float Answer(float hz, float t) => t <= 0 ? 0 : VoicePair(hz, t) * Decay(t, 2.7f);
         Add("chorus", 3.7f, -10, t => Mara(t) + Answer(220, t - .83f) +
             Answer(261.63f, t - 1.25f) + Answer(293.66f, t - 1.55f), gap: 2600);
+        float Soar(float hz,float t) => t is <= 0 or >= 2.4f ? 0 :
+            VoicePair(hz,t)*MathF.Sin(MathF.PI*t/2.4f);
+        Add("songflight",5.6f,-13,t => Swish(t,196)*.35f + Soar(220,t-.56f) +
+            Soar(261.63f,t-1.66f) + Soar(293.66f,t-2.76f) + .48f*Bell(587.33f,t-4.65f));
         Add("note1", 1.63f, -10, t => Bell(440, t));
         Add("note2", 1.63f, -10, t => Bell(523.25f, t));
         Add("note3", 1.83f, -10, t => Bell(587.33f, t));

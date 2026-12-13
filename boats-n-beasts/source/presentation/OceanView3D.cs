@@ -20,7 +20,8 @@ public partial class OceanView3D : Node3D
     readonly Effects3D effects = new();
     readonly Beacons beacons = new();
     readonly ShoreEffects shoreEffects = new();
-    Node3D boat = null!, hero = null!, skipper = null!;
+    Node3D boat = null!, hero = null!, skipper = null!, mastLight = null!;
+    float vistaStart;
     public int? PreviewFitting;
     (int Weapon,int Rank,int Rigging,Stop Hand)? fitting;
     public float Finale { get; private set; }
@@ -78,6 +79,7 @@ public partial class OceanView3D : Node3D
     static Vector2 Home => new(-412, -382);
     public void Effect(GameEvent ev)
     {
+        if (ev.Kind == "vista") vistaStart = Clock;
         if (ev.Kind == "hurt") Impact = 1;
         if (ev.Kind == "calm")
         {
@@ -103,21 +105,27 @@ public partial class OceanView3D : Node3D
         };
         LandZoom = crossing;
         panorama = Mathf.MoveToward(panorama,shore is { Surveying:true } ? 1 : 0,ReducedMotion ? 1 : dt*1.4f);
-        var focus = NauticalPalette.G(Voyage.Position + Voyage.Velocity * .19f);
+        var focus = NauticalPalette.G(ReducedMotion ? Voyage.Position : Voyage.Position + Voyage.Velocity * .19f);
         var view = GetViewport().GetVisibleRect().Size;
         const float height = 900, seaSize = height / 74;
-        float size = Mathf.Lerp(9.38f, seaSize, Mathf.SmoothStep(0, 1, arrival));
+        float size = ReducedMotion && !Menu ? seaSize : Mathf.Lerp(9.38f, seaSize, Mathf.SmoothStep(0, 1, arrival));
         if (shore != null)
         {
             var center = NauticalPalette.G(Voyage.Island.Position);
             var player = NauticalPalette.G(shore.Position);
-            float explore = Mathf.SmoothStep(430,730,player.Length());
-            var track = player.Lerp(player * new Vector2(.13f,.17f),1-explore);
-            var look = ReducedMotion ? Vector2.Zero : NauticalPalette.G(shore.Velocity) * (.22f*explore);
-            focus = focus.Lerp(center + track + look + new Vector2(0,-51-shore.Elevation), crossing);
-            float port = Mathf.SmoothStep(2180,3100,player.Y)*(1-Mathf.SmoothStep(240,850,Mathf.Abs(player.X)));
-            focus.Y -= 638*port*crossing;
-            size = Mathf.Lerp(seaSize,Mathf.Lerp(10.65f,8.5f,explore)+port*12.6f,crossing);
+            Vector2 track;
+            if (ReducedMotion)
+                track = player - player.LimitLength(535) * (1 - Mathf.SmoothStep(535,1600,player.Length()));
+            else
+            {
+                float explore = Mathf.SmoothStep(430,730,player.Length());
+                track = player.Lerp(player * new Vector2(.13f,.17f),1-explore);
+                track += NauticalPalette.G(shore.Velocity) * (.22f*explore);
+                float port = Mathf.SmoothStep(2180,3100,player.Y)*(1-Mathf.SmoothStep(240,850,Mathf.Abs(player.X)));
+                track.Y -= 638*port;
+                size = Mathf.Lerp(seaSize,Mathf.Lerp(10.65f,8.5f,explore)+port*12.6f,crossing);
+            }
+            focus = focus.Lerp(center + track + new Vector2(0,-51-shore.Elevation), crossing);
         }
         soaring = Mathf.MoveToward(soaring,shore is { Flying:true } ? 1 : 0,dt*.95f);
         if (ReducedMotion && shore is { Flying:true })
@@ -166,7 +174,7 @@ public partial class OceanView3D : Node3D
             focus = Home;
             if (!ReducedMotion) focus += new Vector2(11 * Mathf.Sin(Clock * .22f), 7 * Mathf.Cos(Clock * .18f));
         }
-        Camera = Menu || ReducedMotion && shore!=null ? focus : Camera.Lerp(focus, 1 - Mathf.Exp(-dt * (panorama>0 ? 12 : 7)));
+        Camera = Menu || ReducedMotion ? focus : Camera.Lerp(focus, 1 - Mathf.Exp(-dt * (panorama>0 ? 12 : 7)));
         var shake = ReducedMotion ? Vector2.Zero : new Vector2(Mathf.Sin(Clock * 98), Mathf.Cos(Clock * 112)) * Impact * 6;
         float lift = Menu || shore!=null ? 0 : SeaPitch();
         pitch = ReducedMotion ? lift : Mathf.Lerp(pitch,lift,1-Mathf.Exp(-dt*(lift>pitch ? 6 : 2)));
@@ -265,6 +273,9 @@ public partial class OceanView3D : Node3D
             boat?.QueueFree();
             boat = ActorArt3D.Boat(weapon,rank,Voyage.Rigging);
             skipper = boat.GetNode<Node3D>("Sculpture/Skipper");
+            mastLight = new Node3D { Position=Vector3.Up*ActorArt3D.BoatHudHeight };
+            Lantern.Mount(mastLight,Vector3.Zero,1,false);
+            boat.GetChild(0).AddChild(mastLight);
             if (crew!=Stop.None)
             {
                 var hand = SalvageArt.Local(crew);
@@ -284,6 +295,14 @@ public partial class OceanView3D : Node3D
         bool crossing = Voyage.Mode is VoyageMode.Landing or VoyageMode.Returning;
         hero.Visible = shore != null && (!crossing || Voyage.PierProgress >= .4f);
         skipper.Visible = !hero.Visible;
+        mastLight.Visible = shore is { LookingBack:true };
+        if (mastLight.Visible)
+        {
+            float elapsed = Clock-vistaStart;
+            float beat = elapsed >= .83f ? elapsed-.83f : elapsed >= .47f ? elapsed-.47f : elapsed;
+            float pulse = ReducedMotion ? 0 : 1-Mathf.SmoothStep(0,.34f,beat);
+            mastLight.Scale = Vector3.One*(.78f+1.34f*pulse);
+        }
         if (shore == null || !hero.Visible) return;
         var local = shore.Position;
         float height = .205f + shore.Elevation*.01f;
@@ -315,11 +334,18 @@ public partial class OceanView3D : Node3D
             heading = 1.35f;
             speed = approach < 1 ? .6f : 0;
         }
+        float glide = 0;
+        if (shore.Flying && shore.Chorus)
+        {
+            float edge = Math.Min(V2.Distance(local,shore.Launch),V2.Distance(local,shore.Destination));
+            glide = Mathf.SmoothStep(0,310,edge);
+            scale += .62f*glide;
+        }
         hero.Position = NativeStage3D.Point(Voyage.Island.Position + local, height);
         hero.Scale = Vector3.One * scale;
         hero.Rotation = new(0, -heading, 0);
         CaptainArt.Animate(hero, Clock, speed, Math.Max(0,shore.Strike-Finale)/.22f, shore.Combo,
-            Math.Max(0,shore.DashTime-Finale)/.18f, Math.Max(0,shore.Hurt-Finale)/.23f, shore.Ladder, shore.Elevation);
+            Math.Max(0,shore.DashTime-Finale)/.18f, Math.Max(0,shore.Hurt-Finale)/.23f, shore.Ladder, shore.Elevation, glide);
     }
 
     void SyncEnemies()

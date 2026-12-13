@@ -226,7 +226,7 @@ public sealed class Headlands
         return null;
     }
 
-    public Vector2 Guide(Vector2 point,bool back)
+    public Vector2 Guide(Vector2 point,bool back,bool cargoLine)
     {
         var next = back ? downhill : uphill;
         int area = 0;
@@ -247,6 +247,7 @@ public sealed class Headlands
                 return Areas[forward ? crossing.To : crossing.From].Center;
             }
         }
+        if (cargoLine && area==Summit.From) return RunnerStart;
         if (area==0 && back) return Jetty;
         if (area==5 && !back) return Vector2.Zero;
         var center = Areas[area].Center;

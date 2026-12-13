@@ -169,7 +169,7 @@ public partial class Game
         Row(log.Wins > 0 ? "Retell the voyage" : log.Runs == 0 ? "Set sail" : "New voyage",x,444,390,Launch);
         Row("Shipyard",x,515,390,() => Open(Page.Gear,log.Weapon));
         Row("Keepsakes",x,582,390,() => Open(Page.Keepsakes,(int)log.Charm));
-        Row(log.Letters == 0 ? "Captain’s log" : $"Captain’s log   ·   {LetterCount} / 5 letters",x,649,390,() => Open(Page.Journal));
+        Row(Unread != 0 ? "Captain’s log   ·   New post" : log.Letters == 0 ? "Captain’s log" : $"Captain’s log   ·   {LetterCount} / 5 letters",x,649,390,() => Open(Page.Journal));
         Row("Options",x,716,390,() => Open(Page.Settings));
         Row("Quit",x,783,390,CloseGame);
         Label("D E M O     /     O N E   V O Y A G E",x,856,15,Mist,bold,450,true);
@@ -179,9 +179,16 @@ public partial class Game
     }
     string Welcome()
     {
-        if (log.Wins > 1 && (log.Charts & 6) == 6) return "Did you go by the wreck or the village this time?";
-        if (log.Wins > 1) return "You tell it differently every time.";
-        if (log.Wins > 0) return "Tell it again. I like the bit where I get home.";
+        if (log.Wins > 0)
+        {
+            if (IsNew(4)) return "I left you a letter. It’s tucked in your log.";
+            if ((log.Charts & 2)==0) return "Tell it again. Take me by Lantern Village.";
+            if ((log.Charts & 4)==0) return "This time, tell me what’s past Red Wreck.";
+            if (!Received(2)) return Received(3) ? "What if you’d taken Minnow instead of Pike?" : "Did you ever hire a hand at Red Wreck?";
+            if (!Received(3)) return "What if Pike had got that berth?";
+            if (!Received(4)) return "I left a song in the shells on Crown Reef.";
+            return "Tell it again. I like the bit where I get home.";
+        }
         if (log.Lit >= 2) return "Two lights! I can see the reef from here.";
         if (log.Lit == 1) return log.Charm == Keepsake.Bell ? "You two used to ring that bell for supper." :
             "Take my bell. She’ll know its voice.";
@@ -249,7 +256,7 @@ public partial class Game
             Label(headings[i],720,242+i*78,23,found ? Brass : Mist,title);
             Label(found ? entries[i] : "Still hidden in the fog",720,273+i*78,20,found ? Paper : Mist,text,802);
         }
-        Row($"Island post   ·   {LetterCount} / 5",720,636,428,OpenPost);
+        Row(Unread != 0 ? $"Island post   ·   {UnreadCount} unread" : $"Island post   ·   {LetterCount} / 5",720,636,428,OpenPost);
         Row("Controls",720,698,428,() => Open(Page.Help));
         Row("Back to harbor",720,760,428,Back);
     }

@@ -29,7 +29,7 @@ public sealed partial class Shore
 
     public bool Search(float dt, SailInput input)
     {
-        SearchTime += dt;
+        if (Secret!=Secret.Chimes || !input.Interact) SearchTime += dt;
         float gap = Vector2.Distance(Position,SearchPoint);
         if (!Exploring || Secret==Secret.Relay && SearchTime>RelayTime ||
             Secret==Secret.Chimes && gap>123 || Secret==Secret.Salvage && Vector2.Distance(Position,Map.Areas[3].Center)>430)

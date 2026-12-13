@@ -24,6 +24,7 @@ public sealed partial class Shore
     public bool Seeking { get; private set; }
     public Vector2 Relic { get; private set; }
     public Enemy? Crown { get; private set; }
+    Enemy? riposteSource;
     public const float SecondVerse = .68f, LastVerse = .32f;
     enum Song { Ready, Playing, Spent }
     Song song;
@@ -167,6 +168,7 @@ public sealed partial class Shore
             {
                 counterWindow = recovery = 0;
                 Riposte = 1.1f;
+                riposteSource = hit.Owner;
                 events.Add(new("riposte", Position));
             }
             if (!caught || Invulnerable > 0) continue;

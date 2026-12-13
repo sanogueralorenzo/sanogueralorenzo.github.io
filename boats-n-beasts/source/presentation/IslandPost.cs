@@ -1,4 +1,5 @@
 using Godot;
+using BitOperations = System.Numerics.BitOperations;
 namespace BoatsNBeasts;
 
 public partial class Game
@@ -18,7 +19,10 @@ public partial class Game
     ];
     readonly Font handwriting = new SystemFont { FontNames = ["Baskerville", "Georgia", "Palatino", "DejaVu Serif"], FontItalic = true };
     int letter, lettersAtLaunch;
-    int LetterCount => System.Numerics.BitOperations.PopCount((uint)log.Letters);
+    int LetterCount => BitOperations.PopCount((uint)log.Letters);
+    int Unread => log.Letters & ~log.ReadPost;
+    int UnreadCount => BitOperations.PopCount((uint)Unread);
+    bool IsNew(int i) => (Unread & 1 << i) != 0;
     bool Received(int i) => (log.Letters & (1 << i)) != 0;
 
     void CollectLetter(string kind)
@@ -35,16 +39,61 @@ public partial class Game
         log.Save();
     }
 
+    void ReadPost(int index)
+    {
+        letter = index;
+        if (!IsNew(letter)) return;
+        sound.Cue(letter==4 ? "fourth" : "unseal");
+        log.ReadPost |= 1 << letter;
+        log.Save();
+    }
+
     void OpenPost()
     {
-        if (!Received(letter) && log.Letters != 0)
-            letter = System.Numerics.BitOperations.TrailingZeroCount((uint)log.Letters);
+        if (Unread != 0) ReadPost(IsNew(letter) ? letter : BitOperations.TrailingZeroCount((uint)Unread));
+        else if (!Received(letter) && log.Letters != 0)
+            letter = BitOperations.TrailingZeroCount((uint)log.Letters);
         Open(Page.Post);
     }
 
-    void Stove(Vector2 at,Color color)
+    void Sketch(Vector2 at,Color color)
     {
         void Stroke(params Vector2[] points) => DrawPolyline(points.Select(p=>at+p).ToArray(),color,2.3f,true);
+        if (letter==1)
+        {
+            Stroke(new(-15,-19),new(14,-21),new(18,-6),new(12,10),new(-10,12),new(-18,-4),new(-15,-19));
+            Stroke(new(-13,-20),new(-2,-32),new(11,-21));
+            Stroke(new(-9,16),new(12,14));
+            Stroke(new(-5,6),new(-7,-3),new(2,-14),new(1,-6),new(6,-9),new(7,3),new(-5,6));
+            Stroke(new(-32,23),new(-10,21),new(3,24),new(15,20),new(36,21));
+            return;
+        }
+        if (letter==2)
+        {
+            Stroke(new(-11,1),new(-22,5),new(-29,15),new(-27,21),new(-21,23),new(-12,17),new(-8,6),
+                new(21,-18),new(28,-22),new(30,-27),new(25,-29),new(20,-24),new(-11,1));
+            Stroke(new(-24,17),new(-21,11),new(-16,8));
+            Stroke(new(17,-26),new(25,-17),new(15,-22),new(21,-14));
+            return;
+        }
+        if (letter==3)
+        {
+            Stroke(new(-35,0),new(-21,16),new(17,14),new(35,-5),new(-35,0));
+            Stroke(new(-3,-1),new(-6,-34),new(18,-9),new(-3,-6));
+            Stroke(new(-9,-26),new(-25,-6),new(-7,-8));
+            Stroke(new(-37,20),new(-20,22),new(0,18),new(16,21),new(32,17));
+            return;
+        }
+        if (letter==4)
+        {
+            for (int i=0;i<4;i++)
+            {
+                var note = new Vector2(-33+i*18+(i==3 ? 13 : 0),19-i*7);
+                DrawCircle(at+note,5,color,true,-1,true);
+                Stroke(note+new Vector2(4,0),note+new Vector2(4,-26),note+new Vector2(11,-20));
+            }
+            return;
+        }
         Stroke(new(-31,15),new(-30,-17),new(30,-20),new(29,-6),new(23,0),new(28,4),new(27,13),new(-31,15));
         Stroke(new(-37,-21),new(36,-24));
         Stroke(new(-24,-21),new(-24,-39),new(-16,-39),new(-16,-22));
@@ -86,7 +135,7 @@ public partial class Game
                 DrawString(handwriting,new(384,y),line,fontSize:Math.Min(size,(int)(size*670/width)),modulate:Ink);
             }
             DrawString(handwriting,new(885,563),"— "+item.From,fontSize:38,modulate:sepia);
-            if (letter==0) Stove(new(420,553),sepia);
+            Sketch(new(420,553),sepia);
         }
         else
         {
@@ -94,8 +143,12 @@ public partial class Game
             Label(item.Clue,720,394,23,Ink,text,747);
         }
         for (int i=0;i<Postbag.Length;i++)
-            Jewel(new(656+i*32,561),i==letter ? 10 : 6,i==letter ? wax : Received(i) ? Ink : new("c89664"));
-        void Turn(int d) => letter = (letter+d+Postbag.Length)%Postbag.Length;
+        {
+            var dot = new Vector2(656+i*32,561);
+            Jewel(dot,i==letter ? 10 : 6,i==letter || IsNew(i) ? wax : Received(i) ? Ink : new("c89664"));
+            if (IsNew(i)) DrawCircle(dot,11,wax,false,2,true);
+        }
+        void Turn(int d) => ReadPost((letter+d+Postbag.Length)%Postbag.Length);
         Row("Turn the page",720,692,465,()=>Turn(1),$"‹   {letter+1} / {Postbag.Length}   ›",Turn);
         Row("Back to log",720,762,465,Back);
     }

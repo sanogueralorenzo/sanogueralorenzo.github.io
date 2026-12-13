@@ -5,15 +5,6 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
-    static string MissingNotes(Shore shore)
-    {
-        var names = new System.Collections.Generic.List<string>(2);
-        if (!shore.HasLight(Stop.Shell)) names.Add("Shell");
-        if (!shore.HasLight(Stop.Conch)) names.Add("Conch");
-        if (!shore.HasLight(Stop.Pearl)) names.Add("Pearl");
-        return string.Join(" and ",names);
-    }
-
     public override void _Draw()
     {
         seaMarkers.Clear();
@@ -22,7 +13,8 @@ public partial class Game
         if (log.Unsaved)
         {
             Frame(new(1100,21,320,84),Dark,Danger,12);
-            Label("Could not save progress",1260,63,20,Danger,bold,300);
+            Label("Progress not saved",1260,47,20,Danger,bold,300);
+            Label("Retrying automatically",1260,78,17,Paper,bold,300);
         }
     }
     string Port => run.Stage switch { 0 => "Blossom Key", 1 => run.Risky ? "Red Wreck" : "Lantern Village", _ => "Crown Reef" };
@@ -59,7 +51,7 @@ public partial class Game
                 string task = shore.Secret switch
                 {
                     Secret.Salvage => $"[ {Strike} ]   Cut the knots", Secret.Relay => "Carry the light",
-                    _ => $"[ {Use} ]   Ring on gold"
+                    _ => Pad ? "[ A ]   Ring on gold" : "[ E ] or click   ·   Ring on gold"
                 };
                 return $"{task}   ·   {shore.Recovered}/3";
             }
@@ -118,12 +110,12 @@ public partial class Game
                 { Caught:true, Fed:false } => $"Bring the {Fish} to {Cook} at the striped stall by the pier.",
                 { BeaconLit:true } => "The beacon is lit. Return to your ship at the pier.",
                 { Asked:true, Caught:false } => $"Cast a line in the fishing cove. {Cook} needs a {Fish}.",
+                { Dug:true, Rigged:false } => $"Take the brass block to the rigger across the {Bank(Stop.Rigger)} bridge.",
+                { Drank:true, Dug:false } => TackleClue(beach),
                 { LetterReturned:true } => "Fig’s bell recharges Pulse faster. Climb to the beacon.",
                 { AskedWren:true } => "Find Fig’s letter at the shrine on the far ridge.",
                 { Secret:Secret.Chest } => "Follow the red pennants beyond the pine to Wren’s post.",
-                { Oiled:true } => "Wind oil is aboard. Follow the lanterns to the beacon.",
-                { Secret:Secret.Relay, Lights:>=2 } => "Collect wind oil from Wick at the market.",
-                { Secret:Secret.Relay } => $"Roofs lit   {beach.Lights}/2   ·   Ride the lift to Wick’s market.",
+                { Secret:Secret.Relay } => LanternErrand(beach),
                 { Hired:true } => $"{(beach.Crew==Stop.Diver ? "Minnow" : "Pike")} has signed on. Climb the ratlines to the beacon.",
                 { Charter:true } => "Hire Minnow for mines or Pike for a harpoon.",
                 { Secret:Secret.Salvage } => "Sign the articles. Hire one hand for the voyage.",
@@ -258,15 +250,21 @@ public partial class Game
             Label(firstLine,720,817,21,Paper,title,664);
             Label(message,720,847,21,Paper,title,664);
         }
+        else if (beach is { Exploring:true, Secret:Secret.Chimes, Lights:>0 and <3 } song &&
+            song.Position is { X:>1800, Y:>-2040 and <760 })
+            SongTrail(song);
+        else if (beach is { Nearby:Stop.Charter } or { Charter:true, Hired:false, Nearby:Stop.Diver or Stop.Hunter })
+            Berth(beach);
         else if (beach is { Exploring:true } area)
         {
             string errand = area.CanSlide ? "Ride the cargo line from the golden figurehead to the rigger" :
+                area.Dug && !area.Rigged && V2.Distance(area.Position,area.Site(Stop.Rigger)) < 420 ? "Take the brass block to the rigger under the torn sail" :
                 area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
                 area.Lantern && !area.Released && area.Lights>0 ? $"Mara’s shells   {area.Lights}/3   ·   Float Sal’s lantern at the overlook" :
                 area.Lights is >0 and <3 && area.Secret==Secret.Chimes ? $"Mara’s song   ·   {area.Lights}/3 shells on the eastern peaks" :
                 area.Lantern && !area.Released ? "Float Sal’s lantern at the overlook above your ship" :
                 area.Chorus && !area.Clear ? "Mara will silence Vesper at the start of each verse" :
-                area.Lights is >0 and <4 && area.Secret==Secret.Relay ? $"Light the rooftops   ·   {area.Lights}/4 lanterns" :
+                area.Secret==Secret.Relay && area.Lights>0 && (!area.Oiled || area.Lights<4) ? LanternErrand(area) :
                 area.Delivering && area.Position.X<area.Site(Stop.Kite).X && area.Position.Y<area.Site(Stop.Kite).Y ? "Ride the kite to the cove, then head east to Fig" :
                 area.Delivering ? "Take the letter to Fig at the striped stall by the pier" :
                 area.AskedWren && !area.Mail ? "Find Fig’s letter at the northwest shrine" :

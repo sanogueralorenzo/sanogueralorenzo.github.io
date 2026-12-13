@@ -83,7 +83,7 @@ public static class CaptainArt
         tail.Polygon([new(-.041f,0,0),new(.04f,0,0),new(.027f,0,.196f),new(0,0,.121f),new(-.036f,0,.147f)], Scarf, Up);
         tail.Tube([new(-.039f,0,0),new(-.033f,0,.147f)],.006f,Gold,5);
         Part(knot, "Tail", Vector3.Back*.162f, tail);
-        Animate(root, 0, 0, 0, 0, 0, 0,null,0);
+        Animate(root, 0, 0, 0, 0, 0, 0,null,0,0);
         return root;
     }
 
@@ -157,7 +157,7 @@ public static class CaptainArt
         leg.GetNode<Node3D>(ShoePath).Position = reach;
     }
 
-    public static void Animate(Node3D root, float clock, float speed, float strike, int combo, float dash, float hurt, Crossing? ladder, float elevation)
+    public static void Animate(Node3D root, float clock, float speed, float strike, int combo, float dash, float hurt, Crossing? ladder, float elevation, float glide)
     {
         var hips = root.GetNode<Node3D>(HipsPath);
         var body = hips.GetNode<Node3D>(CoatPath);
@@ -210,8 +210,17 @@ public static class CaptainArt
             sleeve.Rotation = new(-.64f*step-.76f*thrust-.72f*dash,0,-.15f-.63f*thrust);
             bell.Rotation = new(.14f+.55f*step+.64f*thrust-.68f*dash,swing*2.86f-.4f,.2f+.75f*thrust);
         }
+        if (glide > 0)
+        {
+            float bank = Mathf.Sin(clock*2.4f)*.17f;
+            body.Rotation = body.Rotation.Lerp(new(-.64f,0,bank),glide);
+            sleeve.Rotation = sleeve.Rotation.Lerp(new(.52f,0,-1.47f-bank),glide);
+            bell.Rotation = bell.Rotation.Lerp(new(.37f,0,1.31f-bank),glide);
+            port.Rotation = port.Rotation.Lerp(new(-.62f+bank,0,-.12f),glide);
+            starboard.Rotation = starboard.Rotation.Lerp(new(-.95f-bank,0,.13f),glide);
+        }
         body.GetNode<Node3D>(HeadPath).Rotation = new(.18f+.09f*speed,-.13f*step,.045f*Mathf.Sin(clock*2.7f));
-        ribbon.Rotation = new(.78f-.61f*speed-.22f*dash+.14f*Mathf.Sin(clock*4),-.43f+.21f*Mathf.Sin(clock*7)-swing,.37f);
+        ribbon.Rotation = new(.78f-.61f*speed-.22f*dash-.46f*glide+.14f*Mathf.Sin(clock*4),-.43f+.21f*Mathf.Sin(clock*7)-swing,.37f);
         ribbon.GetNode<Node3D>(TailPath).Rotation = new(.33f*Mathf.Sin(clock*9.2f),.44f*Mathf.Sin(clock*7.3f),.42f*Mathf.Sin(clock*5));
     }
 }

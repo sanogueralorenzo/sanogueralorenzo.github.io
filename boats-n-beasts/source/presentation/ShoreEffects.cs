@@ -21,7 +21,7 @@ public partial class ShoreEffects : Node3D
         if (ev.Kind=="catch") reeled = time;
         float life = ev.Kind switch
         {
-            "counter" => .32f,
+            "counter" or "echo" => .32f,
             "swipe" or "note" => .27f,
             "slam" or "bloomExplosion" or "tide" or "riposte" => .42f,
             "slash" or "lightning" or "dash" => .23f,
@@ -276,6 +276,22 @@ public partial class ShoreEffects : Node3D
                     paint.Ribbon(p + Polar(a, r), p + Polar(a+sign*sweep/30, r), width, width, new(Pearl, 1-t*t));
                     paint.Ribbon(p + Polar(a, r*.89f), p + Polar(a+sign*sweep/30, r*.89f), width, width, new(counter ? Foam : Gold,.7f*(1-t)));
                 }
+            }
+            else if (ev.Kind == "echo")
+            {
+                var side = Vector3.Up.Cross(target-p).Normalized();
+                var last = p;
+                for (int i=1;i<=16;i++)
+                {
+                    float u = i/16f;
+                    var crest = Mathf.Sin(u*Mathf.Pi);
+                    var tip = p.Lerp(target,u) + crest * (Vector3.Up*.44f + side*(.4f+t*.48f));
+                    float width = (.025f+.058f*crest)*(1-t);
+                    paint.Ribbon(last,tip,width,width,new(Foam,1-t*t));
+                    paint.Ribbon(last,tip,width*.33f,width*.33f,new(Pearl,1-t));
+                    last = tip;
+                }
+                paint.Arc(target,.32f+t*.45f,0,Mathf.Tau,.044f*(1-t),Pearl);
             }
             else if (ev.Kind is "dash" or "lightning")
             {

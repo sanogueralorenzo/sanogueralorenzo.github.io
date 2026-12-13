@@ -114,7 +114,7 @@ public partial class Game
                 if (!mouse.Pressed) return;
                 if (mouse.ButtonIndex == MouseButton.Left)
                 {
-                    if (run.Beach is { Fishing:true }) interact = true;
+                    if (run.Beach is { Fishing:true } or { Searching:true, Secret:Secret.Chimes }) interact = true;
                     else if (run.Beach != null) attackTapped = true;
                     else
                     {

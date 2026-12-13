@@ -30,7 +30,13 @@ public sealed partial class Shore
     public Crossing? Ladder => !Flying && Exploring ? Map.LadderAt(Position) : null;
     public bool Climbing => Ladder.HasValue;
     public bool Exploring => Wave == 0 || Clear;
-    public Vector2 Waypoint(bool back) => Map.Guide(Position,back);
+    public Vector2 Waypoint(bool back)
+    {
+        var offset = Position-Beacon;
+        if (back && offset.Y<0 && MathF.Abs(offset.X)<75 && offset.LengthSquared()<150*150)
+            return Beacon + new Vector2(MathF.CopySign(120,offset.X),0);
+        return Map.Guide(Position,back,CanSlide);
+    }
     public float Elevation => Flying ? FlightHeight : Exploring ? Map.Height(Position) : Map.Peak;
     readonly int island;
     readonly bool risky;
@@ -253,12 +259,17 @@ public sealed partial class Shore
             target = e;
         }
         bool strikingSignal = risky && InSignal;
-        if (counter && target == null && !strikingSignal) return;
+        bool echo = counter && target == null && !strikingSignal;
+        if (echo)
+        {
+            if (riposteSource is not { Health: > 0, Emerging: false } source || !Enemies.Contains(source)) return;
+            target = source;
+        }
         Combo = next;
         comboTime = .78f;
         strikeBuffer = Riposte = 0;
         Strike = .22f;
-        recovery = Combo == 3 ? .48f : .32f;
+        recovery = Combo == 3 && !echo ? .48f : .32f;
         if (strikingSignal)
         {
             Heading = Angle(Unit(Signal!.Value - Position, Forward));
@@ -269,7 +280,8 @@ public sealed partial class Shore
             var to = target.Position - Position;
             var dir = Unit(to, Forward);
             Heading = Angle(dir);
-            Position = OnLand(Position + dir * Math.Clamp(to.Length() - target.Radius - reach + 12, 0, 20), 17);
+            if (echo) events.Add(new("echo", Position, 0, target.Position));
+            else Position = OnLand(Position + dir * Math.Clamp(to.Length() - target.Radius - reach + 12, 0, 20), 17);
         }
         var aim = Forward;
         bool connected = false;
@@ -277,7 +289,7 @@ public sealed partial class Shore
         {
             if (e.Health <= 0 || e.Emerging) continue;
             var to = e.Position - Position;
-            if (to.Length() > reach + e.Radius || Combo != 3 && Vector2.Dot(to, aim) < -e.Radius) continue;
+            if (echo ? e != target : to.Length() > reach + e.Radius || Combo != 3 && Vector2.Dot(to, aim) < -e.Radius) continue;
             connected = true;
             Hit(e, (counter ? 54 : Combo == 3 ? 32 : 16) * (Rigged ? 1.15f : 1), contact: e.Position - Unit(to,aim)*e.Radius);
             if (e.Kind != EnemyKind.Vesper && e.Telegraph <= 0)

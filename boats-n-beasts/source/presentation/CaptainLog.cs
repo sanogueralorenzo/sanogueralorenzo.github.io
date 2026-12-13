@@ -7,10 +7,11 @@ public sealed class CaptainLog
 {
     const string Path = "user://captain.cfg";
     public int Silver, Runs, Wins, Weapon, Charts, Lit, Weapons = 1;
-    public int Letters;
+    public int Letters, ReadPost;
     public Keepsake Charm;
     public int Music = 7, Effects = 8;
     public bool Assist, Still, Large, Fullscreen, Hold = true;
+    float retryDelay;
     public bool Unsaved { get; private set; }
     public bool Owns(int index) => (Weapons & 1 << index) != 0;
     public bool Owns(Keepsake charm) => charm switch
@@ -27,8 +28,21 @@ public sealed class CaptainLog
         if (file.Load(path) != Error.Ok) return false;
         string[] keys = ["silver", "runs", "wins", "weapons", "weapon", "charts", "lit", "charm", "music", "effects", "assist", "still", "large", "fullscreen", "hold"];
         if (keys.Any(key => !file.HasSectionKey("log", key) || file.GetValue("log", key).VariantType != Variant.Type.Int)) return false;
-        int Number(string key, int fallback = 0, int limit = 9999999) =>
-            Mathf.Clamp(file.GetValue("log", key, fallback).AsInt32(), 0, limit);
+        using var backup = new ConfigFile();
+        bool? hasBackup = null;
+        int Number(string key, int fallback = 0, int limit = 9999999)
+        {
+            int? Read(ConfigFile source)
+            {
+                var value = source.GetValue("log",key,-1);
+                if (value.VariantType != Variant.Type.Int) return null;
+                long n = value.AsInt64();
+                return n >= 0 && n <= limit ? (int)n : null;
+            }
+            if (Read(file) is int valid) return valid;
+            hasBackup ??= path == Path && backup.Load(Path+".bak") == Error.Ok;
+            return hasBackup.Value ? Read(backup) ?? fallback : fallback;
+        }
         Silver = Number("silver");
         Runs = Number("runs");
         Wins = Number("wins");
@@ -41,21 +55,18 @@ public sealed class CaptainLog
         if (!Owns(Charm)) Charm = Keepsake.Compass;
         Music = Number("music",7,10);
         Effects = Number("effects",8,10);
-        Assist = Number("assist") == 1;
-        Still = Number("still") == 1;
-        Large = Number("large") == 1;
-        Fullscreen = Number("fullscreen") == 1;
-        Hold = Number("hold",1) == 1;
-        int? ReadLetters()
-        {
-            var value = file.GetValue("log", "letters", -1);
-            return value.VariantType == Variant.Type.Int && value.AsInt64() is >= 0 and <= 31 ? value.AsInt32() : null;
-        }
-        var letters = ReadLetters();
-        if (letters == null && path == Path && file.Load(Path + ".bak") == Error.Ok)
-            letters = ReadLetters();
-        Letters = letters ?? 0;
+        Assist = Number("assist",0,1) == 1;
+        Still = Number("still",0,1) == 1;
+        Large = Number("large",0,1) == 1;
+        Fullscreen = Number("fullscreen",0,1) == 1;
+        Hold = Number("hold",1,1) == 1;
+        Letters = Number("letters",0,31);
+        ReadPost = Number("read_post",0,31) & Letters;
         return true;
+    }
+    public void Retry(float dt)
+    {
+        if (Unsaved && (retryDelay -= dt) <= 0) Save();
     }
     public void Save()
     {
@@ -68,6 +79,7 @@ public sealed class CaptainLog
         Set("weapon", Weapon);
         Set("charts", Charts);
         Set("letters", Letters);
+        Set("read_post", ReadPost);
         Set("lit", Lit);
         Set("charm", (int)Charm);
         Set("music", Music);
@@ -77,6 +89,7 @@ public sealed class CaptainLog
         Set("large", Large ? 1 : 0);
         Set("fullscreen", Fullscreen ? 1 : 0);
         Set("hold", Hold ? 1 : 0);
+        retryDelay = 5;
         Unsaved = true;
         if (file.Save(Path + ".tmp") != Error.Ok) return;
         using var dir = DirAccess.Open("user://");

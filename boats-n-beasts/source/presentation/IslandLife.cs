@@ -40,6 +40,18 @@ public partial class Game
         _ => ""
     };
 
+    string TackleClue(Shore shore)
+    {
+        string cove = Bank(Stop.Angler);
+        return shore.Secret switch
+        {
+            Secret.Chest => $"Climb the ladder above the {cove} cove. Dig at the red X.",
+            Secret.Relay => $"Race a lantern down from the pine above the {cove} cove.",
+            Secret.Salvage => $"Cut the cargo loose by the pine above the {cove} cove.",
+            _ => $"Play the bells by the pine above the {cove} cove."
+        };
+    }
+
     void PortEvent(string kind)
     {
         switch (kind)
@@ -66,7 +78,7 @@ public partial class Game
                 },5);
                 break;
             case "post": Say("Wren",Received(0) ? "More post for Fig at the shrine. Pip’s getting good at writing." :
-                "Fig’s letter blew to the far shrine. West for honey, north for kites.",5); break;
+                "Both trails lead to Fig’s letter. West for honey, north for kites.",5); break;
             case "letter": Say("Salt-stained letter","“Fig, leave the stove on. I made it past the choir.”  — Pip",5); break;
             case "tea": Say("Clover",run.Beach!.Honey ? "Wild honey! Now you can dodge early and still counter." :
                 "Steady hands, Captain. Dodge early and you can still counter.",5); break;
@@ -81,7 +93,7 @@ public partial class Game
                 else if (run.Beach.Delivering) Say("Wren","Fig’s at the striped stall, east of here.");
                 break;
             case "search":
-                if (run.Stage==2) Say("Mara", "Ring on the tap, when the needle hits gold.");
+                if (run.Stage==2) Say("Mara", "Hear the tap? Ring on the white diamond.");
                 else if (run.Risky) Say("Old Salt","Cut the three glowing knots. The cargo’s yours.");
                 else Say("Dot","Take my light down the ladder to the inn. Quick!");
                 break;
@@ -91,12 +103,86 @@ public partial class Game
             case "miss": Say("Fishing","It slipped the hook. Cast again.",2); break;
             case "catch": Say(Cook,$"A {Fish}! Bring it to my striped stall by the pier."); break;
             case "supper": Say(Cook,"Two silver and soup. Restores 26 HP at 45 or less."); break;
-            case "drink": Say("Innkeeper",run.Stage==0 ? "To your health! Dig by the pine above the west cove." :
-                $"There’s a secret by the pine above the {Bank(Stop.Angler)} cove."); break;
+            case "drink":
+                Say("Innkeeper",run.Beach! switch
+                {
+                    { Rigged:true } => "The rigger paid for yours. Says you saved a week’s work.",
+                    { Dug:true } => $"That’s the rigger’s stamp! Take the {Bank(Stop.Rigger)} bridge by the pier.",
+                    var shore => TackleClue(shore)
+                },5);
+                break;
             case "buried": Say(run.Beach?.Secret switch { Secret.Salvage => "Lost cargo", Secret.Relay => "Lantern prize", Secret.Chimes => "Mara’s gift", _ => "Buried chest" },"Three silver and a brass block. Take it to the rigger."); break;
-            case "rig": Say("Rigger","Lost my tackle. Ask at the inn, by the pier."); break;
+            case "rig":
+                Say("Rigger",run.Beach!.Drank ? $"Try the spyglass uphill. It overlooks the {Bank(Stop.Angler)} cove." : "Lost my tackle. Ask at the inn, by the pier.");
+                break;
             case "fitted": Say("Rigger",run.Stage==2 ? "Honed for the reef. Your strikes hit 15% harder." : "Faster sails and reload. Sharper strikes on this island."); break;
         }
+    }
+
+    static string MissingNotes(Shore shore) =>
+        (shore.HasLight(Stop.Shell),shore.HasLight(Stop.Conch),shore.HasLight(Stop.Pearl)) switch
+        {
+            (true,false,false) => "Conch and Pearl",
+            (false,true,false) => "Shell and Pearl",
+            (false,false,true) => "Shell and Conch",
+            (false,true,true) => "Shell",
+            (true,false,true) => "Conch",
+            _ => "Pearl"
+        };
+
+    void SongTrail(Shore shore)
+    {
+        Frame(new(379,766,682,108),new(Dark,.91f),new(SeaGlass,.55f),13);
+        Label($"Mara’s song   ·   {shore.Lights}/3",555,802,23,Paper,title,307);
+        Label("Find "+MissingNotes(shore),555,837,18,SeaGlass,bold,307);
+        Vector2 Chart(V2 point) => new(873+(point.X-3150)*.073f,820+(point.Y+620)*.029f);
+        Vector2 At(int i) => Chart(shore.Map.Areas[i].Center);
+        for (int i=6;i<=9;i++)
+            DrawLine(At(i),At(i==9 ? 6 : i+1),new(Mist,.65f),3,true);
+        void Peak(int i,Stop stop,string name,int side)
+        {
+            var p = At(i);
+            bool lit = shore.HasLight(stop);
+            var color = lit ? Brass : stop==Stop.Sal ? Mist : SeaGlass;
+            DrawCircle(p,9,color);
+            if (!lit) DrawCircle(p,6,Ink);
+            Label(name,p.X+side*62,p.Y,17,color,bold,72);
+        }
+        Peak(6,Stop.Sal,"Sal",-1);
+        Peak(7,Stop.Shell,"Shell",-1);
+        Peak(8,Stop.Conch,"Conch",1);
+        Peak(9,Stop.Pearl,"Pearl",1);
+        var here = Chart(shore.Position).Clamp(new Vector2(801,784),new Vector2(948,856));
+        DrawArc(here,14,0,Mathf.Tau,32,Dark,7,true);
+        DrawArc(here,14,0,Mathf.Tau,32,Paper,3,true);
+    }
+
+    void Berth(Shore beach)
+    {
+        Frame(new(365,759,710,118),new(Dark,.93f),new(Brass,.45f),13);
+        Label("O N E   B E R T H",720,781,15,Brass,bold);
+        DrawLine(new(720,803),new(720,858),new(Brass,.45f),1.5f);
+        void Offer(Stop candidate,float x,string name,string benefit)
+        {
+            bool near = beach.Nearby==candidate;
+            if (near) Jewel(new(x-71,817),6,Brass);
+            Label(name,x,817,23,near ? Brass : Paper,title,300);
+            Label(benefit,x,848,18,SeaGlass,bold,323);
+        }
+        Offer(Stop.Diver,543,"Minnow",run.Weapon==(int)WeaponKind.Mine ? "Wider, stronger mine blasts" : "Drop mines as you sail");
+        Offer(Stop.Hunter,897,"Pike",run.Weapon==(int)WeaponKind.Harpoon ? "Harpoon hits and pulls harder" : "Harpoon pulls beasts closer");
+    }
+
+    static string LanternErrand(Shore shore)
+    {
+        string next = shore switch
+        {
+            { Lights:<2 } => "Two for wind oil, all four for three silver",
+            { Oiled:false } => "Collect wind oil from Wick at the market",
+            { Lights:<4 } => "Light all four for three silver",
+            _ => "Wind oil aboard. Climb to the beacon."
+        };
+        return $"Lanterns   {shore.Lights}/4   ·   {next}";
     }
 
     void TrailGuide(Shore shore)
@@ -104,7 +190,7 @@ public partial class Game
         if (shore.Flying || shore.Riding || shore.Climbing) return;
         if (shore.Surveying)
         {
-            void Pin(V2 point,string name,int side,Color color,float rise=0)
+            void Pin(V2 point,string name,int side,Color color,float rise=0,bool note=false)
             {
                 var at = ocean.Screen(run.Island.Position+point,.38f+shore.Map.Height(point)*.01f);
                 var elbow = at+new Vector2(side*42,rise);
@@ -112,8 +198,20 @@ public partial class Game
                 var center = elbow+Vector2.Right*side*(12+width*.5f);
                 DrawLine(at,elbow,Dark,5,true);
                 DrawLine(at,elbow,color,2,true);
-                Jewel(at,8,Dark);
-                Jewel(at,5,color);
+                if (note)
+                {
+                    var stem = at+new Vector2(5,-15);
+                    var flag = stem+new Vector2(9,4);
+                    DrawCircle(at,9,Dark);
+                    DrawPolyline([at+Vector2.Right*5,stem,flag],Dark,9,true);
+                    DrawCircle(at,6,color);
+                    DrawPolyline([at+Vector2.Right*5,stem,flag],color,4,true);
+                }
+                else
+                {
+                    Jewel(at,8,Dark);
+                    Jewel(at,5,color);
+                }
                 Frame(new(center.X-width*.5f,center.Y-18,width,36),new(Dark,.9f),new(color,.62f),9);
                 Label(name,center.X,center.Y,18,color,bold,width-18);
             }
@@ -137,15 +235,33 @@ public partial class Game
             }
             if (shore.Secret==Secret.Relay)
             {
-                Pin(shore.Site(Stop.Keeper),"Market",1,SeaGlass,-46);
-                Pin(shore.Map.Areas[7].Center,"Lift",1,SeaGlass,6);
+                for (var stop=Stop.EastGate;stop<=Stop.WestGate;stop++)
+                {
+                    var roof = shore.Site(stop);
+                    var at = ocean.Screen(run.Island.Position+roof,.8f+shore.Map.Height(roof)*.01f);
+                    if (stop==Stop.Roof) at.Y += 25;
+                    bool lit = shore.HasLight(stop);
+                    var color = lit ? Brass : SeaGlass;
+                    DrawLine(at+Vector2.Up*20,at+Vector2.Down*20,Dark,9);
+                    DrawLine(at+Vector2.Up*17,at+Vector2.Down*17,color,4);
+                    Frame(new(at.X-13,at.Y-15,26,30),color,Dark,8);
+                    if (!lit) Frame(new(at.X-9,at.Y-11,18,22),Dark,color,6);
+                    else Jewel(at,6,Dark);
+                }
+                Pin(shore.Site(Stop.Keeper),"Market",1,shore.Lights>=2 && !shore.Oiled ? Brass : SeaGlass,-46);
+                if (shore.Map.Cable is { } cable) Pin(cable.Start,"Lift",1,SeaGlass,-25);
             }
             if (shore.Secret==Secret.Chimes)
             {
                 if (!shore.Lantern) Pin(shore.Site(Stop.Sal),"Sal",1,SeaGlass,19);
-                Pin(shore.Site(Stop.Shell),"Shell",-1,shore.HasLight(Stop.Shell) ? Brass : SeaGlass,-27);
-                Pin(shore.Site(Stop.Pearl),"Pearl",1,shore.HasLight(Stop.Pearl) ? Brass : SeaGlass,-17);
-                Pin(shore.Site(Stop.Conch),"Conch",1,shore.HasLight(Stop.Conch) ? Brass : SeaGlass,-20);
+                void SongPin(Stop stop,int side,float rise)
+                {
+                    bool heard = shore.HasLight(stop);
+                    Pin(shore.Site(stop),stop.ToString(),side,heard ? Brass : SeaGlass,rise,heard);
+                }
+                SongPin(Stop.Shell,-1,-27);
+                SongPin(Stop.Pearl,1,-17);
+                SongPin(Stop.Conch,1,-20);
                 Pin(shore.Site(Stop.Vista),"Overlook",-1,shore.Lantern && !shore.Released ? Brass : SeaGlass,16);
             }
             Pin(Headlands.Jetty,"Pier",-1,shore.BeaconLit ? Brass : SeaGlass,9);
@@ -153,6 +269,12 @@ public partial class Game
             if (shore.Delivering || shore.Caught && !shore.Fed)
                 Pin(shore.Site(Stop.Cook),Cook,shore.Caught ? bank : -bank,Brass,-42);
             if (!shore.Caught) Pin(shore.Site(Stop.Angler),"Fishing cove",bank,shore.Asked ? Brass : SeaGlass,-19);
+            if (shore.Drank && !shore.Dug)
+                Pin(shore.Site(Stop.Cache),shore.Secret switch
+                {
+                    Secret.Chest => "Red X", Secret.Relay => "Lantern run",
+                    Secret.Salvage => "Lost cargo", _ => "Bells"
+                },bank,Brass,shore.Secret==Secret.Relay ? 58 : 20);
             Pin(shore.Site(Stop.Rigger),"Rigger",-bank,shore.Dug && !shore.Rigged ? Brass : SeaGlass,-31);
             return;
         }
@@ -185,6 +307,34 @@ public partial class Game
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir,at-dir*7-side*11],Brass);
             DrawColoredPolygon([at+dir*17,at-dir*7+side*11,at-dir],Paper);
         }
+        if (shore.Delivering || shore.AskedWren && !shore.Mail)
+        {
+            void Sign(int from,int to,string name)
+            {
+                var start = shore.Map.Areas[from];
+                var direction = V2.Normalize(shore.Map.Areas[to].Center-start.Center);
+                var point = start.Center+direction*(start.Radius-104);
+                if (V2.DistanceSquared(shore.Position,start.Center)>start.Radius*start.Radius) return;
+                if (V2.DistanceSquared(shore.Position,point)<150*150) return;
+                var at = ocean.Screen(run.Island.Position+point,1.1f+start.Height*.01f);
+                if (at.X<115 || at.X>1325 || at.Y<130 || at.Y>742) return;
+                float width = bold.GetStringSize(name,fontSize:log.Large ? 22 : 19).X+30;
+                Frame(new(at.X-width*.5f,at.Y-18,width,36),new(Dark,.87f),new(SeaGlass,.7f),8);
+                Label(name,at.X,at.Y,19,SeaGlass,bold);
+            }
+            if (!shore.Mail)
+            {
+                Sign(6,9,"Honey trail");
+                Sign(6,7,"Kite trail");
+                Sign(9,8,"Shrine");
+                Sign(7,8,"Shrine");
+            }
+            else
+            {
+                Sign(8,7,"Kite to cove");
+                Sign(2,0,"Fig’s stall");
+            }
+        }
         foreach (var (stop,name) in new[]{(Stop.EastGate,"East gate"),(Stop.Roof,"Rooftop"),(Stop.Garden,"Garden"),(Stop.WestGate,"West gate"),
             (Stop.Diver,"Minnow"),(Stop.Hunter,"Pike"),(Stop.Charter,"Articles"),(Stop.Shell,"Shell"),(Stop.Conch,"Conch"),(Stop.Pearl,"Pearl"),
             (Stop.Sal,"Sal"),(Stop.Runner,"Cargo line"),(Stop.Keeper,"Wick"),(Stop.Tea,"Clover"),(Stop.Canvas,"Sailcloth"),(Stop.Vista,"Overlook"),(Stop.Post,"Wren"),(Stop.Letter,"Letter"),(Stop.Kite,"Kite"),(Stop.Honey,"Honey"),(Stop.Inn,"Inn"),(Stop.Cook,Cook),(Stop.Angler,"Fish"),(Stop.Rigger,"Rigger"),(Stop.Lookout,"Spyglass")})
@@ -193,7 +343,8 @@ public partial class Game
             var p = shore.Site(stop);
             var at = ocean.Screen(run.Island.Position+p,1.32f+shore.Map.Height(p)*.01f);
             if (at.X < 100 || at.X>1340 || at.Y<122 || at.Y>747) continue;
-            Label(name,at.X,at.Y,18,SeaGlass,bold,158,true);
+            if (stop==Stop.Vista && shore.CanSlide) at.Y -= 42;
+            Label(name,at.X,at.Y,18,stop==Stop.Runner ? Brass : SeaGlass,bold,158,true);
         }
     }
 }

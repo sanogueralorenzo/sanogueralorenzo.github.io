@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Godot;
 using System;
 using System.Collections.Generic;
@@ -8,6 +9,12 @@ internal sealed class ActorGeometry
 {
     readonly List<Vector3> vertices = new(), normals = new();
     readonly List<Color> colors = new();
+    public void Clear()
+    {
+        vertices.Clear();
+        normals.Clear();
+        colors.Clear();
+    }
     public void Vertex(Vector3 point, Vector3 normal, Color color)
     {
         vertices.Add(point);
@@ -40,11 +47,11 @@ internal sealed class ActorGeometry
     public ArrayMesh Mesh(Material material)
     {
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-        using Variant positions = vertices.ToArray();
+        using Variant positions = Variant.CreateFrom(CollectionsMarshal.AsSpan(vertices));
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = positions;
-        using Variant directions = normals.ToArray();
+        using Variant directions = Variant.CreateFrom(CollectionsMarshal.AsSpan(normals));
         arrays[(int)Godot.Mesh.ArrayType.Normal] = directions;
-        using Variant tints = colors.ToArray();
+        using Variant tints = Variant.CreateFrom(CollectionsMarshal.AsSpan(colors));
         arrays[(int)Godot.Mesh.ArrayType.Color] = tints;
         var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         mesh.SurfaceSetMaterial(0, material); return mesh;

@@ -32,7 +32,7 @@ public sealed partial class Shore
         Velocity = default;
         DashTime = dashBuffer = 0;
         flight = .001f;
-        events.Add(new(risky ? "runner" : Chorus ? "chorus" : "kite",Position));
+        events.Add(new(risky ? "runner" : Chorus ? "songflight" : "kite",Position));
     }
 
     void Glide(float dt)

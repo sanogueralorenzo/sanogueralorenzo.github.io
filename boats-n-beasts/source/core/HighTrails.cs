@@ -8,7 +8,7 @@ public sealed partial class Shore
     public Stop Crew;
     public bool AtGallery { get; private set; }
     public bool Hired => Crew!=Stop.None;
-    public bool CanSlide => risky && BeaconLit && !UsedLine && (Hired || Dug) && !Flying;
+    public bool CanSlide => risky && BeaconLit && !UsedLine && (Hired || Dug) && !Flying && Elevation >= Map.Areas[Map.Summit.From].Height;
     public bool Chorus => island==2 && Lights==3;
     public bool HasLight(Stop stop) => lights.Contains(stop);
     public bool Present(Stop stop) => Exploring && stop switch

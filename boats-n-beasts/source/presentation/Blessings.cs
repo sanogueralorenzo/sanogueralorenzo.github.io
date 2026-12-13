@@ -12,7 +12,9 @@ public partial class Game
     {
         DrawRect(Canvas,new(Dark,.77f));
         bool link = run.Gift != Blessing.None;
-        Label(link ? "T H E   S E C O N D   L I G H T" : "T H E   F I R S T   L I G H T",720,110,18,Brass,bold);
+        Label(link ? "T H E   S E C O N D   L I G H T" : "T H E   F I R S T   L I G H T",720,49,18,Brass,bold);
+        string signal = link ? "Two lights burning. One more to bring me home." : "Meet me at the last light.";
+        Label($"“{signal}”  — Mara",720,98,26,SeaGlass,title,1020,true);
         Label(link ? $"Bind a gift to {run.Gift}" : "A gift from the tide",720,171,51,Paper,title,950,true);
         Label(link ? "Keep both powers through the last passage." : "Choose a blessing to carry at sea and ashore.",720,230,23,Paper);
         for (int i=0;i<3;i++)

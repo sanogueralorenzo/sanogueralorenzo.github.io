@@ -179,7 +179,6 @@ public partial class Game : Node2D
                 break;
             case "bell":
                 log.Lit = Math.Max(log.Lit, run.Lit);
-                Say("Mara’s signal", run.Stage == 1 ? "Two lights burning. One more to bring me home." : "Meet me at the last light.");
                 break;
             case "clear":
                 if (run.Beach == null) Say("Channel clear", run.Stage == 2 ? "Vesper fled ashore. Follow the stolen voices." :
@@ -211,6 +210,7 @@ public partial class Game : Node2D
     {
         if (closing) return;
         float dt = (float)Math.Min(delta,.05);
+        log.Retry(dt);
         clock += dt;
         screenAge += dt;
         stickDelay -= dt;
@@ -294,6 +294,7 @@ public partial class Game : Node2D
     {
         if (closing) return;
         closing = true;
+        if (log.Unsaved) log.Save();
         sound.StopAll();
         await ToSignal(GetTree().CreateTimer(.4), SceneTreeTimer.SignalName.Timeout);
         GetTree().Quit();
