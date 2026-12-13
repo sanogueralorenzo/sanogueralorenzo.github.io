@@ -45,6 +45,7 @@ public partial class Game
                 run.Choose(gift);
                 sound.Cue("choice");
                 ShowPage(Page.Play);
+                heldSteering = Steering();
                 Say(link ? "Mara" : "Nell", link ? "Two notes together. I heard you all the way out here." :
                     run.Beach!.Sailcloth ? "Spread your sailcloth here. The wind will carry you to the pier." :
                     "Catch the wind at the sailmaker’s loft. Glide to your ship.");

@@ -20,7 +20,7 @@ public sealed partial class Shore
     public string Objective => Wave == 0 ? "Climb to the beacon" : Clear ? "Reach the beacon" : Seeking ? "Recover the chart scrap"
         : Wave == 2 && Relic != default ? "Mara’s chart recovered"
         : Signal.HasValue ? risky ? $"Strike the lantern  ·  {(int)(SignalProgress * 3)}/3" : "Stay in the lantern circle"
-        : buried ? "Break the guard" : Silenced ? "Vesper silenced   ·   Strike!"
+        : Buried ? $"Defeat the guards   ·   {Enemies.Count} left" : Silenced ? "Vesper silenced   ·   Strike!"
         : island == 2 ? "Defeat Vesper" : $"Clear the shore  ·  {Wave}/{WaveCount}";
     public bool Seeking { get; private set; }
     public Vector2 Relic { get; private set; }
@@ -32,7 +32,7 @@ public sealed partial class Shore
     public bool Silenced => song == Song.Playing && Crown is { Health: > 0, AttackClock: > 0 };
     int nextId, pattern, phase;
     float respite, warningDelay;
-    bool buried;
+    public bool Buried { get; private set; }
 
     public float CounterIn
     {
@@ -133,7 +133,7 @@ public sealed partial class Shore
         {
             Warnings.Clear();
             if (Signal.HasValue) return;
-            if (buried) Rise();
+            if (Buried) Rise();
             else if (Wave == WaveCount)
             {
                 Clear = true;
@@ -155,7 +155,7 @@ public sealed partial class Shore
             else if ((respite -= dt) <= 0) StartWave();
             return;
         }
-        if (Crown != null && !buried && phase < 2 && Crown.Health <= Crown.MaxHealth * (phase == 0 ? SecondVerse : LastVerse))
+        if (Crown != null && !Buried && phase < 2 && Crown.Health <= Crown.MaxHealth * (phase == 0 ? SecondVerse : LastVerse))
             Burrow();
         warningDelay -= dt;
         for (int i = Warnings.Count - 1; i >= 0; i--)
@@ -243,7 +243,7 @@ public sealed partial class Shore
     {
         phase++;
         song = Song.Ready;
-        buried = true;
+        Buried = true;
         Warnings.Clear();
         Enemies.Remove(Crown!);
         events.Add(new("burrow", Crown!.Position, phase));
@@ -253,7 +253,7 @@ public sealed partial class Shore
     void Rise()
     {
         var boss = Crown!;
-        buried = false;
+        Buried = false;
         boss.Position = OnLand(-Unit(Position, Vector2.UnitY) * 300, boss.Radius);
         boss.Direction = Unit(Position - boss.Position, Vector2.UnitY);
         boss.Time = boss.Burn = boss.HitFlash = 0;

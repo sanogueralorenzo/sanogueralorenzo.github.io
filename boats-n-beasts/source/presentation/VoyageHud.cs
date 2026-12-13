@@ -212,7 +212,8 @@ public partial class Game
         Label(Goal(),720,53,22,beach is { Silenced:true } ? SeaGlass : run.CanDock || run.CanInteractAshore ? Brass : Paper,bold,377);
         if (boss is { Health: > 0 })
         {
-            Bar(535,79,370,10,boss.Health/boss.MaxHealth,Danger);
+            bool hidden = beach != null && (beach.Buried || boss.Emerging);
+            Bar(535,79,370,10,boss.Health/boss.MaxHealth,hidden ? new("788397") : Danger);
             if (beach!=null)
             {
                 void Verse(float threshold)
@@ -384,7 +385,7 @@ public partial class Game
         float edge = Mathf.SmoothStep(1130,1200,sign > 0 ? pos.X : 1440-pos.X);
         if (ratio == 1)
         {
-            dir = new Vector2(-side*sign,1-side).Normalized();
+            dir = target == StartingArea.Salvage.Position && p.Y < 655 ? Vector2.Up : new Vector2(-side*sign,1-side).Normalized();
             pos -= dir*46;
         }
         bool fork = detail.Length>0;

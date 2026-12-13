@@ -21,6 +21,7 @@ public partial class ShoreEffects : Node3D
         if (ev.Kind=="catch") reeled = time;
         float life = ev.Kind switch
         {
+            "burrow" or "rise" => .72f,
             "counter" or "echo" => .32f,
             "swipe" or "note" => .27f,
             "slam" or "bloomExplosion" or "tide" or "tidalWave" or "riposte" => .42f,
@@ -342,6 +343,23 @@ public partial class ShoreEffects : Node3D
                     float width = .095f * Mathf.Sin(f * Mathf.Pi) * (1-t);
                     paint.Ribbon(p + Polar(a, r), p + Polar(a+sign*sweep/30, r), width, width, new(Pearl, 1-t*t));
                     paint.Ribbon(p + Polar(a, r*.89f), p + Polar(a+sign*sweep/30, r*.89f), width, width, new(counter ? Foam : Gold,.7f*(1-t)));
+                }
+            }
+            else if (ev.Kind is "burrow" or "rise")
+            {
+                float spread = ev.Kind=="rise" ? t : 1-t;
+                float radius = .56f+spread*1.14f;
+                float fade = 1-t*t;
+                for (int i=0;i<12;i++)
+                {
+                    float angle = i*Mathf.Tau/12+spread*.65f;
+                    var axis = Polar(angle,1);
+                    var side = axis.Cross(Vector3.Up)*.087f;
+                    var basePoint = p+axis*radius;
+                    var tip = basePoint+(axis+Vector3.Up)*(i%2==0 ? .52f : .28f)*fade;
+                    paint.Triangle(basePoint-side,basePoint,tip,new(Violet,fade));
+                    paint.Triangle(basePoint,basePoint+side,tip,new(Pearl,fade));
+                    paint.Arc(p,radius,angle+.06f,.4f,.026f*fade,new(Violet,fade),6);
                 }
             }
             else if (ev.Kind == "echo")
