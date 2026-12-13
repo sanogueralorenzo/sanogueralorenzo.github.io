@@ -188,7 +188,7 @@ public static class CaptainArt
         if (ladder is { } path)
         {
             step = Mathf.Cos(phase);
-            hips.Position = new(.019f*step,.151f+.018f*step*step,.102f);
+            hips.Position = new(.019f*step,.151f+.018f*step*step,.114f);
             var spacing = new Vector3(0,path.Bottom-path.Top,Crossing.LadderSpan)*(.01f/path.Rungs);
             var stride = spacing*(Mathf.Asin(Mathf.Sin(phase))/Mathf.Pi);
             Vector3 Ankle(float side)
@@ -199,7 +199,7 @@ public static class CaptainArt
             }
             PlantBoot(port,Ankle(-1),-1);
             PlantBoot(starboard,Ankle(1),1);
-            body.Rotation = new(-.31f,.21f*step,-.14f*step);
+            body.Rotation = new(.025f,.21f*step,-.14f*step);
             sleeve.Rotation = new(1.73f-.72f*step,0,-.27f);
             bell.Rotation = new(1.73f+.72f*step,0,.27f);
         }

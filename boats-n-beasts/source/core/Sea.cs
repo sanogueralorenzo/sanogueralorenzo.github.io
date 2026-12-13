@@ -19,14 +19,14 @@ public sealed partial class Voyage
     public readonly List<AttackCue> Warnings = new();
     float warningDelay;
     int fury, refrain;
-    bool attacking;
+    bool attacking, pulseQueued;
 
     void ResetWaves()
     {
         Wave = 0;
         SeaClear = false;
         waveDelay = 1.6f;
-        attacking = false;
+        attacking = pulseQueued = false;
         fireClock = tideClock = warningDelay = 0;
         Array.Clear(Cooldowns);
     }
@@ -182,10 +182,14 @@ public sealed partial class Voyage
             waveDelay -= dt;
             if (waveDelay <= 0) StartWave();
         }
+        bool tapped = input.Attack && !attacking;
+        if (Enemies.Count == 0) pulseQueued = false;
+        else if (tapped && PulseCooldown <= .12f) pulseQueued = true;
         PulseCooldown -= dt;
         if (PulseCooldown < .0001f) PulseCooldown = 0;
-        if (input.Attack && !attacking && PulseCooldown <= 0 && (!MarasPulse || Enemies.Count > 0))
+        if ((tapped || pulseQueued) && PulseCooldown <= 0 && (!MarasPulse || Enemies.Count > 0))
         {
+            pulseQueued = false;
             bool interrupted = false, connected = false;
             PulseCooldown = PulseDelay;
             if (Gull && Boost < 100)

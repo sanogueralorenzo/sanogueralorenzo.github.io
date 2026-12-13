@@ -6,6 +6,8 @@ namespace BoatsNBeasts;
 public partial class Game
 {
     bool OutOfRange => outOfRangeTime >= 4;
+    static string FigDelivery(Shore shore) => shore.HasCatch ? "Bring the letter and trout to Fig’s striped stall by the pier." :
+        "Bring the letter to Fig’s striped stall by the pier.";
     const string CodDelivery = "Bring the cod to Dot at the pier or her stall above the lift.";
 
     public override void _Draw()
@@ -55,8 +57,12 @@ public partial class Game
             }
             if (shore.Climbing && shore.DeliveryStop==Stop.Silk) return Pad ? "Stick up to the red sails" : "[ W ]   Climb to the red sails";
             if (shore.Climbing && shore.DeliveryStop==Stop.Weaver) return Pad ? "Stick down to reach Lark" : "[ S ]   Descend to Lark";
-            if (shore.GuideToArticles && shore.Charter && shore.Climbing)
-                return Pad ? "Down-left to the crew" : "[ A + S ]   Descend to the crew";
+            if (shore.Climbing && shore.GuideToFlag) return Pad ? "Up-right to the ghost flag" : "[ W + D ]   Climb to the ghost flag";
+            if (shore.Climbing && shore.GuideToArticles)
+            {
+                string goal = shore.Charter ? "the crew" : "the articles";
+                return Pad ? $"Down-left to {goal}" : $"[ A + S ]   Descend to {goal}";
+            }
             if (shore.Climbing) return Pad ? "Stick up or down to climb" : "W / S   ·   Climb or descend";
             if (shore.Searching)
             {
@@ -296,7 +302,7 @@ public partial class Game
             Label(Port,720,51,33,Paper,title,580,true);
             Label(beach switch
             {
-                { Delivering:true } => "Bring the letter to Fig’s striped stall by the pier.",
+                { Delivering:true } => FigDelivery(beach),
                 { HasCatch:true, Secret:Secret.Relay } => CodDelivery,
                 { HasCatch:true } => $"Bring the {Fish} to {Cook} at the striped stall by the pier.",
                 { BeaconLit:true } => "The beacon is lit. Return to your ship at the pier.",
@@ -512,6 +518,7 @@ public partial class Game
             bool interact = beach.Exploring && !(beach.Searching && beach.Secret==Secret.Salvage);
             string action = interact ? $"[ {Use} ]   Interact" : log.Hold ? $"[ {Strike} ]   Hold to strike" : $"[ {Strike} ]   Strike";
             string hint = beach.Exploring ? (Pad ? "Left stick   ·   View for chart" : "WASD   ·   M for chart") :
+                beach.Enemies.Count == 0 && run.Risky && beach.Signal.HasValue ? "Strike inside the ring" :
                 run.Gift == Blessing.None ? "Dodge as arrows close" : GiftHint;
             bool overAction = !Pad && (!interact || run.CanInteractAshore) && ActionPanel.HasPoint(GetLocalMousePosition());
             Frame(ActionPanel,overAction ? Ink : new(Dark,.87f),overAction ? Paper : new(Brass,.5f),13);
@@ -595,7 +602,7 @@ public partial class Game
                 area.DeliveryStop==Stop.Kite ? "Ride the kite to the cove, then head east to Fig" :
                 area.DeliveryStop==Stop.Canvas ? "Take sailcloth to fly Pip’s letter home" :
                 area.Delivering && area.Sailcloth && !area.BeaconLit && area.DeliveryStop!=Stop.Cook ? "Light the beacon, then glide back to Fig" :
-                area.Delivering ? "Take the letter to Fig at the striped stall by the pier" :
+                area.Delivering ? FigDelivery(area) :
                 area.DeliveryStop==Stop.Letter ? "Ride the kite back to the cove once you have the letter" :
                 area.AskedWren && !area.Mail && area.Position.X < -1100 ? "Find Fig’s letter at the northwest shrine" :
                 area.HasCatch && area.Secret==Secret.Relay ? CodDelivery :

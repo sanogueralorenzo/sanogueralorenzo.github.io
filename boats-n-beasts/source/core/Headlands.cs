@@ -343,7 +343,7 @@ public sealed class Headlands
             yield break;
         }
         var point = shore.TrailStart;
-        var delivery = shore.DeliveryStop;
+        var delivery = shore.ChartDelivery;
         bool back = shore.BeaconLit || delivery is Stop.Cook or Stop.Weaver;
         var next = Route(back,delivery);
         var (area,onTrail) = Locate(point,next);

@@ -156,7 +156,7 @@ public sealed partial class Shore
             events.Add(new("summit",Position));
             return;
         }
-        if (!pending && strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && (Enemies.Count > 0 || risky && Signal.HasValue)) Slash();
+        if (!pending && strikeBuffer > 0 && recovery <= 0 && DashTime <= 0 && (Enemies.Count > 0 || risky && InSignal)) Slash();
         if (DashTime <= 0 || strikeBuffer <= 0) Riposte = Math.Max(0, Riposte - dt);
         if (!risky && InSignal) ChargeSignal(dt);
         if (gift.HasFlag(Blessing.Ember)) Burn(dt);
@@ -208,22 +208,22 @@ public sealed partial class Shore
 
     Vector2 OnLand(Vector2 p, float radius)
     {
+        void Slide(Vector2 center, float space)
+        {
+            if (Vector2.DistanceSquared(p,center) >= space*space) return;
+            var step = p-Position;
+            var next = Outside(p,center,space);
+            if (DashTime<=0 && Vector2.DistanceSquared(next,Position) < step.LengthSquared()*.16f)
+            {
+                var side = new Vector2(-step.Y,step.X)*.56f;
+                next = Outside(p + (Vector2.Dot(side,next-Position)<0 ? -side : side),center,space);
+            }
+            p = next;
+        }
         if (Exploring)
         {
             p = Map.Walk(Position,p);
-            void Pass(Stop stop, float space)
-            {
-                var center = Site(stop);
-                if (Vector2.DistanceSquared(p,center) >= space*space) return;
-                var step = p-Position;
-                var next = Outside(p,center,space);
-                if (DashTime<=0 && Vector2.DistanceSquared(next,Position) < step.LengthSquared()*.16f)
-                {
-                    var side = new Vector2(-step.Y,step.X)*.56f;
-                    next = Outside(p + (Vector2.Dot(side,next-Position)<0 ? -side : side),center,space);
-                }
-                p = next;
-            }
+            void Pass(Stop stop, float space) => Slide(Site(stop),space);
             if (island==2) Pass(Stop.Sal,59);
             if (island==0)
             {
@@ -250,7 +250,9 @@ public sealed partial class Shore
         float rim = 552 - radius;
         if (!Exploring && p.LengthSquared() > rim * rim) p = Vector2.Normalize(p) * rim;
         p = Outside(p, Beacon, 35 + radius);
-        foreach (var (center, size) in Rocks[island]) p = Outside(p, center, size + radius);
+        foreach (var (center, size) in Rocks[island])
+            if (Seeking) Slide(center,size+radius);
+            else p = Outside(p, center, size + radius);
         return p;
     }
 

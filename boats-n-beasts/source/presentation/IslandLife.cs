@@ -491,12 +491,14 @@ public partial class Game
             }
             Pin(Headlands.Jetty,"Pier",-1,shore.BeaconLit ? Brass : SeaGlass,9);
             Pin(Shore.Beacon,"Beacon",1,shore.BeaconLit ? SeaGlass : Brass,run.Stage==0 ? 0 : -32);
+            bool inn = InnErrand(shore)!=null;
             if (shore.Delivering || shore.HasCatch)
-                Pin(shore.Site(Stop.Cook),Cook,shore.Caught ? bank : -bank,Brass,-42);
+                Pin(shore.Site(Stop.Cook),Cook,shore.Caught && !inn ? bank : -bank,Brass,-42);
             if (!shore.Caught) Pin(shore.Site(Stop.Angler),"Fishing cove",bank,shore.Asked ? Brass : SeaGlass,-19);
             if (CacheKnown(shore))
                 Pin(shore.Site(Stop.Cache),CacheName(shore),bank,Brass,shore.Secret==Secret.Relay ? 58 : 20);
-            Pin(shore.Site(Stop.Rigger),"Rigger",-bank,shore.Dug && !shore.Rigged ? Brass : SeaGlass,-31);
+            if (inn) Pin(shore.Site(Stop.Inn),"Inn",bank,Brass,-74);
+            else if (!shore.Rigged) Pin(shore.Site(Stop.Rigger),"Rigger",-bank,shore.Dug ? Brass : SeaGlass,-31);
             return;
         }
         if (shore.Searching)

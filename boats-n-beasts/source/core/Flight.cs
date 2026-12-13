@@ -12,7 +12,10 @@ public sealed partial class Shore
     Terrace Landing => Map.Areas[ToPort ? 0 : Chorus ? 12 : 2];
     public Vector2 Destination => risky ? Map.RunnerEnd : Landing.Center;
     public bool AtSong => Chorus && Nearby is Stop.Shell or Stop.Conch or Stop.Pearl;
-    public Vector2 TrailStart => Flying || AtSong ? Destination : Position;
+    public bool AtKite => Delivering && Nearby==Stop.Kite;
+    public Stop ChartDelivery => AtKite ? Stop.Cook : DeliveryStop;
+    public Vector2 TrailStart => Flying || AtSong ? Destination :
+        AtKite ? Map.Areas[2].Center : Position;
     public bool Sliding => risky && Flying;
     float Boarding => Math.Min(1,flight*10);
     static float Ease(float t) => t*t*(3-2*t);
