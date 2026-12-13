@@ -38,6 +38,14 @@ public partial class Game
             3 => Pad ? "Down-left" : "S+A",
             _ => Pad ? "Left" : "A"
         };
+    void GlassControls(string left,string right)
+    {
+        Frame(new(465,831,249,44),new(Dark,.87f),new(Brass,.53f),11);
+        Label(left,589,853,19,Paper,bold,231,true);
+        Frame(SpyglassPanel,new(Dark,.87f),new(Brass,.53f),11);
+        Label(right,850,853,19,Paper,bold,231,true);
+    }
+
     string Goal()
     {
         if (run.Choosing) return "Sail to a marker to choose";
@@ -295,10 +303,7 @@ public partial class Game
                 Label(run.BrineTow>0 ? "At sea, hold boost for Brine’s two-second tow" :
                     "A spout by the ship! Take a look through the glass.",720,779,22,Paper,title,580);
             }
-            Frame(new(465,831,249,44),new(Dark,.87f),new(Brass,.53f),11);
-            Label(Goal(),589,853,19,Paper,bold,231,true);
-            Frame(SpyglassPanel,new(Dark,.87f),new(Brass,.53f),11);
-            Label($"[ {Strike} ]   {(ocean.Spyglass ? "Lower glass" : "Spyglass")}",850,853,19,Paper,bold,231,true);
+            GlassControls(Goal(),$"[ {Strike} ]   {(ocean.Spyglass ? "Lower glass" : "Spyglass")}");
             return;
         }
         if (beach is { Surveying:true } || log.Still && beach is { Flying:true })
@@ -333,7 +338,7 @@ public partial class Game
                 { Chorus:true } => "Touch any shell to ride Mara’s song to the beacon trail.",
                 _ => "Mara’s song echoes from three peaks east of the pine."
             },720,795,19,Paper,bold,665,true);
-            Label($"[ {Use} ]   Lower spyglass     ·     [ {(Pad ? "View" : "M")} ]   Chart",720,854,20,Paper,bold,650,true);
+            GlassControls($"[ {Use} ]   Lower glass",$"[ {(Pad ? "View" : "M")} ]   Chart");
             return;
         }
         if (beach is { PlayingSlide:true })
@@ -594,7 +599,7 @@ public partial class Game
                 area.Dug && !area.Rigged && V2.Distance(area.Position,area.Site(Stop.Rigger)) < 420 ? "Take the brass block to the rigger under the torn sail" :
                 area.Available(Stop.GhostFlag) && V2.Distance(area.Position,area.Map.Areas[11].Center)<560 ? "Ghost flag to the west   ·   Pulse hits restore 4 HP" :
                 area.GuideToFlag || area.Available(Stop.GhostFlag) && V2.Distance(area.Position,area.Site(Stop.GhostFlag))<560 ? "Ghost flag   ·   Hit a foe with Pulse to restore 4 HP" :
-                area.Charter && !area.Hired ? "Hire Minnow at the tide pools or Pike on the ridge" :
+                area.Recruiting ? "Hire Minnow at the tide pools or Pike on the ridge" :
                 area.Lantern && !area.Released && V2.Distance(area.Position,area.Site(Stop.Vista))<530 ?
                     area.Clear ? "Float the lantern in memory of Sal’s crew" : "Float Sal’s lantern at the overlook to block one hit" :
                 area.Lantern && !area.Released && area.Lights>0 ? $"Mara’s shells   {area.Lights}/3   ·   Float Sal’s lantern at the overlook" :

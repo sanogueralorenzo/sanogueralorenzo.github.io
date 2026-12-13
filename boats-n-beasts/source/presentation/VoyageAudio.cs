@@ -53,7 +53,19 @@ public partial class VoyageAudio : Node
     {
         if (backing == null) return;
         this.paused = paused;
+        if (effects<=0 && effectsPlayback!=null)
+        {
+            effectsPlayer.Stop();
+            effectsPlayback = null;
+            duck = 0;
+        }
         effectsPlayer.VolumeLinear = effects;
+        if (effects>0 && effectsPlayback==null)
+        {
+            effectsPlayer.Play();
+            effectsPlayback = (AudioStreamPlaybackPolyphonic)effectsPlayer.GetStreamPlayback();
+            Cue("click");
+        }
         float ease = 1 - MathF.Exp(-dt * 2.7f);
         bool ashore = shore != null;
         float village = 0, lanterns = 0, relay = 0;
@@ -104,7 +116,7 @@ public partial class VoyageAudio : Node
         ulong now = Time.GetTicksMsec();
         if (now < cue.Next) return;
         cue.Next = now + cue.Gap;
-        if (kind is "signal" or "imitation" or "lastVerse" or "return" or "rescue" or "defeat") duck = 2.3f;
+        if (kind is "signal" or "imitation0" or "lastVerse" or "return" or "rescue" or "defeat") duck = 2.3f;
         if (kind is "chorus" or "victory") duck = 3.3f;
         float pitch = 1 + cue.Variation * (variation.NextSingle() * 2 - 1);
         var side = offset < -50 ? cue.Left : offset > 50 ? cue.Right : null;

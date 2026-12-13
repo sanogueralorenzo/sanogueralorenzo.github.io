@@ -90,9 +90,9 @@ public sealed partial class Shore
     readonly Blessing gift;
     readonly List<GameEvent> events;
     SeedRandom random;
-    float recovery, comboTime, dashBuffer, strikeBuffer, burnTick, counterWindow;
+    float recovery, comboTime, dashBuffer, strikeBuffer, freeSwing, burnTick, counterWindow;
     Vector2 dashVector, dashStart;
-    bool dashHeld, strikeHeld, freeSwing;
+    bool dashHeld, strikeHeld;
     public int Combo { get; private set; }
 
     public Shore(int island, bool risky, Blessing gift, uint seed, List<GameEvent> events)
@@ -126,14 +126,16 @@ public sealed partial class Shore
             dashVector = Unit(move, Forward);
         }
         dashHeld = dash;
-        if (dashBuffer > 0 && CounterIn <= BraceLead) pending = true;
-        if (attack)
+        if (dashBuffer > 0 && CounterIn <= BraceLead)
         {
-            freeSwing = !strikeHeld;
-            strikeBuffer = .12f;
+            pending = true;
+            if (dashBuffer >= DashCooldown) Invulnerable = Math.Max(Invulnerable, DashCooldown);
         }
-        else if (!pending && (Riposte<=0 || DashTime<=0)) strikeBuffer -= dt;
+        if (attack && !strikeHeld && Enemies.Count > 0) freeSwing = .12f;
+        else freeSwing -= dt;
         strikeHeld = attack;
+        if (attack) strikeBuffer = .12f;
+        else if (!pending && (Riposte<=0 || DashTime<=0)) strikeBuffer -= dt;
         if (Hired && !AtGallery && Vector2.DistanceSquared(Position,Site(Crew))>1200*1200) AtGallery = true;
         if (Flying) { Glide(dt); return; }
         if (Map.Cable is { } cable && Ride(cable,dt)) return;
@@ -390,7 +392,7 @@ public sealed partial class Shore
         var (target,landing) = StrikeTarget(reach,strikingSignal,counter);
         bool echo = counter && target == null && CanEcho;
         if (echo) target = riposteSource;
-        if (target == null && !strikingSignal && (counter || !freeSwing)) return;
+        if (target == null && !strikingSignal && (counter || freeSwing <= 0)) return;
         Combo = next;
         comboTime = .78f;
         strikeBuffer = Riposte = 0;

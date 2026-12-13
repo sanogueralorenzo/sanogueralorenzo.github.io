@@ -291,7 +291,11 @@ public partial class VoyageAudio
         Add("tap", .27f, -15, t => Pluck(t,880));
         Add("rim", .46f, -15, t => Timber(t)+Timber(t-.15f));
         Add("coin", 1.2f, -12, t => Pluck(t,659)+Bell(988,t-.1f)+Bell(1318,t-.23f));
-        Add("imitation",ImitationLength,-10,t => Bell(440,t) + Bell(523.25f,t-ImitationBeat) +
-            Bell(587.33f,t-2*ImitationBeat) + Bell(698.46f,t-3*ImitationBeat));
+        float[] imitation = [440,523.25f,587.33f,698.46f];
+        for (int i=0;i<imitation.Length;i++)
+        {
+            float hz = imitation[i];
+            Add($"imitation{i}",ImitationLength-i*ImitationBeat,-10,t => Bell(hz,t));
+        }
     }
 }

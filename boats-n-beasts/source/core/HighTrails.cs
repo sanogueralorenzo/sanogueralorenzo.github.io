@@ -26,11 +26,12 @@ public sealed partial class Shore
 
     readonly HashSet<Stop> lights = [];
     public int Lights => lights.Count;
-    public bool Charter, LateCharter, BeaconLit, UsedLine;
+    public bool Charter, BeaconLit, UsedLine;
+    bool returnedForCrew;
     public Stop Crew;
     public bool AtGallery { get; private set; }
     public bool Hired => Crew!=Stop.None;
-    bool Recruiting => Charter && !Hired && Exploring && (!BeaconLit || LateCharter);
+    public bool Recruiting => Charter && !Hired && Exploring && (!BeaconLit || returnedForCrew);
     public bool ChoosingCrew => Recruiting && !GuideToFlag && Map.UphillArea(Position)==8 && Candidate==Stop.None;
     public Stop Candidate => Recruiting ? Map.CrewTrail(Position) : Stop.None;
     Stop wreckTrail;
@@ -43,6 +44,9 @@ public sealed partial class Shore
 
     void FollowWreckTrail()
     {
+        var fork = Map.Areas[8];
+        if (BeaconLit && !Hired && Vector2.Distance(Position,fork.Center)<fork.Radius) returnedForCrew = true;
+        if (returnedForCrew && Nearby is Stop.Diver or Stop.Hunter) returnedForCrew = false;
         var deck = Map.Areas[14];
         if (Vector2.Distance(Position,deck.Center)<deck.Radius-80)
         {
@@ -124,7 +128,6 @@ public sealed partial class Voyage
                 break;
             case Stop.Charter:
                 shore.Charter = true;
-                shore.LateCharter = shore.BeaconLit;
                 Tell("charter");
                 break;
             case Stop.Diver or Stop.Hunter:

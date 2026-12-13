@@ -15,6 +15,8 @@ public partial class Game : Node2D
     int banked, focus, device = -1;
     bool closing, backgrounded, paused, interact, attackArmed, attackTapped, boostArmed, stickHeld;
     V2? destination, dashInput;
+    int imitationStep = 4;
+    float imitationStart;
     float outOfRangeTime, clock, screenAge, messageLife, healLife, rechargeLife, counterLife, freeze, stickDelay;
     string recovery = "", meal = "", message = "", firstLine = "", speaker = "";
     bool Pad => device >= 0;
@@ -170,7 +172,8 @@ public partial class Game : Node2D
                     "Fill the circle to stun the choir. Dodge out and back!", 4);
                 else
                 {
-                    sound.Cue("imitation");
+                    imitationStart = ocean.Clock;
+                    imitationStep = 0;
                     Say("Vesper","Listen. Every note in place.");
                 }
                 break;
@@ -323,6 +326,8 @@ public partial class Game : Node2D
             {
                 Tick(dt);
                 ocean.Advance(dt);
+                if (imitationStep<4 && run.Beach?.Crown!=null && ocean.Clock-imitationStart>=imitationStep*VoyageAudio.ImitationBeat)
+                    sound.Cue($"imitation{imitationStep++}");
                 if (ocean.Footfall is { } cue) sound.Cue(cue);
             }
         }

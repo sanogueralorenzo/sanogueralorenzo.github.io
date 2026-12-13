@@ -20,6 +20,12 @@ public partial class Game
     bool mouseStrike;
     Page clickPage;
 
+    void ShowChart()
+    {
+        paused = true;
+        ShowPage(Page.Chart);
+    }
+
     void ToggleSpyglass()
     {
         ocean.Spyglass = !ocean.Spyglass;
@@ -63,7 +69,8 @@ public partial class Game
                 if (shore.Nearby!=Stop.Charter && HireButton(shore.Nearby).HasPoint(cursor)) interact = true;
                 return;
             }
-            if (shore.LookingBack && SpyglassPanel.HasPoint(cursor)) ToggleSpyglass();
+            if (shore.Surveying && SpyglassPanel.HasPoint(cursor)) ShowChart();
+            else if (shore.LookingBack && SpyglassPanel.HasPoint(cursor)) ToggleSpyglass();
             else if (shore.Watching || shore is { Searching:true, Secret:Secret.Chimes } ||
                 run.CanInteractAshore && (OrderPanel.HasPoint(cursor) || ActionPanel.HasPoint(cursor) || ClickedStop(shore,cursor))) interact = true;
             else if (BoostPanel.HasPoint(cursor)) dashInput = Steering();
@@ -160,12 +167,12 @@ public partial class Game
         {
             bool dock = point == run.Dock;
             float reach = run.Ambush && point == run.Skiff ? Voyage.EscortRadius * .75f : 44;
-            if (dock && run.CanDock || V2.Distance(point,run.Position) < reach) destination = null;
-            else if (diversion is { } turn)
+            if (diversion is { } turn)
             {
                 if (V2.Distance(turn.Point,run.Position) >= 44) move = turn.Point - run.Position;
                 else diversion = (run.Position,turn.Until);
             }
+            else if (dock && run.CanDock || V2.Distance(point,run.Position) < reach) destination = null;
             else move = run.CourseTurn(point) - run.Position;
         }
         bool fire = Down(Key.F) || Button(JoyButton.X) || mouseStrike && Input.IsMouseButtonPressed(MouseButton.Left);
@@ -244,7 +251,7 @@ public partial class Game
                 if (mouse.DoubleClick && clickPage != page) return;
                 clickPage = page;
             }
-            if (mouse.Pressed && page!=Page.Chart && (!Playing || PadMove() == default || run.Beach == null && mouse.ButtonIndex == MouseButton.Left))
+            if (mouse.Pressed && page!=Page.Chart && (!Playing || PadMove() == default))
                 device = -1;
             if (Playing)
             {
@@ -312,11 +319,7 @@ public partial class Game
         {
             if (page==Page.Chart) Back();
             else if (page==Page.Pause) Open(Page.Chart);
-            else if (Playing)
-            {
-                paused = true;
-                ShowPage(Page.Chart);
-            }
+            else if (Playing) ShowChart();
             return;
         }
         if (k == Key.Escape || joy == JoyButton.Start)
