@@ -20,19 +20,9 @@ public sealed class IslandShape
         Profile = (IslandProfile)rng.Index(5);
         if (rng.Unit() < .375f) Profile = (IslandProfile)(5 + rng.Index(3));
         bool prison = OceanWorld.IsPrisonIsland(radius, seed);
-        if (prison || radius < 300) Profile = IslandProfile.Compact;
-        else if (radius < 420)
-            Profile = Profile switch
-            {
-                IslandProfile.Crescent => IslandProfile.Bean,
-                IslandProfile.Headland => IslandProfile.Lobed,
-                _ => Profile
-            };
+        if (prison) Profile = IslandProfile.Compact;
         float aspect = Profile switch
         {
-            _ when radius < 300 => rng.Range(.85f, 1),
-            IslandProfile.Long when radius < 420 => rng.Range(.72f, .86f),
-            _ when radius < 420 => rng.Range(.82f, 1),
             IslandProfile.Compact => rng.Range(.78f, 1),
             IslandProfile.Long => rng.Range(.40f, .55f),
             IslandProfile.Bean => rng.Range(.56f, .84f),
@@ -67,7 +57,7 @@ public sealed class IslandShape
                 _ => 1
             };
             var p = Profile == IslandProfile.Crescent ? bay[i] : new Vector2(MathF.Cos(t), MathF.Sin(t)) * coast;
-            if (Profile == IslandProfile.Bean) p.Y += (radius < 420 ? .32f : .52f) * (1 - p.X * p.X);
+            if (Profile == IslandProfile.Bean) p.Y += (radius < 420 ? .45f : .52f) * (1 - p.X * p.X);
             // Broad seeded variation and a small guide jitter change each family's proportions.
             p *= rng.Range(.94f, 1.06f) * (1 + .045f * MathF.Cos(2 * t + phase));
             p.Y *= aspect;
@@ -120,7 +110,7 @@ public sealed class IslandShape
     {
         Span<float> smooth = stackalloc float[Sides];
         float longest = 0;
-        const int width = 7;
+        const int width = 5;
         for (int i = 0; i < Sides; i++)
         {
             float sum = 0;
@@ -130,12 +120,20 @@ public sealed class IslandShape
             longest = MathF.Max(longest, smooth[i]);
         }
 
-        float minimumCoverage = radius switch { < 300 => .78f, < 420 => .72f, < 600 => .60f, < 900 => .53f, _ => .47f };
+        var (minimumLandRadius, minimumCoverage) = radius switch
+        {
+            < 300 => (190f, .54f),
+            < 420 => (250f, .46f),
+            < 600 => (320f, .42f),
+            < 900 => (430f, .40f),
+            _ => (615f, .38f)
+        };
         float sector = .5f * MathF.Sin(MathF.Tau / Sides);
         float area = 0;
         for (int i = 0; i < Sides; i++) area += sector * smooth[i] * smooth[(i + 1) % Sides];
         float maxArea = sector * Sides * longest * longest;
-        float minArea = minimumCoverage * MathF.PI * longest * longest;
+        float minArea = MathF.Max(minimumCoverage, minimumLandRadius * minimumLandRadius / (radius * radius))
+            * MathF.PI * longest * longest;
         float fill = area < minArea ? (minArea - area) / (maxArea - area) : 0;
         for (int i = 0; i < Sides; i++)
         {
