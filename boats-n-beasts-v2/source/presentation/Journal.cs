@@ -41,7 +41,15 @@ public partial class Game
         DrawRect(Canvas,new Color(Ink,.7f));
         Plate(new(120,66,1200,768),new Color(Ink,.98f),Gold);
         Text("Captain’s journal",720,145,52,Cream,title);
-        Text(SongKnown?"The three bells sang together. A light now travels beneath the keel.":chart.Seen==Isle.All?"At Lantern Port, the bells of Three Bells Cove begin with the moon.":"The lighthouse keeper heard three notes before the stars went out.",720,213,21,Gold);
+        string entry=(stars,SongKnown,chart.Seen==Isle.All) switch
+        {
+            (true,_,_)=>"The fallen stars were young whales. The Star Carrier leads them home.",
+            (_,true,true)=>"The sea is singing. Something stirs beneath the whirling foam.",
+            (_,true,_)=>"The keel glows. Three island lights must answer the bell song.",
+            (_,_,true)=>"At Lantern Port, the bells of Three Bells Cove begin with the moon.",
+            _=>"The lighthouse keeper heard three notes before the stars went out."
+        };
+        Text(entry,720,213,21,Gold);
         Vector2 center=new(424,490);
         var position=NauticalPalette.G(boat.Position+boat.World.Origin);
         const float scale=.056f;

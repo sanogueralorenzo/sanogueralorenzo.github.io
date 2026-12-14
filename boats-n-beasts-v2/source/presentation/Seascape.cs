@@ -8,6 +8,7 @@ partial class Seascape : Node3D
     readonly NativeStage3D stage=new();
     readonly Wake wake=new();
     readonly SkyRay ray=new();
+    readonly StarCarrier carrier=new();
     readonly Node3D islands=new();
     HarborLife harbor=null!;
     readonly Dictionary<string,(Node3D Art,SeaBirds? Flock)> coast=new();
@@ -38,6 +39,7 @@ partial class Seascape : Node3D
         islands.AddChild(harbor=(HarborLife)EnvironmentArt3D.Build(Archipelago.Harbor));
         AddChild(wake);
         AddChild(ray);
+        AddChild(carrier);
         for(int i=0;i<3;i++)
         {
             AddChild(vessels[i]=ActorArt3D.Boat(3,1,i,false,i==1));
@@ -57,6 +59,7 @@ partial class Seascape : Node3D
             launch=sailing && !still && !isSailing && !cove.Visible ? camera-NauticalPalette.G(run.Position) : default;
         }
         isSailing=sailing;
+        carrier.Advance(run,dt,sailing);
         ray.Advance(run,Clock,dt,sailing,beach==null);
         if (sailing) wake.Advance(run,ray.At);
         hero.Visible=cove.Visible=beach!=null;
@@ -88,7 +91,12 @@ partial class Seascape : Node3D
             focus=NauticalPalette.G(at);
             if (!still) focus+=lead+launch*(1-Mathf.SmoothStep(0,.46f,run.Time));
             zoom=still ? 12.8f : 10.75f+power*2.9f+run.Boost*1.35f;
-            if (!still) zoom+=run.Song.Focus*3.4f;
+            if (!still)
+            {
+                float crossing=Mathf.SmoothStep(0,1.4f,run.CarrierAge)*(1-Mathf.SmoothStep(9,12,run.CarrierAge));
+                zoom+=run.Song.Focus*3.4f+crossing*6;
+                if (!mouse) focus+=new Vector2(-75,-184)*crossing;
+            }
         }
         else
         {

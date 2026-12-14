@@ -39,7 +39,7 @@ sealed class SeaSounds
         float length=action switch
         {
             Maneuver.Dash=>.53f,Maneuver.Impact=>.58f,Maneuver.Breaker=>.69f,
-            Maneuver.Chorus=>.86f,Maneuver.Awaken=>2.6f,_=>.88f
+            Maneuver.Carrier=>4.6f,Maneuver.Chorus=>.86f,Maneuver.Awaken=>2.6f,_=>.88f
         };
         var pcm=new byte[2*(int)(Instruments.Rate*length)];
         var rng=new Random(51+(int)action);
@@ -63,6 +63,8 @@ sealed class SeaSounds
                     +(foam*.69f+low*1.15f)*Math.Min(1,t*18)*MathF.Exp(-4*t),
                 Maneuver.Breaker=>(.46f*foam+low+.075f*MathF.Sin(x*(355+184*t)+water*2)
                     +.035f*MathF.Sin(x*(716+356*t)))*MathF.Sin(MathF.PI*MathF.Sqrt(t/length)),
+                Maneuver.Carrier=>(.18f*MathF.Sin(x*146.83f+11*MathF.Sin(t*1.9f))+.105f*MathF.Sin(x*220+4*MathF.Sin(3*t)))
+                    *MathF.Sin(MathF.PI*t/length)+Bell(t,293.66f)+Bell(t-.58f,440)+Bell(t-1.1f,349.23f),
                 Maneuver.Chorus=>Bell(t,587.33f)+.42f*Bell(t-.075f,1174.66f),
                 Maneuver.Awaken=>Bell(t,587.33f)+Bell(t-.115f,698.46f)+Bell(t-.23f,880)+Bell(t-.37f,1174.66f)
                     +.7f*Bell(t-.62f,1396.91f)+.5f*Bell(t-.92f,880)

@@ -7,7 +7,7 @@ public readonly record struct Helm(Vector2 Aim,Vector2? Dash=null,bool Hold=fals
 public enum Maneuver
 {
     None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=16,
-    Chorus=32, Awaken=64
+    Chorus=32, Awaken=64, Carrier=128
 }
 
 public sealed class Sailing(int rig,Archipelago world)
@@ -22,6 +22,8 @@ public sealed class Sailing(int rig,Archipelago world)
     public bool TideSong {get;private set;}
     public bool Echo {get;private set;}
     public bool WindSail;
+    float carrierAt=-100;
+    public float CarrierAge=>Time-carrierAt;
     public float Wind {get;private set;}
     public void LearnSong()=>Echo=TideSong=true;
     public float Speed, Bank, Time, Impact, Boost;
@@ -190,6 +192,11 @@ public sealed class Sailing(int rig,Archipelago world)
                 {
                     Echo=TideSong;
                     Events|=Maneuver.Whirlpool;
+                    if (WindSail && TideSong && carrierAt<0)
+                    {
+                        carrierAt=Time;
+                        Events|=Maneuver.Carrier;
+                    }
                     Speed=Math.Max(Speed,Cruise+390);
                     Boost=1;
                     surf=1.24f;

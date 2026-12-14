@@ -19,7 +19,7 @@ public partial class Game : Node2D
     float underWay;
     float? heardAt;
     bool departed;
-    bool rayHome;
+    bool rayHome,stars;
     float readyFlash;
     float? echoUsed;
     int rig,selection;
@@ -30,6 +30,7 @@ public partial class Game : Node2D
         playtest=OS.GetCmdlineUserArgs().Contains("--playtest");
         if (!playtest) save.Load(SavePath);
         chart=new((uint)(long)save.GetValue("chart","seed",GD.Randi()),(Isle)(int)save.GetValue("chart","seen",0));
+        stars=(bool)save.GetValue("chart","stars",false);
         heard=(int)save.GetValue("chart","heard",0);
         melody=Math.Clamp((int)save.GetValue("chart","bells",0),0,3);
         rig=Math.Clamp((int)save.GetValue("game","sail",0),0,2);
@@ -44,6 +45,7 @@ public partial class Game : Node2D
     void Save()
     {
         if (playtest) return;
+        save.SetValue("chart","stars",stars);
         save.SetValue("chart","heard",heard);
         save.SetValue("chart","bells",melody);
         save.SetValue("chart","seed",(long)chart.Seed);
@@ -143,6 +145,7 @@ public partial class Game : Node2D
         if (boat.Speed>70) underWay+=dt;
         if (V2.DistanceSquared(boat.Position,boat.World.Berth)>220*220) departed=true;
         RecordSight();
+        if (!stars && boat.CarrierAge is >=3 and <12) { stars=true; Save(); }
         Feedback();
     }
     public override void _Process(double delta)

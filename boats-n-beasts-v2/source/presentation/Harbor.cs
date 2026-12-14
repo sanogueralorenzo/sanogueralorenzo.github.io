@@ -174,6 +174,12 @@ public partial class Game
         }
         if (Cove.Passage(boat)!=Isle.None) PassageHint();
         else if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
+        else if (boat.CarrierAge<12)
+        {
+            float age=boat.CarrierAge;
+            if (age is >2 and <7) Text("The Star Carrier",720,814,30,
+                new Color(Cream,Math.Min(1,Math.Min(age-2,7-age))),title,true);
+        }
         else if (playtest && (heardAt!=null || boat.Song.Awake)) return;
         else if (boat.Song.Awake && boat.Time-boat.Song.WokeAt<5)
         {

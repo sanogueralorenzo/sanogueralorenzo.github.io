@@ -26,6 +26,7 @@ public partial class Game
             stories.Add(new(16,"Nell","Three lights, just like the night we lost the stars.","Follow the moon’s note to the glass, then the crown."));
         if (SongKnown)
             stories.Add(new(32,"Mara","I heard our bells across the fog and followed them home.","Your keel brought the last note all the way to the pier."));
+        if (stars) stories.Add(new(64,"Mara","We thought the stars had fallen into the sea.","They came here to hatch. I saw the little one rise."));
         SelectStory();
     }
 

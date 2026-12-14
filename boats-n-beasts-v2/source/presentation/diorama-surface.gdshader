@@ -5,6 +5,7 @@ uniform vec3 vessel;
 #include "coastal-light.gdshaderinc"
 instance uniform bool sail_motion=false;
 instance uniform vec2 canvas_wind=vec2(0.);
+instance uniform bool carrier=false;
 instance uniform bool sky_ray=false;
 instance uniform bool rotor=false;
 vec3 linear_color(vec3 srgb) { return mix(srgb/12.92,pow((srgb+vec3(.055))/1.055,vec3(2.4)),step(vec3(.04045),srgb)); }
@@ -16,6 +17,11 @@ float sail_offset(vec2 p) {
     return weight*(breeze-canvas_wind.x*.046-canvas_wind.y*.05);
 }
 void vertex() {
+    if (carrier) {
+        float tail=smoothstep(.0,5.,VERTEX.z);
+        float wing=smoothstep(1.18,3.,abs(VERTEX.x))*(1.-tail);
+        VERTEX.y+=tail*1.07*sin(clock*2.4-VERTEX.z*.6)+wing*.5*sin(clock*2.4);
+    }
     if (sky_ray) {
         float reach=abs(VERTEX.x);
         float phase=clock*3.45-reach*1.7-VERTEX.z*1.85;
