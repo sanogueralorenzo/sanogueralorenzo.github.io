@@ -88,7 +88,11 @@ public sealed class Archipelago
             if (distance<2600*2600 && (other.Flock<flock || earlier && other.Flock==flock)) flock=null;
         }
         var at=new Vector2(x-column,y-row)*Spacing+site.Offset;
-        return new(id,site.Kind,at,site.Radius,site.Style) { Flock=flock };
+        return new(id,site.Kind,at,site.Radius,site.Style) {
+            Flock=flock,
+            Sings=site.Kind==PlaceKind.Island && (x==1 && y==0 ||
+                site.Radius is >=300 and <650 && (x!=1 || y!=1) && site.Style%9==0)
+        };
     }
 
     static (float Radius,float PriorityScale) IslandSize(float roll) => roll switch

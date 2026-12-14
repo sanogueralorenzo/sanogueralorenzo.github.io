@@ -60,19 +60,16 @@ public partial class Game
         DrawPolygon([start,new(310,start.Y),new(310,end.Y),new(start.X,end.Y)],Enumerable.Repeat(new Color(Ink,.88f),4).ToArray());
         DrawPolygon([new(310,start.Y),new(867,start.Y),new(867,end.Y),new(310,end.Y)],
             [new(Ink,.88f),new(Ink,0),new(Ink,0),new(Ink,.88f)]);
-        if (page==Page.Powers) PowerMenu();
-        else
-        {
-            Compass(348,118,48);
-            Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
-            Text("The Cursed Seas",348,285,69,Cream,title);
-            Text("Survive five tides of the curse",348,361,23,Mint);
-            Button("The Hunt   ·   5:00",348,447,()=>Show(Page.Powers),408,72);
-            Button("Free sailing",348,529,()=>Start(false),408);
-            Button("Three Bells Cove",348,601,Land,408);
-            Button("Controls & sound",348,673,Guide,408);
-            Button("Quit",348,745,CloseGame,408);
-        }
+        Compass(348,118,48);
+        Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
+        Text("The Singing Isles",348,285,65,Cream,title);
+        Text(rayHome?"A sky ray calls this harbor home":"Some shores sing when you circle them",348,361,22,Mint);
+        Button(rayHome?"Sail with your sky ray":"Set sail",348,452,()=>Start(rayHome),408,72);
+        if (rayHome) Button("Sail alone",348,534,()=>Start(),408);
+        float y=rayHome?606:542;
+        Button("Three Bells Cove",348,y,Land,408);
+        Button("Controls & sound",348,y+72,Guide,408);
+        Button("Quit",348,y+144,CloseGame,408);
         Text("S E L E C T   A   S A I L",1050,719,18,Gold,body,true);
         Button("‹",809,786,()=>ChangeRig(-1),56,58);
         Plate(new(846,757,408,58),new Color(Ink,.9f),new Color(Gold,.56f));
@@ -88,10 +85,10 @@ public partial class Game
         {
             Text("At the helm",720,222,52,Cream,title);
             Text("Steer with WASD, arrows, left stick or a held click.",720,288,22,Mint);
-            Text(boat.Hunt==null?"Release to coast. Turn sharply to drift.":Powers[(int)boat.Hunt.Power].Tip,720,331,22,Cream);
+            Text("Release to coast. Turn sharply to drift.",720,331,22,Cream);
             Text("Dash with Space, controller A or right click.",720,374,22,Cream);
             Text("Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
-            Text("Six marks repair one hull segment. Earn up to two per dash.",720,454,20,Mint);
+            Text("Circle a glowing island in either direction to wake a sky ray.",720,454,20,Mint);
             Button($"Music   ·   {volume*100:0}%",720,505,()=>{
                 volume=volume>=.99f?0:Math.Min(1,volume+.25f);
                 Save();
@@ -106,17 +103,16 @@ public partial class Game
         else
         {
             Text("Hove to",720,267,58,Cream,title);
-            Text(boat.Hunt==null?"Release to coast. Turn sharply to drift.":Powers[(int)boat.Hunt.Power].Tip,720,358,23,Mint);
+            Text("Release to coast. Turn sharply to drift.",720,358,23,Mint);
             Text($"{SteerTip}     ·     {DashTip}",720,410,21,Gold);
             Button("Resume",720,500,Back);
             Button("Controls & sound",720,574,Guide);
-            Button(boat.Hunt!=null?"Retry this chart":"Restart at harbor",720,648,()=>Start(boat.Hunt!=null,boat.Hunt!=null));
+            Button("New ocean",720,648,()=>Start(boat.Song.Awake));
             Button("Return to port",720,722,Port);
         }
     }
     void SailingHud()
     {
-        if (boat.Hunt!=null) HuntHud(boat.Hunt);
         if (!still && boat.Boost>0)
         {
             var direction=NauticalPalette.G(boat.Forward);
@@ -138,12 +134,7 @@ public partial class Game
             var n=Vector2.FromAngle(i*Mathf.Tau/16);
             DrawLine(dial+n*43,dial+n*(i%4==0?36:40),Dim,1.5f,true);
         }
-        if (boat.Hunt==null && home.Length()>120)
-        {
-            var n=home.Normalized();
-            var a=n.Orthogonal()*8;
-            DrawColoredPolygon([dial+n*52,dial+n*35+a,dial+n*35-a],Gold);
-        }
+        if (home.Length()>120) DrawCircle(dial+home.Normalized()*48,4,Gold,true,-1,true);
         Text($"{boat.Speed*.19438f:0}",dial.X,dial.Y-4,27,boat.Surf>0?Gold:Cream,number);
         Text("KN",dial.X,dial.Y+17,12,Dim);
         Text("DASH",198,798,16,boat.Charge>=1?Gold:Dim);
@@ -157,8 +148,19 @@ public partial class Game
             Diamond(stern,6*burst,Colors.White);
             DrawArc(dial,52+(1-readyFlash)*15,0,Mathf.Tau,72,new Color(Gold,readyFlash),2,true);
         }
-        if (boat.Hunt!=null) return;
         if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
+        else if (boat.Song.Awake && boat.Time-boat.Song.WokeAt<5)
+        {
+            float age=boat.Time-boat.Song.WokeAt;
+            Text(age<2.5f?"A sky ray has joined you":"Return to port to give it a home",720,816,23,
+                new Color(Gold,Math.Clamp(Math.Min(age,5-age)*2,0,1)),body,true);
+        }
+        else if (heardAt is float start)
+        {
+            float age=boat.Time-start;
+            if (age<3.2f) Text("A song rises as you circle the shore",720,816,22,
+                new Color(Mint,Math.Clamp(Math.Min(age,3.2f-age)*3,0,1)),body,true);
+        }
         else if (underWay<3)
             Text($"{SteerTip}    ·    {DashTip}",720,816,22,new Color(Cream,Math.Min(1,3-underWay)),body,true);
         else if (underWay<7)
@@ -167,8 +169,7 @@ public partial class Game
     public override void _Draw()
     {
         buttons.Clear();
-        if (page is Page.Port or Page.Powers) PortMenu();
-        else if (page==Page.Result) Result(boat.Hunt!);
+        if (page==Page.Port) PortMenu();
         else if (page==Page.Cove)
         {
             for(int i=0;i<3;i++)

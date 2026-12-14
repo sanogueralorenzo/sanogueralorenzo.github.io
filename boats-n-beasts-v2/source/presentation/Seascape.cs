@@ -7,7 +7,7 @@ partial class Seascape : Node3D
 {
     readonly NativeStage3D stage=new();
     readonly Wake wake=new();
-    readonly Shoal shoal=new();
+    readonly SkyRay ray=new();
     readonly Node3D islands=new();
     HarborLife harbor=null!;
     readonly Dictionary<string,(Node3D Art,SeaBirds? Flock)> coast=new();
@@ -29,7 +29,7 @@ partial class Seascape : Node3D
         AddChild(islands);
         islands.AddChild(harbor=(HarborLife)EnvironmentArt3D.Build(Archipelago.Harbor));
         AddChild(wake);
-        AddChild(shoal);
+        AddChild(ray);
         for(int i=0;i<3;i++)
         {
             AddChild(vessels[i]=ActorArt3D.Boat(3,1,i,false,i==1));
@@ -49,7 +49,6 @@ partial class Seascape : Node3D
             launch=sailing && !still && !isSailing ? camera-NauticalPalette.G(run.Position) : default;
         }
         isSailing=sailing;
-        shoal.Advance(run.Hunt);
         if (sailing) wake.Advance(run);
         hero.Visible=cove.Visible=beach!=null;
         islands.Visible=beach==null;
@@ -80,7 +79,7 @@ partial class Seascape : Node3D
             focus=NauticalPalette.G(at);
             if (!still) focus+=lead+launch*(1-Mathf.SmoothStep(0,.46f,run.Time));
             zoom=still ? 12.8f : 10.75f+power*2.9f+run.Boost*1.35f;
-            if (run.Hunt!=null) zoom=still ? 17.4f : 15.6f+power*2.2f+run.Boost*.75f;
+            if (!still) zoom+=run.Song.Focus*3.4f;
         }
         else
         {
@@ -92,16 +91,11 @@ partial class Seascape : Node3D
         camera=sailing ? focus : camera.Lerp(focus,1-MathF.Exp(-dt*6));
         size=Mathf.Lerp(size,zoom,1-MathF.Exp(-dt*4));
         night=Mathf.MoveToward(night,sailing ? .04f : .68f,dt*.34f);
-        float damage=Math.Max(0,(run.Hunt?.Shield??0)-Survival.Grace+.27f);
-        var shake=still || !sailing ? default:Vector2.FromAngle(Clock*74)*(run.Impact*5+damage*33);
-        if (!still && run.Hunt is {FlareAge:<.18f} salvo)
-        {
-            float t=salvo.FlareAge/.18f;
-            shake-=NauticalPalette.G(salvo.BroadsideDirection)*(MathF.Sin(t*Mathf.Pi)*8*(1-t));
-        }
+        var shake=still || !sailing ? default:Vector2.FromAngle(Clock*74)*(run.Impact*5);
         stage.Follow(camera+shake,size*GetViewport().GetVisibleRect().Size.Y/900);
         UpdateCoast(run,sailing,beach==null);
-        stage.Advance(Clock,night,run.Hunt is { } hunt ? .48f*hunt.Time/Survival.Duration : 0);
+        stage.Advance(Clock,night);
+        ray.Advance(run,Clock,dt,sailing,beach==null);
         boat.Position=NativeStage3D.Point(at);
         DioramaSurface.Material.SetShaderParameter("vessel",new Vector3(boat.Position.X,boat.Position.Z,sailing?1:0));
         boat.Rotation=new(sailing ? run.Boost*.21f+power*.083f-run.Impact*.1f:0,-MathF.Atan2(facing.X,-facing.Y),sailing ? -run.Bank*.34f : 0);

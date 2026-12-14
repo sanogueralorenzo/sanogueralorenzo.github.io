@@ -3,14 +3,10 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 uniform float clock=0.0;
 uniform vec3 vessel;
 #include "coastal-light.gdshaderinc"
-instance uniform float hit = 0.;
 instance uniform bool sail_motion=false;
-instance uniform float mend_start=-2.;
 instance uniform vec2 canvas_wind=vec2(0.);
-instance uniform bool ink_trail=false;
+instance uniform bool sky_ray=false;
 instance uniform bool rotor=false;
-instance uniform float swimmer=0.;
-instance uniform bool kraken=false;
 vec3 linear_color(vec3 srgb) { return mix(srgb/12.92,pow((srgb+vec3(.055))/1.055,vec3(2.4)),step(vec3(.04045),srgb)); }
 float sail_offset(vec2 p) {
     float v=clamp((p.y-.68)/.72,0.0,1.0);
@@ -20,21 +16,14 @@ float sail_offset(vec2 p) {
     return weight*(breeze-canvas_wind.x*.046-canvas_wind.y*.05);
 }
 void vertex() {
-    if (kraken) {
-        float wave=clock*6.+VERTEX.y*1.9+atan(VERTEX.z,VERTEX.x+.0001)*3.;
-        float curl=smoothstep(1.36,2.5,length(VERTEX.xz));
-        VERTEX.xz+=vec2(sin(wave),cos(wave))*.17*curl;
-        VERTEX.y+=sin(wave)*.18*curl;
-    }
-    if (swimmer>0. && VERTEX.z>0.) {
-        float phase=clock*13.+MODEL_MATRIX[0].z*4.-VERTEX.z*5.;
-        VERTEX.x+=min(VERTEX.z,.92)*.21*sin(phase);
-        if(swimmer>1.) VERTEX.y+=.11*VERTEX.z*cos(phase);
-    }
-    if (ink_trail) {
-        float wave = clock * 5.0 - VERTEX.z * 9.0;
-        VERTEX.x += .11 * sin(wave) * VERTEX.z;
-        VERTEX.y += .036 * cos(wave) * VERTEX.z;
+    if (sky_ray) {
+        float reach=abs(VERTEX.x);
+        float phase=clock*3.45-reach*1.7-VERTEX.z*1.85;
+        float tail=max(0.,VERTEX.z-.58);
+        VERTEX.y+=reach*reach*.24*sin(phase)+tail*.13*sin(phase);
+        VERTEX.x+=tail*.19*cos(phase);
+        NORMAL.x-=NORMAL.y*sign(VERTEX.x)*reach*(.48*sin(phase)-reach*.408*cos(phase));
+        NORMAL=normalize(NORMAL);
     }
     if (rotor) {
         float t = clock * (.57+.49*squall);
@@ -95,9 +84,9 @@ float sail_ink(vec2 point) {
     return 1.0 - smoothstep(-edge, edge, mark);
 }
 void fragment() {
-    if(vessel.z>0. && (subject<.5 || kraken) && coast_position.y>(kraken?.05:.23) && abs(INV_VIEW_MATRIX[2].x)<.01) {
+    if(vessel.z>0. && subject<.5 && coast_position.y>.23 && abs(INV_VIEW_MATRIX[2].x)<.01) {
         vec2 delta=coast_position.xz-vessel.xy;
-        if(delta.y>(kraken?-.22:.48) && abs(delta.x)<1.22) {
+        if(delta.y>.48 && abs(delta.x)<1.22) {
             float up=coast_position.y*.704-delta.y*.71;
             float gap=length(vec2(delta.x,1.38*(up-clamp(up,-.04,1.13))));
             float screen=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711,.00584))));
@@ -116,13 +105,6 @@ void fragment() {
             EMISSION = vec3(1.,.48,.055)*lamp*(.14+.38*hem+.75*braid);
         }
         shell = mix(shell, vec3(.10,.17,.19), ink);
-        float age=clock-mend_start;
-        if(age<1.) {
-            float glow=smoothstep(0.,.16,age)*(1.-smoothstep(.34,1.,age));
-            float crest=max(ink,step(1.45,pigment_position.y));
-            shell=mix(shell,vec3(.04,.31,.44),glow);
-            EMISSION+=glow*mix(vec3(.005,.15,.19),vec3(.17,1.,.81),crest);
-        }
     }
     vec3 p = pigment_position;
     vec3 stroke = p + .19*sin(p.zxy*3.6 + sin(p.yzx*5.1));
@@ -169,6 +151,5 @@ void fragment() {
         vec3 prism=mix(vec3(.06,.89,.76),vec3(.57,.27,.95),tide);
         EMISSION=prism*(.36+1.25*pow(tide,4.)+.32*abs(NORMAL.x));
     }
-    EMISSION += vec3(1.,.65,.40)*hit;
     ROUGHNESS=1.0; SPECULAR=0.0;
 }

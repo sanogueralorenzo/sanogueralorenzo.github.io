@@ -1,18 +1,25 @@
-# The Cursed Seas
+# The Singing Isles · V3
 
-A pirate survival roguelite built around steering a ship through an open archipelago. Aim for 25–35 minute voyages with automatic attacks, optional landings and a harbor that remembers your crew. Keep the controls to steering, a dash and contextual interaction. Music follows the action. Any future rhythm mechanic belongs to an optional build.
+**Take the long way around an island and bring a sky ray home.** The first question is whether players enjoy changing course for something they notice on the water. The prototype offers one discovery. Its working title describes this experiment.
 
-## Development phases
+## Why start here
 
-1. **Sailing**. Make an empty ocean worth replaying. A new player should be able to thread a channel, carve around an island, dash out of a turn and recover from a collision without learning a timing system.
-2. **Enemy swarms**. Survive five one-minute tides by steering, skimming shores and dashing through pursuers. Keep escape routes readable and movement responsive through the final rush.
-   - **2.5 · The Hunt**. Choose your own course through loose hunting packs, drifting jellyfish and crossing ghost ships. Shake pursuers along the coast or ride a whirlpool. Retry a familiar chart to master its tides or start fresh.
-3. **Weapons**. Give automatic attacks distinct patterns, impact and reasons to sail differently.
-   - **3.1 · Broadside**. Sail alongside a swarm to unleash a volley of golden flares. Turn to bring the other side into play or save your dash for a way out.
-   - **3.2 · Combat variety**. Choose Broadside, Cursed Wake or Stormcaller at port. Sail alongside a swarm, lure it into a turn or face the pack for a lightning chain. Keep the same ability on retry.
-   - **3.3 · Swarm evolution** (current). Dodge charging hammerheads and crown pulses, then sail between crossing fleets and their hunters. Save a dash to interrupt the Kraken’s double strike.
-4. **Level-ups**. Offer choices that change where the captain wants to sail next.
-5. **Build synergies**. Let combinations transform a run. Test replayability on one ocean with one captain, ten weapons and twenty artifacts.
-6. **Island encounters**. Vary the risks and rewards of detours, treasure, rivals and guardians.
+- [Adam Robinson-Yu on A Short Hike](https://www.gamedeveloper.com/business/road-to-the-igf-adam-robinson-yu-s-i-a-short-hike-i-) describes using landmarks and small interactions to encourage curiosity. [His account of designing detours](https://blog.playstation.com/?p=351732) suggests rewarding players who head off course. Give the first distinctive shore a place near the harbor and scatter more chances across the ocean.
+- Some [Sail Forth players](https://steamcommunity.com/app/1031460/reviews/?browsefilter=toprated&l=english) enjoy exploring but tire of repeated errands. Some [Windbound players](https://steamcommunity.com/app/1162130/reviews/?browsefilter=toprated) describe frustration with upkeep and repeat crossings. These are anecdotes. Test a voluntary turn with no countdown, combat or required trip back.
+- [Dredge passed a million sales across platforms](https://www.gamedeveloper.com/business/dredge-smashes-internal-expectations-after-topping-1-million-sales). Its fishing and horror appeal makes it a poor sales forecast for peaceful sailing. The commercial question here is whether players can recognize and want this particular experience from a few seconds of gameplay.
 
-Test whether players voluntarily replay that ocean for five hours before expanding the story, biomes or side quests.
+## What the player can discover
+
+A passing boat hears a phrase. As it circles, stars turn gold along the newly covered shore and the melody climbs. Reversing keeps the arc already sailed. Leaving the area resets it. A full turn wakes the ray, which flies alongside the boat. Returning to port makes the companion available on future voyages. Players can always sail alone.
+
+## Decisions before expanding
+
+These are proposed thresholds for small playtests, not results or industry benchmarks.
+
+| Question | Check | If it falls short |
+| --- | --- | --- |
+| Can someone see the hook? | Show ten viewers an eight-second muted gameplay clip. At least seven connect circling the island with waking the ray. [Valve recommends showing gameplay early](https://partner.steamgames.com/doc/store/trailer). | Improve the visible change from shore to creature. |
+| Does the world invite a turn? | Give ten different new players five minutes without coaching. At least six awaken the ray. Record who notices, turns and completes the circle. | Distinguish a missed shore from a difficult turn. Change the cue or handling accordingly. |
+| Do players want another discovery? | Offer a natural stopping point after the reveal. At least five of the ten freely continue exploring and can name something they hope to find. | Reconsider the reward before making more islands. |
+
+If all three hold, try a second discovery that asks for a different maneuver. Compare a gameplay-first trailer with a sailing-only cut using comparable Steam traffic and track wishlist adds per visit and demo returns. Establish a baseline before funding a larger adventure. A single successful reveal cannot establish replay value or sales potential.
