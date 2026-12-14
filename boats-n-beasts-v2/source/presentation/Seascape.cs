@@ -26,14 +26,16 @@ partial class Seascape : Node3D
         AddChild(stage);
         AddChild(islands);
         AddChild(wake);
-        foreach(var p in new Archipelago().Islands)
+        var map=new Archipelago();
+        var flights=SeaBirds.Layout(map.Islands,GD.Randi());
+        foreach(var p in map.Islands)
         {
             var art=EnvironmentArt3D.Build(p);
             if(art is HarborLife port) harbor=port;
             if(art is Whirlpool3D pool) pools.Add(pool);
-            if (p.Kind==PlaceKind.Island && p.Style%2==1)
+            if (flights.TryGetValue(p.Id,out uint seed))
             {
-                var flock=new SeaBirds(p);
+                var flock=new SeaBirds(p,seed);
                 art.AddChild(flock);
                 flocks.Add(flock);
             }
@@ -109,7 +111,7 @@ partial class Seascape : Node3D
         {
             var p=run.World.Islands[i];
             var reach=NauticalPalette.G(p.Position)-camera;
-            coast[i].Visible=Math.Abs(reach.X)<halfWidth+p.Radius+275 && Math.Abs(reach.Y)<halfDepth+p.Radius+585;
+            coast[i].Visible=Math.Abs(reach.X)<halfWidth+p.Radius+330 && Math.Abs(reach.Y)<halfDepth+p.Radius+680;
             coast[i].Position=NativeStage3D.Point(p.Position);
         }
         foreach(var flock in flocks)

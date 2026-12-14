@@ -35,12 +35,16 @@ public sealed class Archipelago
         harbor=map.FindIndex(p=>p.Kind==PlaceKind.Harbor);
         origins = Islands.Select(p=>p.Position).ToArray();
     }
+    public static Vector2 NearestCopy(Vector2 origin,Vector2 at)
+    {
+        Vector2 n=(at-origin)/Period;
+        return origin+new Vector2(MathF.Round(n.X),MathF.Round(n.Y))*Period;
+    }
     public void Center(Vector2 at)
     {
         for (int i=0;i<Islands.Length;i++)
         {
-            Vector2 n = (at-origins[i])/Period;
-            Vector2 position = origins[i] + new Vector2(MathF.Round(n.X),MathF.Round(n.Y))*Period;
+            Vector2 position=NearestCopy(origins[i],at);
             if (Islands[i].Position!=position) Islands[i]=Islands[i] with {Position=position};
         }
     }
