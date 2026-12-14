@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Port, Sail, Pause, Cove, Guide }
+    enum Page { Port, Sail, Pause, Cove, Guide, Journal }
     Page page;
     readonly Soundtrack music=new();
     Seascape sea=null!;
@@ -28,6 +28,7 @@ public partial class Game : Node2D
         GetTree().AutoAcceptQuit=false;
         playtest=OS.GetCmdlineUserArgs().Contains("--playtest");
         if (!playtest) save.Load(SavePath);
+        chart=new((uint)(long)save.GetValue("chart","seed",GD.Randi()),(Isle)(int)save.GetValue("chart","seen",0));
         rig=Math.Clamp((int)save.GetValue("game","sail",0),0,2);
         rayHome=(bool)save.GetValue("game","ray_home",false);
         volume=(float)save.GetValue("game","music",.5f);
@@ -40,6 +41,8 @@ public partial class Game : Node2D
     void Save()
     {
         if (playtest) return;
+        save.SetValue("chart","seed",(long)chart.Seed);
+        save.SetValue("chart","seen",(int)chart.Seen);
         save.SetValue("game","sail",rig);
         save.SetValue("game","ray_home",rayHome);
         save.SetValue("game","music",volume);
@@ -47,7 +50,7 @@ public partial class Game : Node2D
         save.SetValue("game","steady",still);
         if (save.Save(SavePath)!=Error.Ok) GD.PushWarning("Could not save settings.");
     }
-    bool Paused=>page==Page.Pause || page==Page.Guide && guideFromPause;
+    bool Paused=>page is Page.Pause or Page.Journal || page==Page.Guide && guideFromPause;
     void Show(Page next)
     {
         page=next;
@@ -58,11 +61,12 @@ public partial class Game : Node2D
         music.Pause(Paused);
         QueueRedraw();
     }
-    Archipelago Ocean()=>new(playtest?1470344u:GD.Randi());
+    Archipelago Ocean()=>new(playtest?1470344u:chart.Seed,!playtest);
     void Start(bool together=false)
     {
         boat=new(rig,page==Page.Port ? boat.World : Ocean());
         if (together) boat.Song.Join();
+        sight=Isle.None;
         departed=false;
         readyFlash=0;
         underWay=0;
@@ -101,7 +105,8 @@ public partial class Game : Node2D
     }
     void Back()
     {
-        if(page==Page.Pause) Show(Page.Sail);
+        if(page==Page.Journal) Show(beforeJournal);
+        else if(page==Page.Pause) Show(Page.Sail);
         else if(page==Page.Sail) Show(Page.Pause);
         else if(page==Page.Guide) Show(guideFromPause?Page.Pause:Page.Port);
         else if(page!=Page.Port) Port();
@@ -131,6 +136,7 @@ public partial class Game : Node2D
         if (boat.Song.Span>.32f) heardAt??=boat.Time;
         if (boat.Speed>70) underWay+=dt;
         if (V2.DistanceSquared(boat.Position,boat.World.Berth)>220*220) departed=true;
+        RecordSight();
         Feedback();
     }
     public override void _Process(double delta)

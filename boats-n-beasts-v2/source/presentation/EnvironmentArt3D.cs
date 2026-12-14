@@ -48,7 +48,9 @@ public static partial class EnvironmentArt3D
             InlandGroves(art, r, place.Style);
             ShoreGarden(art, place);
         }
-        return art.Finish("Environment_" + place.Kind);
+        var result=art.Finish("Environment_" + place.Kind);
+        if (place.Isle!=Isle.None) result.AddChild(IsleLight.Build(place.Isle));
+        return result;
     }
 
     // Keep visible land inside the shared collision outline.

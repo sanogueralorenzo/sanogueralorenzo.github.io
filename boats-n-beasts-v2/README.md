@@ -1,6 +1,6 @@
 # Boats ’n’ Beasts · The Singing Isles
 
-V3 is a peaceful sailing prototype in the existing game folder. Each voyage opens a new ocean. Skim the shallows to refill your dash or ride the foam around a whirlpool for a burst of speed.
+V3 is a peaceful sailing prototype in the existing game folder. Lantern Port remembers your ocean. Open the captain’s journal with J, controller Y or the pause menu to revisit charted islands. Skim the shallows to refill your dash or ride the foam around a whirlpool for a burst of speed.
 
 Circle a sparkling shore in either direction to wake a sky ray. The gold dot on the speed dial points home. Dock or choose **Return to port** from pause to keep your companion for future voyages. See the [design and playtest plan](DESIGN.md).
 

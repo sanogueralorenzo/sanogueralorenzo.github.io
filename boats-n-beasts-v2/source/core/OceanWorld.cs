@@ -18,6 +18,7 @@ public struct SeedRandom
 public enum PlaceKind { Island, Rock, Harbor, Treasure, Whirlpool }
 public sealed record Place(string Id, PlaceKind Kind, Vector2 Position, float Radius, uint Style, float Heading = 0)
 {
+    public Isle Isle {get;init;}
     public bool Sings {get;init;}
     public uint? Flock { get; init; }
     IslandShape? shape;

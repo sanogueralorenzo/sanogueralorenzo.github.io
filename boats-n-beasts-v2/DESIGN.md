@@ -1,6 +1,6 @@
 # The Singing Isles · V3
 
-**Take the long way around an island and bring a sky ray home.** The first question is whether players enjoy changing course for something they notice on the water. The prototype offers one discovery. Its working title describes this experiment.
+**Take the long way around an island and bring a sky ray home.** The first question is whether players enjoy changing course for something they notice on the water. The blind build isolates this question. The main voyage keeps the same ocean, records sightings and lets the player pursue rumors in any order.
 
 ## Why start here
 
@@ -12,6 +12,8 @@
 
 A passing boat hears a phrase. As it circles, stars turn gold along the newly covered shore and the melody climbs. Reversing keeps the arc already sailed. Leaving the area resets it. A full turn wakes the ray, which flies alongside the boat. Returning to port makes the companion available on future voyages. Players can always sail alone.
 
+The journal connects the sights through a three-note mystery. Each landmark names another without marking a route, following the use of narrative to encourage free exploration in [the Outer Wilds design talk](https://www.gdcvault.com/play/1027368/Independent-Games-Summit-Sparking-Curiosity).
+
 ## Decisions before expanding
 
 These are proposed thresholds for small playtests, not results or industry benchmarks.
@@ -22,7 +24,7 @@ These are proposed thresholds for small playtests, not results or industry bench
 | Does the world invite a turn? | Give ten different new players five minutes without coaching. At least six awaken the ray. Record who notices, turns and completes the circle. | Distinguish a missed shore from a difficult turn. Change the cue or handling accordingly. |
 | Do players want another discovery? | Offer a natural stopping point after the reveal. At least five of the ten freely continue exploring and can name something they hope to find. | Reconsider the reward before making more islands. |
 
-If all three hold, try a second discovery that asks for a different maneuver. Compare a gameplay-first trailer with a sailing-only cut using comparable Steam traffic and track wishlist adds per visit and demo returns. Establish a baseline before funding a larger adventure. A single successful reveal cannot establish replay value or sales potential.
+Treat the extended voyage as an experiment until these thresholds hold. Compare a gameplay-first trailer with a sailing-only cut using comparable Steam traffic and track wishlist adds per visit and demo returns. Establish a baseline before funding a larger adventure. A single successful reveal cannot establish replay value or sales potential.
 
 ## Running the blind sessions
 

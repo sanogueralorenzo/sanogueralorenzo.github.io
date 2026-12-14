@@ -8,15 +8,17 @@ public sealed class Archipelago
     public static readonly Place Harbor = new("home",PlaceKind.Harbor,new(-120,-490),280,147);
     public static readonly Vector2 Spawn = new(195,-195);
     readonly uint seed;
+    readonly bool landmarks;
     int column,row;
     public Vector2 Origin => new(column*Spacing,row*Spacing);
     public Vector2 Port => Harbor.Position-Origin;
     public Vector2 Berth => Spawn-Origin;
     public Dictionary<string,Place> Islands { get; private set; } = new();
 
-    public Archipelago(uint seed)
+    public Archipelago(uint seed,bool landmarks=false)
     {
         this.seed=seed;
+        this.landmarks=landmarks;
         Populate(Vector2.Zero);
     }
 
@@ -57,7 +59,12 @@ public sealed class Archipelago
         var rng=new SeedRandom(SeedRandom.Hash(SeedRandom.Hash(seed,x,0),0,y));
         uint style=rng.Next();
         if (x==1 && y==0) return new(PlaceKind.Island,new(-150,-675),rng.Range(330,390),style,0,null);
-        if (x==1 && y==1) return new(PlaceKind.Island,new(-610,-1005),rng.Range(450,555),style,0,null);
+        var isle=SeaChart.Site(x,y);
+        if (isle==Isle.Moonwell || landmarks && isle!=Isle.None)
+        {
+            var offsetFromCell=SeaChart.Location(isle)-new Vector2(x,y)*Spacing;
+            return new(PlaceKind.Island,offsetFromCell,rng.Range(450,555),style,0,null);
+        }
         var offset=new Vector2(rng.Index(1041)-520,rng.Index(1041)-520);
         var kind=rng.Unit() switch { <.12f=>PlaceKind.Whirlpool, <.16f=>PlaceKind.Rock, _=>PlaceKind.Island };
         var (radius,priorityScale)=kind switch
@@ -90,8 +97,9 @@ public sealed class Archipelago
         var at=new Vector2(x-column,y-row)*Spacing+site.Offset;
         return new(id,site.Kind,at,site.Radius,site.Style) {
             Flock=flock,
+            Isle=landmarks?SeaChart.Site(x,y):Isle.None,
             Sings=site.Kind==PlaceKind.Island && (x==1 && y==0 ||
-                site.Radius is >=300 and <650 && (x!=1 || y!=1) && site.Style%9==0)
+                site.Radius is >=300 and <650 && (x!=1 || y!=1) && site.Style%9==0 && (!landmarks || SeaChart.Site(x,y)==Isle.None))
         };
     }
 

@@ -68,6 +68,11 @@ public partial class Game
         Button(rayHome?"Sail with your sky ray":"Set sail",348,452,()=>Start(rayHome),408,72);
         if (rayHome) Button("Sail alone",348,534,()=>Start(),408);
         float y=rayHome?606:542;
+        if (!playtest)
+        {
+            Button("Captain’s journal",348,y,OpenJournal,408);
+            y+=72;
+        }
         Button("Three Bells Cove",348,y,Land,408);
         Button("Controls & sound",348,y+72,Guide,408);
         Button("Quit",348,y+144,CloseGame,408);
@@ -108,7 +113,8 @@ public partial class Game
             Text($"{SteerTip}     ·     {DashTip}",720,410,21,Gold);
             Button("Resume",720,500,Back);
             Button("Controls & sound",720,574,Guide);
-            Button(playtest?"Restart voyage":"New ocean",720,648,()=>Start(boat.Song.Awake));
+            if (playtest) Button("Restart voyage",720,648,()=>Start(boat.Song.Awake));
+            else Button("Captain’s journal",720,648,OpenJournal);
             Button("Return to port",720,722,Port);
         }
     }
@@ -149,6 +155,11 @@ public partial class Game
             Diamond(stern,6*burst,Colors.White);
             DrawArc(dial,52+(1-readyFlash)*15,0,Mathf.Tau,72,new Color(Gold,readyFlash),2,true);
         }
+        if (sight!=Isle.None && boat.Time-sightedAt<2.4f)
+        {
+            Text(SeaChart.Name(sight)+"   ·   Charted",720,100,27,Gold,title,true);
+            Text(device switch { Device.Pad=>"Y for journal", Device.Mouse=>"Pause for journal", _=>"J for journal" },720,138,18,Cream,body,true);
+        }
         if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
         else if (playtest && (heardAt!=null || boat.Song.Awake)) return;
         else if (boat.Song.Awake && boat.Time-boat.Song.WokeAt<5)
@@ -187,6 +198,7 @@ public partial class Game
             Text(count==3?"All three pearls found":$"Find the three pearls   ·   {count}/3",720,120,24,Gold,body,true);
             Text(beach.AtPier?"Walk north to explore    ·    E to sail home":"Esc to return to port",720,839,22,Cream,body,true);
         }
+        else if(page==Page.Journal) DrawJournal();
         else if(page==Page.Sail) SailingHud();
         else Overlay();
     }

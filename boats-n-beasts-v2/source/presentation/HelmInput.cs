@@ -38,6 +38,12 @@ public partial class Game
                 break;
             }
         }
+        if (!playtest && (key==Key.J || joy==JoyButton.Y))
+        {
+            if (page==Page.Journal) Back();
+            else if (page is Page.Sail or Page.Pause or Page.Port) OpenJournal();
+            return;
+        }
         if(key==Key.Escape || joy is JoyButton.Start or JoyButton.B) { Back();return; }
         if(page==Page.Sail)
         {
