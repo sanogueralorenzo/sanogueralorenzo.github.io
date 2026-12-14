@@ -9,12 +9,12 @@ public enum Maneuver { None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=1
 public sealed class Sailing(int rig,Archipelago world)
 {
     const float Recharge=1.65f;
-    readonly float cruise=rig==2 ? 670 : 565;
+    readonly float cruise=rig==2 ? 1340 : 1130;
     readonly float turnRate=rig switch { 1=>10, 2=>6.4f, _=>8 };
     public readonly Archipelago World=world;
     public Vector2 Position=Archipelago.Spawn, Forward=Vector2.UnitX, Heading=Vector2.UnitX;
     public float Speed, Bank, Time, Impact, Boost;
-    public float Power=>Math.Min(1,Speed/750);
+    public float Power=>Math.Min(1,Speed/1500);
     public float Charge=>1-cooldown/Recharge;
     public float Surf=>Math.Min(1,surf*1.5f);
     public bool AtPort=>Vector2.DistanceSquared(Position,World.Berth)<195*195 && Speed<190;
