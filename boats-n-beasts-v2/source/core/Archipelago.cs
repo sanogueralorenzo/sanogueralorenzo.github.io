@@ -56,8 +56,8 @@ public sealed class Archipelago
         if (x==0 && y==0) return new(Harbor.Kind,Harbor.Position,Harbor.Radius,Harbor.Style,0,null);
         var rng=new SeedRandom(SeedRandom.Hash(SeedRandom.Hash(seed,x,0),0,y));
         uint style=rng.Next();
-        if (x==1 && y==0) return new(PlaceKind.Island,new(-150,-555),rng.Range(240,275),style,0,null);
-        if (x==1 && y==1) return new(PlaceKind.Island,new(-610,-1130),rng.Range(280,350),style,0,null);
+        if (x==1 && y==0) return new(PlaceKind.Island,new(-150,-675),rng.Range(330,390),style,0,null);
+        if (x==1 && y==1) return new(PlaceKind.Island,new(-610,-1005),rng.Range(450,555),style,0,null);
         var offset=new Vector2(rng.Index(1041)-520,rng.Index(1041)-520);
         var kind=rng.Unit() switch { <.12f=>PlaceKind.Whirlpool, <.16f=>PlaceKind.Rock, _=>PlaceKind.Island };
         var (radius,priorityScale)=kind switch
@@ -93,10 +93,10 @@ public sealed class Archipelago
 
     static (float Radius,float PriorityScale) IslandSize(float roll) => roll switch
     {
-        < .25f => (float.Lerp(240,300,roll/.25f),16f),
-        < .65f => (float.Lerp(300,420,(roll-.25f)/.40f),1f),
-        < .88f => (float.Lerp(420,600,(roll-.65f)/.23f),.375f),
-        < .98f => (float.Lerp(600,900,(roll-.88f)/.10f),.20f),
+        < .08f => (float.Lerp(240,300,roll/.08f),16f),
+        < .52f => (float.Lerp(300,420,(roll-.08f)/.44f),1f),
+        < .84f => (float.Lerp(420,600,(roll-.52f)/.32f),.375f),
+        < .98f => (float.Lerp(600,900,(roll-.84f)/.14f),.20f),
         _ => (float.Lerp(900,OceanWorld.MaxIslandRadius,(roll-.98f)/.02f),.11f)
     };
 }

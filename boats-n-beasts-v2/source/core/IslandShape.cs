@@ -24,7 +24,7 @@ public sealed class IslandShape
         float aspect = Profile switch
         {
             IslandProfile.Compact => rng.Range(.78f, 1),
-            IslandProfile.Long => rng.Range(.28f, .48f),
+            IslandProfile.Long => rng.Range(.40f, .55f),
             IslandProfile.Bean => rng.Range(.56f, .84f),
             _ => rng.Range(.72f, 1)
         };

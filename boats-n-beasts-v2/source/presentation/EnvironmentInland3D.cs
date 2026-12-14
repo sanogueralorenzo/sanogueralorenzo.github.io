@@ -7,10 +7,10 @@ public static partial class EnvironmentArt3D
 {
     static void CoastalSites(Sculptor art, float radius, uint seed, LandmarkKind main)
     {
-        if (radius < 5) return;
+        if (radius < 4.2f) return;
         var rng = new SeedRandom(seed ^ 0x8534u);
         var shore = art.Footprint!.Shore;
-        int count = radius < 9 ? 1 : radius < 12 ? 2 : 3;
+        int count = radius < 7.5f ? 1 : radius < 11 ? 2 : 3;
         LandmarkKind[] options = [LandmarkKind.Watchtower, LandmarkKind.AncientArch, LandmarkKind.MarketStall, LandmarkKind.Tavern];
         int index = rng.Index(options.Length);
         for (int i = 0; i < count; i++)
@@ -42,8 +42,9 @@ public static partial class EnvironmentArt3D
 
     static void InlandGroves(Sculptor art, float radius, uint seed)
     {
+        if (radius <= 3) return;
         var rng = new SeedRandom(seed ^ 0xf1a5u);
-        int groups = (int)MathF.Ceiling((radius * radius - 13) * .52f);
+        int groups = (int)MathF.Ceiling((radius * radius - 9) * .52f);
         var old = art.BeginWorldProp();
         for (int i = 0; i < groups; i++)
         {
