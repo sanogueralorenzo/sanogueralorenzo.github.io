@@ -40,6 +40,7 @@ sealed class SeaSounds
         {
             Maneuver.Dash=>.53f,Maneuver.Impact=>.58f,Maneuver.Breaker=>.69f,
             Maneuver.Broadside=>.46f,Maneuver.Burst=>.30f,
+            Maneuver.Haunt=>.42f,Maneuver.Thunder=>.64f,
             Maneuver.Smash=>.25f, Maneuver.Sunk or Maneuver.Victory=>1.48f,_=>.88f
         };
         var pcm=new byte[2*(int)(Instruments.Rate*length)];
@@ -70,6 +71,11 @@ sealed class SeaSounds
                     +(.5f*foam+.07f*MathF.Sin(x*(340+910*t)))*MathF.Sin(MathF.PI*t/length)*MathF.Exp(-3*t),
                 Maneuver.Burst=>(.57f*white+.35f*MathF.Sin(x*128+water*4))*MathF.Exp(-35*t)
                     +(.85f*foam+.13f*MathF.Sin(x*(570-1100*t)))*MathF.Exp(-12*t),
+                Maneuver.Haunt=>(.48f*foam+.14f*MathF.Sin(x*(288+320*t)))*MathF.Exp(-9*t)
+                    +.65f*Bell(t,587)+.34f*Bell(t-.04f,880),
+                Maneuver.Thunder=>(.49f*white+.3f*MathF.Sin(x*1410+white))*MathF.Exp(-47*t)
+                    +(1.1f*rush+.33f*MathF.Sin(x*(92-76*t)+low*6))*MathF.Exp(-6*t)
+                    +.47f*foam*MathF.Exp(-39*Math.Abs(t-.085f)),
                 Maneuver.Damage=>(.39f*white+.51f*MathF.Sin(x*109+water*2))*MathF.Exp(-21*t)
                     +(.38f*MathF.Sin(x*68)+.25f*MathF.Sin(x*91)+.35f*water)*MathF.Exp(-6*t),
                 Maneuver.Warning=>(.15f*MathF.Sin(x*(186+88*t)+2*MathF.Sin(x*5))+.09f*MathF.Sin(x*(372+176*t))

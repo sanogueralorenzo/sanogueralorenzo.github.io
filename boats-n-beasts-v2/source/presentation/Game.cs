@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Port, Sail, Pause, Cove, Guide, Result }
+    enum Page { Port, Powers, Sail, Pause, Cove, Guide, Result }
     Page page;
     readonly Soundtrack music=new();
     Seascape sea=null!;
@@ -20,12 +20,14 @@ public partial class Game : Node2D
     uint chartSeed;
     float readyFlash;
     int rig,selection;
+    Ability choice;
     readonly List<(Rect2 Bounds,Action Action)> buttons=new();
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit=false;
         save.Load(SavePath);
         rig=Math.Clamp((int)save.GetValue("game","sail",0),0,2);
+        choice=(Ability)Math.Clamp((int)save.GetValue("game","ability",0),0,Powers.Length-1);
         volume=(float)save.GetValue("game","music",.5f);
         music.VolumeLinear=(float)save.GetValue("game","master",.75f);
         still=(bool)save.GetValue("game","steady",false);
@@ -36,6 +38,7 @@ public partial class Game : Node2D
     void Save()
     {
         save.SetValue("game","sail",rig);
+        save.SetValue("game","ability",(int)choice);
         save.SetValue("game","music",volume);
         save.SetValue("game","master",music.VolumeLinear);
         save.SetValue("game","steady",still);
@@ -45,7 +48,7 @@ public partial class Game : Node2D
     void Show(Page next)
     {
         page=next;
-        selection=0;
+        selection=page==Page.Powers ? (int)choice : 0;
         buttons.Clear();
         dash=null;
         waitForRelease=Input.IsMouseButtonPressed(MouseButton.Left);
@@ -54,10 +57,11 @@ public partial class Game : Node2D
     }
     void Start(bool survival,bool retry=false)
     {
-        if (page!=Page.Port && !retry) chartSeed=GD.Randi();
-        boat=new(rig,page==Page.Port ? boat.World : new Archipelago(chartSeed))
+        bool atPort=page is Page.Port or Page.Powers;
+        if (!atPort && !retry) chartSeed=GD.Randi();
+        boat=new(rig,atPort ? boat.World : new Archipelago(chartSeed))
         {
-            Hunt=survival ? new Survival(SeedRandom.Hash(chartSeed,0,0,0x5276)) : null
+            Hunt=survival ? new Survival(SeedRandom.Hash(chartSeed,0,0,0x5276),choice) : null
         };
         bursts.Clear();
         resultAge=protectedTip=repairFlash=chainFlash=0;
@@ -98,6 +102,7 @@ public partial class Game : Node2D
         if(page==Page.Pause) Show(Page.Sail);
         else if(page==Page.Sail) Show(Page.Pause);
         else if(page==Page.Guide) Show(guideFromPause?Page.Pause:Page.Port);
+        else if(page==Page.Powers) Show(Page.Port);
         else if(page!=Page.Port) Port();
     }
     async void CloseGame()

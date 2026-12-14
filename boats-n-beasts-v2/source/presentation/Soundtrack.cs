@@ -82,7 +82,7 @@ partial class Soundtrack : AudioStreamPlayer
             if ((boat.Events&Maneuver.Broadside)!=0)
                 PlaySide(broadside,hunt.BroadsideDirection.X,.72f,1+.06f*MathF.Sin(boat.Time*12));
             if ((boat.Events&Maneuver.Burst)!=0 && (!burst.Playing || burst.GetPlaybackPosition()>.09f))
-                PlaySide(burst,hunt.BroadsideDirection.X,.56f,1+.035f*Math.Min(hunt.Volley,8));
+                PlaySide(burst,hunt.BroadsideDirection.X,.56f,1+.035f*Math.Min(hunt.Chain,8));
         }
         sea.Bank=boat==null ? 0 : boat.Bank*boat.Heading.X;
         if (boat!=null && boat.Events!=Maneuver.None)
@@ -93,14 +93,17 @@ partial class Soundtrack : AudioStreamPlayer
             {
                 if ((boat.Events&action)==0 || hit && action is Maneuver.Dash or Maneuver.Breaker) continue;
                 if (action==Maneuver.Smash && cue.Playing && cue.GetPlaybackPosition()<.063f) continue;
+                if (action==Maneuver.Haunt && cue.Playing && cue.GetPlaybackPosition()<.14f) continue;
                 cue.VolumeLinear=VolumeLinear*(action switch
                 {
                     Maneuver.Impact=>boat.Impact,
+                    Maneuver.Haunt=>.54f,
                     Maneuver.Countdown=>.46f+.024f*(15-boat.Hunt!.Remaining),
                     _=>.83f
                 });
                 cue.PitchScale=action switch
                 {
+                    Maneuver.Haunt=>1+Math.Min(12,boat.Hunt!.Chain)*.023f,
                     Maneuver.Smash=>1+Math.Min(8,boat.Hunt!.Streak)*.066f,
                     Maneuver.Sunk or Maneuver.Victory or Maneuver.Repair or Maneuver.Warning=>1,
                     _=>.97f+.06f*Mathf.Sin(boat.Time*21)

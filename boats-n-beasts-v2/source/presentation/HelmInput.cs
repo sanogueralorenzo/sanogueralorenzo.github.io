@@ -65,7 +65,7 @@ public partial class Game
                 ? (stick.X>0?JoyButton.DpadRight:JoyButton.DpadLeft)
                 : (stick.Y>0?JoyButton.DpadDown:JoyButton.DpadUp);
         }
-        if(page==Page.Port)
+        if(page is Page.Port or Page.Powers)
         {
             if (key is Key.Left or Key.A || joy==JoyButton.DpadLeft) ChangeRig(-1);
             if (key is Key.Right or Key.D || joy==JoyButton.DpadRight) ChangeRig(1);
@@ -110,7 +110,7 @@ public partial class Game
     {
         if (device!=Device.Pad || still) return;
         if ((boat.Events&(Maneuver.Damage|Maneuver.Sunk))!=0) Input.StartJoyVibration(controller,.76f,.85f,.24f);
-        else if ((boat.Events&Maneuver.Broadside)!=0) Input.StartJoyVibration(controller,.18f,.26f,.08f);
+        else if ((boat.Events&(Maneuver.Broadside|Maneuver.Thunder))!=0) Input.StartJoyVibration(controller,.18f,.26f,.08f);
         else if ((boat.Events&Maneuver.Smash)!=0) Input.StartJoyVibration(controller,.24f,.38f,.07f);
         else if ((boat.Events&Maneuver.Impact)!=0) Input.StartJoyVibration(controller,.32f,.5f*boat.Impact,.12f);
         else if ((boat.Events&Maneuver.Dash)!=0) Input.StartJoyVibration(controller,.38f,.14f,.09f);

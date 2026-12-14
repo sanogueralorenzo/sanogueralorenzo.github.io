@@ -1,6 +1,8 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
+public enum Ability { Broadside, CursedWake, Stormcaller }
+
 public enum Beast { Shark, Jelly, Phantom, Serpent }
 
 public enum Splash { Foam, Dash, Shield, Damage, Burst }
@@ -14,7 +16,7 @@ public struct Pursuer
     public readonly bool Winding=>Kind==Beast.Serpent && Age<Survival.WarningTime;
 }
 
-public sealed partial class Survival(uint seed)
+public sealed partial class Survival(uint seed,Ability power)
 {
     public const int Duration=300, MaxHull=5, RepairCost=6, DashCredit=2, Capacity=256;
     public const float WarningTime=.85f, DashTime=.5f, Grace=2.25f;
@@ -31,7 +33,13 @@ public sealed partial class Survival(uint seed)
     public float Remaining=>(float)(Duration-elapsed);
     public int Tide=>Math.Min(4,(int)elapsed/60);
     public int Hull {get;private set;}=MaxHull;
+    public Ability Power {get;}=power;
     public int Banished {get;private set;}
+    public int AbilityKills {get;private set;}
+    public int Chain {get;private set;}
+    public int BestChain {get;private set;}
+    public float SinceHit=>Time-lastHitTime;
+    float lastHitTime=-10;
     public int Repairs {get;private set;}
     public int Streak {get;private set;}
     public int BestStreak {get;private set;}
@@ -62,12 +70,16 @@ public sealed partial class Survival(uint seed)
         if (boat.Shift!=default)
         {
             for(int i=0;i<count;i++) pack[i].At-=boat.Shift;
-            foreach(ref var flare in flares.AsSpan()) flare.Start-=boat.Shift;
+            if (Power==Ability.Broadside)
+                foreach(ref var flare in flares.AsSpan()) flare.Start-=boat.Shift;
+            if (Power==Ability.Stormcaller)
+                for(int i=0;i<boltCount;i++) bolts[i]-=boat.Shift;
         }
         bool carve=(boat.Events&Maneuver.Breaker)!=0;
         bool vortex=(boat.Events&Maneuver.Whirlpool)!=0;
         if (vortex) scatter=.65f;
         else scatter=Math.Max(0,scatter-dt);
+        if (Power==Ability.CursedWake) LeaveWake(boat);
         Separate(dt);
         for(int i=count-1;i>=0;i--)
         {
@@ -95,20 +107,27 @@ public sealed partial class Survival(uint seed)
                     splashes.Add((enemy.At,Dash>0 ? Splash.Dash : Shield>0 ? Splash.Shield : Splash.Damage));
                     events|=Contact(enemy.Kind);
                 }
-                else if (SweptByFlare(before,enemy,dt))
-                {
-                    splashes.Add((enemy.At,Splash.Burst));
-                    Banished++;
-                    BroadsideKills++;
-                    BestBroadside=Math.Max(BestBroadside,++Volley);
-                    events|=Maneuver.Burst;
-                }
+                else if (Power==Ability.Broadside && SweptByFlare(before,enemy,dt) ||
+                         Power==Ability.CursedWake && InWake(before,enemy))
+                    events|=AbilityHit(enemy.At);
                 else continue;
             }
             pack[i]=pack[--count];
         }
         if (Hull==0) return Maneuver.Sunk;
-        return events|Broadside(boat)|Direct(boat);
+        if (Power==Ability.Broadside) events|=Broadside(boat);
+        if (Power==Ability.Stormcaller) events|=Stormcaller(boat);
+        return events|Direct(boat);
+    }
+
+    Maneuver AbilityHit(Vector2 at)
+    {
+        lastHitTime=Time;
+        splashes.Add((at,Splash.Burst));
+        Banished++;
+        AbilityKills++;
+        BestChain=Math.Max(BestChain,++Chain);
+        return Power==Ability.CursedWake ? Maneuver.Haunt : Maneuver.Burst;
     }
 
     Maneuver Contact(Beast kind)

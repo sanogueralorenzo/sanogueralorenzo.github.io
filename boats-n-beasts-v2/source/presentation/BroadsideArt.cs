@@ -7,8 +7,16 @@ partial class Wake
 {
     readonly List<(V2 At,float Time,float Phase)> sprayHits=new();
 
-    void Broadside(Sailing boat,Survival hunt)
+    void AbilityEffects(Sailing boat,Survival hunt)
     {
+        if (hunt.Power==Ability.CursedWake) HauntedWater(hunt);
+        if (hunt.Power==Ability.Stormcaller && hunt.SinceHit<.32f) Lightning(hunt.Bolts,hunt.SinceHit);
+        var glow=hunt.Power switch
+        {
+            Ability.CursedWake=>new Color(.28f,1.7f,1.05f),
+            Ability.Stormcaller=>new Color(1.1f,.69f,2),
+            _=>new Color(2,1.35f,.45f)
+        };
         for(int i=sprayHits.Count-1;i>=0;i--)
         {
             var hit=sprayHits[i];
@@ -58,7 +66,7 @@ partial class Wake
                 Drop(spot,flare.Direction,7,1-t,.06f+t*.3f);
             }
         }
-        foreach(var hit in sprayHits) Shatter(hit.At,(hunt.Time-hit.Time)/.42f,hit.Phase);
+        foreach(var hit in sprayHits) Shatter(hit.At,(hunt.Time-hit.Time)/.42f,hit.Phase,glow);
         if (drawing) water.SurfaceEnd();
     }
 
@@ -83,7 +91,7 @@ partial class Wake
         }
     }
 
-    void Shatter(V2 at,float t,float phase)
+    void Shatter(V2 at,float t,float phase,Color glow)
     {
         float fade=1-t;
         for(int i=0;i<9;i++)
@@ -94,12 +102,12 @@ partial class Wake
             float height=.07f+t*fade*(2.2f+i%4*1.45f);
             if (i%3==0)
             {
-                var tint=i%2==0 ? new Color(.19f,.14f,.26f) : new Color(1,.53f,.20f);
+                var tint=i%2==0 ? new Color(.19f,.14f,.26f) : glow.Darkened(.45f);
                 Glint(pos,new(MathF.Cos(a+t*11),MathF.Sin(a+t*11)),16*fade,height,tint);
             }
             else Drop(pos,axis,11*fade,fade,height);
             if (t<.32f && i%2==0)
-                Stroke(at,pos+axis*43,new V2(-axis.Y,axis.X)*9,.14f,height,new(2,1.35f,.45f,1-t/.32f));
+                Stroke(at,pos+axis*43,new V2(-axis.Y,axis.X)*9,.14f,height,new(glow,1-t/.32f));
             Drop(at+axis*(42+87*t),new(-axis.Y,axis.X),11*fade,fade,.06f);
         }
     }

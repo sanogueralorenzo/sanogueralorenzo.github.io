@@ -60,15 +60,19 @@ public partial class Game
         DrawPolygon([start,new(310,start.Y),new(310,end.Y),new(start.X,end.Y)],Enumerable.Repeat(new Color(Ink,.88f),4).ToArray());
         DrawPolygon([new(310,start.Y),new(867,start.Y),new(867,end.Y),new(310,end.Y)],
             [new(Ink,.88f),new(Ink,0),new(Ink,0),new(Ink,.88f)]);
-        Compass(348,118,48);
-        Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
-        Text("The Cursed Seas",348,285,69,Cream,title);
-        Text("Survive five tides of the curse",348,361,23,Mint);
-        Button("The Hunt   ·   5:00",348,447,()=>Start(true),408,72);
-        Button("Free sailing",348,529,()=>Start(false),408);
-        Button("Three Bells Cove",348,601,Land,408);
-        Button("Controls & sound",348,673,Guide,408);
-        Button("Quit",348,745,CloseGame,408);
+        if (page==Page.Powers) PowerMenu();
+        else
+        {
+            Compass(348,118,48);
+            Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
+            Text("The Cursed Seas",348,285,69,Cream,title);
+            Text("Survive five tides of the curse",348,361,23,Mint);
+            Button("The Hunt   ·   5:00",348,447,()=>Show(Page.Powers),408,72);
+            Button("Free sailing",348,529,()=>Start(false),408);
+            Button("Three Bells Cove",348,601,Land,408);
+            Button("Controls & sound",348,673,Guide,408);
+            Button("Quit",348,745,CloseGame,408);
+        }
         Text("S E L E C T   A   S A I L",1050,719,18,Gold,body,true);
         Button("‹",809,786,()=>ChangeRig(-1),56,58);
         Plate(new(846,757,408,58),new Color(Ink,.9f),new Color(Gold,.56f));
@@ -84,7 +88,7 @@ public partial class Game
         {
             Text("At the helm",720,222,52,Cream,title);
             Text("Steer with WASD, arrows, left stick or a held click.",720,288,22,Mint);
-            Text(boat.Hunt==null?"Release to coast. Turn sharply to drift.":"Broadside strikes automatically on either side at speed.",720,331,22,Cream);
+            Text(boat.Hunt==null?"Release to coast. Turn sharply to drift.":Powers[(int)boat.Hunt.Power].Tip,720,331,22,Cream);
             Text("Dash with Space, controller A or right click.",720,374,22,Cream);
             Text("Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
             Text("Six marks repair one hull segment. Earn up to two per dash.",720,454,20,Mint);
@@ -102,7 +106,7 @@ public partial class Game
         else
         {
             Text("Hove to",720,267,58,Cream,title);
-            Text(boat.Hunt==null?"Release to coast. Turn sharply to drift.":"Broadside strikes automatically on either side at speed.",720,358,23,Mint);
+            Text(boat.Hunt==null?"Release to coast. Turn sharply to drift.":Powers[(int)boat.Hunt.Power].Tip,720,358,23,Mint);
             Text($"{SteerTip}     ·     {DashTip}",720,410,21,Gold);
             Button("Resume",720,500,Back);
             Button("Controls & sound",720,574,Guide);
@@ -163,7 +167,7 @@ public partial class Game
     public override void _Draw()
     {
         buttons.Clear();
-        if (page==Page.Port) PortMenu();
+        if (page is Page.Port or Page.Powers) PortMenu();
         else if (page==Page.Result) Result(boat.Hunt!);
         else if (page==Page.Cove)
         {

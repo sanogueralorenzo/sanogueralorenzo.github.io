@@ -1,6 +1,6 @@
 # Boats ’n’ Beasts · The Cursed Seas
 
-**The Hunt** lasts five minutes. Sail alongside a swarm at speed to trigger **Broadside**. Each side recharges independently. Islands block the flares. Serpents resist them, so dodge or dash through their charge. Riding a whirlpool scatters nearby enemies. Taking a hit refills your dash and briefly shields you.
+**The Hunt** lasts five minutes. Choose one automatic ability at port. Sail beside a pack for **Broadside**, turn at speed to draw pursuers through **Cursed Wake**, or face a cluster of three or more for **Stormcaller**. Your choice carries over on retry. Serpents resist all three. Dodge or dash through their charge. Riding a whirlpool scatters nearby enemies. Taking a hit refills your dash and briefly shields you.
 
 While damaged, earn a repair mark for each of the first two banishments per dash. Six marks restore one hull segment. Retry the same chart or pick a new ocean after each run.
 

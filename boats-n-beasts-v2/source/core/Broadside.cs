@@ -15,12 +15,9 @@ public sealed partial class Survival
     readonly Flare[] flares=new Flare[3];
     float portReady,starboardReady,fired=-10;
 
-    public int Volley {get;private set;}
     public float FlareAge=>Time-fired;
     public Vector2 BroadsideDirection {get;private set;}
     public ReadOnlySpan<Flare> Flares=>flares;
-    public int BroadsideKills {get;private set;}
-    public int BestBroadside {get;private set;}
 
     public static float Travel(float age,int index)=>Math.Max(0,age-.026f*index)*FlareSpeed;
 
@@ -58,7 +55,7 @@ public sealed partial class Survival
         if (port) portReady=Time+Reload;
         else starboardReady=Time+Reload;
         fired=Time;
-        Volley=0;
+        Chain=0;
         for(int i=0;i<flares.Length;i++)
         {
             ref var flare=ref flares[i];

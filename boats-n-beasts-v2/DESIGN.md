@@ -8,7 +8,8 @@ A pirate survival roguelite built around steering a ship through an open archipe
 2. **Enemy swarms**. Survive five one-minute tides by steering, skimming shores and dashing through pursuers. Keep escape routes readable and movement responsive through the final rush.
    - **2.5 · The Hunt**. Choose your own course through loose hunting packs, drifting jellyfish and crossing ghost ships. Shake pursuers along the coast or ride a whirlpool. Retry a familiar chart to master its tides or start fresh.
 3. **Weapons**. Give automatic attacks distinct patterns, impact and reasons to sail differently.
-   - **3.1 · Broadside** (current). Sail alongside a swarm to unleash a volley of golden flares. Turn to bring the other side into play or save your dash for a way out.
+   - **3.1 · Broadside**. Sail alongside a swarm to unleash a volley of golden flares. Turn to bring the other side into play or save your dash for a way out.
+   - **3.2 · Combat variety** (current). Choose Broadside, Cursed Wake or Stormcaller at port. Sail alongside a swarm, lure it into a turn or face the pack for a lightning chain. Keep the same ability on retry.
 4. **Level-ups**. Offer choices that change where the captain wants to sail next.
 5. **Build synergies**. Let combinations transform a run. Test replayability on one ocean with one captain, ten weapons and twenty artifacts.
 6. **Island encounters**. Vary the risks and rewards of detours, treasure, rivals and guardians.
