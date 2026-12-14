@@ -9,6 +9,7 @@ instance uniform float mend_start=-2.;
 instance uniform vec2 canvas_wind=vec2(0.);
 instance uniform bool ink_trail=false;
 instance uniform bool rotor=false;
+instance uniform float swimmer=0.;
 vec3 linear_color(vec3 srgb) { return mix(srgb/12.92,pow((srgb+vec3(.055))/1.055,vec3(2.4)),step(vec3(.04045),srgb)); }
 float sail_offset(vec2 p) {
     float v=clamp((p.y-.68)/.72,0.0,1.0);
@@ -18,6 +19,11 @@ float sail_offset(vec2 p) {
     return weight*(breeze-canvas_wind.x*.046-canvas_wind.y*.05);
 }
 void vertex() {
+    if (swimmer>0. && VERTEX.z>0.) {
+        float phase=clock*13.+MODEL_MATRIX[0].z*4.-VERTEX.z*5.;
+        VERTEX.x+=min(VERTEX.z,.92)*.21*sin(phase);
+        if(swimmer>1.) VERTEX.y+=.11*VERTEX.z*cos(phase);
+    }
     if (ink_trail) {
         float wave = clock * 5.0 - VERTEX.z * 9.0;
         VERTEX.x += .11 * sin(wave) * VERTEX.z;

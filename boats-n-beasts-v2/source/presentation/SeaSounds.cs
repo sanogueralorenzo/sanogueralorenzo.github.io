@@ -36,7 +36,11 @@ sealed class SeaSounds
 
     public static byte[] Cue(Maneuver action)
     {
-        float length=action switch { Maneuver.Dash=>.53f,Maneuver.Impact=>.58f,Maneuver.Breaker=>.69f,_=>.88f };
+        float length=action switch
+        {
+            Maneuver.Dash=>.53f,Maneuver.Impact=>.58f,Maneuver.Breaker=>.69f,
+            Maneuver.Smash=>.25f, Maneuver.Sunk or Maneuver.Victory=>1.48f,_=>.88f
+        };
         var pcm=new byte[2*(int)(Instruments.Rate*length)];
         var rng=new Random(51+(int)action);
         float water=0,low=0,rush=0;
@@ -59,6 +63,15 @@ sealed class SeaSounds
                     +(foam*.69f+low*1.15f)*Math.Min(1,t*18)*MathF.Exp(-4*t),
                 Maneuver.Breaker=>(.46f*foam+low+.075f*MathF.Sin(x*(355+184*t)+water*2)
                     +.035f*MathF.Sin(x*(716+356*t)))*MathF.Sin(MathF.PI*MathF.Sqrt(t/length)),
+                Maneuver.Smash=>(.29f*MathF.Sin(680*t+10*(1-MathF.Exp(-60*t)))+foam*.77f)*MathF.Exp(-16*t)
+                    +.078f*MathF.Sin(x*(420+560*t))*MathF.Exp(-11*t),
+                Maneuver.Damage=>(.39f*white+.51f*MathF.Sin(x*109+water*2))*MathF.Exp(-21*t)
+                    +(.38f*MathF.Sin(x*68)+.25f*MathF.Sin(x*91)+.35f*water)*MathF.Exp(-6*t),
+                Maneuver.Warning=>(.15f*MathF.Sin(x*(186+88*t)+2*MathF.Sin(x*5))+.09f*MathF.Sin(x*(372+176*t))
+                    +.27f*rush)*MathF.Sin(MathF.PI*t/length)*(.73f+.27f*MathF.Sin(19*t)),
+                Maneuver.Repair=>Bell(t,587)+Bell(t-.084f,740)+Bell(t-.17f,880),
+                Maneuver.Victory=>Bell(t,294)+Bell(t-.12f,370)+Bell(t-.24f,440)+Bell(t-.4f,587)+Bell(t-.58f,880),
+                Maneuver.Sunk=>Bell(t,220)+Bell(t-.15f,175)+Bell(t-.35f,147)+low*1.2f*MathF.Exp(-1.5f*t),
                 _=>(low*1.6f+.27f*water+.13f*MathF.Sin(x*(61+98*t)+water*.57f))*
                     MathF.Sin(MathF.PI*t/length)*(.75f+.25f*MathF.Cos(25*t))
             };
@@ -69,5 +82,13 @@ sealed class SeaSounds
             pcm[i*2+1]=(byte)(sample>>8);
         }
         return pcm;
+    }
+
+    static float Bell(float time,float pitch)
+    {
+        if (time<=0) return 0;
+        float wave=time*MathF.Tau*pitch;
+        return (.19f*MathF.Sin(wave)+.073f*MathF.Sin(wave*2.01f)+.034f*MathF.Sin(wave*3.98f))
+            *Math.Min(1,time*330)*MathF.Exp(-4.3f*time);
     }
 }

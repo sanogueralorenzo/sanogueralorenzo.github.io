@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Port, Sail, Pause, Cove, Guide }
+    enum Page { Port, Sail, Pause, Cove, Guide, Result }
     Page page;
     readonly Soundtrack music=new();
     Seascape sea=null!;
@@ -51,9 +51,14 @@ public partial class Game : Node2D
         music.Pause(Paused);
         QueueRedraw();
     }
-    void Start()
+    void Start(bool survival)
     {
-        boat=new(rig,page==Page.Port ? boat.World : new Archipelago(GD.Randi()));
+        boat=new(rig,page==Page.Port ? boat.World : new Archipelago(GD.Randi()))
+        {
+            Hunt=survival ? new Survival(GD.Randi()) : null
+        };
+        bursts.Clear();
+        resultAge=repairFlash=chainFlash=0;
         departed=false;
         readyFlash=0;
         underWay=0;
@@ -110,22 +115,29 @@ public partial class Game : Node2D
     {
         boat.Advance(dt,new(Steer(),dash));
         dash=null;
-        if ((boat.Events&(Maneuver.Ready|Maneuver.Breaker))!=0) readyFlash=1;
+        if ((boat.Events&(Maneuver.Ready|Maneuver.Breaker|Maneuver.Damage))!=0) readyFlash=1;
         readyFlash=Math.Max(0,readyFlash-dt*2.4f);
         if (boat.Speed>70) underWay+=dt;
         if (V2.DistanceSquared(boat.Position,boat.World.Berth)>220*220) departed=true;
+        if (boat.Hunt!=null) UpdateHunt(dt,boat.Hunt);
         Feedback();
     }
     public override void _Process(double delta)
     {
         float dt=Math.Min(.05f,(float)delta);
         Position=(GetViewportRect().Size-new Vector2(1440,900))*.5f;
-        if(!Paused)
+        if (page==Page.Result)
+        {
+            resultAge+=dt;
+            music.Mix(null,volume);
+        }
+        else if(!Paused)
         {
             if(page==Page.Sail) Sail(dt);
             else if(page==Page.Cove) beach!.Move(Steer(),dt);
             music.Mix(page==Page.Sail?boat:null,volume);
             sea.Advance(dt,boat,rig,page==Page.Sail,beach,still,SteeringByMouse);
+            if (boat.Hunt is { Over:true }) FinishHunt();
         }
         QueueRedraw();
     }

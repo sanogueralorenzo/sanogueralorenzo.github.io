@@ -63,11 +63,12 @@ public partial class Game
         Compass(348,118,48);
         Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
         Text("The Cursed Seas",348,285,69,Cream,title);
-        Text("Free sailing",348,369,24,Mint);
-        Button("Set sail",348,468,Start,408,72);
-        Button("Three Bells Cove",348,552,Land,408);
-        Button("Controls & sound",348,624,Guide,408);
-        Button("Quit",348,696,CloseGame,408);
+        Text("Survive five minutes of the curse",348,361,23,Mint);
+        Button("Survival   ·   5:00",348,447,()=>Start(true),408,72);
+        Button("Free sailing",348,529,()=>Start(false),408);
+        Button("Three Bells Cove",348,601,Land,408);
+        Button("Controls & sound",348,673,Guide,408);
+        Button("Quit",348,745,CloseGame,408);
         Text("S E L E C T   A   S A I L",1050,719,18,Gold,body,true);
         Button("‹",809,786,()=>ChangeRig(-1),56,58);
         Plate(new(846,757,408,58),new Color(Ink,.9f),new Color(Gold,.56f));
@@ -86,6 +87,7 @@ public partial class Game
             Text("Release to coast. Turn sharply to drift.",720,331,22,Cream);
             Text("Dash with Space, controller A or right click.",720,374,22,Cream);
             Text("Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
+            Text($"In survival, dash through {Survival.RepairCost} foes to repair one hull segment.",720,454,20,Mint);
             Button($"Music   ·   {volume*100:0}%",720,505,()=>{
                 volume=volume>=.99f?0:Math.Min(1,volume+.25f);
                 Save();
@@ -104,12 +106,13 @@ public partial class Game
             Text($"{SteerTip}     ·     {DashTip}",720,410,21,Gold);
             Button("Resume",720,500,Back);
             Button("Controls & sound",720,574,Guide);
-            Button("Restart at harbor",720,648,Start);
+            Button("Restart at harbor",720,648,()=>Start(boat.Hunt!=null));
             Button("Return to port",720,722,Port);
         }
     }
     void SailingHud()
     {
+        if (boat.Hunt!=null) HuntHud(boat.Hunt);
         if (!still && boat.Boost>0)
         {
             var direction=NauticalPalette.G(boat.Forward);
@@ -150,6 +153,7 @@ public partial class Game
             Diamond(stern,6*burst,Colors.White);
             DrawArc(dial,52+(1-readyFlash)*15,0,Mathf.Tau,72,new Color(Gold,readyFlash),2,true);
         }
+        if (boat.Hunt!=null) return;
         if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
         else if (underWay<3)
             Text($"{SteerTip}    ·    {DashTip}",720,816,22,new Color(Cream,Math.Min(1,3-underWay)),body,true);
@@ -160,6 +164,7 @@ public partial class Game
     {
         buttons.Clear();
         if (page==Page.Port) PortMenu();
+        else if (page==Page.Result) Result(boat.Hunt!);
         else if (page==Page.Cove)
         {
             for(int i=0;i<3;i++)

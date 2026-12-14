@@ -13,8 +13,9 @@ partial class Soundtrack : AudioStreamPlayer
     int capacity;
     public override void _Ready()
     {
-        foreach (var action in new[] {Maneuver.Dash,Maneuver.Breaker,Maneuver.Impact,Maneuver.Whirlpool})
+        foreach (var action in Enum.GetValues<Maneuver>())
         {
+            if (action is Maneuver.None or Maneuver.Ready) continue;
             var wave=new AudioStreamWav { Format=AudioStreamWav.FormatEnum.Format16Bits, MixRate=Instruments.Rate,Data=SeaSounds.Cue(action) };
             AddChild(cues[action]=new AudioStreamPlayer { Stream=wave });
         }
@@ -47,7 +48,8 @@ partial class Soundtrack : AudioStreamPlayer
             capacity=playback.GetFramesAvailable();
         }
         song.Volume=volume;
-        song.Power=sea.Power=boat?.Power??0;
+        sea.Power=boat?.Power??0;
+        song.Power=boat?.Hunt is { } hunt ? Math.Clamp(sea.Power*.74f+hunt.Pack.Length*.012f,0,1) : sea.Power;
         sea.Bank=boat==null ? 0 : boat.Bank*boat.Heading.X;
         if (boat!=null && boat.Events!=Maneuver.None)
         {
@@ -55,9 +57,15 @@ partial class Soundtrack : AudioStreamPlayer
             if (hit) cues[Maneuver.Dash].VolumeLinear*=.25f;
             foreach (var (action,cue) in cues)
             {
-                if ((boat.Events&action)==0 || hit && action!=Maneuver.Impact) continue;
+                if ((boat.Events&action)==0 || hit && action is Maneuver.Dash or Maneuver.Breaker) continue;
+                if (action==Maneuver.Smash && cue.Playing && cue.GetPlaybackPosition()<.063f) continue;
                 cue.VolumeLinear=VolumeLinear*(action==Maneuver.Impact?boat.Impact:.83f);
-                cue.PitchScale=.97f+.06f*Mathf.Sin(boat.Time*21);
+                cue.PitchScale=action switch
+                {
+                    Maneuver.Smash=>1+Math.Min(8,boat.Hunt!.Streak)*.066f,
+                    Maneuver.Sunk or Maneuver.Victory or Maneuver.Repair or Maneuver.Warning=>1,
+                    _=>.97f+.06f*Mathf.Sin(boat.Time*21)
+                };
                 cue.Play();
             }
         }

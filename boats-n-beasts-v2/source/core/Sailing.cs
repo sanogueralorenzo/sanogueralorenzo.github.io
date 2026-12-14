@@ -4,7 +4,11 @@ namespace BoatsNBeasts.Core;
 public readonly record struct Helm(Vector2 Aim,Vector2? Dash=null);
 
 [Flags]
-public enum Maneuver { None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=16 }
+public enum Maneuver
+{
+    None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=16,
+    Damage=32, Warning=64, Smash=128, Repair=256, Victory=512, Sunk=1024
+}
 
 public sealed class Sailing(int rig,Archipelago world)
 {
@@ -12,6 +16,7 @@ public sealed class Sailing(int rig,Archipelago world)
     readonly float cruise=rig==2 ? 1340 : 1130;
     readonly float turnRate=rig switch { 1=>10, 2=>6.4f, _=>8 };
     public readonly Archipelago World=world;
+    public Survival? Hunt {get;init;}
     public Vector2 Position=Archipelago.Spawn, Forward=Vector2.UnitX, Heading=Vector2.UnitX;
     public Vector2 Shift {get;private set;}
     public float Speed, Bank, Time, Impact, Boost;
@@ -29,6 +34,10 @@ public sealed class Sailing(int rig,Archipelago world)
     {
         Events=Maneuver.None;
         Shift=default;
+        if (Hunt is { Over:true }) return;
+        if (Hunt!=null) seconds=Math.Min(seconds,Hunt.Remaining);
+        float elapsed=seconds;
+        var previous=Position;
         if (helm.Dash is Vector2 press)
         {
             buffer=.14f;
@@ -40,6 +49,11 @@ public sealed class Sailing(int rig,Archipelago world)
             seconds-=dt;
             Time+=dt;
             Step(dt,helm.Aim);
+        }
+        if (Hunt!=null)
+        {
+            Events|=Hunt.Advance(elapsed,this,previous-Shift);
+            if ((Events&Maneuver.Damage)!=0) cooldown=0;
         }
     }
 
