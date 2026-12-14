@@ -1,3 +1,4 @@
+uniform vec2 sea_origin;
 float sunbreak(vec2 position, float time) {
     vec2 p = position + vec2(.19, .07) * time;
     vec2 fold = p + .63*sin(p.yx*1.43 + sin(p*.81));

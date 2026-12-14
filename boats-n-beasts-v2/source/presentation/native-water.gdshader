@@ -25,7 +25,7 @@ void fragment() {
     for(int i=0;i<whirlpool_count;i++) {
         if(distance(position,whirlpools[i].xy)<whirlpools[i].z)discard;
     }
-    vec2 p=position;
+    vec2 p=position+sea_origin;
     float t=clock;
     vec2 flow=vec2(.045,-.068)*t;
     vec2 swell=sea_swell(p,flow);
@@ -113,7 +113,7 @@ void light() {
     if (LIGHT_IS_DIRECTIONAL) {
         DIFFUSE_LIGHT+=mix(vec3(.37,.55,.69),vec3(1.),ATTENUATION);
     } else {
-        float flecks=field(position*vec2(4.,26.)+clock*.57);
+        float flecks=field((position+sea_origin)*vec2(4.,26.)+clock*.57);
         SPECULAR_LIGHT+=ATTENUATION*LIGHT_COLOR*(.013+.12*night)*smoothstep(.17,.81,flecks);
     }
 }

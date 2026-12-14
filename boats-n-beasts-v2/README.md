@@ -1,6 +1,8 @@
 # Boats ’n’ Beasts · The Cursed Seas
 
-Free sailing in an open archipelago. Skim along an island’s shallows without touching land to earn extra speed and an instant dash refill. Whirlpool foam gives another burst. The gold pointer leads home. See the [six development phases](DESIGN.md).
+Each voyage generates a new ocean around the same harbor. Backtrack to revisit islands, or restart at the harbor for a new layout.
+
+Skim along an island’s shallows without touching land to earn extra speed and an instant dash refill. Whirlpool foam gives another burst. The gold pointer leads home. See the [six development phases](DESIGN.md).
 
 ## Play on macOS
 

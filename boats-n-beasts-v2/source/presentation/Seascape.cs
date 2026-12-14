@@ -3,18 +3,19 @@ using Godot;
 using V2=System.Numerics.Vector2;
 namespace BoatsNBeasts;
 
-partial class Seascape(Archipelago map) : Node3D
+partial class Seascape : Node3D
 {
     readonly NativeStage3D stage=new();
     readonly Wake wake=new();
     readonly Node3D islands=new();
-    readonly List<Node3D> coast=new();
+    HarborLife harbor=null!;
+    readonly Dictionary<string,(Node3D Art,SeaBirds? Flock)> coast=new();
+    Dictionary<string,Place> chart=new();
+    readonly Queue<Place> incoming=new();
     readonly List<Whirlpool3D> pools=new();
-    readonly List<SeaBirds> flocks=new();
     readonly Node3D[] vessels=new Node3D[3];
     readonly MeshInstance3D[] sails=new MeshInstance3D[3];
     Node3D cove=null!,hero=null!;
-    HarborLife harbor=null!;
     Vector2 camera,lead,launch;
     float size=9,night=.68f;
     bool isSailing;
@@ -25,22 +26,8 @@ partial class Seascape(Archipelago map) : Node3D
     {
         AddChild(stage);
         AddChild(islands);
+        islands.AddChild(harbor=(HarborLife)EnvironmentArt3D.Build(Archipelago.Harbor));
         AddChild(wake);
-        var flights=SeaBirds.Layout(map.Islands,GD.Randi());
-        foreach(var p in map.Islands)
-        {
-            var art=EnvironmentArt3D.Build(p);
-            if(art is HarborLife port) harbor=port;
-            if(art is Whirlpool3D pool) pools.Add(pool);
-            if (flights.TryGetValue(p.Id,out uint seed))
-            {
-                var flock=new SeaBirds(p,seed);
-                art.AddChild(flock);
-                flocks.Add(flock);
-            }
-            islands.AddChild(art);
-            coast.Add(art);
-        }
         for(int i=0;i<3;i++)
         {
             AddChild(vessels[i]=ActorArt3D.Boat(3,1,i,false,i==1));
@@ -103,25 +90,62 @@ partial class Seascape(Archipelago map) : Node3D
         night=Mathf.MoveToward(night,sailing ? .04f : .68f,dt*.34f);
         var shake=still || !sailing ? default:Vector2.FromAngle(Clock*74)*run.Impact*5;
         stage.Follow(camera+shake,size*GetViewport().GetVisibleRect().Size.Y/900);
+        UpdateCoast(run,sailing,beach==null);
         stage.Advance(Clock,night);
-        float halfWidth=size*GetViewport().GetVisibleRect().Size.X/18;
-        float halfDepth=size*GetViewport().GetVisibleRect().Size.Y/(18*NativeStage3D.Foreshortening);
-        for(int i=0;i<coast.Count;i++)
-        {
-            var p=map.Islands[i];
-            var reach=NauticalPalette.G(p.Position)-camera;
-            coast[i].Visible=Math.Abs(reach.X)<halfWidth+p.Radius+330 && Math.Abs(reach.Y)<halfDepth+p.Radius+680;
-            coast[i].Position=NativeStage3D.Point(p.Position);
-        }
-        foreach(var flock in flocks)
-            if (flock.IsVisibleInTree()) flock.Advance(Clock);
-        stage.SetWhirlpools(beach==null ? pools : Array.Empty<Whirlpool3D>());
-        bool near=sailing && V2.DistanceSquared(run.Position,run.World.Berth)<410*410;
-        harbor.Animate(Clock,0,1,near ? 1:null);
         boat.Position=NativeStage3D.Point(at);
         DioramaSurface.Material.SetShaderParameter("vessel",new Vector3(boat.Position.X,boat.Position.Z,sailing?1:0));
         boat.Rotation=new(sailing ? run.Boost*.21f+power*.083f-run.Impact*.1f:0,-MathF.Atan2(facing.X,-facing.Y),sailing ? -run.Bank*.34f : 0);
         sails[rig].SetInstanceShaderParameter("canvas_wind",new Vector2(power,sailing ? Math.Min(1,run.Boost+run.Surf*.74f) : 0));
         ActorArt3D.AnimateBoat(boat,Clock,sailing ? run.Speed*.01f:0,0);
+    }
+
+    void UpdateCoast(Sailing run,bool sailing,bool onSea)
+    {
+        var nearby=run.World.Islands;
+        if (nearby!=chart)
+        {
+            foreach (var id in chart.Keys)
+                if (!nearby.ContainsKey(id) && coast.Remove(id,out var old))
+                    old.Art.QueueFree();
+            chart=nearby;
+            incoming.Clear();
+            foreach (var place in nearby.Values.OrderBy(p=>V2.DistanceSquared(p.Position,run.Position)))
+            {
+                if (place.Kind==PlaceKind.Harbor) continue;
+                if (coast.TryGetValue(place.Id,out var entry)) entry.Art.Position=NativeStage3D.Point(place.Position);
+                else incoming.Enqueue(place);
+            }
+            harbor.Visible=nearby.ContainsKey(Archipelago.Harbor.Id);
+            if (harbor.Visible) harbor.Position=NativeStage3D.Point(run.World.Port);
+            DioramaSurface.SetOrigin(NauticalPalette.G(run.World.Origin)*NativeStage3D.Unit);
+        }
+        while (incoming.TryDequeue(out var p))
+        {
+            var art=EnvironmentArt3D.Build(p);
+            SeaBirds? flock=null;
+            if (p.Flock is uint seed) art.AddChild(flock=new SeaBirds(p,seed));
+            art.Position=NativeStage3D.Point(p.Position);
+            islands.AddChild(art);
+            coast.Add(p.Id,(art,flock));
+            if (V2.DistanceSquared(p.Position,run.Position)>2700*2700) break;
+        }
+        pools.Clear();
+        float halfWidth=size*GetViewport().GetVisibleRect().Size.X/18;
+        float halfDepth=size*GetViewport().GetVisibleRect().Size.Y/(18*NativeStage3D.Foreshortening);
+        foreach (var (id,(art,flock)) in coast)
+        {
+            var place=nearby[id];
+            var reach=NauticalPalette.G(place.Position)-camera;
+            art.Visible=Math.Abs(reach.X)<halfWidth+place.Radius+330 && Math.Abs(reach.Y)<halfDepth+place.Radius+680;
+            if (!art.Visible || !onSea) continue;
+            flock?.Advance(Clock);
+            if (art is Whirlpool3D pool) pools.Add(pool);
+        }
+        if (onSea && harbor.Visible)
+        {
+            bool near=sailing && V2.DistanceSquared(run.Position,run.World.Berth)<410*410;
+            harbor.Animate(Clock,0,1,near ? 1:null);
+        }
+        stage.SetWhirlpools(pools);
     }
 }

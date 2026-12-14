@@ -18,7 +18,7 @@ float edge(float t, float seed) {
 void fragment() {
     float r=length(UV), angle=atan(UV.y,UV.x);
     float turn=angle-clock*spin;
-    vec2 p=position;
+    vec2 p=position+sea_origin;
     vec2 drift=vec2(.045,-.068)*clock;
     vec2 swell=sea_swell(p,drift);
     float cloud=field(p*.148+drift*.56+1.7);

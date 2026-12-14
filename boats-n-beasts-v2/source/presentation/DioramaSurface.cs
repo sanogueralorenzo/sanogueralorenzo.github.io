@@ -8,6 +8,12 @@ public static class DioramaSurface
     static ShaderMaterial? material, water;
     public static ShaderMaterial Material => material ??= GD.Load<ShaderMaterial>("res://source/presentation/diorama-surface.tres");
     public static ShaderMaterial Water => water ??= GD.Load<ShaderMaterial>("res://source/presentation/native-water.tres");
+    public static void SetOrigin(Vector2 offset)
+    {
+        Water.SetShaderParameter("sea_origin",offset);
+        Material.SetShaderParameter("sea_origin",offset);
+        Whirlpool3D.Material.SetShaderParameter("sea_origin",offset);
+    }
     public static void Advance(float clock, float night, float squall)
     {
         Lantern.Advance(clock, night);

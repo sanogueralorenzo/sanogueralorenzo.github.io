@@ -15,7 +15,7 @@ void light() {
     vec3 sky=mix(vec3(.31,.38,.68),vec3(.17,.25,.58),night);
     vec3 occlusion=mix(vec3(.19,.17,.41),vec3(.11,.09,.28),night);
     vec3 light=mix(occlusion,mix(sky,daylight,sun),shadow);
-    float sunlit = mix(sunbreak(coast_position.xz, clock), 1., subject);
+    float sunlit = mix(sunbreak(coast_position.xz+sea_origin, clock), 1., subject);
     light *= mix(vec3(.51,.63,.91),vec3(1.11,1.045,.97),sunlit);
     float rim=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),3.);
     vec3 sheen=mix(vec3(.72,.46,.19),vec3(.26,.56,.96),night);

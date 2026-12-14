@@ -8,15 +8,14 @@ public partial class Whirlpool3D : Node3D
 {
     public const float WaterCutout = .80f;
     static ArrayMesh? mesh;
-    static ShaderMaterial? material;
+    internal static readonly ShaderMaterial Material = GD.Load<ShaderMaterial>("res://source/presentation/whirlpool.tres");
     public float Radius { get; private set; }
 
     public static Whirlpool3D Create(float radius, uint seed)
     {
-        material ??= GD.Load<ShaderMaterial>("res://source/presentation/whirlpool.tres");
         mesh ??= BuildMesh();
         var root = new Whirlpool3D { Name = "Whirlpool", Radius = radius, Rotation = new(0, seed % 628 * .01f, 0) };
-        var surface = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Scale = Vector3.One * radius,
+        var surface = new MeshInstance3D { Mesh = mesh, MaterialOverride = Material, Scale = Vector3.One * radius,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         float spin = .19f * radius / (Archipelago.BaseWhirlpoolRadius * NativeStage3D.Unit);
         surface.SetInstanceShaderParameter("spin",spin);
@@ -26,10 +25,9 @@ public partial class Whirlpool3D : Node3D
 
     public static void Advance(float clock,float night,float squall)
     {
-        if (material==null) return;
-        material.SetShaderParameter(DioramaSurface.Clock,clock);
-        material.SetShaderParameter(DioramaSurface.Night,night);
-        material.SetShaderParameter("squall",squall);
+        Material.SetShaderParameter(DioramaSurface.Clock,clock);
+        Material.SetShaderParameter(DioramaSurface.Night,night);
+        Material.SetShaderParameter("squall",squall);
     }
 
     static ArrayMesh BuildMesh()

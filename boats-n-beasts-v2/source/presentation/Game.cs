@@ -8,7 +8,6 @@ public partial class Game : Node2D
     enum Page { Port, Sail, Pause, Cove, Guide }
     Page page;
     readonly Soundtrack music=new();
-    readonly Archipelago map=new(GD.Randi());
     Seascape sea=null!;
     readonly ConfigFile save=new();
     const string SavePath="user://settings.cfg";
@@ -29,7 +28,7 @@ public partial class Game : Node2D
         volume=(float)save.GetValue("game","music",.5f);
         music.VolumeLinear=(float)save.GetValue("game","master",.75f);
         still=(bool)save.GetValue("game","steady",false);
-        AddChild(sea=new Seascape(map));
+        AddChild(sea=new Seascape());
         AddChild(music);
         Port();
     }
@@ -54,8 +53,7 @@ public partial class Game : Node2D
     }
     void Start()
     {
-        map.Center(Archipelago.Spawn);
-        boat=new(rig,map);
+        boat=new(rig,page==Page.Port ? boat.World : new Archipelago(GD.Randi()));
         departed=false;
         readyFlash=0;
         underWay=0;
@@ -65,8 +63,7 @@ public partial class Game : Node2D
     void Port()
     {
         beach=null;
-        map.Center(Archipelago.Spawn);
-        boat=new(rig,map);
+        boat=new(rig,new Archipelago(GD.Randi()));
         Show(Page.Port);
         sea.Advance(0,boat,rig,false,null,still);
     }

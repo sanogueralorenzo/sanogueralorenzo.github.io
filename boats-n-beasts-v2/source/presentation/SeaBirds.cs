@@ -1,6 +1,5 @@
 using BoatsNBeasts.Core;
 using Godot;
-using V2=System.Numerics.Vector2;
 namespace BoatsNBeasts;
 
 partial class SeaBirds : Node3D
@@ -8,26 +7,6 @@ partial class SeaBirds : Node3D
     readonly record struct Gull(MeshInstance3D Model,float Delay,float Offset,float Height,float Beat,float Tempo);
     readonly Gull[] gulls;
     readonly float major,minor,phase,rate;
-
-    public static Dictionary<string,uint> Layout(Place[] islands,uint seed)
-    {
-        var rng=new SeedRandom(seed);
-        int limit=2+rng.Index(2);
-        var sites=new List<V2>();
-        var flights=new Dictionary<string,uint>();
-        var candidates=islands.Where(p=>p.Kind==PlaceKind.Island)
-            .Select(p=>(Island:p,Seed:SeedRandom.Hash(seed,(int)p.Position.X,(int)p.Position.Y,p.Style)))
-            .OrderBy(pair=>pair.Seed);
-        foreach (var (island,key) in candidates)
-        {
-            var at=island.Position;
-            if (sites.Any(site=>V2.DistanceSquared(at,Archipelago.NearestCopy(site,at))<2600*2600)) continue;
-            sites.Add(at);
-            flights.Add(island.Id,key);
-            if (sites.Count==limit) break;
-        }
-        return flights;
-    }
 
     public SeaBirds(Place island,uint seed)
     {

@@ -4,64 +4,96 @@ namespace BoatsNBeasts.Core;
 public sealed class Archipelago
 {
     const float Spacing = 1600;
-    const int Across = 5;
-    const float Period = Across * Spacing;
     public const float BaseWhirlpoolRadius = 172;
-    public static readonly Vector2 Home = new(-120,-490), Spawn = new(195,-195);
-    public readonly Place[] Islands;
-    readonly Vector2[] origins;
-    readonly int harbor;
-    public Vector2 Port=>Islands[harbor].Position;
-    public Vector2 Berth=>Port+(Spawn-Home);
-    public Archipelago(uint currentSeed)
+    public static readonly Place Harbor = new("home",PlaceKind.Harbor,new(-120,-490),280,147);
+    public static readonly Vector2 Spawn = new(195,-195);
+    readonly uint seed;
+    int column,row;
+    public Vector2 Origin => new(column*Spacing,row*Spacing);
+    public Vector2 Port => Harbor.Position-Origin;
+    public Vector2 Berth => Spawn-Origin;
+    public Dictionary<string,Place> Islands { get; private set; } = new();
+
+    public Archipelago(uint seed)
     {
-        var map = new List<Place>();
-        var currents = new List<Place>();
-        uint[] styles = [590, 282, 14, 197, 95, 514, 32, 921, 748, 34, 4, 17, 71];
-        var rng = new SeedRandom(24016);
-        for (int y=-2;y<=2;y++)
-        for (int x=-2;x<=2;x++)
-        {
-            var at = new Vector2(Spacing*x+rng.Range(-240,240),Spacing*y+rng.Range(-300,300));
-            var kind = rng.Index(8) switch { 0=>PlaceKind.Whirlpool, 1=>PlaceKind.Rock, _=>PlaceKind.Island };
-            float radius = kind switch { PlaceKind.Whirlpool=>0, PlaceKind.Rock=>72, _=>IslandRadius(rng.Unit()) };
-            uint style = styles[(map.Count+currents.Count)%styles.Length];
-            if (x==0 && y==0) { kind=PlaceKind.Harbor; at=Home; radius=280; style=147; }
-            if (x==1 && y==0) { kind=PlaceKind.Island; at=new(1450,-555); radius=275; style=282; }
-            if (x==1 && y==1) { kind=PlaceKind.Island; at=new(990,470); radius=240; style=921; }
-            if (x==2 && y==0) { kind=PlaceKind.Island; at=new(3150,370); radius=420; style=590; }
-            if (x==-1 && y==0) { kind=PlaceKind.Whirlpool; at=new(-1320,-30); radius=0; }
-            var place=new Place($"{x}:{y}",kind,at,radius,style);
-            if (kind==PlaceKind.Whirlpool) currents.Add(place);
-            else map.Add(place);
-        }
-        var tide=new SeedRandom(currentSeed);
-        var small=currents[tide.Index(currents.Count)];
-        var distant=currents.Where(p=>Vector2.DistanceSquared(small.Position,NearestCopy(p.Position,small.Position))>=2400*2400).ToArray();
-        map.Add(small with {Radius=BaseWhirlpoolRadius*tide.Range(1,2)});
-        if (distant.Length>0)
-            map.Add(distant[tide.Index(distant.Length)] with {Radius=BaseWhirlpoolRadius*tide.Range(2,3)});
-        Islands = map.ToArray();
-        harbor=map.FindIndex(p=>p.Kind==PlaceKind.Harbor);
-        origins = Islands.Select(p=>p.Position).ToArray();
+        this.seed=seed;
+        Populate(Vector2.Zero);
     }
+
+    public Vector2 Center(Vector2 at)
+    {
+        if (Math.Abs(at.X)<1000 && Math.Abs(at.Y)<1000) return default;
+        int dx=(int)MathF.Round(at.X/Spacing), dy=(int)MathF.Round(at.Y/Spacing);
+        column+=dx;
+        row+=dy;
+        var shift=new Vector2(dx*Spacing,dy*Spacing);
+        Populate(shift);
+        return shift;
+    }
+
+    void Populate(Vector2 shift)
+    {
+        var nearby=new Dictionary<string,Place>(25);
+        for (int y=row-2;y<=row+2;y++)
+        for (int x=column-2;x<=column+2;x++)
+        {
+            string id=x==0 && y==0 ? Harbor.Id : $"{seed}:{x}:{y}";
+            if (Islands.TryGetValue(id,out var previous))
+                nearby.Add(id,previous with {Position=previous.Position-shift});
+            else if (Generate(id,x,y) is { } place)
+                nearby.Add(id,place);
+        }
+        Islands=nearby;
+    }
+
+    readonly record struct Site(PlaceKind Kind,Vector2 Offset,float Radius,uint Style,uint Priority,uint? Flock)
+    {
+        public float Reach => Radius*(Kind==PlaceKind.Whirlpool ? 1.125f : 1.04f);
+    }
+
+    Site Candidate(int x,int y)
+    {
+        if (x==0 && y==0) return new(Harbor.Kind,Harbor.Position,Harbor.Radius,Harbor.Style,0,null);
+        var rng=new SeedRandom(SeedRandom.Hash(SeedRandom.Hash(seed,x,0),0,y));
+        uint style=rng.Next();
+        if (x==1 && y==0) return new(PlaceKind.Island,new(-150,-555),rng.Range(240,275),style,0,null);
+        if (x==1 && y==1) return new(PlaceKind.Island,new(-610,-1130),rng.Range(280,350),style,0,null);
+        var offset=new Vector2(rng.Index(1041)-520,rng.Index(1041)-520);
+        var kind=rng.Unit() switch { <.12f=>PlaceKind.Whirlpool, <.16f=>PlaceKind.Rock, _=>PlaceKind.Island };
+        float radius=kind switch
+        {
+            PlaceKind.Whirlpool=>BaseWhirlpoolRadius*rng.Range(1,3),
+            PlaceKind.Rock=>72,
+            _=>IslandRadius(rng.Unit())
+        };
+        uint? flock=kind==PlaceKind.Island && rng.Unit()<.24f ? rng.Next() : null;
+        return new(kind,offset,radius,style,rng.Next(),flock);
+    }
+
+    Place? Generate(string id,int x,int y)
+    {
+        var site=Candidate(x,y);
+        uint? flock=site.Flock;
+        for (int dy=-2;dy<=2;dy++)
+        for (int dx=-2;dx<=2;dx++)
+        {
+            if (dx==0 && dy==0) continue;
+            var other=Candidate(x+dx,y+dy);
+            float distance=(new Vector2(dx,dy)*Spacing+other.Offset-site.Offset).LengthSquared();
+            float gap=site.Kind==PlaceKind.Whirlpool && other.Kind==PlaceKind.Whirlpool
+                ? 2400 : site.Reach+other.Reach+320;
+            bool earlier=dy<0 || dy==0 && dx<0;
+            if (distance<gap*gap && (other.Priority<site.Priority || earlier && other.Priority==site.Priority)) return null;
+            if (distance<2600*2600 && (other.Flock<flock || earlier && other.Flock==flock)) flock=null;
+        }
+        var at=new Vector2(x-column,y-row)*Spacing+site.Offset;
+        return new(id,site.Kind,at,site.Radius,site.Style) { Flock=flock };
+    }
+
     static float IslandRadius(float roll) => roll switch
     {
         < .25f => float.Lerp(240,280,roll/.25f),
         < .80f => float.Lerp(280,350,(roll-.25f)/.55f),
         _ => float.Lerp(350,420,(roll-.80f)/.20f)
     };
-    public static Vector2 NearestCopy(Vector2 origin,Vector2 at)
-    {
-        Vector2 n=(at-origin)/Period;
-        return origin+new Vector2(MathF.Round(n.X),MathF.Round(n.Y))*Period;
-    }
-    public void Center(Vector2 at)
-    {
-        for (int i=0;i<Islands.Length;i++)
-        {
-            Vector2 position=NearestCopy(origins[i],at);
-            if (Islands[i].Position!=position) Islands[i]=Islands[i] with {Position=position};
-        }
-    }
 }

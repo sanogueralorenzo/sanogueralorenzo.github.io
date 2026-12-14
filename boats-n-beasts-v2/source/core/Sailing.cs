@@ -13,6 +13,7 @@ public sealed class Sailing(int rig,Archipelago world)
     readonly float turnRate=rig switch { 1=>10, 2=>6.4f, _=>8 };
     public readonly Archipelago World=world;
     public Vector2 Position=Archipelago.Spawn, Forward=Vector2.UnitX, Heading=Vector2.UnitX;
+    public Vector2 Shift {get;private set;}
     public float Speed, Bank, Time, Impact, Boost;
     public float Power=>Math.Min(1,Speed/1500);
     public float Charge=>1-cooldown/Recharge;
@@ -27,6 +28,7 @@ public sealed class Sailing(int rig,Archipelago world)
     public void Advance(float seconds,Helm helm)
     {
         Events=Maneuver.None;
+        Shift=default;
         if (helm.Dash is Vector2 press)
         {
             buffer=.14f;
@@ -95,7 +97,9 @@ public sealed class Sailing(int rig,Archipelago world)
         float lean=Math.Clamp(Angle(Forward,Heading)*2.2f,-1,1)*Math.Min(1,Speed/320);
         Bank+=(lean-Bank)*(1-MathF.Exp(-dt*13));
         Position+=Forward*Speed*dt;
-        World.Center(Position);
+        var shift=World.Center(Position);
+        Position-=shift;
+        Shift+=shift;
         Coast(dt,throttle);
     }
 
@@ -148,7 +152,7 @@ public sealed class Sailing(int rig,Archipelago world)
     {
         shore=default;
         bool carving=false,nearRide=false,nearBlock=false;
-        foreach (var p in World.Islands)
+        foreach (var p in World.Islands.Values)
         {
             var rel=Position-p.Position;
             if (rel.LengthSquared()>MathF.Pow(p.Radius+250,2)) continue;

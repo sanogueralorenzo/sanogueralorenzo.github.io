@@ -31,10 +31,11 @@ void vertex() {
     }
     pigment_position = VERTEX;
     coast_position = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    vec2 wind_position=coast_position.xz+sea_origin;
     if(COLOR.a>.42 && COLOR.a<.7){
-        float gust=sin(clock*1.8+coast_position.x*1.5+coast_position.z*.6)+.28*sin(3.7*clock+VERTEX.y*4.);
+        float gust=sin(clock*1.8+wind_position.x*1.5+wind_position.y*.6)+.28*sin(3.7*clock+VERTEX.y*4.);
         VERTEX.x+=gust*(.021+.025*squall);
-        VERTEX.y+=.011*sin(clock*2.1+coast_position.x*3.);
+        VERTEX.y+=.011*sin(clock*2.1+wind_position.x*3.);
     }
     if (COLOR.a > .73 && COLOR.a < .83 && COLOR.b > .7) {
         float t=fract(clock*1.38+COLOR.r);
@@ -47,7 +48,7 @@ void vertex() {
         }
     }
     if (COLOR.a > .85 && COLOR.a < .91) {
-        float phase_offset = MODEL_MATRIX[3].x*4.1 + MODEL_MATRIX[3].z*8. + floor(VERTEX.y*8.);
+        float phase_offset = dot(MODEL_MATRIX[3].xz+sea_origin,vec2(4.1,8.)) + floor(VERTEX.y*8.);
         float drift = fract(clock*(.18+squall*.21)+phase_offset+.37*floor(VERTEX.y*8.));
         VERTEX.x += drift*.58;
         VERTEX.y += .21 - drift*.94 + .076*sin(phase_offset+clock*2.);
@@ -151,7 +152,7 @@ void fragment() {
     if (COLOR.a > .85 && COLOR.a < .91) EMISSION = linear_color(shell)*(.26+2.3*night);
     if(COLOR.a<.35) EMISSION=linear_color(shell)*(.94+2.6*night);
     if (COLOR.a>.31 && COLOR.a<.35 && COLOR.g>COLOR.r && COLOR.b>COLOR.r) {
-        float tide=.5+.5*sin(coast_position.y*1.6-clock*1.3+.55*coast_position.x);
+        float tide=.5+.5*sin(coast_position.y*1.6-clock*1.3+.55*(coast_position.x+sea_origin.x));
         vec3 prism=mix(vec3(.06,.89,.76),vec3(.57,.27,.95),tide);
         EMISSION=prism*(.36+1.25*pow(tide,4.)+.32*abs(NORMAL.x));
     }

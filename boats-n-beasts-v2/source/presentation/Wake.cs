@@ -38,6 +38,11 @@ partial class Wake : MeshInstance3D
     public void Advance(Sailing boat)
     {
         water.ClearSurfaces();
+        if (boat.Shift!=default)
+        {
+            splash-=boat.Shift;
+            for(int i=0;i<trail.Count;i++) trail[i]=trail[i] with {At=trail[i].At-boat.Shift};
+        }
         while (trail.Count>0 && boat.Time-trail[0].Time>Lifetime) trail.RemoveAt(0);
         if ((boat.Events&Maneuver.Impact)!=0)
         {
