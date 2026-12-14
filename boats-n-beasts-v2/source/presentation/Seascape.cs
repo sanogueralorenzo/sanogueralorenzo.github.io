@@ -3,7 +3,7 @@ using Godot;
 using V2=System.Numerics.Vector2;
 namespace BoatsNBeasts;
 
-partial class Seascape : Node3D
+partial class Seascape(Archipelago map) : Node3D
 {
     readonly NativeStage3D stage=new();
     readonly Wake wake=new();
@@ -26,7 +26,6 @@ partial class Seascape : Node3D
         AddChild(stage);
         AddChild(islands);
         AddChild(wake);
-        var map=new Archipelago();
         var flights=SeaBirds.Layout(map.Islands,GD.Randi());
         foreach(var p in map.Islands)
         {
@@ -109,7 +108,7 @@ partial class Seascape : Node3D
         float halfDepth=size*GetViewport().GetVisibleRect().Size.Y/(18*NativeStage3D.Foreshortening);
         for(int i=0;i<coast.Count;i++)
         {
-            var p=run.World.Islands[i];
+            var p=map.Islands[i];
             var reach=NauticalPalette.G(p.Position)-camera;
             coast[i].Visible=Math.Abs(reach.X)<halfWidth+p.Radius+330 && Math.Abs(reach.Y)<halfDepth+p.Radius+680;
             coast[i].Position=NativeStage3D.Point(p.Position);

@@ -15,12 +15,21 @@ public partial class Whirlpool3D : Node3D
         material ??= GD.Load<ShaderMaterial>("res://source/presentation/whirlpool.tres");
         mesh ??= BuildMesh();
         var root = new Whirlpool3D { Name = "Whirlpool", Radius = radius, Rotation = new(0, seed % 628 * .01f, 0) };
-        root.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Scale = Vector3.One * radius,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var surface = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Scale = Vector3.One * radius,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        float spin = Mathf.Lerp(.19f,.57f,Mathf.SmoothStep(1.15f,2.8f,radius));
+        surface.SetInstanceShaderParameter("spin",spin);
+        root.AddChild(surface);
         return root;
     }
 
-    public static void Advance(float clock) => material?.SetShaderParameter(DioramaSurface.Clock, clock);
+    public static void Advance(float clock,float night,float squall)
+    {
+        if (material==null) return;
+        material.SetShaderParameter(DioramaSurface.Clock,clock);
+        material.SetShaderParameter(DioramaSurface.Night,night);
+        material.SetShaderParameter("squall",squall);
+    }
 
     static ArrayMesh BuildMesh()
     {

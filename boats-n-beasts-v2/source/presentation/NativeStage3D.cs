@@ -94,7 +94,7 @@ public partial class NativeStage3D : Node3D
         sun.LightColor = new Color("fff0cc").Lerp(new("b8d7ff"), night).Lerp(new("ffc4e9"), squall);
         sun.LightEnergy = 1.32f - .39f * night;
         DioramaSurface.Advance(clock, night, squall);
-        Whirlpool3D.Advance(clock);
+        Whirlpool3D.Advance(clock,night,squall);
     }
     public Vector2 Screen(V2 p, float height = 0) => Lens.UnprojectPosition(Point(p, height));
     public V2 WorldPoint(Vector2 screen)

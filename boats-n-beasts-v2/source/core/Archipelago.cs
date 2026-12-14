@@ -12,9 +12,10 @@ public sealed class Archipelago
     readonly int harbor;
     public Vector2 Port=>Islands[harbor].Position;
     public Vector2 Berth=>Port+(Spawn-Home);
-    public Archipelago()
+    public Archipelago(uint currentSeed)
     {
         var map = new List<Place>();
+        var currents = new List<Place>();
         uint[] styles = [590, 282, 14, 197, 95, 514, 32, 921, 748, 34, 4, 17, 71];
         var rng = new SeedRandom(24016);
         for (int y=-2;y<=2;y++)
@@ -22,15 +23,23 @@ public sealed class Archipelago
         {
             var at = new Vector2(Spacing*x+rng.Range(-240,240),Spacing*y+rng.Range(-300,300));
             var kind = rng.Index(8) switch { 0=>PlaceKind.Whirlpool, 1=>PlaceKind.Rock, _=>PlaceKind.Island };
-            float radius = kind switch { PlaceKind.Whirlpool=>172, PlaceKind.Rock=>72, _=>rng.Range(148,305) };
-            uint style = styles[map.Count%styles.Length];
+            float radius = kind switch { PlaceKind.Whirlpool=>0, PlaceKind.Rock=>72, _=>rng.Range(148,305) };
+            uint style = styles[(map.Count+currents.Count)%styles.Length];
             if (x==0 && y==0) { kind=PlaceKind.Harbor; at=Home; radius=280; style=147; }
             if (x==1 && y==0) { kind=PlaceKind.Island; at=new(1110,-670); radius=205; style=282; }
             if (x==1 && y==1) { kind=PlaceKind.Island; at=new(830,348); radius=159; style=921; }
             if (x==2 && y==0) { kind=PlaceKind.Island; at=new(2480,335); radius=282; style=590; }
-            if (x==-1 && y==0) { kind=PlaceKind.Whirlpool; at=new(-1050,-30); radius=182; }
-            map.Add(new($"{x}:{y}",kind,at,radius,style));
+            if (x==-1 && y==0) { kind=PlaceKind.Whirlpool; at=new(-1050,-30); radius=0; }
+            var place=new Place($"{x}:{y}",kind,at,radius,style);
+            if (kind==PlaceKind.Whirlpool) currents.Add(place);
+            else map.Add(place);
         }
+        var tide=new SeedRandom(currentSeed);
+        var small=currents[tide.Index(currents.Count)];
+        var distant=currents.Where(p=>Vector2.DistanceSquared(small.Position,NearestCopy(p.Position,small.Position))>=2400*2400).ToArray();
+        map.Add(small with {Radius=tide.Range(124,168)});
+        if (distant.Length>0)
+            map.Add(distant[tide.Index(distant.Length)] with {Radius=tide.Range(210,268)});
         Islands = map.ToArray();
         harbor=map.FindIndex(p=>p.Kind==PlaceKind.Harbor);
         origins = Islands.Select(p=>p.Position).ToArray();

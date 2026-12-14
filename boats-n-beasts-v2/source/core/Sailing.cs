@@ -6,12 +6,12 @@ public readonly record struct Helm(Vector2 Aim,Vector2? Dash=null);
 [Flags]
 public enum Maneuver { None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=16 }
 
-public sealed class Sailing(int rig)
+public sealed class Sailing(int rig,Archipelago world)
 {
     const float Recharge=1.65f;
     readonly float cruise=rig==2 ? 670 : 565;
     readonly float turnRate=rig switch { 1=>10, 2=>6.4f, _=>8 };
-    public readonly Archipelago World=new();
+    public readonly Archipelago World=world;
     public Vector2 Position=Archipelago.Spawn, Forward=Vector2.UnitX, Heading=Vector2.UnitX;
     public float Speed, Bank, Time, Impact, Boost;
     public float Power=>Math.Min(1,Speed/750);
