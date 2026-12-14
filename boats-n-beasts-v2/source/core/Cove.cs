@@ -8,7 +8,27 @@ public sealed class Cove
     public static readonly Vector2 Pier=new(0,412);
     public Vector2 At=Pier, Facing=-Vector2.UnitY;
     public float Steps,Speed;
-    public int Found;
+    public static readonly Isle[] Bells=[Isle.Moonwell,Isle.Crown,Isle.Glass];
+    public int Phrase {get;private set;}
+    public Isle Last {get;private set;}
+    public float Ring {get;private set;}
+    int held=-1;
+
+    public static Isle Passage(Sailing boat)
+    {
+        if (boat.Speed>250) return Isle.None;
+        foreach(var place in boat.World.Islands.Values)
+            if (place.Isle!=Isle.None && Vector2.Distance(boat.Position,place.Position)<place.Radius+235)
+                return place.Isle;
+        return Isle.None;
+    }
+
+    public Cove(Isle entrance,int phrase)
+    {
+        Phrase=phrase;
+        int index=Array.IndexOf(Bells,entrance);
+        if (index>=0) At=Keys[index]*.83f;
+    }
     public bool AtPier => Vector2.Distance(At,Pier)<84;
 
     static bool Walkable(Vector2 point)
@@ -23,7 +43,7 @@ public sealed class Cove
         }
         return false;
     }
-    public void Move(Vector2 input,float dt)
+    public Isle Move(Vector2 input,float dt)
     {
         Speed=Math.Min(1,input.Length());
         if (Speed>.01f) Facing=Vector2.Normalize(input);
@@ -44,11 +64,17 @@ public sealed class Cove
         else if (Walkable(At+new Vector2(delta.X,0))) At.X+=delta.X;
         else if (Walkable(At+new Vector2(0,delta.Y))) At.Y+=delta.Y;
         Steps+=Vector2.Distance(At,old)*.048f;
+        Ring=Math.Max(0,Ring-dt);
+        if (held>=0 && Vector2.Distance(At,Shells[held])>95) held=-1;
         for (int i=0;i<Shells.Length;i++)
         {
-            if ((Found & 1<<i)!=0 || Vector2.Distance(At,Shells[i])>55) continue;
-            Found|=1<<i;
-            break;
+            if (held==i || Vector2.Distance(At,Shells[i])>76) continue;
+            held=i;
+            Last=Bells[i];
+            Ring=1;
+            if (Phrase<3) Phrase=Last==SeaChart.Isles[Phrase]?Phrase+1:Last==Isle.Moonwell?1:0;
+            return Last;
         }
+        return Isle.None;
     }
 }

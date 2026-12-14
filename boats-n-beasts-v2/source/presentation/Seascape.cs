@@ -46,7 +46,7 @@ partial class Seascape : Node3D
         {
             lead=default;
             wake.Reset();
-            launch=sailing && !still && !isSailing ? camera-NauticalPalette.G(run.Position) : default;
+            launch=sailing && !still && !isSailing && !cove.Visible ? camera-NauticalPalette.G(run.Position) : default;
         }
         isSailing=sailing;
         ray.Advance(run,Clock,dt,sailing,beach==null);

@@ -29,6 +29,7 @@ public partial class Game : Node2D
         playtest=OS.GetCmdlineUserArgs().Contains("--playtest");
         if (!playtest) save.Load(SavePath);
         chart=new((uint)(long)save.GetValue("chart","seed",GD.Randi()),(Isle)(int)save.GetValue("chart","seen",0));
+        melody=Math.Clamp((int)save.GetValue("chart","bells",0),0,3);
         rig=Math.Clamp((int)save.GetValue("game","sail",0),0,2);
         rayHome=(bool)save.GetValue("game","ray_home",false);
         volume=(float)save.GetValue("game","music",.5f);
@@ -41,6 +42,7 @@ public partial class Game : Node2D
     void Save()
     {
         if (playtest) return;
+        save.SetValue("chart","bells",melody);
         save.SetValue("chart","seed",(long)chart.Seed);
         save.SetValue("chart","seen",(int)chart.Seen);
         save.SetValue("game","sail",rig);
@@ -64,7 +66,7 @@ public partial class Game : Node2D
     Archipelago Ocean()=>new(playtest?1470344u:chart.Seed,!playtest);
     void Start(bool together=false)
     {
-        boat=new(rig,page==Page.Port ? boat.World : Ocean());
+        boat=new(rig,page==Page.Port ? boat.World : Ocean()) { TideSong=SongKnown };
         if (together) boat.Song.Join();
         sight=Isle.None;
         departed=false;
@@ -87,12 +89,6 @@ public partial class Game : Node2D
         Show(Page.Port);
         sea.Advance(0,boat,rig,false,null,still);
     }
-    void Land()
-    {
-        beach=new();
-        Show(Page.Cove);
-        sea.Advance(0,boat,rig,false,beach,still);
-    }
     void ChangeRig(int move)
     {
         rig=(rig+move+3)%3;
@@ -109,7 +105,7 @@ public partial class Game : Node2D
         else if(page==Page.Pause) Show(Page.Sail);
         else if(page==Page.Sail) Show(Page.Pause);
         else if(page==Page.Guide) Show(guideFromPause?Page.Pause:Page.Port);
-        else if(page!=Page.Port) Port();
+        else if(page==Page.Cove) LeaveCove();
     }
     async void CloseGame()
     {
@@ -146,7 +142,7 @@ public partial class Game : Node2D
         if(!Paused)
         {
             if(page==Page.Sail) Sail(dt);
-            else if(page==Page.Cove) beach!.Move(Steer(),dt);
+            else if(page==Page.Cove) Walk(dt);
             music.Mix(page==Page.Sail?boat:null,volume);
             sea.Advance(dt,boat,rig,page==Page.Sail,beach,still,SteeringByMouse);
         }

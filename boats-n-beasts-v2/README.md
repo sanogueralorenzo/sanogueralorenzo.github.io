@@ -21,3 +21,5 @@ Use .NET 10 and Godot 4.7.2 .NET with Forward+. Set `GODOT_BIN` if needed. The l
 Release to coast. Turn sharply to drift. Press Esc or Start to pause and access settings. Choose a sail with left and right at port.
 
 For a fresh session without saved progress or discovery hints, run `./run.command -- --playtest`. Quit and relaunch between players. See the [blind session guide](DESIGN.md#running-the-blind-sessions).
+
+Slow down by a named shore and press E, controller X or click the crossing prompt to enter Three Bells Cove. Walk over the crests to ring the bells. Esc or controller B returns you to your ship.

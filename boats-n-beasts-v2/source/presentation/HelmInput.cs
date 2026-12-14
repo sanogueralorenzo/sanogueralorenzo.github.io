@@ -41,7 +41,7 @@ public partial class Game
         if (!playtest && (key==Key.J || joy==JoyButton.Y))
         {
             if (page==Page.Journal) Back();
-            else if (page is Page.Sail or Page.Pause or Page.Port) OpenJournal();
+            else if (page is Page.Sail or Page.Pause or Page.Port or Page.Cove) OpenJournal();
             return;
         }
         if(key==Key.Escape || joy is JoyButton.Start or JoyButton.B) { Back();return; }
@@ -49,6 +49,13 @@ public partial class Game
         {
             if(key==Key.Space || joy==JoyButton.A) dash=Steer();
             if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Right} mouse) dash=Cursor(mouse.Position);
+            var passage=Cove.Passage(boat);
+            if (passage!=Isle.None && (key==Key.E || joy==JoyButton.X ||
+                e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} tap && passageButton.HasPoint(tap.Position-Position)))
+            {
+                Land(passage);
+                return;
+            }
             if (boat.AtPort && (key==Key.E || joy==JoyButton.X ||
                 departed && e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click &&
                 OnPier(click.Position))) Port();
@@ -57,7 +64,7 @@ public partial class Game
         bool accept=key is Key.Enter or Key.KpEnter or Key.Space || joy==JoyButton.A;
         if(page==Page.Cove)
         {
-            if (beach!.AtPier && (accept || key==Key.E)) Port();
+            if (beach!.AtPier && (accept || key==Key.E || joy==JoyButton.X)) LeaveCove();
             return;
         }
         if (e is InputEventJoypadMotion {Axis:JoyAxis.LeftX or JoyAxis.LeftY})

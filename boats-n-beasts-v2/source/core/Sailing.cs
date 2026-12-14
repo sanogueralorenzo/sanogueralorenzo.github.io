@@ -19,6 +19,7 @@ public sealed class Sailing(int rig,Archipelago world)
     public readonly IslandSong Song=new();
     public Vector2 Position=Archipelago.Spawn, Forward=Vector2.UnitX, Heading=Vector2.UnitX;
     public Vector2 Shift {get;private set;}
+    public bool TideSong;
     public float Speed, Bank, Time, Impact, Boost;
     public float Power=>Math.Min(1,Speed/1500);
     public float Charge=>1-cooldown/Recharge;

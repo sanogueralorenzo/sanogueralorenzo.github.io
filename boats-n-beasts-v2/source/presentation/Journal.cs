@@ -39,7 +39,7 @@ public partial class Game
         DrawRect(Canvas,new Color(Ink,.7f));
         Plate(new(120,66,1200,768),new Color(Ink,.98f),Gold);
         Text("Captain’s journal",720,145,52,Cream,title);
-        Text(chart.Seen==Isle.All?"At Lantern Port, the bells of Three Bells Cove begin with the moon.":"The lighthouse keeper heard three notes before the stars went out.",720,213,21,Gold);
+        Text(SongKnown?"The three bells sang together. A light now travels beneath the keel.":chart.Seen==Isle.All?"At Lantern Port, the bells of Three Bells Cove begin with the moon.":"The lighthouse keeper heard three notes before the stars went out.",720,213,21,Gold);
         Vector2 center=new(424,490);
         var position=NauticalPalette.G(boat.Position+boat.World.Origin);
         const float scale=.056f;

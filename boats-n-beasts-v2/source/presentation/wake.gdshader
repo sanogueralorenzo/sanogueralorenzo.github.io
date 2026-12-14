@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform float clock;
+uniform bool tide_song;
 
 float stroke(float x, float width, float aa) {
     return 1.0-smoothstep(width-aa, width+aa, abs(x));
@@ -26,6 +27,11 @@ void fragment() {
     float white=max(lip,max(slash,echo*.76));
     float mist=(.08+.09*rush)*smoothstep(.0,.74,x)*(1.-smoothstep(.8,1.16,x));
     vec3 base=mix(vec3(.018,.56,.79),vec3(.042,.94,1.),rush);
+    if (tide_song) {
+        float pearl=.5+.5*sin(d*1.7-clock*3.8);
+        base=mix(vec3(.13,.89,.96),vec3(.5,.32,1.),pearl);
+        mist+=.42*stroke(x-.32-.09*sin(phase),.17,aa)*(.52+.48*pearl);
+    }
     ALBEDO=mix(base,vec3(.92,1.,1.),white);
     EMISSION=white*vec3(.11,.32,.4)*(.4+rush);
     ALPHA=max(max(white,body*.66),max(mist,glint*.53))*taper*smoothstep(.025,.57,force)*smoothstep(-.76,-.48,d);

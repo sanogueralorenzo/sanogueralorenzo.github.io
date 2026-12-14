@@ -63,6 +63,7 @@ partial class Wake : MeshInstance3D
             trail.Add(tip);
         }
         foam.SetShaderParameter("clock",boat.Time);
+        foam.SetShaderParameter("tide_song",boat.TideSong);
         int first=0;
         for(int i=1;i<=trail.Count;i++)
         {

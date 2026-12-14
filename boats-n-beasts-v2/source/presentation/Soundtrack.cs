@@ -21,6 +21,12 @@ partial class Soundtrack : AudioStreamPlayer
         }
         Stream=new AudioStreamGenerator{MixRate=Instruments.Rate,BufferLength=.3f};
     }
+    public void Celebrate()
+    {
+        var chord=cues[Maneuver.Awaken];
+        chord.VolumeLinear=VolumeLinear*.75f;
+        chord.Play();
+    }
     public void Charted(Isle isle)
     {
         var bell=cues[Maneuver.Chorus];

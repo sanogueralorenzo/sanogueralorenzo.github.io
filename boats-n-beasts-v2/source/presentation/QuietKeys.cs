@@ -59,6 +59,14 @@ public static partial class EnvironmentArt3D
             }
         }
         art.Append(wood.Mesh(DioramaSurface.Material),Transform3D.Identity);
-        return art.Finish("Three Bells");
+        var cove=art.Finish("Three Bells");
+        for(int i=0;i<Cove.Bells.Length;i++)
+        {
+            var crest=IsleLight.Build(Cove.Bells[i]);
+            crest.Position=NativeStage3D.Point(Cove.Shells[i],1.06f);
+            crest.Scale=Vector3.One*.61f;
+            cove.AddChild(crest);
+        }
+        return cove;
     }
 }

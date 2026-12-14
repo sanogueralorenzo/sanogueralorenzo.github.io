@@ -71,9 +71,10 @@ public partial class Game
         if (!playtest)
         {
             Button("Captain’s journal",348,y,OpenJournal,408);
+            Button("Three Bells Cove",348,y+72,()=>Land(Isle.None),408);
             y+=72;
         }
-        Button("Three Bells Cove",348,y,Land,408);
+        else y-=72;
         Button("Controls & sound",348,y+72,Guide,408);
         Button("Quit",348,y+144,CloseGame,408);
         Text("S E L E C T   A   S A I L",1050,719,18,Gold,body,true);
@@ -158,9 +159,11 @@ public partial class Game
         if (sight!=Isle.None && boat.Time-sightedAt<2.4f)
         {
             Text(SeaChart.Name(sight)+"   ·   Charted",720,100,27,Gold,title,true);
-            Text(device switch { Device.Pad=>"Y for journal", Device.Mouse=>"Pause for journal", _=>"J for journal" },720,138,18,Cream,body,true);
+            string shortcut=device switch { Device.Pad=>"Y for journal", Device.Mouse=>"Pause for journal", _=>"J for journal" };
+            Text("Slow by the shore to cross to the cove    ·    "+shortcut,720,138,18,Cream,body,true);
         }
-        if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
+        if (Cove.Passage(boat)!=Isle.None) PassageHint();
+        else if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
         else if (playtest && (heardAt!=null || boat.Song.Awake)) return;
         else if (boat.Song.Awake && boat.Time-boat.Song.WokeAt<5)
         {
@@ -183,21 +186,7 @@ public partial class Game
     {
         buttons.Clear();
         if (page==Page.Port) PortMenu();
-        else if (page==Page.Cove)
-        {
-            for(int i=0;i<3;i++)
-                if ((beach!.Found&1<<i)==0)
-                {
-                    var at=sea.Project(Cove.Shells[i],.44f);
-                    DrawCircle(at,22,new Color(Ink,.82f));
-                    Diamond(at,16,new Color("ffc1ff"));
-                    Diamond(at,8,Cream);
-                }
-            Text("Three Bells Cove",720,65,41,Cream,title,true);
-            int count=System.Numerics.BitOperations.PopCount((uint)beach!.Found);
-            Text(count==3?"All three pearls found":$"Find the three pearls   ·   {count}/3",720,120,24,Gold,body,true);
-            Text(beach.AtPier?"Walk north to explore    ·    E to sail home":"Esc to return to port",720,839,22,Cream,body,true);
-        }
+        else if (page==Page.Cove) DrawCove();
         else if(page==Page.Journal) DrawJournal();
         else if(page==Page.Sail) SailingHud();
         else Overlay();
