@@ -6,6 +6,7 @@ namespace BoatsNBeasts;
 partial class StarCarrier : Node3D
 {
     readonly MeshInstance3D mother=new(),calf=new();
+    public Mesh CalfMesh=>calf.Mesh;
     readonly MeshInstance3D[] sparks=new MeshInstance3D[18];
     float yaw;
     V2 at;

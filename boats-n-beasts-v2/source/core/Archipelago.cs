@@ -9,14 +9,20 @@ public sealed class Archipelago
     public static readonly Vector2 Spawn = new(195,-195);
     readonly uint seed;
     readonly bool landmarks;
+    readonly StarAtlas? atlas;
     int column,row;
+    public bool FairWind=>atlas?.FairWind==true;
+    public Star Carrying=>atlas?.Carrying??Star.None;
+    public bool CanCall=>Carrying==Star.None;
+    public bool InWind(Vector2 position)=>atlas?.InWind(position+Origin)==true;
     public Vector2 Origin => new(column*Spacing,row*Spacing);
     public Vector2 Port => Harbor.Position-Origin;
     public Vector2 Berth => Spawn-Origin;
     public Dictionary<string,Place> Islands { get; private set; } = new();
 
-    public Archipelago(uint seed,bool landmarks=false)
+    public Archipelago(uint seed,bool landmarks=false,StarAtlas? atlas=null)
     {
+        this.atlas=atlas;
         this.seed=seed;
         this.landmarks=landmarks;
         Populate(Vector2.Zero);
@@ -98,7 +104,8 @@ public sealed class Archipelago
         return new(id,site.Kind,at,site.Radius,site.Style) {
             Flock=flock,
             Isle=landmarks?SeaChart.Site(x,y):Isle.None,
-            Sings=site.Kind==PlaceKind.Island && (x==1 && y==0 ||
+            Home=atlas?.At(at+Origin),
+            NaturalSong=site.Kind==PlaceKind.Island && (x==1 && y==0 ||
                 site.Radius is >=300 and <650 && (x!=1 || y!=1) && site.Style%9==0 && (!landmarks || SeaChart.Site(x,y)==Isle.None))
         };
     }

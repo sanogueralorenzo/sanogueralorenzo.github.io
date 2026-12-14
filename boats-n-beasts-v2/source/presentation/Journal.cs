@@ -148,6 +148,7 @@ public partial class Game
         if (SongKnown) Text("Echo   ·   Dash twice. Skim or ride a whirlpool to refill.",974,656,18,Mint);
         if (chart.WindSail) Text("Wind sail   ·   Hold dash while steering for more speed.",974,682,18,Gold);
         if (rayHome || boat.Song.Awake) Text(rayHome?"The sky ray calls Lantern Port home.":"A sky ray sails in your wake.",424,708,17,Mint);
-        Button("Close journal",974,756,Back,302);
+        if (stars) Button("Star atlas",837,756,OpenAtlas,233);
+        Button("Close journal",stars?1094:974,756,Back,stars?243:302);
     }
 }

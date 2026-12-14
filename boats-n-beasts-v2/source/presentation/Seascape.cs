@@ -14,6 +14,9 @@ partial class Seascape : Node3D
     readonly Dictionary<string,(Node3D Art,SeaBirds? Flock)> coast=new();
     Dictionary<string,Place> chart=new();
     readonly Queue<Place> incoming=new();
+    readonly Dictionary<string,(MeshInstance3D Body,float Start,float Side)> residents=new();
+    Haven? newHome;
+    public void Welcome(Haven home)=>newHome=home;
     readonly List<Whirlpool3D> pools=new();
     readonly Node3D[] vessels=new Node3D[3];
     readonly MeshInstance3D[] sails=new MeshInstance3D[3];
@@ -57,12 +60,12 @@ partial class Seascape : Node3D
         {
             framing=lead=default;
             wake.Reset();
-            launch=sailing && !still && !isSailing && !cove.Visible ? camera-NauticalPalette.G(run.Position) : default;
+            launch=sailing && run.Position==Archipelago.Spawn && !still && !isSailing && !cove.Visible ? camera-NauticalPalette.G(run.Position) : default;
         }
         isSailing=sailing;
         carrier.Advance(run,dt,sailing,still || mouse);
         ray.Advance(run,Clock,dt,sailing,beach==null);
-        if (sailing) wake.Advance(run,ray.At);
+        if (sailing) wake.Advance(run,run.Solo?run.Position:ray.At);
         hero.Visible=cove.Visible=beach!=null;
         islands.Visible=beach==null;
         for(int i=0;i<vessels.Length;i++) vessels[i].Visible=i==rig;
@@ -122,6 +125,38 @@ partial class Seascape : Node3D
         ActorArt3D.AnimateBoat(boat,Clock,sailing ? run.Speed*.01f:0,0);
     }
 
+    void Resident(Place place,Node3D island,Sailing boat)
+    {
+        bool whale=place.Home!.Resident==Star.Calf;
+        if (!residents.TryGetValue(place.Id,out var visitor))
+        {
+            var model=new MeshInstance3D { Mesh=whale?carrier.CalfMesh:ray.Mesh,ExtraCullMargin=2 };
+            model.SetInstanceShaderParameter(whale?"carrier":"sky_ray",true);
+            var gem=new ActorGeometry();
+            gem.Crystal(Vector3.Zero,new(.12f,.31f,.12f),whale?new("ffcd6238"):new("7fffd438"));
+            model.AddChild(new MeshInstance3D { Mesh=gem.Mesh(DioramaSurface.Material),
+                Position=Vector3.Up*(whale?2.8f:1.12f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
+            island.AddChild(model);
+            float side=ray.Visible && ray.At.X<boat.Position.X?1:-1;
+            bool born=place.Home==newHome;
+            if (born) newHome=null;
+            residents[place.Id]=visitor=(model,born?Clock:Clock-2,side);
+        }
+        var (animal,start,flank)=visitor;
+        float radius=place.Radius+142;
+        float age=Clock-start;
+        float phase=MathF.Atan2(place.Home.Mooring.Y,place.Home.Mooring.X);
+        float direction=MathF.Sin(phase)*flank>0?-1:1;
+        float angle=phase+direction*age*(whale?158:215)/radius;
+        float progress=Mathf.SmoothStep(0,2,age);
+        float height=(whale?2.25f:1.8f)+MathF.Sin(angle*4)*.4f;
+        var orbit=new V2(MathF.Cos(angle),MathF.Sin(angle))*radius;
+        var at=V2.Lerp(place.Home.Mooring,orbit,progress)+new V2(flank*209,62)*MathF.Sin(progress*MathF.PI);
+        animal.Scale=Vector3.One*((whale?.33f:.64f)*(.04f+.96f*progress));
+        animal.Position=NativeStage3D.Point(at,float.Lerp(2.65f,height,progress)+MathF.Sin(progress*MathF.PI)*.58f);
+        animal.Rotation=new(.13f*MathF.Cos(angle*4),(direction>0?MathF.PI:0)-angle,-direction*.19f);
+    }
+
     void UpdateCoast(Sailing run,bool sailing,bool onSea)
     {
         var nearby=run.World.Islands;
@@ -129,7 +164,10 @@ partial class Seascape : Node3D
         {
             foreach (var id in chart.Keys)
                 if (!nearby.ContainsKey(id) && coast.Remove(id,out var old))
+                {
+                    residents.Remove(id);
                     old.Art.QueueFree();
+                }
             chart=nearby;
             incoming.Clear();
             foreach (var place in nearby.Values.OrderBy(p=>V2.Distance(p.Position,run.Position)-p.Radius))
@@ -161,6 +199,7 @@ partial class Seascape : Node3D
             var reach=NauticalPalette.G(place.Position)-camera;
             art.Visible=Math.Abs(reach.X)<halfWidth+place.Radius+330 && Math.Abs(reach.Y)<halfDepth+place.Radius+680;
             if (!art.Visible || !onSea) continue;
+            if (place.Home!=null) Resident(place,art,run);
             flock?.Advance(Clock);
             if (art is Whirlpool3D pool) pools.Add(pool);
         }

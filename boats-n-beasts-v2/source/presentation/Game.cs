@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Port, Sail, Pause, Cove, Guide, Journal, Talk }
+    enum Page { Port, Sail, Pause, Cove, Guide, Journal, Talk, Atlas }
     Page page;
     readonly Soundtrack music=new();
     Seascape sea=null!;
@@ -32,6 +32,9 @@ public partial class Game : Node2D
         chart=new((uint)(long)save.GetValue("chart","seed",GD.Randi()),
             (Isle)(int)save.GetValue("chart","seen",0),(Isle)(int)save.GetValue("chart","notes",0));
         stars=(bool)save.GetValue("chart","stars",false);
+        atlas=new((Star)(int)save.GetValue("chart","carrying",0),
+            save.GetValue("chart","homes",Array.Empty<float>()).AsFloat32Array(),
+            save.GetValue("chart","winds",Array.Empty<int>()).AsInt32Array());
         heard=(int)save.GetValue("chart","heard",0);
         melody=Math.Clamp((int)save.GetValue("chart","bells",0),0,3);
         rig=Math.Clamp((int)save.GetValue("game","sail",0),0,2);
@@ -47,6 +50,9 @@ public partial class Game : Node2D
     {
         if (playtest) return;
         save.SetValue("chart","stars",stars);
+        save.SetValue("chart","carrying",(int)atlas.Carrying);
+        save.SetValue("chart","homes",atlas.Pack());
+        save.SetValue("chart","winds",atlas.Winds.SelectMany(w=>new[]{w.A,w.B}).ToArray());
         save.SetValue("chart","heard",heard);
         save.SetValue("chart","bells",melody);
         save.SetValue("chart","seed",(long)chart.Seed);
@@ -59,7 +65,7 @@ public partial class Game : Node2D
         save.SetValue("game","steady",still);
         if (save.Save(SavePath)!=Error.Ok) GD.PushWarning("Could not save settings.");
     }
-    bool Paused=>page is Page.Pause or Page.Journal || page==Page.Guide && guideFromPause;
+    bool Paused=>page is Page.Pause or Page.Journal or Page.Atlas || page==Page.Guide && guideFromPause;
     void Show(Page next)
     {
         page=next;
@@ -70,10 +76,15 @@ public partial class Game : Node2D
         music.Pause(Paused);
         QueueRedraw();
     }
-    Archipelago Ocean()=>new(playtest?1470344u:chart.Seed,!playtest);
-    void Start(bool together=false)
+    Archipelago Ocean()=>new(playtest?1470344u:chart.Seed,!playtest,playtest?null:atlas);
+    void Start(bool together=false,Haven? haven=null)
     {
-        boat=new(rig,page==Page.Port ? boat.World : Ocean()) { WindSail=chart.WindSail };
+        boat=new(rig,page==Page.Port ? boat.World : Ocean()) { WindSail=chart.WindSail, Solo=!playtest && rayHome && !together };
+        if (haven!=null) boat.Depart(haven);
+        lastHome=null;
+        carrierSeen=false;
+        starNotice="";
+        if (haven!=null) Notice(haven.Name,haven.Resident==Star.Calf?"The star calf welcomes you back":"The young sky ray welcomes you back");
         if (SongKnown) boat.LearnSong();
         if (together) boat.Song.Join();
         chart.Depart();
@@ -113,7 +124,8 @@ public partial class Game : Node2D
     }
     void Back()
     {
-        if(page==Page.Talk) EndTalk();
+        if(page==Page.Atlas) Show(beforeAtlas);
+        else if(page==Page.Talk) EndTalk();
         else if(page==Page.Journal) Show(beforeJournal);
         else if(page==Page.Pause) Show(Page.Sail);
         else if(page==Page.Sail) Show(Page.Pause);
@@ -150,11 +162,11 @@ public partial class Game : Node2D
             if (boat.Song.Span>.32f) heardAt??=boat.Time;
         }
         else if (boat.Song.Island==null) heardAt=null;
-        else if (!SightVisible && !boat.Song.Awake && boat.Song.Span>.6f) heardAt??=boat.Time;
+        else if (!SightVisible && !boat.Solo && !boat.Song.Awake && boat.Song.Span>.6f) heardAt??=boat.Time;
         if (boat.Speed>70) underWay+=dt;
         if (V2.DistanceSquared(boat.Position,boat.World.Berth)>220*220) departed=true;
         RecordSight();
-        if (!stars && boat.CarrierAge is >=2 and <12) { stars=true; Save(); }
+        DiscoverStars();
         Feedback();
     }
     public override void _Process(double delta)

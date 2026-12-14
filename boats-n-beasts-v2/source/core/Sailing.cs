@@ -22,10 +22,20 @@ public sealed class Sailing(int rig,Archipelago world)
     public bool TideSong {get;private set;}
     public bool Echo {get;private set;}
     public bool WindSail;
+    public bool Solo {get;init;}
+    public bool FairWind {get;private set;}
+    public Haven? Nearby {get;private set;}
+    public void Depart(Haven home)
+    {
+        var berth=home.Center+home.Mooring;
+        Position=berth-World.Center(berth);
+        Forward=Heading=OceanWorld.Unit(home.Mooring);
+    }
     public Isle Skimmed {get;private set;}
     public Vector2 DashOrigin {get;private set;}
     public Vector2 DashDirection=>dashAim;
     public bool Calling {get;private set;}
+    public void DeclineCall()=>Calling=false;
     float carrierAt=-100;
     public float CarrierAge=>Time-carrierAt;
     public float Wind {get;private set;}
@@ -58,6 +68,21 @@ public sealed class Sailing(int rig,Archipelago world)
             seconds-=dt;
             Time+=dt;
             Step(dt,helm.Aim,helm.Hold);
+        }
+        if (World.FairWind)
+        {
+            FairWind=World.InWind(Position);
+            Nearby=null;
+            float gap=310;
+            foreach (var place in World.Islands.Values)
+            {
+                if (place.Home==null) continue;
+                var offset=Position-place.Position;
+                if (offset.Length()<place.Radius+600) FairWind=true;
+                if (!place.Shape!.Overlap(offset,gap,out _,out float depth)) continue;
+                gap-=depth;
+                Nearby=place.Home;
+            }
         }
         Events|=Song.Listen(this);
         if ((Events&Maneuver.Awaken)!=0)
@@ -107,7 +132,7 @@ public sealed class Sailing(int rig,Archipelago world)
         if (burst>.065f || throttle==0 && (burst>0 || recovery>0)) intent=Forward;
         if (shore!=default && Vector2.Dot(intent,shore)<0) intent=AlongShore(intent,shore);
         ridingWind&=hold;
-        bool drawing=ridingWind && throttle>.65f && Vector2.Dot(aim,Forward)>throttle*.5f && Impact==0;
+        bool drawing=(ridingWind || FairWind) && throttle>.65f && Vector2.Dot(aim,Forward)>throttle*.5f && Impact==0;
         Wind=Math.Clamp(Wind+(drawing?dt*2.8f:-dt*6),0,1);
         float rate=turnRate+(1-Power)*5;
         if (Speed<10 && throttle>0)
@@ -212,7 +237,7 @@ public sealed class Sailing(int rig,Archipelago world)
                 {
                     Echo=TideSong;
                     Events|=Maneuver.Whirlpool;
-                    if (WindSail && TideSong && carrierAt<0 && !Calling)
+                    if (WindSail && TideSong && CarrierAge>=12 && World.CanCall && !Calling)
                     {
                         cooldown=buffer=0;
                         Calling=true;

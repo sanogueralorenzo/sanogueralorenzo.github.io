@@ -83,6 +83,23 @@ sealed class SeaSounds
         return pcm;
     }
 
+    public static byte[] Greeting(Star resident,bool duet)
+    {
+        float first=resident==Star.Calf?293.66f:587.33f;
+        float second=resident==Star.Calf?880:220;
+        var pcm=new byte[Instruments.Rate*3];
+        for(int i=0;i<pcm.Length/2;i++)
+        {
+            float t=i/(float)Instruments.Rate;
+            float tone=Bell(t,first)+.62f*Bell(t-.17f,first*1.5f);
+            if (duet) tone+=Bell(t-.31f,second)+.68f*Bell(t-.48f,first*1.19f)+.58f*Bell(t-.56f,first*2);
+            short sample=(short)(tone*24500*Math.Clamp((1.5f-t)*18,0,1));
+            pcm[2*i]=(byte)sample;
+            pcm[2*i+1]=(byte)(sample>>8);
+        }
+        return pcm;
+    }
+
     static float Bell(float time,float pitch)
     {
         if (time<=0) return 0;

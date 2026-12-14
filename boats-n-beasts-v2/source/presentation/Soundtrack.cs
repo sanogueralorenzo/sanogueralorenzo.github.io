@@ -7,6 +7,8 @@ partial class Soundtrack : AudioStreamPlayer
     readonly Shanty song=new();
     readonly SeaSounds sea=new();
     readonly Dictionary<Maneuver,AudioStreamPlayer> cues=new();
+    readonly AudioStreamPlayer greeting=new();
+    readonly Dictionary<(Star,bool),AudioStreamWav> voices=new();
     readonly Vector2[] block=new Vector2[256];
     AudioStreamGeneratorPlayback? playback;
     int framesUntilMusic=3;
@@ -19,7 +21,19 @@ partial class Soundtrack : AudioStreamPlayer
             var wave=new AudioStreamWav { Format=AudioStreamWav.FormatEnum.Format16Bits, MixRate=Instruments.Rate,Data=SeaSounds.Cue(action) };
             AddChild(cues[action]=new AudioStreamPlayer { Stream=wave, MaxPolyphony=action==Maneuver.Chorus?3:1 });
         }
+        AddChild(greeting);
         Stream=new AudioStreamGenerator{MixRate=Instruments.Rate,BufferLength=.3f};
+    }
+    public void Greet(Haven home,bool duet)
+    {
+        var key=(home.Resident,duet);
+        if (!voices.TryGetValue(key,out var wave))
+            voices[key]=wave=new AudioStreamWav {Format=AudioStreamWav.FormatEnum.Format16Bits,
+                MixRate=Instruments.Rate,Data=SeaSounds.Greeting(home.Resident,duet)};
+        greeting.Stream=wave;
+        greeting.VolumeLinear=VolumeLinear*.78f;
+        greeting.PitchScale=(home.Index%3) switch {1=>1.19f,2=>1.5f,_=>1};
+        greeting.Play();
     }
     public void Celebrate()
     {
@@ -41,6 +55,7 @@ partial class Soundtrack : AudioStreamPlayer
     }
     void Silence()
     {
+        greeting.Stop();
         foreach(var cue in cues.Values) cue.Stop();
     }
     public async Task Drain()

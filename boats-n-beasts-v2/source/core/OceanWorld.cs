@@ -19,7 +19,9 @@ public enum PlaceKind { Island, Rock, Harbor, Treasure, Whirlpool }
 public sealed record Place(string Id, PlaceKind Kind, Vector2 Position, float Radius, uint Style, float Heading = 0)
 {
     public Isle Isle {get;init;}
-    public bool Sings {get;init;}
+    public Haven? Home {get;internal set;}
+    public bool Sings=>NaturalSong || Home!=null;
+    public bool NaturalSong {get;init;}
     public uint? Flock { get; init; }
     IslandShape? shape;
     public IslandShape? Shape => Kind == PlaceKind.Island ? shape ??= new(Radius, Style) : null;

@@ -38,13 +38,14 @@ partial class Wake
     {
         var song=boat.Song;
         float age=boat.Time-song.WokeAt;
-        float fade=song.Resolved?Math.Max(0,1-age*.62f):1;
-        if (fade<=0) return;
         foreach(var island in boat.World.Islands.Values)
         {
-            if (!island.Sings || !song.Resolved && V2.Distance(boat.Position,island.Position)>island.Radius+1860) continue;
+            if (!island.Sings) continue;
             bool active=song.Island==island.Id;
-            if (song.Resolved && !active) continue;
+            bool reveal=active && song.Resolved;
+            if (!reveal && V2.Distance(boat.Position,island.Position)>island.Radius+1860) continue;
+            float fade=reveal?Math.Max(0,1-age*.62f):1;
+            if (fade<=0) continue;
             bool Lit(float angle)=>active && (song.Resolved || Mathf.PosMod(angle-song.Start,Mathf.Tau)<=song.Span);
             float clock=boat.Time;
             var shore=island.Shape!.Shore;
@@ -65,7 +66,7 @@ partial class Wake
             }
             water.SurfaceEnd();
             water.SurfaceBegin(Mesh.PrimitiveType.Triangles,spray);
-            if (song.Resolved)
+            if (reveal)
             {
                 for(int i=0;i<18;i++)
                 {
@@ -86,7 +87,7 @@ partial class Wake
                 var dir=new V2(MathF.Cos(a),MathF.Sin(a));
                 var pos=island.Position+shore[i*shore.Length/48]+dir*(75+37*MathF.Sin(beat*.5f));
                 float rise=.12f+pulse*(lit?1.05f:.53f);
-                if (song.Resolved)
+                if (reveal)
                 {
                     float flight=Mathf.SmoothStep(0,1,(1-fade)*1.7f-i%5*.09f);
                     pos=V2.Lerp(pos,ray+dir*(52+60*pulse),flight);

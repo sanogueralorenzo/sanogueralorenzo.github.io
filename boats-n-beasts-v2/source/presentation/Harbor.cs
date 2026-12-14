@@ -50,7 +50,7 @@ public partial class Game
         bool hot=selection==buttons.Count;
         buttons.Add((rect,action));
         Plate(rect,hot?Gold:new Color(Ink,.91f),hot?Cream:new Color(Dim,.53f));
-        if(hot) foreach (int side in new[]{-1,1}) Diamond(new(x+side*(width*.5f-23),y),5,Ink);
+        if(hot && width>100) foreach (int side in new[]{-1,1}) Diamond(new(x+side*(width*.5f-23),y),5,Ink);
         Text(label,x,y,22,hot?Ink:Cream);
     }
     void PortMenu()
@@ -73,15 +73,21 @@ public partial class Game
         Button(rayHome?"Sail with your sky ray":"Set sail",348,452,()=>Start(rayHome),408,72);
         if (rayHome) Button("Sail alone",348,534,()=>Start(),408);
         float y=rayHome?606:542;
+        if (stars)
+        {
+            Button("Star atlas",348,y,OpenAtlas,408);
+            y+=69;
+        }
         if (!playtest)
         {
             Button("Captain’s journal",348,y,OpenJournal,408);
-            Button("Three Bells Cove",348,y+72,()=>Land(Isle.None),408);
-            y+=72;
+            y+=stars?64:72;
+            Button("Three Bells Cove",348,y,()=>Land(Isle.None),408);
         }
         else y-=72;
-        Button("Controls & sound",348,y+72,Guide,408);
-        Button("Quit",348,y+144,CloseGame,408);
+        float step=stars?64:72;
+        Button("Controls & sound",348,y+step,Guide,408);
+        Button("Quit",348,y+step*2,CloseGame,408);
         Text("S E L E C T   A   S A I L",1050,719,18,Gold,body,true);
         Button("‹",809,786,()=>ChangeRig(-1),56,58);
         Plate(new(846,757,408,58),new Color(Ink,.9f),new Color(Gold,.56f));
@@ -150,7 +156,7 @@ public partial class Game
         if (home.Length()>120) Diamond(dial+home.Normalized()*48,8,Gold);
         Text($"{boat.Speed*.19438f:0}",dial.X,dial.Y-4,27,boat.Surf>0?Gold:Cream,number);
         Text("KN",dial.X,dial.Y+17,12,Dim);
-        if (boat.Wind>.1f) Text("WIND",98,733,16,new Color(Mint,boat.Wind),body,true);
+        if (boat.Wind>.1f) Text(boat.FairWind?"FAIR WIND":"WIND",98,733,16,new Color(Mint,boat.Wind),body,true);
         Text("DASH",198,boat.TideSong?795:798,16,boat.Charge>=1?Gold:Dim);
         if (boat.Calling) Text("CALL",198,751,16,Gold,body,true);
         if (boat.TideSong)
@@ -176,7 +182,9 @@ public partial class Game
             Plate(pauseButton,new Color(Ink,.78f),Dim);
             Text("Pause",pauseButton.GetCenter().X,pauseButton.GetCenter().Y,19,Cream);
         }
+        if (stars) StarHud();
         if (Cove.Passage(boat)!=Isle.None) PassageHint();
+        else if (stars && atlas.Shore(boat)!=null) HavenHint();
         else if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
         else if (boat.Calling && boat.Time-callTime<5)
             Text("A call in the foam   ·   Dash twice to answer with Echo",720,816,23,Gold,body,true);
@@ -187,11 +195,11 @@ public partial class Game
                 new Color(Cream,Math.Min(1,Math.Min(age-2,7-age))),title,true);
         }
         else if (playtest && (heardAt!=null || boat.Song.Awake)) return;
-        else if (boat.Song.Awake && boat.Time-boat.Song.WokeAt<5)
+        else if (boat.Song.Resolved && boat.Time-boat.Song.WokeAt<5)
         {
             float age=boat.Time-boat.Song.WokeAt;
-            string greeting=boat.Song.Harmony?"Your sky ray sings along":rayHome?"Your sky ray has found you":
-                age<2.5f?"A sky ray has joined you":"Return to port to give it a home";
+            string greeting=boat.Solo?"The island sings back":boat.Song.Harmony?"Your sky ray sings along":
+                age<2.5f?"A sky ray has joined you":"Return to port with your companion";
             Text(greeting,720,816,23,
                 new Color(Gold,Math.Clamp(Math.Min(age,5-age)*2,0,1)),body,true);
         }
@@ -203,7 +211,7 @@ public partial class Game
             if (age<3.2f && boat.Song.Island!=null && !SightVisible) Text("The shore is singing",720,816,22,
                 new Color(Mint,Math.Clamp(Math.Min(age,3.2f-age)*3,0,1)),body,true);
         }
-        else if (SightVisible) return;
+        else if (SightVisible || stars) return;
         else if (underWay<3)
             Text($"{SteerTip}    ·    {DashTip}",720,816,22,new Color(Cream,Math.Min(1,3-underWay)),body,true);
         else if (!playtest && underWay<7)
@@ -216,6 +224,7 @@ public partial class Game
         else if (page==Page.Talk) DrawStory();
         else if (page==Page.Cove) DrawCove();
         else if(page==Page.Journal) DrawJournal();
+        else if(page==Page.Atlas) DrawAtlas();
         else if(page==Page.Sail) SailingHud();
         else Overlay();
     }

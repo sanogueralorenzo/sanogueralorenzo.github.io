@@ -14,6 +14,8 @@ A passing boat hears a phrase. As it circles, stars turn gold along the newly co
 
 The journal connects the sights through a three-note mystery. Charting a shore reveals a clue. A quiet stop, a fast skim and an outward dash earn the three notes that light the harbor. Each landmark names another without marking a route, following the use of narrative to encourage free exploration in [the Outer Wilds design talk](https://www.gdcvault.com/play/1027368/Independent-Games-Summit-Sparking-Curiosity).
 
+Ring the bells in the cove to learn Echo. Once the three lamps are lit, ride a whirlpool and dash twice to answer the Star Carrier. Give its star to a quiet island you want to revisit. A song can bring a young ray to another shore. Each new home becomes a singing island and a starting point in the star atlas. Travel between the two kinds to hear a duet and leave a fair wind between them. Detours are welcome.
+
 ## Decisions before expanding
 
 These are proposed thresholds for small playtests, not results or industry benchmarks.
@@ -25,6 +27,8 @@ These are proposed thresholds for small playtests, not results or industry bench
 | Do players want another discovery? | Offer a natural stopping point after the reveal. At least five of the ten freely continue exploring and can name something they hope to find. | Reconsider the reward before making more islands. |
 
 Treat the extended voyage as an experiment until these thresholds hold. Compare a gameplay-first trailer with a sailing-only cut using comparable Steam traffic and track wishlist adds per visit and demo returns. Establish a baseline before funding a larger adventure. A single successful reveal cannot establish replay value or sales potential.
+
+After the blind sessions, observe separate returning players in the regular build. Look for unprompted use of a haven, a reason for choosing that shore and a second trip between residents. Ask what changed on the water. Check whether they can tell a companion from a resident before adding more species.
 
 ## Running the blind sessions
 

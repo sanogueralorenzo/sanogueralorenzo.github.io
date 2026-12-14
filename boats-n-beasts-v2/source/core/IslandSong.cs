@@ -18,6 +18,14 @@ public sealed class IslandSong
 
     public void Join()=>Awake=true;
 
+    internal void Tune(Place place,Vector2 at)
+    {
+        Island=place.Id;
+        Resolved=false;
+        notes=0;
+        var start=at-place.Position;
+        previous=angle=low=high=MathF.Atan2(start.Y,start.X);
+    }
     internal Maneuver Listen(Sailing boat)
     {
         if (Resolved) Focus=Math.Clamp(1-(boat.Time-WokeAt)*.32f,0,1);
@@ -41,9 +49,7 @@ public sealed class IslandSong
                 float distance=Vector2.Distance(boat.Position,place.Position)-place.Radius;
                 if (distance>=gap) continue;
                 gap=distance;
-                Island=place.Id;
-                var start=boat.Position-place.Position;
-                previous=angle=low=high=MathF.Atan2(start.Y,start.X);
+                Tune(place,boat.Position);
             }
         }
         Focus=Island==null?0:Math.Clamp(Span/2,0,1);
@@ -57,7 +63,8 @@ public sealed class IslandSong
         if (Span>=MathF.Tau-.16f)
         {
             Harmony=Awake;
-            Resolved=Awake=true;
+            Resolved=true;
+            Awake=!boat.Solo;
             WokeAt=boat.Time;
             return Maneuver.Awaken;
         }

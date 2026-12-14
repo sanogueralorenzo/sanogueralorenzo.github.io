@@ -75,6 +75,15 @@ partial class Wake : MeshInstance3D
         if (moving) trail.RemoveAt(trail.Count-1);
         SingingShore(boat,ray);
         Answer(boat);
+        if (boat.World.Carrying!=Core.Star.None)
+        {
+            water.SurfaceBegin(Mesh.PrimitiveType.Triangles,spray);
+            float pulse=MathF.Sin(boat.Time*4);
+            var color=boat.World.Carrying==Core.Star.Calf?new Color(2,1.3f,.36f):new Color(.44f,2,1.7f);
+            Star(boat.Position,2.65f+.08f*pulse,18+4*pulse,color);
+            Star(boat.Position,2.65f+.08f*pulse,10,Colors.White);
+            water.SurfaceEnd();
+        }
         if (!moving && boat.Time-struck>.45f) return;
         water.SurfaceBegin(Mesh.PrimitiveType.Triangles,spray);
         if (moving) Bow(boat);

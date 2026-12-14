@@ -59,12 +59,14 @@ public partial class Game
             if(key==Key.Space || joy==JoyButton.A) dash=Steer();
             if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Right} mouse) dash=Cursor(mouse.Position);
             var passage=Cove.Passage(boat);
-            if (passage!=Isle.None && (key==Key.E || joy==JoyButton.X ||
-                e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} tap && passageButton.HasPoint(tap.Position-Position)))
+            bool interact=key==Key.E || joy==JoyButton.X ||
+                e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} tap && passageButton.HasPoint(tap.Position-Position);
+            if (passage!=Isle.None && interact)
             {
                 Land(passage);
                 return;
             }
+            if (stars && interact && Settle()) return;
             if (boat.AtPort && (key==Key.E || joy==JoyButton.X ||
                 departed && e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click &&
                 OnPier(click.Position))) Port();
@@ -85,6 +87,11 @@ public partial class Game
             joy=Math.Abs(stick.X)>Math.Abs(stick.Y)
                 ? (stick.X>0?JoyButton.DpadRight:JoyButton.DpadLeft)
                 : (stick.Y>0?JoyButton.DpadDown:JoyButton.DpadUp);
+        }
+        if (page==Page.Atlas)
+        {
+            if (key is Key.Left or Key.A || joy==JoyButton.DpadLeft) Browse(-1);
+            if (key is Key.Right or Key.D || joy==JoyButton.DpadRight) Browse(1);
         }
         if(page==Page.Port)
         {
