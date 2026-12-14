@@ -5,7 +5,7 @@ namespace BoatsNBeasts;
 
 public partial class Game : Node2D
 {
-    enum Page { Port, Sail, Pause, Cove, Guide, Journal }
+    enum Page { Port, Sail, Pause, Cove, Guide, Journal, Talk }
     Page page;
     readonly Soundtrack music=new();
     Seascape sea=null!;
@@ -30,6 +30,7 @@ public partial class Game : Node2D
         playtest=OS.GetCmdlineUserArgs().Contains("--playtest");
         if (!playtest) save.Load(SavePath);
         chart=new((uint)(long)save.GetValue("chart","seed",GD.Randi()),(Isle)(int)save.GetValue("chart","seen",0));
+        heard=(int)save.GetValue("chart","heard",0);
         melody=Math.Clamp((int)save.GetValue("chart","bells",0),0,3);
         rig=Math.Clamp((int)save.GetValue("game","sail",0),0,2);
         rayHome=(bool)save.GetValue("game","ray_home",false);
@@ -43,6 +44,7 @@ public partial class Game : Node2D
     void Save()
     {
         if (playtest) return;
+        save.SetValue("chart","heard",heard);
         save.SetValue("chart","bells",melody);
         save.SetValue("chart","seed",(long)chart.Seed);
         save.SetValue("chart","seen",(int)chart.Seen);
@@ -57,7 +59,7 @@ public partial class Game : Node2D
     void Show(Page next)
     {
         page=next;
-        selection=0;
+        selection=next==Page.Port && stories.Count>0?1:0;
         buttons.Clear();
         dash=null;
         waitForRelease=Input.IsMouseButtonPressed(MouseButton.Left);
@@ -81,6 +83,7 @@ public partial class Game : Node2D
     }
     void Port()
     {
+        bool returned=boat!=null && departed && page is Page.Sail or Page.Pause;
         beach=null;
         if (boat!=null && boat.Song.Awake && !rayHome)
         {
@@ -89,6 +92,7 @@ public partial class Game : Node2D
         }
         boat=new(rig,Ocean());
         if (rayHome) boat.Song.Join();
+        Welcome(returned);
         Show(Page.Port);
         sea.Advance(0,boat,rig,false,null,still);
     }
@@ -104,7 +108,8 @@ public partial class Game : Node2D
     }
     void Back()
     {
-        if(page==Page.Journal) Show(beforeJournal);
+        if(page==Page.Talk) EndTalk();
+        else if(page==Page.Journal) Show(beforeJournal);
         else if(page==Page.Pause) Show(Page.Sail);
         else if(page==Page.Sail) Show(Page.Pause);
         else if(page==Page.Guide) Show(guideFromPause?Page.Pause:Page.Port);

@@ -20,6 +20,14 @@ partial class Seascape : Node3D
     Vector2 camera,lead,launch;
     float size=9,night=.68f;
     bool isSailing;
+    bool maraHome;
+    float arrived=-10;
+    public void Home(Isle seen,bool bells,bool returning)
+    {
+        harbor.Light(seen);
+        maraHome=bells;
+        if (returning) arrived=Clock;
+    }
     public float Clock {get;private set;}
     public Vector2 Project(V2 p,float height=0)=>stage.Screen(p,height)-(GetViewport().GetVisibleRect().Size-new Vector2(1440,900))*.5f;
     public V2 Aim(Vector2 p,V2 from)=>stage.WorldPoint(p)-from;
@@ -148,7 +156,8 @@ partial class Seascape : Node3D
         if (onSea && harbor.Visible)
         {
             bool near=sailing && V2.DistanceSquared(run.Position,run.World.Berth)<410*410;
-            harbor.Animate(Clock,0,1,near ? 1:null);
+            float welcome=Math.Max(0,1-(Clock-arrived)*.5f);
+            harbor.Animate(Clock,maraHome?1:0,1,near || welcome>0?1:null,welcome);
         }
         stage.SetWhirlpools(pools);
     }

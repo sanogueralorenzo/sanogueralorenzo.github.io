@@ -14,6 +14,7 @@ public partial class Game
         var found=chart.Sight(boat);
         if (found==Isle.None) return;
         boat.WindSail=chart.Seen==Isle.All;
+        sea.Home(chart.Seen,SongKnown,false);
         music.Charted(found);
         sight=found;
         sightedAt=boat.Time;

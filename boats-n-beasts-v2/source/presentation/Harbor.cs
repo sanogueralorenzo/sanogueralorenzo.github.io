@@ -64,7 +64,8 @@ public partial class Game
         Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
         Text("The Singing Isles",348,285,65,Cream,title);
         string welcome=playtest?"The sea is yours to explore":"Some shores sing when you circle them";
-        Text(rayHome?"A sky ray calls this harbor home":welcome,348,361,22,Mint);
+        if (stories.Count==0) Text(welcome,348,361,22,Mint);
+        else Button((Unread(stories[story])?"New from ":"Talk to ")+stories[story].Speaker,348,363,Talk,300,48);
         Button(rayHome?"Sail with your sky ray":"Set sail",348,452,()=>Start(rayHome),408,72);
         if (rayHome) Button("Sail alone",348,534,()=>Start(),408);
         float y=rayHome?606:542;
@@ -197,6 +198,7 @@ public partial class Game
     {
         buttons.Clear();
         if (page==Page.Port) PortMenu();
+        else if (page==Page.Talk) DrawStory();
         else if (page==Page.Cove) DrawCove();
         else if(page==Page.Journal) DrawJournal();
         else if(page==Page.Sail) SailingHud();

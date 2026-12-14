@@ -1,4 +1,5 @@
 using Godot;
+using BoatsNBeasts.Core;
 
 namespace BoatsNBeasts;
 
@@ -6,6 +7,11 @@ internal partial class HarborLife : Node3D
 {
     readonly Node3D nell, arm, lamp;
     readonly MeshInstance3D scarf, mara, pickle, echo;
+    readonly Node3D[] lights=new Node3D[3];
+    public void Light(Isle seen)
+    {
+        for(int i=0;i<lights.Length;i++) lights[i].Visible=(seen&SeaChart.Isles[i])!=0;
+    }
     readonly Node3D[] steam = new Node3D[8];
 
     public HarborLife(Node3D shore, float radius)
@@ -37,6 +43,16 @@ internal partial class HarborLife : Node3D
         var mesh = puff.Mesh(DioramaSurface.Material);
         for (int i=0;i<steam.Length;i++)
             life.AddChild(steam[i] = new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        for(int i=0;i<lights.Length;i++)
+        {
+            var lantern=new ActorGeometry();
+            Color glow=new(IsleLight.ColorOf(SeaChart.Isles[i]),.24f);
+            lantern.Sphere(Vector3.Zero,new(.13f,.195f,.13f),glow,9,6);
+            lantern.Ring(new(0,.14f,0),.103f,.024f,new("744226"));
+            lantern.Ring(new(0,-.14f,0),.103f,.024f,new("744226"));
+            lantern.Tube([new(0,-.18f,0),new(0,-.33f,0)],.018f,glow,6);
+            life.AddChild(lights[i]=new MeshInstance3D {Mesh=lantern.Mesh(DioramaSurface.Material),Visible=false});
+        }
         Animate(0,0,0);
     }
 
@@ -49,6 +65,8 @@ internal partial class HarborLife : Node3D
 
     public void Animate(float time, float homecoming, float perch=0, float? replyAge = null, float bell = 0)
     {
+        for(int i=0;i<lights.Length;i++)
+            lights[i].Position=new(-1.5f+i*.73f,1.12f+.16f*Mathf.Sin(time*1.3f+i*2),2.03f+.16f*i);
         float lift = Mathf.SmoothStep(-.7f,.7f,Mathf.Cos(time*1.95f));
         float angle = .33f - .71f*lift;
         if (replyAge is float age)

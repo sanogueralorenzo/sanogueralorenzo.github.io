@@ -33,6 +33,7 @@ public partial class Game
         {
             music.Celebrate();
             boat.LearnSong();
+            sea.Home(chart.Seen,true,false);
         }
         Save();
     }
