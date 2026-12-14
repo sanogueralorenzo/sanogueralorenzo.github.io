@@ -28,7 +28,7 @@ public partial class Game
         if (e is InputEventMouse position) cursor=position.Position;
         if (e is InputEventMouseButton {Pressed:true}) device=Device.Mouse;
         if (e is InputEventMouseButton { Pressed:false,ButtonIndex:MouseButton.Left }) waitForRelease=false;
-        if (page==Page.Result && resultAge<.4f) return;
+        if (page==Page.Result && resultAge<ResultDelay) return;
         if (e is InputEventMouse m && page!=Page.Sail)
         {
             var point=m.Position-Position;
@@ -85,7 +85,7 @@ public partial class Game
     V2 Stick()=>new(Input.GetJoyAxis(controller,JoyAxis.LeftX),Input.GetJoyAxis(controller,JoyAxis.LeftY));
     V2 Cursor(Vector2 mouse)
     {
-        var offset=mouse-GetViewportRect().Size*.5f;
+        var offset=mouse-Position-sea.Project(boat.Position);
         var direction=OceanWorld.Unit(new(offset.X,offset.Y/NativeStage3D.Foreshortening));
         return direction*Math.Clamp((offset.Length()-18)/165,0,1);
     }
@@ -110,6 +110,7 @@ public partial class Game
     {
         if (device!=Device.Pad || still) return;
         if ((boat.Events&(Maneuver.Damage|Maneuver.Sunk))!=0) Input.StartJoyVibration(controller,.76f,.85f,.24f);
+        else if ((boat.Events&Maneuver.Escape)!=0) Input.StartJoyVibration(controller,.26f,.18f,.16f);
         else if ((boat.Events&Maneuver.Smash)!=0) Input.StartJoyVibration(controller,.24f,.38f,.07f);
         else if ((boat.Events&Maneuver.Impact)!=0) Input.StartJoyVibration(controller,.32f,.5f*boat.Impact,.12f);
         else if ((boat.Events&Maneuver.Dash)!=0) Input.StartJoyVibration(controller,.38f,.14f,.09f);

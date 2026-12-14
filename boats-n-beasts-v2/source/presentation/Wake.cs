@@ -71,6 +71,7 @@ partial class Wake : MeshInstance3D
             first=i;
         }
         if (moving) trail.RemoveAt(trail.Count-1);
+        if (boat.Hunt is {Passage:true,Over:false} hunt) Passage(boat.Position,hunt);
         if (!moving && boat.Time-struck>.45f) return;
         water.SurfaceBegin(Mesh.PrimitiveType.Triangles,spray);
         if (moving) Bow(boat);
@@ -151,6 +152,37 @@ partial class Wake : MeshInstance3D
         water.SurfaceAddVertex(NativeStage3D.Point(at-tip*.4f+edge,height));
         water.SurfaceAddVertex(NativeStage3D.Point(at-tip*.4f-edge,height));
     }
+    void Passage(V2 position,Survival hunt)
+    {
+        var forward=hunt.Course;
+        var side=new V2(-forward.Y,forward.X);
+        float along=V2.Dot(position-hunt.Opening,forward);
+        if (along< -180 || hunt.Rear-along<180) return;
+        float fade=Mathf.SmoothStep(0,.12f,hunt.SinceStart);
+        for(int i=0;i<4;i++)
+        {
+            float distance=175+(i+hunt.SinceStart*2%1)*235;
+            float alpha=fade*Mathf.SmoothStep(175,350,distance)*Mathf.SmoothStep(0,190,Math.Min(1110,hunt.Rear-along)-distance);
+            if (alpha<=0) continue;
+            var tip=hunt.Opening+forward*(along+distance);
+            for(int layer=0;layer<2;layer++)
+            {
+                water.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip,spray);
+                for(int sign=-1;sign<=1;sign++)
+                {
+                    var point=tip+side*(sign*85)-forward*(Math.Abs(sign)*64);
+                    float width=sign==0?34:10;
+                    var rim=new Color(.02f,.14f,.23f,alpha);
+                    water.SurfaceSetColor(layer==0?rim:new Color(.08f,1,.77f,alpha));
+                    water.SurfaceAddVertex(NativeStage3D.Point(point-forward*(width+(layer==0?13:0)),.05f));
+                    water.SurfaceSetColor(layer==0?rim:new Color(.85f,1,1,alpha));
+                    water.SurfaceAddVertex(NativeStage3D.Point(point-forward*(layer==0?width:0),.05f));
+                }
+                water.SurfaceEnd();
+            }
+        }
+    }
+
     void Bow(Sailing boat)
     {
         var front=boat.Heading;

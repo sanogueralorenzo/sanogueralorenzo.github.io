@@ -7,7 +7,8 @@ public readonly record struct Helm(Vector2 Aim,Vector2? Dash=null);
 public enum Maneuver
 {
     None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=16,
-    Damage=32, Warning=64, Smash=128, Repair=256, Victory=512, Sunk=1024
+    Damage=32, Warning=64, Smash=128, Repair=256, Victory=512, Sunk=1024,
+    Rush=2048, Escape=4096, Countdown=8192
 }
 
 public sealed class Sailing(int rig,Archipelago world)
@@ -54,6 +55,12 @@ public sealed class Sailing(int rig,Archipelago world)
         {
             Events|=Hunt.Advance(elapsed,this,previous-Shift);
             if ((Events&Maneuver.Damage)!=0) cooldown=0;
+            if ((Events&Maneuver.Escape)!=0)
+            {
+                cooldown=0;
+                surf=1.35f;
+                Boost=1;
+            }
         }
     }
 
@@ -162,6 +169,16 @@ public sealed class Sailing(int rig,Archipelago world)
         }
     }
 
+    internal static void Pier(Vector2 rel,ref float gap,ref Vector2 normal)
+    {
+        var offset=rel-new Vector2(157,245);
+        var point=offset-Vector2.Clamp(offset,new(-49,-130),new(49,130));
+        float dock=point.Length()-16;
+        float blend=Math.Clamp(.5f+(gap-dock)/160,0,1);
+        gap+=(dock-gap)*blend-80*blend*(1-blend);
+        normal=OceanWorld.Unit(Vector2.Lerp(normal,OceanWorld.Unit(point),blend),normal);
+    }
+
     void Coast(float dt,float throttle)
     {
         shore=default;
@@ -184,15 +201,7 @@ public sealed class Sailing(int rig,Archipelago world)
             }
             var normal=OceanWorld.Unit(rel,Forward);
             float gap=rel.Length()-p.Radius;
-            if (p.Kind==PlaceKind.Harbor)
-            {
-                var offset=rel-new Vector2(157,245);
-                var point=offset-Vector2.Clamp(offset,new(-49,-130),new(49,130));
-                float dock=point.Length()-16;
-                float blend=Math.Clamp(.5f+(gap-dock)/160,0,1);
-                gap+=(dock-gap)*blend-80*blend*(1-blend);
-                normal=OceanWorld.Unit(Vector2.Lerp(normal,OceanWorld.Unit(point),blend),normal);
-            }
+            if (p.Kind==PlaceKind.Harbor) Pier(rel,ref gap,ref normal);
             if (p.Shape is { } island)
             {
                 if (!island.Overlap(rel,198,out normal,out float depth)) continue;

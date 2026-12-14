@@ -59,11 +59,17 @@ partial class Soundtrack : AudioStreamPlayer
             {
                 if ((boat.Events&action)==0 || hit && action is Maneuver.Dash or Maneuver.Breaker) continue;
                 if (action==Maneuver.Smash && cue.Playing && cue.GetPlaybackPosition()<.063f) continue;
-                cue.VolumeLinear=VolumeLinear*(action==Maneuver.Impact?boat.Impact:.83f);
+                cue.VolumeLinear=VolumeLinear*(action switch
+                {
+                    Maneuver.Impact=>boat.Impact,
+                    Maneuver.Countdown=>.46f+.024f*(15-boat.Hunt!.Remaining),
+                    Maneuver.Escape when (boat.Events&Maneuver.Repair)!=0=>.35f,
+                    _=>.83f
+                });
                 cue.PitchScale=action switch
                 {
                     Maneuver.Smash=>1+Math.Min(8,boat.Hunt!.Streak)*.066f,
-                    Maneuver.Sunk or Maneuver.Victory or Maneuver.Repair or Maneuver.Warning=>1,
+                    Maneuver.Sunk or Maneuver.Victory or Maneuver.Repair or Maneuver.Warning or Maneuver.Escape=>1,
                     _=>.97f+.06f*Mathf.Sin(boat.Time*21)
                 };
                 cue.Play();

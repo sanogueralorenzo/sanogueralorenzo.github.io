@@ -3,28 +3,33 @@ namespace BoatsNBeasts.Core;
 
 public enum Beast { Shark, Jelly, Phantom, Serpent }
 
+public enum Splash { Foam, Dash, Shield, Damage }
+
 public struct Pursuer
 {
     public Beast Kind;
     public Vector2 At, Heading;
-    public float Age, Speed, Phase, ChargeLength;
+    public float Age, Speed, Phase, ChargeLength, Hold;
+    public bool Hunter;
     public readonly float Size=>Kind switch { Beast.Phantom=>57, Beast.Serpent=>45, Beast.Jelly=>34, _=>27 };
     public readonly bool Winding=>Kind==Beast.Serpent && Age<Survival.WarningTime;
 }
 
-public sealed class Survival(uint seed)
+public sealed partial class Survival(uint seed)
 {
-    public const int Duration=300, MaxHull=5, RepairCost=6, Capacity=256;
+    public const int Duration=300, MaxHull=5, RepairCost=6, DashCredit=2, Capacity=256;
     public const float WarningTime=.85f, DashTime=.45f, Grace=2.25f;
     readonly Pursuer[] pack=new Pursuer[Capacity];
-    readonly List<(Vector2 At,bool Foam)> splashes=new();
+    readonly List<(Vector2 At,Splash Kind)> splashes=new();
     SeedRandom rng=new(seed);
-    int count,formation;
+    int count;
+    float scatter;
     double elapsed;
-    float nextPack=4.5f,nextSerpent=122,nextRush=19;
+    float nextPack=4.5f,nextSerpent=122;
     public ReadOnlySpan<Pursuer> Pack=>pack.AsSpan(0,count);
-    public IReadOnlyList<(Vector2 At,bool Foam)> Splashes=>splashes;
+    public IReadOnlyList<(Vector2 At,Splash Kind)> Splashes=>splashes;
     public float Time=>(float)elapsed;
+    public int Seconds=>(int)elapsed;
     public float Remaining=>(float)(Duration-elapsed);
     public int Tide=>Math.Min(4,(int)elapsed/60);
     public int Hull {get;private set;}=MaxHull;
@@ -34,7 +39,6 @@ public sealed class Survival(uint seed)
     public int BestStreak {get;private set;}
     public float Shield {get;private set;}
     public float Dash {get;private set;}
-    public float RushIn=>nextRush-Time;
     public Beast LastHit {get;private set;}
     public bool Won=>elapsed>=Duration && Hull>0;
     public bool Over=>Hull==0 || Won;
@@ -42,8 +46,14 @@ public sealed class Survival(uint seed)
     internal Maneuver Advance(float dt,Sailing boat,Vector2 previous)
     {
         splashes.Clear();
+        int second=Seconds;
         elapsed=Math.Min(Duration,elapsed+dt);
-        var events=Maneuver.None;
+        if (Won)
+        {
+            count=0;
+            return Maneuver.Victory;
+        }
+        var events=Remaining<=15 && second!=Seconds ? Maneuver.Countdown : Maneuver.None;
         Shield=Math.Max(0,Shield-dt);
         Dash=Math.Max(0,Dash-dt);
         if ((boat.Events&Maneuver.Dash)!=0)
@@ -51,7 +61,15 @@ public sealed class Survival(uint seed)
             Dash=DashTime;
             Streak=0;
         }
-        for(int i=0;i<count;i++) pack[i].At-=boat.Shift;
+        if (boat.Shift!=default)
+        {
+            for(int i=0;i<count;i++) pack[i].At-=boat.Shift;
+            origin-=boat.Shift;
+        }
+        bool carve=(boat.Events&Maneuver.Breaker)!=0;
+        bool vortex=(boat.Events&Maneuver.Whirlpool)!=0;
+        if (vortex) scatter=.65f;
+        else scatter=Math.Max(0,scatter-dt);
         Separate(dt);
         for(int i=count-1;i>=0;i--)
         {
@@ -59,11 +77,13 @@ public sealed class Survival(uint seed)
             var from=enemy.At-previous;
             Move(ref enemy,boat,dt);
             var to=enemy.At-boat.Position;
-            if (to.LengthSquared()>3400*3400 || enemy.Age>10 ||
+            if (to.LengthSquared()>3600*3600 || enemy.Age>10 ||
+                carve && enemy.Hunter && to.LengthSquared()<1200*1200 ||
+                scatter>0 && to.LengthSquared()<460*460 ||
                 enemy.Kind==Beast.Serpent && (enemy.Age-WarningTime)*enemy.Speed>=enemy.ChargeLength ||
                 Blocked(boat.World,enemy.At,enemy.Size))
             {
-                if (to.LengthSquared()<1700*1700) splashes.Add((enemy.At,true));
+                if (to.LengthSquared()<1700*1700) splashes.Add((enemy.At,Splash.Foam));
             }
             else
             {
@@ -72,16 +92,14 @@ public sealed class Survival(uint seed)
                 float t=Math.Clamp(-Vector2.Dot(from,travel)/Math.Max(.001f,travel.LengthSquared()),0,1);
                 float range=enemy.Size+(Dash>0 ? 116 : 34);
                 if ((from+travel*t).LengthSquared()>=range*range) continue;
-                splashes.Add((enemy.At,false));
+                splashes.Add((enemy.At,Dash>0 ? Splash.Dash : Shield>0 ? Splash.Shield : Splash.Damage));
                 events|=Contact(enemy.Kind);
             }
             pack[i]=pack[--count];
         }
-        if (Over) return Won ? Maneuver.Victory : Maneuver.Sunk;
-        if (Time>=nextRush) Rush(boat);
-        if (Time>=nextPack && Time<Duration-1) SendPack(boat);
-        if (Time>=nextSerpent && Time<Duration-1.2f && LaunchSerpent(boat)) events|=Maneuver.Warning;
-        return events;
+        if (Hull==0) return Maneuver.Sunk;
+        if ((events&Maneuver.Damage)!=0 || (boat.Events&Maneuver.Impact)!=0) clean=false;
+        return events|Direct(boat);
     }
 
     Maneuver Contact(Beast kind)
@@ -96,24 +114,40 @@ public sealed class Survival(uint seed)
         }
         BestStreak=Math.Max(BestStreak,++Streak);
         Banished++;
-        if (Hull==MaxHull || ++Repairs<RepairCost) return Maneuver.Smash;
-        Repairs=0;
-        Hull++;
-        return Maneuver.Smash|Maneuver.Repair;
+        return Streak<=DashCredit ? Maneuver.Smash|Mend(1) : Maneuver.Smash;
     }
 
-    static bool Blocked(Archipelago world,Vector2 at,float size)
+    Maneuver Mend(int points)
+    {
+        if (Hull==MaxHull) return Maneuver.None;
+        Repairs+=points;
+        if (Repairs<RepairCost) return Maneuver.None;
+        Hull++;
+        Repairs=Hull==MaxHull ? 0 : Repairs-RepairCost;
+        return Maneuver.Repair;
+    }
+
+    static bool Blocked(Archipelago world,Vector2 at,float size,bool route=false)
     {
         foreach(var place in world.Islands.Values)
         {
+            if (place.Kind==PlaceKind.Whirlpool) continue;
             var delta=at-place.Position;
-            float bound=place.Radius*1.04f+size;
+            float bound=place.Radius*1.04f+size+(place.Kind==PlaceKind.Harbor?160:0);
             if (delta.LengthSquared()>bound*bound) continue;
             if (place.Shape is { } island)
             {
-                if (delta.Length()<=island.Point(MathF.Atan2(delta.Y,delta.X)).Length()*1.04f+size) return true;
+                if (route ? island.Overlap(delta,size,out _,out _)
+                    : delta.Length()<=island.Point(MathF.Atan2(delta.Y,delta.X)).Length()*1.04f+size) return true;
+                continue;
             }
-            else if (place.Kind!=PlaceKind.Rock) return true;
+            float gap=delta.Length()-place.Radius;
+            if (place.Kind==PlaceKind.Harbor)
+            {
+                var normal=OceanWorld.Unit(delta);
+                Sailing.Pier(delta,ref gap,ref normal);
+            }
+            if (gap<size) return true;
         }
         return false;
     }
@@ -124,12 +158,12 @@ public sealed class Survival(uint seed)
         for(int i=0;i<count;i++)
         {
             ref var a=ref pack[i];
-            if (a.Kind!=Beast.Shark) continue;
+            if (a.Kind!=Beast.Shark || a.Age<a.Hold) continue;
             for(int j=0;j<i;j++)
             {
                 ref var b=ref pack[j];
                 var delta=a.At-b.At;
-                if (delta.LengthSquared()>=88*88 || b.Kind!=Beast.Shark) continue;
+                if (delta.LengthSquared()>=88*88 || b.Kind!=Beast.Shark || b.Age<b.Hold) continue;
                 float distance=delta.Length();
                 var push=delta*((88-distance)*Math.Min(.5f,dt*12)/Math.Max(1,distance));
                 a.At+=push;
@@ -143,7 +177,7 @@ public sealed class Survival(uint seed)
         enemy.Age+=dt;
         if (enemy.Winding) return;
         if (enemy.Kind==Beast.Serpent) dt=Math.Min(dt,enemy.Age-WarningTime);
-        if (enemy.Kind==Beast.Shark)
+        if (enemy.Kind==Beast.Shark && enemy.Age>=enemy.Hold)
         {
             var delta=boat.Position-enemy.At;
             float distance=delta.Length();
@@ -158,39 +192,21 @@ public sealed class Survival(uint seed)
         enemy.At+=enemy.Heading*(enemy.Speed*dt);
     }
 
-    void Rush(Sailing boat)
-    {
-        var forward=boat.Forward;
-        var side=Side(forward);
-        float gap=rng.Range(-430,430);
-        int lanes=3+Tide;
-        for(int row=0;row<4+Tide*2;row++)
-        for(int sign=-1;sign<=1;sign+=2)
-        for(int lane=0;lane<lanes;lane++)
-        {
-            float x=gap+sign*(420+lane*132+rng.Range(-36,36));
-            float y=1670+row*123+lane*45+rng.Range(-30,30);
-            var at=boat.Position+forward*y+side*x;
-            Add(boat,Beast.Shark,at,-forward,rng.Range(490,620)+Tide*54);
-        }
-        nextRush+=30;
-    }
-
     void SendPack(Sailing boat)
     {
         float beat=Time%30;
-        bool finale=Time>270;
+        bool finale=Time>=285;
         if (beat>26 && !finale)
         {
             nextPack=Time+30-beat;
             return;
         }
-        float pressure=Math.Clamp(Time/Duration+(beat>18?.22f:0),0,1);
+        float pressure=Math.Clamp(Time/Duration+(beat>18?.18f:0),0,1);
         int side=rng.Index(2)*2-1;
         var ahead=boat.Forward;
         var across=Side(ahead)*side;
-        int pattern=formation++%6;
-        bool bloom=Time>25 && (pattern==2 || Tide==1 && pattern==4);
+        int pattern=rng.Index(6);
+        bool bloom=Time>26 && (pattern==2 || Tide==1 && pattern==4);
         bool intercept=Time>60 && (pattern==3 || Tide>=3 && pattern==0);
         var kind=bloom ? Beast.Jelly : intercept ? Beast.Phantom : Beast.Shark;
         int number=kind switch
@@ -226,6 +242,15 @@ public sealed class Survival(uint seed)
                 var target=boat.Position+ahead*(boat.Speed*reach/pace+lane*290+offset);
                 heading=OceanWorld.Unit(target-at);
             }
+            else if (pattern==1 && Tide>0)
+            {
+                float wing=i%2==0?1:-1;
+                var flank=ahead*.78f+across*(wing*.626f);
+                at=boat.Position+flank*(1750+lane*101+wing*240)+Side(flank)*drift;
+                heading=OceanWorld.Unit(boat.Position+ahead*(1120+wing*325)-at);
+                Add(boat,kind,at,heading,speed,hold:1.45f);
+                continue;
+            }
             else
             {
                 at=boat.Position+axis*(1810+Math.Abs(lane)*60+drift)+Side(axis)*(lane*155+offset);
@@ -252,10 +277,10 @@ public sealed class Survival(uint seed)
         return true;
     }
 
-    bool Add(Sailing boat,Beast kind,Vector2 at,Vector2 heading,float speed)
+    bool Add(Sailing boat,Beast kind,Vector2 at,Vector2 heading,float speed,float hold=0,bool hunter=false)
     {
         if (count>=Capacity) return false;
-        var enemy=new Pursuer{Kind=kind,At=at,Heading=heading,Speed=speed,Phase=rng.Range(0,MathF.Tau)};
+        var enemy=new Pursuer{Kind=kind,At=at,Heading=heading,Speed=speed,Hold=hold,Hunter=hunter,Phase=rng.Range(0,MathF.Tau)};
         if (Blocked(boat.World,at,enemy.Size)) return false;
         pack[count++]=enemy;
         return true;

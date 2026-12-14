@@ -70,6 +70,11 @@ sealed class SeaSounds
                 Maneuver.Warning=>(.15f*MathF.Sin(x*(186+88*t)+2*MathF.Sin(x*5))+.09f*MathF.Sin(x*(372+176*t))
                     +.27f*rush)*MathF.Sin(MathF.PI*t/length)*(.73f+.27f*MathF.Sin(19*t)),
                 Maneuver.Repair=>Bell(t,587)+Bell(t-.084f,740)+Bell(t-.17f,880),
+                Maneuver.Rush=>(.16f*MathF.Sin(x*147)+.081f*MathF.Sin(x*220)+.052f*MathF.Sin(x*294)+.16f*low)
+                    *Math.Min(1,t*19)*MathF.Exp(-3.7f*t),
+                Maneuver.Escape=>.82f*(Bell(t,440)+Bell(t-.094f,659))+rush*.32f*MathF.Exp(-4*t),
+                Maneuver.Countdown=>.32f*MathF.Sin(390*t+7*(1-MathF.Exp(-45*t)))*MathF.Exp(-11*t)
+                    +.16f*foam*MathF.Exp(-21*t),
                 Maneuver.Victory=>Bell(t,294)+Bell(t-.12f,370)+Bell(t-.24f,440)+Bell(t-.4f,587)+Bell(t-.58f,880),
                 Maneuver.Sunk=>Bell(t,220)+Bell(t-.15f,175)+Bell(t-.35f,147)+low*1.2f*MathF.Exp(-1.5f*t),
                 _=>(low*1.6f+.27f*water+.13f*MathF.Sin(x*(61+98*t)+water*.57f))*

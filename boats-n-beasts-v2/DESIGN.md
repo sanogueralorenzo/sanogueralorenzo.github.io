@@ -5,7 +5,8 @@ A pirate survival roguelite built around steering a ship through an open archipe
 ## Development phases
 
 1. **Sailing**. Make an empty ocean worth replaying. A new player should be able to thread a channel, carve around an island, dash out of a turn and recover from a collision without learning a timing system.
-2. **Enemy swarms** (current). Survive five one-minute tides by steering, skimming shores and dashing through pursuers. Keep escape routes readable and movement responsive through the final rush.
+2. **Enemy swarms**. Survive five one-minute tides by steering, skimming shores and dashing through pursuers. Keep escape routes readable and movement responsive through the final rush.
+   - **2.5 · The Hunt** (current). Read moving openings, shake off pursuit along the coast and use whirlpools to break through the final rush. Retry a familiar chart to master its tides or start fresh.
 3. **Weapons**. Give automatic attacks distinct patterns, impact and reasons to sail differently.
 4. **Level-ups**. Offer choices that change where the captain wants to sail next.
 5. **Build synergies**. Let combinations transform a run. Test replayability on one ocean with one captain, ten weapons and twenty artifacts.

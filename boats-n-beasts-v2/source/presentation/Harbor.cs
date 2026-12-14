@@ -63,8 +63,8 @@ public partial class Game
         Compass(348,118,48);
         Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
         Text("The Cursed Seas",348,285,69,Cream,title);
-        Text("Survive five minutes of the curse",348,361,23,Mint);
-        Button("Survival   ·   5:00",348,447,()=>Start(true),408,72);
+        Text("Survive five tides of the curse",348,361,23,Mint);
+        Button("The Hunt   ·   5:00",348,447,()=>Start(true),408,72);
         Button("Free sailing",348,529,()=>Start(false),408);
         Button("Three Bells Cove",348,601,Land,408);
         Button("Controls & sound",348,673,Guide,408);
@@ -87,7 +87,7 @@ public partial class Game
             Text("Release to coast. Turn sharply to drift.",720,331,22,Cream);
             Text("Dash with Space, controller A or right click.",720,374,22,Cream);
             Text("Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
-            Text($"In survival, dash through {Survival.RepairCost} foes to repair one hull segment.",720,454,20,Mint);
+            Text("Fill six repair marks by dashing through foes or finding gaps.",720,454,20,Mint);
             Button($"Music   ·   {volume*100:0}%",720,505,()=>{
                 volume=volume>=.99f?0:Math.Min(1,volume+.25f);
                 Save();
@@ -106,7 +106,7 @@ public partial class Game
             Text($"{SteerTip}     ·     {DashTip}",720,410,21,Gold);
             Button("Resume",720,500,Back);
             Button("Controls & sound",720,574,Guide);
-            Button("Restart at harbor",720,648,()=>Start(boat.Hunt!=null));
+            Button(boat.Hunt!=null?"Retry this chart":"Restart at harbor",720,648,()=>Start(boat.Hunt!=null,boat.Hunt!=null));
             Button("Return to port",720,722,Port);
         }
     }
