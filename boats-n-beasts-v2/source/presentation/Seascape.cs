@@ -33,7 +33,7 @@ partial class Seascape : Node3D
             if(art is Whirlpool3D pool) pools.Add(pool);
             if (p.Kind==PlaceKind.Island && p.Style%2==1)
             {
-                var flock=new SeaBirds(p){Visible=false};
+                var flock=new SeaBirds(p);
                 art.AddChild(flock);
                 flocks.Add(flock);
             }
@@ -109,14 +109,11 @@ partial class Seascape : Node3D
         {
             var p=run.World.Islands[i];
             var reach=NauticalPalette.G(p.Position)-camera;
-            coast[i].Visible=Math.Abs(reach.X)<halfWidth+p.Radius+240 && Math.Abs(reach.Y)<halfDepth+p.Radius+510;
+            coast[i].Visible=Math.Abs(reach.X)<halfWidth+p.Radius+275 && Math.Abs(reach.Y)<halfDepth+p.Radius+585;
             coast[i].Position=NativeStage3D.Point(p.Position);
         }
         foreach(var flock in flocks)
-        {
-            if (sailing) flock.Advance(dt,Clock,run);
-            else flock.Visible=false;
-        }
+            if (flock.IsVisibleInTree()) flock.Advance(Clock);
         stage.SetWhirlpools(beach==null ? pools : Array.Empty<Whirlpool3D>());
         bool near=sailing && V2.DistanceSquared(run.Position,run.World.Berth)<410*410;
         harbor.Animate(Clock,0,1,near ? 1:null);

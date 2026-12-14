@@ -1,55 +1,47 @@
 using BoatsNBeasts.Core;
 using Godot;
-using V2=System.Numerics.Vector2;
 namespace BoatsNBeasts;
 
 partial class SeaBirds : Node3D
 {
     readonly MeshInstance3D[] gulls=[SalvageArt.Gull(),SalvageArt.Gull(),SalvageArt.Gull()];
-    readonly V2 outward;
-    float flight=-1;
+    readonly float radius,phase,rate;
 
     public SeaBirds(Place island)
     {
-        float angle=(island.Style%4-2f)*Mathf.Pi*.5f;
-        outward=new V2(Mathf.Cos(angle),Mathf.Sin(angle));
-        Position=NativeStage3D.Point(island.Shape!.Point(angle)*1.04f+outward*116);
-        foreach (var gull in gulls)
+        radius=island.Radius+128;
+        phase=island.Style*2.4f%Mathf.Tau;
+        rate=(152+island.Style%39)/radius;
+        foreach (var bird in gulls)
         {
-            AddChild(gull);
-            gull.Scale=Vector3.One*.63f;
+            AddChild(bird);
+            bird.Scale=new(.66f,.52f,.56f);
+            bird.SetInstanceShaderParameter("subject",1f);
+            for(int i=0;i<2;i++)
+            {
+                var wing=bird.GetChild<MeshInstance3D>(i);
+                wing.Scale=new(1.21f,1,1);
+                wing.SetInstanceShaderParameter("subject",1f);
+            }
         }
     }
 
-    public void Advance(float dt,float clock,Sailing boat)
+    public void Advance(float clock)
     {
-        var local=NativeStage3D.Point(boat.Position)-GlobalPosition;
-        float distance=local.LengthSquared();
-        if (dt==0 || flight>=5 && distance>22*22) flight=-1;
-        if (flight<0 && boat.Speed>130 && distance<3.6f*3.6f) flight=0;
-        if (flight>=0) flight+=dt;
-        Visible=flight>=0 ? flight<5 : distance<20*20;
-        if (!Visible) return;
-        var side=new V2(-outward.Y,outward.X);
         for(int i=0;i<gulls.Length;i++)
         {
             var bird=gulls[i];
-            float t=Math.Max(0,flight-i*.076f);
-            float lift=Mathf.SmoothStep(0,.4f,t);
-            float flap=Mathf.Sin(21*t+i)*Mathf.Lerp(.76f,.14f,Mathf.SmoothStep(.7f,1.5f,t));
-            float phase=clock*2.3f+i*3.1f;
-            float climb=2.4f*(1-Mathf.Exp(-t*1.5f));
-            bird.Scale=Vector3.One*(.63f-.62f*Mathf.SmoothStep(3.4f,4.8f,t));
-            float height=climb+flap*.052f*lift+.025f*Mathf.Sin(phase)-.022f;
-            var course=V2.Normalize(outward+side*((i-1)*.64f+.17f*Mathf.Sin(t*2)));
-            var start=side*((i-1)*71)+outward*(i==1 ? 23:-12);
-            var position=start+course*(t*(395+i*31)*Mathf.SmoothStep(0,.65f,t));
-            bird.Position=NativeStage3D.Point(position,height);
-            bird.Rotation=new(.32f*lift*Mathf.Exp(-t),-MathF.Atan2(course.X,-course.Y)+.16f*Mathf.Sin(phase*.65f),.11f*lift*Mathf.Sin(phase));
+            float beat=clock*2.1f+phase+i*2.4f;
+            float a=phase+clock*rate-i*.31f+.05f*Mathf.Sin(beat*.35f);
+            float distance=radius+(i==1?64:i==2?-43:0)+22*Mathf.Sin(beat*.45f);
+            float flutter=Mathf.Sin(clock*15+phase+i*2)*Mathf.SmoothStep(.2f,.91f,Mathf.Sin(beat*.84f));
+            float height=2.1f+i*.31f+.28f*Mathf.Sin(beat*.73f)+.04f*flutter;
+            bird.Position=new(Mathf.Cos(a)*distance*.01f,height,Mathf.Sin(a)*distance*.01f);
+            bird.Rotation=new(.07f*Mathf.Cos(beat*.73f),Mathf.Pi-a+.12f*Mathf.Cos(beat*.45f),-.31f+.12f*Mathf.Sin(beat));
             for(int wing=0;wing<2;wing++)
             {
                 float sign=wing*2-1;
-                bird.GetChild<Node3D>(wing).Rotation=new(0,-sign*1.44f*(1-lift),sign*Mathf.Lerp(-.25f,flap,lift));
+                bird.GetChild<Node3D>(wing).Rotation=new(0,-sign*.14f,sign*(.12f+flutter*.74f));
             }
         }
     }

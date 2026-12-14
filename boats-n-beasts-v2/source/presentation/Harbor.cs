@@ -146,8 +146,8 @@ public partial class Game
         {
             var stern=sea.Project(boat.Position-boat.Heading*108);
             float burst=Mathf.Sin(readyFlash*Mathf.Pi);
-            Diamond(stern,11*burst,Gold);
-            Diamond(stern,6*burst,Cream);
+            Diamond(stern,11*burst,Mint);
+            Diamond(stern,6*burst,Colors.White);
             DrawArc(dial,52+(1-readyFlash)*15,0,Mathf.Tau,72,new Color(Gold,readyFlash),2,true);
         }
         if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
