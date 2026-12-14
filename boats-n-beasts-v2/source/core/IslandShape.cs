@@ -20,9 +20,19 @@ public sealed class IslandShape
         Profile = (IslandProfile)rng.Index(5);
         if (rng.Unit() < .375f) Profile = (IslandProfile)(5 + rng.Index(3));
         bool prison = OceanWorld.IsPrisonIsland(radius, seed);
-        if (prison) Profile = IslandProfile.Compact;
+        if (prison || radius < 300) Profile = IslandProfile.Compact;
+        else if (radius < 420)
+            Profile = Profile switch
+            {
+                IslandProfile.Crescent => IslandProfile.Bean,
+                IslandProfile.Headland => IslandProfile.Lobed,
+                _ => Profile
+            };
         float aspect = Profile switch
         {
+            _ when radius < 300 => rng.Range(.85f, 1),
+            IslandProfile.Long when radius < 420 => rng.Range(.72f, .86f),
+            _ when radius < 420 => rng.Range(.82f, 1),
             IslandProfile.Compact => rng.Range(.78f, 1),
             IslandProfile.Long => rng.Range(.40f, .55f),
             IslandProfile.Bean => rng.Range(.56f, .84f),
@@ -36,10 +46,10 @@ public sealed class IslandShape
         float lean = rng.Range(-.22f, .22f), relief = rng.Range(.80f, 1.20f);
         int scallops = rng.Index(2) + 4;
         // These bay guides round the back of the inlet instead of cutting a narrow V.
-        Vector2[] bay = [new(.24f,0), new(.27f,.26f), new(.38f,.54f), new(.56f,.90f),
-            new(.30f,1.05f), new(-.20f,1), new(-.72f,.75f), new(-1,.35f),
+        Vector2[] bay = [new(.32f,0), new(.38f,.31f), new(.60f,.54f), new(.58f,.89f),
+            new(.24f,1.05f), new(-.20f,1), new(-.72f,.75f), new(-1,.35f),
             new(-1.05f,0), new(-1,-.35f), new(-.72f,-.75f), new(-.20f,-1),
-            new(.30f,-1.05f), new(.56f,-.90f), new(.38f,-.54f), new(.27f,-.26f)];
+            new(.24f,-1.05f), new(.58f,-.89f), new(.60f,-.54f), new(.38f,-.31f)];
         var guides = new Vector2[16];
         float cr = MathF.Cos(rotation), sr = MathF.Sin(rotation);
         for (int i = 0; i < guides.Length; i++)
@@ -57,7 +67,7 @@ public sealed class IslandShape
                 _ => 1
             };
             var p = Profile == IslandProfile.Crescent ? bay[i] : new Vector2(MathF.Cos(t), MathF.Sin(t)) * coast;
-            if (Profile == IslandProfile.Bean) p.Y += .65f * (1 - p.X * p.X);
+            if (Profile == IslandProfile.Bean) p.Y += (radius < 420 ? .32f : .52f) * (1 - p.X * p.X);
             // Broad seeded variation and a small guide jitter change each family's proportions.
             p *= rng.Range(.94f, 1.06f) * (1 + .045f * MathF.Cos(2 * t + phase));
             p.Y *= aspect;
@@ -77,7 +87,7 @@ public sealed class IslandShape
         // Resample by polar angle for nested terrain layers and grounded prop placement.
         // The nearest positive intersection also keeps every radial layer simple.
         contour = new Vector2[Sides];
-        float longest = 0;
+        Span<float> reaches = stackalloc float[Sides];
         float inlet = rng.Range(0,MathF.Tau);
         int points = rng.Index(3)+4;
         for (int i = 0; i < Sides; i++)
@@ -99,12 +109,39 @@ public sealed class IslandShape
                 float capes = .09f*MathF.Sin(a*points+phase) + .045f*MathF.Cos(a*9+rotation);
                 reach *= 1 + reliefScale*(capes-.32f*cove);
             }
-            contour[i] = direction * reach;
-            longest = MathF.Max(longest, reach);
+            contour[i] = direction;
+            reaches[i] = reach;
         }
-        // Radius remains the actual longest reach after smoothing.
-        for (int i = 0; i < Sides; i++) contour[i] *= radius / longest;
+        RoundCoast(reaches);
         Shore = contour.Select(p => p * 1.04f).ToArray();
+    }
+
+    void RoundCoast(ReadOnlySpan<float> reaches)
+    {
+        Span<float> smooth = stackalloc float[Sides];
+        float longest = 0;
+        const int width = 7;
+        for (int i = 0; i < Sides; i++)
+        {
+            float sum = 0;
+            for (int j = 1 - width; j < width; j++)
+                sum += reaches[(i + j + Sides) % Sides] * (width - Math.Abs(j));
+            smooth[i] = sum / (width * width);
+            longest = MathF.Max(longest, smooth[i]);
+        }
+
+        float minimumCoverage = radius switch { < 300 => .78f, < 420 => .72f, < 600 => .60f, < 900 => .53f, _ => .47f };
+        float sector = .5f * MathF.Sin(MathF.Tau / Sides);
+        float area = 0;
+        for (int i = 0; i < Sides; i++) area += sector * smooth[i] * smooth[(i + 1) % Sides];
+        float maxArea = sector * Sides * longest * longest;
+        float minArea = minimumCoverage * MathF.PI * longest * longest;
+        float fill = area < minArea ? (minArea - area) / (maxArea - area) : 0;
+        for (int i = 0; i < Sides; i++)
+        {
+            float reach = smooth[i] / longest;
+            contour[i] *= radius * MathF.Sqrt(float.Lerp(reach * reach, 1, fill));
+        }
     }
 
     static float Bump(float angle, int power) => MathF.Pow((1 + MathF.Cos(angle)) * .5f, power);
