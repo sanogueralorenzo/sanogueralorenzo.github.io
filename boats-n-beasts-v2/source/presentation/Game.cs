@@ -58,9 +58,10 @@ public partial class Game : Node2D
         music.Pause(Paused);
         QueueRedraw();
     }
+    Archipelago Ocean()=>new(playtest?1470344u:GD.Randi());
     void Start(bool together=false)
     {
-        boat=new(rig,page==Page.Port ? boat.World : new Archipelago(GD.Randi()));
+        boat=new(rig,page==Page.Port ? boat.World : Ocean());
         if (together) boat.Song.Join();
         departed=false;
         readyFlash=0;
@@ -77,8 +78,7 @@ public partial class Game : Node2D
             rayHome=true;
             Save();
         }
-        uint seed=playtest && boat==null ? 1470344u : GD.Randi();
-        boat=new(rig,new Archipelago(seed));
+        boat=new(rig,Ocean());
         if (rayHome) boat.Song.Join();
         Show(Page.Port);
         sea.Advance(0,boat,rig,false,null,still);

@@ -88,8 +88,8 @@ public partial class Game
             Text("Steer with WASD, arrows, left stick or a held click.",720,288,22,Mint);
             Text("Release to coast. Turn sharply to drift.",720,331,22,Cream);
             Text("Dash with Space, controller A or right click.",720,374,22,Cream);
-            Text("Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
-            Text(playtest?"The gold dot on the dial points home.":"Circle a glowing island in either direction to wake a sky ray.",720,454,20,Mint);
+            Text(playtest?"Press Esc or Start to pause.":"Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
+            Text(playtest?"Switch cameras here at any time.":"Circle a glowing island in either direction to wake a sky ray.",720,454,20,Mint);
             Button($"Music   ·   {volume*100:0}%",720,505,()=>{
                 volume=volume>=.99f?0:Math.Min(1,volume+.25f);
                 Save();
@@ -108,7 +108,7 @@ public partial class Game
             Text($"{SteerTip}     ·     {DashTip}",720,410,21,Gold);
             Button("Resume",720,500,Back);
             Button("Controls & sound",720,574,Guide);
-            Button("New ocean",720,648,()=>Start(boat.Song.Awake));
+            Button(playtest?"Restart voyage":"New ocean",720,648,()=>Start(boat.Song.Awake));
             Button("Return to port",720,722,Port);
         }
     }
@@ -165,7 +165,7 @@ public partial class Game
         }
         else if (underWay<3)
             Text($"{SteerTip}    ·    {DashTip}",720,816,22,new Color(Cream,Math.Min(1,3-underWay)),body,true);
-        else if (underWay<7)
+        else if (!playtest && underWay<7)
             Text("Skim the shallows to refill your dash",720,816,22,new Color(Cream,Math.Clamp(Math.Min(underWay-3,7-underWay)*2,0,1)),body,true);
     }
     public override void _Draw()
