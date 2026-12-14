@@ -1,4 +1,5 @@
 using Godot;
+using BoatsNBeasts.Core;
 
 namespace BoatsNBeasts;
 
@@ -17,7 +18,7 @@ public partial class Whirlpool3D : Node3D
         var root = new Whirlpool3D { Name = "Whirlpool", Radius = radius, Rotation = new(0, seed % 628 * .01f, 0) };
         var surface = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Scale = Vector3.One * radius,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        float spin = Mathf.Lerp(.19f,.57f,Mathf.SmoothStep(1.15f,2.8f,radius));
+        float spin = .19f * radius / (Archipelago.BaseWhirlpoolRadius * NativeStage3D.Unit);
         surface.SetInstanceShaderParameter("spin",spin);
         root.AddChild(surface);
         return root;

@@ -6,6 +6,7 @@ public sealed class Archipelago
     const float Spacing = 1270;
     const int Across = 5;
     const float Period = Across * Spacing;
+    public const float BaseWhirlpoolRadius = 172;
     public static readonly Vector2 Home = new(-120,-490), Spawn = new(195,-195);
     public readonly Place[] Islands;
     readonly Vector2[] origins;
@@ -37,9 +38,9 @@ public sealed class Archipelago
         var tide=new SeedRandom(currentSeed);
         var small=currents[tide.Index(currents.Count)];
         var distant=currents.Where(p=>Vector2.DistanceSquared(small.Position,NearestCopy(p.Position,small.Position))>=2400*2400).ToArray();
-        map.Add(small with {Radius=tide.Range(124,168)});
+        map.Add(small with {Radius=BaseWhirlpoolRadius*tide.Range(1,2)});
         if (distant.Length>0)
-            map.Add(distant[tide.Index(distant.Length)] with {Radius=tide.Range(210,268)});
+            map.Add(distant[tide.Index(distant.Length)] with {Radius=BaseWhirlpoolRadius*tide.Range(2,3)});
         Islands = map.ToArray();
         harbor=map.FindIndex(p=>p.Kind==PlaceKind.Harbor);
         origins = Islands.Select(p=>p.Position).ToArray();
