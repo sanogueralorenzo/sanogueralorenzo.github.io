@@ -6,6 +6,8 @@ namespace BoatsNBeasts;
 public partial class Game
 {
     V2? dash;
+    bool DashHeld=>Input.IsPhysicalKeyPressed(Key.Space) || Input.IsJoyButtonPressed(controller,JoyButton.A) ||
+        Input.IsMouseButtonPressed(MouseButton.Right);
     Vector2 cursor;
     enum Device { Keys, Pad, Mouse }
     Device device;

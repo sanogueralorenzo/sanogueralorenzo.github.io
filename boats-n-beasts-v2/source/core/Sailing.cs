@@ -1,7 +1,7 @@
 using System.Numerics;
 namespace BoatsNBeasts.Core;
 
-public readonly record struct Helm(Vector2 Aim,Vector2? Dash=null);
+public readonly record struct Helm(Vector2 Aim,Vector2? Dash=null,bool Hold=false);
 
 [Flags]
 public enum Maneuver
@@ -19,7 +19,11 @@ public sealed class Sailing(int rig,Archipelago world)
     public readonly IslandSong Song=new();
     public Vector2 Position=Archipelago.Spawn, Forward=Vector2.UnitX, Heading=Vector2.UnitX;
     public Vector2 Shift {get;private set;}
-    public bool TideSong;
+    public bool TideSong {get;private set;}
+    public bool Echo {get;private set;}
+    public bool WindSail;
+    public float Wind {get;private set;}
+    public void LearnSong()=>Echo=TideSong=true;
     public float Speed, Bank, Time, Impact, Boost;
     public float Power=>Math.Min(1,Speed/1500);
     public float Charge=>1-cooldown/Recharge;
@@ -30,6 +34,7 @@ public sealed class Sailing(int rig,Archipelago world)
     float cooldown,buffer,burst,eddy,surf,skim,recovery;
     string? riding,blocked;
     float slide;
+    bool ridingWind;
 
     public void Advance(float seconds,Helm helm)
     {
@@ -45,15 +50,16 @@ public sealed class Sailing(int rig,Archipelago world)
             float dt=Math.Min(seconds,1f/120);
             seconds-=dt;
             Time+=dt;
-            Step(dt,helm.Aim);
+            Step(dt,helm.Aim,helm.Hold);
         }
         Events|=Song.Listen(this);
     }
 
-    void Step(float dt,Vector2 aim)
+    void Step(float dt,Vector2 aim,bool hold)
     {
         Impact=Math.Max(0,Impact-dt*4);
         Boost=Math.Max(0,Boost-dt*2.6f);
+        bool spendEcho=Echo && cooldown>.14f && burst<=0;
         if (cooldown>0 && cooldown<=dt) Events|=Maneuver.Ready;
         cooldown=Math.Max(0,cooldown-dt);
         eddy=Math.Max(0,eddy-dt);
@@ -61,8 +67,10 @@ public sealed class Sailing(int rig,Archipelago world)
         recovery=Math.Max(0,recovery-dt);
         float throttle=Math.Min(1,aim.Length());
         var intent=OceanWorld.Unit(aim,Heading);
-        if (buffer>0 && cooldown<=0)
+        if (buffer>0 && (cooldown<=0 || spendEcho))
         {
+            if (spendEcho) Echo=false;
+            ridingWind=WindSail;
             cooldown=Recharge;
             buffer=0;
             Events=(Events&~Maneuver.Ready)|Maneuver.Dash;
@@ -76,6 +84,9 @@ public sealed class Sailing(int rig,Archipelago world)
         burst=Math.Max(0,burst-dt);
         if (burst>.065f || throttle==0 && (burst>0 || recovery>0)) intent=Forward;
         if (shore!=default && Vector2.Dot(intent,shore)<0) intent=AlongShore(intent,shore);
+        ridingWind&=hold;
+        bool drawing=ridingWind && throttle>.65f && Vector2.Dot(aim,Forward)>throttle*.5f && Impact==0;
+        Wind=Math.Clamp(Wind+(drawing?dt*2.8f:-dt*6),0,1);
         float rate=turnRate+(1-Power)*5;
         if (Speed<10 && throttle>0)
         {
@@ -95,7 +106,7 @@ public sealed class Sailing(int rig,Archipelago world)
         }
         if (burst<=0)
         {
-            float target=(Cruise+Surf*190)*throttle;
+            float target=(Cruise+Surf*190+Wind*315)*throttle;
             float response=throttle==0 ? 4.8f : Speed>Cruise ? 4.5f : rig==0 ? 7 : 5;
             if (Vector2.Dot(intent,Forward)<-.45f) target=0;
             Speed+=(target-Speed)*(1-MathF.Exp(-dt*response));
@@ -177,6 +188,7 @@ public sealed class Sailing(int rig,Archipelago world)
             {
                 if (eddy<=0 && Speed>160 && rel.Length()<p.Radius*1.1f)
                 {
+                    Echo=TideSong;
                     Events|=Maneuver.Whirlpool;
                     Speed=Math.Max(Speed,Cruise+390);
                     Boost=1;
@@ -208,6 +220,7 @@ public sealed class Sailing(int rig,Archipelago world)
                             riding=p.Id;
                             nearRide=true;
                             cooldown=0;
+                            Echo=TideSong;
                             Events|=Maneuver.Breaker;
                         }
                     }

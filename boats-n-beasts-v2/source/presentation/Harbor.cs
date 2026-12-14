@@ -145,9 +145,17 @@ public partial class Game
         if (home.Length()>120) DrawCircle(dial+home.Normalized()*48,4,Gold,true,-1,true);
         Text($"{boat.Speed*.19438f:0}",dial.X,dial.Y-4,27,boat.Surf>0?Gold:Cream,number);
         Text("KN",dial.X,dial.Y+17,12,Dim);
-        Text("DASH",198,798,16,boat.Charge>=1?Gold:Dim);
-        DrawLine(new(163,827),new(234,827),new Color(Dim,.32f),6);
-        DrawLine(new(163,827),new(163+71*boat.Charge,827),boat.Charge>=1?Gold:Mint,6);
+        if (boat.Wind>.1f) Text("WIND",98,733,16,new Color(Mint,boat.Wind),body,true);
+        Text("DASH",198,boat.TideSong?795:798,16,boat.Charge>=1?Gold:Dim);
+        if (boat.TideSong)
+        {
+            Diamond(new(175,844),8,boat.Echo?Mint:Dim);
+            if (!boat.Echo) Diamond(new(175,844),4,Ink);
+            Text("ECHO",210,844,12,boat.Echo?Mint:Dim);
+        }
+        float barY=boat.TideSong?816:827;
+        DrawLine(new(163,barY),new(234,barY),new Color(Dim,.32f),6);
+        DrawLine(new(163,barY),new(163+71*boat.Charge,barY),boat.Charge>=1?Gold:Mint,6);
         if (readyFlash>0 && boat.Charge>=1)
         {
             var stern=sea.Project(boat.Position-boat.Heading*108);
@@ -160,7 +168,8 @@ public partial class Game
         {
             Text(SeaChart.Name(sight)+"   ·   Charted",720,100,27,Gold,title,true);
             string shortcut=device switch { Device.Pad=>"Y for journal", Device.Mouse=>"Pause for journal", _=>"J for journal" };
-            Text("Slow by the shore to cross to the cove    ·    "+shortcut,720,138,18,Cream,body,true);
+            string hint=boat.WindSail?"Wind sail learned   ·   Hold dash while steering":"Slow by the shore to cross to the cove";
+            Text(hint+"    ·    "+shortcut,720,138,18,Cream,body,true);
         }
         if (Cove.Passage(boat)!=Isle.None) PassageHint();
         else if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
@@ -171,6 +180,8 @@ public partial class Game
             Text(age<2.5f?"A sky ray has joined you":"Return to port to give it a home",720,816,23,
                 new Color(Gold,Math.Clamp(Math.Min(age,5-age)*2,0,1)),body,true);
         }
+        else if (echoUsed is float spent && !boat.Echo && boat.Time-spent<3.5f)
+            Text("Skim the shallows or ride a whirlpool to refill Echo",720,816,21,Mint,body,true);
         else if (heardAt is float start)
         {
             float age=boat.Time-start;

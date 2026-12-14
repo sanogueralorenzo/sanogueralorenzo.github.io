@@ -21,6 +21,7 @@ public partial class Game : Node2D
     bool departed;
     bool rayHome;
     float readyFlash;
+    float? echoUsed;
     int rig,selection;
     readonly List<(Rect2 Bounds,Action Action)> buttons=new();
     public override void _Ready()
@@ -66,9 +67,11 @@ public partial class Game : Node2D
     Archipelago Ocean()=>new(playtest?1470344u:chart.Seed,!playtest);
     void Start(bool together=false)
     {
-        boat=new(rig,page==Page.Port ? boat.World : Ocean()) { TideSong=SongKnown };
+        boat=new(rig,page==Page.Port ? boat.World : Ocean()) { WindSail=chart.Seen==Isle.All };
+        if (SongKnown) boat.LearnSong();
         if (together) boat.Song.Join();
         sight=Isle.None;
+        echoUsed=null;
         departed=false;
         readyFlash=0;
         underWay=0;
@@ -125,7 +128,9 @@ public partial class Game : Node2D
     }
     void Sail(float dt)
     {
-        boat.Advance(dt,new(Steer(),dash));
+        bool hadEcho=boat.Echo;
+        boat.Advance(dt,new(Steer(),dash,DashHeld));
+        if (hadEcho && !boat.Echo) echoUsed??=boat.Time;
         dash=null;
         if ((boat.Events&(Maneuver.Ready|Maneuver.Breaker))!=0) readyFlash=1;
         readyFlash=Math.Max(0,readyFlash-dt*2.4f);

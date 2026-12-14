@@ -32,7 +32,7 @@ public partial class Game
         if (SongKnown)
         {
             music.Celebrate();
-            boat.TideSong=true;
+            boat.LearnSong();
         }
         Save();
     }
@@ -58,7 +58,7 @@ public partial class Game
         Text("Three Bells Cove",720,62,37,Cream,title,true);
         string phrase=cove.Phrase switch
         {
-            1=>"A low note lingers",2=>"Two voices in harmony",3=>"The keel sings with the tide",
+            1=>"A low note lingers",2=>"Two voices in harmony",3=>"Echo learned   ·   Dash again before it refills",
             _=>cove.Last!=Isle.None?"The notes drift apart":"The bridges lead to three bells"
         };
         Text(phrase,720,114,22,Gold,body,true);

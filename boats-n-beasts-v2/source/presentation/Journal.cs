@@ -13,6 +13,7 @@ public partial class Game
     {
         var found=chart.Sight(boat);
         if (found==Isle.None) return;
+        boat.WindSail=chart.Seen==Isle.All;
         music.Charted(found);
         sight=found;
         sightedAt=boat.Time;
@@ -94,6 +95,8 @@ public partial class Game
         Text(outside?"Beyond the chart":"Your ship",430,742,17,Mint);
         if (outside)
             Text($"{Math.Abs(position.X)*.01f:0} {(position.X>0?"east":"west")}   ·   {Math.Abs(position.Y)*.01f:0} {(position.Y>0?"south":"north")}",424,775,17,Cream);
-        Button("Close journal",974,734,Back,302);
+        if (SongKnown) Text("Echo   ·   Dash twice. Skim or ride a whirlpool to refill.",974,656,18,Mint);
+        if (chart.Seen==Isle.All) Text("Wind sail   ·   Hold dash while steering for more speed.",974,682,18,Gold);
+        Button("Close journal",974,756,Back,302);
     }
 }

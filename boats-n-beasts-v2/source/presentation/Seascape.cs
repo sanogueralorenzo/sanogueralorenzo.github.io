@@ -99,7 +99,7 @@ partial class Seascape : Node3D
         boat.Position=NativeStage3D.Point(at);
         DioramaSurface.Material.SetShaderParameter("vessel",new Vector3(boat.Position.X,boat.Position.Z,sailing?1:0));
         boat.Rotation=new(sailing ? run.Boost*.21f+power*.083f-run.Impact*.1f:0,-MathF.Atan2(facing.X,-facing.Y),sailing ? -run.Bank*.34f : 0);
-        sails[rig].SetInstanceShaderParameter("canvas_wind",new Vector2(power,sailing ? Math.Min(1,run.Boost+run.Surf*.74f) : 0));
+        sails[rig].SetInstanceShaderParameter("canvas_wind",new Vector2(power,sailing ? Math.Min(1,run.Boost+run.Surf*.74f+run.Wind*.7f) : 0));
         ActorArt3D.AnimateBoat(boat,Clock,sailing ? run.Speed*.01f:0,0);
     }
 
