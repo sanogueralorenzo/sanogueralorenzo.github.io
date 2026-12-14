@@ -49,7 +49,8 @@ partial class Seascape : Node3D
             launch=sailing && !still && !isSailing ? camera-NauticalPalette.G(run.Position) : default;
         }
         isSailing=sailing;
-        if (sailing) wake.Advance(run);
+        ray.Advance(run,Clock,dt,sailing,beach==null);
+        if (sailing) wake.Advance(run,ray.At);
         hero.Visible=cove.Visible=beach!=null;
         islands.Visible=beach==null;
         for(int i=0;i<vessels.Length;i++) vessels[i].Visible=i==rig;
@@ -95,7 +96,6 @@ partial class Seascape : Node3D
         stage.Follow(camera+shake,size*GetViewport().GetVisibleRect().Size.Y/900);
         UpdateCoast(run,sailing,beach==null);
         stage.Advance(Clock,night);
-        ray.Advance(run,Clock,dt,sailing,beach==null);
         boat.Position=NativeStage3D.Point(at);
         DioramaSurface.Material.SetShaderParameter("vessel",new Vector3(boat.Position.X,boat.Position.Z,sailing?1:0));
         boat.Rotation=new(sailing ? run.Boost*.21f+power*.083f-run.Impact*.1f:0,-MathF.Atan2(facing.X,-facing.Y),sailing ? -run.Bank*.34f : 0);

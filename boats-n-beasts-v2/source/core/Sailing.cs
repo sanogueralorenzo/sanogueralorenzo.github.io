@@ -120,7 +120,7 @@ public sealed class Sailing(int rig,Archipelago world)
     {
         var tangent=new Vector2(-normal.Y,normal.X);
         float side=Vector2.Dot(aim,tangent);
-        if (slide==0 || Math.Abs(side)>.82f)
+        if (slide==0 || Math.Abs(side)>.6f)
         {
             if (Math.Abs(side)<.24f) side=Vector2.Dot(Forward,tangent);
             slide=side<0 ? -1 : 1;

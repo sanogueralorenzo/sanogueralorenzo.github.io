@@ -5,7 +5,8 @@ namespace BoatsNBeasts;
 
 partial class SkyRay : MeshInstance3D
 {
-    V2 at;
+    public V2 At { get; private set; }
+    float flank=1;
     float yaw;
     public override void _Ready()
     {
@@ -68,6 +69,12 @@ partial class SkyRay : MeshInstance3D
         float bob=.2f*MathF.Sin(clock*2.3f);
         var forward=boat.Forward;
         var side=new V2(-forward.Y,forward.X);
+        if (reset)
+        {
+            flank=boat.Song.Island is string id && boat.World.Islands.TryGetValue(id,out var island)
+                && V2.Dot(side,island.Position-boat.Position)>0 ? -1:1;
+        }
+        side*=flank;
         float wave=clock*.86f;
         var target=boat.Position-forward*155+side*(277+34*MathF.Sin(wave));
         if (!sailing)
@@ -75,10 +82,10 @@ partial class SkyRay : MeshInstance3D
             target=new(-254+72*MathF.Cos(wave),-87+42*MathF.Sin(wave));
             forward=new(-MathF.Sin(wave),.58f*MathF.Cos(wave));
         }
-        at=reset?target:V2.Lerp(at-boat.Shift,target,1-MathF.Exp(-dt*8));
+        At=reset?target:V2.Lerp(At-boat.Shift,target,1-MathF.Exp(-dt*8));
         float heading=-MathF.Atan2(forward.X,-forward.Y);
         yaw=reset?heading:Mathf.LerpAngle(yaw,heading,1-MathF.Exp(-dt*7));
-        Position=NativeStage3D.Point(at,sailing?Mathf.Lerp(-.5f,1.65f+bob,rise):1.16f+bob);
+        Position=NativeStage3D.Point(At,sailing?Mathf.Lerp(-.5f,1.65f+bob,rise):1.16f+bob);
         Rotation=new(.07f*MathF.Cos(clock*2.3f)+.48f*(1-rise),yaw,sailing?-.35f*boat.Bank:.23f);
         Scale=Vector3.One*(sailing?.94f:.67f);
     }

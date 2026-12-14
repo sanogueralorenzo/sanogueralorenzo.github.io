@@ -5,15 +5,18 @@ namespace BoatsNBeasts;
 
 partial class Wake
 {
-    void SingingShore(Sailing boat)
+    void SingingShore(Sailing boat,V2 ray)
     {
         var song=boat.Song;
-        float fade=song.Awake?Math.Max(0,1-(boat.Time-song.WokeAt)*.62f):1;
+        float age=boat.Time-song.WokeAt;
+        float fade=song.Awake?Math.Max(0,1-age*.62f):1;
         if (fade<=0) return;
         foreach(var island in boat.World.Islands.Values)
         {
-            if (!island.Sings || V2.Distance(boat.Position,island.Position)>island.Radius+1860) continue;
+            if (!island.Sings || !song.Awake && V2.Distance(boat.Position,island.Position)>island.Radius+1860) continue;
             bool active=song.Island==island.Id;
+            if (song.Awake && !active) continue;
+            bool Lit(float angle)=>active && (song.Awake || Mathf.PosMod(angle-song.Start,Mathf.Tau)<=song.Span);
             float clock=boat.Time;
             var shore=island.Shape!.Shore;
             water.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip,spray);
@@ -24,25 +27,43 @@ partial class Wake
                 var dir=new V2(MathF.Cos(a),MathF.Sin(a));
                 float edge=48+MathF.Sin(phase)*8;
                 var p=island.Position+shore[i%shore.Length]+dir*edge;
-                bool lit=active && (song.Awake || Mathf.PosMod(a-song.Start,Mathf.Tau)<=song.Span);
+                bool lit=Lit(a);
                 float light=fade*(.74f+.21f*MathF.Cos(phase));
-                water.SurfaceSetColor(lit?new(1.9f,.85f,.09f,light):new(.18f,1.36f,1.69f,light*.62f));
+                water.SurfaceSetColor(lit?new(1.9f,.67f,.04f,light):new(.18f,1.36f,1.69f,light*.62f));
                 water.SurfaceAddVertex(NativeStage3D.Point(p,.064f));
                 water.SurfaceSetColor(new(.27f,.22f,1.6f,0));
                 water.SurfaceAddVertex(NativeStage3D.Point(p+dir*(lit?120:80),.064f));
             }
             water.SurfaceEnd();
             water.SurfaceBegin(Mesh.PrimitiveType.Triangles,spray);
+            if (song.Awake)
+            {
+                for(int i=0;i<18;i++)
+                {
+                    float t=age*1.6f-i*.027f;
+                    if (t<0 || t>1) continue;
+                    float arc=MathF.Sin(t*Mathf.Pi);
+                    var pos=V2.Lerp(island.Position,ray,t);
+                    float height=1+3.7f*arc;
+                    Star(pos,height,(i==0?37:13-i*.5f)*(.4f+arc),new(2,1.45f,.39f,(1-i*.045f)*Math.Min(1,arc*5)));
+                }
+            }
             for(int i=0;i<48;i++)
             {
                 float a=i*Mathf.Tau/48;
                 float beat=clock*(1.6f+i%4*.44f)+i*8;
                 float pulse=.5f+.5f*MathF.Cos(beat);
-                bool lit=active && (song.Awake || Mathf.PosMod(a-song.Start,Mathf.Tau)<=song.Span);
+                bool lit=Lit(a);
                 var dir=new V2(MathF.Cos(a),MathF.Sin(a));
                 var pos=island.Position+shore[i*shore.Length/48]+dir*(75+37*MathF.Sin(beat*.5f));
-                float rise=.12f+pulse*(lit?1.05f:.53f)+(1-fade)*3;
-                float size=(i%4==0?25:11)*(.56f+.56f*pulse)*fade;
+                float rise=.12f+pulse*(lit?1.05f:.53f);
+                if (song.Awake)
+                {
+                    float flight=Mathf.SmoothStep(0,1,(1-fade)*1.7f-i%5*.09f);
+                    pos=V2.Lerp(pos,ray+dir*(52+60*pulse),flight);
+                    rise+=MathF.Sin(flight*Mathf.Pi)*(1.4f+pulse)+flight;
+                }
+                float size=(i%4==0?25:11)*(.56f+.56f*pulse)*MathF.Sqrt(fade);
                 Star(pos,rise,size,lit?new(2,1.32f,.34f,fade):new(.53f,1.76f,2,fade));
             }
             water.SurfaceEnd();
