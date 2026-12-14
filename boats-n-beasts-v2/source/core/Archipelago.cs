@@ -3,7 +3,7 @@ namespace BoatsNBeasts.Core;
 
 public sealed class Archipelago
 {
-    const float Spacing = 1270;
+    const float Spacing = 1600;
     const int Across = 5;
     const float Period = Across * Spacing;
     public const float BaseWhirlpoolRadius = 172;
@@ -24,13 +24,13 @@ public sealed class Archipelago
         {
             var at = new Vector2(Spacing*x+rng.Range(-240,240),Spacing*y+rng.Range(-300,300));
             var kind = rng.Index(8) switch { 0=>PlaceKind.Whirlpool, 1=>PlaceKind.Rock, _=>PlaceKind.Island };
-            float radius = kind switch { PlaceKind.Whirlpool=>0, PlaceKind.Rock=>72, _=>rng.Range(148,305) };
+            float radius = kind switch { PlaceKind.Whirlpool=>0, PlaceKind.Rock=>72, _=>IslandRadius(rng.Unit()) };
             uint style = styles[(map.Count+currents.Count)%styles.Length];
             if (x==0 && y==0) { kind=PlaceKind.Harbor; at=Home; radius=280; style=147; }
-            if (x==1 && y==0) { kind=PlaceKind.Island; at=new(1110,-670); radius=205; style=282; }
-            if (x==1 && y==1) { kind=PlaceKind.Island; at=new(830,348); radius=159; style=921; }
-            if (x==2 && y==0) { kind=PlaceKind.Island; at=new(2480,335); radius=282; style=590; }
-            if (x==-1 && y==0) { kind=PlaceKind.Whirlpool; at=new(-1050,-30); radius=0; }
+            if (x==1 && y==0) { kind=PlaceKind.Island; at=new(1450,-555); radius=275; style=282; }
+            if (x==1 && y==1) { kind=PlaceKind.Island; at=new(990,470); radius=240; style=921; }
+            if (x==2 && y==0) { kind=PlaceKind.Island; at=new(3150,370); radius=420; style=590; }
+            if (x==-1 && y==0) { kind=PlaceKind.Whirlpool; at=new(-1320,-30); radius=0; }
             var place=new Place($"{x}:{y}",kind,at,radius,style);
             if (kind==PlaceKind.Whirlpool) currents.Add(place);
             else map.Add(place);
@@ -45,6 +45,12 @@ public sealed class Archipelago
         harbor=map.FindIndex(p=>p.Kind==PlaceKind.Harbor);
         origins = Islands.Select(p=>p.Position).ToArray();
     }
+    static float IslandRadius(float roll) => roll switch
+    {
+        < .25f => float.Lerp(240,280,roll/.25f),
+        < .80f => float.Lerp(280,350,(roll-.25f)/.55f),
+        _ => float.Lerp(350,420,(roll-.80f)/.20f)
+    };
     public static Vector2 NearestCopy(Vector2 origin,Vector2 at)
     {
         Vector2 n=(at-origin)/Period;
