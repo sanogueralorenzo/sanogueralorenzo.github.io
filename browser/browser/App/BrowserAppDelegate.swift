@@ -86,7 +86,7 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     func createWindow(restoring state: BrowserWindowState? = nil, welcome: Bool = false) {
         guard let owner else { return }
         let store = owner.makeStore(restoring: state)
-        store.showsWelcome = welcome
+        if welcome { store.welcome = BrowserWelcome() }
         owner.prewarmContentBlocking(in: store.activeSpace.id)
         let window = makeWindow(restoring: state)
         windows[store.id] = window

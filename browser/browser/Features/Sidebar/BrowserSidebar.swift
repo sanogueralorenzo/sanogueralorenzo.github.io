@@ -32,11 +32,6 @@ struct BrowserSidebar: View {
         .focusEffectDisabled()
         .frame(width: store.sidebarWidth)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: SidebarGeometry.backdropRadius)
-            shape.fill(BrowserBrandTheme.sidebarBackdrop)
-                .overlay { shape.strokeBorder(BrowserBrandTheme.line, lineWidth: 0.75) }
-        }
         .overlay(alignment: .trailing) { resizeHandle }
         .sheet(
             isPresented: $showsSpaceEditor, onDismiss: { store.sidebarEditorPresented = false },

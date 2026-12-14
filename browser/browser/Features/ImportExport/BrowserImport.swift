@@ -103,11 +103,13 @@ struct BrowserImport {
 }
 
 extension BrowserStore {
-    func finishSetup(_ spaces: [BrowserSpace], blocking: Bool?) throws {
-        guard !isClosed, !activeSpace.isPrivate, !spaces.isEmpty else { throw BrowserImport.Failure.empty }
+    func finishSetup(importing imported: [BrowserSpace]? = nil) throws {
+        let setup = welcome
+        var additions = imported ?? []
+        if let setup, imported == nil || setup.customized { additions.insert(contentsOf: setup.spaces, at: 0) }
+        guard !isClosed, !activeSpace.isPrivate, !additions.isEmpty else { throw BrowserImport.Failure.empty }
         var next = session
-        var additions = spaces
-        if showsWelcome, next.spaces.count == 1, activeSpace == BrowserSpace(id: activeSpace.id) {
+        if setup != nil, next.spaces.count == 1, activeSpace == BrowserSpace(id: activeSpace.id) {
             additions[0].id = activeSpace.id
             next.spaces.removeAll()
         }
@@ -126,19 +128,18 @@ extension BrowserStore {
             additions[index].name = name
         }
         next.spaces += additions
-        if let blocking { next.preferences.blocksContent = blocking }
+        if let setup { next.preferences.blocksContent = setup.blocking }
         try next.validate()
-        let welcome = showsWelcome
         session = next
-        if blocking == false {
+        if setup?.blocking == false {
             owner.contentBlockers[activeSpace.id]?.setEnabled(false)
             reloadContentBlocking()
         }
         importPresented = false
         selectSpace(additions[0].id)
-        if welcome {
+        if setup != nil {
             showsFirstShortcuts = true
-            presentAddress(newTab: true)
+            presentAddress(target: .newTab)
         }
         changed()
     }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct BrowserSetupSidebar: View {
+struct BrowserSetupPreview: View {
     let spaces: [BrowserSpace]
     @Binding var selection: UUID?
     let space: BrowserSpace
@@ -42,7 +42,7 @@ struct BrowserSetupSidebar: View {
                 }.lineLimit(1)
             }
         }
-        .padding(14).padding(.top, 32)
+        .padding(14)
         .background(BrowserBrandTheme.surface, in: RoundedRectangle(cornerRadius: 18))
     }
 
@@ -73,7 +73,7 @@ struct BrowserSetupPins: View {
     var body: some View {
         let pins = space.pinnedTabs
         VStack(alignment: .leading, spacing: 16) {
-            Text("Pin your favorites").font(.title.bold())
+            Text("Choose favorites").font(.title.bold())
             Text("Choose up to eight sites for \(BrowserSpace.normalizedName(space.name)). You can pin more later with ⌘D.")
                 .foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
@@ -98,7 +98,7 @@ struct BrowserSetupPins: View {
                 Button(pin.url?.absoluteString ?? pin.title, systemImage: "minus.circle") { remove(pin) }
                     .lineLimit(1).buttonStyle(.plain)
             }
-        }.controlSize(.large)
+        }.controlSize(.regular)
     }
 
     private func add(_ name: String, _ url: URL) {

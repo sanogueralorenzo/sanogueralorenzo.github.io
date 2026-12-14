@@ -1,9 +1,28 @@
 import SwiftUI
 
+struct BrowserSidebarPanel: ViewModifier {
+    var progress: CGFloat = 1
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                let shape = RoundedRectangle(cornerRadius: SidebarGeometry.backdropRadius)
+                shape.fill(BrowserBrandTheme.sidebarBackdrop)
+                    .overlay { shape.strokeBorder(BrowserBrandTheme.line, lineWidth: 0.75) }
+            }
+            .compositingGroup()
+            .shadow(
+                color: .black.opacity(reduceTransparency ? 0 : 0.24 * progress),
+                radius: 12, x: 2, y: 4
+            )
+            .padding(SidebarGeometry.inset)
+    }
+}
+
 struct BrowserSidebarSurface: View, Animatable {
     let store: BrowserStore
     let height: CGFloat
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.layoutDirection) private var layoutDirection
     var animatableData: CGFloat
 
@@ -18,13 +37,8 @@ struct BrowserSidebarSurface: View, Animatable {
         let offset = (progress - 1) * store.sidebarRegionWidth
         let left: Alignment = layoutDirection == .leftToRight ? .topLeading : .topTrailing
         BrowserSidebar(store: store)
-            .frame(height: max(0, height - SidebarGeometry.inset * 2))
-            .compositingGroup()
-            .shadow(
-                color: .black.opacity(reduceTransparency ? 0 : 0.24 * progress),
-                radius: 12, x: 2, y: 4
-            )
-            .padding(SidebarGeometry.inset)
+            .modifier(BrowserSidebarPanel(progress: progress))
+            .frame(height: height)
             .offset(x: offset)
             .allowsHitTesting(store.showsSidebar)
             .accessibilityHidden(!store.showsSidebar)
