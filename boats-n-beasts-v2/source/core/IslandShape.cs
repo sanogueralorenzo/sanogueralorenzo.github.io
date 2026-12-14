@@ -28,6 +28,8 @@ public sealed class IslandShape
             IslandProfile.Bean => rng.Range(.56f, .84f),
             _ => rng.Range(.72f, 1)
         };
+        float reliefScale = prison ? 0 : Math.Clamp((radius-420)/480,0,1);
+        aspect = MathF.Max(aspect, .56f * reliefScale);
         // A broad destination island leaves room for the full prison and its shore.
         if (prison) aspect = MathF.Max(aspect, .92f);
         float rotation = rng.Range(0, MathF.Tau), phase = rng.Range(0, MathF.Tau);
@@ -76,6 +78,8 @@ public sealed class IslandShape
         // The nearest positive intersection also keeps every radial layer simple.
         contour = new Vector2[Sides];
         float longest = 0;
+        float inlet = rng.Range(0,MathF.Tau);
+        int points = rng.Index(3)+4;
         for (int i = 0; i < Sides; i++)
         {
             float a = i * MathF.Tau / Sides;
@@ -88,6 +92,12 @@ public sealed class IslandShape
                 if (MathF.Abs(divisor) < .000001f) continue;
                 float along = Cross(start, direction) / divisor, distance = Cross(start, edge) / divisor;
                 if (along >= 0 && along <= 1 && distance > 0) reach = MathF.Min(reach, distance);
+            }
+            if (reliefScale > 0)
+            {
+                float cove = Bump(a-inlet, 9) + .75f*Bump(a-inlet-2.6f, 14);
+                float capes = .09f*MathF.Sin(a*points+phase) + .045f*MathF.Cos(a*9+rotation);
+                reach *= 1 + reliefScale*(capes-.32f*cove);
             }
             contour[i] = direction * reach;
             longest = MathF.Max(longest, reach);

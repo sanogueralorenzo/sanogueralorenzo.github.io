@@ -34,9 +34,46 @@ public static partial class EnvironmentArt3D
     private static float LandmarkRoom(Sculptor art, Vector2 center)
     {
         float room = InlandClearance(art.Footprint!, center) - art.BeachReserve;
+        if (art.JettySpace is { } jetty)
+            room = MathF.Min(room, center.DistanceTo(Geometry2D.GetClosestPointToSegment(center, jetty.Start, jetty.End)) - jetty.Width);
         return art.TreasureSpace is { } treasure
             ? MathF.Min(room, new Vector2(treasure.X, treasure.Y).DistanceTo(center) - .48f)
             : room;
+    }
+
+    static float FootprintRadius(LandmarkKind kind) => kind switch
+    {
+        LandmarkKind.Prison => 1.70f,
+        LandmarkKind.Watchtower => .82f,
+        LandmarkKind.Tavern => 1.65f,
+        LandmarkKind.SeaCave => 1.50f,
+        LandmarkKind.AncientArch => 1.20f,
+        LandmarkKind.MarketStall => 1.10f,
+        LandmarkKind.Windmill => 1.55f,
+        _ => 1.0f
+    };
+
+    static ArrayMesh? towerMesh, stallMesh;
+
+    static ArrayMesh LandmarkMesh(Action<Sculptor> build)
+    {
+        var model = new Sculptor(DefaultLandmarkSizes);
+        build(model);
+        return model.Mesh();
+    }
+
+    static void BuildLandmark(Sculptor art, LandmarkKind kind, uint seed)
+    {
+        switch (kind)
+        {
+            case LandmarkKind.Prison: Prison(art); break;
+            case LandmarkKind.Watchtower: art.Append(towerMesh ??= LandmarkMesh(Watchtower),art.Transform); break;
+            case LandmarkKind.Tavern: LanternTavern(art); break;
+            case LandmarkKind.SeaCave: SeaCave(art, seed); break;
+            case LandmarkKind.AncientArch: AncientArch(art, seed); break;
+            case LandmarkKind.MarketStall: art.Append(stallMesh ??= LandmarkMesh(MarketStall),art.Transform); break;
+            case LandmarkKind.Windmill: Windmill(art); break;
+        }
     }
 
     private static float? SettlementInterior(Sculptor art, float r, uint seed, LandmarkKind kind)
@@ -60,48 +97,30 @@ public static partial class EnvironmentArt3D
         // New landmarks include visible floors; keep them above the terrain's .20 cap.
         if (kind is not (LandmarkKind.Prison or LandmarkKind.Watchtower)) anchor.Y = .205f;
         // Include the projecting gate, wall buttresses and steps in the fitted footprint.
-        float footprint = kind switch
-        {
-            LandmarkKind.Prison => 1.70f,
-            LandmarkKind.Watchtower => .82f,
-            LandmarkKind.Tavern => 1.65f,
-            LandmarkKind.SeaCave => 1.50f,
-            LandmarkKind.AncientArch => 1.20f,
-            LandmarkKind.MarketStall => 1.10f,
-            LandmarkKind.Windmill => 1.55f,
-            _ => 1.0f
-        };
+        float footprint = FootprintRadius(kind);
         // The former prison could reach at most 1.245 world scale. Scale 4
         // gives over 10x its footprint area; never shrink a destination into a prop.
         const float prisonScale = 4f;
         if (kind == LandmarkKind.Prison && best < footprint * prisonScale) return null;
         float vegetationScale = art.HeightScale;
-        if (kind != LandmarkKind.Watchtower) art.HeightScale = 1;
+        art.HeightScale = 1;
         float scale = kind switch
         {
             LandmarkKind.Prison => prisonScale,
-            LandmarkKind.Watchtower => MathF.Min(MathF.Min(r * .48f, 3f), best / (footprint * art.HeightScale)),
+            LandmarkKind.Watchtower => MathF.Min(.78f, best / footprint),
             _ => MathF.Min(art.Sizes.ForKind(kind), best / footprint)
         };
         var old = art.PlaceProp(anchor, footprint * scale);
         float yaw = kind switch { LandmarkKind.Prison => -.32f, LandmarkKind.Windmill => .12f, LandmarkKind.Tavern => -.31f, _ => -.55f };
         art.Transform *= new Transform3D(new Basis(Vector3.Up, yaw).Scaled(Vector3.One * scale), Vector3.Zero);
         var building = art.Transform;
-        switch (kind)
-        {
-            case LandmarkKind.Prison: Prison(art); break;
-            case LandmarkKind.Watchtower: Watchtower(art); break;
-            case LandmarkKind.Tavern: LanternTavern(art); break;
-            case LandmarkKind.SeaCave: SeaCave(art, seed); break;
-            case LandmarkKind.AncientArch: AncientArch(art, seed); break;
-            case LandmarkKind.MarketStall: MarketStall(art); break;
-            case LandmarkKind.Windmill: Windmill(art); break;
-        }
+        BuildLandmark(art,kind,seed);
         art.EndProp(old);
         art.HeightScale = vegetationScale;
         float size = building.Basis.X.Length();
-        art.LandmarkSpace = (new(building.Origin.X, building.Origin.Z), footprint * size);
+        art.Landmarks.Add((new(building.Origin.X, building.Origin.Z), footprint * size));
         if (kind == LandmarkKind.Prison) PrisonJetty(art, building);
+        CoastalSites(art, r, seed, kind);
 
         var rng = new SeedRandom(seed + 117);
         int groups = Math.Clamp((int)(r * 3), 6, 16);

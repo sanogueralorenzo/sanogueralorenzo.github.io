@@ -26,7 +26,7 @@ public sealed record Place(string Id, PlaceKind Kind, Vector2 Position, float Ra
 public static class OceanWorld
 {
     public const float PrisonIslandRadius = 1200;
-    public const float MaxIslandRadius = PrisonIslandRadius;
+    public const float MaxIslandRadius = 1400;
     public static bool IsPrisonIsland(float radius, uint style) => radius >= PrisonIslandRadius && IsPrisonStyle(style);
     private static bool IsPrisonStyle(uint style) => new SeedRandom(style ^ 0xa43fu).Index(8) == 0;
     public const float IslandTreasureChance = .15f;

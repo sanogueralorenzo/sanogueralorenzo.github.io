@@ -19,8 +19,9 @@ public static partial class EnvironmentArt3D
         var placement = new Transform3D(facing.Scaled(Vector3.One * site.Scale), P(site.Center.X, .205f, site.Center.Y));
         art.Append(lighthouseMesh ??= BuildLighthouse(), placement);
         art.Lights.Add((placement * P(0,2.72f,0),site.Scale*1.32f,true));
-        art.LandmarkSpace = (site.Center, LighthouseFootprint * site.Scale);
+        art.Landmarks.Add((site.Center, LighthouseFootprint * site.Scale));
         LighthouseGrounds(art, site, radius, ref rng);
+        CoastalSites(art, radius, seed, LandmarkKind.Lighthouse);
         return new(site.Cove ? "Cove lighthouse" : "Headland lighthouse", LandmarkKind.Lighthouse, site.Scale);
     }
 
@@ -134,6 +135,7 @@ public static partial class EnvironmentArt3D
         if(last!=default)
         {
             House(art,last,.46f,.4f,true);
+            art.Landmarks.Add((new(last.X,last.Z),.60f));
             art.Lights.Add((last+P(.12f,.57f,.46f),.67f,false));
         }
         art.EndProp(saved);

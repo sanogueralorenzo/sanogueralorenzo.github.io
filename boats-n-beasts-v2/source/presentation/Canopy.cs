@@ -18,7 +18,7 @@ public static partial class EnvironmentArt3D
         }
         var old = art.PlaceProp(at, radius, worldSpace);
         var basis = new Basis(Vector3.Up, (seed % 47) * .263f).Scaled(Vector3.One * scale);
-        art.AddPlant(mesh, art.Transform * new Transform3D(basis, Vector3.Zero));
+        art.AddInstance(mesh, art.Transform * new Transform3D(basis, Vector3.Zero));
         art.EndProp(old);
     }
 

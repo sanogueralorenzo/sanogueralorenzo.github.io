@@ -109,7 +109,7 @@ partial class Seascape : Node3D
                     old.Art.QueueFree();
             chart=nearby;
             incoming.Clear();
-            foreach (var place in nearby.Values.OrderBy(p=>V2.DistanceSquared(p.Position,run.Position)))
+            foreach (var place in nearby.Values.OrderBy(p=>V2.Distance(p.Position,run.Position)-p.Radius))
             {
                 if (place.Kind==PlaceKind.Harbor) continue;
                 if (coast.TryGetValue(place.Id,out var entry)) entry.Art.Position=NativeStage3D.Point(place.Position);
@@ -127,7 +127,7 @@ partial class Seascape : Node3D
             art.Position=NativeStage3D.Point(p.Position);
             islands.AddChild(art);
             coast.Add(p.Id,(art,flock));
-            if (V2.DistanceSquared(p.Position,run.Position)>2700*2700) break;
+            if (V2.Distance(p.Position,run.Position)-p.Radius>2200) break;
         }
         pools.Clear();
         float halfWidth=size*GetViewport().GetVisibleRect().Size.X/18;

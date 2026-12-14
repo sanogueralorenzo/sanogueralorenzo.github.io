@@ -24,7 +24,7 @@ public partial class ArtSample : Node3D
     readonly LandmarkSizes landmarkSizes = new();
     // Fixed production seeds cover the eight coastline families.
     static readonly uint[] IslandStyles = [4, 6, 1, 2, 12, 32, 33, 34, 29, 5, 14, 15, 17, 197, 514, 95, 282];
-    static readonly float[] IslandSizes = [95, 200, 330, OceanWorld.MaxIslandRadius];
+    static readonly float[] IslandSizes = [270, 330, 510, 750, OceanWorld.MaxIslandRadius];
     const int LighthouseStyle = 14;
     static readonly uint[] LighthouseSamples = [590, 710, 514, 748];
     public override void _Ready()
@@ -80,7 +80,9 @@ public partial class ArtSample : Node3D
         AddChild(rocky);
         bool giant = place.Radius > 360;
         // Keep the normal camera and boat scale; make room for the giant footprint.
-        rocky.Position = giant ? new(1, 0, 0) : new(4, 0, .4f);
+        rocky.Position = giant
+            ? new Vector3(-3.8f,0,.4f) - NativeStage3D.Point(place.Shape!.Shore.MinBy(p => p.X))
+            : new(4, 0, .4f);
         stage.SetWhirlpools(rocky is Whirlpool3D vortex ? new[] { vortex } : System.Array.Empty<Whirlpool3D>());
         boat.Position = giant ? new(-6.3f, 0, 4.6f) : Vector3.Zero;
         home.Visible = !giant;
@@ -110,10 +112,10 @@ public partial class ArtSample : Node3D
         switch (key.Keycode)
         {
             case Key.S: whirlpool = true; beachReference = false; close = true; break;
-            case Key.W: beachReference = false; islandStyle = 8; islandSize = 3; variant = 0; close = false; break;
+            case Key.W: beachReference = false; islandStyle = 8; islandSize = IslandSizes.Length - 1; variant = 0; close = false; break;
             case Key.E: beachReference = false; islandStyle = 9; islandSize = 1; variant = 0; close = false; break;
             case Key.R:
-                int current = beachReference || previousWhirlpool || islandStyle != LighthouseStyle || islandSize != 2
+                int current = beachReference || previousWhirlpool || islandStyle != LighthouseStyle || islandSize != 1
                     ? -1 : Array.IndexOf(LighthouseSamples, IslandStyles[LighthouseStyle] + variant);
                 SelectLighthouse(LighthouseSamples[(current + 1) % LighthouseSamples.Length]);
                 break;
@@ -147,7 +149,7 @@ public partial class ArtSample : Node3D
     }
     void SelectLandmark(int style)
     {
-        beachReference = false; islandStyle = style; islandSize = 2; variant = 0; close = false;
+        beachReference = false; islandStyle = style; islandSize = 1; variant = 0; close = false;
     }
     void SelectLighthouse(uint seed)
     {

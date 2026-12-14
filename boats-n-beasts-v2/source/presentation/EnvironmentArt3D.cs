@@ -45,6 +45,7 @@ public static partial class EnvironmentArt3D
                 var at = new Vector3(Mathf.Cos(angle) * reach, .13f, Mathf.Sin(angle) * reach);
                 Shrub(art, at, rng.Range(.12f, .20f) * r, rng.Next());
             }
+            InlandGroves(art, r, place.Style);
             ShoreGarden(art, place);
         }
         return art.Finish("Environment_" + place.Kind);
@@ -69,7 +70,7 @@ public static partial class EnvironmentArt3D
         float scale = Math.Min(1.4f, place.Radius * .005f);
         var old = art.BeginWorldProp();
         var shore = place.Shape!.Shore;
-        int count = Math.Clamp((int)(place.Radius / 11), 14, 42);
+        int count = Math.Clamp((int)(place.Radius / 11), 14, 112);
         for (int i = 0; i < count; i++)
         {
             int index = (i * shore.Length / count + (int)(place.Style % 53)) % shore.Length;
@@ -82,7 +83,7 @@ public static partial class EnvironmentArt3D
             float rear = 1 - Mathf.SmoothStep(-.55f, .35f, point.Normalized().Y);
             if (rear < .2f && MathF.Sin(i * .74f + place.Style % 9) > .18f) continue;
             float height = size * rng.Range(.52f, 1.08f) * (1 + rear * 1.54f);
-            if (art.LandmarkSpace is { } land && inner.DistanceTo(land.Center) < land.Radius * .77f) continue;
+            if (art.Occupied(inner,size*.42f)) continue;
             var at = P(inner.X, .075f, inner.Y);
             if (rear > .2f || i % 4 == 0)
             {
@@ -107,6 +108,7 @@ public static partial class EnvironmentArt3D
         }
         else if (SettlementInterior(art, r, seed, landmark) is { } scale)
             return new(LandmarkName(landmark), landmark, scale);
+        CoastalSites(art, r, seed, LandmarkKind.None);
         int kind = (int)(seed % 3);
         var rng = new SeedRandom(seed + 117);
         int count = kind == 1 ? 4 : 8;
@@ -137,18 +139,6 @@ public static partial class EnvironmentArt3D
             TreeAt(art, at, r * (kind == 0 ? rng.Range(.58f, .76f) : rng.Range(.64f, 1.03f)), rng.Next());
             Shrub(art, at + new Vector3(-r * .07f, 0, r * .02f), r * .19f, rng.Next());
         }
-        // Keep tree and rock scale familiar; add planted groups across the extra land.
-        int groups = Math.Max(0, (int)MathF.Ceiling((r * r - 3.6f * 3.6f) * .30f));
-        for (int i = 0; i < groups; i++)
-        {
-            float a = i * 2.39996f + rng.Range(-.25f, .25f), reach = r * rng.Range(.36f, .78f);
-            var at = new Vector3(MathF.Cos(a) * reach, .14f, MathF.Sin(a) * reach);
-            Rock(art, at, new(r * .30f, r * rng.Range(.30f, .58f), r * .28f), rng.Next(), moss: true);
-            TreeAt(art, at + new Vector3(r * .05f, .01f, -r * .03f), r * rng.Range(.60f, .86f), rng.Next());
-            if (kind == 1) TreeAt(art, at + new Vector3(-r * .04f, .01f, r * .05f), r * .60f, rng.Next());
-            Shrub(art, at + new Vector3(r * .045f, 0, r * .055f), r * .22f, rng.Next());
-            Shrub(art, at + new Vector3(-r * .04f, 0, -r * .055f), r * .18f, rng.Next());
-        }
         return new(kind switch { 0 => "Ruins", 1 => "Grove", _ => "Cliffs" });
     }
 
@@ -171,13 +161,31 @@ public static partial class EnvironmentArt3D
         art.EndProp(old);
     }
 
+    static readonly ArrayMesh?[] IslandRocks = new ArrayMesh[8];
+
     private static void Rock(Sculptor art, Vector3 at, Vector3 size, uint seed, bool moss = false, bool worldSpace = false)
     {
         var rng = new SeedRandom(seed);
-        Color color = Stone.Lerp(new Color("725064"), (seed % 13) * .024f).Lightened((seed % 7) * .019f);
         var old = art.PlaceProp(at, MathF.Max(size.X, size.Z) * .80f, worldSpace);
         art.Transform *= new Transform3D(Basis.FromEuler(new(0, rng.Range(-.55f, .55f), 0)), Vector3.Zero);
-        CoastRock(art, size, color, ref rng);
+        if (art.Footprint == null)
+        {
+            Color color = Stone.Lerp(new Color("725064"), (seed % 13) * .024f).Lightened((seed % 7) * .019f);
+            CoastRock(art, size, color, ref rng);
+        }
+        else
+        {
+            uint variant = seed % (uint)IslandRocks.Length;
+            if (IslandRocks[variant] == null)
+            {
+                var rock = new Sculptor(DefaultLandmarkSizes);
+                var shape = new SeedRandom(variant + 1);
+                var tint = Stone.Lerp(new Color("725064"), variant * .04f).Lightened((variant % 4) * .038f);
+                CoastRock(rock, Vector3.One, tint, ref shape);
+                IslandRocks[variant] = rock.Mesh();
+            }
+            art.AddInstance(IslandRocks[variant]!, art.Transform * new Transform3D(Basis.FromScale(size),Vector3.Zero));
+        }
         if (moss) Shrub(art, new(0, size.Y * .94f, 0), MathF.Min(size.X, size.Z) * .23f, seed + 11);
         art.EndProp(old);
     }
@@ -236,7 +244,7 @@ public static partial class EnvironmentArt3D
         [ThreadStatic] static ActorGeometry? spare;
         readonly ActorGeometry surface;
         private readonly List<MeshInstance3D> parts = new();
-        private readonly Dictionary<ArrayMesh, List<Transform3D>> plants = new();
+        private readonly Dictionary<ArrayMesh, List<Transform3D>> instances = new();
         private bool hasGeometry;
 
         public Sculptor(LandmarkSizes sizes)
@@ -254,7 +262,13 @@ public static partial class EnvironmentArt3D
         public float HeightScale = 1;
         public float BeachReserve;
         public System.Numerics.Vector2? TreasureSpace;
-        public (Vector2 Center, float Radius)? LandmarkSpace;
+        public readonly List<(Vector2 Center, float Radius)> Landmarks = new();
+        public bool Occupied(Vector2 center, float radius)
+        {
+            foreach (var land in Landmarks)
+                if (center.DistanceTo(land.Center) < land.Radius + radius) return true;
+            return false;
+        }
         public (Vector2 Start, Vector2 End, float Width)? JettySpace;
         private int propDepth;
         private int hiddenPropDepth;
@@ -277,7 +291,7 @@ public static partial class EnvironmentArt3D
                 float available = InlandClearance(Footprint, new(at.X, at.Z)) - BeachReserve;
                 scale = MathF.Min(scale, MathF.Max(0, available) / footprintRadius);
                 var center = new Vector2(p.X * .01f, p.Y * .01f);
-                if (LandmarkSpace is { } landmark && center.DistanceTo(landmark.Center) < landmark.Radius + footprintRadius * scale)
+                if (Occupied(center,footprintRadius*scale))
                     hiddenPropDepth = propDepth + 1;
                 if (JettySpace is { } jetty && center.DistanceTo(Geometry2D.GetClosestPointToSegment(center, jetty.Start, jetty.End)) < jetty.Width + footprintRadius * scale)
                     hiddenPropDepth = propDepth + 1;
@@ -304,10 +318,10 @@ public static partial class EnvironmentArt3D
             return new(shore.X * .01f, p.Y, shore.Y * .01f);
         }
 
-        public void AddPlant(ArrayMesh mesh, Transform3D placement)
+        public void AddInstance(ArrayMesh mesh, Transform3D placement)
         {
             if (hiddenPropDepth > 0) return;
-            if (!plants.TryGetValue(mesh, out var group)) plants[mesh] = group = new();
+            if (!instances.TryGetValue(mesh, out var group)) instances[mesh] = group = new();
             group.Add(placement);
         }
 
@@ -445,7 +459,7 @@ public static partial class EnvironmentArt3D
             if (hasGeometry)
                 root.AddChild(new MeshInstance3D { Name = "matte", Mesh = Mesh() });
             foreach (var part in parts) root.AddChild(part);
-            foreach (var (mesh, group) in plants)
+            foreach (var (mesh, group) in instances)
             {
                 var batch = new MultiMesh
                 {

@@ -46,7 +46,7 @@ public sealed class Archipelago
         Islands=nearby;
     }
 
-    readonly record struct Site(PlaceKind Kind,Vector2 Offset,float Radius,uint Style,uint Priority,uint? Flock)
+    readonly record struct Site(PlaceKind Kind,Vector2 Offset,float Radius,uint Style,float Priority,uint? Flock)
     {
         public float Reach => Radius*(Kind==PlaceKind.Whirlpool ? 1.125f : 1.04f);
     }
@@ -60,14 +60,15 @@ public sealed class Archipelago
         if (x==1 && y==1) return new(PlaceKind.Island,new(-610,-1130),rng.Range(280,350),style,0,null);
         var offset=new Vector2(rng.Index(1041)-520,rng.Index(1041)-520);
         var kind=rng.Unit() switch { <.12f=>PlaceKind.Whirlpool, <.16f=>PlaceKind.Rock, _=>PlaceKind.Island };
-        float radius=kind switch
+        var (radius,priorityScale)=kind switch
         {
-            PlaceKind.Whirlpool=>BaseWhirlpoolRadius*rng.Range(1,3),
-            PlaceKind.Rock=>72,
-            _=>IslandRadius(rng.Unit())
+            PlaceKind.Whirlpool=>(BaseWhirlpoolRadius*rng.Range(1,3),1f),
+            PlaceKind.Rock=>(72f,1f),
+            _=>IslandSize(rng.Unit())
         };
         uint? flock=kind==PlaceKind.Island && rng.Unit()<.24f ? rng.Next() : null;
-        return new(kind,offset,radius,style,rng.Next(),flock);
+        if (radius>=900) offset*=.5f;
+        return new(kind,offset,radius,style,rng.Next()*priorityScale,flock);
     }
 
     Place? Generate(string id,int x,int y)
@@ -90,10 +91,12 @@ public sealed class Archipelago
         return new(id,site.Kind,at,site.Radius,site.Style) { Flock=flock };
     }
 
-    static float IslandRadius(float roll) => roll switch
+    static (float Radius,float PriorityScale) IslandSize(float roll) => roll switch
     {
-        < .25f => float.Lerp(240,280,roll/.25f),
-        < .80f => float.Lerp(280,350,(roll-.25f)/.55f),
-        _ => float.Lerp(350,420,(roll-.80f)/.20f)
+        < .25f => (float.Lerp(240,300,roll/.25f),16f),
+        < .65f => (float.Lerp(300,420,(roll-.25f)/.40f),1f),
+        < .88f => (float.Lerp(420,600,(roll-.65f)/.23f),.375f),
+        < .98f => (float.Lerp(600,900,(roll-.88f)/.10f),.20f),
+        _ => (float.Lerp(900,OceanWorld.MaxIslandRadius,(roll-.98f)/.02f),.11f)
     };
 }
