@@ -1,6 +1,20 @@
 import Foundation
 
 enum BrowserContentExtensionPatches {
+    static let requiredRulesets = ["ublock-filters", "easylist", "easyprivacy", "spa-0"]
+
+    private static let rulesetFilter = "rulesetConfig.enabledRulesets.filter(id => id !== 'spa-1')"
+
+    static func requireDefaultRules(in directory: URL) throws {
+        let file = directory.appendingPathComponent("js/background.js")
+        var source = try String(contentsOf: file, encoding: .utf8)
+        guard let range = source.range(of: rulesetFilter, options: .literal) else {
+            throw IncompatibleExtension(path: "js/background.js")
+        }
+        source.replaceSubrange(range, with: "Array.from(new Set(\(rulesetFilter).concat(\(requiredRulesets))))")
+        try Data(source.utf8).write(to: file, options: .atomic)
+    }
+
     static func apply(in directory: URL) throws {
         for (path, edits) in patches {
             try Task.checkCancellation()
@@ -54,8 +68,7 @@ enum BrowserContentExtensionPatches {
                 }
                 await loadRulesetConfig();
                 if ( self.browserStartingBlocker ) { process.wakeupRun = false; }
-                const browserRulesets = rulesetConfig.enabledRulesets.filter(id => id !== 'spa-1');
-                if ( browserRulesets.includes('spa-0') === false ) { browserRulesets.push('spa-0'); }
+                const browserRulesets = \#(rulesetFilter);
                 if ( JSON.stringify(browserRulesets) !== JSON.stringify(rulesetConfig.enabledRulesets) || rulesetConfig.strictBlockMode !== false ) {
                     rulesetConfig.enabledRulesets = browserRulesets;
                     rulesetConfig.strictBlockMode = false;

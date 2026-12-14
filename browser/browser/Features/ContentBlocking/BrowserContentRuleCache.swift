@@ -35,7 +35,7 @@ struct BrowserContentRuleCache: Sendable {
     func load(for spaceID: UUID?) async -> Entry? {
         guard let bytes = try? Data(contentsOf: stampURL),
             let stamp = try? JSONDecoder().decode(Stamp.self, from: bytes),
-            stamp.version == version, !stamp.rulesets.isEmpty,
+            stamp.version == version, BrowserContentExtensionPatches.requiredRulesets.allSatisfy(stamp.rulesets.contains),
             spaceID == nil || (spaceID == stamp.sourceID
                 && stamp.sourceHash == Self.sourceHash(in: Self.sourceDirectory(for: stamp.sourceID))),
             let store = WKContentRuleListStore(url: directory),

@@ -80,7 +80,7 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
         }
         do {
             if let rulesets = try await loadExtension(package, cached: false), !rulesets.isEmpty {
-                buildCache(rulesets: rulesets, package: package)
+                buildCache(rulesets: rulesets)
             }
         } catch {
             try? unload()
@@ -135,7 +135,7 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
         if let nativeRules { content.add(nativeRules) }
     }
 
-    private func buildCache(rulesets: [String], package: BrowserContentExtension) {
+    private func buildCache(rulesets: [String]) {
         guard let cache else { return }
         let previous = cacheBuild
         previous?.cancel()
@@ -143,8 +143,6 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
             await previous?.value
             do {
                 try await Task.sleep(for: .seconds(2))
-                _ = try await package.prepareCachedCopy()
-                try Task.checkCancellation()
                 try await cache.build(rulesets: rulesets, from: spaceID)
             } catch {}
         }
@@ -195,7 +193,11 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
             return
         case "ready":
             let rulesets = message["snapshot"].flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) }
-            finishStartup(.success(rulesets))
+            if let rulesets, !BrowserContentExtensionPatches.requiredRulesets.allSatisfy(rulesets.contains) {
+                finishStartup(.failure(BlockingError("uBlock Origin Lite did not enable the required filters.")))
+            } else {
+                finishStartup(.success(rulesets))
+            }
         case "invalidate":
             if startup == nil {
                 cacheBuild?.cancel()

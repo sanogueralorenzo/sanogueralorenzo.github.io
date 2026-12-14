@@ -3,7 +3,7 @@ import WebKit
 
 @MainActor
 final class BrowserContentExtension {
-    enum Variant: Hashable {
+    enum Variant: String, CaseIterable {
         case full
         case cached
     }
@@ -13,7 +13,7 @@ final class BrowserContentExtension {
     private let directory: URL
     private var extensions: [Variant: Task<WKWebExtension, Error>] = [:]
     private var buildingDefaults = false
-    private var cachedCopy: Task<URL, Error>?
+    private var prepared: Task<URL, Error>?
 
     init(profile: URL, package: BrowserContentPackage) {
         self.profile = profile
@@ -40,13 +40,7 @@ final class BrowserContentExtension {
     func load(_ variant: Variant) async throws -> WKWebExtension {
         if let task = extensions[variant] { return try await task.value }
         let task = Task {
-            let url: URL
-            switch variant {
-            case .full:
-                url = package.archive
-            case .cached:
-                url = try await prepareCachedCopy()
-            }
+            let url = try await prepare().appendingPathComponent(variant.rawValue, isDirectory: true)
             let webExtension = try await WKWebExtension(resourceBaseURL: url)
             guard webExtension.version == package.manifest.version
             else { throw CocoaError(.fileReadCorruptFile) }
@@ -61,18 +55,18 @@ final class BrowserContentExtension {
         }
     }
 
-    func prepareCachedCopy() async throws -> URL {
-        if let cachedCopy { return try await cachedCopy.value }
+    private func prepare() async throws -> URL {
+        if let prepared { return try await prepared.value }
         let package = package
         let directory = directory
-        let task = Task.detached(priority: .utility) {
+        let task = Task.detached(priority: .userInitiated) {
             try Self.unpack(package.archive, into: directory, version: package.manifest.sha256)
         }
-        cachedCopy = task
+        prepared = task
         do {
             return try await task.value
         } catch {
-            cachedCopy = nil
+            prepared = nil
             throw error
         }
     }
@@ -80,14 +74,10 @@ final class BrowserContentExtension {
     private nonisolated static func unpack(_ archive: URL, into directory: URL, version: String) throws -> URL {
         let files = FileManager.default
         let destination = directory.appendingPathComponent(version, isDirectory: true)
-        let manifestName = "manifest.json"
-        if let data = try? Data(contentsOf: destination.appendingPathComponent(manifestName)),
-            let manifest = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-            let background = manifest["background"] as? [String: Any],
-            background["scripts"] as? [String] == ["/js/browser-startup.js"],
-            manifest["declarative_net_request"] == nil,
-            files.isReadableFile(atPath: destination.appendingPathComponent("js/browser-startup.js").path)
-        {
+        if Variant.allCases.allSatisfy({ variant in
+            files.isReadableFile(atPath: destination.appendingPathComponent(variant.rawValue + "/manifest.json").path)
+                && files.isReadableFile(atPath: destination.appendingPathComponent(variant.rawValue + "/js/browser-startup.js").path)
+        }) {
             return destination
         }
 
@@ -96,17 +86,21 @@ final class BrowserContentExtension {
         try files.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? files.removeItem(at: staging) }
 
+        let full = staging.appendingPathComponent(Variant.full.rawValue, isDirectory: true)
+        let cached = staging.appendingPathComponent(Variant.cached.rawValue, isDirectory: true)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        process.arguments = ["-x", "-k", archive.path, staging.path]
+        process.arguments = ["-x", "-k", archive.path, full.path]
         process.standardError = FileHandle.nullDevice
         try process.run()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw CocoaError(.fileReadCorruptFile) }
 
-        let manifest = staging.appendingPathComponent(manifestName)
+        try BrowserContentExtensionPatches.requireDefaultRules(in: full)
+        try files.linkItem(at: full, to: cached)
+        let manifest = cached.appendingPathComponent("manifest.json")
         try files.removeItem(at: manifest)
-        try files.moveItem(at: staging.appendingPathComponent("manifest-cached.json"), to: manifest)
+        try files.moveItem(at: cached.appendingPathComponent("manifest-cached.json"), to: manifest)
         if files.fileExists(atPath: destination.path) { try files.removeItem(at: destination) }
         try files.moveItem(at: staging, to: destination)
         if let entries = try? files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
