@@ -2,7 +2,7 @@
 
 **The Hunt** lasts five minutes. Choose one automatic ability at port. Sail beside a pack for **Broadside**, turn at speed to draw pursuers through **Cursed Wake**, or face a cluster of three or more for **Stormcaller**. Your choice carries over on retry.
 
-Turn away from gold hammerheads and leave a crown jelly’s ring before it pulses. Serpents and the Kraken resist automatic attacks. Dodge or dash through their strikes. The Kraken surfaces in the last 30 seconds. Survive until the clock runs out.
+Turn away from gold hammerheads and leave a crown jelly’s ring before it pulses. Serpents and the Kraken resist automatic attacks. Dodge or dash through their strikes. The Kraken surfaces in the last 30 seconds. A double red ring warns of a second strike. Dash through the first breach to stop the tentacle, or steer clear of both.
 
 Taking a hit refills your dash and briefly shields you. While damaged, earn a repair mark for each of the first two banishments per dash. Six marks restore one hull segment. Retry the same chart or pick a new ocean after each run.
 

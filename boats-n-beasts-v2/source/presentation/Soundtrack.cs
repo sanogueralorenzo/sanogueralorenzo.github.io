@@ -73,17 +73,32 @@ partial class Soundtrack : AudioStreamPlayer
         song.Volume=volume;
         sea.Power=boat?.Power??0;
         song.Power=sea.Power;
+        var pulse=cues[Maneuver.Pulse];
+        float delay=-1;
         if (boat?.Hunt is { } hunt)
         {
             int nearby=0;
             foreach(ref readonly var enemy in hunt.Pack)
-                if ((enemy.At-boat.Position).LengthSquared()<1250*1250) nearby++;
+            {
+                if ((enemy.At-boat.Position).LengthSquared()>=1250*1250) continue;
+                nearby++;
+                if (enemy.Kind==Beast.Crown) delay=Survival.PulseTime-enemy.Age;
+            }
             song.Power=Math.Min(1,sea.Power*.74f+nearby*.012f);
             if ((boat.Events&Maneuver.Broadside)!=0)
                 PlaySide(broadside,hunt.BroadsideDirection.X,.72f,1+.06f*MathF.Sin(boat.Time*12));
             if ((boat.Events&Maneuver.Burst)!=0 && (!burst.Playing || burst.GetPlaybackPosition()>.09f))
                 PlaySide(burst,hunt.BroadsideDirection.X,.56f,1+.035f*Math.Min(hunt.Chain,8));
         }
+        if (delay is >0 and <=.5f)
+        {
+            if (!pulse.Playing)
+            {
+                pulse.VolumeLinear=VolumeLinear*.68f;
+                pulse.Play(.5f-delay);
+            }
+        }
+        else if (pulse.Playing) pulse.Stop();
         sea.Bank=boat==null ? 0 : boat.Bank*boat.Heading.X;
         if (boat!=null && boat.Events!=Maneuver.None)
         {

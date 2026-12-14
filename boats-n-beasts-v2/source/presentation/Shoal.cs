@@ -17,6 +17,7 @@ partial class Shoal : Node3D
             {
                 case Beast.Hammerhead: Hammerhead(art);break;
                 case Beast.Crown: Crown(art);break;
+                case Beast.Tentacle: Tentacle(art);break;
                 case Beast.Kraken: Kraken(art);break;
                 case Beast.Shark: Shark(art);break;
                 case Beast.Jelly: Jelly(art);break;
@@ -25,14 +26,14 @@ partial class Shoal : Node3D
             }
             var mesh=schools[(int)kind]=new MultiMesh {
                 TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=art.Mesh(DioramaSurface.Material),
-                InstanceCount=kind==Beast.Kraken?1:Survival.Capacity,VisibleInstanceCount=0
+                InstanceCount=kind is Beast.Kraken or Beast.Tentacle?1:Survival.Capacity,VisibleInstanceCount=0
             };
             var school=new MultiMeshInstance3D { Multimesh=mesh };
             AddChild(school);
             school.SetInstanceShaderParameter("subject",1f);
             if (kind is Beast.Shark or Beast.Hammerhead or Beast.Serpent)
                 school.SetInstanceShaderParameter("swimmer",kind==Beast.Serpent ? 2f : 1f);
-            if (kind==Beast.Kraken) school.SetInstanceShaderParameter("kraken",true);
+            if (kind is Beast.Kraken or Beast.Tentacle) school.SetInstanceShaderParameter("kraken",true);
         }
     }
 
@@ -44,7 +45,7 @@ partial class Shoal : Node3D
         foreach(ref readonly var enemy in hunt.Pack)
         {
             int id=(int)enemy.Kind;
-            if (enemy.Kind==Beast.Kraken)
+            if (enemy.Breaching)
             {
                 float t=enemy.Age-Survival.BreachTime;
                 float riseFromSea=Mathf.SmoothStep(-.28f,.08f,t)-Mathf.SmoothStep(Survival.StrikeDuration,Survival.DiveTime,t);
@@ -59,6 +60,8 @@ partial class Shoal : Node3D
             float scale=.1f+.9f*rise;
             float height=.026f+bob*.023f;
             var stretch=Vector3.One;
+            if (enemy.Kind==Beast.Hammerhead)
+                stretch.Z=1+.12f*MathF.Sin(beat*.5f);
             if (enemy.Kind is Beast.Jelly or Beast.Crown) stretch=new(1-.09f*bob,1+.18f*bob,1-.09f*bob);
             if (enemy.Winding) height-=.34f*(1-enemy.Age/Survival.WarningTime);
             var yaw=-MathF.Atan2(enemy.Heading.X,-enemy.Heading.Y);

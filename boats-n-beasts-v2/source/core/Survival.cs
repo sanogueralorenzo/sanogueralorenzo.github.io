@@ -3,7 +3,7 @@ namespace BoatsNBeasts.Core;
 
 public enum Ability { Broadside, CursedWake, Stormcaller }
 
-public enum Beast { Shark, Jelly, Phantom, Serpent, Hammerhead, Crown, Kraken }
+public enum Beast { Shark, Jelly, Phantom, Serpent, Hammerhead, Crown, Kraken, Tentacle }
 
 public enum Splash { Foam, Dash, Shield, Damage, Burst }
 
@@ -16,14 +16,32 @@ public struct Pursuer
     public readonly float Size=>Kind switch
     {
         Beast.Phantom=>57, Beast.Serpent=>45, Beast.Jelly=>34, Beast.Hammerhead=>55,
-        Beast.Crown=>61, Beast.Kraken=>Survival.KrakenRadius, _=>27
+        Beast.Crown=>61, Beast.Kraken=>Survival.KrakenRadius, Beast.Tentacle=>Survival.ArmRadius, _=>27
     };
     public readonly bool Hunts=>Kind is Beast.Shark or Beast.Hammerhead;
-    public readonly bool Resistant=>Kind is Beast.Serpent or Beast.Kraken;
+    public readonly bool Breaching=>Kind is Beast.Kraken or Beast.Tentacle;
+    public readonly bool Resistant=>Kind==Beast.Serpent || Breaching;
     public readonly bool Winding=>Kind==Beast.Serpent && Age<Survival.WarningTime ||
-        Kind==Beast.Kraken && Age<Survival.BreachTime;
-    public readonly float Reach=>Kind==Beast.Crown && Age is >=Survival.PulseTime and <Survival.PulseTime+Survival.PulseDuration
-        ? Survival.PulseRadius : Size;
+        Breaching && Age<Survival.BreachTime;
+
+    internal readonly bool Touches(Vector2 from,Vector2 to,float dt,bool dashing)
+    {
+        var travel=to-from;
+        float nearest=-Vector2.Dot(from,travel)/Math.Max(.001f,travel.LengthSquared());
+        float range=Size+(dashing?116:34);
+        if (!Breaching)
+        {
+            if ((from+travel*Math.Clamp(nearest,0,1)).LengthSquared()<range*range) return true;
+            if (Kind!=Beast.Crown || dashing) return false;
+            range=Survival.PulseRadius+34;
+        }
+        float start=Breaching?Survival.BreachTime:Survival.PulseTime;
+        float end=start+(Breaching?Survival.StrikeDuration:Survival.PulseDuration);
+        if (Age<start || Age-dt>=end || dt<=0) return false;
+        float first=Math.Clamp(1+(start-Age)/dt,0,1);
+        float last=Math.Clamp(1+(end-Age)/dt,0,1);
+        return (from+travel*Math.Clamp(nearest,first,last)).LengthSquared()<range*range;
+    }
 }
 
 public sealed partial class Survival(uint seed,Ability power)
@@ -99,7 +117,7 @@ public sealed partial class Survival(uint seed,Ability power)
             bool winding=enemy.Winding;
             Move(ref enemy,boat,dt);
             var to=enemy.At-boat.Position;
-            if (enemy.Kind==Beast.Kraken)
+            if (enemy.Breaching)
             {
                 if (winding && !enemy.Winding) events|=Maneuver.Breach;
                 if (enemy.Age>=BreachTime+DiveTime)
@@ -107,11 +125,11 @@ public sealed partial class Survival(uint seed,Ability power)
                     pack[i]=pack[--count];
                     continue;
                 }
-                if (enemy.Spent || enemy.Age>=BreachTime+StrikeDuration) continue;
+                if (enemy.Spent || enemy.Age-dt>=BreachTime+StrikeDuration) continue;
             }
             if (to.LengthSquared()>3600*3600 || enemy.Age>10 ||
                 carve && enemy.Hunts && Vector2.Dot(to,boat.Forward)<0 && to.LengthSquared()<1200*1200 ||
-                scatter>0 && enemy.Kind!=Beast.Kraken && to.LengthSquared()<460*460 ||
+                scatter>0 && !enemy.Breaching && to.LengthSquared()<460*460 ||
                 enemy.Kind==Beast.Serpent && (enemy.Age-WarningTime)*enemy.Speed>=enemy.ChargeLength ||
                 Blocked(boat.World,enemy.At,enemy.Size))
             {
@@ -120,19 +138,18 @@ public sealed partial class Survival(uint seed,Ability power)
             else
             {
                 if (enemy.Winding || enemy.Age<=.48f) continue;
-                var travel=to-from;
-                float t=Math.Clamp(-Vector2.Dot(from,travel)/Math.Max(.001f,travel.LengthSquared()),0,1);
-                if (enemy.Kind==Beast.Kraken && winding)
-                    t=Math.Max(t,1-(enemy.Age-BreachTime)/dt);
-                float range=Dash>0 ? enemy.Size+116 : enemy.Reach+34;
-                if ((from+travel*t).LengthSquared()<range*range)
+                if (enemy.Touches(from,to,dt,Dash>0))
                 {
                     splashes.Add((enemy.At,Dash>0 ? Splash.Dash : Shield>0 ? Splash.Shield : Splash.Damage));
                     events|=Contact(enemy.Kind);
-                    if (enemy.Kind==Beast.Kraken)
+                    if (enemy.Breaching)
                     {
                         enemy.Spent=true;
-                        if (Dash>0) scatter=.42f;
+                        if (Dash>0)
+                        {
+                            followUp=0;
+                            scatter=Math.Max(scatter,.42f);
+                        }
                         continue;
                     }
                 }
@@ -226,7 +243,7 @@ public sealed partial class Survival(uint seed,Ability power)
     static void Move(ref Pursuer enemy,Sailing boat,float dt)
     {
         enemy.Age+=dt;
-        if (enemy.Winding) return;
+        if (enemy.Winding || enemy.Breaching) return;
         if (enemy.Kind==Beast.Serpent) dt=Math.Min(dt,enemy.Age-WarningTime);
         if (enemy.Hunts && enemy.Age>=enemy.CommittedUntil)
         {

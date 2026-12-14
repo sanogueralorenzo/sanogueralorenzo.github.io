@@ -8,7 +8,7 @@ public enum Maneuver
 {
     None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=16,
     Damage=32, Warning=64, Smash=128, Repair=256, Victory=512, Sunk=1024,
-    Rush=2048, Countdown=4096, Broadside=8192, Burst=16384, Thunder=32768, Haunt=65536, Rumble=131072, Breach=262144
+    Rush=2048, Countdown=4096, Broadside=8192, Burst=16384, Thunder=32768, Haunt=65536, Rumble=131072, Breach=262144, Pulse=524288
 }
 
 public sealed class Sailing(int rig,Archipelago world)

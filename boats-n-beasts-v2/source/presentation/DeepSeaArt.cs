@@ -6,6 +6,12 @@ partial class Shoal
     static void Hammerhead(ActorGeometry art)
     {
         Wash(art,1.62f);
+        for(int s=-1;s<=1;s+=2)
+        {
+            art.Polygon([new(s*.38f,.065f,.26f),new(s*.69f,.065f,.97f),new(s*.83f,.055f,2.09f),
+                new(s*.56f,.065f,.93f)],Gold,Vector3.Up);
+            art.Polygon([new(s*.66f,.064f,.74f),new(s*.87f,.064f,1.21f),new(s*.92f,.065f,1.69f)],Ivory,Vector3.Up);
+        }
         art.Sphere(new(0,.16f,-.12f),new(.34f,.26f,.66f),Ink);
         art.Sphere(new(0,.18f,-.55f),new(.7f,.21f,.23f),Gold);
         art.Tube([new(0,.2f,.18f),new(0,.1f,1.02f)],[.25f,.062f],Violet,7);
@@ -29,6 +35,22 @@ partial class Shoal
             art.Sphere(axis*.305f+Vector3.Up*.61f,Vector3.One*.044f,Eye,5,3);
         }
         art.Scale(Vector3.One*1.72f);
+    }
+
+    static void Tentacle(ActorGeometry art)
+    {
+        Color skin=new("672674"),sucker=new("ff9988");
+        art.Tube([new(-.62f,-.38f,.14f),new(-.91f,.78f,.04f),new(-.44f,2.1f,-.29f),
+            new(.54f,2.48f,-.16f),new(1.21f,1.93f,.06f),new(.95f,1.08f,.27f),new(.44f,1.29f,.33f)],
+            [.72f,.65f,.51f,.4f,.28f,.16f,.02f],skin,10);
+        for(int i=0;i<7;i++)
+        {
+            float a=i*.49f;
+            var at=new Vector3(-1.04f*MathF.Cos(a),1.15f+1.33f*MathF.Sin(a),.46f-.23f*MathF.Sin(a));
+            float size=.22f-i*.014f;
+            art.Sphere(at,Vector3.One*size,sucker,7,4);
+            art.Sphere(at+Vector3.Back*size*.58f,Vector3.One*size*.54f,Ink,6,4);
+        }
     }
 
     static void Kraken(ActorGeometry art)

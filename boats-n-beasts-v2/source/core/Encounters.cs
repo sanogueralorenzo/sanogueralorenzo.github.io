@@ -6,7 +6,9 @@ public sealed partial class Survival
     enum School { Raiders, Hunters, Bloom, Fleet }
 
     public const float PulseTime=1.35f, PulseRadius=184, PulseDuration=.36f;
-    float nextHammer=63,nextCrown=130;
+    const float FirstHammer=65, FirstCrown=130;
+    float nextHammer=FirstHammer,nextCrown=FirstCrown,nextCrossing=183;
+    int crossingSide=(seed&1)==0 ? -1 : 1;
     float nextPack=4,nextSerpent=122,nextSurge=15,surgeUntil,switchAt;
     int flank;
     School last;
@@ -15,7 +17,7 @@ public sealed partial class Survival
     {
         bool finale=Time>=Duration-15;
         bool surge=Time<surgeUntil;
-        var events=Time>=nextBreach && Remaining>BreachTime+.65f ? SummonKraken(boat) : Maneuver.None;
+        var events=Kraken(boat);
         if (Remaining<.85f || !surge && Time<surgeUntil+4) return events;
         if (!surge && Time>=nextSurge)
         {
@@ -25,6 +27,18 @@ public sealed partial class Survival
             surge=true;
             nextPack=Time;
             events|=Maneuver.Rush;
+        }
+        if (Tide==3 && Time>=nextCrossing && !surge)
+        {
+            Send(boat,School.Fleet,crossingSide,false);
+            Send(boat,School.Hunters,-crossingSide,false);
+            crossingSide=-crossingSide;
+            nextCrossing+=31;
+            nextPack=Time+2.65f;
+            nextSerpent=Math.Max(nextSerpent,nextPack);
+            nextSurge=Math.Max(nextSurge,nextPack);
+            last=School.Hunters;
+            return events|Maneuver.Rush;
         }
         if (Time>=nextSerpent && Remaining>33 && !surge && LaunchSerpent(boat))
             events|=Maneuver.Warning;
@@ -43,6 +57,8 @@ public sealed partial class Survival
             : roll<.43f && Time>24 && last!=School.Bloom ? School.Bloom
             : roll<.65f && Tide>0 && last!=School.Fleet ? School.Fleet
             : School.Raiders;
+        if (!surge && nextHammer==FirstHammer && Time>=FirstHammer) school=School.Raiders;
+        if (!surge && nextCrown==FirstCrown && Time>=FirstCrown) school=School.Bloom;
         Send(boat,school,flank,surge);
         if (surge && school!=School.Hunters && last!=School.Hunters && count<52+Tide*17)
             Send(boat,School.Hunters,-flank,false);
@@ -93,6 +109,27 @@ public sealed partial class Survival
         }
         var cross=Side(heading);
         int first=count;
+        if (school==School.Raiders && Time>=nextHammer && (!surge || nextHammer!=FirstHammer))
+        {
+            float rush=1150+Tide*65;
+            float lead=Math.Min(boat.Speed,boat.Cruise)*.96f;
+            var line=Vector2.Normalize(forward+side*rng.Range(.35f,.95f));
+            var at=boat.Position+forward*lead+line*(rush*.96f);
+            if (Add(boat,Beast.Hammerhead,at,-line,rush,1.65f))
+            {
+                if (nextHammer==FirstHammer) number=5;
+                nextHammer=Time+rng.Range(7,11);
+            }
+        }
+        if (school==School.Bloom && Time>=nextCrown && Remaining>32 && (!surge || nextCrown!=FirstCrown))
+        {
+            var at=boat.Position+forward*(boat.Cruise*PulseTime)+side*rng.Range(40,275);
+            if (Add(boat,Beast.Crown,at,-side,speed))
+            {
+                if (nextCrown==FirstCrown) number=5;
+                nextCrown=Time+10;
+            }
+        }
         float spacing=kind==Beast.Phantom ? 210 : 105;
         for(int i=0;i<number*3 && count-first<number && count<Capacity;i++)
         {
@@ -104,17 +141,7 @@ public sealed partial class Survival
                 if (Vector2.DistanceSquared(pack[j].At,at)<spacing*spacing) crowded=true;
             if (crowded) continue;
             var course=Vector2.Normalize(heading+cross*rng.Range(-.13f,.13f));
-            if (count==first && Time>=nextHammer && school==School.Raiders)
-            {
-                var intercept=boat.Position+forward*Math.Min(1000,boat.Speed*.8f);
-                if (Add(boat,Beast.Hammerhead,at,OceanWorld.Unit(intercept-at),1150+Tide*65,1.65f))
-                    nextHammer=Time+rng.Range(6,10);
-            }
-            else if (count==first && Tide>=2 && school==School.Bloom && Time>=nextCrown && Remaining>31)
-            {
-                if (Add(boat,Beast.Crown,at,course,speed)) nextCrown=Time+9;
-            }
-            else Add(boat,kind,at,course,speed*rng.Range(.91f,1.09f),commitment);
+            Add(boat,kind,at,course,speed*rng.Range(.91f,1.09f),commitment);
         }
     }
 }

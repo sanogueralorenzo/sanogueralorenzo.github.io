@@ -7,9 +7,11 @@ public partial class Game
 {
     static readonly Color Danger=new("ff6260");
     static readonly string[] Tides=["Shark waters","The ghost fleet","Serpent crossing","The gathering storm","Last stand"];
-    static readonly string[] HitNames=["a cursed shark","a jellyfish","a ghost ship","a sea serpent","a hammerhead","a crown jelly","the Kraken"];
+    static readonly string[] HitNames=["a cursed shark","a jellyfish","a ghost ship","a sea serpent","a hammerhead","a crown jelly","the Kraken","a Kraken tentacle"];
     readonly List<(V2 At,float Age,Splash Kind)> bursts=new();
-    float protectedTip;
+    readonly HashSet<Beast> introduced=new();
+    string? encounterTip;
+    float tipUntil,protectedTip;
     int chain,bestChain;
     bool firstHit;
     const float ResultDelay=.62f;
@@ -99,10 +101,27 @@ public partial class Game
     void HuntHud(Survival hunt)
     {
         var ship=sea.Project(boat.Position);
+        bool nearCaption=false;
         foreach(ref readonly var e in hunt.Pack)
         {
             if (e.Kind==Beast.Serpent) ChargeLane(e);
-            if (e.Kind is Beast.Crown or Beast.Kraken) Undertow(e);
+            if (e.Kind==Beast.Crown || e.Breaching) Undertow(e,ship,hunt.DoubleStrike);
+            if (e.Kind is not (Beast.Hammerhead or Beast.Crown or Beast.Kraken or Beast.Tentacle)) continue;
+            var at=sea.Project(e.At);
+            if (Math.Abs(at.X-720)<360 && at.Y>684) nearCaption=true;
+            if ((e.Kind is Beast.Hammerhead or Beast.Crown) &&
+                !introduced.Contains(e.Kind) && Canvas.Grow(-45).HasPoint(at))
+            {
+                introduced.Add(e.Kind);
+                tipUntil=hunt.Time+2.8f;
+                encounterTip=e.Kind==Beast.Crown ? "Leave the ring before the crown jelly pulses"
+                    : "Gold hammerheads charge straight. Turn aside.";
+            }
+            if (e.Kind==Beast.Kraken && e.Winding && hunt.DoubleStrike && introduced.Add(Beast.Kraken))
+            {
+                tipUntil=hunt.Time+Survival.BreachTime+Survival.StrikeDuration;
+                encounterTip="Double ring · Dash through the breach to stop the tentacle";
+            }
         }
         foreach(var (at,age,kind) in bursts)
         {
@@ -206,24 +225,23 @@ public partial class Game
             >27 and <31=>"Ride whirlpools to scatter pursuers",
             >48 and <53=>"Lose the pack by skimming the shallows",
             >60 and <65=>"Ghost ships cut across your course",
-            >65 and <70=>"Gold hammerheads turn slowly. Sidestep their charge.",
-            >130 and <135=>"Crown jellies pulse when their rings close",
             >268 and <274=>"Leave the red circle or dash as the Kraken rises",
             >120 and <125=>"Turn away from red serpent trails",
             _=>null
         };
+        if (hunt.Time<tipUntil && encounterTip!=null) tip=encounterTip;
         if (protectedTip>0) tip="Protected   ·   Dash ready";
-        if (tip!=null) Text(tip,720,821,22,protectedTip>0?Gold:Cream,body,true);
+        if (tip!=null) Text(tip,720,nearCaption?211:821,22,protectedTip>0?Gold:Cream,body,true);
     }
 
-    void Undertow(in Pursuer enemy)
+    void Undertow(in Pursuer enemy,Vector2 ship,bool paired)
     {
-        bool kraken=enemy.Kind==Beast.Kraken;
+        bool kraken=enemy.Breaching;
         float delay=kraken?Survival.BreachTime:Survival.PulseTime;
         float t=enemy.Age-delay;
         if (t>(kraken?.88f:Survival.PulseDuration)) return;
         var center=sea.Project(enemy.At);
-        float radius=kraken?Survival.KrakenRadius:Survival.PulseRadius;
+        float radius=kraken?enemy.Size:Survival.PulseRadius;
         float width=sea.Project(enemy.At+V2.UnitX*radius).X-center.X;
         if (!Canvas.Grow(width*1.6f).HasPoint(center)) return;
         float progress=Math.Min(1,enemy.Age/delay);
@@ -234,7 +252,9 @@ public partial class Game
             DrawCircle(Vector2.Zero,1,new Color(Danger,t<0?.05f+.14f*progress:kraken?.04f:.36f));
             DrawArc(Vector2.Zero,1,0,Mathf.Tau,72,new Color(Ink,.63f),7/width,true);
             DrawArc(Vector2.Zero,1,0,Mathf.Tau,72,Danger,4/width,true);
-            if (t<0) DrawArc(Vector2.Zero,1.46f-.46f*progress,0,Mathf.Tau,72,new Color(Cream,progress),3/width,true);
+            if (paired && enemy.Winding)
+                DrawArc(Vector2.Zero,.89f,0,Mathf.Tau,72,Danger,4/width,true);
+            if (t<0) DrawArc(Vector2.Zero,1.46f-.46f*progress,0,Mathf.Tau,72,new Color(Cream,.45f+.55f*progress),4/width,true);
             DrawSetTransform(Vector2.Zero);
         }
         if (!kraken) return;
@@ -245,6 +265,8 @@ public partial class Game
             for(int i=0;i<13;i++)
             {
                 float start=i*Mathf.Tau/13+enemy.Phase;
+                var mid=center+Vector2.FromAngle(start+.16f)*size*(1+t*.67f);
+                if (mid.DistanceSquaredTo(ship)<122*122) continue;
                 DrawArc(Vector2.Zero,1+.05f*MathF.Sin(i*7),start,start+.32f,9,new Color(Mint,.68f*fade),5/width,true);
             }
             DrawSetTransform(Vector2.Zero);
@@ -258,6 +280,7 @@ public partial class Game
             else
             {
                 at.Y-=t*fade*(181+i%5*80);
+                if (at.DistanceSquaredTo(ship)<96*96) continue;
                 DrawLine(at,at-dir*(19*fade),new Color(Mint,fade),6*fade,true);
                 DrawCircle(at,4*fade,new Color(Cream,fade));
             }

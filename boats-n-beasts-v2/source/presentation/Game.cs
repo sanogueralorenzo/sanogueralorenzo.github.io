@@ -67,6 +67,8 @@ public partial class Game : Node2D
         resultAge=protectedTip=repairFlash=chainFlash=0;
         chain=0;
         firstHit=true;
+        introduced.Clear();
+        encounterTip=null;
         departed=false;
         readyFlash=0;
         underWay=0;

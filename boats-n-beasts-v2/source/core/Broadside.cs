@@ -30,7 +30,7 @@ public sealed partial class Survival
 
     Maneuver Broadside(Sailing boat)
     {
-        if (FlareAge<.48f || boat.Speed<boat.Cruise*.5f || Dash>.3f ||
+        if (FlareAge<.48f || boat.Speed<boat.Cruise*.5f || Dash>.4f ||
             Time<portReady && Time<starboardReady) return Maneuver.None;
         var forward=boat.Heading;
         var side=Side(forward);
