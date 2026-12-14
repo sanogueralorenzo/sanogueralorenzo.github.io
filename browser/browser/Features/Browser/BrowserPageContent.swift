@@ -20,7 +20,6 @@ struct BrowserPageContent: View {
                 VStack(spacing: 14) {
                     Text(failure).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button("Reload") {
-                        page.applyContentBlocking()
                         page.reloadAfterContentBlocking()
                     }.buttonStyle(.bordered)
                 }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(BrowserBrandTheme.canvas)
@@ -39,7 +38,7 @@ private struct BrowserContentBlockingProgress: View {
     var body: some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
-            Text(BrowserContentBlocking.preparingLabel).font(.callout)
+            Text("Preparing content blocking…").font(.callout)
         }
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -48,9 +48,10 @@ actor BrowserContentPackages {
 
     func available() -> (active: BrowserContentPackage?, pending: BrowserContentPackage?) {
         let state = selection()
-        prune(state)
-        if let pending = state.pending { return (nil, verified(pending)) }
-        return (verified(state.active), nil)
+        let active = verified(state.active)
+        let pending = verified(state.pending)
+        if state.pending != nil && pending == nil { select(active) }
+        return (active, pending)
     }
 
     func stage(_ release: BrowserContentRelease, data: Data) throws -> BrowserContentPackage {
@@ -67,19 +68,18 @@ actor BrowserContentPackages {
         var state = selection()
         state.pending = manifest
         try save(state)
+        prune(state)
         return BrowserContentPackage(manifest: manifest, archive: archive)
     }
 
-    func activate(_ package: BrowserContentPackage) throws {
-        let state = Selection(active: package.manifest)
-        try save(state)
-        prune(state)
-    }
-
-    func discard() throws {
-        let state = Selection()
-        try save(state)
-        prune(state)
+    func select(_ package: BrowserContentPackage?) {
+        let state = Selection(active: package?.manifest)
+        do {
+            try save(state)
+            prune(state)
+        } catch {
+            NSLog("Content blocking selection could not be saved: %@", error.localizedDescription)
+        }
     }
 
     private func selection() -> Selection {

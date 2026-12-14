@@ -8,7 +8,7 @@ import WebKit
 final class BrowserSessionOwner {
     var session: BrowserSession
     let persistence: BrowserPersistence
-    let contentExtension: BrowserContentExtension
+    let contentStartup: BrowserContentStartup
     var pages: [UUID: BrowserPage] = [:]
     var profiles: [UUID: WKWebsiteDataStore] = [:]
     var contentBlockers: [UUID: BrowserContentBlocking] = [:]
@@ -30,7 +30,7 @@ final class BrowserSessionOwner {
 
     init() throws {
         persistence = try BrowserPersistence()
-        contentExtension = BrowserContentExtension(profile: persistence.directory)
+        contentStartup = BrowserContentStartup(profile: persistence.directory)
         session = try persistence.load()
         session.normalizeLiveFolders()
         session.windows.removeAll { !$0.isOpen }

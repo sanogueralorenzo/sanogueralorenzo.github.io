@@ -10,9 +10,6 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var preparingCloses: Set<UUID> = []
     private var preparingQuit = false
     private var pendingLaunchURLs: [URL] = []
-    private var startupWindow: BrowserWindow?
-    private var launchTask: Task<Void, Never>?
-    private var browserReady = false
     private var cliServer: BrowserCLIServer?
     private var pointerMonitor: Any?
     private var keyboardMonitor: Any?
@@ -36,15 +33,8 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             owner.openWindow = { [weak self] state in self?.createWindow(restoring: state) }
             owner.media = BrowserSystemMedia(owner: owner)
             UNUserNotificationCenter.current().delegate = self
-            let startup = BrowserContentStartup(owner: owner)
             installMenu()
-            launchTask = Task { [weak self] in
-                guard await startup.prepare(report: { self?.showStartup($0) }),
-                    !Task.isCancelled, let self
-                else { return }
-                finishLaunching(owner)
-                await startup.checkForUpdate()
-            }
+            finishLaunching(owner)
             if !usesReviewProfile { NSApp.activate(ignoringOtherApps: true) }
         } catch {
             NSLog("The browsing session could not be opened: %@", error.localizedDescription)
@@ -53,7 +43,6 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 
     private func finishLaunching(_ owner: BrowserSessionOwner) {
-        browserReady = true
         let previous = owner.session.windows
         if previous.isEmpty { createWindow() } else { for state in previous { createWindow(restoring: state) } }
         if !pendingLaunchURLs.isEmpty {
@@ -91,12 +80,10 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 
     func createWindow(restoring state: BrowserWindowState? = nil) {
-        guard browserReady, let owner else { return }
+        guard let owner else { return }
         let store = owner.makeStore(restoring: state)
         owner.prewarmContentBlocking(in: store.activeSpace.id)
-        let setupWindow = startupWindow
-        let window = setupWindow ?? makeWindow(restoring: state)
-        startupWindow = nil
+        let window = makeWindow(restoring: state)
         windows[store.id] = window
         store.window = window
         window.store = store
@@ -106,24 +93,9 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         window.contentView = content
         window.contentView?.superview?.clipsToBounds = true
         if !store.isFullScreen { owner.setWindowFrame(store.id, frame: window.frame) }
-        if setupWindow == nil { presentWindow(window) }
+        presentWindow(window)
         owner.activeWindowID = store.id
         owner.changed()
-    }
-
-    private func showStartup(_ phase: BrowserContentStartup.Phase) {
-        let setup = BrowserContentStartupView(phase: phase)
-        if let content = startupWindow?.contentView as? NSHostingView<BrowserContentStartupView> {
-            content.rootView = setup
-            return
-        }
-        let window = makeWindow(restoring: owner?.session.windows.first)
-        let content = NSHostingView(rootView: setup)
-        content.safeAreaRegions = []
-        window.contentView = content
-        window.contentView?.superview?.clipsToBounds = true
-        startupWindow = window
-        presentWindow(window)
     }
 
     private func makeWindow(restoring state: BrowserWindowState?) -> BrowserWindow {
@@ -157,13 +129,12 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
-        if !browserReady { presentWindow(startupWindow) }
-        else if !visible { createWindow() } else { presentWindow(window) }
+        if !visible { createWindow() } else { presentWindow(window) }
         return true
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard browserReady else {
+        guard owner != nil else {
             pendingLaunchURLs.append(contentsOf: urls)
             return
         }
@@ -189,7 +160,7 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !preparingQuit else { return .terminateCancel }
-        guard browserReady, let owner else { return .terminateNow }
+        guard let owner else { return .terminateNow }
         preparingQuit = true
         Task {
             let allowed = await owner.canCloseAll()
@@ -205,9 +176,8 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     func applicationWillTerminate(_ notification: Notification) {
         cliServer?.stop()
-        launchTask?.cancel()
         owner?.media?.stop()
-        if browserReady { owner?.flush() }
+        owner?.flush()
         if let pointerMonitor { NSEvent.removeMonitor(pointerMonitor) }
         if let keyboardMonitor { NSEvent.removeMonitor(keyboardMonitor) }
     }
@@ -218,10 +188,6 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        if sender === startupWindow {
-            NSApp.terminate(nil)
-            return false
-        }
         guard let context = context(for: sender) else { return true }
         if approvedCloses.remove(context.id) != nil { return true }
         guard preparingCloses.insert(context.id).inserted else { return false }

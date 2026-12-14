@@ -38,9 +38,9 @@ Browser saves the session atomically to `~/Library/Application Support/Browser/S
 For isolated review builds, set `BROWSER_REVIEW_DATA_DIRECTORY`
 to a disposable directory and use a distinct bundle identifier.
 
-Browser downloads and prepares the latest stable uBlock Origin Lite release from upstream
-before loading pages on first launch.
-Later stable updates download in the background and apply before browsing on the next launch.
+Browser opens immediately. Spaces with content blocking enabled wait for uBlock Origin Lite
+before loading pages. First use requires a download. Later updates download in the
+background and take effect on the next launch.
 
 ## Command line
 

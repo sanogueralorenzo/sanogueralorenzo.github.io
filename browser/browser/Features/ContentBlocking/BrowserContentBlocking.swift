@@ -4,38 +4,30 @@ import WebKit
 /// Each uBO Lite instance only sees pages from its Space.
 @MainActor
 final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, WKWebExtensionWindow {
-    static let preparingLabel = "Getting this Space ready…"
-
     let controller: WKWebExtensionController
     let spaceID: UUID
     private weak var owner: BrowserSessionOwner?
     private let privateSpace: Bool
-    private let isRuleSeed: Bool
     private var context: WKWebExtensionContext?
     private var operation: Task<Void, Error>?
-    private var enabled: Bool?
-    private var startup: CheckedContinuation<Void, Error>?
+    private var enabled = false
+    private var startup: CheckedContinuation<[String]?, Error>?
     private var timeout: Task<Void, Never>?
-    private let extensionPackage: BrowserContentExtension
-    private let cache: BrowserContentRuleCache?
+    private let contentStartup: BrowserContentStartup
+    private var cache: BrowserContentRuleCache?
     private var cacheBuild: Task<Void, Never>?
     private var cachedRulesets: [String]?
-    private var seedRulesets: [String]?
     private var nativeRules: WKContentRuleList?
     private let contentControllers = NSHashTable<WKUserContentController>.weakObjects()
 
     private static let rulePermissions: [WKWebExtension.Permission] = [
         .declarativeNetRequest, .declarativeNetRequestWithHostAccess,
     ]
-    init(spaceID: UUID, owner: BrowserSessionOwner, dataStore: WKWebsiteDataStore, isRuleSeed: Bool = false) {
+    init(spaceID: UUID, owner: BrowserSessionOwner, dataStore: WKWebsiteDataStore) {
         self.spaceID = spaceID
         self.owner = owner
-        self.isRuleSeed = isRuleSeed
-        privateSpace = !dataStore.isPersistent && !isRuleSeed
-        extensionPackage = owner.contentExtension
-        cache = dataStore.isPersistent ? owner.contentExtension.package.flatMap {
-            BrowserContentRuleCache(profile: owner.persistence.directory, packageHash: $0.manifest.sha256, spaceID: spaceID)
-        } : nil
+        privateSpace = !dataStore.isPersistent
+        contentStartup = owner.contentStartup
         let configuration: WKWebExtensionController.Configuration =
             privateSpace ? .nonPersistent() : .init(identifier: spaceID)
         configuration.defaultWebsiteDataStore = dataStore
@@ -44,54 +36,60 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
         controller.delegate = self
     }
 
-    func setEnabled(_ value: Bool) async throws {
-        if enabled != value || operation == nil {
-            enabled = value
-            let previous = operation
-            operation = Task { [self] in
-                _ = try? await previous?.value
-                guard enabled == value else { return }
+    @discardableResult
+    func setEnabled(_ value: Bool) -> Task<Void, Error>? {
+        guard enabled != value else { return operation }
+        enabled = value
+        let previous = operation
+        previous?.cancel()
+        operation = Task { [self] in
+            _ = await previous?.result
+            try Task.checkCancellation()
+            defer { if !Task.isCancelled { operation = nil } }
+            do {
                 if value {
-                    try await load()
+                    try await contentStartup.load(for: self)
                 } else {
                     try unload()
                 }
+            } catch {
+                if !Task.isCancelled { enabled = !value }
+                throw error
             }
         }
-        try await operation?.value
+        return operation
     }
 
-    private func load() async throws {
+    func load(_ package: BrowserContentExtension) async throws {
         if context?.isLoaded == true { return }
-        var cached = await cache?.load()
-        if cached == nil, !isRuleSeed, !privateSpace, let owner, BrowserContentRuleCache.canUseDefaultRules(in: spaceID) {
-            cached = await extensionPackage.prepareDefaultRules(for: owner)
-        }
-        if let (rules, rulesets) = cached {
-            do {
-                cachedRulesets = rulesets
-                try await loadExtension(cached: true)
-                nativeRules = rules
-                for content in contentControllers.allObjects {
-                    content.add(rules)
+        if !privateSpace {
+            let (cache, entry) = await package.cache(for: spaceID)
+            self.cache = cache
+            if let (rules, rulesets) = entry {
+                do {
+                    cachedRulesets = rulesets
+                    _ = try await loadExtension(package, cached: true)
+                    nativeRules = rules
+                    for content in contentControllers.allObjects { content.add(rules) }
+                    return
+                } catch {
+                    try unload()
                 }
-                return
-            } catch {
-                try unload()
             }
+            cache?.invalidate()
         }
-        cache?.invalidate()
         do {
-            try await loadExtension(cached: false)
+            if let rulesets = try await loadExtension(package, cached: false), !rulesets.isEmpty {
+                buildCache(rulesets: rulesets, package: package)
+            }
         } catch {
             try? unload()
-            if enabled == true { enabled = nil }
             throw error
         }
     }
 
-    private func loadExtension(cached: Bool) async throws {
-        let webExtension = try await extensionPackage.load(cached ? .cached : .full)
+    private func loadExtension(_ package: BrowserContentExtension, cached: Bool) async throws -> [String]? {
+        let webExtension = try await package.load(cached ? .cached : .full)
         let context = WKWebExtensionContext(for: webExtension)
         context.uniqueIdentifier = cached ? BrowserContentRuleCache.extensionID : "com.itsbrowser.ubol"
         context.baseURL = URL(string: BrowserContentRuleCache.extensionURL + "/")!
@@ -106,7 +104,7 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
         for permission in Self.rulePermissions {
             context.setPermissionStatus(.deniedExplicitly, for: permission)
         }
-        try await withCheckedThrowingContinuation { continuation in
+        return try await withCheckedThrowingContinuation { continuation in
             startup = continuation
             timeout = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(cached ? 4 : 45)) } catch { return }
@@ -137,38 +135,22 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
         if let nativeRules { content.add(nativeRules) }
     }
 
-    func buildDefaultRules(in cache: BrowserContentRuleCache) async -> BrowserContentRuleCache.Entry? {
-        defer {
-            try? unload()
-            BrowserContentRuleCache.removeSeed(spaceID)
-        }
-        do {
-            try await setEnabled(true)
-            try Task.checkCancellation()
-            guard let seedRulesets else { return nil }
-            _ = try await extensionPackage.prepareCachedCopy()
-            return try await cache.build(rulesets: seedRulesets, from: spaceID)
-        } catch {
-            return nil
-        }
-    }
-
-    private func buildCache(rulesets: [String]) {
+    private func buildCache(rulesets: [String], package: BrowserContentExtension) {
         guard let cache else { return }
         let previous = cacheBuild
         previous?.cancel()
-        cacheBuild = Task { [extensionPackage, spaceID] in
+        cacheBuild = Task { [spaceID] in
             await previous?.value
             do {
                 try await Task.sleep(for: .seconds(2))
-                _ = try await extensionPackage.prepareCachedCopy()
+                _ = try await package.prepareCachedCopy()
                 try Task.checkCancellation()
-                _ = try await cache.build(rulesets: rulesets, from: spaceID)
+                try await cache.build(rulesets: rulesets, from: spaceID)
             } catch {}
         }
     }
 
-    private func finishStartup(_ result: Result<Void, Error>) {
+    private func finishStartup(_ result: Result<[String]?, Error>) {
         timeout?.cancel()
         timeout = nil
         let continuation = startup
@@ -176,14 +158,10 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
         continuation?.resume(with: result)
     }
 
-    func cancelPreparation() async {
-        try? await setEnabled(false)
+    func removeData() async {
+        _ = await setEnabled(false)?.result
         cacheBuild?.cancel()
         await cacheBuild?.value
-    }
-
-    func removeData() async {
-        await cancelPreparation()
         cache?.remove()
         let types = WKWebExtensionController.allExtensionDataTypes
         let records: [WKWebExtension.DataRecord] = await withCheckedContinuation { continuation in
@@ -216,12 +194,8 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
             replyHandler(reply, nil)
             return
         case "ready":
-            if startup != nil, cachedRulesets == nil,
-                let snapshot = message["snapshot"],
-                let rulesets = try? JSONDecoder().decode([String].self, from: Data(snapshot.utf8)), !rulesets.isEmpty {
-                if isRuleSeed { seedRulesets = rulesets } else { buildCache(rulesets: rulesets) }
-            }
-            finishStartup(.success(()))
+            let rulesets = message["snapshot"].flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) }
+            finishStartup(.success(rulesets))
         case "invalidate":
             if startup == nil {
                 cacheBuild?.cancel()
@@ -265,7 +239,6 @@ extension BrowserStore {
 
     func reloadContentBlocking(in spaceID: UUID? = nil) {
         for page in pages.values where spaceID == nil || page.spaceID == spaceID {
-            page.applyContentBlocking()
             page.reloadAfterContentBlocking()
         }
     }
@@ -273,12 +246,8 @@ extension BrowserStore {
 
 extension BrowserSessionOwner {
     func prewarmContentBlocking(in spaceID: UUID) {
-        Task { [weak self] in
-            guard let self, contentExtension.package != nil,
-                let space = session.spaces.first(where: { $0.id == spaceID }),
-                space.browsingPreferences?.blocksContent ?? session.preferences.blocksContent
-            else { return }
-            try? await contentBlocker(for: spaceID).setEnabled(true)
+        if spacePreferences(spaceID).blocksContent {
+            contentBlocker(for: spaceID).setEnabled(true)
         }
     }
 

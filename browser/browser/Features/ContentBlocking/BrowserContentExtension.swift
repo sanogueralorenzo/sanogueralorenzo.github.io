@@ -8,43 +8,37 @@ final class BrowserContentExtension {
         case cached
     }
 
-    private(set) var package: BrowserContentPackage?
+    private let package: BrowserContentPackage
     private let profile: URL
     private let directory: URL
     private var extensions: [Variant: Task<WKWebExtension, Error>] = [:]
+    private var buildingDefaults = false
     private var cachedCopy: Task<URL, Error>?
-    private var defaultRules: Task<BrowserContentRuleCache.Entry?, Never>?
 
-    init(profile: URL) {
+    init(profile: URL, package: BrowserContentPackage) {
         self.profile = profile
+        self.package = package
         directory = profile.appendingPathComponent("ContentBlocking/Extension", isDirectory: true)
     }
 
-    func select(_ package: BrowserContentPackage) {
-        self.package = package
-        extensions.removeAll()
-        cachedCopy?.cancel()
-        cachedCopy = nil
-        defaultRules?.cancel()
-        defaultRules = nil
-    }
-
-    func prepareDefaultRules(for owner: BrowserSessionOwner) async -> BrowserContentRuleCache.Entry? {
-        if defaultRules == nil,
-            let package, let cache = BrowserContentRuleCache(profile: profile, packageHash: package.manifest.sha256) {
-            defaultRules = Task { [weak owner] in
-                if let rules = await cache.load() { return rules }
-                guard !Task.isCancelled, let owner else { return nil }
-                let seed = BrowserContentBlocking(spaceID: UUID(), owner: owner, dataStore: .nonPersistent(), isRuleSeed: true)
-                return await seed.buildDefaultRules(in: cache)
-            }
+    func cache(for id: UUID) async -> (BrowserContentRuleCache?, BrowserContentRuleCache.Entry?) {
+        let hash = package.manifest.sha256
+        let local = BrowserContentRuleCache(profile: profile, packageHash: hash, spaceID: id)
+        if let entry = await local?.load(for: id) { return (local, entry) }
+        guard let shared = BrowserContentRuleCache(profile: profile, packageHash: hash) else { return (local, nil) }
+        let fresh = BrowserContentRuleCache.canUseDefaultRules(in: id)
+        if let entry = await shared.load(for: fresh ? nil : id) {
+            return (fresh ? local : shared, entry)
         }
-        return await defaultRules?.value
+        if fresh && !buildingDefaults {
+            buildingDefaults = true
+            return (shared, nil)
+        }
+        return (local, nil)
     }
 
     func load(_ variant: Variant) async throws -> WKWebExtension {
         if let task = extensions[variant] { return try await task.value }
-        guard let package else { throw CocoaError(.fileNoSuchFile) }
         let task = Task {
             let url: URL
             switch variant {
@@ -69,7 +63,7 @@ final class BrowserContentExtension {
 
     func prepareCachedCopy() async throws -> URL {
         if let cachedCopy { return try await cachedCopy.value }
-        guard let package else { throw CocoaError(.fileNoSuchFile) }
+        let package = package
         let directory = directory
         let task = Task.detached(priority: .utility) {
             try Self.unpack(package.archive, into: directory, version: package.manifest.sha256)

@@ -55,7 +55,6 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
     @ObservationIgnored weak var owner: BrowserStore?
     @ObservationIgnored weak var sessionOwner: BrowserSessionOwner?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
-    @ObservationIgnored private var blockingTask: Task<Bool, Never>?
     @ObservationIgnored private var navigationTask: Task<Void, Never>?
     @ObservationIgnored private var pendingNavigation: (@MainActor (BrowserPage) -> Void)?
     @ObservationIgnored private(set) var isRetired = false
@@ -115,7 +114,6 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
             WKUserScript(
                 source: Self.mediaActionScript,
                 injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        applyContentBlocking()
     }
 
     func load(_ url: URL, restoring interactionState: Data? = nil) {
@@ -151,34 +149,21 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
         guard !isRetired else { return }
         navigationTask?.cancel()
         pendingNavigation = action
-        let blocking = blockingTask
+        let enabled = sessionOwner?.spacePreferences(spaceID).blocksContent == true
+        let blocking = contentBlocker.setEnabled(enabled)
         waitsForContentBlocking = blocking != nil
         navigationTask = Task { [weak self] in
-            let ready = await blocking?.value ?? true
+            let result = await blocking?.result
             guard !Task.isCancelled, let self, !isRetired else { return }
             waitsForContentBlocking = false
             navigationTask = nil
-            guard ready else { return }
+            if case .failure(let error) = result {
+                failure = "Content blocking could not load: " + error.localizedDescription
+                return
+            }
             pendingNavigation = nil
             failure = nil
             action(self)
-        }
-    }
-
-    func applyContentBlocking() {
-        guard !isRetired else { return }
-        blockingTask?.cancel()
-        let enabled = sessionOwner?.spacePreferences(spaceID).blocksContent == true
-        blockingTask = Task { [weak self, contentBlocker] in
-            do {
-                try await contentBlocker.setEnabled(enabled)
-                return true
-            } catch {
-                if !Task.isCancelled {
-                    self?.failure = "Content blocking could not load: " + error.localizedDescription
-                }
-                return false
-            }
         }
     }
 
@@ -190,8 +175,6 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
         navigationTask?.cancel()
         navigationTask = nil
         pendingNavigation = nil
-        blockingTask?.cancel()
-        blockingTask = nil
         webView.evaluateJavaScript("globalThis.__browserFaviconFetch?.abort()", in: nil, in: .defaultClient) { _ in }
         observations.removeAll()
         // Suspend playback immediately because transitions and callbacks can retain retired pages.

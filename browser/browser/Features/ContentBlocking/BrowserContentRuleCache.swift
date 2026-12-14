@@ -9,19 +9,18 @@ struct BrowserContentRuleCache: Sendable {
 
     private struct Stamp: Codable {
         let version: String
+        let sourceID: UUID
         let sourceHash: String
         let rulesets: [String]
     }
 
     private let directory: URL
-    private let spaceID: UUID?
     private let version: String
     private var stampURL: URL { directory.appendingPathComponent("Ready.json") }
 
     init?(profile: URL, packageHash: String, spaceID: UUID? = nil) {
         guard let webKitVersion = Bundle(for: WKWebView.self).object(forInfoDictionaryKey: "CFBundleVersion") as? String
         else { return nil }
-        self.spaceID = spaceID
         directory = profile.appendingPathComponent("ContentBlocking", isDirectory: true)
             .appendingPathComponent(spaceID?.uuidString ?? "DefaultRules", isDirectory: true)
         let environment = "\(packageHash)/\(webKitVersion)/\(ProcessInfo.processInfo.operatingSystemVersionString)"
@@ -33,11 +32,12 @@ struct BrowserContentRuleCache: Sendable {
     }
 
     @MainActor
-    func load() async -> Entry? {
+    func load(for spaceID: UUID?) async -> Entry? {
         guard let bytes = try? Data(contentsOf: stampURL),
             let stamp = try? JSONDecoder().decode(Stamp.self, from: bytes),
             stamp.version == version, !stamp.rulesets.isEmpty,
-            spaceID == nil || stamp.sourceHash == Self.sourceHash(in: spaceID.flatMap(Self.sourceDirectory)),
+            spaceID == nil || (spaceID == stamp.sourceID
+                && stamp.sourceHash == Self.sourceHash(in: Self.sourceDirectory(for: stamp.sourceID))),
             let store = WKContentRuleListStore(url: directory),
             let list = try? await store.contentRuleList(forIdentifier: Self.extensionID)
         else { return nil }
@@ -45,8 +45,8 @@ struct BrowserContentRuleCache: Sendable {
     }
 
     @MainActor
-    func build(rulesets: [String], from sourceID: UUID) async throws -> Entry? {
-        guard let source = Self.sourceDirectory(for: sourceID), let hash = Self.sourceHash(in: source) else { return nil }
+    func build(rulesets: [String], from sourceID: UUID) async throws {
+        guard let source = Self.sourceDirectory(for: sourceID), let hash = Self.sourceHash(in: source) else { return }
         let reader = Task.detached(priority: .utility) {
             try Self.readRules(in: source, withHash: hash)
         }
@@ -56,17 +56,16 @@ struct BrowserContentRuleCache: Sendable {
             reader.cancel()
         }
         try Task.checkCancellation()
-        guard Self.sourceHash(in: source) == hash else { return nil }
+        guard Self.sourceHash(in: source) == hash else { return }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         do { try FileManager.default.removeItem(at: stampURL) } catch CocoaError.fileNoSuchFile {}
         guard let store = WKContentRuleListStore(url: directory),
-            let rules = try await store.compileContentRuleList(forIdentifier: Self.extensionID, encodedContentRuleList: json)
-        else { return nil }
+            try await store.compileContentRuleList(forIdentifier: Self.extensionID, encodedContentRuleList: json) != nil
+        else { return }
         try Task.checkCancellation()
-        guard Self.sourceHash(in: source) == hash else { return nil }
-        let stamp = Stamp(version: version, sourceHash: hash, rulesets: rulesets)
+        guard Self.sourceHash(in: source) == hash else { return }
+        let stamp = Stamp(version: version, sourceID: sourceID, sourceHash: hash, rulesets: rulesets)
         try JSONEncoder().encode(stamp).write(to: stampURL, options: .atomic)
-        return (rules, rulesets)
     }
 
     func invalidate() {
@@ -87,11 +86,6 @@ struct BrowserContentRuleCache: Sendable {
         } catch {
             return false
         }
-    }
-
-    static func removeSeed(_ id: UUID) {
-        guard let source = sourceDirectory(for: id) else { return }
-        try? FileManager.default.removeItem(at: source.deletingLastPathComponent())
     }
 
     private static func sourceDirectory(for spaceID: UUID) -> URL? {
