@@ -23,7 +23,7 @@ public sealed partial class Survival
             for(int i=0;i<count;i++)
             {
                 ref readonly var enemy=ref pack[i];
-                if (enemy.Kind==Beast.Serpent || enemy.Age<=.48f) continue;
+                if (enemy.Resistant || enemy.Age<=.48f) continue;
                 var delta=enemy.At-from;
                 float d=delta.LengthSquared();
                 if (d>=nearest || d<1 || links[..n].Contains(i)) continue;
@@ -40,7 +40,7 @@ public sealed partial class Survival
             from=pack[target].At;
         }
         if (n<3) return Maneuver.None;
-        nextStorm=Time+1.72f;
+        nextStorm=Time+1.62f;
         boltCount=n;
         Chain=0;
         for(int i=0;i<n;i++)

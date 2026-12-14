@@ -5,6 +5,8 @@ public sealed partial class Survival
 {
     enum School { Raiders, Hunters, Bloom, Fleet }
 
+    public const float PulseTime=1.35f, PulseRadius=184, PulseDuration=.36f;
+    float nextHammer=63,nextCrown=130;
     float nextPack=4,nextSerpent=122,nextSurge=15,surgeUntil,switchAt;
     int flank;
     School last;
@@ -13,8 +15,8 @@ public sealed partial class Survival
     {
         bool finale=Time>=Duration-15;
         bool surge=Time<surgeUntil;
-        if (Remaining<.85f || !surge && Time<surgeUntil+4) return Maneuver.None;
-        var events=Maneuver.None;
+        var events=Time>=nextBreach && Remaining>BreachTime+.65f ? SummonKraken(boat) : Maneuver.None;
+        if (Remaining<.85f || !surge && Time<surgeUntil+4) return events;
         if (!surge && Time>=nextSurge)
         {
             surgeUntil=finale ? Duration : Time+rng.Range(4,6)+Tide*.5f;
@@ -22,9 +24,9 @@ public sealed partial class Survival
             if (nextSurge>Duration-27) nextSurge=Duration-15;
             surge=true;
             nextPack=Time;
-            events=Maneuver.Rush;
+            events|=Maneuver.Rush;
         }
-        if (Time>=nextSerpent && Remaining>1.6f && (finale || !surge) && LaunchSerpent(boat))
+        if (Time>=nextSerpent && Remaining>33 && !surge && LaunchSerpent(boat))
             events|=Maneuver.Warning;
         if (Time<nextPack) return events;
         if (Time>=switchAt)
@@ -52,7 +54,7 @@ public sealed partial class Survival
     {
         var forward=boat.Forward;
         var side=Side(forward)*sign;
-        int number=6+2*Tide+rng.Index(4)+(surge?7:0);
+        int number=7+2*Tide+rng.Index(4)+(surge?10:0)+(Tide>=2?2:0);
         float speed=530+Tide*64;
         float width=330+number*15;
         float depth=290;
@@ -102,7 +104,17 @@ public sealed partial class Survival
                 if (Vector2.DistanceSquared(pack[j].At,at)<spacing*spacing) crowded=true;
             if (crowded) continue;
             var course=Vector2.Normalize(heading+cross*rng.Range(-.13f,.13f));
-            Add(boat,kind,at,course,speed*rng.Range(.91f,1.09f),commitment);
+            if (count==first && Time>=nextHammer && school==School.Raiders)
+            {
+                var intercept=boat.Position+forward*Math.Min(1000,boat.Speed*.8f);
+                if (Add(boat,Beast.Hammerhead,at,OceanWorld.Unit(intercept-at),1150+Tide*65,1.65f))
+                    nextHammer=Time+rng.Range(6,10);
+            }
+            else if (count==first && Tide>=2 && school==School.Bloom && Time>=nextCrown && Remaining>31)
+            {
+                if (Add(boat,Beast.Crown,at,course,speed)) nextCrown=Time+9;
+            }
+            else Add(boat,kind,at,course,speed*rng.Range(.91f,1.09f),commitment);
         }
     }
 }

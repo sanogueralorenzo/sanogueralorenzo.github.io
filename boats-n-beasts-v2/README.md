@@ -1,12 +1,14 @@
 # Boats ’n’ Beasts · The Cursed Seas
 
-**The Hunt** lasts five minutes. Choose one automatic ability at port. Sail beside a pack for **Broadside**, turn at speed to draw pursuers through **Cursed Wake**, or face a cluster of three or more for **Stormcaller**. Your choice carries over on retry. Serpents resist all three. Dodge or dash through their charge. Riding a whirlpool scatters nearby enemies. Taking a hit refills your dash and briefly shields you.
+**The Hunt** lasts five minutes. Choose one automatic ability at port. Sail beside a pack for **Broadside**, turn at speed to draw pursuers through **Cursed Wake**, or face a cluster of three or more for **Stormcaller**. Your choice carries over on retry.
 
-While damaged, earn a repair mark for each of the first two banishments per dash. Six marks restore one hull segment. Retry the same chart or pick a new ocean after each run.
+Turn away from gold hammerheads and leave a crown jelly’s ring before it pulses. Serpents and the Kraken resist automatic attacks. Dodge or dash through their strikes. The Kraken surfaces in the last 30 seconds. Survive until the clock runs out.
+
+Taking a hit refills your dash and briefly shields you. While damaged, earn a repair mark for each of the first two banishments per dash. Six marks restore one hull segment. Retry the same chart or pick a new ocean after each run.
 
 **Free sailing** lets you explore without enemies or a timer. Each voyage generates a new ocean around the same harbor. Backtrack to revisit islands, or restart for a new layout.
 
-Skim along an island’s shallows without touching land to earn extra speed and an instant dash refill. Whirlpool foam gives another burst. In free sailing the gold pointer leads home. See the [six development phases](DESIGN.md).
+Skim along an island’s shallows without touching land to earn extra speed and an instant dash refill. Whirlpool foam gives another burst and scatters pursuers. In free sailing the gold pointer leads home. See the [six development phases](DESIGN.md).
 
 ## Play on macOS
 

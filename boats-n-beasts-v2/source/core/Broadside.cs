@@ -37,7 +37,7 @@ public sealed partial class Survival
         int left=0,right=0;
         foreach(ref readonly var enemy in Pack)
         {
-            if (enemy.Age<.48f || enemy.Kind==Beast.Serpent) continue;
+            if (enemy.Age<.48f || enemy.Resistant) continue;
             var offset=enemy.At-boat.Position;
             float across=Vector2.Dot(offset,side);
             float span=Math.Abs(across);
@@ -69,7 +69,7 @@ public sealed partial class Survival
 
     bool SweptByFlare(Vector2 before,in Pursuer enemy,float dt)
     {
-        if (FlareAge>.34f || enemy.Kind==Beast.Serpent) return false;
+        if (FlareAge>.34f || enemy.Resistant) return false;
         for(int i=0;i<flares.Length;i++)
         {
             ref readonly var flare=ref flares[i];

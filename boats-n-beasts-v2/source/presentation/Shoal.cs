@@ -4,16 +4,20 @@ namespace BoatsNBeasts;
 
 partial class Shoal : Node3D
 {
-    readonly MultiMesh[] schools=new MultiMesh[4];
-    readonly int[] visible=new int[4];
+    static readonly Beast[] Kinds=Enum.GetValues<Beast>();
+    readonly MultiMesh[] schools=new MultiMesh[Kinds.Length];
+    readonly int[] visible=new int[Kinds.Length];
 
     public override void _Ready()
     {
-        foreach(var kind in Enum.GetValues<Beast>())
+        foreach(var kind in Kinds)
         {
             var art=new ActorGeometry();
             switch(kind)
             {
+                case Beast.Hammerhead: Hammerhead(art);break;
+                case Beast.Crown: Crown(art);break;
+                case Beast.Kraken: Kraken(art);break;
                 case Beast.Shark: Shark(art);break;
                 case Beast.Jelly: Jelly(art);break;
                 case Beast.Phantom: Phantom(art);break;
@@ -21,12 +25,14 @@ partial class Shoal : Node3D
             }
             var mesh=schools[(int)kind]=new MultiMesh {
                 TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=art.Mesh(DioramaSurface.Material),
-                InstanceCount=Survival.Capacity,VisibleInstanceCount=0
+                InstanceCount=kind==Beast.Kraken?1:Survival.Capacity,VisibleInstanceCount=0
             };
             var school=new MultiMeshInstance3D { Multimesh=mesh };
             AddChild(school);
             school.SetInstanceShaderParameter("subject",1f);
-            if (kind is Beast.Shark or Beast.Serpent) school.SetInstanceShaderParameter("swimmer",kind==Beast.Shark ? 1f : 2f);
+            if (kind is Beast.Shark or Beast.Hammerhead or Beast.Serpent)
+                school.SetInstanceShaderParameter("swimmer",kind==Beast.Serpent ? 2f : 1f);
+            if (kind==Beast.Kraken) school.SetInstanceShaderParameter("kraken",true);
         }
     }
 
@@ -38,13 +44,22 @@ partial class Shoal : Node3D
         foreach(ref readonly var enemy in hunt.Pack)
         {
             int id=(int)enemy.Kind;
+            if (enemy.Kind==Beast.Kraken)
+            {
+                float t=enemy.Age-Survival.BreachTime;
+                float riseFromSea=Mathf.SmoothStep(-.28f,.08f,t)-Mathf.SmoothStep(Survival.StrikeDuration,Survival.DiveTime,t);
+                float tilt=.16f*MathF.Sin(enemy.Phase)+.11f*MathF.Sin(5*t);
+                var pose=Basis.FromEuler(new(-.16f,tilt,.05f*MathF.Sin(t*6)));
+                schools[id].SetInstanceTransform(visible[id]++,new(pose,NativeStage3D.Point(enemy.At,3.9f*(riseFromSea-1))));
+                continue;
+            }
             float beat=enemy.Phase+enemy.Age*(enemy.Kind==Beast.Jelly?5:9);
             float bob=MathF.Sin(beat);
             float rise=Mathf.SmoothStep(0,.36f,enemy.Age);
             float scale=.1f+.9f*rise;
             float height=.026f+bob*.023f;
             var stretch=Vector3.One;
-            if (enemy.Kind==Beast.Jelly) stretch=new(1-.09f*bob,1+.18f*bob,1-.09f*bob);
+            if (enemy.Kind is Beast.Jelly or Beast.Crown) stretch=new(1-.09f*bob,1+.18f*bob,1-.09f*bob);
             if (enemy.Winding) height-=.34f*(1-enemy.Age/Survival.WarningTime);
             var yaw=-MathF.Atan2(enemy.Heading.X,-enemy.Heading.Y);
             var basis=Basis.FromEuler(new(bob*.041f,yaw,MathF.Cos(beat)*.086f)).ScaledLocal(stretch*scale);

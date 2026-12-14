@@ -10,6 +10,7 @@ instance uniform vec2 canvas_wind=vec2(0.);
 instance uniform bool ink_trail=false;
 instance uniform bool rotor=false;
 instance uniform float swimmer=0.;
+instance uniform bool kraken=false;
 vec3 linear_color(vec3 srgb) { return mix(srgb/12.92,pow((srgb+vec3(.055))/1.055,vec3(2.4)),step(vec3(.04045),srgb)); }
 float sail_offset(vec2 p) {
     float v=clamp((p.y-.68)/.72,0.0,1.0);
@@ -19,6 +20,12 @@ float sail_offset(vec2 p) {
     return weight*(breeze-canvas_wind.x*.046-canvas_wind.y*.05);
 }
 void vertex() {
+    if (kraken) {
+        float wave=clock*6.+VERTEX.y*1.9+atan(VERTEX.z,VERTEX.x+.0001)*3.;
+        float curl=smoothstep(1.36,2.5,length(VERTEX.xz));
+        VERTEX.xz+=vec2(sin(wave),cos(wave))*.17*curl;
+        VERTEX.y+=sin(wave)*.18*curl;
+    }
     if (swimmer>0. && VERTEX.z>0.) {
         float phase=clock*13.+MODEL_MATRIX[0].z*4.-VERTEX.z*5.;
         VERTEX.x+=min(VERTEX.z,.92)*.21*sin(phase);
@@ -88,9 +95,9 @@ float sail_ink(vec2 point) {
     return 1.0 - smoothstep(-edge, edge, mark);
 }
 void fragment() {
-    if(vessel.z>0. && subject<.5 && coast_position.y>.23 && abs(INV_VIEW_MATRIX[2].x)<.01) {
+    if(vessel.z>0. && (subject<.5 || kraken) && coast_position.y>(kraken?.05:.23) && abs(INV_VIEW_MATRIX[2].x)<.01) {
         vec2 delta=coast_position.xz-vessel.xy;
-        if(delta.y>.48 && abs(delta.x)<1.22) {
+        if(delta.y>(kraken?-.22:.48) && abs(delta.x)<1.22) {
             float up=coast_position.y*.704-delta.y*.71;
             float gap=length(vec2(delta.x,1.38*(up-clamp(up,-.04,1.13))));
             float screen=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711,.00584))));

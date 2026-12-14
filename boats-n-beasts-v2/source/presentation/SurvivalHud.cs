@@ -7,7 +7,7 @@ public partial class Game
 {
     static readonly Color Danger=new("ff6260");
     static readonly string[] Tides=["Shark waters","The ghost fleet","Serpent crossing","The gathering storm","Last stand"];
-    static readonly string[] HitNames=["a cursed shark","a jellyfish","a ghost ship","a sea serpent"];
+    static readonly string[] HitNames=["a cursed shark","a jellyfish","a ghost ship","a sea serpent","a hammerhead","a crown jelly","the Kraken"];
     readonly List<(V2 At,float Age,Splash Kind)> bursts=new();
     float protectedTip;
     int chain,bestChain;
@@ -100,7 +100,10 @@ public partial class Game
     {
         var ship=sea.Project(boat.Position);
         foreach(ref readonly var e in hunt.Pack)
+        {
             if (e.Kind==Beast.Serpent) ChargeLane(e);
+            if (e.Kind is Beast.Crown or Beast.Kraken) Undertow(e);
+        }
         foreach(var (at,age,kind) in bursts)
         {
             var center=sea.Project(at);
@@ -191,6 +194,7 @@ public partial class Game
             DrawArc(new(720,56),40+12*(1-pulse),0,Mathf.Tau,48,new Color(Gold,pulse*.37f),2,true);
         }
         if (part<2.5f) Text(Tides[hunt.Tide],720,160,32,new Color(Cream,Math.Min(1,2.5f-part)),title,true);
+        else if (hunt.Time is >=268 and <270) Text("The Kraken stirs",720,160,33,Cream,title,true);
         else if (hunt.Time is >=285 and <286) Text("FINAL ESCAPE",720,156,24,Gold,number,true);
         string? tip=hunt.Time switch
         {
@@ -202,11 +206,62 @@ public partial class Game
             >27 and <31=>"Ride whirlpools to scatter pursuers",
             >48 and <53=>"Lose the pack by skimming the shallows",
             >60 and <65=>"Ghost ships cut across your course",
+            >65 and <70=>"Gold hammerheads turn slowly. Sidestep their charge.",
+            >130 and <135=>"Crown jellies pulse when their rings close",
+            >268 and <274=>"Leave the red circle or dash as the Kraken rises",
             >120 and <125=>"Turn away from red serpent trails",
             _=>null
         };
         if (protectedTip>0) tip="Protected   ·   Dash ready";
         if (tip!=null) Text(tip,720,821,22,protectedTip>0?Gold:Cream,body,true);
+    }
+
+    void Undertow(in Pursuer enemy)
+    {
+        bool kraken=enemy.Kind==Beast.Kraken;
+        float delay=kraken?Survival.BreachTime:Survival.PulseTime;
+        float t=enemy.Age-delay;
+        if (t>(kraken?.88f:Survival.PulseDuration)) return;
+        var center=sea.Project(enemy.At);
+        float radius=kraken?Survival.KrakenRadius:Survival.PulseRadius;
+        float width=sea.Project(enemy.At+V2.UnitX*radius).X-center.X;
+        if (!Canvas.Grow(width*1.6f).HasPoint(center)) return;
+        float progress=Math.Min(1,enemy.Age/delay);
+        var size=new Vector2(width,width*NativeStage3D.Foreshortening);
+        if (!enemy.Spent && t<(kraken?Survival.StrikeDuration:Survival.PulseDuration))
+        {
+            DrawSetTransform(center,0,size);
+            DrawCircle(Vector2.Zero,1,new Color(Danger,t<0?.05f+.14f*progress:kraken?.04f:.36f));
+            DrawArc(Vector2.Zero,1,0,Mathf.Tau,72,new Color(Ink,.63f),7/width,true);
+            DrawArc(Vector2.Zero,1,0,Mathf.Tau,72,Danger,4/width,true);
+            if (t<0) DrawArc(Vector2.Zero,1.46f-.46f*progress,0,Mathf.Tau,72,new Color(Cream,progress),3/width,true);
+            DrawSetTransform(Vector2.Zero);
+        }
+        if (!kraken) return;
+        float fade=t<0?progress:Math.Max(0,1-t/.88f);
+        if (t>=0)
+        {
+            DrawSetTransform(center,0,size*(1+t*.67f));
+            for(int i=0;i<13;i++)
+            {
+                float start=i*Mathf.Tau/13+enemy.Phase;
+                DrawArc(Vector2.Zero,1+.05f*MathF.Sin(i*7),start,start+.32f,9,new Color(Mint,.68f*fade),5/width,true);
+            }
+            DrawSetTransform(Vector2.Zero);
+        }
+        for(int i=0;i<32;i++)
+        {
+            float a=i*2.4f+enemy.Phase;
+            var dir=Vector2.FromAngle(a);
+            var at=center+dir*size*(t<0?.82f-.45f*progress:1+t*(.42f+i%4*.22f));
+            if (t<0) DrawArc(at,3+i%6,0,Mathf.Tau,9,new Color(Cream,fade),2,true);
+            else
+            {
+                at.Y-=t*fade*(181+i%5*80);
+                DrawLine(at,at-dir*(19*fade),new Color(Mint,fade),6*fade,true);
+                DrawCircle(at,4*fade,new Color(Cream,fade));
+            }
+        }
     }
 
     void ChargeLane(in Pursuer enemy)

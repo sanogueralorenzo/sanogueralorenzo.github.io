@@ -29,7 +29,7 @@ public sealed partial class Survival
 
     bool InWake(Vector2 before,in Pursuer enemy)
     {
-        if (enemy.Kind==Beast.Serpent) return false;
+        if (enemy.Resistant) return false;
         var travel=enemy.At-before;
         float length=Math.Max(.001f,travel.LengthSquared());
         for(int i=wake.Count-1;i>=0;i--)
