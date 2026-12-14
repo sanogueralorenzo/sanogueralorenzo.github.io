@@ -16,6 +16,19 @@ struct BrowserSiteSettings: View {
             if let origin {
                 Text(origin).font(.callout).foregroundStyle(.secondary)
                 Form {
+                    let id = store.activeSpace.id
+                    let preferences = store.spacePreferences(id)
+                    if preferences.blocksContent, let host = URL(string: origin)?.host, host != "all-urls" {
+                        let sites = preferences.unblockedSites ?? []
+                        let exception = sites.first { host == $0 || host.hasSuffix("." + $0) }
+                        Toggle("Block ads and trackers on \(exception ?? host)", isOn: Binding(
+                            get: { exception == nil },
+                            set: { enabled in
+                                var updated = sites.filter { !$0.hasSuffix("." + host) }
+                                if enabled { updated.remove(exception ?? host) } else { updated.insert(host) }
+                                store.updateSpacePreferences(id) { $0.unblockedSites = updated.isEmpty ? nil : updated }
+                            }))
+                    }
                     ForEach(BrowserSitePermission.Kind.allCases) { kind in
                         Picker(
                             kind.label,

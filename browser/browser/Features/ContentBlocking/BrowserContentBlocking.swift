@@ -37,8 +37,8 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
     }
 
     @discardableResult
-    func setEnabled(_ value: Bool) -> Task<Void, Error>? {
-        guard enabled != value else { return operation }
+    func setEnabled(_ value: Bool, restart: Bool = false) -> Task<Void, Error>? {
+        guard restart || enabled != value else { return operation }
         enabled = value
         let previous = operation
         previous?.cancel()
@@ -47,6 +47,10 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
             try Task.checkCancellation()
             defer { if !Task.isCancelled { operation = nil } }
             do {
+                if restart {
+                    cacheBuild?.cancel()
+                    try unload()
+                }
                 if value {
                     try await contentStartup.load(for: self)
                 } else {
@@ -62,7 +66,8 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
 
     func load(_ package: BrowserContentExtension) async throws {
         if context?.isLoaded == true { return }
-        if !privateSpace {
+        cache = nil
+        if !privateSpace && owner?.spacePreferences(spaceID).unblockedSites == nil {
             let (cache, entry) = await package.cache(for: spaceID)
             self.cache = cache
             if let (rules, rulesets) = entry {
@@ -187,7 +192,8 @@ final class BrowserContentBlocking: NSObject, WKWebExtensionControllerDelegate, 
             for permission in permissions {
                 extensionContext.setPermissionStatus(.grantedExplicitly, for: permission)
             }
-            var reply: [String: Any] = ["starting": startup != nil]
+            let sites = owner?.spacePreferences(spaceID).unblockedSites ?? []
+            var reply: [String: Any] = ["starting": startup != nil, "exceptions": Array(sites)]
             if let cachedRulesets { reply["cachedRulesets"] = cachedRulesets }
             replyHandler(reply, nil)
             return

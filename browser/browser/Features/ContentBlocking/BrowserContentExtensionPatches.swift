@@ -5,13 +5,25 @@ enum BrowserContentExtensionPatches {
 
     private static let rulesetFilter = "rulesetConfig.enabledRulesets.filter(id => id !== 'spa-1')"
 
-    static func requireDefaultRules(in directory: URL) throws {
+    static func configure(in directory: URL) throws {
         let file = directory.appendingPathComponent("js/background.js")
         var source = try String(contentsOf: file, encoding: .utf8)
-        guard let range = source.range(of: rulesetFilter, options: .literal) else {
+        guard let range = source.range(of: "const browserRulesets = \(rulesetFilter)", options: .literal) else {
             throw IncompatibleExtension(path: "js/background.js")
         }
-        source.replaceSubrange(range, with: "Array.from(new Set(\(rulesetFilter).concat(\(requiredRulesets))))")
+        source.replaceSubrange(range, with: """
+        if ( self.browserStartingBlocker ) {
+            const modes = await getFilteringModeDetails();
+            const exceptions = new Set(self.browserExceptions);
+            if ( !modes.none.isSubsetOf(exceptions) || !exceptions.isSubsetOf(modes.none) ) {
+                for ( const host of modes.none.difference(exceptions) ) { await setFilteringMode(host, 3); }
+                for ( const host of exceptions.difference(modes.none) ) { await setFilteringMode(host, 0); }
+                deferredTasks.add('registerContentScripts');
+            }
+        }
+        const browserRulesets = Array.from(new Set(\(rulesetFilter).concat(\(requiredRulesets))))
+        """)
+        try Data(startup.utf8).write(to: directory.appendingPathComponent("js/browser-startup.js"), options: .atomic)
         try Data(source.utf8).write(to: file, options: .atomic)
     }
 
@@ -29,7 +41,6 @@ enum BrowserContentExtensionPatches {
             if path == "js/background.js" { source += backgroundSupport }
             try Data(source.utf8).write(to: file, options: .atomic)
         }
-        try Data(startup.utf8).write(to: directory.appendingPathComponent("js/browser-startup.js"), options: .atomic)
     }
 
     private struct IncompatibleExtension: LocalizedError {
@@ -41,9 +52,10 @@ enum BrowserContentExtensionPatches {
     private static let startup = #"""
     const runtime = self.browser.runtime;
     try {
-        const { starting, cachedRulesets } = await runtime.sendNativeMessage('com.itsbrowser', { event: 'prepare' });
+        const { starting, cachedRulesets, exceptions } = await runtime.sendNativeMessage('com.itsbrowser', { event: 'prepare' });
         if ( typeof starting !== 'boolean' ) { throw new Error('Content blocking preparation failed'); }
         self.browserStartingBlocker = starting;
+        self.browserExceptions = exceptions;
         self.browserCachedRulesets = cachedRulesets;
         await import('./background.js');
     } catch ( reason ) {

@@ -2,6 +2,7 @@ import Foundation
 
 struct BrowserSpacePreferences: Codable, Equatable {
     var blocksContent = true
+    var unblockedSites: Set<String>?
     var historyRetention = BrowserDataRetention.forever
     var archiveRetention = BrowserDataRetention.forever
     var downloadRetention = BrowserDataRetention.forever
@@ -25,6 +26,9 @@ extension BrowserStore {
         session.spaces[index].browsingPreferences = value
         if previous.blocksContent != value.blocksContent {
             reloadContentBlocking(in: id)
+        } else if previous.unblockedSites != value.unblockedSites && value.blocksContent {
+            contentBlocker(for: id).setEnabled(true, restart: true)
+            if activeSpace.id == id { activePage?.reloadAfterContentBlocking() }
         }
         owner.sweepExpiredRecords()
         changed()

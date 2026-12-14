@@ -10,21 +10,13 @@ struct BrowserRoot: View {
         GeometryReader { geometry in
             ZStack {
                 BrowserBrandTheme.canvas
-                pageContent.padding(
-                    layoutDirection == .leftToRight ? .leading : .trailing,
-                    store.sidebarDocked ? store.sidebarRegionWidth : 0
-                )
-                .accessibilityHidden(store.addressPresented)
-                BrowserSidebarSurface(store: store, height: geometry.size.height)
-                    .animation(BrowserMotion.floatingPane.unlessReducingMotion(reduceMotion), value: store.showsSidebar)
-                    .accessibilityHidden(store.addressPresented)
-                if store.addressPresented {
-                    AddressPalette(
-                        store: store, cornerRadius: windowCornerRadius ?? SidebarGeometry.defaultWindowRadius
-                    )
-                    .id(store.addressPresentationID)
+                if store.showsWelcome {
+                    BrowserSetupView(store: store)
+                        .background(BrowserNativeWindowControlsBridge(sidebarOffset: 0))
+                        .overlay(alignment: .top) { BrowserWindowTitleBarSurface().frame(height: 38) }
+                } else {
+                    browsing(height: geometry.size.height)
                 }
-                if store.recentSwitcherPresented { BrowserRecentSwitcher(store: store) }
                 if let notice = store.notice ?? store.owner.storageError {
                     Text(notice).font(.callout).padding(.horizontal, 16).padding(.vertical, 10)
                         .background(BrowserBrandTheme.surface, in: Capsule())
@@ -32,7 +24,9 @@ struct BrowserRoot: View {
                         .allowsHitTesting(false)
                 }
             }
-            .overlay { BrowserSidebarDropDestination(store: store).accessibilityHidden(true) }
+        }
+        .sheet(isPresented: Binding(get: { store.importPresented }, set: { store.importPresented = $0 })) {
+            BrowserSetupView(store: store, importOnly: true).frame(width: 700, height: 480)
         }
         .onGeometryChange(for: CGFloat?.self) { proxy in
             SidebarGeometry.windowCornerRadius(from: proxy.containerCornerInsets)
@@ -48,6 +42,27 @@ struct BrowserRoot: View {
         .frame(minWidth: 700, minHeight: 480)
         .ignoresSafeArea()
         .tint(BrowserBrandTheme.textDisplay)
+    }
+
+    private func browsing(height: CGFloat) -> some View {
+        ZStack {
+            pageContent.padding(
+                layoutDirection == .leftToRight ? .leading : .trailing,
+                store.sidebarDocked ? store.sidebarRegionWidth : 0
+            )
+            .accessibilityHidden(store.addressPresented)
+            BrowserSidebarSurface(store: store, height: height)
+                .animation(BrowserMotion.floatingPane.unlessReducingMotion(reduceMotion), value: store.showsSidebar)
+                .accessibilityHidden(store.addressPresented)
+            if store.addressPresented {
+                AddressPalette(
+                    store: store, cornerRadius: windowCornerRadius ?? SidebarGeometry.defaultWindowRadius
+                )
+                .id(store.addressPresentationID)
+            }
+            if store.recentSwitcherPresented { BrowserRecentSwitcher(store: store) }
+        }
+        .overlay { BrowserSidebarDropDestination(store: store).accessibilityHidden(true) }
     }
 
     @ViewBuilder private var pageContent: some View {

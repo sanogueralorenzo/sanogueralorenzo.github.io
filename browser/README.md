@@ -7,10 +7,11 @@ Built with SwiftUI, AppKit, and WebKit.
 
 [itsbrowser.com](https://itsbrowser.com)
 
+- **Getting started** lets you create Spaces or preview an Arc sidebar or HTML bookmarks export. You can also use File → Import.
 - **Spaces** keep website sessions separate. Private Spaces stay in memory.
 - **Sidebar** keeps pins, saved tabs, folders, GitHub live folders, and media controls together.
 - **Browsing** includes split views, translation, Reader Mode, downloads, and history with recently closed tabs.
-- **Content blocking** includes uBlock Origin Lite, with Complete mode and settings for each Space.
+- **Content blocking** includes uBlock Origin Lite, with Complete mode, per-Space settings, and site exceptions in Website Settings.
 
 **Build and run** (Apple silicon, macOS 26.1+, Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen)):
 

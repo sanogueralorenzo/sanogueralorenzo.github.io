@@ -60,7 +60,8 @@ final class BrowserContentExtension {
         let package = package
         let directory = directory
         let task = Task.detached(priority: .userInitiated) {
-            try Self.unpack(package.archive, into: directory, version: package.manifest.sha256)
+            let version = BrowserContentPackage.digest(Data((package.manifest.sha256 + "/sites").utf8))
+            return try Self.unpack(package.archive, into: directory, version: version)
         }
         prepared = task
         do {
@@ -96,7 +97,7 @@ final class BrowserContentExtension {
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw CocoaError(.fileReadCorruptFile) }
 
-        try BrowserContentExtensionPatches.requireDefaultRules(in: full)
+        try BrowserContentExtensionPatches.configure(in: full)
         try files.linkItem(at: full, to: cached)
         let manifest = cached.appendingPathComponent("manifest.json")
         try files.removeItem(at: manifest)

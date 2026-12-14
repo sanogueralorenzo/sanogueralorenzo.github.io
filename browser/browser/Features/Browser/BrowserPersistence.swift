@@ -45,11 +45,11 @@ final class BrowserPersistence: Sendable {
         Darwin.close(lockDescriptor)
     }
 
-    func load() throws -> BrowserSession {
+    func load() throws -> BrowserSession? {
         var info = stat()
         if lstat(file.path, &info) != 0 {
             let error = errno
-            if error == ENOENT { return BrowserSession() }
+            if error == ENOENT { return nil }
             throw POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
         }
         guard info.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadUnknown) }

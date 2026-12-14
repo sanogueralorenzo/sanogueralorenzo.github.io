@@ -128,7 +128,7 @@ extension BrowserSessionOwner {
     }
 }
 
-private enum BrowserSpaceFailure: LocalizedError {
+enum BrowserSpaceFailure: LocalizedError {
     case limit
     var errorDescription: String? {
         "You can have up to \(BrowserSession.maximumSpaceCount) Spaces. Delete a Space before adding another."

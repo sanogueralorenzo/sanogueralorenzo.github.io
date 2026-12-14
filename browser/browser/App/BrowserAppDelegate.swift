@@ -44,7 +44,11 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     private func finishLaunching(_ owner: BrowserSessionOwner) {
         let previous = owner.session.windows
-        if previous.isEmpty { createWindow() } else { for state in previous { createWindow(restoring: state) } }
+        if previous.isEmpty {
+            createWindow(welcome: owner.isFirstLaunch && pendingLaunchURLs.isEmpty)
+        } else {
+            for state in previous { createWindow(restoring: state) }
+        }
         if !pendingLaunchURLs.isEmpty {
             let urls = pendingLaunchURLs
             pendingLaunchURLs.removeAll()
@@ -79,9 +83,10 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         }
     }
 
-    func createWindow(restoring state: BrowserWindowState? = nil) {
+    func createWindow(restoring state: BrowserWindowState? = nil, welcome: Bool = false) {
         guard let owner else { return }
         let store = owner.makeStore(restoring: state)
+        store.showsWelcome = welcome
         owner.prewarmContentBlocking(in: store.activeSpace.id)
         let window = makeWindow(restoring: state)
         windows[store.id] = window

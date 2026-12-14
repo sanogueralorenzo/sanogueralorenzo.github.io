@@ -21,6 +21,7 @@ extension BrowserAppDelegate {
         item("Reopen Closed Tab", in: file, action: #selector(reopenTab), key: "t", modifiers: [.command, .shift])
         file.addItem(.separator())
         item("Open File…", in: file, action: #selector(openFile))
+        item("Import…", in: file, action: #selector(importSidebar))
         item("Export as PDF…", in: file, action: #selector(exportPDF))
         item("Print…", in: file, action: #selector(printPage), key: "p")
         item("Share…", in: file, action: #selector(sharePage))
@@ -87,6 +88,17 @@ extension BrowserAppDelegate {
 
     @objc private func closeWindow() { window?.performClose(nil) }
     @objc private func reopenTab() { store?.reopenClosedTab() }
+    @objc private func importSidebar() {
+        if store == nil { createWindow() }
+        guard let store else { return }
+        guard !store.activeSpace.isPrivate else {
+            store.showNotice("Switch to a regular Space to import.")
+            return
+        }
+        store.dismissAddress()
+        store.importPresented = true
+    }
+
     @objc private func openFile() { store?.openFile() }
     @objc private func exportPDF() { store?.exportPDF() }
     @objc private func printPage() { store?.printPage() }

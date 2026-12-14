@@ -19,6 +19,8 @@ extension BrowserStore {
     }
 
     func presentAddress(target: BrowserAddressTarget, text: String = "") {
+        showsWelcome = false
+        importPresented = false
         addressPresentationID = UUID()
         if !sidebarDocked { sidebarRevealed = false }
         utility = nil
@@ -45,6 +47,7 @@ extension BrowserStore {
     }
 
     func dismissAddress() {
+        showsFirstShortcuts = false
         addressTarget = nil
     }
 }

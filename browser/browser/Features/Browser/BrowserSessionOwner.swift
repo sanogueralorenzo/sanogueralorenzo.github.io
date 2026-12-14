@@ -7,6 +7,7 @@ import WebKit
 @MainActor @Observable
 final class BrowserSessionOwner {
     var session: BrowserSession
+    let isFirstLaunch: Bool
     let persistence: BrowserPersistence
     let contentStartup: BrowserContentStartup
     var pages: [UUID: BrowserPage] = [:]
@@ -30,7 +31,9 @@ final class BrowserSessionOwner {
     init() throws {
         persistence = try BrowserPersistence()
         contentStartup = BrowserContentStartup(profile: persistence.directory)
-        session = try persistence.load()
+        let saved = try persistence.load()
+        isFirstLaunch = saved == nil
+        session = saved ?? BrowserSession()
         session.normalizeLiveFolders()
         for index in session.spaces.indices { session.spaces[index].limitPinnedTabs() }
         sweepExpiredRecords()

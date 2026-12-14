@@ -36,6 +36,19 @@ struct AddressPalette: View {
             AddressPaletteBackdrop(dismiss: store.dismissAddress)
             VStack(spacing: 5) {
                 editor
+                if store.showsFirstShortcuts && text.isEmpty {
+                    HStack {
+                        Text("⌘T  New tab")
+                        Spacer()
+                        Text("⌘D  Pin tab")
+                        Spacer()
+                        Text("⌥⌘S  Sidebar")
+                        Spacer()
+                        Text("⌥⌘← →  Switch Spaces")
+                    }
+                    .font(.callout).padding(16)
+                    .background(BrowserBrandTheme.surface, in: panelShape)
+                }
                 if siteSearch == nil && (!results.isEmpty || !suggestions.isEmpty) {
                     AddressPaletteResults(
                         results: results, suggestions: suggestions, searchProvider: store.preferences.searchProvider,

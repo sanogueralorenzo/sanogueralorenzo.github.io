@@ -50,6 +50,9 @@ final class BrowserStore {
     }
     var findMatch: Bool?
     @ObservationIgnored var findRequest = UUID()
+    var showsWelcome = false
+    var importPresented = false
+    var showsFirstShortcuts = false
     var siteSettingsPresented = false
     var clearingBrowsingData: BrowserBrowsingDataTarget?
     var notice: String?
@@ -134,6 +137,8 @@ final class BrowserStore {
             sidebarKeyboardSelection = false
         }
         guard let (space, _) = tabIndex(id) else { return }
+        showsWelcome = false
+        importPresented = false
         if selectedTab?.id != id { dismissAddress() }
         let previousPages = visiblePages
         let previousPage = activePage
@@ -158,6 +163,8 @@ final class BrowserStore {
 
     func selectSpace(_ id: UUID, step: Int? = nil) {
         guard session.spaces.contains(where: { $0.id == id }), id != activeSpace.id else { return }
+        showsWelcome = false
+        importPresented = false
         dismissAddress()
         prepareSidebarSpaceChange(id, step: step)
         let previous = visiblePages
