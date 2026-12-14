@@ -84,7 +84,7 @@ public partial class Game
         {
             Text("At the helm",720,222,52,Cream,title);
             Text("Steer with WASD, arrows, left stick or a held click.",720,288,22,Mint);
-            Text("Release to coast. Turn sharply to drift.",720,331,22,Cream);
+            Text(boat.Hunt==null?"Release to coast. Turn sharply to drift.":"Broadside strikes automatically on either side at speed.",720,331,22,Cream);
             Text("Dash with Space, controller A or right click.",720,374,22,Cream);
             Text("Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
             Text("Six marks repair one hull segment. Earn up to two per dash.",720,454,20,Mint);
@@ -102,7 +102,7 @@ public partial class Game
         else
         {
             Text("Hove to",720,267,58,Cream,title);
-            Text("Release to coast. Turn sharply to drift.",720,358,23,Mint);
+            Text(boat.Hunt==null?"Release to coast. Turn sharply to drift.":"Broadside strikes automatically on either side at speed.",720,358,23,Mint);
             Text($"{SteerTip}     ·     {DashTip}",720,410,21,Gold);
             Button("Resume",720,500,Back);
             Button("Controls & sound",720,574,Guide);

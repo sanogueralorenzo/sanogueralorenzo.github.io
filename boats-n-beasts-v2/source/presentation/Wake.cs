@@ -32,6 +32,7 @@ partial class Wake : MeshInstance3D
     public void Reset()
     {
         trail.Clear();
+        sprayHits.Clear();
         struck=-1;
         water.ClearSurfaces();
     }
@@ -71,6 +72,7 @@ partial class Wake : MeshInstance3D
             first=i;
         }
         if (moving) trail.RemoveAt(trail.Count-1);
+        if (boat.Hunt is {Over:false} hunt) Broadside(boat,hunt);
         if (!moving && boat.Time-struck>.45f) return;
         water.SurfaceBegin(Mesh.PrimitiveType.Triangles,spray);
         if (moving) Bow(boat);

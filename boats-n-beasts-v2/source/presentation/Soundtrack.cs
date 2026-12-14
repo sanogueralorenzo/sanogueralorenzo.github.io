@@ -7,6 +7,7 @@ partial class Soundtrack : AudioStreamPlayer
     readonly Shanty song=new();
     readonly SeaSounds sea=new();
     readonly Dictionary<Maneuver,AudioStreamPlayer> cues=new();
+    readonly AudioStreamPlayer2D broadside=new(),burst=new();
     readonly Vector2[] block=new Vector2[256];
     AudioStreamGeneratorPlayback? playback;
     int framesUntilMusic=3;
@@ -17,18 +18,32 @@ partial class Soundtrack : AudioStreamPlayer
         {
             if (action is Maneuver.None or Maneuver.Ready) continue;
             var wave=new AudioStreamWav { Format=AudioStreamWav.FormatEnum.Format16Bits, MixRate=Instruments.Rate,Data=SeaSounds.Cue(action) };
-            AddChild(cues[action]=new AudioStreamPlayer { Stream=wave });
+            if (action is Maneuver.Broadside or Maneuver.Burst)
+            {
+                var voice=action==Maneuver.Broadside ? broadside : burst;
+                voice.Stream=wave;
+                voice.MaxDistance=6000;
+                voice.PanningStrength=1.55f;
+                AddChild(voice);
+            }
+            else AddChild(cues[action]=new AudioStreamPlayer { Stream=wave });
         }
         Stream=new AudioStreamGenerator{MixRate=Instruments.Rate,BufferLength=.3f};
     }
     public void Pause(bool pause)
     {
         StreamPaused=pause;
-        if (pause) foreach(var cue in cues.Values) cue.Stop();
+        if (pause) Silence();
+    }
+    void Silence()
+    {
+        broadside.Stop();
+        burst.Stop();
+        foreach(var cue in cues.Values) cue.Stop();
     }
     public async Task Drain()
     {
-        foreach(var cue in cues.Values) cue.Stop();
+        Silence();
         StreamPaused=false;
         Stop();
         Stream=null;
@@ -37,6 +52,14 @@ partial class Soundtrack : AudioStreamPlayer
         while (playback.GetReferenceCount()>1 && Time.GetTicksMsec()-start<400)
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
         playback.Dispose();
+    }
+    void PlaySide(AudioStreamPlayer2D voice,float pan,float gain,float pitch)
+    {
+        var size=GetViewport().GetVisibleRect().Size;
+        voice.Position=size*new Vector2(.5f+.32f*pan,.5f);
+        voice.VolumeLinear=VolumeLinear*gain;
+        voice.PitchScale=pitch;
+        voice.Play();
     }
     public void Mix(Sailing? boat,float volume)
     {
@@ -56,6 +79,10 @@ partial class Soundtrack : AudioStreamPlayer
             foreach(ref readonly var enemy in hunt.Pack)
                 if ((enemy.At-boat.Position).LengthSquared()<1250*1250) nearby++;
             song.Power=Math.Min(1,sea.Power*.74f+nearby*.012f);
+            if ((boat.Events&Maneuver.Broadside)!=0)
+                PlaySide(broadside,hunt.BroadsideDirection.X,.72f,1+.06f*MathF.Sin(boat.Time*12));
+            if ((boat.Events&Maneuver.Burst)!=0 && (!burst.Playing || burst.GetPlaybackPosition()>.09f))
+                PlaySide(burst,hunt.BroadsideDirection.X,.56f,1+.035f*Math.Min(hunt.Volley,8));
         }
         sea.Bank=boat==null ? 0 : boat.Bank*boat.Heading.X;
         if (boat!=null && boat.Events!=Maneuver.None)

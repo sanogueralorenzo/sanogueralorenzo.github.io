@@ -94,6 +94,11 @@ partial class Seascape : Node3D
         night=Mathf.MoveToward(night,sailing ? .04f : .68f,dt*.34f);
         float damage=Math.Max(0,(run.Hunt?.Shield??0)-Survival.Grace+.27f);
         var shake=still || !sailing ? default:Vector2.FromAngle(Clock*74)*(run.Impact*5+damage*33);
+        if (!still && run.Hunt is {FlareAge:<.18f} salvo)
+        {
+            float t=salvo.FlareAge/.18f;
+            shake-=NauticalPalette.G(salvo.BroadsideDirection)*(MathF.Sin(t*Mathf.Pi)*8*(1-t));
+        }
         stage.Follow(camera+shake,size*GetViewport().GetVisibleRect().Size.Y/900);
         UpdateCoast(run,sailing,beach==null);
         stage.Advance(Clock,night,run.Hunt is { } hunt ? .48f*hunt.Time/Survival.Duration : 0);

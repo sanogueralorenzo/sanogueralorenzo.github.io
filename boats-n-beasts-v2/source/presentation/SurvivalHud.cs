@@ -34,7 +34,8 @@ public partial class Game
             if (age>.34f) bursts.RemoveAt(i);
             else bursts[i]=(at-boat.Shift,age+dt,kind);
         }
-        foreach(var (at,kind) in hunt.Splashes) bursts.Add((at,0,kind));
+        foreach(var (at,kind) in hunt.Splashes)
+            if (kind!=Splash.Burst) bursts.Add((at,0,kind));
     }
 
     void FinishHunt()
@@ -82,12 +83,14 @@ public partial class Game
             Text(value,x,356,38,Gold,number);
             Text(label,x,400,17,Dim);
         }
-        Stat("Time afloat",ClockText(hunt.Seconds),530);
-        Stat("Banished",$"{hunt.Banished}",720);
-        Stat("Best dash",$"×{hunt.BestStreak}",910);
+        Stat("Time afloat",ClockText(hunt.Seconds),495);
+        Stat("Banished",$"{hunt.Banished}",640);
+        Stat("Best volley",$"×{hunt.BestBroadside}",793);
+        Stat("Best dash",$"×{hunt.BestStreak}",938);
+        Text($"{hunt.BroadsideKills} by Broadside    ·    {hunt.Banished-hunt.BroadsideKills} by dash",720,438,18,Cream);
         string best=ClockText((int)save.GetValue("survival","time",0));
-        Text(record?"New personal best":$"Best voyage   ·   {best}   ·   {(int)save.GetValue("survival","banished",0)} banished",720,464,21,Mint);
-        Text($"All-time best dash   ×{bestChain}",720,502,19,Gold);
+        Text(record?"New personal best":$"Best voyage   ·   {best}   ·   {(int)save.GetValue("survival","banished",0)} banished",720,474,20,Mint);
+        Text($"All-time best dash   ×{bestChain}",720,507,18,Gold);
         Button("Retry this chart",720,594,()=>Start(true,true),404,68);
         Button("New chart",720,676,()=>Start(true),404);
         Button("Return to port",720,752,Port,404);
@@ -179,6 +182,8 @@ public partial class Game
         Plate(new(1220,31,188,62),new Color(Ink,.89f),new Color(Gold,.66f));
         Text("BANISHED",1278,62,15,Dim);
         Text($"{hunt.Banished}",1362,62,28,chainFlash>0?Gold:Cream,number);
+        if (hunt.Volley>=5 && hunt.FlareAge<.85f)
+            Text($"Broadside ×{hunt.Volley}",1314,122,20,new Color(Gold,Math.Min(1,(.85f-hunt.FlareAge)*4)),number,true);
         float part=hunt.Time%60;
         if (hunt.Remaining<=15)
         {
@@ -190,8 +195,9 @@ public partial class Game
         string? tip=hunt.Time switch
         {
             <4=>$"{SteerTip}    ·    Survive five minutes",
-            <10=>$"{DashTip} through enemies",
-            <15=>"Skim the shore to recharge your dash",
+            <9=>"Sail alongside enemies to unleash Broadside",
+            <13=>$"{DashTip} through enemies",
+            <17=>"Skim the shore to recharge your dash",
             >19 and <24 when damaged=>"Dash through enemies to repair your hull",
             >27 and <31=>"Ride whirlpools to scatter pursuers",
             >48 and <53=>"Lose the pack by skimming the shallows",

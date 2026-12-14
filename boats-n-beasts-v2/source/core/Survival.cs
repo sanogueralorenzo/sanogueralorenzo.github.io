@@ -3,7 +3,7 @@ namespace BoatsNBeasts.Core;
 
 public enum Beast { Shark, Jelly, Phantom, Serpent }
 
-public enum Splash { Foam, Dash, Shield, Damage }
+public enum Splash { Foam, Dash, Shield, Damage, Burst }
 
 public struct Pursuer
 {
@@ -60,7 +60,10 @@ public sealed partial class Survival(uint seed)
             Streak=0;
         }
         if (boat.Shift!=default)
+        {
             for(int i=0;i<count;i++) pack[i].At-=boat.Shift;
+            foreach(ref var flare in flares.AsSpan()) flare.Start-=boat.Shift;
+        }
         bool carve=(boat.Events&Maneuver.Breaker)!=0;
         bool vortex=(boat.Events&Maneuver.Whirlpool)!=0;
         if (vortex) scatter=.65f;
@@ -69,7 +72,8 @@ public sealed partial class Survival(uint seed)
         for(int i=count-1;i>=0;i--)
         {
             ref var enemy=ref pack[i];
-            var from=enemy.At-previous;
+            var before=enemy.At;
+            var from=before-previous;
             Move(ref enemy,boat,dt);
             var to=enemy.At-boat.Position;
             if (to.LengthSquared()>3600*3600 || enemy.Age>10 ||
@@ -86,14 +90,25 @@ public sealed partial class Survival(uint seed)
                 var travel=to-from;
                 float t=Math.Clamp(-Vector2.Dot(from,travel)/Math.Max(.001f,travel.LengthSquared()),0,1);
                 float range=enemy.Size+(Dash>0 ? 116 : 34);
-                if ((from+travel*t).LengthSquared()>=range*range) continue;
-                splashes.Add((enemy.At,Dash>0 ? Splash.Dash : Shield>0 ? Splash.Shield : Splash.Damage));
-                events|=Contact(enemy.Kind);
+                if ((from+travel*t).LengthSquared()<range*range)
+                {
+                    splashes.Add((enemy.At,Dash>0 ? Splash.Dash : Shield>0 ? Splash.Shield : Splash.Damage));
+                    events|=Contact(enemy.Kind);
+                }
+                else if (SweptByFlare(before,enemy,dt))
+                {
+                    splashes.Add((enemy.At,Splash.Burst));
+                    Banished++;
+                    BroadsideKills++;
+                    BestBroadside=Math.Max(BestBroadside,++Volley);
+                    events|=Maneuver.Burst;
+                }
+                else continue;
             }
             pack[i]=pack[--count];
         }
         if (Hull==0) return Maneuver.Sunk;
-        return events|Direct(boat);
+        return events|Broadside(boat)|Direct(boat);
     }
 
     Maneuver Contact(Beast kind)
