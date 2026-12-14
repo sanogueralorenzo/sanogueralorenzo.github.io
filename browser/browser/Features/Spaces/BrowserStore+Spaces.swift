@@ -122,7 +122,6 @@ extension BrowserSessionOwner {
         space.name = BrowserSpace.normalizedName(name)
         space.isPrivate = isPrivate
         session.spaces.append(space)
-        if !isPrivate { integration(for: space.id).requestRefresh() }
         prewarmContentBlocking(in: space.id)
         changed()
         return space.id

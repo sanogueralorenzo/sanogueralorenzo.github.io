@@ -18,6 +18,7 @@ import Foundation
 
 @MainActor final class BrowserPaletteSearch {
     private var pages: [UUID: BrowserAddressMatch] = [:]
+    private var history: (query: String, spaceID: UUID, revision: UInt64, visits: [BrowserVisit])?
     private var previous: (input: String, revision: UInt64, results: [BrowserPaletteResult])?
 
     func results(_ input: String, in store: BrowserStore) -> [BrowserPaletteResult] {
@@ -26,6 +27,20 @@ import Foundation
         let results = store.paletteResults(input, search: self)
         previous = (input, revision, results)
         return results
+    }
+
+    func searchHistory(_ query: String, in session: BrowserSession, spaceID: UUID, offer: (BrowserVisit, Double) -> Void) {
+        var visits = session.history
+        if let history, history.spaceID == spaceID, history.revision == session.revision, query.hasPrefix(history.query) {
+            visits = history.visits
+        }
+        var matches: [BrowserVisit] = []
+        for visit in visits where visit.spaceID == spaceID {
+            guard let score = score(query, id: visit.id, title: visit.title, address: visit.url) else { continue }
+            if !query.isEmpty { matches.append(visit) }
+            offer(visit, score)
+        }
+        history = query.isEmpty ? nil : (query, spaceID, session.revision, matches)
     }
 
     func score(_ query: String, id: UUID, title: String, address: URL?) -> Double? {
@@ -99,19 +114,17 @@ extension BrowserStore {
                 }
             }
             let now = Date()
-            for visit in session.history where visit.spaceID == activeSpace.id {
-                if let score = search.score(match, id: visit.id, title: visit.title, address: visit.url) {
-                    let age = max(0, now.timeIntervalSince(visit.date) / 86400)
-                    let rank = score + min(10, Double(visit.count)) + max(0, 10 - age)
-                    if explicit == nil, results.count == 10, let last = results.last,
-                        rank < last.score || (rank == last.score && visit.title >= last.title) { continue }
-                    offer(
-                        .init(
-                            id: "history-\(visit.id)", title: visit.title, subtitle: visit.url.absoluteString,
-                            symbol: "clock", address: visit.url,
-                            score: rank,
-                            action: .address(visit.url)))
-                }
+            search.searchHistory(match, in: session, spaceID: activeSpace.id) { visit, score in
+                let age = max(0, now.timeIntervalSince(visit.date) / 86400)
+                let rank = score + min(10, Double(visit.count)) + max(0, 10 - age)
+                if explicit == nil, results.count == 10, let last = results.last,
+                    rank < last.score || (rank == last.score && visit.title >= last.title) { return }
+                offer(
+                    .init(
+                        id: "history-\(visit.id)", title: visit.title, subtitle: visit.url.absoluteString,
+                        symbol: "clock", address: visit.url,
+                        score: rank,
+                        action: .address(visit.url)))
             }
             if source == nil, let number = BrowserCalculation.value(query) {
                 offer(

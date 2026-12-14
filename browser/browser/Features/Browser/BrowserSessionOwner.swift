@@ -98,12 +98,14 @@ final class BrowserSessionOwner {
         } else {
             session.windows.append(state)
         }
-        let context = BrowserStore(owner: self, id: state.id)
         if contexts.isEmpty {
             for space in session.spaces where !space.isPrivate && !space.githubDismissed {
-                integration(for: space.id).requestRefresh()
+                if integrations[space.id] != nil || space.folders.contains(where: { $0.kind == .github }) {
+                    integration(for: space.id).requestRefresh()
+                }
             }
         }
+        let context = BrowserStore(owner: self, id: state.id)
         contexts[state.id] = context
         activeWindowID = state.id
         return context

@@ -223,9 +223,10 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
         synchronize()
         sessionOwner?.pageFinished(self)
         checkpointNativeState()
-        documentActivity.needsCapture = true
-        if restoreState != nil { Task { [weak self] in await self?.restoreDocumentState() } }
         Task { [weak self] in
+            if self?.restoreState != nil { await self?.restoreDocumentState() }
+            await self?.captureDocumentState()
+            self?.documentActivity.needsCapture = true
             await self?.refreshPageState()
             self?.captureMirror()
         }

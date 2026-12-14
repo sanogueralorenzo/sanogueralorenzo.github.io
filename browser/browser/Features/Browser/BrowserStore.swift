@@ -190,6 +190,10 @@ final class BrowserStore {
     }
 
     private func loadSelection() {
+        let space = activeSpace
+        if !space.isPrivate, !space.githubDismissed, owner.integrations[space.id] == nil {
+            owner.integration(for: space.id).requestRefresh()
+        }
         guard let id = selectedTab?.id else { return }
         for tabID in activeSplit?.tabIDs ?? [id] {
             guard let page = loadPage(tabID) else { continue }
