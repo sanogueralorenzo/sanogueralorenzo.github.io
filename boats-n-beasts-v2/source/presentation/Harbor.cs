@@ -87,7 +87,7 @@ public partial class Game
             Text("Release to coast. Turn sharply to drift.",720,331,22,Cream);
             Text("Dash with Space, controller A or right click.",720,374,22,Cream);
             Text("Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
-            Text("Fill six repair marks by dashing through foes or finding gaps.",720,454,20,Mint);
+            Text("Six marks repair one hull segment. Earn up to two per dash.",720,454,20,Mint);
             Button($"Music   ·   {volume*100:0}%",720,505,()=>{
                 volume=volume>=.99f?0:Math.Min(1,volume+.25f);
                 Save();
@@ -134,7 +134,7 @@ public partial class Game
             var n=Vector2.FromAngle(i*Mathf.Tau/16);
             DrawLine(dial+n*43,dial+n*(i%4==0?36:40),Dim,1.5f,true);
         }
-        if (home.Length()>120)
+        if (boat.Hunt==null && home.Length()>120)
         {
             var n=home.Normalized();
             var a=n.Orthogonal()*8;

@@ -49,7 +49,14 @@ partial class Soundtrack : AudioStreamPlayer
         }
         song.Volume=volume;
         sea.Power=boat?.Power??0;
-        song.Power=boat?.Hunt is { } hunt ? Math.Clamp(sea.Power*.74f+hunt.Pack.Length*.012f,0,1) : sea.Power;
+        song.Power=sea.Power;
+        if (boat?.Hunt is { } hunt)
+        {
+            int nearby=0;
+            foreach(ref readonly var enemy in hunt.Pack)
+                if ((enemy.At-boat.Position).LengthSquared()<1250*1250) nearby++;
+            song.Power=Math.Min(1,sea.Power*.74f+nearby*.012f);
+        }
         sea.Bank=boat==null ? 0 : boat.Bank*boat.Heading.X;
         if (boat!=null && boat.Events!=Maneuver.None)
         {
@@ -63,13 +70,12 @@ partial class Soundtrack : AudioStreamPlayer
                 {
                     Maneuver.Impact=>boat.Impact,
                     Maneuver.Countdown=>.46f+.024f*(15-boat.Hunt!.Remaining),
-                    Maneuver.Escape when (boat.Events&Maneuver.Repair)!=0=>.35f,
                     _=>.83f
                 });
                 cue.PitchScale=action switch
                 {
                     Maneuver.Smash=>1+Math.Min(8,boat.Hunt!.Streak)*.066f,
-                    Maneuver.Sunk or Maneuver.Victory or Maneuver.Repair or Maneuver.Warning or Maneuver.Escape=>1,
+                    Maneuver.Sunk or Maneuver.Victory or Maneuver.Repair or Maneuver.Warning=>1,
                     _=>.97f+.06f*Mathf.Sin(boat.Time*21)
                 };
                 cue.Play();

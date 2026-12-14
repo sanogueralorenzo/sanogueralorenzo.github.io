@@ -8,13 +8,13 @@ public enum Maneuver
 {
     None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=16,
     Damage=32, Warning=64, Smash=128, Repair=256, Victory=512, Sunk=1024,
-    Rush=2048, Escape=4096, Countdown=8192
+    Rush=2048, Countdown=4096
 }
 
 public sealed class Sailing(int rig,Archipelago world)
 {
     const float Recharge=1.65f;
-    readonly float cruise=rig==2 ? 1340 : 1130;
+    internal readonly float Cruise=rig==2 ? 1340 : 1130;
     readonly float turnRate=rig switch { 1=>10, 2=>6.4f, _=>8 };
     public readonly Archipelago World=world;
     public Survival? Hunt {get;init;}
@@ -55,12 +55,6 @@ public sealed class Sailing(int rig,Archipelago world)
         {
             Events|=Hunt.Advance(elapsed,this,previous-Shift);
             if ((Events&Maneuver.Damage)!=0) cooldown=0;
-            if ((Events&Maneuver.Escape)!=0)
-            {
-                cooldown=0;
-                surf=1.35f;
-                Boost=1;
-            }
         }
     }
 
@@ -81,7 +75,7 @@ public sealed class Sailing(int rig,Archipelago world)
             buffer=0;
             Events=(Events&~Maneuver.Ready)|Maneuver.Dash;
             Forward=dashAim;
-            Speed=cruise+500+Surf*125;
+            Speed=Cruise+500+Surf*125;
             burst=.115f;
             recovery=.14f;
             Boost=1;
@@ -109,8 +103,8 @@ public sealed class Sailing(int rig,Archipelago world)
         }
         if (burst<=0)
         {
-            float target=(cruise+Surf*190)*throttle;
-            float response=throttle==0 ? 4.8f : Speed>cruise ? 4.5f : rig==0 ? 7 : 5;
+            float target=(Cruise+Surf*190)*throttle;
+            float response=throttle==0 ? 4.8f : Speed>Cruise ? 4.5f : rig==0 ? 7 : 5;
             if (Vector2.Dot(intent,Forward)<-.45f) target=0;
             Speed+=(target-Speed)*(1-MathF.Exp(-dt*response));
             if (Speed<2 && throttle==0) Speed=0;
@@ -192,7 +186,7 @@ public sealed class Sailing(int rig,Archipelago world)
                 if (eddy<=0 && Speed>160 && rel.Length()<p.Radius*1.1f)
                 {
                     Events|=Maneuver.Whirlpool;
-                    Speed=Math.Max(Speed,cruise+390);
+                    Speed=Math.Max(Speed,Cruise+390);
                     Boost=1;
                     surf=1.24f;
                     eddy=1.6f;
@@ -209,7 +203,7 @@ public sealed class Sailing(int rig,Archipelago world)
                 nearRide|=p.Id==riding;
                 if (gap<=Clearance(normal)) blocked=p.Id;
                 nearBlock|=blocked==p.Id;
-                if (p.Id!=blocked && gap is >59 and <162 && throttle>.5f && Speed>cruise*.72f &&
+                if (p.Id!=blocked && gap is >59 and <162 && throttle>.5f && Speed>Cruise*.72f &&
                     Impact==0 && Math.Abs(Vector2.Dot(Forward,normal))<.56f)
                 {
                     carving=true;

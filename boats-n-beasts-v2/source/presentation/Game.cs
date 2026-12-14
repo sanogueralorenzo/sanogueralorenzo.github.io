@@ -60,7 +60,7 @@ public partial class Game : Node2D
             Hunt=survival ? new Survival(SeedRandom.Hash(chartSeed,0,0,0x5276)) : null
         };
         bursts.Clear();
-        resultAge=protectedTip=repairFlash=chainFlash=escapeFlash=0;
+        resultAge=protectedTip=repairFlash=chainFlash=0;
         chain=0;
         firstHit=true;
         departed=false;
@@ -120,7 +120,7 @@ public partial class Game : Node2D
     {
         boat.Advance(dt,new(Steer(),dash));
         dash=null;
-        if ((boat.Events&(Maneuver.Ready|Maneuver.Breaker|Maneuver.Damage|Maneuver.Escape))!=0) readyFlash=1;
+        if ((boat.Events&(Maneuver.Ready|Maneuver.Breaker|Maneuver.Damage))!=0) readyFlash=1;
         readyFlash=Math.Max(0,readyFlash-dt*2.4f);
         if (boat.Speed>70) underWay+=dt;
         if (V2.DistanceSquared(boat.Position,boat.World.Berth)>220*220) departed=true;

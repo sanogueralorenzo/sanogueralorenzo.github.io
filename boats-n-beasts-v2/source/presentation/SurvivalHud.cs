@@ -8,9 +8,8 @@ public partial class Game
     static readonly Color Danger=new("ff6260");
     static readonly string[] Tides=["Shark waters","The ghost fleet","Serpent crossing","The gathering storm","Last stand"];
     static readonly string[] HitNames=["a cursed shark","a jellyfish","a ghost ship","a sea serpent"];
-    static readonly string[] Patterns=["Jaws","Jellyfish bloom","Hunting pack","Ghost blockade","Crossfire","Maelstrom"];
     readonly List<(V2 At,float Age,Splash Kind)> bursts=new();
-    float escapeFlash,protectedTip;
+    float protectedTip;
     int chain,bestChain;
     bool firstHit;
     const float ResultDelay=.62f;
@@ -27,7 +26,6 @@ public partial class Game
         if (hunt.Dash>0) protectedTip=0;
         else protectedTip=Math.Max(0,protectedTip-dt);
         if ((boat.Events&Maneuver.Smash)!=0) chain=hunt.Streak;
-        escapeFlash=(boat.Events&Maneuver.Escape)!=0 ? 1.1f : Math.Max(0,escapeFlash-dt);
         repairFlash=(boat.Events&Maneuver.Repair)!=0 ? 1.15f : Math.Max(0,repairFlash-dt);
         chainFlash=(boat.Events&Maneuver.Smash)!=0 ? .72f : Math.Max(0,chainFlash-dt);
         for(int i=bursts.Count-1;i>=0;i--)
@@ -84,10 +82,9 @@ public partial class Game
             Text(value,x,356,38,Gold,number);
             Text(label,x,400,17,Dim);
         }
-        Stat("Time afloat",ClockText(hunt.Seconds),500);
-        Stat("Banished",$"{hunt.Banished}",645);
-        Stat("Clean passes",$"{hunt.Escapes}",792);
-        Stat("Best dash",$"×{hunt.BestStreak}",936);
+        Stat("Time afloat",ClockText(hunt.Seconds),530);
+        Stat("Banished",$"{hunt.Banished}",720);
+        Stat("Best dash",$"×{hunt.BestStreak}",910);
         string best=ClockText((int)save.GetValue("survival","time",0));
         Text(record?"New personal best":$"Best voyage   ·   {best}   ·   {(int)save.GetValue("survival","banished",0)} banished",720,464,21,Mint);
         Text($"All-time best dash   ×{bestChain}",720,502,19,Gold);
@@ -145,9 +142,7 @@ public partial class Game
             DrawRect(Canvas,new Color(Danger,.12f*hit));
             DrawRect(Canvas,new Color(Danger,hit*.54f),false,24);
         }
-        if (escapeFlash>0)
-            Text("CLEAN PASS",ship.X,ship.Y-150+escapeFlash*33,23,new Color(Mint,Math.Min(1,escapeFlash*3)),number,true);
-        else if (chainFlash>0 && chain>1)
+        if (chainFlash>0 && chain>1)
         {
             float alpha=Math.Min(1,chainFlash*4);
             bool big=chain>=6;
@@ -180,9 +175,7 @@ public partial class Game
             Text("+1 HULL",147,damaged?133:112,21,new Color(Mint,Math.Min(1,repairFlash*3)),number,true);
         Plate(new(607,24,226,90),new Color(Ink,.89f),new Color(Gold,.68f));
         Text(ClockText((int)Math.Ceiling(hunt.Remaining)),720,56,hunt.Remaining<=10?43:39,hunt.Remaining<=10?Gold:Cream,number);
-        if (hunt.SinceStart<1.8f)
-            Text(Patterns[(int)hunt.Pattern],720,94,17,Gold);
-        else Text($"TIDE  {hunt.Tide+1}   /   5",720,94,15,Mint);
+        Text($"TIDE  {hunt.Tide+1}   /   5",720,94,15,Mint);
         Plate(new(1220,31,188,62),new Color(Ink,.89f),new Color(Gold,.66f));
         Text("BANISHED",1278,62,15,Dim);
         Text($"{hunt.Banished}",1362,62,28,chainFlash>0?Gold:Cream,number);
@@ -199,9 +192,7 @@ public partial class Game
             <4=>$"{SteerTip}    ·    Survive five minutes",
             <10=>$"{DashTip} through enemies",
             <15=>"Skim the shore to recharge your dash",
-            <18 when hunt.Pattern==Formation.Hunt=>"Skim the shallows to lose the pack",
-            <18=>"Follow the arrows through the gap to refill your dash",
-            <23=>"Earn up to two repair marks per dash, three per clean pass",
+            >19 and <24 when damaged=>"Dash through enemies to repair your hull",
             >27 and <31=>"Ride whirlpools to scatter pursuers",
             >48 and <53=>"Lose the pack by skimming the shallows",
             >60 and <65=>"Ghost ships cut across your course",
@@ -217,8 +208,7 @@ public partial class Game
         var start=sea.Project(enemy.At);
         float travel=Math.Max(0,enemy.Age-Survival.WarningTime)*enemy.Speed;
         var line=sea.Project(enemy.At+enemy.Heading*(enemy.ChargeLength-travel))-start;
-        var n=line.Normalized();
-        var cross=n.Orthogonal();
+        var cross=line.Normalized().Orthogonal();
         float progress=Math.Min(1,enemy.Age/Survival.WarningTime);
         float pulse=.5f-.5f*MathF.Cos(progress*progress*Mathf.Tau*3);
         float fade=enemy.Winding?1:Math.Max(.23f,1-travel/1450);
@@ -227,12 +217,6 @@ public partial class Game
         {
             var edge=start+cross*(27*side);
             DrawLine(edge,edge+line,new Color(Danger,fade),2+2*pulse,true);
-        }
-        for(float i=progress*85%85;i<line.Length();i+=85)
-        {
-            var p=start+n*i;
-            var spread=cross*(18-10*progress);
-            DrawPolyline([p-spread,p+n*13,p+spread],new Color(Cream.Lerp(Gold,pulse),fade),3+pulse*2,true);
         }
         if (enemy.Winding)
             DrawArc(start,37,-Mathf.Pi*.5f,Mathf.Tau*progress-Mathf.Pi*.5f,32,Gold,5,true);
