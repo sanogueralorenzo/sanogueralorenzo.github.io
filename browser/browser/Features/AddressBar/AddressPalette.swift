@@ -20,7 +20,8 @@ struct AddressPalette: View {
         return BrowserSiteSearchShortcut.matching(text)
     }
     @State private var search = BrowserPaletteSearch()
-    private var results: [BrowserPaletteResult] { search.results(text, in: store) }
+    private var showingTips: Bool { store.showsFirstShortcuts && text.isEmpty }
+    private var results: [BrowserPaletteResult] { showingTips ? [] : search.results(text, in: store) }
     private var completionURL: URL? {
         guard siteSearch == nil, store.preferences.searchSuggestions, !store.activeSpace.isPrivate,
             text.count >= 2, !text.contains("://"), !text.hasPrefix(">")
@@ -36,15 +37,17 @@ struct AddressPalette: View {
             AddressPaletteBackdrop(dismiss: store.dismissAddress)
             VStack(spacing: 5) {
                 editor
-                if store.showsFirstShortcuts && text.isEmpty {
+                if showingTips {
                     HStack {
                         Text("⌘T  New tab")
                         Spacer()
                         Text("⌘D  Pin tab")
                         Spacer()
                         Text("⌥⌘S  Sidebar")
-                        Spacer()
-                        Text("⌥⌘← →  Switch Spaces")
+                        if store.session.spaces.count > 1 {
+                            Spacer()
+                            Text("⌥⌘←/→  Switch Spaces")
+                        }
                     }
                     .font(.callout).padding(16)
                     .background(BrowserBrandTheme.surface, in: panelShape)
@@ -131,6 +134,7 @@ struct AddressPalette: View {
     }
     private func move(_ direction: Int) {
         guard siteSearch == nil else { return }
+        if showingTips { store.showsFirstShortcuts = false }
         let resultCount = results.count
         let count = resultCount + suggestions.count
         guard count > 0 else { return }

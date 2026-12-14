@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor @Observable
 final class BrowserWelcome {
     var spaces = [BrowserSpace()]
+    var selected: UUID?
     var blocking = true
 
     var customized: Bool {
@@ -18,7 +19,7 @@ struct BrowserSetupView: View {
     @State private var path: [Panel] = []
     @State private var imported: BrowserImport?
     @State private var excluded = Set<UUID>()
-    @State private var selected: UUID?
+    @State private var importSelection: UUID?
     @State private var ready: Bool?
     @State private var retry = 0
     @State private var choosingFile = false
@@ -28,6 +29,12 @@ struct BrowserSetupView: View {
 
     private var spaces: [BrowserSpace] { imported?.spaces ?? welcome?.spaces ?? [] }
     private var included: [BrowserSpace] { spaces.filter { !excluded.contains($0.id) } }
+    private var selected: UUID? {
+        get { imported == nil ? welcome?.selected : importSelection }
+        nonmutating set {
+            if imported == nil { welcome?.selected = newValue } else { importSelection = newValue }
+        }
+    }
     private var preview: BrowserSpace? { spaces.first { $0.id == selected } ?? spaces.first }
     private static let arc: URL? = {
         guard ProcessInfo.processInfo.environment["BROWSER_REVIEW_DATA_DIRECTORY"] == nil,
@@ -40,40 +47,53 @@ struct BrowserSetupView: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
+                if !path.isEmpty {
+                    Button("Back", systemImage: "chevron.left", action: back)
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                        .keyboardShortcut(.cancelAction).padding(.horizontal, 4)
+                }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        if !path.isEmpty {
-                            Button("Back", systemImage: "chevron.left", action: back)
-                                .buttonStyle(.plain).foregroundStyle(.secondary).keyboardShortcut(.cancelAction)
-                        }
                         switch path.last {
                         case .spaces:
                             if let welcome { spaceEditor(welcome) }
                         case .favorites:
                             if let preview {
-                                BrowserSetupPins(space: Binding(get: { self.preview ?? preview }, set: { updateSpace($0) }))
-                                    .id(preview.id)
+                                BrowserSetupPins(
+                                    space: Binding(get: { self.preview ?? preview }, set: { updateSpace($0) }),
+                                    editing: $editing
+                                ).id(preview.id)
                             }
                         case .review:
                             if let imported { review(imported) }
                         case nil:
                             introduction
                         }
-                        if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(4)
                 }
                 .id(path.last)
+                if let error {
+                    Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel("Setup error. \(error)")
+                }
                 if let welcome { protection(welcome) }
                 if welcome != nil || imported != nil {
                     Button(action: finish) {
-                        Text(imported == nil ? "Start browsing" : "Import selected")
-                            .fontWeight(.medium).frame(maxWidth: .infinity)
+                        Group {
+                            if imported != nil {
+                                Text("Import ^[\(included.count) Space](inflect: true)")
+                            } else {
+                                Text("Start browsing")
+                            }
+                        }
+                        .fontWeight(.medium).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .keyboardShortcut(editing == nil ? .defaultAction : nil)
                     .disabled(included.isEmpty || source != nil)
-                } else {
+                } else if source == nil {
                     Button("Cancel") { store.importPresented = false }.keyboardShortcut(.cancelAction)
                 }
             }
@@ -84,17 +104,27 @@ struct BrowserSetupView: View {
             .modifier(BrowserSidebarPanel())
 
             Group {
-                if !path.isEmpty, let preview {
-                    BrowserSetupPreview(
-                        spaces: path.last == .favorites ? included : spaces, selection: $selected, space: preview
-                    )
-                    .frame(maxWidth: store.sidebarWidth, maxHeight: 400)
+                if let preview, !path.isEmpty || welcome?.customized == true {
+                    VStack(spacing: 12) {
+                        Text(excluded.contains(preview.id) ? "Excluded from import" : "Sidebar preview")
+                            .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                        BrowserSetupPreview(spaces: path.last == .favorites ? included : spaces, space: preview) {
+                            editing = nil
+                            selected = $0
+                        }
+                    }
+                    .frame(maxWidth: store.sidebarWidth, maxHeight: 440)
                 } else {
                     VStack(spacing: 16) {
                         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
                         if welcome != nil {
-                            Button("⌘T   Open a new tab", action: finish)
-                                .buttonStyle(.plain).foregroundStyle(.secondary).disabled(source != nil)
+                            Button(action: finish) {
+                                HStack(spacing: 8) {
+                                    Text("⌘T").fontWeight(.medium).padding(.horizontal, 6).padding(.vertical, 3)
+                                        .background(BrowserBrandTheme.surface, in: RoundedRectangle(cornerRadius: 6))
+                                    Text("Open a new tab").foregroundStyle(.secondary)
+                                }
+                            }.buttonStyle(.plain).disabled(source != nil)
                         }
                     }
                 }
@@ -112,10 +142,10 @@ struct BrowserSetupView: View {
             guard let source else { return }
             error = nil
             do {
-                let result = try await Task.detached(priority: .userInitiated) { try BrowserImport.read(source) }.value
-                guard !Task.isCancelled else { return }
-                selected = result.spaces.first?.id
+                let result = try await BrowserImport.read(source)
+                try Task.checkCancellation()
                 imported = result
+                importSelection = result.spaces.first?.id
                 path.append(.review)
             } catch {
                 guard !Task.isCancelled else { return }
@@ -140,9 +170,9 @@ struct BrowserSetupView: View {
                 Group {
                     if let welcome {
                         if welcome.customized {
-                            Text("^[\(welcome.spaces.count) Space](inflect: true) · ^[\(welcome.spaces.flatMap(\.tabs).count) favorite](inflect: true)")
+                            Text("^[\(welcome.spaces.count) Space](inflect: true) · ^[\(welcome.spaces.reduce(0) { $0 + $1.tabs.count }) favorite](inflect: true)")
                         } else {
-                            Text("Start with Personal, or bring your sidebar with you.")
+                            Text("Your Personal Space is ready. You can add more Spaces anytime.")
                         }
                     } else {
                         Text("Choose Arc’s StorableSidebar.json or an HTML bookmarks export to preview new Spaces.")
@@ -152,15 +182,15 @@ struct BrowserSetupView: View {
             if source != nil {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text("Reading sidebar…")
-                    Button("Cancel") { source = nil }
+                    Text("Reading file…")
+                    Button("Stop") { source = nil }.keyboardShortcut(.cancelAction)
                 }
             } else {
                 VStack(spacing: 3) {
                     if let arc = Self.arc {
                         row("Import from Arc", "rectangle.split.2x1") { source = arc }
                     }
-                    row(Self.arc == nil ? "Import bookmarks or Arc…" : "Import bookmarks…", "square.and.arrow.down") {
+                    row(Self.arc == nil ? "Import bookmarks or Arc…" : "Choose a file…", "square.and.arrow.down") {
                         choosingFile = true
                     }
                     if welcome != nil {
@@ -195,17 +225,20 @@ struct BrowserSetupView: View {
             ForEach($welcome.spaces) { $space in
                 let id = space.id
                 HStack {
-                    TextField("Space name", text: $space.name).focused($editing, equals: id).controlSize(.large)
+                    TextField("Space name", text: $space.name)
+                        .focused($editing, equals: id).controlSize(.large)
+                        .onSubmit { editing = nil }
                     if welcome.spaces.count > 1 {
                         Button("Remove Space", systemImage: "minus.circle") {
                             welcome.spaces.removeAll { $0.id == id }
+                            if selected == id { selected = welcome.spaces.first?.id }
                         }.labelStyle(.iconOnly).buttonStyle(.plain)
                     }
                 }
             }
             let work = welcome.spaces.count == 1 && welcome.spaces[0].name != "Work"
             Button(work ? "Add Work Space" : "Add Space", systemImage: "plus") {
-                let space = BrowserSpace(name: work ? "Work" : "")
+                let space = BrowserSpace(name: work ? "Work" : "Space \(welcome.spaces.count + 1)")
                 welcome.spaces.append(space)
                 editing = space.id
             }.disabled(welcome.spaces.count >= BrowserSession.maximumSpaceCount)
@@ -215,22 +248,31 @@ struct BrowserSetupView: View {
 
     private func review(_ result: BrowserImport) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Choose Spaces").font(.title.bold())
-            Text(result.hasFavorites
-                ? "The first eight favorites become pins. Other favorites and pinned tabs go to Saved. You’ll sign in again."
-                : "Bookmarks and Arc’s pinned tabs go to Saved. History, passwords and sign-ins stay behind.")
-                .foregroundStyle(.secondary)
-            if store.welcome?.customized == true {
+            Text(result.isBookmarks ? "Import bookmarks" : "Import from Arc").font(.title.bold())
+            if result.isBookmarks {
+                Text("Your bookmarks and folders will appear in Saved in a new Space.").foregroundStyle(.secondary)
+            } else {
+                Text("The first \(BrowserSpace.maximumPinnedTabCount) favorites become pins. Other favorites and pinned tabs go to Saved. You’ll sign in again.")
+                    .foregroundStyle(.secondary)
+            }
+            if welcome?.customized == true {
                 Text("These will be added alongside the Spaces you set up.").foregroundStyle(.secondary)
             }
             ForEach(result.spaces) { space in
                 HStack {
-                    Toggle("Include \(space.name)", isOn: Binding(
-                        get: { !excluded.contains(space.id) },
-                        set: { include in
-                            if include { excluded.remove(space.id) } else { excluded.insert(space.id) }
-                            selected = space.id
-                        })).labelsHidden()
+                    if result.spaces.count > 1 {
+                        Toggle("Include \(space.name)", isOn: Binding(
+                            get: { !excluded.contains(space.id) },
+                            set: { include in
+                                if include {
+                                    excluded.remove(space.id)
+                                    selected = space.id
+                                } else {
+                                    excluded.insert(space.id)
+                                    if selected == space.id { selected = included.first?.id ?? space.id }
+                                }
+                            })).labelsHidden()
+                    }
                     Button {
                         selected = space.id
                     } label: {
@@ -241,11 +283,13 @@ struct BrowserSetupView: View {
                         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
+                .padding(7)
+                .background(preview?.id == space.id ? Color.primary.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 9))
             }
-            if result.skipped > 0 { Text("Skipped \(result.skipped) unsupported links.").foregroundStyle(.secondary) }
+            if result.skipped > 0 { Text("Skipped ^[\(result.skipped) unsupported link](inflect: true).").foregroundStyle(.secondary) }
             if welcome != nil && !included.isEmpty && !result.hasFavorites {
                 row("Choose favorites", "pin") {
-                    selected = included.first?.id
+                    if let selected, excluded.contains(selected) { self.selected = included.first?.id }
                     path.append(.favorites)
                 }
             }
@@ -283,13 +327,13 @@ struct BrowserSetupView: View {
         error = nil
         if path.popLast() == .review {
             imported = nil
-            selected = nil
+            importSelection = nil
             excluded.removeAll()
         }
     }
 
     private func finish() {
-        do { try store.finishSetup(importing: imported == nil ? nil : included) }
+        do { try store.finishSetup(importing: imported == nil ? nil : included, selection: importSelection) }
         catch { self.error = error.localizedDescription }
     }
 }

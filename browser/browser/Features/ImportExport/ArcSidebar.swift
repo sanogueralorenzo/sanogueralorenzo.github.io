@@ -42,6 +42,7 @@ extension BrowserImport {
             let roots = Self.pairs(source["newContainerIDs"]) + Self.pairs(source["containerIDs"])
             var seen = Set<String>()
             func visit(_ id: String, _ placement: BrowserTab.Placement, parent: UUID? = nil, depth: Int = 0) throws {
+                try Task.checkCancellation()
                 guard seen.insert(id).inserted else { return }
                 guard depth <= 40 else { throw Failure.tooLarge }
                 let item = items[id]

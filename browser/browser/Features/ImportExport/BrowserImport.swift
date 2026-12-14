@@ -16,8 +16,9 @@ struct BrowserImport {
     var spaces: [BrowserSpace] = []
     var skipped = 0
     var hasFavorites = false
+    var isBookmarks = false
 
-    static func read(_ url: URL) throws -> BrowserImport {
+    @concurrent static func read(_ url: URL) async throws -> BrowserImport {
         let limit = 64 * 1_024 * 1_024
         let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard info.isRegularFile == true, info.isSymbolicLink != true else { throw Failure.invalid }
@@ -25,10 +26,12 @@ struct BrowserImport {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
         guard let data = try file.read(upToCount: limit + 1), data.count <= limit else { throw Failure.invalid }
+        try Task.checkCancellation()
         var result = BrowserImport()
         if url.pathExtension.lowercased() == "json" {
             try result.arc(data)
         } else {
+            result.isBookmarks = true
             try result.bookmarks(data)
         }
         guard !result.spaces.isEmpty else { throw Failure.empty }
@@ -46,6 +49,7 @@ struct BrowserImport {
 
     mutating func add(_ address: String, title: String?, custom: String? = nil, to space: inout BrowserSpace,
                       placement: BrowserTab.Placement, parent: UUID?) throws {
+        try Task.checkCancellation()
         guard let url = Self.webURL(address) else { skipped += 1; return }
         guard space.tabs.count < BrowserSpace.maximumTabCount else { throw Failure.tooLarge }
         let name = title.flatMap { $0.isEmpty ? nil : $0 } ?? url.host ?? address
@@ -103,14 +107,16 @@ struct BrowserImport {
 }
 
 extension BrowserStore {
-    func finishSetup(importing imported: [BrowserSpace]? = nil) throws {
+    func finishSetup(importing imported: [BrowserSpace]? = nil, selection: UUID? = nil) throws {
         let setup = welcome
         var additions = imported ?? []
         if let setup, imported == nil || setup.customized { additions.insert(contentsOf: setup.spaces, at: 0) }
         guard !isClosed, !activeSpace.isPrivate, !additions.isEmpty else { throw BrowserImport.Failure.empty }
+        let target = imported.flatMap { items in items.first { $0.id == selection } ?? items.first }?.id ?? setup?.selected
+        let index = additions.firstIndex { $0.id == target } ?? 0
         var next = session
         if setup != nil, next.spaces.count == 1, activeSpace == BrowserSpace(id: activeSpace.id) {
-            additions[0].id = activeSpace.id
+            additions[index].id = activeSpace.id
             next.spaces.removeAll()
         }
         guard next.spaces.count + additions.count <= BrowserSession.maximumSpaceCount else {
@@ -136,7 +142,7 @@ extension BrowserStore {
             reloadContentBlocking()
         }
         importPresented = false
-        selectSpace(additions[0].id)
+        selectSpace(additions[index].id)
         if setup != nil {
             showsFirstShortcuts = true
             presentAddress(target: .newTab)

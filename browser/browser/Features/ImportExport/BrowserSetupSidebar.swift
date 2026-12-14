@@ -2,48 +2,58 @@ import SwiftUI
 
 struct BrowserSetupPreview: View {
     let spaces: [BrowserSpace]
-    @Binding var selection: UUID?
     let space: BrowserSpace
+    let select: (UUID) -> Void
 
     var body: some View {
         let outline = BrowserSidebarOutline(space)
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             ScrollView(.horizontal) {
                 HStack(spacing: 4) {
                     ForEach(spaces) { item in
                         let name = BrowserSpace.normalizedName(item.name)
-                        Button { selection = item.id } label: {
+                        Button { select(item.id) } label: {
                             BrowserSpaceTabLabel(name: name, width: BrowserSpaceTabLabel.width(for: name), selected: item.id == space.id)
-                        }.buttonStyle(.plain).id(item.id)
+                        }
+                        .buttonStyle(.plain).id(item.id).help(name)
+                        .accessibilityAddTraits(item.id == space.id ? .isSelected : [])
                     }
                 }.scrollTargetLayout()
             }
             .scrollIndicators(.hidden)
             .scrollPosition(id: .constant(space.id), anchor: .center)
             if !outline.pins.isEmpty {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4)) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
                     ForEach(outline.pins) { tab in
                         let name = tab.customTitle ?? tab.title
-                        Text(name.prefix(1).uppercased()).font(.title3.bold())
-                            .frame(maxWidth: .infinity, minHeight: 38)
-                            .background(BrowserBrandTheme.canvas, in: RoundedRectangle(cornerRadius: 10))
-                            .help(name).accessibilityLabel(name)
+                        Text(name).font(.callout.weight(.medium)).lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .background(BrowserBrandTheme.canvas, in: RoundedRectangle(cornerRadius: 9))
+                            .help(tab.url?.absoluteString ?? name)
                     }
                 }
             }
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    Text("Saved").font(.caption).foregroundStyle(.secondary)
-                    rows(outline, placement: .saved)
-                    Divider()
-                    Text("Tabs").font(.caption).foregroundStyle(.secondary)
-                    rows(outline, placement: .current)
-                    Label("New Tab", systemImage: "plus").foregroundStyle(.secondary)
-                }.lineLimit(1)
+            if space.tabs.isEmpty && space.folders.isEmpty {
+                Label("No tabs yet", systemImage: "rectangle.on.rectangle")
+                    .foregroundStyle(.secondary).padding(.vertical, 8)
+            } else if space.tabs.count > outline.pins.count || !space.folders.isEmpty {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        ForEach([BrowserTab.Placement.saved, .current], id: \.self) { placement in
+                            if !outline.entries(parentID: nil, placement: placement).isEmpty {
+                                Divider()
+                                Text(placement == .saved ? "Saved" : "Tabs").font(.caption).foregroundStyle(.secondary)
+                                rows(outline, placement: placement)
+                            }
+                        }
+                    }.lineLimit(1)
+                }.id(space.id)
             }
         }
         .padding(14)
         .background(BrowserBrandTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(BrowserBrandTheme.line, lineWidth: 0.5) }
     }
 
     private func rows(_ outline: BrowserSidebarOutline, placement: BrowserTab.Placement, parent: UUID? = nil) -> some View {
@@ -62,43 +72,67 @@ struct BrowserSetupPreview: View {
 
 struct BrowserSetupPins: View {
     @Binding var space: BrowserSpace
+    let editing: FocusState<UUID?>.Binding
     @State private var address = ""
     private static let sites = [
         ("Gmail", "mail.google.com"), ("Calendar", "calendar.google.com"),
         ("YouTube", "www.youtube.com"), ("GitHub", "github.com"),
         ("Figma", "www.figma.com"), ("Slack", "app.slack.com"),
         ("Notion", "www.notion.so"), ("Spotify", "open.spotify.com"),
-    ]
+    ].map { ($0.0, URL(string: "https://\($0.1)/")!) }
 
     var body: some View {
         let pins = space.pinnedTabs
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Choose favorites").font(.title.bold())
-            Text("Choose up to eight sites for \(BrowserSpace.normalizedName(space.name)). You can pin more later with ⌘D.")
-                .foregroundStyle(.secondary)
+        let limit = BrowserSpace.maximumPinnedTabCount
+        let full = pins.count >= limit || space.tabs.count >= BrowserSpace.maximumTabCount
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Choose favorites").font(.title.bold())
+                HStack {
+                    Text("Pin to \(BrowserSpace.normalizedName(space.name))").lineLimit(1)
+                    Spacer()
+                    Text("\(pins.count) of \(limit)").monospacedDigit()
+                }.foregroundStyle(.secondary)
+            }
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
-                ForEach(Self.sites, id: \.0) { name, host in
-                    let pinned = pins.first { $0.url?.absoluteString == "https://\(host)/" }
+                ForEach(Self.sites, id: \.0) { name, url in
+                    let pinned = pins.first { $0.url == url }
                     Button {
-                        if let pinned { remove(pinned) }
-                        else if let url = URL(string: "https://\(host)/") { add(name, url) }
+                        if let pinned { remove(pinned) } else { add(name, url) }
                     } label: {
                         Label(name, systemImage: pinned == nil ? "plus" : "checkmark")
                             .frame(maxWidth: .infinity, alignment: .leading)
-                    }.disabled(pinned == nil && !space.canAddPins(1))
+                    }
+                    .disabled(pinned == nil && full)
+                    .accessibilityAddTraits(pinned == nil ? [] : .isSelected)
                 }
             }
-            let url = SearchProvider.explicitAddress(address).flatMap { BrowserImport.webURL($0.absoluteString) }
+            let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+            let url = SearchProvider.explicitAddress(text).flatMap { BrowserImport.webURL($0.absoluteString) }
+            let duplicate = url != nil && pins.contains { BrowserURLs.same($0.url, url) }
+            let pin = {
+                guard let url, !full, !duplicate else { return }
+                if let site = Self.sites.first(where: { BrowserURLs.same($0.1, url) }) {
+                    add(site.0, site.1)
+                } else {
+                    add(url.host ?? text, url)
+                }
+                address = ""
+            }
             HStack {
-                TextField("Add a website", text: $address)
-                Button("Pin") { if let url { add(url.host ?? address, url); address = "" } }
-                    .disabled(url == nil || !space.canAddPins(1) || pins.contains { $0.url == url })
+                TextField("Add a website", text: $address).focused(editing, equals: space.id).onSubmit(pin)
+                Button("Pin", action: pin).disabled(url == nil || duplicate)
+            }.disabled(full)
+            if full {
+                Text("Remove a favorite to pin another.").foregroundStyle(.secondary)
+            } else if !text.isEmpty && (url == nil || duplicate) {
+                Text(duplicate ? "Already pinned." : "Enter a website such as example.com.").foregroundStyle(.secondary)
             }
-            ForEach(pins.filter { pin in !Self.sites.contains { "https://\($0.1)/" == pin.url?.absoluteString } }) { pin in
+            ForEach(pins.filter { pin in !Self.sites.contains { $0.1 == pin.url } }) { pin in
                 Button(pin.url?.absoluteString ?? pin.title, systemImage: "minus.circle") { remove(pin) }
-                    .lineLimit(1).buttonStyle(.plain)
+                    .lineLimit(1).buttonStyle(.plain).help("Remove \(pin.title)")
             }
-        }.controlSize(.regular)
+        }
     }
 
     private func add(_ name: String, _ url: URL) {
