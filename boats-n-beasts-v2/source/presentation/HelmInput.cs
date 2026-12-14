@@ -6,6 +6,7 @@ namespace BoatsNBeasts;
 public partial class Game
 {
     V2? dash;
+    readonly Rect2 pauseButton=new(1284,40,116,46);
     bool DashHeld=>Input.IsPhysicalKeyPressed(Key.Space) || Input.IsJoyButtonPressed(controller,JoyButton.A) ||
         Input.IsMouseButtonPressed(MouseButton.Right);
     Vector2 cursor;
@@ -28,7 +29,7 @@ public partial class Game
             device=Device.Pad;
         }
         if (e is InputEventMouse position) cursor=position.Position;
-        if (e is InputEventMouseButton {Pressed:true}) device=Device.Mouse;
+        if (e is InputEventMouseButton {Pressed:true} || e is InputEventMouseMotion && page==Page.Sail) device=Device.Mouse;
         if (e is InputEventMouseButton { Pressed:false,ButtonIndex:MouseButton.Left }) waitForRelease=false;
         if (e is InputEventMouse m && page!=Page.Sail)
         {
@@ -49,6 +50,12 @@ public partial class Game
         if(key==Key.Escape || joy is JoyButton.Start or JoyButton.B) { Back();return; }
         if(page==Page.Sail)
         {
+            if (!playtest && e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} left &&
+                pauseButton.HasPoint(left.Position-Position))
+            {
+                Show(Page.Pause);
+                return;
+            }
             if(key==Key.Space || joy==JoyButton.A) dash=Steer();
             if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Right} mouse) dash=Cursor(mouse.Position);
             var passage=Cove.Passage(boat);

@@ -18,7 +18,7 @@ public sealed class Cove
     {
         if (boat.Speed>250) return Isle.None;
         foreach(var place in boat.World.Islands.Values)
-            if (place.Isle!=Isle.None && Vector2.Distance(boat.Position,place.Position)<place.Radius+235)
+            if (place.Isle!=Isle.None && (place.Isle!=Isle.Moonwell || boat.Speed<110) && Vector2.Distance(boat.Position,place.Position)<place.Radius+235)
                 return place.Isle;
         return Isle.None;
     }

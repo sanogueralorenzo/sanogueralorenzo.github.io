@@ -33,6 +33,7 @@ partial class Wake : MeshInstance3D
     {
         trail.Clear();
         struck=-1;
+        response=Isle.None;
         water.ClearSurfaces();
     }
     public void Advance(Sailing boat,V2 ray)
@@ -73,6 +74,7 @@ partial class Wake : MeshInstance3D
         }
         if (moving) trail.RemoveAt(trail.Count-1);
         SingingShore(boat,ray);
+        Answer(boat);
         if (!moving && boat.Time-struck>.45f) return;
         water.SurfaceBegin(Mesh.PrimitiveType.Triangles,spray);
         if (moving) Bow(boat);

@@ -64,7 +64,11 @@ public partial class Game
         Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
         Text("The Singing Isles",348,285,65,Cream,title);
         string welcome=playtest?"The sea is yours to explore":"Some shores sing when you circle them";
-        if (stories.Count==0) Text(welcome,348,361,22,Mint);
+        if (stories.Count==0)
+        {
+            if (!playtest) Text("Mara is missing. Her bells are silent.",348,340,20,Cream);
+            Text(welcome,348,playtest?361:377,22,Mint);
+        }
         else Button((Unread(stories[story])?"New from ":"Talk to ")+stories[story].Speaker,348,363,Talk,300,48);
         Button(rayHome?"Sail with your sky ray":"Set sail",348,452,()=>Start(rayHome),408,72);
         if (rayHome) Button("Sail alone",348,534,()=>Start(),408);
@@ -143,11 +147,12 @@ public partial class Game
             var n=Vector2.FromAngle(i*Mathf.Tau/16);
             DrawLine(dial+n*43,dial+n*(i%4==0?36:40),Dim,1.5f,true);
         }
-        if (home.Length()>120) DrawCircle(dial+home.Normalized()*48,4,Gold,true,-1,true);
+        if (home.Length()>120) Diamond(dial+home.Normalized()*48,8,Gold);
         Text($"{boat.Speed*.19438f:0}",dial.X,dial.Y-4,27,boat.Surf>0?Gold:Cream,number);
         Text("KN",dial.X,dial.Y+17,12,Dim);
         if (boat.Wind>.1f) Text("WIND",98,733,16,new Color(Mint,boat.Wind),body,true);
         Text("DASH",198,boat.TideSong?795:798,16,boat.Charge>=1?Gold:Dim);
+        if (boat.Calling) Text("CALL",198,751,16,Gold,body,true);
         if (boat.TideSong)
         {
             Diamond(new(175,844),8,boat.Echo?Mint:Dim);
@@ -165,15 +170,16 @@ public partial class Game
             Diamond(stern,6*burst,Colors.White);
             DrawArc(dial,52+(1-readyFlash)*15,0,Mathf.Tau,72,new Color(Gold,readyFlash),2,true);
         }
-        if (sight!=Isle.None && boat.Time-sightedAt<2.4f)
+        if (SightVisible) SightBanner();
+        if (!playtest && device==Device.Mouse)
         {
-            Text(SeaChart.Name(sight)+"   ·   Charted",720,100,27,Gold,title,true);
-            string shortcut=device switch { Device.Pad=>"Y for journal", Device.Mouse=>"Pause for journal", _=>"J for journal" };
-            string hint=boat.WindSail?"Wind sail learned   ·   Hold dash while steering":"Slow by the shore to cross to the cove";
-            Text(hint+"    ·    "+shortcut,720,138,18,Cream,body,true);
+            Plate(pauseButton,new Color(Ink,.78f),Dim);
+            Text("Pause",pauseButton.GetCenter().X,pauseButton.GetCenter().Y,19,Cream);
         }
         if (Cove.Passage(boat)!=Isle.None) PassageHint();
         else if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
+        else if (boat.Calling && boat.Time-callTime<5)
+            Text("A call in the foam   ·   Dash twice to answer with Echo",720,816,23,Gold,body,true);
         else if (boat.CarrierAge<12)
         {
             float age=boat.CarrierAge;
@@ -184,7 +190,9 @@ public partial class Game
         else if (boat.Song.Awake && boat.Time-boat.Song.WokeAt<5)
         {
             float age=boat.Time-boat.Song.WokeAt;
-            Text(age<2.5f?"A sky ray has joined you":"Return to port to give it a home",720,816,23,
+            string greeting=boat.Song.Harmony?"Your sky ray sings along":rayHome?"Your sky ray has found you":
+                age<2.5f?"A sky ray has joined you":"Return to port to give it a home";
+            Text(greeting,720,816,23,
                 new Color(Gold,Math.Clamp(Math.Min(age,5-age)*2,0,1)),body,true);
         }
         else if (echoUsed is float spent && !boat.Echo && boat.Time-spent<3.5f)
@@ -192,9 +200,10 @@ public partial class Game
         else if (heardAt is float start)
         {
             float age=boat.Time-start;
-            if (age<3.2f) Text("A song rises as you circle the shore",720,816,22,
+            if (age<3.2f && boat.Song.Island!=null && !SightVisible) Text("The shore is singing",720,816,22,
                 new Color(Mint,Math.Clamp(Math.Min(age,3.2f-age)*3,0,1)),body,true);
         }
+        else if (SightVisible) return;
         else if (underWay<3)
             Text($"{SteerTip}    ·    {DashTip}",720,816,22,new Color(Cream,Math.Min(1,3-underWay)),body,true);
         else if (!playtest && underWay<7)

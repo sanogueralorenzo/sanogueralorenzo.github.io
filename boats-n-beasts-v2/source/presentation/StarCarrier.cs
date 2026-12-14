@@ -70,7 +70,7 @@ partial class StarCarrier : Node3D
         Visible=false;
     }
 
-    public void Advance(Sailing boat,float dt,bool sailing)
+    public void Advance(Sailing boat,float dt,bool sailing,bool centered)
     {
         float age=boat.CarrierAge;
         bool reset=!Visible;
@@ -81,10 +81,11 @@ partial class StarCarrier : Node3D
         var course=new V2(-MathF.Sin(yaw),-MathF.Cos(yaw));
         float lift=Mathf.SmoothStep(0,1.65f,age);
         float depart=Mathf.SmoothStep(8,12,age);
-        var target=boat.Position+course*(age*56-194)+new V2(-310,-260);
-        at=reset?target:V2.Lerp(at-boat.Shift,target,1-MathF.Exp(-dt*4));
+        var offset=centered?new V2(-454,198):new V2(-365,-155);
+        var target=offset+course*(age*48-165);
+        at=reset?target:V2.Lerp(at,target,1-MathF.Exp(-dt*4));
         float height=-1.6f+lift*5.9f+.36f*MathF.Sin(age*2)+depart*17;
-        Position=NativeStage3D.Point(at,height);
+        Position=NativeStage3D.Point(boat.Position+at,height);
         Rotation=new(.36f*(1-lift)+.08f*MathF.Cos(age*2)+depart*.7f,yaw,.15f*MathF.Sin(age));
         calf.Position=new(3.56f+.24f*MathF.Sin(age),.22f*MathF.Sin(age*2.3f)-.16f,3.28f);
         for(int i=0;i<sparks.Length;i++)

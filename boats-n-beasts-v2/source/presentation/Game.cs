@@ -20,7 +20,7 @@ public partial class Game : Node2D
     float? heardAt;
     bool departed;
     bool rayHome,stars;
-    float readyFlash;
+    float readyFlash,callTime;
     float? echoUsed;
     int rig,selection;
     readonly List<(Rect2 Bounds,Action Action)> buttons=new();
@@ -29,7 +29,8 @@ public partial class Game : Node2D
         GetTree().AutoAcceptQuit=false;
         playtest=OS.GetCmdlineUserArgs().Contains("--playtest");
         if (!playtest) save.Load(SavePath);
-        chart=new((uint)(long)save.GetValue("chart","seed",GD.Randi()),(Isle)(int)save.GetValue("chart","seen",0));
+        chart=new((uint)(long)save.GetValue("chart","seed",GD.Randi()),
+            (Isle)(int)save.GetValue("chart","seen",0),(Isle)(int)save.GetValue("chart","notes",0));
         stars=(bool)save.GetValue("chart","stars",false);
         heard=(int)save.GetValue("chart","heard",0);
         melody=Math.Clamp((int)save.GetValue("chart","bells",0),0,3);
@@ -49,6 +50,7 @@ public partial class Game : Node2D
         save.SetValue("chart","heard",heard);
         save.SetValue("chart","bells",melody);
         save.SetValue("chart","seed",(long)chart.Seed);
+        save.SetValue("chart","notes",(int)chart.Notes);
         save.SetValue("chart","seen",(int)chart.Seen);
         save.SetValue("game","sail",rig);
         save.SetValue("game","ray_home",rayHome);
@@ -71,9 +73,10 @@ public partial class Game : Node2D
     Archipelago Ocean()=>new(playtest?1470344u:chart.Seed,!playtest);
     void Start(bool together=false)
     {
-        boat=new(rig,page==Page.Port ? boat.World : Ocean()) { WindSail=chart.Seen==Isle.All };
+        boat=new(rig,page==Page.Port ? boat.World : Ocean()) { WindSail=chart.WindSail };
         if (SongKnown) boat.LearnSong();
         if (together) boat.Song.Join();
+        chart.Depart();
         sight=Isle.None;
         echoUsed=null;
         departed=false;
@@ -137,15 +140,21 @@ public partial class Game : Node2D
     {
         bool hadEcho=boat.Echo;
         boat.Advance(dt,new(Steer(),dash,DashHeld));
-        if (hadEcho && !boat.Echo) echoUsed??=boat.Time;
+        if ((boat.Events&Maneuver.Call)!=0) callTime=boat.Time;
+        if (hadEcho && !boat.Echo) echoUsed=boat.Time;
         dash=null;
         if ((boat.Events&(Maneuver.Ready|Maneuver.Breaker))!=0) readyFlash=1;
         readyFlash=Math.Max(0,readyFlash-dt*2.4f);
-        if (boat.Song.Span>.32f) heardAt??=boat.Time;
+        if (playtest)
+        {
+            if (boat.Song.Span>.32f) heardAt??=boat.Time;
+        }
+        else if (boat.Song.Island==null) heardAt=null;
+        else if (!SightVisible && !boat.Song.Awake && boat.Song.Span>.6f) heardAt??=boat.Time;
         if (boat.Speed>70) underWay+=dt;
         if (V2.DistanceSquared(boat.Position,boat.World.Berth)>220*220) departed=true;
         RecordSight();
-        if (!stars && boat.CarrierAge is >=3 and <12) { stars=true; Save(); }
+        if (!stars && boat.CarrierAge is >=2 and <12) { stars=true; Save(); }
         Feedback();
     }
     public override void _Process(double delta)

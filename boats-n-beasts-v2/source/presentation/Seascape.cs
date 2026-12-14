@@ -18,14 +18,15 @@ partial class Seascape : Node3D
     readonly Node3D[] vessels=new Node3D[3];
     readonly MeshInstance3D[] sails=new MeshInstance3D[3];
     Node3D cove=null!,hero=null!;
-    Vector2 camera,lead,launch;
+    Vector2 camera,lead,launch,framing;
     float size=9,night=.68f;
     bool isSailing;
     bool maraHome;
     float arrived=-10;
-    public void Home(Isle seen,bool bells,bool returning)
+    public void Resonate(Isle isle,Sailing boat)=>wake.Resonate(isle,boat);
+    public void Home(Isle notes,bool bells,bool returning)
     {
-        harbor.Light(seen);
+        harbor.Light(notes);
         maraHome=bells;
         if (returning) arrived=Clock;
     }
@@ -54,12 +55,12 @@ partial class Seascape : Node3D
         Clock+=dt;
         if (dt==0)
         {
-            lead=default;
+            framing=lead=default;
             wake.Reset();
             launch=sailing && !still && !isSailing && !cove.Visible ? camera-NauticalPalette.G(run.Position) : default;
         }
         isSailing=sailing;
-        carrier.Advance(run,dt,sailing);
+        carrier.Advance(run,dt,sailing,still || mouse);
         ray.Advance(run,Clock,dt,sailing,beach==null);
         if (sailing) wake.Advance(run,ray.At);
         hero.Visible=cove.Visible=beach!=null;
@@ -95,7 +96,9 @@ partial class Seascape : Node3D
             {
                 float crossing=Mathf.SmoothStep(0,1.4f,run.CarrierAge)*(1-Mathf.SmoothStep(9,12,run.CarrierAge));
                 zoom+=run.Song.Focus*3.4f+crossing*6;
-                if (!mouse) focus+=new Vector2(-75,-184)*crossing;
+                var target=mouse?Vector2.Zero:(new Vector2(-120,-246)-lead*.72f)*crossing;
+                framing=framing.Lerp(target,1-MathF.Exp(-dt*9));
+                focus+=framing;
             }
         }
         else

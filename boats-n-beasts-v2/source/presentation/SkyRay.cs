@@ -65,7 +65,9 @@ partial class SkyRay : MeshInstance3D
         bool reset=!Visible || dt==0;
         Visible=atSea && boat.Song.Awake;
         if (!Visible) return;
-        float rise=Mathf.SmoothStep(0,1.1f,boat.Time-boat.Song.WokeAt);
+        float age=boat.Time-boat.Song.WokeAt;
+        float leap=boat.Song.Harmony ? MathF.Sin(Math.Clamp(age/1.6f,0,1)*MathF.PI):0;
+        float rise=boat.Song.Harmony?1:Mathf.SmoothStep(0,1.1f,age);
         float bob=.2f*MathF.Sin(clock*2.3f);
         var forward=boat.Forward;
         var side=new V2(-forward.Y,forward.X);
@@ -85,8 +87,8 @@ partial class SkyRay : MeshInstance3D
         At=reset?target:V2.Lerp(At-boat.Shift,target,1-MathF.Exp(-dt*8));
         float heading=-MathF.Atan2(forward.X,-forward.Y);
         yaw=reset?heading:Mathf.LerpAngle(yaw,heading,1-MathF.Exp(-dt*7));
-        Position=NativeStage3D.Point(At,sailing?Mathf.Lerp(-.5f,1.65f+bob,rise):1.16f+bob);
-        Rotation=new(.07f*MathF.Cos(clock*2.3f)+.48f*(1-rise),yaw,sailing?-.35f*boat.Bank:.23f);
+        Position=NativeStage3D.Point(At,sailing?Mathf.Lerp(-.5f,1.65f+bob+leap*1.8f,rise):1.16f+bob);
+        Rotation=new(.07f*MathF.Cos(clock*2.3f)+.48f*(1-rise),yaw,sailing?-.35f*boat.Bank+leap*.8f:.23f);
         Scale=Vector3.One*(sailing?.94f:.67f);
     }
 }

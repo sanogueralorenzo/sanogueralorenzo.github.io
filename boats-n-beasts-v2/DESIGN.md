@@ -12,7 +12,7 @@
 
 A passing boat hears a phrase. As it circles, stars turn gold along the newly covered shore and the melody climbs. Reversing keeps the arc already sailed. Leaving the area resets it. A full turn wakes the ray, which flies alongside the boat. Returning to port makes the companion available on future voyages. Players can always sail alone.
 
-The journal connects the sights through a three-note mystery. Each landmark names another without marking a route, following the use of narrative to encourage free exploration in [the Outer Wilds design talk](https://www.gdcvault.com/play/1027368/Independent-Games-Summit-Sparking-Curiosity).
+The journal connects the sights through a three-note mystery. Charting a shore reveals a clue. A quiet stop, a fast skim and an outward dash earn the three notes that light the harbor. Each landmark names another without marking a route, following the use of narrative to encourage free exploration in [the Outer Wilds design talk](https://www.gdcvault.com/play/1027368/Independent-Games-Summit-Sparking-Curiosity).
 
 ## Decisions before expanding
 

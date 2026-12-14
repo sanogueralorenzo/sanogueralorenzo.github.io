@@ -7,7 +7,7 @@ public readonly record struct Helm(Vector2 Aim,Vector2? Dash=null,bool Hold=fals
 public enum Maneuver
 {
     None=0, Dash=1, Breaker=2, Whirlpool=4, Impact=8, Ready=16,
-    Chorus=32, Awaken=64, Carrier=128
+    Chorus=32, Awaken=64, Carrier=128, Call=256
 }
 
 public sealed class Sailing(int rig,Archipelago world)
@@ -22,6 +22,10 @@ public sealed class Sailing(int rig,Archipelago world)
     public bool TideSong {get;private set;}
     public bool Echo {get;private set;}
     public bool WindSail;
+    public Isle Skimmed {get;private set;}
+    public Vector2 DashOrigin {get;private set;}
+    public Vector2 DashDirection=>dashAim;
+    public bool Calling {get;private set;}
     float carrierAt=-100;
     public float CarrierAge=>Time-carrierAt;
     public float Wind {get;private set;}
@@ -41,6 +45,7 @@ public sealed class Sailing(int rig,Archipelago world)
     public void Advance(float seconds,Helm helm)
     {
         Events=Maneuver.None;
+        Skimmed=Isle.None;
         Shift=default;
         if (helm.Dash is Vector2 press)
         {
@@ -55,6 +60,11 @@ public sealed class Sailing(int rig,Archipelago world)
             Step(dt,helm.Aim,helm.Hold);
         }
         Events|=Song.Listen(this);
+        if ((Events&Maneuver.Awaken)!=0)
+        {
+            cooldown=0;
+            Echo=TideSong;
+        }
     }
 
     void Step(float dt,Vector2 aim,bool hold)
@@ -71,7 +81,17 @@ public sealed class Sailing(int rig,Archipelago world)
         var intent=OceanWorld.Unit(aim,Heading);
         if (buffer>0 && (cooldown<=0 || spendEcho))
         {
-            if (spendEcho) Echo=false;
+            DashOrigin=World.Origin+Position;
+            if (spendEcho)
+            {
+                Echo=false;
+                if (Calling)
+                {
+                    Calling=false;
+                    carrierAt=Time;
+                    Events|=Maneuver.Carrier;
+                }
+            }
             ridingWind=WindSail;
             cooldown=Recharge;
             buffer=0;
@@ -192,10 +212,11 @@ public sealed class Sailing(int rig,Archipelago world)
                 {
                     Echo=TideSong;
                     Events|=Maneuver.Whirlpool;
-                    if (WindSail && TideSong && carrierAt<0)
+                    if (WindSail && TideSong && carrierAt<0 && !Calling)
                     {
-                        carrierAt=Time;
-                        Events|=Maneuver.Carrier;
+                        cooldown=buffer=0;
+                        Calling=true;
+                        Events|=Maneuver.Call;
                     }
                     Speed=Math.Max(Speed,Cruise+390);
                     Boost=1;
@@ -213,6 +234,7 @@ public sealed class Sailing(int rig,Archipelago world)
                 gap=198-depth;
                 nearRide|=p.Id==riding;
                 if (gap<=Clearance(normal)) blocked=p.Id;
+                else if (blocked==p.Id && gap>Clearance(normal)+28) blocked=null;
                 nearBlock|=blocked==p.Id;
                 if (p.Id!=blocked && gap is >59 and <162 && throttle>.5f && Speed>Cruise*.72f &&
                     Impact==0 && Math.Abs(Vector2.Dot(Forward,normal))<.56f)
@@ -221,6 +243,7 @@ public sealed class Sailing(int rig,Archipelago world)
                     skim+=Speed*dt;
                     if (skim>=85)
                     {
+                        Skimmed=p.Isle;
                         surf=1.18f;
                         if (riding!=p.Id)
                         {

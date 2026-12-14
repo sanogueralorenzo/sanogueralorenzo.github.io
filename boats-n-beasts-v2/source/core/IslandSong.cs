@@ -10,6 +10,8 @@ public sealed class IslandSong
     public float Start=>low;
     public float Span=>high-low;
     public int Note=>Notes[Math.Max(0,notes-1)];
+    public bool Resolved {get;private set;}
+    public bool Harmony {get;private set;}
     public bool Awake {get;private set;}
     public float WokeAt {get;private set;}=-10;
     public float Focus {get;private set;}
@@ -18,19 +20,18 @@ public sealed class IslandSong
 
     internal Maneuver Listen(Sailing boat)
     {
-        if (Awake)
-        {
-            Focus=Math.Clamp(1-(boat.Time-WokeAt)*.32f,0,1);
-            return Maneuver.None;
-        }
+        if (Resolved) Focus=Math.Clamp(1-(boat.Time-WokeAt)*.32f,0,1);
+        if (Resolved && boat.Time-WokeAt<1.65f) return Maneuver.None;
         var places=boat.World.Islands;
         if (Island!=null && (!places.TryGetValue(Island,out var active) ||
             Vector2.Distance(boat.Position,active.Position)>active.Radius+870))
         {
             Island=null;
+            Resolved=false;
             notes=0;
             low=high=0;
         }
+        if (Resolved) return Maneuver.None;
         if (Island==null)
         {
             float gap=575;
@@ -55,7 +56,8 @@ public sealed class IslandSong
         high=Math.Max(high,angle);
         if (Span>=MathF.Tau-.16f)
         {
-            Awake=true;
+            Harmony=Awake;
+            Resolved=Awake=true;
             WokeAt=boat.Time;
             return Maneuver.Awaken;
         }

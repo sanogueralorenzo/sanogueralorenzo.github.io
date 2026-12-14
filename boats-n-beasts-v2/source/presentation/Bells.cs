@@ -4,12 +4,13 @@ namespace BoatsNBeasts;
 
 public partial class Game
 {
-    bool fromSea;
+    bool fromSea,learnedHere;
     int melody;
     bool SongKnown=>melody==3;
     readonly Rect2 passageButton=new(480,779,480,64);
     void Land(Isle entrance)
     {
+        learnedHere=false;
         fromSea=page==Page.Sail;
         beach=new(entrance,melody);
         Show(Page.Cove);
@@ -31,9 +32,10 @@ public partial class Game
         melody=beach.Phrase;
         if (SongKnown)
         {
+            learnedHere=true;
             music.Celebrate();
             boat.LearnSong();
-            sea.Home(chart.Seen,true,false);
+            sea.Home(chart.Notes,true,false);
         }
         Save();
     }
@@ -56,16 +58,21 @@ public partial class Game
             if (cove.Last==isle && cove.Ring>0)
                 DrawArc(p,18+92*(1-cove.Ring),0,Mathf.Tau,52,new Color(tint,cove.Ring),4,true);
         }
-        Text("Three Bells Cove",720,62,37,Cream,title,true);
+        const float titleX=302;
+        Text("Three Bells Cove",titleX,62,37,Cream,title,true);
         string phrase=cove.Phrase switch
         {
-            1=>"A low note lingers",2=>"Two voices in harmony",3=>"Echo learned   ·   Dash again before it refills",
-            _=>cove.Last!=Isle.None?"The notes drift apart":"The bridges lead to three bells"
+            1=>"The low bell waits for the highest voice",2=>"Two voices await the crown",
+            3=>learnedHere?"Echo learned   ·   Dash again before it refills":"The three bells sing together",
+            _=>cove.Last!=Isle.None?"The first bell bears a moon":"The bridges lead to three bells"
         };
-        Text(phrase,720,114,22,Gold,body,true);
+        Text(phrase,titleX,114,21,Gold,body,true);
+        if (learnedHere) Text("Mara has heard the song and returned to port",titleX,204,18,Mint,body,true);
+        else if (cove.Last!=Isle.None && !chart.Answered(cove.Last))
+            Text(Riddle(cove.Last),titleX,204,18,IsleLight.ColorOf(cove.Last),body,true);
         for(int i=0;i<3;i++)
         {
-            var at=new Vector2(674+i*46,160);
+            var at=new Vector2(titleX-46+i*46,160);
             DrawCircle(at,15,new Color(Ink,.92f));
             Diamond(at,11,i<cove.Phrase?IsleLight.ColorOf(SeaChart.Isles[i]):Dim.Darkened(.53f));
         }

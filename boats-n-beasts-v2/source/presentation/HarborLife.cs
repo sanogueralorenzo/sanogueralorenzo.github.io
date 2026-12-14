@@ -8,9 +8,9 @@ internal partial class HarborLife : Node3D
     readonly Node3D nell, arm, lamp;
     readonly MeshInstance3D scarf, mara, pickle, echo;
     readonly Node3D[] lights=new Node3D[3];
-    public void Light(Isle seen)
+    public void Light(Isle notes)
     {
-        for(int i=0;i<lights.Length;i++) lights[i].Visible=(seen&SeaChart.Isles[i])!=0;
+        for(int i=0;i<lights.Length;i++) lights[i].Visible=(notes&SeaChart.Isles[i])!=0;
     }
     readonly Node3D[] steam = new Node3D[8];
 
