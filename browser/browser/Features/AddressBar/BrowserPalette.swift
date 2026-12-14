@@ -132,15 +132,16 @@ extension BrowserStore {
                         score: score + (commandOnly ? 100 : -30), action: .perform(command.action)))
             }
         }
-        if let url = explicit, !Self.hasHostCompletion(query, for: url, in: results) {
-            results.removeAll { BrowserURLs.same($0.address, url) }
-            results.append(
-                .init(
+        if let url = explicit {
+            results.sort { ranksHigher($0, $1) }
+            if !Self.hasHostCompletion(query, for: url, in: results) {
+                results = Array(results.lazy.filter { !BrowserURLs.same($0.address, url) }.prefix(10))
+                let address = BrowserPaletteResult(
                     id: "address-\(url.absoluteString)", title: url.absoluteString, subtitle: "Open Address",
-                    symbol: "arrow.up.right", address: url, score: 500,
-                    action: .address(url)))
+                    symbol: "arrow.up.right", address: url, score: 500, action: .address(url))
+                results.insert(address, at: results.firstIndex { ranksHigher(address, $0) } ?? results.count)
+            }
         }
-        if explicit != nil { results.sort { ranksHigher($0, $1) } }
         if !commandOnly, explicit == nil, (1...8).contains(query.count),
             !query.contains(where: \.isWhitespace),
             results.first.map({ $0.address != nil && BrowserAddressMatch.hostScore(match, address: $0.address) == nil }) ?? true,

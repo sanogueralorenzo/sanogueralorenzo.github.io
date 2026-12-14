@@ -11,6 +11,7 @@ final class BrowserDocumentActivity: NSObject, WKScriptMessageHandler {
     private weak var webView: BrowserNativeWebView?
     private var frames: [String: Frame] = [:]
     private var polledEdits = true
+    var hasFields = false
     var needsCapture = false
     var needsRefresh = false
 
@@ -31,6 +32,7 @@ final class BrowserDocumentActivity: NSObject, WKScriptMessageHandler {
         webView?.contextSelection = ""
         frames.removeAll()
         polledEdits = true
+        hasFields = false
     }
 
     func recordPolledEdits(_ hasEdits: Bool) {
@@ -50,7 +52,7 @@ final class BrowserDocumentActivity: NSObject, WKScriptMessageHandler {
         else { return }
         if let selection = body["selection"] as? String {
             webView.contextSelection = String(selection.prefix(4096))
-        } else if body["scroll"] as? Bool == true {
+        } else if body["capture"] as? Bool == true {
             needsCapture = true
         } else if body["media"] as? Bool == true {
             needsRefresh = true
@@ -90,11 +92,12 @@ final class BrowserDocumentActivity: NSObject, WKScriptMessageHandler {
           addEventListener('pageshow', event => { if (event.persisted) reportEdits(); });
           addEventListener('pagehide', () => post({removed:true}));
           if (window === top) {
+            document.addEventListener('visibilitychange', () => post({capture:true}));
             let pending = false;
             addEventListener('scroll', () => {
               if (pending) return;
               pending = true;
-              setTimeout(() => { pending = false; post({scroll:true}); }, 300);
+              setTimeout(() => { pending = false; post({capture:true}); }, 300);
             }, {passive:true});
           }
           for (const type of ['playing','pause','ended','emptied','loadedmetadata','volumechange','seeked']) {

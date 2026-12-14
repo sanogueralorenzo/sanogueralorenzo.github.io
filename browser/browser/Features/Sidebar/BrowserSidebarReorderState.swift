@@ -143,7 +143,7 @@ final class BrowserSidebarReorderState {
         let folders = Dictionary(uniqueKeysWithValues: space.folders.map { ($0.id, $0) })
         let tabs = Dictionary(uniqueKeysWithValues: space.tabs.map { ($0.id, $0) })
         let groups = Dictionary(uniqueKeysWithValues: space.splits.map { ($0.id, $0) })
-        let inside = folders[id].map { store.descendants($0.id, in: space) } ?? []
+        let inside = folders[id].map { space.folderTree([$0.id]) } ?? []
         let candidates = rows.values.map(\.row).filter { row in
             row.id == id
                 || (!inside.isEmpty && (inside.contains(row.id) || row.section.folderID.map(inside.contains) == true))
@@ -566,7 +566,7 @@ extension BrowserStore {
             before = nil
         case .split: return payload.spaceID == target.spaceID && canDropSidebarTabsIntoSplit(payload)
         }
-        let folders = payload.folderIDs.reduce(into: Set<UUID>()) { $0.formUnion(descendants($1, in: source)) }
+        let folders = source.folderTree(payload.folderIDs)
         let tabs = source.tabs.filter { payload.ids.contains($0.id) || $0.folderID.map(folders.contains) == true }
         let carriesLiveFolder = source.folders.contains { folders.contains($0.id) && $0.kind == .github }
         guard Set(payload.ids).isSubset(of: Set(source.tabs.map(\.id))),

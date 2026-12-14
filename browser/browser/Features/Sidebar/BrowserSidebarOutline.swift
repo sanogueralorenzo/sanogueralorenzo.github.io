@@ -78,6 +78,20 @@ struct BrowserSidebarOutline {
 }
 
 extension BrowserSpace {
+    func folderTree(_ roots: some Sequence<UUID>) -> Set<UUID> {
+        var covered = Set(roots)
+        guard !covered.isEmpty else { return [] }
+        var children: [UUID: [UUID]] = [:]
+        for folder in folders {
+            if let parent = folder.parentID { children[parent, default: []].append(folder.id) }
+        }
+        var pending = Array(covered)
+        while let parent = pending.popLast() {
+            for child in children[parent] ?? [] where covered.insert(child).inserted { pending.append(child) }
+        }
+        return covered
+    }
+
     var pinnedTabs: [BrowserTab] {
         let pins = Dictionary(uniqueKeysWithValues: tabs.filter { $0.placement == .pinned }.map { ($0.id, $0) })
         return pins.isEmpty ? [] : orderedSidebarIDs.compactMap { pins[$0] }

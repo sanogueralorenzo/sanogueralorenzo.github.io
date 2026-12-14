@@ -49,6 +49,7 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
     @ObservationIgnored var closeTask: Task<Void, Never>?
     @ObservationIgnored var automaticClose = false
     @ObservationIgnored var restoreState: BrowserDocumentState?
+    @ObservationIgnored var checkpointedItem: WKBackForwardListItem?
     @ObservationIgnored var siteController: BrowserSiteController?
     @ObservationIgnored var uploadScopes: [URL] = []
     @ObservationIgnored weak var owner: BrowserStore?

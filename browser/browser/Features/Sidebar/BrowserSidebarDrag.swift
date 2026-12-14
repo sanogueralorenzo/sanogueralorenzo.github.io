@@ -29,7 +29,7 @@ extension BrowserStore {
     }
     func dragPayload(tab id: UUID) -> BrowserDragPayload {
         let capturesSelection =
-            selectionCovers(activeSpace.tabs.first { $0.id == id }?.folderID)
+            selectedFolderContainsTab(id)
             || (selectedTabs.contains(id) && selectedSidebarItems.count > 1)
         let ids = capturesSelection ? selectedLooseTabIDs : [id]
         return BrowserDragPayload(
@@ -50,9 +50,7 @@ extension BrowserStore {
         BrowserDragPayload(kind: .space, spaceID: id, ids: [id])
     }
     func dragPayload(folder: UUID) -> BrowserDragPayload {
-        let capturesSelection =
-            selectedFolders.contains(folder)
-            || selectionCovers(activeSpace.folders.first { $0.id == folder }?.parentID)
+        let capturesSelection = selectedFolderTree.contains(folder)
         return BrowserDragPayload(
             kind: .folder, spaceID: activeSpace.id,
             ids: capturesSelection ? selectedLooseTabIDs : [],

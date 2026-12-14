@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct BrowserTabRow: View {
+    @Environment(\.insideSelectedFolder) private var insideSelectedFolder
     @Environment(\.sidebarSpaceID) private var presentedSpaceID
     private var space: BrowserSpace { store.sidebarSpace(presentedSpaceID) }
     let tab: BrowserTab
@@ -78,7 +79,7 @@ struct BrowserTabRow: View {
         .frame(height: SidebarGeometry.rowHeight)
         .foregroundStyle(store.isLoaded(tab) ? Color.primary : Color.secondary)
         .browserInteractiveSurface(
-            isSelected: selected || (store.selectedTabs.contains(tab.id) && !store.selectionCovers(tab.folderID)),
+            isSelected: selected || (store.selectedTabs.contains(tab.id) && !insideSelectedFolder),
             isHovering: hovering,
             cornerRadius: max(0, 10 - CGFloat(depth) * 2), cornerStyle: .circular,
             selectionEmphasis: store.sidebarKeyboardSelection && store.selectedTabs.contains(tab.id),

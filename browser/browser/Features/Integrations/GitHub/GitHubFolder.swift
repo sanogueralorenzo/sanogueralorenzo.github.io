@@ -72,16 +72,18 @@ final class GitHubFolder {
             lastFetched = Date()
             error = nil
             return .seconds(60 * min(480, max(1, folder.githubOptions.intervalMinutes)))
-        } catch is CancellationError {
-            return nil
-        } catch BrowserGitHubFailure.notSignedIn {
-            guard !Task.isCancelled else { return nil }
-            itemCount = 0
-            isSignedIn = false
-            self.error = nil
-            return nil
         } catch {
             guard !Task.isCancelled else { return nil }
+            if case BrowserGitHubFailure.notSignedIn = error {
+                let signedIn = await session.isSignedIn()
+                guard !Task.isCancelled else { return nil }
+                if !signedIn {
+                    itemCount = 0
+                    isSignedIn = false
+                    self.error = nil
+                    return nil
+                }
+            }
             self.error = "Couldn’t refresh GitHub"
             return .seconds(60)
         }

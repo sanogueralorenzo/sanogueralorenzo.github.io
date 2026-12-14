@@ -64,7 +64,9 @@ final class BrowserSessionOwner {
                     let idle = now.timeIntervalSince(page.lastSelected) >= 300 && !visible.contains(id)
                     let refresh = sweep || page.documentActivity.needsRefresh || page.isPlaying
                         || (idle && !page.isProtectedFromUnloading)
+                    if page.hasNewHistory { changed() }
                     let capture = sweep || page.documentActivity.needsCapture
+                        || (page.documentActivity.hasFields && visible.contains(id))
                     guard refresh || capture else { continue }
                     pageMaintenance[id] = Task { [weak self, weak page] in
                         guard let self else { return }
@@ -149,6 +151,10 @@ final class BrowserSessionOwner {
 
     private func saveInBackground() {
         saveTask = nil
+        for page in pages.values where page.hasNewHistory {
+            page.checkpointNativeState()
+            page.documentActivity.needsCapture = true
+        }
         let revision = session.revision
         savingRevision = revision
         persistence.save(session) { [weak self] result in

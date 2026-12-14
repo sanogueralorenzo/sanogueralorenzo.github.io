@@ -38,11 +38,9 @@ struct BrowserSidebarBatchMenu: View {
         Menu("Move to Folder", systemImage: "folder") {
             Button("New Folder in Tabs") { fileInNewFolder(.current) }
             Button("New Folder in Saved") { fileInNewFolder(.saved) }
+            let covered = store.selectedFolderTree
             ForEach(
-                store.activeSpace.folders.filter { folder in
-                    folder.kind == .regular && !store.selectedFolders.contains(folder.id)
-                        && !store.selectionCovers(folder.parentID)
-                }
+                source.folders.filter { $0.kind == .regular && !covered.contains($0.id) }
             ) { folder in
                 Button(folder.title) { store.fileSidebarSelection(as: folder.placement ?? .saved, folderID: folder.id) }
             }

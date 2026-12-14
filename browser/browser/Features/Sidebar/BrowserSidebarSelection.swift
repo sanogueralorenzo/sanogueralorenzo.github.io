@@ -20,31 +20,33 @@ extension BrowserStore {
             selectedTabs = newValue.intersection(activeSpace.tabs.map(\.id))
         }
     }
+    var selectedFolderTree: Set<UUID> { activeSpace.folderTree(selectedFolders) }
+
     var selectionRootFolders: [UUID] {
-        let roots = Set(
-            activeSpace.folders.filter {
-                selectedFolders.contains($0.id) && !selectionCovers($0.parentID)
-            }.map(\.id))
+        guard !selectedFolders.isEmpty else { return [] }
+        let covered = selectedFolderTree
+        let roots = Set(activeSpace.folders.filter {
+            selectedFolders.contains($0.id) && $0.parentID.map(covered.contains) != true
+        }.map(\.id))
         return activeSpace.sidebarItemIDs.filter(roots.contains)
     }
-    func selectionCovers(_ folderID: UUID?) -> Bool {
-        guard !selectedFolders.isEmpty else { return false }
-        var cursor = folderID
-        var visited = Set<UUID>()
-        while let id = cursor, visited.insert(id).inserted {
-            if selectedFolders.contains(id) { return true }
-            cursor = activeSpace.folders.first { $0.id == id }?.parentID
-        }
-        return false
-    }
+
     var selectedActionTabIDs: [UUID] { selectedActionTabIDs(in: sidebarOrder) }
 
     private func selectedActionTabIDs(in tabs: [BrowserTab]) -> [UUID] {
-        relatedTabIDs(tabs.filter { selectedTabs.contains($0.id) || selectionCovers($0.folderID) }.map(\.id))
+        let covered = selectedFolderTree
+        return relatedTabIDs(tabs.filter {
+            selectedTabs.contains($0.id) || $0.folderID.map(covered.contains) == true
+        }.map(\.id))
     }
+
     var selectedLooseTabIDs: [UUID] {
-        relatedTabIDs(sidebarOrder.filter { selectedTabs.contains($0.id) && !selectionCovers($0.folderID) }.map(\.id))
+        let covered = selectedFolderTree
+        return relatedTabIDs(sidebarOrder.filter {
+            selectedTabs.contains($0.id) && $0.folderID.map(covered.contains) != true
+        }.map(\.id))
     }
+
     func clearSidebarSelection() {
         selectedSidebarItems = []
         selectionAnchor = nil
@@ -102,10 +104,16 @@ extension BrowserStore {
             selectionRangeBase = nil
         }
     }
-    func actionTabs(_ id: UUID) -> [UUID] {
-        selectedTabs.contains(id) || selectionCovers(activeSpace.tabs.first { $0.id == id }?.folderID)
-            ? selectedActionTabIDs : relatedTabIDs([id])
+    func selectedFolderContainsTab(_ id: UUID) -> Bool {
+        guard !selectedFolders.isEmpty, let folder = activeSpace.tabs.first(where: { $0.id == id })?.folderID
+        else { return false }
+        return selectedFolderTree.contains(folder)
     }
+
+    func actionTabs(_ id: UUID) -> [UUID] {
+        selectedTabs.contains(id) || selectedFolderContainsTab(id) ? selectedActionTabIDs : relatedTabIDs([id])
+    }
+
     func fileSidebarSelection(as placement: BrowserTab.Placement, folderID: UUID? = nil) {
         moveSidebarItems(
             BrowserDragPayload(
@@ -124,7 +132,7 @@ extension BrowserStore {
             Set(rootIDs).isSubset(of: Set(source.folders.map(\.id)))
         else { return }
         let requested = Set(tabIDs)
-        let nested = rootIDs.reduce(into: Set<UUID>()) { $0.formUnion(descendants($1, in: source)) }
+        let nested = source.folderTree(rootIDs)
         let members = source.tabs.filter { requested.contains($0.id) || $0.folderID.map(nested.contains) == true }
         let tabs = members.map(\.id)
         let tabSet = Set(tabs)
@@ -137,7 +145,7 @@ extension BrowserStore {
             let current = session.spaces[index]
             let currentTabs = Dictionary(uniqueKeysWithValues: current.tabs.map { ($0.id, $0) })
             guard Set(rootIDs).isSubset(of: Set(current.folders.map(\.id))),
-                rootIDs.reduce(into: Set<UUID>(), { $0.formUnion(descendants($1, in: current)) }) == nested,
+                current.folderTree(rootIDs) == nested,
                 Set(
                     current.tabs.filter {
                         requested.contains($0.id) || $0.folderID.map(nested.contains) == true

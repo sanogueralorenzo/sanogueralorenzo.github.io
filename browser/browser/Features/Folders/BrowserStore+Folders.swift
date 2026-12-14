@@ -87,16 +87,6 @@ extension BrowserStore {
         requestDeleteSidebarItems([], folders: [id], in: activeSpace.id)
     }
 
-    func descendants(_ id: UUID, in space: BrowserSpace) -> Set<UUID> {
-        var ids: Set<UUID> = [id]
-        while true {
-            let more = Set(space.folders.filter { $0.parentID.map { ids.contains($0) } ?? false }.map(\.id))
-            let count = ids.count
-            ids.formUnion(more)
-            if ids.count == count { return ids }
-        }
-    }
-
     func moveFolderLocally(
         _ id: UUID, into parentID: UUID?, placement: BrowserTab.Placement? = nil, before: UUID? = nil
     ) {

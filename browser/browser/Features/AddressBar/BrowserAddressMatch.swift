@@ -1,18 +1,16 @@
 import Foundation
 
-struct BrowserAddressMatch {
+final class BrowserAddressMatch {
     let title: String
     let address: URL?
     private let host: String?
-    private let foldedTitle: String
-    private let foldedAddress: String
+    private lazy var foldedTitle = Self.folded(title)
+    private lazy var foldedAddress = Self.folded(address?.absoluteString ?? "")
 
     init(title: String, address: URL?) {
         self.title = title
         self.address = address
         host = Self.hostName(address).map(Self.folded)
-        foldedTitle = Self.folded(title)
-        foldedAddress = Self.folded(address?.absoluteString ?? "")
     }
 
     static func hostName(_ address: URL?) -> String? {
@@ -40,7 +38,9 @@ struct BrowserAddressMatch {
     }
 
     static func folded(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        let uppercase = UInt8(ascii: "A")...UInt8(ascii: "Z")
+        if text.utf8.allSatisfy({ $0 < 128 && !uppercase.contains($0) }) { return text }
+        return text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
     }
 
     static func textScore(_ query: String, in text: String, allowsFuzzy: Bool = false) -> Double? {

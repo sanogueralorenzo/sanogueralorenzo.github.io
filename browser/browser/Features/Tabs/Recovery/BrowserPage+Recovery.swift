@@ -13,10 +13,15 @@ struct BrowserDocumentState: Codable, Equatable, Sendable {
 }
 
 extension BrowserPage {
+    var hasNewHistory: Bool {
+        !isLoading && webView.backForwardList.currentItem !== checkpointedItem
+    }
+
     func checkpointNativeState() {
         guard let owner = sessionOwner, owner.pages[id] === self, let (s, t) = owner.tabIndex(id) else { return }
         owner.session.spaces[s].tabs[t].zoom = webView.pageZoom
-        guard webView.backForwardList.currentItem != nil else { return }
+        checkpointedItem = webView.backForwardList.currentItem
+        guard checkpointedItem != nil else { return }
         if let data = webView.interactionState as? Data, data.count <= 8 * 1_024 * 1_024 {
             owner.session.spaces[s].tabs[t].interactionState = data
         }
@@ -60,7 +65,11 @@ extension BrowserPage {
             let state = try? JSONDecoder().decode(BrowserDocumentState.self, from: data),
             owner.pages[id] === self, let (s, t) = owner.tabIndex(id), owner.session.spaces[s].id == spaceID
         else { return }
+        documentActivity.hasFields = !state.fields.isEmpty
         if owner.session.spaces[s].tabs[t].documentState != state {
+            if owner.session.spaces[s].tabs[t].documentState?.fields != state.fields {
+                documentActivity.needsRefresh = true
+            }
             owner.session.spaces[s].tabs[t].documentState = state
             checkpointNativeState()
             owner.changed()

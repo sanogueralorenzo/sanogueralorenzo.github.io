@@ -23,7 +23,7 @@ extension BrowserStore {
         let targetTab = target.tabs.first { $0.id == before }
         let targetFolder = target.folders.first { $0.id == before }
         let targetParent = parentID ?? targetTab?.folderID ?? targetFolder?.parentID
-        let folders = payload.folderIDs.reduce(into: Set<UUID>()) { $0.formUnion(descendants($1, in: source)) }
+        let folders = source.folderTree(payload.folderIDs)
         let requested = Set(payload.ids)
         let outline = BrowserSidebarOutline(source)
         guard requested.allSatisfy({ outline.tab($0) != nil }),
@@ -56,7 +56,7 @@ extension BrowserStore {
                 wholeGroups.allSatisfy({ original in
                     current.splits.contains { $0.id == original.id && Set($0.tabIDs) == Set(original.tabIDs) }
                 }),
-                payload.folderIDs.reduce(into: Set<UUID>(), { $0.formUnion(descendants($1, in: current)) }) == folders,
+                current.folderTree(payload.folderIDs) == folders,
                 Set(
                     current.tabs.filter {
                         requested.contains($0.id) || $0.folderID.map(folders.contains) == true

@@ -1,6 +1,11 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var insideSelectedFolder = false
+}
+
 struct BrowserFolderRow: View {
+    @Environment(\.insideSelectedFolder) private var insideSelectedFolder
     @Environment(\.sidebarSpaceID) private var presentedSpaceID
     private var space: BrowserSpace { store.sidebarSpace(presentedSpaceID) }
     let folder: BrowserFolder
@@ -81,11 +86,9 @@ struct BrowserFolderRow: View {
                             Menu("Move to Folder") {
                                 Button("Top Level") { store.moveFolderLocally(folder.id, into: nil) }.disabled(
                                     folder.parentID == nil)
+                                let excluded = space.folderTree([folder.id])
                                 ForEach(
-                                    space.folders.filter {
-                                        $0.kind == .regular
-                                            && !store.descendants(folder.id, in: space).contains($0.id)
-                                    }
+                                    space.folders.filter { $0.kind == .regular && !excluded.contains($0.id) }
                                 ) { target in
                                     Button(target.title) { store.moveFolderLocally(folder.id, into: target.id) }.disabled(
                                         folder.parentID == target.id)
@@ -113,9 +116,10 @@ struct BrowserFolderRow: View {
                     .transition(.opacity)
                 }
             }
+            .environment(\.insideSelectedFolder, insideSelectedFolder || store.selectedFolders.contains(folder.id))
             .padding(showsRows ? 4 : 0)
             .browserInteractiveSurface(
-                isSelected: store.selectedFolders.contains(folder.id) && !store.selectionCovers(folder.parentID),
+                isSelected: store.selectedFolders.contains(folder.id) && !insideSelectedFolder,
                 isHovering: false, cornerRadius: max(0, 20 - CGFloat(depth) * 4),
                 selectionEmphasis: store.sidebarKeyboardSelection && store.selectedFolders.contains(folder.id)
             )
