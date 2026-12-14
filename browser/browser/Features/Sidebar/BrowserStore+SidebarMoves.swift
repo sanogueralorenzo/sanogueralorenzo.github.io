@@ -25,12 +25,13 @@ extension BrowserStore {
         let targetParent = parentID ?? targetTab?.folderID ?? targetFolder?.parentID
         let folders = payload.folderIDs.reduce(into: Set<UUID>()) { $0.formUnion(descendants($1, in: source)) }
         let requested = Set(payload.ids)
-        let sourceTabs = Dictionary(uniqueKeysWithValues: source.tabs.map { ($0.id, $0) })
-        guard requested.isSubset(of: Set(sourceTabs.keys)),
+        let outline = BrowserSidebarOutline(source)
+        guard requested.allSatisfy({ outline.tab($0) != nil }),
             payload.folderIDs.allSatisfy({ id in source.folders.contains { $0.id == id } })
         else { return false }
-        let tabs = source.sidebarItemIDs.filter { id in
-            requested.contains(id) || sourceTabs[id]?.folderID.map(folders.contains) == true
+        let items = outline.itemIDs()
+        let tabs = items.filter { id in
+            requested.contains(id) || outline.tab(id)?.folderID.map(folders.contains) == true
         }
         guard !tabs.isEmpty || !folders.isEmpty else { return false }
         let tabSet = Set(tabs)
@@ -39,7 +40,7 @@ extension BrowserStore {
             source.tabs.filter {
                 tabSet.contains($0.id) && $0.folderID.map(folders.contains) != true
             }.map(\.id))
-        let order = source.sidebarItemIDs.filter(roots.contains)
+        let order = items.filter(roots.contains)
         let following = (payload.activeTabID ?? selectedTab?.id).flatMap { tabSet.contains($0) ? $0 : nil }
 
         let commit: @MainActor () -> Bool = { [self] in
@@ -172,7 +173,10 @@ extension BrowserStore {
                 selectSpace(destination)
             }
             changed()
-            if hasLiveFolder && !local { integration(for: destination).requestRefresh() }
+            if hasLiveFolder && !local {
+                owner.integrations.removeValue(forKey: payload.spaceID)?.invalidate()
+                owner.integration(for: destination).requestRefresh()
+            }
             return true
         }
         if local { return commit() }

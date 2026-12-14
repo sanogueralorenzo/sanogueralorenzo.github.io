@@ -61,6 +61,7 @@ extension BrowserSessionOwner {
         guard !session.spaces.contains(where: { $0.id == page.spaceID && $0.isPrivate }),
             let url = page.url, ["https", "http"].contains(url.scheme ?? "")
         else { return }
+        if url.host == "github.com" { integrations[page.spaceID]?.session.checkCookies() }
         session.recordVisit(to: url, in: page.spaceID, title: page.title)
         changed()
     }

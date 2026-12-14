@@ -492,7 +492,7 @@ final class BrowserSidebarReorderState {
         let siblings =
             row.section.placement == .pinned
             ? space.pinnedTabs.map(\.id)
-            : space.sidebarEntries(parentID: row.section.folderID, placement: row.section.placement).map(\.id)
+            : BrowserSidebarOutline(space).entries(parentID: row.section.folderID, placement: row.section.placement).map(\.id)
         guard let index = siblings.firstIndex(of: anchor) else { return }
         let moving = Set(payload.ids + payload.folderIDs)
         let before = siblings.dropFirst(index + 1).first { !moving.contains($0) }

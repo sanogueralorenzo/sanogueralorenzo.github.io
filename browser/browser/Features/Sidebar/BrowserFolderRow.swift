@@ -4,12 +4,13 @@ struct BrowserFolderRow: View {
     @Environment(\.sidebarSpaceID) private var presentedSpaceID
     private var space: BrowserSpace { store.sidebarSpace(presentedSpaceID) }
     let folder: BrowserFolder
+    let outline: BrowserSidebarOutline
     let store: BrowserStore
     let depth: Int
     var inheritedKeptTabID: UUID?
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var service: GitHubFolder { store.integration(for: space.id) }
+    private var service: GitHubFolder { store.owner.integration(for: space.id) }
     private var keptTabID: UUID? { inheritedKeptTabID ?? store.sidebarFolders.state(for: folder.id).keptTabID }
     private var showsRows: Bool { folder.isExpanded || keptTabID != nil }
 
@@ -39,7 +40,7 @@ struct BrowserFolderRow: View {
                                     if service.isLoading {
                                         ProgressView().controlSize(.mini)
                                     } else {
-                                        Text("\(service.items.count)").font(.caption).foregroundStyle(.secondary)
+                                        Text("\(service.itemCount)").font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
                             }
@@ -100,13 +101,13 @@ struct BrowserFolderRow: View {
                         githubItems
                     } else {
                         BrowserSidebarList(
-                            store: store, placement: folder.placement ?? .saved, parentID: folder.id, depth: depth + 1
+                            outline: outline, store: store, placement: folder.placement ?? .saved, parentID: folder.id, depth: depth + 1
                         )
                         .transition(.opacity)
                     }
                 } else if let keptTabID {
                     BrowserSidebarList(
-                        store: store, placement: folder.placement ?? .saved,
+                        outline: outline, store: store, placement: folder.placement ?? .saved,
                         parentID: folder.id, depth: depth + 1, keeping: keptTabID
                     )
                     .transition(.opacity)
@@ -165,7 +166,7 @@ private struct GitHubFolderMenu: View {
     let store: BrowserStore
 
     var body: some View {
-        let service = store.integration(for: space.id)
+        let service = store.owner.integration(for: space.id)
         Text(
             !service.isSignedIn
                 ? "Not signed in to GitHub"
@@ -182,13 +183,13 @@ private struct GitHubFolderMenu: View {
                     minutes)
             }
         }
-        Button("Refresh") { store.integration(for: space.id).requestRefresh() }
+        Button("Refresh") { service.requestRefresh() }
         Toggle("Created by Me", isOn: option(\.authorMe))
         Toggle("Assigned to Me", isOn: option(\.assignedMe))
         Toggle("Review Requests", isOn: option(\.reviewRequested))
         Toggle("Include Draft Pull Requests", isOn: option(\.includeDrafts))
         Menu("Repositories") {
-            ForEach(store.integration(for: space.id).repositories, id: \.self) { repository in
+            ForEach(service.repositories, id: \.self) { repository in
                 Toggle(
                     repository,
                     isOn: Binding(
@@ -202,7 +203,7 @@ private struct GitHubFolderMenu: View {
                                 value.githubOptions.excludedRepositories.removeAll { $0 == repository }
                                 if !included { value.githubOptions.excludedRepositories.append(repository) }
                             }
-                            store.integration(for: space.id).requestRefresh()
+                            service.requestRefresh()
                         }))
             }
         }
@@ -213,7 +214,7 @@ private struct GitHubFolderMenu: View {
             get: { folder.githubOptions[keyPath: keyPath] },
             set: { value in
                 store.updateFolder(folder.id) { $0.githubOptions[keyPath: keyPath] = value }
-                store.integration(for: space.id).requestRefresh()
+                store.owner.integration(for: space.id).requestRefresh()
             })
     }
 }

@@ -26,7 +26,7 @@ extension BrowserStore {
         if previous.blocksContent != value.blocksContent {
             reloadContentBlocking(in: id)
         }
-        owner.sweepExpiredRecords(force: true)
+        owner.sweepExpiredRecords()
         changed()
     }
 

@@ -28,8 +28,6 @@ final class BrowserGitHubClient {
 
     private var isJSONAPI: Bool?
 
-    func reset() { isJSONAPI = nil }
-
     func read(from session: BrowserGitHubSession, options: GitHubLiveFolderOptions = .default) async throws
         -> [BrowserGitHubPullRequest]
     {
@@ -42,11 +40,15 @@ final class BrowserGitHubClient {
         }
         for query in options.queries(jsonAPI: isJSONAPI == true) {
             let data = try await session.fetchPullRequests(query: query)
-            if isJSONAPI == true, Self.decodeJSON(data) == nil {
+            let items: [BrowserGitHubPullRequest]
+            if let decoded = Self.decodeJSON(data) {
+                items = decoded
+            } else if isJSONAPI == true {
                 isJSONAPI = false
                 throw BrowserGitHubFailure.invalidResponse
+            } else {
+                items = try await Self.parseHTML(data)
             }
-            let items = try await Self.parse(data)
             guard items.allSatisfy(\.isValid) else { throw BrowserGitHubFailure.invalidResponse }
             for item in items where seen.insert(item.url).inserted && collected.count < 100 {
                 collected.append(item)
@@ -57,12 +59,9 @@ final class BrowserGitHubClient {
         return collected
     }
 
-    private nonisolated static func parse(_ data: Data) async throws -> [BrowserGitHubPullRequest] {
-        guard data.count <= 5 * 1_024 * 1_024, let text = String(data: data, encoding: .utf8) else {
-            throw BrowserGitHubFailure.invalidResponse
-        }
-        if let items = decodeJSON(data) { return items }
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{") else {
+    private nonisolated static func parseHTML(_ data: Data) async throws -> [BrowserGitHubPullRequest] {
+        guard let text = String(data: data, encoding: .utf8),
+            !text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{") else {
             throw BrowserGitHubFailure.invalidResponse
         }
         // Parse dashboard HTML as inert XML to avoid loading page resources.

@@ -270,7 +270,7 @@ extension BrowserSpace {
         var remaining = order.filter { !moving.contains($0) }
         let destination: Int
         if target.placement != .current {
-            let first = sidebarEntries(parentID: nil, placement: .current).first { !moving.contains($0.id) }?.id
+            let first = BrowserSidebarOutline(self).entries(parentID: nil, placement: .current).first { !moving.contains($0.id) }?.id
             destination = first.flatMap { remaining.firstIndex(of: $0) } ?? remaining.count
         } else {
             let start = order.firstIndex(of: targetIDs[0]) ?? order.count

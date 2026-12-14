@@ -3,41 +3,14 @@ import SwiftUI
 
 extension BrowserStore {
     var sidebarSelectionUnits: [[UUID]] {
-        var units: [[UUID]] = []
-        var seenSplits = Set<UUID>()
-        func append(_ tabs: [BrowserTab]) {
-            for tab in tabs {
-                if let split = activeSpace.splits.first(where: { $0.tabIDs.contains(tab.id) }) {
-                    if seenSplits.insert(split.id).inserted { units.append(split.tabIDs) }
-                } else {
-                    units.append([tab.id])
-                }
-            }
+        let space = activeSpace
+        let ids = BrowserSidebarOutline(space).itemIDs { self.sidebarFolders.state(for: $0).keptTabID }
+        let groups = space.splitGroups
+        var seen = Set<UUID>()
+        return ids.compactMap { id in
+            guard let group = groups[id] else { return [id] }
+            return seen.insert(group.first ?? id).inserted ? group : nil
         }
-        func walk(_ parent: UUID?, _ placement: BrowserTab.Placement, keeping: UUID? = nil) {
-            for entry in activeSpace.sidebarEntries(parentID: parent, placement: placement, keeping: keeping) {
-                switch entry.kind {
-                case .folder(let folder):
-                    append(folder, keeping: keeping)
-                case .tab(let tab):
-                    append([tab])
-                }
-            }
-        }
-        func append(_ folder: BrowserFolder, keeping: UUID? = nil) {
-            units.append([folder.id])
-            let placement = folder.placement ?? .saved
-            if folder.isExpanded && keeping == nil {
-                walk(folder.id, placement)
-            } else if let kept = keeping ?? sidebarFolders.state(for: folder.id).keptTabID {
-                walk(folder.id, placement, keeping: kept)
-            }
-        }
-        append(activeSpace.pinnedTabs)
-        for folder in activeSpace.liveFolders { append(folder) }
-        walk(nil, .saved)
-        walk(nil, .current)
-        return units
     }
 
     var selectedSidebarItems: Set<UUID> {
@@ -55,6 +28,7 @@ extension BrowserStore {
         return activeSpace.sidebarItemIDs.filter(roots.contains)
     }
     func selectionCovers(_ folderID: UUID?) -> Bool {
+        guard !selectedFolders.isEmpty else { return false }
         var cursor = folderID
         var visited = Set<UUID>()
         while let id = cursor, visited.insert(id).inserted {
@@ -63,8 +37,10 @@ extension BrowserStore {
         }
         return false
     }
-    var selectedActionTabIDs: [UUID] {
-        relatedTabIDs(sidebarOrder.filter { selectedTabs.contains($0.id) || selectionCovers($0.folderID) }.map(\.id))
+    var selectedActionTabIDs: [UUID] { selectedActionTabIDs(in: sidebarOrder) }
+
+    private func selectedActionTabIDs(in tabs: [BrowserTab]) -> [UUID] {
+        relatedTabIDs(tabs.filter { selectedTabs.contains($0.id) || selectionCovers($0.folderID) }.map(\.id))
     }
     var selectedLooseTabIDs: [UUID] {
         relatedTabIDs(sidebarOrder.filter { selectedTabs.contains($0.id) && !selectionCovers($0.folderID) }.map(\.id))
@@ -98,7 +74,7 @@ extension BrowserStore {
         }
     }
     private func clickSidebarItem(_ id: UUID, modifiers: NSEvent.ModifierFlags) {
-        let units = sidebarSelectionUnits
+        let units = modifiers.isDisjoint(with: [.command, .shift]) ? [] : sidebarSelectionUnits
         let command = modifiers.contains(.command)
         selectionFocusedID = id
         if modifiers.contains(.shift), let anchor = selectionAnchor ?? selectedTab?.id,
@@ -175,6 +151,7 @@ extension BrowserStore {
             for id in tabs { deleteTab(id) }
             if session.spaces[index].folders.contains(where: { nested.contains($0.id) && $0.kind == .github }) {
                 session.spaces[index].githubDismissed = true
+                owner.integrations.removeValue(forKey: spaceID)?.invalidate()
             }
             session.spaces[index].folders.removeAll { nested.contains($0.id) }
             if activeSpace.id == spaceID {
@@ -254,7 +231,9 @@ extension BrowserStore {
         return false
     }
     func copySelectedLinks() {
-        let links = sidebarOrder.filter { selectedActionTabIDs.contains($0.id) }.compactMap { $0.url?.absoluteString }
+        let tabs = sidebarOrder
+        let selection = Set(selectedActionTabIDs(in: tabs))
+        let links = tabs.filter { selection.contains($0.id) }.compactMap { $0.url?.absoluteString }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(links.joined(separator: "\n"), forType: .string)
     }

@@ -4,7 +4,7 @@ import Foundation
 
 /// Normal quit waits for the session checkpoint.
 final class BrowserPersistence: Sendable {
-    struct Envelope: Codable {
+    private struct Envelope: Decodable {
         let checksum: String
         let payload: Data
     }
@@ -77,19 +77,21 @@ final class BrowserPersistence: Sendable {
         try state.validate()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .millisecondsSince1970
+        encoder.outputFormatting = .withoutEscapingSlashes
         let payload = try encoder.encode(state)
         guard payload.count <= 256 * 1_024 * 1_024 else { throw CocoaError(.fileWriteOutOfSpace) }
-        let envelope = Envelope(
-            checksum: SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined(), payload: payload)
-        try durableReplace(encoder.encode(envelope))
+        try durableReplace(payload)
+    }
+
+    private func checksum(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     private func decodeSession(_ data: Data) throws -> BrowserSession {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
         let envelope = try decoder.decode(Envelope.self, from: data)
-        guard SHA256.hash(data: envelope.payload).map({ String(format: "%02x", $0) }).joined() == envelope.checksum
-        else {
+        guard checksum(envelope.payload) == envelope.checksum else {
             throw CocoaError(.fileReadCorruptFile)
         }
         let session: BrowserSession
@@ -115,15 +117,13 @@ final class BrowserPersistence: Sendable {
             Darwin.close(descriptor)
             try? FileManager.default.removeItem(at: temporary)
         }
-        try data.withUnsafeBytes { buffer in
-            var offset = 0
-            while offset < buffer.count {
-                let count = Darwin.write(descriptor, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
-                if count < 0 && errno == EINTR { continue }
-                guard count > 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-                offset += count
-            }
+        let output = FileHandle(fileDescriptor: descriptor, closeOnDealloc: false)
+        try output.write(contentsOf: Data(#"{"checksum":"\#(checksum(data))","payload":""#.utf8))
+        let chunk = 3 * 256 * 1_024
+        for start in stride(from: 0, to: data.count, by: chunk) {
+            try output.write(contentsOf: data[start..<min(start + chunk, data.count)].base64EncodedData())
         }
+        try output.write(contentsOf: Data(#""}"#.utf8))
         guard fsync(descriptor) == 0 else { throw POSIXError(.EIO) }
         // F_FULLFSYNC also flushes the drive cache.
         if fcntl(descriptor, F_FULLFSYNC) != 0, errno != ENOTSUP, errno != EINVAL { throw POSIXError(.EIO) }

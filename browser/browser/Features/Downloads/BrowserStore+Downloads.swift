@@ -172,8 +172,6 @@ extension BrowserStore {
             session.downloads[index].destination = nil
             session.downloads[index].destinationBookmark = nil
             session.downloads[index].replacementIdentity = nil
-            session.downloads[index].received = 0
-            session.downloads[index].expected = 0
             session.downloads[index].resumeData = nil
         }
         let pending = BrowserPendingDownload(record: session.downloads[index])
@@ -186,7 +184,7 @@ extension BrowserStore {
 
     func cancelDownload(_ id: UUID) {
         owner.cancelPendingDownload(id)
-        activeDownloads.first { $0.id == id }?.cancel()
+        owner.downloads.values.first { $0.id == id }?.cancel()
     }
 
     func openDownload(_ record: BrowserDownloadRecord) {

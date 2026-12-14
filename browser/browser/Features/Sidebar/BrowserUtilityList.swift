@@ -49,11 +49,11 @@ struct BrowserUtilityList: View {
                         }
                         if downloads.isEmpty { empty("No downloads", "No matching downloads") }
                         ForEach(downloads) { download in
+                            let job = download.status == .running
+                                ? store.owner.downloads.values.first { $0.id == download.id } : nil
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(download.name).lineLimit(1)
-                                if download.status == .running && download.expected > 0 {
-                                    ProgressView(value: Double(download.received), total: Double(download.expected))
-                                }
+                                if let job { ProgressView(job.download.progress) }
                                 Text(
                                     download.error
                                         ?? (download.status == .choosing
@@ -61,17 +61,9 @@ struct BrowserUtilityList: View {
                                 ).font(.caption)
                                     .foregroundStyle(.secondary)
                                 HStack {
-                                    if download.status == .choosing {
+                                    if download.status == .choosing || download.status == .running {
+                                        if let job { Button("Pause") { Task { await job.pause() } } }
                                         Button("Cancel") { store.cancelDownload(download.id) }
-                                    } else if download.status == .running {
-                                        Button("Pause") {
-                                            if let job = store.activeDownloads.first(where: { $0.id == download.id }) {
-                                                Task { await job.pause() }
-                                            }
-                                        }
-                                        Button("Cancel") {
-                                            store.cancelDownload(download.id)
-                                        }
                                     } else if download.resumeData != nil {
                                         Button("Resume") { store.resumeDownload(download) }
                                     } else if download.status == .completed {

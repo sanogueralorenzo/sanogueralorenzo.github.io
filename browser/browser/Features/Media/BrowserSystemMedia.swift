@@ -35,8 +35,8 @@ import AppKit
         let eligible = owner.pages.values.filter { page in
             page.hasMedia && owner.session.spaces.first(where: { $0.id == page.spaceID })?.isPrivate == false
         }
-        let playing = eligible.filter { $0.isPlaying }.sorted { $0.lastSelected > $1.lastSelected }
-        let page = playing.first ?? selected.flatMap { id in eligible.first { $0.id == id } }
+        let playing = eligible.lazy.filter(\.isPlaying).max { $0.lastSelected < $1.lastSelected }
+        let page = playing ?? selected.flatMap { id in eligible.first { $0.id == id } }
         selected = page?.id
         let center = MPNowPlayingInfoCenter.default()
         guard let page else {

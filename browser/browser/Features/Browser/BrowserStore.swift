@@ -92,10 +92,6 @@ final class BrowserStore {
         get { owner.profiles }
         set { owner.profiles = newValue }
     }
-    var integrations: [UUID: GitHubFolder] {
-        get { owner.integrations }
-        set { owner.integrations = newValue }
-    }
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
 
     var activeSpace: BrowserSpace {
@@ -119,10 +115,6 @@ final class BrowserStore {
             ?? owner.media?.currentPage.flatMap { page in visible.contains(where: { $0.id == page.id }) ? page : nil }
     }
     var preferences: BrowserPreferences { session.preferences }
-    var activeDownloads: [BrowserDownload] {
-        _ = runtimeRevision
-        return Array(owner.downloads.values)
-    }
     var showsSidebar: Bool {
         selectedTab == nil || sidebarDocked || sidebarRevealed || sidebarEditorPresented || isResizingSidebar || isDragging
             || editingTabID != nil || editingFolderID != nil
@@ -132,7 +124,6 @@ final class BrowserStore {
         self.owner = owner
         self.id = id
         loadSelection()
-        for space in session.spaces { _ = integration(for: space.id) }
     }
 
     func selectTab(_ id: UUID, keepingSelection: Bool = false) {

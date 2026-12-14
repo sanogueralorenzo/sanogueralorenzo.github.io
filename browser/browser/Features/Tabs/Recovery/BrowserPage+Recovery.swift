@@ -33,6 +33,7 @@ extension BrowserPage {
         guard let owner = sessionOwner, owner.pages[id] === self, owner.tabIndex(id) != nil,
             !isLoading, let expected = webView.url
         else { return }
+        documentActivity.needsCapture = false
         let generation = documentRevision
         let script = #"""
             const selector = e => {

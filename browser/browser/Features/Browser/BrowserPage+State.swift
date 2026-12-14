@@ -3,6 +3,7 @@ import WebKit
 extension BrowserPage {
     func refreshPageState() async {
         guard !isRetired, !refreshingPageState else { return }
+        documentActivity.needsRefresh = false
         refreshingPageState = true
         defer { refreshingPageState = false }
         let script = #"""
@@ -46,5 +47,6 @@ extension BrowserPage {
         guard revision == documentRevision, !isRetired else { return }
         documentActivity.recordPolledEdits(dirty)
         await updateMediaState(value, native: native, revision: revision)
+        if isPlaying || sessionOwner?.media?.currentPage === self { sessionOwner?.media?.refresh() }
     }
 }

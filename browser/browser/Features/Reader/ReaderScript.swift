@@ -3,8 +3,6 @@ enum BrowserReaderModeJavaScriptBridge {
         const makeBridge = () => {
           const hostIdentifier = "browser-reader-mode-host";
           let host = null;
-          let shadow = null;
-          let articleRoot = null;
           let savedRootOverflow = null;
           let savedRootOverflowPriority = null;
           let bodyHadAriaHidden = false;
@@ -134,8 +132,6 @@ enum BrowserReaderModeJavaScriptBridge {
             return value.length <= 160 ? value : "";
           };
 
-          const availability = () => articleCandidate() !== null;
-
           const activate = (readerModeLabel) => {
             if (host?.isConnected) return true;
             const candidate = articleCandidate();
@@ -162,7 +158,7 @@ enum BrowserReaderModeJavaScriptBridge {
               host.style.setProperty(cssName, value, "important");
             }
 
-            shadow = host.attachShadow({ mode: "closed" });
+            const shadow = host.attachShadow({ mode: "closed" });
             const style = document.createElement("style");
             style.textContent = `
               :host { color-scheme: light dark; }
@@ -227,7 +223,7 @@ enum BrowserReaderModeJavaScriptBridge {
               author.textContent = byline;
               main.appendChild(author);
             }
-            articleRoot = document.createElement("div");
+            const articleRoot = document.createElement("div");
             articleRoot.className = "article";
             articleRoot.appendChild(content);
             main.appendChild(articleRoot);
@@ -250,8 +246,6 @@ enum BrowserReaderModeJavaScriptBridge {
           const deactivate = () => {
             host?.remove();
             host = null;
-            shadow = null;
-            articleRoot = null;
             if (savedRootOverflow === null || savedRootOverflow === "") {
               document.documentElement?.style.removeProperty("overflow");
             } else {
@@ -275,30 +269,13 @@ enum BrowserReaderModeJavaScriptBridge {
             return true;
           };
 
-          const snapshot = () => ({
-            isActive: Boolean(host?.isConnected && articleRoot),
-            title: shadow?.querySelector("h1")?.textContent || "",
-            text: articleRoot?.textContent?.replace(/\s+/g, " ").trim() || "",
-            unsafeElementCount: articleRoot?.querySelectorAll(
-              "script, style, iframe, frame, object, embed, form, input, textarea, " +
-              "select, button, video, audio, canvas, svg, [onclick], [onload]"
-            ).length || 0
-          });
-
-          return { document, availability, activate, deactivate, snapshot };
+          return { document, activate, deactivate };
         };
 
-        let bridge = globalThis.__browserReaderModeBridge;
-        if (!bridge || bridge.document !== document) {
+        if (globalThis.__browserReaderModeBridge?.document !== document) {
           globalThis.__browserReaderModeBridge = makeBridge();
         }
-        const current = globalThis.__browserReaderModeBridge;
-        switch (action) {
-          case "availability": return current.availability();
-          case "activate": return current.activate(readerModeLabel);
-          case "deactivate": return current.deactivate();
-          case "snapshot": return current.snapshot();
-          default: return null;
-        }
+        const bridge = globalThis.__browserReaderModeBridge;
+        return action === "activate" ? bridge.activate(readerModeLabel) : bridge.deactivate();
         """#
 }

@@ -53,7 +53,6 @@ extension BrowserPage {
                 script, arguments: ["action": action, "time": time ?? 0],
                 in: mediaFrame, contentWorld: .page)
             await refreshPageState()
-            sessionOwner?.media?.refresh()
         }
     }
 

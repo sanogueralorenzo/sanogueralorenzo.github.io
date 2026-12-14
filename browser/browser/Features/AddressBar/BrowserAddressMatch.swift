@@ -1,20 +1,38 @@
 import Foundation
 
-enum BrowserAddressMatch {
+struct BrowserAddressMatch {
+    let title: String
+    let address: URL?
+    private let host: String?
+    private let foldedTitle: String
+    private let foldedAddress: String
+
+    init(title: String, address: URL?) {
+        self.title = title
+        self.address = address
+        host = Self.hostName(address).map(Self.folded)
+        foldedTitle = Self.folded(title)
+        foldedAddress = Self.folded(address?.absoluteString ?? "")
+    }
+
     static func hostName(_ address: URL?) -> String? {
         guard let host = address?.host()?.lowercased() else { return nil }
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 
-    static func pageScore(_ query: String, title: String, address: URL?) -> Double? {
-        guard !query.isEmpty else { return 0 }
-        return hostScore(query, address: address) ??
-            [textScore(query, in: title), address.flatMap { textScore(query, in: $0.absoluteString) }]
-            .compactMap { $0 }.max()
+    func score(_ query: String) -> Double? {
+        if let host, let score = Self.hostScore(query, host: host) { return score }
+        let a = Self.foldedScore(query, in: foldedTitle)
+        let b = Self.foldedScore(query, in: foldedAddress)
+        if let a, let b { return max(a, b) }
+        return a ?? b
     }
 
     static func hostScore(_ query: String, address: URL?) -> Double? {
-        guard !query.isEmpty, let host = hostName(address).map(folded) else { return nil }
+        hostName(address).map(folded).flatMap { hostScore(query, host: $0) }
+    }
+
+    private static func hostScore(_ query: String, host: String) -> Double? {
         if host == query { return 280 }
         if host.hasPrefix(query) { return 260 }
         if host.split(separator: ".").dropLast().contains(where: { $0.hasPrefix(query) }) { return 250 }
@@ -26,8 +44,11 @@ enum BrowserAddressMatch {
     }
 
     static func textScore(_ query: String, in text: String, allowsFuzzy: Bool = false) -> Double? {
+        foldedScore(query, in: folded(text), allowsFuzzy: allowsFuzzy)
+    }
+
+    private static func foldedScore(_ query: String, in text: String, allowsFuzzy: Bool = false) -> Double? {
         guard !query.isEmpty else { return 0 }
-        let text = folded(text)
         if text == query { return 200 }
         if text.hasPrefix(query) { return 150 - Double(text.count - query.count) * 0.05 }
         var start = text.startIndex

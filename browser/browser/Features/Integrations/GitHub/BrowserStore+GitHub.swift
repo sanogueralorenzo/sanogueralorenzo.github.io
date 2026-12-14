@@ -5,7 +5,7 @@ extension BrowserStore {
     @discardableResult
     func reconcileGitHub(
         _ items: [BrowserGitHubPullRequest], folderID: UUID, in spaceID: UUID, options: GitHubLiveFolderOptions
-    ) async -> Bool {
+    ) -> Bool {
         guard let index = session.spaces.firstIndex(where: { $0.id == spaceID }), !session.spaces[index].isPrivate,
             let folder = session.spaces[index].folders.first(where: { $0.id == folderID && $0.kind == .github }),
             folder.githubOptions == options, !session.spaces[index].githubDismissed
@@ -26,41 +26,39 @@ extension BrowserStore {
         for tab in expired {
             let away = !BrowserURLs.same(tab.url, tab.savedURL)
             // Keep tabs with personal activity when GitHub drops them from the results.
-            if away || pages[tab.id]?.isProtectedFromUnloading == true {
-                placeTab(tab.id, as: .current)
-            } else {
-                placeTab(tab.id, as: .current)
-                deleteTab(tab.id, liveFolderRefresh: true)
-            }
+            placeTab(tab.id, as: .current)
+            if !away && pages[tab.id]?.isProtectedFromUnloading != true { deleteTab(tab.id, liveFolderRefresh: true) }
         }
         guard let current = session.spaces.firstIndex(where: { $0.id == spaceID }) else { return false }
+        var updated = false
         for item in wanted {
+            let title = BrowserTab.limitedTitle(item.title)
             if let position = session.spaces[current].tabs.firstIndex(where: {
                 $0.folderID == folderID && $0.savedURL == item.url
             }) {
-                if BrowserURLs.same(session.spaces[current].tabs[position].url, item.url) {
-                    session.spaces[current].tabs[position].title = BrowserTab.limitedTitle(item.title)
-                }
+                let tab = session.spaces[current].tabs[position]
+                guard tab.title != title, BrowserURLs.same(tab.url, item.url) else { continue }
+                session.spaces[current].tabs[position].title = title
             } else {
-                var tab = BrowserTab()
-                tab.title = BrowserTab.limitedTitle(item.title)
-                tab.url = item.url
+                var tab = newTab(for: item.url)
+                tab.title = title
                 tab.savedURL = item.url
                 tab.placement = .saved
                 tab.folderID = folderID
-                tab.zoom = preferences.defaultPageZoom ?? 1
                 session.spaces[current].tabs.append(tab)
             }
+            updated = true
         }
-        changed()
+        if updated { changed() }
         return true
     }
+}
 
+extension BrowserSessionOwner {
     func integration(for spaceID: UUID) -> GitHubFolder {
         if let service = integrations[spaceID] { return service }
-        let service = GitHubFolder(spaceID: spaceID, store: self)
+        let service = GitHubFolder(spaceID: spaceID, owner: self)
         integrations[spaceID] = service
-        service.start()
         return service
     }
 }

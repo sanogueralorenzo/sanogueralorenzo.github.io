@@ -30,7 +30,6 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
     var hasPictureInPicture = false
     @ObservationIgnored var pictureInPicture: BrowserPictureInPicturePageController?
     var isReaderMode = false
-    var readerAvailable = false
     var mediaArtist = ""
     var mediaActions: Set<String> = []
     var hasMedia = false
@@ -87,23 +86,16 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
         webView.isInspectable = true
+        func observe<Value>(_ keyPath: KeyPath<BrowserNativeWebView, Value>) -> NSKeyValueObservation {
+            webView.observe(keyPath, options: [.new]) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.synchronize() }
+            }
+        }
         observations = [
-            webView.observe(\.url, options: [.initial, .new]) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.synchronize() }
-            },
-            webView.observe(\.title, options: [.initial, .new]) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.synchronize() }
-            },
-            webView.observe(\.isLoading, options: [.new]) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.synchronize() }
-            },
-            webView.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.synchronize() }
-            },
-            webView.observe(\.canGoForward, options: [.new]) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.synchronize() }
-            },
+            observe(\.url), observe(\.title), observe(\.isLoading), observe(\.pageZoom),
+            observe(\.canGoBack), observe(\.canGoForward),
         ]
+        synchronize()
         pictureInPicture = BrowserPictureInPicturePageController(webView: webView)
         pictureInPicture?.residencyProtectionChanged = { [weak self] in
             guard let self else { return }
@@ -195,7 +187,9 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
     private func synchronize() {
         guard !isRetired else { return }
         title = BrowserTab.limitedTitle(webView.title ?? "")
-        url = pendingNavigationURL ?? webView.url
+        let address = pendingNavigationURL ?? webView.url
+        if url != address { documentActivity.needsCapture = true }
+        url = address
         isLoading = webView.isLoading
         canGoBack = webView.canGoBack
         canGoForward = webView.canGoForward
@@ -228,10 +222,8 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate, Identifia
         synchronize()
         sessionOwner?.pageFinished(self)
         checkpointNativeState()
-        Task { [weak self] in
-            await self?.restoreDocumentState()
-            await self?.refreshReaderAvailability()
-        }
+        documentActivity.needsCapture = true
+        if restoreState != nil { Task { [weak self] in await self?.restoreDocumentState() } }
         Task { [weak self] in
             await self?.refreshPageState()
             self?.captureMirror()

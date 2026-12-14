@@ -16,8 +16,8 @@ struct BrowserDragPayload {
 
 extension BrowserStore {
     var sidebarOrder: [BrowserTab] {
-        let tabs = Dictionary(uniqueKeysWithValues: activeSpace.tabs.map { ($0.id, $0) })
-        return activeSpace.sidebarItemIDs.compactMap { tabs[$0] }
+        let outline = BrowserSidebarOutline(activeSpace)
+        return outline.itemIDs().compactMap(outline.tab)
     }
     var recentTabIDs: [UUID] {
         var seen = Set<UUID>()
@@ -183,7 +183,7 @@ extension BrowserStore {
         if tab?.placement == .pinned {
             siblings = space.pinnedTabs.map(\.id)
         } else {
-            siblings = space.sidebarEntries(
+            siblings = BrowserSidebarOutline(space).entries(
                 parentID: tab?.folderID ?? folder?.parentID,
                 placement: tab?.placement ?? folder?.placement ?? .saved
             ).map(\.id)

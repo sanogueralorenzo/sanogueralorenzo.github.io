@@ -76,7 +76,6 @@ extension BrowserStore {
         if let tabID {
             windowState.recentTabs.removeAll { $0 == tabID }
             windowState.recentTabs.insert(tabID, at: 0)
-            if let (s, t) = tabIndex(tabID) { session.spaces[s].tabs[t].lastUsed = Date() }
         }
     }
 

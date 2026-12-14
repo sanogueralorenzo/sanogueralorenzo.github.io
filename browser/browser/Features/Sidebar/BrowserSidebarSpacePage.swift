@@ -22,8 +22,9 @@ struct BrowserSidebarSpacePage: View {
     }
 
     var body: some View {
+        let outline = BrowserSidebarOutline(space)
         VStack(spacing: SidebarGeometry.panelSpacing) {
-            let pins = space.pinnedTabs
+            let pins = outline.pins
             if !pins.isEmpty || isDraggingItems {
                 VStack(spacing: 4) {
                     sectionTitle("Pinned")
@@ -37,7 +38,7 @@ struct BrowserSidebarSpacePage: View {
                 let unusedHeight = max(0, viewport.size.height - listHeight)
                 ScrollView {
                     VStack(spacing: 0) {
-                        scrollingSections.onGeometryChange(for: CGFloat.self) {
+                        scrollingSections(outline).onGeometryChange(for: CGFloat.self) {
                             $0.size.height
                         } action: {
                             listHeight = $0
@@ -75,36 +76,36 @@ struct BrowserSidebarSpacePage: View {
                 }
             }
         }
-        .animation(BrowserMotion.collection.unlessReducingMotion(reduceMotion), value: space.orderedSidebarIDs)
+        .animation(BrowserMotion.collection.unlessReducingMotion(reduceMotion), value: outline.order)
     }
 
-    private var scrollingSections: some View {
+    private func scrollingSections(_ outline: BrowserSidebarOutline) -> some View {
         VStack(spacing: SidebarGeometry.panelSpacing) {
             let liveFolders = space.liveFolders
             if !liveFolders.isEmpty {
                 VStack(spacing: 4) {
                     sectionTitle("Live").padding(.horizontal, 4)
                     ForEach(liveFolders) { folder in
-                        BrowserFolderRow(folder: folder, store: store, depth: 0)
+                        BrowserFolderRow(folder: folder, outline: outline, store: store, depth: 0)
                     }
                 }
                 Divider()
             }
-            if space.hasRootSidebarItems(in: .saved) || isDraggingItems {
+            if !outline.entries(parentID: nil, placement: .saved).isEmpty || isDraggingItems {
                 VStack(spacing: 4) {
                     sectionTitle("Saved")
                         .padding(.horizontal, 4)
                         .frame(height: BrowserLayout.minimumHitTarget)
-                    BrowserSidebarList(store: store, placement: .saved)
+                    BrowserSidebarList(outline: outline, store: store, placement: .saved)
                 }
                 .modifier(BrowserDropArea(store: store, placement: .saved))
                 Divider()
             }
             VStack(spacing: 4) {
-                if space.hasRootSidebarItems(in: .current) || isDraggingItems {
+                if !outline.entries(parentID: nil, placement: .current).isEmpty || isDraggingItems {
                     VStack(spacing: 4) {
                         tabsHeader
-                        BrowserSidebarList(store: store, placement: .current)
+                        BrowserSidebarList(outline: outline, store: store, placement: .current)
                             .frame(maxWidth: .infinity, minHeight: 8)
                     }
                     .modifier(BrowserDropArea(store: store, placement: .current))

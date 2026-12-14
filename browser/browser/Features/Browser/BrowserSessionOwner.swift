@@ -17,7 +17,6 @@ final class BrowserSessionOwner {
     var pendingDownloads: [UUID: BrowserPendingDownload] = [:]
     var contexts: [UUID: BrowserStore] = [:]
     var runtimeRevision = 0
-    var lastRetentionSweep = Date.distantPast
     var storageError: String?
     var activeWindowID: UUID?
     let sidebarDrag = BrowserSidebarDragSession()
@@ -33,7 +32,6 @@ final class BrowserSessionOwner {
         contentStartup = BrowserContentStartup(profile: persistence.directory)
         session = try persistence.load()
         session.normalizeLiveFolders()
-        session.windows.removeAll { !$0.isOpen }
         for index in session.spaces.indices { session.spaces[index].limitPinnedTabs() }
         sweepExpiredRecords()
         session.selectedSpaceID = session.selectedSpaceID ?? session.spaces[0].id
@@ -46,26 +44,39 @@ final class BrowserSessionOwner {
     func startMaintenance() {
         guard maintenance == nil else { return }
         maintenance = Task { [weak self] in
+            var nextSweep = Date().addingTimeInterval(60)
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(2)) } catch { break }
                 guard let self else { break }
-                for page in Array(pages.values) where pageMaintenance[page.id] == nil {
+                let now = Date()
+                let sweep = now >= nextSweep
+                if sweep {
+                    nextSweep = now.addingTimeInterval(60)
+                    sweepExpiredRecords(now: now)
+                    let githubSpaces = Set(pages.values.filter { $0.url?.host == "github.com" }.map(\.spaceID))
+                    for folder in integrations.values where folder.isSignedIn || githubSpaces.contains(folder.spaceID) {
+                        folder.session.checkCookies()
+                    }
+                }
+                lazy var visible = self.visiblePageIDs
+                for page in pages.values where pageMaintenance[page.id] == nil {
                     let id = page.id
+                    let idle = now.timeIntervalSince(page.lastSelected) >= 300 && !visible.contains(id)
+                    let refresh = sweep || page.documentActivity.needsRefresh || page.isPlaying
+                        || (idle && !page.isProtectedFromUnloading)
+                    let capture = sweep || page.documentActivity.needsCapture
+                    guard refresh || capture else { continue }
                     pageMaintenance[id] = Task { [weak self, weak page] in
                         guard let self else { return }
                         defer { pageMaintenance[id] = nil }
                         guard let page, pages[id] === page else { return }
-                        await page.refreshPageState()
-                        await page.captureDocumentState()
-                        if !visiblePageIDs.contains(page.id), !page.isProtectedFromUnloading,
-                            Date().timeIntervalSince(page.lastSelected) >= 300
-                        {
-                            _ = await unloadSafely(page.id, automatic: true)
+                        if refresh { await page.refreshPageState() }
+                        if capture { await page.captureDocumentState() }
+                        if idle, refresh, pages[id] === page, now.timeIntervalSince(page.lastSelected) >= 300 {
+                            _ = await unloadSafely(id, automatic: true)
                         }
                     }
                 }
-                sweepExpiredRecords()
-                media?.refresh()
             }
         }
     }
@@ -86,6 +97,11 @@ final class BrowserSessionOwner {
             session.windows.append(state)
         }
         let context = BrowserStore(owner: self, id: state.id)
+        if contexts.isEmpty {
+            for space in session.spaces where !space.isPrivate && !space.githubDismissed {
+                integration(for: space.id).requestRefresh()
+            }
+        }
         contexts[state.id] = context
         activeWindowID = state.id
         return context
@@ -102,6 +118,7 @@ final class BrowserSessionOwner {
         guard let (s, t) = tabIndex(page.id) else { return }
         var tab = session.spaces[s].tabs[t]
         if let url = page.url { tab.url = url }
+        if pages[page.id] === page { tab.zoom = page.webView.pageZoom }
         if !page.title.isEmpty { tab.title = page.title }
         if let icon = page.favicon, icon.count <= 32_768 { tab.favicon = icon }
         guard tab != session.spaces[s].tabs[t] else { return }
@@ -134,7 +151,7 @@ final class BrowserSessionOwner {
         saveTask = nil
         let revision = session.revision
         savingRevision = revision
-        persistence.save(checkpoint()) { [weak self] result in
+        persistence.save(session) { [weak self] result in
             Task { @MainActor in
                 guard let self, self.savingRevision == revision else { return }
                 self.savingRevision = nil
@@ -148,13 +165,8 @@ final class BrowserSessionOwner {
         saveTask?.cancel()
         saveTask = nil
         savingRevision = nil
-        let snapshot = checkpoint()
-        return recordSave(Result { try persistence.save(snapshot) })
-    }
-
-    private func checkpoint() -> BrowserSession {
         for page in pages.values { page.checkpointNativeState() }
-        return session
+        return recordSave(Result { try persistence.save(session) })
     }
 
     @discardableResult

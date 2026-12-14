@@ -177,7 +177,7 @@ final class BrowserAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     func applicationWillTerminate(_ notification: Notification) {
         cliServer?.stop()
         owner?.media?.stop()
-        owner?.flush()
+        if !preparingQuit { owner?.flush() }
         if let pointerMonitor { NSEvent.removeMonitor(pointerMonitor) }
         if let keyboardMonitor { NSEvent.removeMonitor(keyboardMonitor) }
     }

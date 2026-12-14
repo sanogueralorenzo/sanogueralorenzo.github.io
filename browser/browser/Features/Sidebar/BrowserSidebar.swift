@@ -187,7 +187,7 @@ struct BrowserSidebar: View {
             Menu("Live Folder") {
                 Button("GitHub") {
                     guard store.addFolder(github: true) != nil else { return }
-                    store.integration(for: store.activeSpace.id).requestRefresh()
+                    store.owner.integration(for: store.activeSpace.id).requestRefresh()
                 }
             }
             .disabled(store.activeSpace.isPrivate)

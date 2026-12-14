@@ -1,8 +1,7 @@
 import SwiftUI
 
 struct BrowserSidebarList: View {
-    @Environment(\.sidebarSpaceID) private var presentedSpaceID
-    private var space: BrowserSpace { store.sidebarSpace(presentedSpaceID) }
+    let outline: BrowserSidebarOutline
     let store: BrowserStore
     let placement: BrowserTab.Placement
     var parentID: UUID?
@@ -11,12 +10,12 @@ struct BrowserSidebarList: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let entries = space.sidebarEntries(parentID: parentID, placement: placement, keeping: keeping)
+        let entries = outline.entries(parentID: parentID, placement: placement, keeping: keeping)
         VStack(spacing: 2) {
             ForEach(entries) { entry in
                 switch entry.kind {
                 case .folder(let folder):
-                    AnyView(BrowserFolderRow(folder: folder, store: store, depth: depth, inheritedKeptTabID: keeping))
+                    AnyView(BrowserFolderRow(folder: folder, outline: outline, store: store, depth: depth, inheritedKeptTabID: keeping))
                         .transition(.opacity)
                 case .tab(let tab):
                     BrowserSidebarItem(tab: tab, store: store, depth: depth)

@@ -11,6 +11,8 @@ final class BrowserDocumentActivity: NSObject, WKScriptMessageHandler {
     private weak var webView: BrowserNativeWebView?
     private var frames: [String: Frame] = [:]
     private var polledEdits = true
+    var needsCapture = false
+    var needsRefresh = false
 
     var hasUnsavedEdits: Bool { polledEdits || frames.values.contains(where: \.hasEdits) }
     var childFrames: [WKFrameInfo] { frames.values.map(\.info).filter { !$0.isMainFrame } }
@@ -48,9 +50,16 @@ final class BrowserDocumentActivity: NSObject, WKScriptMessageHandler {
         else { return }
         if let selection = body["selection"] as? String {
             webView.contextSelection = String(selection.prefix(4096))
+        } else if body["scroll"] as? Bool == true {
+            needsCapture = true
+        } else if body["media"] as? Bool == true {
+            needsRefresh = true
         } else if body["removed"] as? Bool == true {
+            needsRefresh = true
             frames[id] = nil
         } else if let dirty = body["dirty"] as? Bool, frames.count < 128 || frames[id] != nil {
+            if message.frameInfo.isMainFrame { needsCapture = true }
+            if frames[id]?.hasEdits != dirty { needsRefresh = true }
             frames[id] = Frame(info: message.frameInfo, hasEdits: dirty)
         }
     }
@@ -78,7 +87,21 @@ final class BrowserDocumentActivity: NSObject, WKScriptMessageHandler {
             }, true);
           }
           addEventListener('DOMContentLoaded', reportEdits, {once:true});
-          addEventListener('pagehide', () => post({removed:true}), {once:true});
+          addEventListener('pageshow', event => { if (event.persisted) reportEdits(); });
+          addEventListener('pagehide', () => post({removed:true}));
+          if (window === top) {
+            let pending = false;
+            addEventListener('scroll', () => {
+              if (pending) return;
+              pending = true;
+              setTimeout(() => { pending = false; post({scroll:true}); }, 300);
+            }, {passive:true});
+          }
+          for (const type of ['playing','pause','ended','emptied','loadedmetadata','volumechange','seeked']) {
+            addEventListener(type, event => {
+              if (event.target instanceof HTMLMediaElement) post({media:true});
+            }, true);
+          }
           addEventListener('contextmenu', event => {
             if (!event.isTrusted) return;
             const selection = event.target?.type === 'password' ? '' : String(getSelection() || '');

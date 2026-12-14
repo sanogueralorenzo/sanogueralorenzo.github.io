@@ -35,7 +35,6 @@ extension BrowserStore {
             do {
                 let id = try owner.addSpace(name: name, isPrivate: isPrivate)
                 selectSpace(id)
-                _ = integration(for: id)
             } catch {
                 showNotice(error.localizedDescription)
             }
@@ -60,7 +59,7 @@ extension BrowserStore {
                 !prepared || !owner.contexts.values.contains(where: { !$0.isClosed && $0.activeSpace.id == id })
             else { return }
             for tab in space.tabs { unload(tab.id) }
-            integrations.removeValue(forKey: id)?.invalidate()
+            owner.integrations.removeValue(forKey: id)?.invalidate()
             profiles[id] = nil
             var blocker = owner.contentBlockers.removeValue(forKey: id)
             session.spaces.removeAll { $0.id == id }
@@ -123,6 +122,7 @@ extension BrowserSessionOwner {
         space.name = BrowserSpace.normalizedName(name)
         space.isPrivate = isPrivate
         session.spaces.append(space)
+        if !isPrivate { integration(for: space.id).requestRefresh() }
         prewarmContentBlocking(in: space.id)
         changed()
         return space.id

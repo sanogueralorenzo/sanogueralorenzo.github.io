@@ -15,7 +15,6 @@ final class BrowserDownload: NSObject, WKDownloadDelegate, Identifiable {
     @ObservationIgnored private weak var owner: BrowserSessionOwner?
     private var window: NSWindow? { owner?.downloadWindow(preferred: windowID) }
     @ObservationIgnored var downloadView: WKWebView?
-    @ObservationIgnored private var progressObservation: NSKeyValueObservation?
     @ObservationIgnored private var scope: URL?
     @ObservationIgnored private var workingURL: URL?
     @ObservationIgnored private var pauseTask: Task<Void, Never>?
@@ -49,15 +48,6 @@ final class BrowserDownload: NSObject, WKDownloadDelegate, Identifiable {
                     source: download.originalRequest?.url), at: 0)
         }
         download.delegate = self
-        progressObservation = download.progress.observe(\.completedUnitCount, options: [.new]) {
-            [weak self] progress, _ in
-            Task { @MainActor in
-                self?.update {
-                    $0.received = progress.completedUnitCount
-                    $0.expected = progress.totalUnitCount
-                }
-            }
-        }
         update {
             $0.status = .running
             $0.resumeData = nil
@@ -280,7 +270,6 @@ final class BrowserDownload: NSObject, WKDownloadDelegate, Identifiable {
 
     private func release() {
         isActive = false
-        progressObservation = nil
         scope?.stopAccessingSecurityScopedResource()
         scope = nil
         owner?.downloads.removeValue(forKey: ObjectIdentifier(download))

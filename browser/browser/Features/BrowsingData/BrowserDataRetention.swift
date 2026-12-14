@@ -22,9 +22,7 @@ enum BrowserDataRetention: Int, Codable, CaseIterable, Identifiable {
 }
 
 extension BrowserSessionOwner {
-    func sweepExpiredRecords(now: Date = Date(), force: Bool = false) {
-        guard force || now.timeIntervalSince(lastRetentionSweep) >= 60 else { return }
-        lastRetentionSweep = now
+    func sweepExpiredRecords(now: Date = Date()) {
         let oldCount = session.archive.count + session.downloads.count
         var historyChanged = false
         for space in session.spaces {

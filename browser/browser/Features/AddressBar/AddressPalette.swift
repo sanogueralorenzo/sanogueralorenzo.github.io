@@ -19,7 +19,8 @@ struct AddressPalette: View {
         guard siteSearch == nil, selected == nil else { return nil }
         return BrowserSiteSearchShortcut.matching(text)
     }
-    private var results: [BrowserPaletteResult] { store.paletteResults(text) }
+    @State private var search = BrowserPaletteSearch()
+    private var results: [BrowserPaletteResult] { search.results(text, in: store) }
     private var completionURL: URL? {
         guard siteSearch == nil, store.preferences.searchSuggestions, !store.activeSpace.isPrivate,
             text.count >= 2, !text.contains("://"), !text.hasPrefix(">")

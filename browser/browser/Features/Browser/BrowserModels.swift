@@ -19,7 +19,6 @@ struct BrowserTab: Codable, Identifiable, Equatable {
     var isCurrentBrowsingTab: Bool { placement == .current && !isSettings }
     var interactionState: Data?
     var documentState: BrowserDocumentState?
-    var lastUsed = Date()
     var zoom = 1.0
 }
 
@@ -129,8 +128,6 @@ struct BrowserDownloadRecord: Codable, Identifiable {
     var replacementIdentity: String?
     var mimeType: String?
     var status = Status.choosing
-    var received: Int64 = 0
-    var expected: Int64 = 0
     var resumeData: Data?
     var error: String?
     var risk: [String] = []
@@ -156,7 +153,6 @@ struct BrowserWindowState: Codable, Identifiable {
     var recentTabs: [UUID] = []
     var emptySpaces: Set<UUID> = []
     var frame: String?
-    var isOpen = true
 }
 
 struct BrowserSession: Codable {

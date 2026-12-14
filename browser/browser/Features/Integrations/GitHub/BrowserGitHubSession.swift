@@ -39,6 +39,7 @@ final class BrowserGitHubSession {
     private var writingCookies = false
     private var observation: Task<Void, Never>?
     private let observer = CookieObserver()
+    var onChange: (() -> Void)?
 
     init(store: WKWebsiteDataStore, isAuthorized: @escaping @MainActor () -> Bool) {
         self.store = store
@@ -58,12 +59,7 @@ final class BrowserGitHubSession {
             query.map {
                 Self.dashboard.appending(queryItems: [URLQueryItem(name: "q", value: $0)])
             } ?? Self.dashboard
-        try checkAuthorization()
-        let cookies = await scopedCookies()
-        try checkAuthorization()
-        let state = cookies.map(CookieState.init)
-        if let knownCookies, knownCookies != state { changed(to: state) }
-        knownCookies = state
+        let (cookies, state) = try await validatedCookies()
         let generation = revision
         let settings = URLSessionConfiguration.ephemeral
         settings.proxyConfigurations = store?.proxyConfigurations ?? []
@@ -117,14 +113,20 @@ final class BrowserGitHubSession {
     }
 
     func validate() async throws {
+        _ = try await validatedCookies()
+    }
+
+    private func validatedCookies() async throws -> ([HTTPCookie], [CookieState]) {
         try checkAuthorization()
-        let current = await scopedCookies().map(CookieState.init)
+        let cookies = await scopedCookies()
+        let current = cookies.map(CookieState.init)
         try checkAuthorization()
         if let knownCookies, knownCookies != current {
             changed(to: current)
             throw BrowserGitHubFailure.notSignedIn
         }
         knownCookies = current
+        return (cookies, current)
     }
 
     func invalidate() {
@@ -140,20 +142,21 @@ final class BrowserGitHubSession {
     }
 
     func isSignedIn() async -> Bool {
-        guard let store else { return false }
-        return await store.httpCookieStore.allCookies().contains {
-            Self.belongsToGitHub($0) && $0.name == "logged_in" && $0.value == "yes"
-        }
+        let current = await scopedCookies().map(CookieState.init)
+        guard !Task.isCancelled, !stopped else { return false }
+        knownCookies = current
+        return current.contains { $0.name == "logged_in" && $0.value == "yes" }
     }
 
-    private func cookiesChanged() {
+    func checkCookies() {
         guard !stopped, !writingCookies else { return }
         observation?.cancel()
         observation = Task { [weak self] in
-            guard let self else { return }
+            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            guard let self, !stopped, !writingCookies else { return }
             let current = await scopedCookies().map(CookieState.init)
             guard !Task.isCancelled, !stopped, !writingCookies else { return }
-            if let knownCookies, knownCookies != current { changed(to: current) }
+            if knownCookies != current { changed(to: current) }
         }
     }
 
@@ -161,6 +164,7 @@ final class BrowserGitHubSession {
         knownCookies = cookies
         revision &+= 1
         for session in requests.values { session.invalidateAndCancel() }
+        onChange?()
     }
 
     private func scopedCookies() async -> [HTTPCookie] {
@@ -213,7 +217,7 @@ final class BrowserGitHubSession {
 
     private final class CookieObserver: NSObject, WKHTTPCookieStoreObserver {
         weak var owner: BrowserGitHubSession?
-        func cookiesDidChange(in cookieStore: WKHTTPCookieStore) { owner?.cookiesChanged() }
+        func cookiesDidChange(in cookieStore: WKHTTPCookieStore) { owner?.checkCookies() }
     }
 
     private final class RequestDelegate: NSObject, URLSessionTaskDelegate {

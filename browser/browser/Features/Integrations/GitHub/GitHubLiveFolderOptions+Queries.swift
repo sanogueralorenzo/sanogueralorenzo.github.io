@@ -20,9 +20,4 @@ extension GitHubLiveFolderOptions {
         if jsonAPI { return [(base + ["(" + relationships.joined(separator: " OR ") + ")"]).joined(separator: " ")] }
         return relationships.map { (base + [$0]).joined(separator: " ") }
     }
-
-    func matchesFilters(_ other: GitHubLiveFolderOptions) -> Bool {
-        authorMe == other.authorMe && assignedMe == other.assignedMe && reviewRequested == other.reviewRequested
-            && includeDrafts == other.includeDrafts && excludedRepositories == other.excludedRepositories
-    }
 }

@@ -69,15 +69,16 @@ extension BrowserStore {
         var shownCopy: UUID?
         for index in spaces.indices {
             let source = spaces[index]
-            let originals = Dictionary(uniqueKeysWithValues: source.tabs.map { ($0.id, $0) })
-            let copies = source.sidebarItemIDs.compactMap { id -> (UUID, BrowserTab)? in
-                guard ids.contains(id), let tab = originals[id] else { return nil }
+            guard source.tabs.contains(where: { ids.contains($0.id) }) else { continue }
+            let outline = BrowserSidebarOutline(source)
+            let copies = outline.itemIDs().compactMap { id -> (UUID, BrowserTab)? in
+                guard ids.contains(id), let tab = outline.tab(id) else { return nil }
                 return (id, tab.currentCopy())
             }
             guard !copies.isEmpty else { continue }
             let copiedIDs = copies.map { $0.1.id }
-            var order = source.orderedSidebarIDs
-            let firstCurrent = source.sidebarEntries(parentID: nil, placement: .current).first?.id
+            var order = outline.order
+            let firstCurrent = outline.entries(parentID: nil, placement: .current).first?.id
             let destination =
                 showingCopy ? firstCurrent.flatMap { order.firstIndex(of: $0) } ?? order.count : order.count
             order.insert(contentsOf: copiedIDs, at: destination)
@@ -112,7 +113,6 @@ extension BrowserTab {
         copy.placement = .current
         copy.folderID = nil
         copy.savedURL = nil
-        copy.lastUsed = Date()
         return copy
     }
 }
