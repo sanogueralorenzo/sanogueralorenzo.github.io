@@ -11,6 +11,7 @@ public partial class Game : Node2D
     Seascape sea=null!;
     readonly ConfigFile save=new();
     const string SavePath="user://settings.cfg";
+    bool playtest;
     Sailing boat=null!;
     Cove? beach;
     float volume=.5f;
@@ -25,7 +26,8 @@ public partial class Game : Node2D
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit=false;
-        save.Load(SavePath);
+        playtest=OS.GetCmdlineUserArgs().Contains("--playtest");
+        if (!playtest) save.Load(SavePath);
         rig=Math.Clamp((int)save.GetValue("game","sail",0),0,2);
         rayHome=(bool)save.GetValue("game","ray_home",false);
         volume=(float)save.GetValue("game","music",.5f);
@@ -37,6 +39,7 @@ public partial class Game : Node2D
     }
     void Save()
     {
+        if (playtest) return;
         save.SetValue("game","sail",rig);
         save.SetValue("game","ray_home",rayHome);
         save.SetValue("game","music",volume);
@@ -74,7 +77,8 @@ public partial class Game : Node2D
             rayHome=true;
             Save();
         }
-        boat=new(rig,new Archipelago(GD.Randi()));
+        uint seed=playtest && boat==null ? 1470344u : GD.Randi();
+        boat=new(rig,new Archipelago(seed));
         if (rayHome) boat.Song.Join();
         Show(Page.Port);
         sea.Advance(0,boat,rig,false,null,still);

@@ -23,3 +23,15 @@ These are proposed thresholds for small playtests, not results or industry bench
 | Do players want another discovery? | Offer a natural stopping point after the reveal. At least five of the ten freely continue exploring and can name something they hope to find. | Reconsider the reward before making more islands. |
 
 If all three hold, try a second discovery that asks for a different maneuver. Compare a gameplay-first trailer with a sailing-only cut using comparable Steam traffic and track wishlist adds per visit and demo returns. Establish a baseline before funding a larger adventure. A single successful reveal cannot establish replay value or sales potential.
+
+## Running the blind sessions
+
+Recruit two separate groups of ten people new to the game. Keep this page, the score sheet and the other group's material out of sight. Get consent for anonymous notes. Participants can stop at any time. Use the same prompts and avoid hints, praise or corrections, following [GOV.UK moderation guidance](https://www.gov.uk/service-manual/user-research/using-moderated-usability-testing) and [Games User Research](https://gamesuserresearch.com/expert-playtest-moderation-ask-unbiased-questions/).
+
+**Viewers** · Play the muted eight-second shot once. Ask “What happened?” and then “What makes you say that?” Record the first explanation before discussing it. Count a connection only when the viewer links a loop around the island with the creature appearing or joining the boat. Naming the creature is optional.
+
+**Players** · Relaunch `./run.command -- --playtest` from this folder for each person. The first ocean and default settings repeat. Progress lasts until quit. This version removes the written solution and the instruction to return home. Leave sound on. Say “Take the boat out and play however you like. You can stop whenever you want.” Start the five minutes at first departure. Note any spontaneous mention of the shore, a turn along it, and the time the ray appears. A change of direction alone cannot establish what they noticed.
+
+After the reveal, give them a moment to react. Say “We can finish here, or you can keep playing. Either is fine.” Observe the choice for up to one more minute. Afterward ask “What were you looking for, if anything?” Count continued exploration only if they voluntarily steer onward and describe something they hoped to find. Coasting, returning directly to port and agreeing out of politeness do not qualify. If the ray never appears, end at five minutes. Keep all ten players in both denominators.
+
+Record one line per person with an anonymous ID, their words and the relevant observations. Tally the three counts separately. A missed threshold tells us where to investigate. This setup measures an unprompted first encounter on one ocean, so repeat with normal hints and varied oceans before generalizing.

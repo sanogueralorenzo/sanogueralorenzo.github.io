@@ -63,7 +63,8 @@ public partial class Game
         Compass(348,118,48);
         Text("B O A T S   ’ n ’   B E A S T S",348,207,22,Gold);
         Text("The Singing Isles",348,285,65,Cream,title);
-        Text(rayHome?"A sky ray calls this harbor home":"Some shores sing when you circle them",348,361,22,Mint);
+        string welcome=playtest?"The sea is yours to explore":"Some shores sing when you circle them";
+        Text(rayHome?"A sky ray calls this harbor home":welcome,348,361,22,Mint);
         Button(rayHome?"Sail with your sky ray":"Set sail",348,452,()=>Start(rayHome),408,72);
         if (rayHome) Button("Sail alone",348,534,()=>Start(),408);
         float y=rayHome?606:542;
@@ -88,7 +89,7 @@ public partial class Game
             Text("Release to coast. Turn sharply to drift.",720,331,22,Cream);
             Text("Dash with Space, controller A or right click.",720,374,22,Cream);
             Text("Skim an island’s shallows to gain speed and refill your dash.",720,417,21,Gold);
-            Text("Circle a glowing island in either direction to wake a sky ray.",720,454,20,Mint);
+            Text(playtest?"The gold dot on the dial points home.":"Circle a glowing island in either direction to wake a sky ray.",720,454,20,Mint);
             Button($"Music   ·   {volume*100:0}%",720,505,()=>{
                 volume=volume>=.99f?0:Math.Min(1,volume+.25f);
                 Save();
@@ -149,6 +150,7 @@ public partial class Game
             DrawArc(dial,52+(1-readyFlash)*15,0,Mathf.Tau,72,new Color(Gold,readyFlash),2,true);
         }
         if (departed && boat.AtPort) Text(DockTip,720,816,23,Gold,body,true);
+        else if (playtest && (heardAt!=null || boat.Song.Awake)) return;
         else if (boat.Song.Awake && boat.Time-boat.Song.WokeAt<5)
         {
             float age=boat.Time-boat.Song.WokeAt;

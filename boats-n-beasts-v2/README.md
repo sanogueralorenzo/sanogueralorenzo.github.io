@@ -19,3 +19,5 @@ Use .NET 10 and Godot 4.7.2 .NET with Forward+. Set `GODOT_BIN` if needed. The l
 | Dock at low speed | E | X | Click the pier |
 
 Release to coast. Turn sharply to drift. Press Esc or Start to pause and access settings. Choose a sail with left and right at port.
+
+For a fresh session without saved progress or discovery hints, run `./run.command -- --playtest`. Quit and relaunch between players. See the [blind session guide](DESIGN.md#running-the-blind-sessions).
