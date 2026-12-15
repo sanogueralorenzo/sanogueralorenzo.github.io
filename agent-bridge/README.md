@@ -23,8 +23,9 @@ Try `Chat Reply with hello` or `claude Reply with hello` in a [Slack](slack/READ
 self-DM, or [configure GitHub](github/README.md) to use pull requests.
 
 Keep Developer mode enabled. `agent-bridge start` pulls updates for installer-managed
-copies and uses local files for development checkouts. When the extension hash
-changes, it reloads and reconnects open Slack and GitHub PR tabs automatically.
+copies and uses local files for development checkouts. The extension stays at
+`1.0.0`. A changed build hash triggers an automatic reload and reconnects open
+Slack and GitHub PR tabs.
 A running bridge picks up native binary changes on its next restart.
 Upgrading from before 0.6.0 requires running the installer and reloading the extension once.
 
