@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Agent Bridge",
-  "version": "0.5.4",
+  "version": "0.6.0",
   "minimum_chrome_version": "120",
   "description": "Run local agents from Slack and GitHub comments.",
-  "permissions": ["storage"],
-  "host_permissions": ["https://app.slack.com/*", "http://127.0.0.1/*"],
+  "permissions": ["storage", "alarms", "scripting"],
+  "host_permissions": ["https://app.slack.com/*", "https://github.com/*", "http://127.0.0.1/*"],
   "background": { "service_worker": "background.mjs", "type": "module" },
   "content_scripts": [
     { "matches": ["https://app.slack.com/*"], "js": ["slack/listener.js"], "world": "MAIN", "run_at": "document_idle" },

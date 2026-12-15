@@ -168,7 +168,7 @@ impl Pairing {
         {
             return Err((
                 StatusCode::FORBIDDEN,
-                "Automatic pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
+                "Automatic pairing expired. Run agent-bridge stop, then agent-bridge start, then open the extension popup.",
             ));
         }
         let saved = Credentials {

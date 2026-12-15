@@ -1,3 +1,4 @@
+import "./updates.mjs";
 import { request } from "./bridge.mjs";
 import { connectPort, slackStatus } from "./slack/extension/background.mjs";
 import { githubMessage } from "./github/extension/background.mjs";

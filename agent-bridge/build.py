@@ -1,5 +1,6 @@
 """Build and atomically install the shared bridge in private application data."""
 
+import filecmp
 import os
 from pathlib import Path
 import shutil
@@ -36,10 +37,13 @@ def build(home, checkout):
     folder = home / "bin"
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     binary = folder / "agent-bridge"
+    compiled = target / "release/agent-bridge"
+    if binary.is_file() and os.access(binary, os.X_OK) and filecmp.cmp(compiled, binary, shallow=False):
+        return binary
     with tempfile.NamedTemporaryFile(dir=folder, delete=False) as file:
         staged = Path(file.name)
     try:
-        shutil.copyfile(target / "release/agent-bridge", staged)
+        shutil.copyfile(compiled, staged)
         staged.chmod(0o700)
         os.replace(staged, binary)
     finally:

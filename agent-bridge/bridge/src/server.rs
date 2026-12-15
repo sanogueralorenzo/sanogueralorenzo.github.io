@@ -175,7 +175,7 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
     {
         return Err((
             StatusCode::FORBIDDEN,
-            "Extension pairing expired. Run agent-bridge stop, then agent-bridge start, then reload Agent Bridge.",
+            "Extension pairing expired. Run agent-bridge stop, then agent-bridge start, then open the extension popup.",
         ));
     }
     if method == Method::GET && path == "/github/status" {

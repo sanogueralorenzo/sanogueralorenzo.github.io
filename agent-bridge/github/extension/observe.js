@@ -1,5 +1,7 @@
 (() => {
+  window.agentBridgeGitHub?.dispose();
   const fetchRequest = window.fetch;
+  let active = true;
   const route = /^\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)\/page_data\/(create_timeline_comment|create_review_comment|submit_review)$/;
   const reviewAnchor = /^#pullrequestreview-([1-9]\d*)$/;
 
@@ -48,7 +50,8 @@
     } catch {}
   }
 
-  window.fetch = function (input, init) {
+  function observe(input, init) {
+    if (!active) return Reflect.apply(fetchRequest, this, arguments);
     let match, payload, sentAt;
     try {
       const url = new URL(input?.url || input, location.href);
@@ -70,5 +73,12 @@
       ).catch(() => {});
     }
     return pending;
+  }
+  window.fetch = observe;
+  window.agentBridgeGitHub = {
+    dispose() {
+      active = false;
+      if (window.fetch === observe) window.fetch = fetchRequest;
+    },
   };
 })();

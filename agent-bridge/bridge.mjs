@@ -2,7 +2,7 @@ export const ADDRESS = "127.0.0.1:19736";
 const origin = chrome.runtime.getURL("").replace(/\/$/, "");
 const trusted = chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 
-const REPAIR = "Restart Agent Bridge with agent-bridge stop and agent-bridge start, then reload the extension.";
+const REPAIR = "Restart Agent Bridge with agent-bridge stop and agent-bridge start, then open the extension popup.";
 let pairing;
 
 export async function readToken() {

@@ -78,7 +78,7 @@ def status(home):
         extension = "unavailable. Run agent-bridge stop, then agent-bridge start"
     else:
         bridge = "running"
-        extension = "paired" if result["paired"] else "not paired; reload the extension"
+        extension = "paired" if result["paired"] else "not paired; open the extension popup"
     print("Agent Bridge: " + bridge)
     print("Extension: " + extension)
     print(f"Logs: {home / 'logs/bridge.log'}")
@@ -87,17 +87,20 @@ def status(home):
 
 
 def start(home):
-    binary = home / "bin/agent-bridge"
-    if not binary.is_file() or not (home / "config.json").is_file():
+    from update import refresh
+
+    if not (home / "config.json").is_file():
         raise ValueError("Agent Bridge is not set up. Run agent-bridge setup.")
     with control(home):
-        if running(home):
-            print("Agent Bridge is already running. Run agent-bridge status for details.")
-            return
-        if health():
+        pid = running(home)
+        if not pid and health():
             raise RuntimeError(
                 f"Another bridge is using port {PORT}. Stop it before starting this one."
             )
+        refresh(home)
+        if pid:
+            print("Agent Bridge is already running.")
+            return
         logs = home / "logs"
         logs.mkdir(parents=True, exist_ok=True, mode=0o700)
         logs.chmod(0o700)

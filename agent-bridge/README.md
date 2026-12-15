@@ -8,23 +8,25 @@ Start a Codex or Claude session from Slack or GitHub and continue it in the desk
 
 ## Setup or update
 
-On macOS or Linux, install Chrome 120+, Git, Python 3.11+, Rust/Cargo, and a C
+On macOS or Linux, install Chrome 120+ or Edge, Git, Python 3.11+, Rust/Cargo, and a C
 compiler. Install and sign in to Codex or Claude.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/sanogueralorenzo/sanogueralorenzo.github.io/main/agent-bridge/install.sh | sh
 ```
 
-Open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**.
+Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, and choose **Load unpacked**.
 Select the extension folder printed during setup. Run `agent-bridge start` and
 open the extension popup within ten minutes to pair.
 
 Try `Chat Reply with hello` or `claude Reply with hello` in a [Slack](slack/README.md)
 self-DM, or [configure GitHub](github/README.md) to use pull requests.
 
-To update, rerun the installer, start the bridge, reload Agent Bridge in
-`chrome://extensions`, then refresh Slack or GitHub. Settings and saved sessions
-live outside the checkout.
+Keep Developer mode enabled. `agent-bridge start` pulls updates for installer-managed
+copies and uses local files for development checkouts. When the extension hash
+changes, it reloads and reconnects open Slack and GitHub PR tabs automatically.
+A running bridge picks up native binary changes on its next restart.
+Upgrading from before 0.6.0 requires running the installer and reloading the extension once.
 
 ## Commands and files
 

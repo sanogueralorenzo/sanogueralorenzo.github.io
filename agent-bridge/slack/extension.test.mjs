@@ -71,8 +71,8 @@ function worker({ token } = {}) {
 }
 
 test('connecting a registered page pairs once; tokens stay in trusted extension contexts', async () => {
-  assert.deepEqual(manifest.permissions, ['storage']);
-  assert.deepEqual(manifest.host_permissions, ['https://app.slack.com/*', 'http://127.0.0.1/*']);
+  assert.deepEqual(manifest.permissions, ['storage', 'alarms', 'scripting']);
+  assert.deepEqual(manifest.host_permissions, ['https://app.slack.com/*', 'https://github.com/*', 'http://127.0.0.1/*']);
   assert.equal(manifest.web_accessible_resources, undefined);
   for (const script of manifest.content_scripts) {
     for (const file of script.js) assert.ok(existsSync(new URL(`../${file}`, import.meta.url)));
