@@ -40,7 +40,7 @@
         .toISOString().replace(/\.\d{3}Z$/, "Z");
       data = { ...data, kind: inline ? "inline" : "timeline", id: commentId(result), text: body.text, since };
     }
-    window.postMessage({ source: "agent-bridge-github", data }, location.origin);
+    window.postMessage({ source: "agent-bridge-github-observer", data }, location.origin);
   }
 
   function bodyOf(input, init) {

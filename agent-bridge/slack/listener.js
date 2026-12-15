@@ -9,7 +9,7 @@
   const pending = new Map();
 
   function emit(type, payload) {
-    page.postMessage({ source: "agent-bridge-slack", type, ...payload }, page.location.origin);
+    page.postMessage({ source: "agent-bridge-slack-listener", type, ...payload }, page.location.origin);
   }
   function publishStatus() {
     emit("status", { status: { ...state } });
@@ -321,7 +321,7 @@
     publishStatus();
   }
   function onMessage(event) {
-    if (event.source !== page || event.origin !== page.location.origin || event.data?.source !== "agent-bridge-extension") return;
+    if (event.source !== page || event.origin !== page.location.origin || event.data?.source !== "agent-bridge-slack-relay") return;
     const data = event.data;
     if (data.type === "configure") { try { configure(data.settings); } catch { state.error = "Invalid hook settings."; publishStatus(); } }
     if (data.type === "response") {

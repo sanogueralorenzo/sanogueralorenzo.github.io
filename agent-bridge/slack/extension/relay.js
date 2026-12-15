@@ -5,7 +5,7 @@
   let port, retry, stopped = false, status = null, attempts = 0;
   const active = new Set();
   function send(type, data) {
-    if (!stopped) window.postMessage({ source: "agent-bridge-extension", type, ...data }, window.location.origin);
+    if (!stopped) window.postMessage({ source: "agent-bridge-slack-relay", type, ...data }, window.location.origin);
   }
   function connect() {
     if (stopped || port) return;
@@ -33,7 +33,7 @@
   }
   function message(event) {
     if (!chrome.runtime?.id) return dispose();
-    if (event.source !== window || event.origin !== window.location.origin || event.data?.source !== "agent-bridge-slack") return;
+    if (event.source !== window || event.origin !== window.location.origin || event.data?.source !== "agent-bridge-slack-listener") return;
     const data = event.data;
     if (data.type === "ready") { if (port) port.postMessage({ type: "ready" }); else connect(); }
     if (data.type === "status") { status = data.status; port?.postMessage({ type: "status", status }); }

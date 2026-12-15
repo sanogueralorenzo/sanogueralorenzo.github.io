@@ -78,7 +78,7 @@ function fixture({ manager = locks(), action, failPost = false, recovery = [], t
       }
     },
   };
-  function respond(id, value) { for (const fn of listeners.get('message') || []) fn({ source: page, origin: page.location.origin, data: { source: 'agent-bridge-extension', type: 'response', id, ok: true, value } }); }
+  function respond(id, value) { for (const fn of listeners.get('message') || []) fn({ source: page, origin: page.location.origin, data: { source: 'agent-bridge-slack-relay', type: 'response', id, ok: true, value } }); }
   vm.runInNewContext(source, { window: page, URLSearchParams, AbortController, AbortSignal, Date: { now: () => 2000000000000 } });
   return { page, calls, sockets, messages, timers, intervals, respond,
     event: (name, value = {}) => { for (const fn of listeners.get(name) || []) fn(value); },
