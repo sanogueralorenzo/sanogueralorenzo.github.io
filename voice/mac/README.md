@@ -1,0 +1,19 @@
+# Voice for Mac
+
+Tap **Fn** to dictate into the focused app. Tap again to transcribe and insert the text, or press **Esc** to cancel. Quit the ChatGPT desktop app first to free the shortcut. Voice pauses its Fn shortcut while ChatGPT is running.
+
+## Setup
+
+Requires macOS 14 or later, Xcode Command Line Tools and the [Codex CLI](https://developers.openai.com/codex/cli/). Run `make` in this directory and open `.build/Voice.app`. For a permanent installation, move it to Applications before granting permissions.
+
+1. Click the waveform in the menu bar. If prompted, choose **Log in** and finish Codex sign-in in the browser.
+2. Choose **Allow Accessibility** for global key detection and text insertion, then **Allow Microphone** for recording.
+3. If macOS also reacts to Fn, set **System Settings → Keyboard → Press 🌐 key to → Do Nothing**.
+
+## Data and permissions
+
+Voice uses the default personal Codex profile at `~/.codex`, regardless of the active terminal’s account. It requests authorization from the local Codex app server for each transcription. The ChatGPT transcription endpoint is internal and may change.
+
+Audio is recorded in a private temporary directory, removed when recording ends and sent to OpenAI for transcription. Recordings stop after ten minutes. Failed uploads can be retried for 30 seconds. Voice keeps no history. It tries direct text insertion first, then a temporary clipboard paste. If focus changes, copy or discard the pending text from the menu before starting another recording.
+
+The default build is ad hoc signed. Rebuilding may require granting permissions again. To use a local signing identity, run `make -B SIGN_IDENTITY="Apple Development"`.

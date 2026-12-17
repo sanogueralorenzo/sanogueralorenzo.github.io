@@ -1,6 +1,10 @@
 # Voice
 
-Voice is private, local dictation through either the keyboard you already use or the optional
+Voice supports Android and macOS. [Voice for Mac](mac/) uses the personal Codex login for cloud transcription.
+
+## Android
+
+Android offers private, local dictation through either the keyboard you already use or the optional
 compact Voice keyboard.
 
 The product is built around a simple pipeline:
@@ -18,8 +22,7 @@ and commas added by transcription are ignored when matching them:
 
 - `android/` contains the Android product UI, existing-keyboard microphone overlay, and compact
   voice keyboard.
-
-Android is the first supported platform. iOS, macOS, Linux, and Windows versions are coming soon.
+- [`mac/`](mac/) contains the macOS menu bar app.
 
 ## Development
 
