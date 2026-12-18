@@ -63,7 +63,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func addHeader() {
         let title = NSTextField(labelWithString: "Voice")
         title.font = .systemFont(ofSize: 13, weight: .semibold)
-        let shortcut = NSTextField(labelWithString: "FN")
+        let shortcut = NSTextField(labelWithString: "Fn")
         shortcut.font = .systemFont(ofSize: 13)
         shortcut.textColor = .tertiaryLabelColor
         shortcut.setAccessibilityLabel("Tap Fn to start or stop dictation")
