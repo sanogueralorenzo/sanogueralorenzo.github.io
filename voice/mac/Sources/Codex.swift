@@ -90,8 +90,9 @@ enum Codex {
                 buffer.append(bytes)
             }
         }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
         try send(["id": 1, "method": "initialize", "params": [
-            "clientInfo": ["name": "voice_mac", "title": "Voice", "version": "1.0"]]])
+            "clientInfo": ["name": "voice_mac", "title": "Voice", "version": version]]])
         _ = try receive(1)
         try send(["method": "initialized"])
         try send(["id": 2, "method": "getAuthStatus",
