@@ -1,6 +1,6 @@
 # Rex
 
-Get a native macOS notification when Codex finishes a turn in [Rex](https://www.superlogical.com/rex). The title comes from the originating tab, with the Rex session name as a fallback. The preview shows up to 150 characters of the final reply.
+Get a native macOS notification when Codex finishes a turn in [Rex](https://www.superlogical.com/rex). Each notification shows the cleaned conversation title and up to 150 characters of the final reply. Rex displays the session name separately.
 
 > **Fix Bluetooth reconnection**<br>
 > Fixed the reconnect loop and added three regression tests.

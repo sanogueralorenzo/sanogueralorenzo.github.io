@@ -8,24 +8,20 @@ import tomllib
 from pathlib import Path
 
 
-def rex(*args):
-    try:
-        result = subprocess.run(
-            ["rex", "--autostart=false", "--timeout", "1s", *args],
-            capture_output=True, timeout=2, check=True,
-        )
-        return json.loads(result.stdout)
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return {}
-
-
 def clean(text):
     text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text)
     return " ".join("".join(c for c in text if c.isprintable() or c.isspace()).split())
 
 
 def tab_title(block):
-    raw = rex("block", "call", "-b", block, "title").get("title", "")
+    try:
+        result = subprocess.run(
+            ["rex", "--autostart=false", "--timeout", "1s", "block", "call", "-b", block, "title"],
+            capture_output=True, timeout=2, check=True,
+        )
+        raw = json.loads(result.stdout).get("title", "")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ""
     name = re.sub(r"^[●○◉⏺\u2800-\u28ff\s]+", "", clean(raw))
     return name.rsplit(" | ", 1)[0].strip()
 
@@ -37,13 +33,9 @@ def title(block, event):
     deadline = time.monotonic() + 2
     while prompt and (name.endswith(("...", "…")) or prompt.startswith(name)):
         if time.monotonic() >= deadline:
-            name = ""
-            break
+            return ""
         time.sleep(0.25)
         name = tab_title(block)
-    if name in {"", "Codex", "codex", "~", *Path(event.get("cwd", "")).parts}:
-        session = rex("session", "inspect", block, "--json")
-        name = clean(session.get("label", "")) or "Codex"
     return name.replace(";", ",")
 
 
