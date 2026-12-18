@@ -109,7 +109,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Discard dictation", #selector(discard))
         }
         menu.addItem(.separator())
-        add("Quit Voice", #selector(quit), key: "q")
+        add("Quit", #selector(quit), key: "q")
     }
 
     func menuDidClose(_ menu: NSMenu) {
