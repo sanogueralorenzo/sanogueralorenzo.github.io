@@ -1,7 +1,7 @@
 import Foundation
 
 enum VoiceError: LocalizedError {
-    case missingCLI, login, unavailable, request(Int), empty, microphone, short
+    case missingCLI, login, unavailable, request(Int), microphone
 
     var errorDescription: String? {
         switch self {
@@ -9,9 +9,7 @@ enum VoiceError: LocalizedError {
         case .login: return "Log in from the Voice menu"
         case .unavailable: return "Codex is unavailable"
         case .request(let code): return "Transcription failed (\(code))"
-        case .empty: return "No speech detected"
         case .microphone: return "Check microphone access"
-        case .short: return "Recording too short"
         }
     }
 }
@@ -125,9 +123,7 @@ enum Codex {
             if code == 401 { continue }
             guard (200..<300).contains(code) else { throw VoiceError.request(code) }
             struct Result: Decodable { let text: String }
-            let text = try JSONDecoder().decode(Result.self, from: data).text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { throw VoiceError.empty }
-            return text
+            return try JSONDecoder().decode(Result.self, from: data).text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         throw VoiceError.login
     }

@@ -26,7 +26,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         overlay.onDismiss = { [weak self] in self?.cancel() }
         overlay.onAction = { [weak self] in
             guard let self else { return }
-            if self.pendingText != nil { self.copyText() } else { self.send() }
+            if self.pendingText != nil { self.copyText() } else { self.send(retrying: true) }
         }
         hotkey.toggle = { [weak self] in self?.toggle() }
         hotkey.cancel = { [weak self] in self?.cancel() }
@@ -60,12 +60,30 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         entry.target = self
     }
 
+    private func addHeader() {
+        let title = NSTextField(labelWithString: "Voice")
+        title.font = .systemFont(ofSize: 13, weight: .semibold)
+        let shortcut = NSTextField(labelWithString: "FN")
+        shortcut.font = .systemFont(ofSize: 13)
+        shortcut.textColor = .tertiaryLabelColor
+        shortcut.setAccessibilityLabel("Tap Fn to start or stop dictation")
+        let header = NSStackView(views: [title, NSView(), shortcut])
+        header.orientation = .horizontal
+        header.alignment = .centerY
+        header.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 4, right: 10)
+        header.frame = NSRect(x: 0, y: 0, width: 156, height: 30)
+        header.autoresizingMask = .width
+        let row = NSMenuItem()
+        row.view = header
+        menu.addItem(row)
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         if loggingIn {
             add("Waiting for browser login…")
         } else if authenticated == true {
-            add("Voice · Personal Codex")
+            addHeader()
         } else if let authError {
             add(authError)
             add("Check again", #selector(refreshAccount))
@@ -84,11 +102,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
                 add("Allow Microphone…", #selector(microphone))
             }
-            if chatGPTOpen {
-                add("Fn paused while ChatGPT is open")
-            } else if trusted {
-                add("Tap Fn to start and stop")
-            }
+            if chatGPTOpen { add("Fn paused while ChatGPT is open") }
         }
         if pendingText != nil {
             add("Copy last dictation", #selector(copyText))
@@ -181,7 +195,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let recording = recorder else { return }
         stopCapture()
         do {
-            audio = try recording.finish()
+            guard let clip = try recording.finish() else { cancel(); return }
+            audio = clip
             send()
         } catch { notice(error.localizedDescription) }
     }
@@ -192,7 +207,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recorder = nil
     }
 
-    private func send() {
+    private func send(retrying: Bool = false) {
         guard let audio, transcription == nil else { return }
         dismissal?.cancel()
         let target = Insertion()
@@ -202,6 +217,10 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             do {
                 let text = try await Codex.transcribe(audio)
                 guard !Task.isCancelled else { return }
+                guard !text.isEmpty else {
+                    if retrying { notice("No transcript was returned") } else { cancel() }
+                    return
+                }
                 overlay.hide()
                 let inserted = await target?.insert(text) == true
                 guard !Task.isCancelled else { return }
@@ -215,8 +234,6 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 transcription = nil
                 if case VoiceError.login = error {
                     authenticated = false
-                    notice(error.localizedDescription)
-                } else if case VoiceError.empty = error {
                     notice(error.localizedDescription)
                 } else {
                     notice(error.localizedDescription, retry: true)

@@ -30,10 +30,10 @@ final class Recording {
     var elapsed: TimeInterval { recorder.currentTime }
     var active: Bool { recorder.isRecording }
 
-    func finish() throws -> Data {
+    func finish() throws -> Data? {
         let duration = recorder.currentTime
         recorder.stop()
-        guard duration >= 0.3 else { throw VoiceError.short }
+        guard duration >= 0.3 else { return nil }
         return try Data(contentsOf: recorder.url)
     }
 
