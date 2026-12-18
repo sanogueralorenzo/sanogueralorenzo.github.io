@@ -9,7 +9,6 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let menu = NSMenu()
     private var recorder: Recording?
     private var timer: Timer?
-    private var target: Insertion?
     private var audio: Data?
     private var pendingText: String?
     private var transcription: Task<Void, Never>?
@@ -25,10 +24,14 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         icon("waveform")
         overlay.onDismiss = { [weak self] in self?.cancel() }
-        overlay.onRetry = { [weak self] in self?.send() }
+        overlay.onAction = { [weak self] in
+            guard let self else { return }
+            if self.pendingText != nil { self.copyText() } else { self.send() }
+        }
         hotkey.toggle = { [weak self] in self?.toggle() }
         hotkey.cancel = { [weak self] in self?.cancel() }
         checkAccess()
+        if !trusted { notice("Allow Accessibility in the Voice menu", warning: false) }
         refreshAccount()
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkAccess() }
@@ -156,8 +159,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         pendingText = nil
-        target = Insertion()
-        guard target?.secure == false else { notice("Private field · dictation paused"); return }
+        guard Insertion()?.secure == false else { notice("Private field · dictation paused"); return }
         do {
             recorder = try Recording()
             overlay.listen()
@@ -193,17 +195,20 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func send() {
         guard let audio, transcription == nil else { return }
         dismissal?.cancel()
+        let target = Insertion()
         overlay.wait()
         icon("ellipsis.circle")
         transcription = Task {
             do {
                 let text = try await Codex.transcribe(audio)
                 guard !Task.isCancelled else { return }
-                let inserted = target?.insert(text) == true
+                overlay.hide()
+                let inserted = await target?.insert(text) == true
+                guard !Task.isCancelled else { return }
                 cancel()
                 if !inserted {
                     pendingText = text
-                    notice("Copy dictation from the Voice menu", warning: false)
+                    notice("Couldn’t paste · Copy text", warning: false)
                 }
             } catch {
                 guard !Task.isCancelled else { return }
@@ -222,12 +227,12 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func notice(_ text: String, retry: Bool = false, warning: Bool = true) {
         stopCapture()
-        if !retry { audio = nil; target = nil }
+        if !retry { audio = nil }
         dismissal?.cancel()
         icon("waveform")
-        overlay.show(text, canRetry: retry, warning: warning)
+        overlay.show(text, canRetry: retry, canCopy: pendingText != nil, warning: warning)
         dismissal = Task {
-            try? await Task.sleep(for: .seconds(retry ? 30 : 5))
+            try? await Task.sleep(for: .seconds(retry || self.pendingText != nil ? 30 : 5))
             if !Task.isCancelled { cancel() }
         }
     }
@@ -238,18 +243,20 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         transcription = nil
         stopCapture()
         audio = nil
-        target = nil
         overlay.hide()
         icon("waveform")
     }
 
-    @objc private func discard() { pendingText = nil }
+    @objc private func discard() {
+        pendingText = nil
+        overlay.hide()
+    }
 
     @objc private func copyText() {
         guard let pendingText else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(pendingText, forType: .string)
-        self.pendingText = nil
+        discard()
     }
 
     @objc private func quit() { NSApp.terminate(nil) }

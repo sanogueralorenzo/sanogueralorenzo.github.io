@@ -1,70 +1,148 @@
 import AppKit
 import ApplicationServices
 
-struct Insertion {
-    private let app: NSRunningApplication?
-    private let element: AXUIElement?
-    private let window: AXUIElement?
-
-    init() {
-        app = NSWorkspace.shared.frontmostApplication
-        element = Self.focus(app, kAXFocusedUIElementAttribute)
-        window = Self.focus(app, kAXFocusedWindowAttribute)
+private extension AXUIElement {
+    func attribute(_ name: String) -> CFTypeRef? {
+        var result: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(self, name as CFString, &result) == .success else { return nil }
+        return result
     }
 
-    private static func focus(_ app: NSRunningApplication?, _ key: String) -> AXUIElement? {
-        guard let app else { return nil }
-        let target = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(target, 0.2)
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(target, key as CFString, &value) == .success,
-              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+    func element(_ name: String) -> AXUIElement? {
+        guard let value = attribute(name), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return (value as! AXUIElement)
     }
 
-    var secure: Bool {
-        guard let element else { return false }
-        var value: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &value)
-        return value as? String == kAXSecureTextFieldSubrole
+    var pasteCommand: AXUIElement? {
+        guard let bar = element(kAXMenuBarAttribute) else { return nil }
+        let title = Bundle(identifier: "com.apple.AppKit")?.localizedString(forKey: "Paste", value: "Paste", table: "MenuCommands")
+        var stack = [bar]
+        var shortcuts: [AXUIElement] = []
+        for _ in 0..<1000 {
+            guard let item = stack.popLast() else { break }
+            if item.attribute(kAXRoleAttribute) as? String == kAXMenuItemRole {
+                guard item.attribute(kAXEnabledAttribute) as? Bool == true else { continue }
+                let identifier = item.attribute(kAXIdentifierAttribute) as? String ?? ""
+                let name = item.attribute(kAXTitleAttribute) as? String ?? ""
+                if name == "Paste" || name == title ||
+                    identifier.range(of: #"(?i)(^|[./_-])paste:?$"#, options: .regularExpression) != nil {
+                    return item
+                }
+                if (item.attribute(kAXMenuItemCmdCharAttribute) as? String)?.lowercased() == "v",
+                   item.attribute(kAXMenuItemCmdModifiersAttribute) as? Int == 0 {
+                    shortcuts.append(item)
+                }
+            }
+            if let children = item.attribute(kAXChildrenAttribute) as? [AXUIElement] {
+                stack.append(contentsOf: children.reversed())
+            }
+        }
+        return shortcuts.count == 1 ? shortcuts.first : nil
+    }
+}
+
+@MainActor
+struct Insertion {
+    private let app: NSRunningApplication
+    private let application: AXUIElement
+    private let window: AXUIElement?
+    private let element: AXUIElement?
+    private let revision = NSPasteboard.general.changeCount
+    private let earliestPaste = ContinuousClock.now + .milliseconds(150)
+
+    init?() {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+        self.app = app
+        application = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(application, 0.3)
+        window = application.element(kAXFocusedWindowAttribute)
+        element = application.element(kAXFocusedUIElementAttribute)
     }
 
-    func insert(_ text: String) -> Bool {
-        guard let app, app.isActive, !app.isTerminated, AXIsProcessTrusted(),
-              element == Self.focus(app, kAXFocusedUIElementAttribute),
-              window == Self.focus(app, kAXFocusedWindowAttribute), !secure else { return false }
-        if let element, AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString,
-                                                      text as CFString) == .success { return true }
+    var secure: Bool {
+        element?.attribute(kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole
+    }
 
-        let board = NSPasteboard.general
-        let initial = board.changeCount
-        let original = board.pasteboardItems ?? []
-        let sensitive: Set<String> = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"]
-        guard !original.contains(where: { item in item.types.contains { sensitive.contains($0.rawValue) } }),
-              let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
-              let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) else { return false }
-        var saved: [NSPasteboardItem] = []
-        for item in original {
-            let copy = NSPasteboardItem()
-            for type in item.types {
-                guard let data = item.data(forType: type), copy.setData(data, forType: type) else { return false }
-            }
-            saved.append(copy)
+    private var focused: Bool {
+        app.isActive && !app.isTerminated && AXIsProcessTrusted() &&
+            application.element(kAXFocusedWindowAttribute) == window &&
+            application.element(kAXFocusedUIElementAttribute) == element && !secure
+    }
+
+    func insert(_ text: String) async -> Bool {
+        guard focused, !Task.isCancelled,
+              let paste = TemporaryPaste(text + " ", revision: revision) else { return false }
+        try? await Task.sleep(until: earliestPaste, clock: .continuous)
+        guard !Task.isCancelled, focused, paste.current else {
+            paste.restore()
+            return false
         }
-        guard app.isActive, board.changeCount == initial else { return false }
-        board.clearContents()
-        board.setString(text, forType: .string)
-        board.setData(Data(), forType: .init("org.nspasteboard.TransientType"))
-        let revision = board.changeCount
-        down.flags = .maskCommand
-        up.flags = .maskCommand
-        down.postToPid(app.processIdentifier)
-        up.postToPid(app.processIdentifier)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            guard board.changeCount == revision else { return }
-            board.clearContents()
-            if !saved.isEmpty { board.writeObjects(saved) }
+        let command = application.pasteCommand
+        guard !Task.isCancelled, focused, paste.current else {
+            paste.restore()
+            return false
+        }
+        let result = command.map { AXUIElementPerformAction($0, kAXPressAction as CFString) }
+        let accepted = result == .success || result == .cannotComplete
+        let sent = accepted || (focused && paste.current && pasteShortcut())
+        if sent {
+            Task {
+                try? await Task.sleep(for: .milliseconds(700))
+                paste.restore()
+            }
+        } else {
+            paste.restore()
+        }
+        return sent
+    }
+
+    private func pasteShortcut() -> Bool {
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) else { return false }
+        for event in [down, up] {
+            event.flags = .maskCommand
+            event.post(tap: .cghidEventTap)
         }
         return true
+    }
+}
+
+@MainActor
+private struct TemporaryPaste {
+    private let board = NSPasteboard.general
+    private let saved: [NSPasteboardItem]
+    private let revision: Int
+    var current: Bool { board.changeCount == revision }
+
+    init?(_ text: String, revision: Int) {
+        guard board.changeCount == revision, let original = board.pasteboardItems else { return nil }
+        let generated = NSPasteboard.PasteboardType("org.nspasteboard.AutoGeneratedType")
+        var copies: [NSPasteboardItem] = []
+        for source in original {
+            let copy = NSPasteboardItem()
+            for type in source.types {
+                guard let data = source.data(forType: type), copy.setData(data, forType: type) else { return nil }
+            }
+            if !source.types.contains(generated) { copy.setData(Data(), forType: generated) }
+            copies.append(copy)
+        }
+        let entry = NSPasteboardItem()
+        guard entry.setString(text, forType: .string) else { return nil }
+        for flag in [generated, .init("org.nspasteboard.TransientType"), .init("org.nspasteboard.ConcealedType")] {
+            guard entry.setData(Data(), forType: flag) else { return nil }
+        }
+        guard board.changeCount == revision else { return nil }
+        saved = copies
+        self.revision = board.prepareForNewContents(with: .currentHostOnly)
+        guard board.writeObjects([entry]) else { restore(); return nil }
+    }
+
+    func restore() {
+        guard current else { return }
+        let cleared = board.prepareForNewContents(with: .currentHostOnly)
+        guard !saved.isEmpty, !board.writeObjects(saved) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            if board.changeCount == cleared { board.writeObjects(saved) }
+        }
     }
 }
