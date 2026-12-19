@@ -25,7 +25,7 @@ struct BrowserSetupPreview: View {
 
     var body: some View {
         let outline = BrowserSidebarOutline(space)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: BrowserSpacing.medium) {
             ScrollView(.horizontal) {
                 HStack(spacing: 4) {
                     ForEach(spaces) { item in
@@ -51,8 +51,8 @@ struct BrowserSetupPreview: View {
                             Text(name).font(.callout.weight(.medium)).lineLimit(1)
                         }
                         .padding(.horizontal, 6)
-                        .frame(maxWidth: .infinity, minHeight: 34)
-                        .background(BrowserBrandTheme.canvas, in: RoundedRectangle(cornerRadius: 9))
+                        .frame(maxWidth: .infinity, minHeight: SidebarGeometry.rowHeight)
+                        .browserInteractiveSurface(isSelected: false, isHovering: false, showsRestingSurface: true)
                         .help(tab.url?.absoluteString ?? name)
                     }
                 }
@@ -79,9 +79,8 @@ struct BrowserSetupPreview: View {
                 }.id(space.id)
             }
         }
-        .padding(14)
-        .background(BrowserBrandTheme.surface, in: RoundedRectangle(cornerRadius: 18))
-        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(BrowserBrandTheme.line, lineWidth: 0.5) }
+        .padding(SidebarGeometry.contentInset)
+        .modifier(BrowserSidebarPanel())
     }
 
     private func rows(_ outline: BrowserSidebarOutline, placement: BrowserTab.Placement, parent: UUID? = nil) -> some View {
@@ -108,9 +107,9 @@ struct BrowserSetupPins: View {
         let pins = space.pinnedTabs
         let limit = BrowserSpace.maximumPinnedTabCount
         let full = pins.count >= limit || space.tabs.count >= BrowserSpace.maximumTabCount
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: BrowserSpacing.medium) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("Choose favorites").font(.title.bold())
+                Text("Choose favorites").font(.headline).accessibilityAddTraits(.isHeader)
                 HStack {
                     Text("Pin to \(BrowserSpace.normalizedName(space.name))").lineLimit(1)
                     Spacer()
@@ -133,7 +132,7 @@ struct BrowserSetupPins: View {
                         }
                         .padding(.horizontal, 10)
                         .frame(minHeight: 36)
-                        .background(Color.primary.opacity(pinned == nil ? 0.05 : 0.13), in: RoundedRectangle(cornerRadius: 9))
+                        .background(pinned == nil ? BrowserBrandTheme.surface : BrowserColor.hover, in: .rect(cornerRadius: BrowserRadius.compact))
                     }
                     .buttonStyle(BrowserChromeButtonStyle(controlSize: nil))
                     .disabled(pinned == nil && full)
@@ -153,9 +152,14 @@ struct BrowserSetupPins: View {
                 address = ""
             }
             HStack {
-                TextField("Add a website", text: $address).focused(editing, equals: .website).onSubmit(pin)
-                Button("Pin", action: pin).disabled(url == nil || duplicate)
-            }.controlSize(.large).disabled(full)
+                BrowserSetupField(title: "Add a website", text: $address, field: .website, editing: editing)
+                    .onSubmit(pin)
+                Button(action: pin) {
+                    Text("Pin").padding(.horizontal, BrowserSpacing.medium).frame(minHeight: 32)
+                }
+                .buttonStyle(BrowserChromeButtonStyle(controlSize: nil, showsRestingFill: true))
+                .disabled(url == nil || duplicate)
+            }.disabled(full)
             if full {
                 Text("Remove a favorite to pin another.").foregroundStyle(.secondary)
             } else if !text.isEmpty && (url == nil || duplicate) {

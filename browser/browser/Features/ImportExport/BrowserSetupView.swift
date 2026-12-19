@@ -1,5 +1,30 @@
 import SwiftUI
 
+struct BrowserSetupField: View {
+    let title: String
+    @Binding var text: String
+    let field: BrowserSetupView.Field
+    let editing: FocusState<BrowserSetupView.Field?>.Binding
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: BrowserRadius.compact)
+        TextField(title, text: $text)
+            .textFieldStyle(.plain)
+            .focused(editing, equals: field)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 32)
+            .background {
+                shape.fill(.quaternary)
+                    .onTapGesture { editing.wrappedValue = field }
+            }
+            .overlay {
+                if editing.wrappedValue == field {
+                    shape.strokeBorder(.primary.opacity(0.4), lineWidth: 1).allowsHitTesting(false)
+                }
+            }
+    }
+}
+
 struct BrowserSetupView: View {
     enum Field: Hashable {
         case name(UUID), website
@@ -112,9 +137,9 @@ struct BrowserSetupView: View {
 
     private var sections: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 16) {
                 ForEach(draft.sections, id: \.self) { section in
-                    VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 16) {
                         if section != .introduction { Divider() }
                         switch section {
                         case .introduction:
@@ -136,6 +161,11 @@ struct BrowserSetupView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollPosition($position, anchor: .center)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { old, new in
+            if new < old, draft.section != .introduction, editing == nil {
+                position.scrollTo(id: draft.section, anchor: .center)
+            }
+        }
         .onScrollPhaseChange { _, phase, context in
             guard phase == .idle, position.isPositionedByUser else { return }
             let rect = context.geometry.visibleRect
@@ -177,15 +207,14 @@ struct BrowserSetupView: View {
                     if draft.excluded.contains(id) { draft.section = .introduction }
                 }
             }
-            .frame(maxWidth: store.sidebarWidth, maxHeight: 440)
+            .frame(maxWidth: store.sidebarRegionWidth, maxHeight: 440)
         } else {
             VStack(spacing: 16) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
                 if draft.isWelcome {
                     Button(action: finish) {
                         HStack(spacing: 8) {
-                            Text("⌘T").fontWeight(.medium).padding(.horizontal, 6).padding(.vertical, 3)
-                                .background(BrowserBrandTheme.surface, in: RoundedRectangle(cornerRadius: 6))
+                            BrowserShortcutHint(text: "⌘T")
                             Text("Open a new tab").foregroundStyle(.secondary)
                         }
                     }.buttonStyle(.plain).disabled(store.setupSource != nil)
@@ -195,7 +224,7 @@ struct BrowserSetupView: View {
     }
 
     private var introduction: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: BrowserSpacing.medium) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(draft.isWelcome ? "Welcome to Browser" : "Import into Browser").font(.title.bold())
                 if draft.isWelcome {
@@ -214,55 +243,65 @@ struct BrowserSetupView: View {
             } else {
                 VStack(spacing: 8) {
                     if let arc = Self.arc {
-                        importButton("Import from Arc", "rectangle.split.2x1") { store.setupSource = arc }
+                        setupAction("Import from Arc", "rectangle.split.2x1") { store.setupSource = arc }
                     }
-                    importButton("Import bookmarks", "square.and.arrow.down") { store.choosingSetupFile = true }
+                    setupAction("Import bookmarks", "square.and.arrow.down") { store.choosingSetupFile = true }
                 }
             }
         }
     }
 
-    private func importButton(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+    private func setupAction(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button {
             error = nil
             editing = nil
             action()
         } label: {
-            Label(label, systemImage: symbol)
-                .fontWeight(.medium)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12).frame(minHeight: 38)
-        }.buttonStyle(BrowserChromeButtonStyle(controlSize: nil, showsRestingFill: true))
+            HStack(spacing: 8) {
+                BrowserChromeSymbolLabel(systemName: symbol).frame(width: 18)
+                Text(label)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 32)
+        }
+        .buttonStyle(BrowserChromeButtonStyle(controlSize: nil))
     }
 
     private var spaceEditor: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Your Spaces").font(.title.bold())
-            Text("Each Space keeps its own tabs and sign-ins.").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: SidebarGeometry.panelSpacing) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your Spaces").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Each Space keeps its own tabs and sign-ins.").foregroundStyle(.secondary)
+            }
             ForEach(draft.spaces.filter { !draft.imported.contains($0.id) }) { space in
                 let id = space.id
                 HStack {
-                    TextField("Space name", text: binding(for: space).name)
-                        .focused($editing, equals: .name(id)).controlSize(.large)
+                    BrowserSetupField(title: "Space name", text: binding(for: space).name, field: .name(id), editing: $editing)
                         .onSubmit { editing = nil }
+                        .help(space.name)
                     if draft.spaces.count > 1 {
-                        Button("Remove Space", systemImage: "minus.circle") {
+                        Button {
                             draft.spaces.removeAll { $0.id == id }
                             if draft.selected == id { draft.selected = draft.included.first?.id }
                             focus(.spaces)
-                        }.labelStyle(.iconOnly).buttonStyle(.plain)
+                        } label: {
+                            BrowserChromeSymbolLabel(systemName: "minus")
+                        }
+                        .buttonStyle(BrowserChromeButtonStyle())
+                        .accessibilityLabel("Remove \(space.name)")
+                        .help("Remove Space")
                     }
                 }
             }
             let work = draft.spaces.count == 1 && draft.spaces.first?.name != "Work"
-            Button(work ? "Add Work Space" : "Add Space", systemImage: "plus") {
+            setupAction(work ? "Add Work Space" : "Add Space", "plus") {
                 let space = BrowserSpace(name: work ? "Work" : "Space \(draft.spaces.count + 1)")
                 draft.spaces.append(space)
                 draft.selected = space.id
                 focus(.spaces)
                 editing = .name(space.id)
             }
-            .controlSize(.large)
             .disabled(draft.included.count >= BrowserSession.maximumSpaceCount)
         }
     }
@@ -299,14 +338,11 @@ struct BrowserSetupView: View {
                     }.buttonStyle(.plain)
                 }
                 .padding(7)
-                .background(draft.preview?.id == space.id ? Color.primary.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 9))
+                .browserHoverSurface(isSelected: draft.preview?.id == space.id)
             }
             if draft.skipped > 0 { Text("Skipped ^[\(draft.skipped) unsupported link](inflect: true).").foregroundStyle(.secondary) }
-            Button("Remove import") {
-                error = nil
-                editing = nil
-                draft.removeImport()
-            }.keyboardShortcut(.cancelAction)
+            setupAction("Remove import", "minus") { draft.removeImport() }
+                .keyboardShortcut(.cancelAction)
         }
     }
 
@@ -328,7 +364,7 @@ struct BrowserSetupView: View {
             }
             Spacer(minLength: 0)
             Toggle("Block ads and trackers", isOn: $draft.blocking).labelsHidden().toggleStyle(.switch)
-        }.padding(.horizontal, 4)
+        }.padding(.horizontal, 6)
     }
 
     private func binding(for space: BrowserSpace) -> Binding<BrowserSpace> {
