@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import WebRTC
+import OSLog
 
 @main
 final class Application: NSObject, NSApplicationDelegate {
@@ -24,12 +25,15 @@ final class Application: NSObject, NSApplicationDelegate {
         RTCSetMinDebugLogLevel(.none)
         key.onTap = { [weak self] in self?.toggle() }
         key.listen()
+        Logger(subsystem: "io.github.sanogueralorenzo.agent-voice", category: "call")
+            .notice("Listening for Fn. Input Monitoring granted: \(CGPreflightListenEventAccess())")
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(stop), name: NSWorkspace.willSleepNotification, object: nil
         )
     }
 
     private func toggle() {
+        Logger(subsystem: "io.github.sanogueralorenzo.agent-voice", category: "call").notice("Fn tap")
         guard session == nil else { return stop() }
         let call = Conversation()
         session = call

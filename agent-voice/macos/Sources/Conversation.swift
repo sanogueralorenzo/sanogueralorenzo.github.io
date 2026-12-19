@@ -1,8 +1,9 @@
-import Foundation
+import AppKit
 import WebRTC
 
 final class Conversation: NSObject, RTCPeerConnectionDelegate {
     var onEnd: (() -> Void)?
+    private let status = AudioStatus()
     private let bridge = Bridge()
     private var factory: RTCPeerConnectionFactory?
     private var peer: RTCPeerConnection?
@@ -23,6 +24,13 @@ final class Conversation: NSObject, RTCPeerConnectionDelegate {
         channel = peer.dataChannel(forLabel: "oai-events", configuration: RTCDataChannelConfiguration())
         guard channel != nil, peer.add(track, streamIds: ["voice"]) != nil else { return stop() }
 
+        status.onReady = { [weak self] in
+            self?.timeout?.invalidate()
+            NSSound(named: "Tink")?.play()
+        }
+        status.onClose = { [weak self] in self?.stop() }
+        channel?.delegate = status
+        status.observe(peer)
         timeout = Timer.scheduledTimer(withTimeInterval: 30, repeats: false) { [weak self] _ in self?.stop() }
         Task { @MainActor [weak self] in
             do {
@@ -45,8 +53,10 @@ final class Conversation: NSObject, RTCPeerConnectionDelegate {
     }
 
     func stop() {
+        status.stop()
         timeout?.invalidate()
         peer?.delegate = nil
+        channel?.delegate = nil
         channel?.close()
         channel = nil
         peer?.close()
@@ -60,7 +70,6 @@ final class Conversation: NSObject, RTCPeerConnectionDelegate {
     func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCPeerConnectionState) {
         DispatchQueue.main.async { [weak self] in
             switch newState {
-            case .connected: self?.timeout?.invalidate()
             case .disconnected, .failed, .closed: self?.stop()
             default: break
             }

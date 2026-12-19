@@ -12,9 +12,9 @@ From this directory run `./install.sh`. The command installs to `~/.local/bin/ag
 
 ## macOS 14+
 
-Install Xcode Command Line Tools (`xcode-select --install`). Run `agent-voice` or open `~/Applications/Agent Voice.app`. The app has no windows, Dock icon or menu. Allow Input Monitoring, then tap **Fn / Globe alone** and allow Microphone. Tap again to stop, even while connecting. Each call starts fresh. The microphone indicator appears during calls.
+Install Xcode Command Line Tools (`xcode-select --install`). Run `agent-voice` or open `~/Applications/Agent Voice.app`. The app has no windows, Dock icon or menu. Allow Input Monitoring, then tap **Fn / Globe alone** and allow Microphone. Wait for the chime before speaking. Tap again to stop, even while connecting. Each call starts fresh. The microphone indicator appears during calls.
 
-Check System Settings → Privacy & Security for either permission. Relaunch if prompted. If Globe also opens the emoji picker, optionally choose Do Nothing under Keyboard → Press 🌐 key to. Quit with `agent-voice stop` or Activity Monitor. For development use `make run`.
+Check System Settings → Privacy & Security for either permission. If Fn stops working after an update, remove Agent Voice from Input Monitoring, add the installed app again, then quit and reopen it. If Globe also opens the emoji picker, optionally choose Do Nothing under Keyboard → Press 🌐 key to. Quit with `agent-voice stop` or Activity Monitor. For development use `make run`.
 
 ## Linux
 
