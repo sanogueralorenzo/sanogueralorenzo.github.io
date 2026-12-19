@@ -20,7 +20,7 @@ $(RTC)/WebRTC.framework/WebRTC:
 	mkdir -p .build
 	curl -fL --retry 2 https://github.com/stasel/WebRTC/releases/download/159.0.0/WebRTC-M159.xcframework.zip -o $(ARCHIVE)
 	echo "$(SHA256)  $(ARCHIVE)" | shasum -a 256 -c -
-	unzip -qo $(ARCHIVE) 'WebRTC.xcframework/macos-*/*'
+	unzip -qo $(ARCHIVE) -d .build 'WebRTC.xcframework/macos-*/*'
 
 run: $(APP)/Contents/MacOS/Agent\ Voice
 	open $(APP)
