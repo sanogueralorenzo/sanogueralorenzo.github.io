@@ -109,10 +109,10 @@ struct BrowserImport {
 extension BrowserStore {
     func finishSetup(importing imported: [BrowserSpace]? = nil, selection: UUID? = nil) throws {
         let setup = welcome
-        var additions = imported ?? []
-        if let setup, imported == nil || setup.customized { additions.insert(contentsOf: setup.spaces, at: 0) }
+        var additions = (setup?.spaces ?? []) + (imported ?? [])
+        if setup != nil, imported == nil, additions.isEmpty { additions = [BrowserSpace()] }
         guard !isClosed, !activeSpace.isPrivate, !additions.isEmpty else { throw BrowserImport.Failure.empty }
-        let target = imported.flatMap { items in items.first { $0.id == selection } ?? items.first }?.id ?? setup?.selected
+        let target = selection ?? setup?.selected
         let index = additions.firstIndex { $0.id == target } ?? 0
         var next = session
         if setup != nil, next.spaces.count == 1, activeSpace == BrowserSpace(id: activeSpace.id) {

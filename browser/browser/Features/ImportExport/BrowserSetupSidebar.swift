@@ -72,7 +72,7 @@ struct BrowserSetupPreview: View {
 
 struct BrowserSetupPins: View {
     @Binding var space: BrowserSpace
-    let editing: FocusState<UUID?>.Binding
+    let editing: FocusState<BrowserSetupView.Field?>.Binding
     @State private var address = ""
     private static let sites = [
         ("Gmail", "mail.google.com"), ("Calendar", "calendar.google.com"),
@@ -107,6 +107,7 @@ struct BrowserSetupPins: View {
                     .accessibilityAddTraits(pinned == nil ? [] : .isSelected)
                 }
             }
+            .controlSize(.large)
             let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
             let url = SearchProvider.explicitAddress(text).flatMap { BrowserImport.webURL($0.absoluteString) }
             let duplicate = url != nil && pins.contains { BrowserURLs.same($0.url, url) }
@@ -120,9 +121,9 @@ struct BrowserSetupPins: View {
                 address = ""
             }
             HStack {
-                TextField("Add a website", text: $address).focused(editing, equals: space.id).onSubmit(pin)
+                TextField("Add a website", text: $address).focused(editing, equals: .website).onSubmit(pin)
                 Button("Pin", action: pin).disabled(url == nil || duplicate)
-            }.disabled(full)
+            }.controlSize(.large).disabled(full)
             if full {
                 Text("Remove a favorite to pin another.").foregroundStyle(.secondary)
             } else if !text.isEmpty && (url == nil || duplicate) {
