@@ -212,27 +212,26 @@ extension BrowserStore {
 
 extension BrowserSessionOwner {
     func detachFromSplits(_ id: UUID) {
-        for index in session.spaces.indices {
-            if session.spaces[index].splits.contains(where: { $0.tabIDs.contains(id) }) {
-                session.spaces[index].sidebarOrderIDs = session.spaces[index].orderedSidebarIDs
-            }
-            for split in session.spaces[index].splits.indices {
-                guard let removed = session.spaces[index].splits[split].tabIDs.firstIndex(of: id) else { continue }
-                session.spaces[index].splits[split].tabIDs.remove(at: removed)
-                session.spaces[index].splits[split].fractions.remove(at: removed)
-                let total = session.spaces[index].splits[split].fractions.reduce(0, +)
-                if total > 0 {
-                    session.spaces[index].splits[split].fractions = session.spaces[index].splits[split].fractions.map {
-                        $0 / total
-                    }
-                }
-            }
-            session.spaces[index].splits.removeAll { $0.tabIDs.count < 2 }
-        }
+        for index in session.spaces.indices { session.spaces[index].detachFromSplits(id) }
     }
 }
 
 extension BrowserSpace {
+    mutating func detachFromSplits(_ id: UUID) {
+        guard let index = splits.firstIndex(where: { $0.tabIDs.contains(id) }),
+            let removed = splits[index].tabIDs.firstIndex(of: id)
+        else { return }
+        sidebarOrderIDs = orderedSidebarIDs
+        if splits[index].tabIDs.count == 2 {
+            splits.remove(at: index)
+        } else {
+            splits[index].tabIDs.remove(at: removed)
+            splits[index].fractions.remove(at: removed)
+            let total = splits[index].fractions.reduce(0, +)
+            splits[index].fractions = splits[index].fractions.map { $0 / total }
+        }
+    }
+
     fileprivate func joiningTabs(_ ids: [UUID], to targetID: UUID, dropIndex: Int? = nil, moves: Bool = false) -> (
         space: BrowserSpace, shown: UUID, copies: Set<UUID>
     )? {

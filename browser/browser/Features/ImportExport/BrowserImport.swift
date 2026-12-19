@@ -15,7 +15,6 @@ struct BrowserImport {
 
     var spaces: [BrowserSpace] = []
     var skipped = 0
-    var hasFavorites = false
     var isBookmarks = false
 
     @concurrent static func read(_ url: URL) async throws -> BrowserImport {
@@ -35,7 +34,6 @@ struct BrowserImport {
             try result.bookmarks(data)
         }
         guard !result.spaces.isEmpty else { throw Failure.empty }
-        result.hasFavorites = result.spaces.contains { space in space.tabs.contains { $0.placement == .pinned } }
         return result
     }
 
@@ -103,50 +101,5 @@ struct BrowserImport {
         try walk(root, parent: nil, depth: 0)
         guard !space.tabs.isEmpty else { throw Failure.empty }
         spaces = [space]
-    }
-}
-
-extension BrowserStore {
-    func finishSetup(importing imported: [BrowserSpace]? = nil, selection: UUID? = nil) throws {
-        let setup = welcome
-        var additions = (setup?.spaces ?? []) + (imported ?? [])
-        if setup != nil, imported == nil, additions.isEmpty { additions = [BrowserSpace()] }
-        guard !isClosed, !activeSpace.isPrivate, !additions.isEmpty else { throw BrowserImport.Failure.empty }
-        let target = selection ?? setup?.selected
-        let index = additions.firstIndex { $0.id == target } ?? 0
-        var next = session
-        if setup != nil, next.spaces.count == 1, activeSpace == BrowserSpace(id: activeSpace.id) {
-            additions[index].id = activeSpace.id
-            next.spaces.removeAll()
-        }
-        guard next.spaces.count + additions.count <= BrowserSession.maximumSpaceCount else {
-            throw BrowserSpaceFailure.limit
-        }
-        var names = Set(next.spaces.map(\.name))
-        for index in additions.indices {
-            let base = BrowserSpace.normalizedName(additions[index].name)
-            var name = base
-            var suffix = 2
-            while !names.insert(name).inserted {
-                name = "\(base) \(suffix)"
-                suffix += 1
-            }
-            additions[index].name = name
-        }
-        next.spaces += additions
-        if let setup { next.preferences.blocksContent = setup.blocking }
-        try next.validate()
-        session = next
-        if setup?.blocking == false {
-            owner.contentBlockers[activeSpace.id]?.setEnabled(false)
-            reloadContentBlocking()
-        }
-        importPresented = false
-        selectSpace(additions[index].id)
-        if setup != nil {
-            showsFirstShortcuts = true
-            presentAddress(target: .newTab)
-        }
-        changed()
     }
 }

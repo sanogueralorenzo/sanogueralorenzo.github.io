@@ -10,8 +10,8 @@ struct BrowserRoot: View {
         GeometryReader { geometry in
             ZStack {
                 BrowserBrandTheme.canvas
-                if let welcome = store.welcome {
-                    BrowserSetupView(store: store, welcome: welcome)
+                if let draft = store.setup, draft.isWelcome {
+                    BrowserSetupView(store: store, draft: draft)
                         .background(BrowserNativeWindowControlsBridge(sidebarOffset: 0))
                         .overlay(alignment: .top) {
                             BrowserWindowTitleBarSurface().frame(height: SidebarGeometry.titlebarHeight + SidebarGeometry.inset)
@@ -27,8 +27,10 @@ struct BrowserRoot: View {
                 }
             }
         }
-        .sheet(isPresented: Binding(get: { store.importPresented }, set: { store.importPresented = $0 })) {
-            BrowserSetupView(store: store).frame(width: 700, height: 480)
+        .sheet(isPresented: Binding(get: { store.setup?.isWelcome == false }, set: { if !$0 { store.setup = nil } })) {
+            if let draft = store.setup, !draft.isWelcome {
+                BrowserSetupView(store: store, draft: draft).frame(width: 700, height: 480)
+            }
         }
         .onGeometryChange(for: CGFloat?.self) { proxy in
             SidebarGeometry.windowCornerRadius(from: proxy.containerCornerInsets)

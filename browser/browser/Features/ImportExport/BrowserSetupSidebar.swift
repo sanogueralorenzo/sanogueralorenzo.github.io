@@ -1,8 +1,26 @@
 import SwiftUI
 
+private struct SetupSiteIcon: View {
+    static let sites = [
+        ("Gmail", "mail.google.com"), ("Calendar", "calendar.google.com"),
+        ("YouTube", "www.youtube.com"), ("GitHub", "github.com"),
+        ("Figma", "www.figma.com"), ("Slack", "app.slack.com"),
+        ("Notion", "www.notion.so"), ("Spotify", "open.spotify.com"),
+    ].map { ($0.0, URL(string: "https://\($0.1)/")!) }
+
+    let name: String
+
+    var body: some View {
+        Image(name == "GitHub" ? "AboutGitHub" : "Setup" + name)
+            .resizable().scaledToFit().frame(width: 18, height: 18)
+            .accessibilityHidden(true)
+    }
+}
+
 struct BrowserSetupPreview: View {
     let spaces: [BrowserSpace]
     let space: BrowserSpace
+    let favoritesOnly: Bool
     let select: (UUID) -> Void
 
     var body: some View {
@@ -26,15 +44,25 @@ struct BrowserSetupPreview: View {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
                     ForEach(outline.pins) { tab in
                         let name = tab.customTitle ?? tab.title
-                        Text(name).font(.callout.weight(.medium)).lineLimit(1)
-                            .padding(.horizontal, 6)
-                            .frame(maxWidth: .infinity, minHeight: 34)
-                            .background(BrowserBrandTheme.canvas, in: RoundedRectangle(cornerRadius: 9))
-                            .help(tab.url?.absoluteString ?? name)
+                        HStack(spacing: 6) {
+                            if let site = SetupSiteIcon.sites.first(where: { BrowserURLs.same($0.1, tab.url) }) {
+                                SetupSiteIcon(name: site.0)
+                            }
+                            Text(name).font(.callout.weight(.medium)).lineLimit(1)
+                        }
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .background(BrowserBrandTheme.canvas, in: RoundedRectangle(cornerRadius: 9))
+                        .help(tab.url?.absoluteString ?? name)
                     }
                 }
             }
-            if space.tabs.isEmpty && space.folders.isEmpty {
+            if favoritesOnly {
+                if outline.pins.isEmpty {
+                    Label("Pin a site to see it here", systemImage: "pin")
+                        .foregroundStyle(.secondary).padding(.vertical, 8)
+                }
+            } else if space.tabs.isEmpty && space.folders.isEmpty {
                 Label("No tabs yet", systemImage: "rectangle.on.rectangle")
                     .foregroundStyle(.secondary).padding(.vertical, 8)
             } else if space.tabs.count > outline.pins.count || !space.folders.isEmpty {
@@ -73,13 +101,8 @@ struct BrowserSetupPreview: View {
 struct BrowserSetupPins: View {
     @Binding var space: BrowserSpace
     let editing: FocusState<BrowserSetupView.Field?>.Binding
+    let activate: () -> Void
     @State private var address = ""
-    private static let sites = [
-        ("Gmail", "mail.google.com"), ("Calendar", "calendar.google.com"),
-        ("YouTube", "www.youtube.com"), ("GitHub", "github.com"),
-        ("Figma", "www.figma.com"), ("Slack", "app.slack.com"),
-        ("Notion", "www.notion.so"), ("Spotify", "open.spotify.com"),
-    ].map { ($0.0, URL(string: "https://\($0.1)/")!) }
 
     var body: some View {
         let pins = space.pinnedTabs
@@ -95,25 +118,34 @@ struct BrowserSetupPins: View {
                 }.foregroundStyle(.secondary)
             }
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
-                ForEach(Self.sites, id: \.0) { name, url in
-                    let pinned = pins.first { $0.url == url }
+                ForEach(SetupSiteIcon.sites, id: \.0) { name, url in
+                    let pinned = pins.first { BrowserURLs.same($0.url, url) }
                     Button {
                         if let pinned { remove(pinned) } else { add(name, url) }
                     } label: {
-                        Label(name, systemImage: pinned == nil ? "plus" : "checkmark")
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 8) {
+                            SetupSiteIcon(name: name)
+                            Text(name).lineLimit(1)
+                            Spacer(minLength: 0)
+                            if pinned != nil {
+                                Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 36)
+                        .background(Color.primary.opacity(pinned == nil ? 0.05 : 0.13), in: RoundedRectangle(cornerRadius: 9))
                     }
+                    .buttonStyle(BrowserChromeButtonStyle(controlSize: nil))
                     .disabled(pinned == nil && full)
                     .accessibilityAddTraits(pinned == nil ? [] : .isSelected)
                 }
             }
-            .controlSize(.large)
             let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
             let url = SearchProvider.explicitAddress(text).flatMap { BrowserImport.webURL($0.absoluteString) }
             let duplicate = url != nil && pins.contains { BrowserURLs.same($0.url, url) }
             let pin = {
                 guard let url, !full, !duplicate else { return }
-                if let site = Self.sites.first(where: { BrowserURLs.same($0.1, url) }) {
+                if let site = SetupSiteIcon.sites.first(where: { BrowserURLs.same($0.1, url) }) {
                     add(site.0, site.1)
                 } else {
                     add(url.host ?? text, url)
@@ -129,7 +161,7 @@ struct BrowserSetupPins: View {
             } else if !text.isEmpty && (url == nil || duplicate) {
                 Text(duplicate ? "Already pinned." : "Enter a website such as example.com.").foregroundStyle(.secondary)
             }
-            ForEach(pins.filter { pin in !Self.sites.contains { $0.1 == pin.url } }) { pin in
+            ForEach(pins.filter { pin in !SetupSiteIcon.sites.contains { BrowserURLs.same($0.1, pin.url) } }) { pin in
                 Button(pin.url?.absoluteString ?? pin.title, systemImage: "minus.circle") { remove(pin) }
                     .lineLimit(1).buttonStyle(.plain).help("Remove \(pin.title)")
             }
@@ -137,10 +169,16 @@ struct BrowserSetupPins: View {
     }
 
     private func add(_ name: String, _ url: URL) {
+        activate()
         space.tabs.append(BrowserTab(title: name, url: url, savedURL: url, placement: .pinned))
     }
 
     private func remove(_ tab: BrowserTab) {
-        space.tabs.removeAll { $0.id == tab.id }
+        activate()
+        var updated = space
+        updated.detachFromSplits(tab.id)
+        updated.sidebarOrderIDs?.removeAll { $0 == tab.id }
+        updated.tabs.removeAll { $0.id == tab.id }
+        space = updated
     }
 }

@@ -167,6 +167,7 @@ struct BrowserSession: Codable {
     var archive: [BrowserArchiveEntry] = []
     var downloads: [BrowserDownloadRecord] = []
     var preferences = BrowserPreferences()
+    var pendingSetup: BrowserSetupDraft?
 
     func persistent() -> BrowserSession {
         var copy = self

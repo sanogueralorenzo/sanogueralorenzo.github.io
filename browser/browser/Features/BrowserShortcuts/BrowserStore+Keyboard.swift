@@ -8,6 +8,12 @@ extension BrowserStore {
                 return true
             }
             let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+            if setup?.isWelcome == true, window?.attachedSheet == nil, modifiers.isEmpty,
+                event.keyCode == 116 || event.keyCode == 121
+            {
+                setup?.movePage(forward: event.keyCode == 121)
+                return true
+            }
             if handleSidebarSelectionKey(event, modifiers: modifiers) { return true }
             if let value = event.charactersIgnoringModifiers?.first?.wholeNumberValue, (1...9).contains(value) {
                 if modifiers == .command {

@@ -28,3 +28,6 @@ The app uses Apple system frameworks, including WebKit, SwiftUI, Translation,
 AuthenticationServices, CoreLocation, MediaPlayer, and UserNotifications.
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) is an MIT-licensed build tool
 and is not shipped inside the app.
+
+The onboarding site icons for Gmail, Calendar, YouTube, Figma, Slack, Notion and Spotify
+come from [SVG Logos](https://github.com/gilbarbara/logos). The logos belong to their respective owners.

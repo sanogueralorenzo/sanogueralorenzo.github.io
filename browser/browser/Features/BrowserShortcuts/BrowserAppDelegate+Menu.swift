@@ -95,8 +95,13 @@ extension BrowserAppDelegate {
             store.showNotice("Switch to a regular Space to import.")
             return
         }
+        if let draft = store.setup {
+            if draft.imported.isEmpty, store.setupSource == nil { store.choosingSetupFile = true }
+            else { store.setup?.section = .introduction }
+            return
+        }
         store.dismissAddress()
-        store.importPresented = true
+        store.setup = BrowserSetupDraft(isWelcome: false)
     }
 
     @objc private func openFile() { store?.openFile() }

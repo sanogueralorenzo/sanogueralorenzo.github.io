@@ -7,7 +7,7 @@ Built with SwiftUI, AppKit, and WebKit.
 
 [itsbrowser.com](https://itsbrowser.com)
 
-- **Getting started** lets you create Spaces or preview an Arc sidebar or HTML bookmarks export. You can also use File → Import.
+- **Getting started** lets you create Spaces or preview an Arc sidebar or HTML bookmarks export. Use Page Up and Page Down to move between sections. Unfinished setup resumes on launch. You can also use File → Import.
 - **Spaces** keep website sessions separate. Private Spaces stay in memory.
 - **Sidebar** keeps pins, saved tabs, folders, GitHub live folders, and media controls together.
 - **Browsing** includes split views, translation, Reader Mode, downloads, and history with recently closed tabs.

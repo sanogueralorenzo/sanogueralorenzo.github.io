@@ -11,7 +11,7 @@ enum BrowserAddressTarget {
 
 extension BrowserStore {
     func presentAddress(newTab: Bool = false) {
-        if welcome != nil {
+        if setup != nil {
             do { try finishSetup() }
             catch { showNotice(error.localizedDescription) }
         } else if !newTab, let tab = selectedTab, !tab.isSettings {
@@ -22,8 +22,7 @@ extension BrowserStore {
     }
 
     func presentAddress(target: BrowserAddressTarget, text: String = "") {
-        welcome = nil
-        importPresented = false
+        setup = nil
         addressPresentationID = UUID()
         if !sidebarDocked { sidebarRevealed = false }
         utility = nil
