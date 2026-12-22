@@ -5,7 +5,6 @@ import com.fitbit.goldengate.bindings.coap.Endpoint
 import com.fitbit.goldengate.bindings.coap.data.Method
 import com.fitbit.goldengate.bindings.coap.data.OutgoingRequestBuilder
 import com.fitbit.goldengate.bindings.coap.data.ok
-import io.reactivex.Completable
 import io.reactivex.Single
 import java.util.concurrent.TimeUnit
 
@@ -17,24 +16,9 @@ internal class AirHaptics(
     fun play(onDelivered: (Long) -> Unit): Single<Boolean> {
         val until = SystemClock.elapsedRealtime() + BURST_MILLIS
         return readIntensity().flatMap { original ->
-            val body = AirHapticSettings.tap(original)
-            burst(body, until).flatMap first@{ delivered ->
-                if (!delivered) return@first Single.just(false)
-                val acknowledgedAt = SystemClock.elapsedRealtime()
-                onDelivered(acknowledgedAt)
-                repeatBursts(body, acknowledgedAt, 0).toSingleDefault(true)
-            }
-        }
-    }
-
-    private fun repeatBursts(body: ByteArray, firstBurstAt: Long, index: Int): Completable {
-        val offset = pattern.repeatOffsetsMillis.getOrNull(index) ?: return Completable.complete()
-        val delay = firstBurstAt + offset - SystemClock.elapsedRealtime()
-        if (delay <= 0 || !allowed()) return Completable.complete()
-        return Single.timer(delay, TimeUnit.MILLISECONDS).flatMap {
-            burst(body, SystemClock.elapsedRealtime() + BURST_MILLIS)
-        }.flatMapCompletable { delivered ->
-            if (delivered) repeatBursts(body, firstBurstAt, index + 1) else Completable.complete()
+            burst(AirHapticSettings.tap(original), until)
+        }.doOnSuccess { delivered ->
+            if (delivered) onDelivered(SystemClock.elapsedRealtime())
         }
     }
 

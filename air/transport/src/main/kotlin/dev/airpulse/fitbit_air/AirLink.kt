@@ -31,7 +31,6 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
     enum class Pattern(
         internal val pulses: Int,
         internal val gapMillis: Long = 300L,
-        internal val repeatOffsetsMillis: List<Long> = emptyList(),
         internal val deliveryMillis: Long = 10_000L,
         internal val syncWaitMillis: Long = 2_000L,
         internal val handshakeAttempts: Int = 1,
@@ -40,7 +39,6 @@ class AirLink(private val context: Context, private val device: BluetoothDevice)
         Calendar(pulses = 2),
         Call(
             pulses = 3,
-            repeatOffsetsMillis = listOf(4_000L, 8_000L),
             deliveryMillis = 30_000L,
             syncWaitMillis = 10_000L,
             handshakeAttempts = 2,
