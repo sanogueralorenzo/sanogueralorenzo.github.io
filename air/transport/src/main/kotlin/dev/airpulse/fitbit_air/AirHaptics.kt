@@ -5,6 +5,7 @@ import com.fitbit.goldengate.bindings.coap.Endpoint
 import com.fitbit.goldengate.bindings.coap.data.Method
 import com.fitbit.goldengate.bindings.coap.data.OutgoingRequestBuilder
 import com.fitbit.goldengate.bindings.coap.data.ok
+import io.reactivex.Completable
 import io.reactivex.Single
 import java.util.concurrent.TimeUnit
 
@@ -16,38 +17,55 @@ internal class AirHaptics(
     fun play(onDelivered: (Long) -> Unit): Single<Boolean> {
         val until = SystemClock.elapsedRealtime() + BURST_MILLIS
         return readIntensity().flatMap { original ->
-            burst(original, until)
-        }.doOnSuccess { delivered ->
-            if (delivered) onDelivered(SystemClock.elapsedRealtime())
+            val body = AirHapticSettings.tap(original)
+            burst(body, until).flatMap first@{ delivered ->
+                if (!delivered) return@first Single.just(false)
+                val acknowledgedAt = SystemClock.elapsedRealtime()
+                onDelivered(acknowledgedAt)
+                repeatBursts(body, acknowledgedAt, 0).toSingleDefault(true)
+            }
         }
     }
 
-    private fun burst(original: ByteArray, until: Long): Single<Boolean> {
+    private fun repeatBursts(body: ByteArray, firstBurstAt: Long, index: Int): Completable {
+        val offset = pattern.repeatOffsetsMillis.getOrNull(index) ?: return Completable.complete()
+        val delay = firstBurstAt + offset - SystemClock.elapsedRealtime()
+        if (delay <= 0 || !allowed()) return Completable.complete()
+        return Single.timer(delay, TimeUnit.MILLISECONDS).flatMap {
+            burst(body, SystemClock.elapsedRealtime() + BURST_MILLIS)
+        }.flatMapCompletable { delivered ->
+            if (delivered) repeatBursts(body, firstBurstAt, index + 1) else Completable.complete()
+        }
+    }
+
+    private fun burst(body: ByteArray, until: Long): Single<Boolean> {
         fun ringing() = SystemClock.elapsedRealtime() < until && allowed()
-        fun pulse(current: ByteArray, remaining: Int): Single<Boolean> = Single.defer {
+        fun pulse(remaining: Int): Single<Boolean> = Single.defer {
             if (!ringing()) return@defer Single.just(false)
-            val next = AirHapticSettings.alternate(current)
-            postSettings(next).onErrorReturnItem(false).flatMap { acknowledged ->
+            postSettings(body).onErrorReturnItem(false).flatMap { acknowledged ->
                 when {
                     !acknowledged -> Single.just(false)
                     remaining == 1 -> Single.just(true)
                     !ringing() -> Single.just(false)
-                    else -> Single.timer(pattern.gapMillis, TimeUnit.MILLISECONDS).flatMap {
-                        pulse(next, remaining - 1)
-                    }
+                    else -> Single.timer(pattern.gapMillis, TimeUnit.MILLISECONDS).flatMap { pulse(remaining - 1) }
                 }
             }
         }
-        return pulse(original, pattern.pulses)
+        return pulse(pattern.pulses)
     }
 
-    private fun readIntensity(): Single<ByteArray> {
+    private fun readIntensity(): Single<Int> {
         val request = OutgoingRequestBuilder("/settings", Method.PUT)
             .expectSuccess(false).forceNonBlockwise(true)
             .body(byteArrayOf(0x0a, 0x01, 0x01)).build()
         return coap.responseFor(request).timeout(3, TimeUnit.SECONDS).flatMap { response ->
-            check(response.responseCode.ok()) { "Air rejected the haptic settings request." }
-            response.body.asData()
+            response.body.asData().map { body ->
+                if (!response.responseCode.ok() ||
+                    !(body.contentEquals(byteArrayOf(10, 4, 10, 2, 8, 2)) ||
+                        body.contentEquals(byteArrayOf(10, 4, 10, 2, 8, 3)))
+                ) throw IllegalStateException("Air returned an unsupported haptic setting.")
+                body.last().toInt()
+            }
         }
     }
 
