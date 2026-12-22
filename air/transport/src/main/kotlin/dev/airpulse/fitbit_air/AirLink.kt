@@ -30,7 +30,7 @@ import java.util.UUID
 class AirLink(private val context: Context, private val device: BluetoothDevice) {
     enum class Pattern(
         internal val pulses: Int,
-        internal val gapMillis: Long = 1_000L,
+        internal val gapMillis: Long = 500L,
         internal val deliveryMillis: Long = 10_000L,
         internal val syncWaitMillis: Long = 2_000L,
         internal val handshakeAttempts: Int = 1,
