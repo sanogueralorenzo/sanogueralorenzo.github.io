@@ -4,7 +4,8 @@
 
 Follow [Agent Bridge setup](../README.md#setup-or-update) and sign in with
 `gh auth login`. Create `~/.local/share/agent-bridge/integrations/github/config.json`
-with the GitHub repositories and local checkouts you want to use.
+with each repository mapped to its local checkout or a subdirectory. Agents
+start in the matching directory inside each PR worktree.
 
 ```json
 {

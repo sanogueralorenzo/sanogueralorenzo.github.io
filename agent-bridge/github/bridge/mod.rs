@@ -10,6 +10,7 @@ use crate::{
         process::{self, Cancel},
         reply::quote_reply,
     },
+    git,
     server::{ApiResult, fail},
 };
 use axum::http::StatusCode;
@@ -175,15 +176,16 @@ impl Config {
                 .strip_prefix("~")
                 .map(|rest| local_home.join(rest))
                 .unwrap_or(path);
-            let checkout = path
+            let workspace = path
                 .canonicalize()
-                .map_err(|_| "Configured GitHub checkout is missing")?;
-            if !path.is_absolute() || !checkout.is_dir() || !checkout.join(".git").exists() {
-                return Err(
-                    "Configured GitHub checkout must be an absolute Git checkout path".into(),
-                );
+                .map_err(|_| "Configured GitHub directory is missing")?;
+            if !path.is_absolute()
+                || !workspace.is_dir()
+                || git::checkout_paths(&workspace).is_none()
+            {
+                return Err("Configure an absolute directory within a Git checkout".into());
             }
-            if repos.insert(repo.to_ascii_lowercase(), checkout).is_some() {
+            if repos.insert(repo.to_ascii_lowercase(), workspace).is_some() {
                 return Err("Duplicate GitHub repository".into());
             }
         }

@@ -1,5 +1,22 @@
-use std::{fs, path::Path, process::Stdio, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
 use tokio::{process::Command, time::timeout};
+
+pub fn checkout_paths(workspace: &Path) -> Option<(&Path, &Path)> {
+    let root = workspace
+        .ancestors()
+        .find(|path| path.join(".git").exists())?;
+    Some((root, workspace.strip_prefix(root).ok()?))
+}
+
+pub fn worktree_directory(worktree: &Path, relative: &Path) -> Option<PathBuf> {
+    let directory = worktree.join(relative).canonicalize().ok()?;
+    (directory.starts_with(worktree) && directory.is_dir()).then_some(directory)
+}
 
 pub async fn run(checkout: &Path, args: &[&str]) -> Result<String, String> {
     let mut command = Command::new("git");

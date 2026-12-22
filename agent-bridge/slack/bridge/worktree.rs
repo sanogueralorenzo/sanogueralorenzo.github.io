@@ -28,10 +28,7 @@ impl Worktrees {
         thread: &str,
         cancel: &Cancel,
     ) -> WorkResult<PathBuf> {
-        let Some(checkout) = workspace
-            .ancestors()
-            .find(|path| path.join(".git").exists())
-        else {
+        let Some((checkout, relative)) = git::checkout_paths(workspace) else {
             return Ok(workspace.to_path_buf());
         };
         let key = Sha256::new()
@@ -70,10 +67,7 @@ impl Worktrees {
         git::verify_worktree(checkout, &worktree)
             .await
             .map_err(|_| HookError::new("worktree_failed"))?;
-        let directory = worktree.join(workspace.strip_prefix(checkout).unwrap());
-        if !directory.is_dir() {
-            return Err(HookError::new("workspace_missing"));
-        }
-        Ok(directory)
+        git::worktree_directory(&worktree, relative)
+            .ok_or_else(|| HookError::new("workspace_missing"))
     }
 }

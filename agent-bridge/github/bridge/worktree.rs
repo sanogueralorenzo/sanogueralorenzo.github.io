@@ -2,9 +2,11 @@ use super::{Event, api};
 use crate::git;
 use std::path::{Path, PathBuf};
 
-pub async fn prepare(root: &Path, checkout: &Path, event: &Event) -> Result<PathBuf, String> {
+pub async fn prepare(root: &Path, workspace: &Path, event: &Event) -> Result<PathBuf, String> {
     let repo = &event.repo;
     let pr = event.pull;
+    let (checkout, relative) = git::checkout_paths(workspace)
+        .ok_or("Configured GitHub directory is outside a Git checkout")?;
     let (owner, name) = repo.split_once('/').unwrap();
     let worktree = root
         .join(owner)
@@ -60,5 +62,6 @@ pub async fn prepare(root: &Path, checkout: &Path, event: &Event) -> Result<Path
             .map_err(|_| "Could not create a worktree at the GitHub PR commit")?;
     }
     git::verify_worktree(checkout, &worktree).await?;
-    Ok(worktree)
+    git::worktree_directory(&worktree, relative)
+        .ok_or_else(|| "Configured GitHub directory is unavailable in the PR worktree".into())
 }
