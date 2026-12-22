@@ -16,40 +16,38 @@ internal class AirHaptics(
     fun play(onDelivered: (Long) -> Unit): Single<Boolean> {
         val until = SystemClock.elapsedRealtime() + BURST_MILLIS
         return readIntensity().flatMap { original ->
-            burst(AirHapticSettings.tap(original), until)
+            burst(original, until)
         }.doOnSuccess { delivered ->
             if (delivered) onDelivered(SystemClock.elapsedRealtime())
         }
     }
 
-    private fun burst(body: ByteArray, until: Long): Single<Boolean> {
+    private fun burst(original: ByteArray, until: Long): Single<Boolean> {
         fun ringing() = SystemClock.elapsedRealtime() < until && allowed()
-        fun pulse(remaining: Int): Single<Boolean> = Single.defer {
+        fun pulse(current: ByteArray, remaining: Int): Single<Boolean> = Single.defer {
             if (!ringing()) return@defer Single.just(false)
-            postSettings(body).onErrorReturnItem(false).flatMap { acknowledged ->
+            val next = AirHapticSettings.alternate(current)
+            postSettings(next).onErrorReturnItem(false).flatMap { acknowledged ->
                 when {
                     !acknowledged -> Single.just(false)
                     remaining == 1 -> Single.just(true)
                     !ringing() -> Single.just(false)
-                    else -> Single.timer(pattern.gapMillis, TimeUnit.MILLISECONDS).flatMap { pulse(remaining - 1) }
+                    else -> Single.timer(pattern.gapMillis, TimeUnit.MILLISECONDS).flatMap {
+                        pulse(next, remaining - 1)
+                    }
                 }
             }
         }
-        return pulse(pattern.pulses)
+        return pulse(original, pattern.pulses)
     }
 
-    private fun readIntensity(): Single<Int> {
+    private fun readIntensity(): Single<ByteArray> {
         val request = OutgoingRequestBuilder("/settings", Method.PUT)
             .expectSuccess(false).forceNonBlockwise(true)
             .body(byteArrayOf(0x0a, 0x01, 0x01)).build()
         return coap.responseFor(request).timeout(3, TimeUnit.SECONDS).flatMap { response ->
-            response.body.asData().map { body ->
-                if (!response.responseCode.ok() ||
-                    !(body.contentEquals(byteArrayOf(10, 4, 10, 2, 8, 2)) ||
-                        body.contentEquals(byteArrayOf(10, 4, 10, 2, 8, 3)))
-                ) throw IllegalStateException("Air returned an unsupported haptic setting.")
-                body.last().toInt()
-            }
+            check(response.responseCode.ok()) { "Air rejected the haptic settings request." }
+            response.body.asData()
         }
     }
 
