@@ -21,6 +21,9 @@ or `claude review this` with your [configured keywords](../README.md#commands-an
 A direct comment or reply runs when published. Pending review comments run in
 order when you submit the review.
 
+👀 marks each accepted comment while it waits or runs. The bridge removes
+the reaction when all requested agents finish or the bridge stops.
+
 The first request includes the PR link. Each agent receives your request
 and any unseen comments from the same discussion, excluding its own replies.
 When entering an inline discussion, the agent also receives the file location

@@ -1,5 +1,6 @@
 mod api;
 mod prompt;
+mod queue;
 mod session;
 mod worktree;
 
@@ -14,12 +15,13 @@ use crate::{
     server::{ApiResult, fail},
 };
 use axum::http::StatusCode;
+use queue::{Batch, Queue};
 use regex::Regex;
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeMap, HashMap, VecDeque, hash_map::Entry},
+    collections::BTreeMap,
     env, fs,
     num::NonZeroU64,
     path::{Path, PathBuf},
@@ -70,8 +72,12 @@ impl Event {
         format!("repos/{}/pulls/{}", self.repo, self.pull)
     }
 
+    fn timeline(&self) -> bool {
+        matches!(self.kind, Kind::Timeline(_))
+    }
+
     fn comment_endpoint(&self) -> String {
-        if matches!(self.kind, Kind::Timeline(_)) {
+        if self.timeline() {
             format!("repos/{}/issues/{}/comments", self.repo, self.pull)
         } else {
             format!("{}/comments", self.pull_endpoint())
@@ -128,14 +134,6 @@ impl Event {
             }
         }
     }
-}
-
-#[derive(Default)]
-struct Queue {
-    pulls: HashMap<PullKey, VecDeque<Event>>,
-    pending: usize,
-    replies: u64,
-    error: Option<String>,
 }
 
 pub struct Github {
@@ -248,15 +246,7 @@ impl Github {
         if *self.runner.cancel.borrow() || queue.pending >= 100 {
             return Err((StatusCode::SERVICE_UNAVAILABLE, "GitHub queue unavailable"));
         }
-        queue.pending += 1;
-        let key = event.pull_key();
-        match queue.pulls.entry(key.clone()) {
-            Entry::Occupied(mut pull) => pull.get_mut().push_back(event),
-            Entry::Vacant(pull) => {
-                pull.insert(VecDeque::from([event]));
-                tokio::spawn(self.runner.clone().drain(key));
-            }
-        }
+        queue.submit(self.runner.clone(), event);
         Ok(json!({"accepted":true}))
     }
 
@@ -264,7 +254,7 @@ impl Github {
         self.runner.cancel.send_replace(true);
         loop {
             let idle = self.runner.idle.notified();
-            if self.runner.queue.lock().unwrap().pulls.is_empty() {
+            if self.runner.queue.lock().unwrap().pending == 0 {
                 return;
             }
             idle.await;
@@ -285,69 +275,45 @@ struct Runner {
 }
 
 impl Runner {
-    async fn drain(self: Arc<Self>, key: PullKey) {
-        loop {
-            let event = {
-                let mut queue = self.queue.lock().unwrap();
-                let Some(event) = queue.pulls.get_mut(&key).unwrap().pop_front() else {
-                    queue.pulls.remove(&key);
-                    self.idle.notify_one();
-                    return;
-                };
-                event
-            };
-            let outcome = tokio::select! {
-                biased;
-                _ = process::cancelled(&self.cancel) => Err("GitHub queue stopped".into()),
-                result = self.process(event) => result,
-            };
-            let mut queue = self.queue.lock().unwrap();
-            queue.pending -= 1;
-            queue.error = outcome.err();
-        }
-    }
-
-    async fn process(&self, event: Event) -> Result<(), String> {
+    async fn prepare(&self, event: &Event, batch: &mut Batch) -> Result<Vec<api::Comment>, String> {
         let viewer: api::User = api::get("user").await?;
         let history = event.comments(&viewer.login).await?;
-        let mut worktree = None;
-        let mut error = None;
         for comment in event.requests(&history, &viewer.login) {
-            let Ok((routes, request)) =
-                agent::route(&self.commands, comment.body.as_deref().unwrap_or_default())
-            else {
+            if batch.accept(self, event, comment)? && !matches!(event.kind, Kind::Review { .. }) {
+                break;
+            }
+        }
+        Ok(history)
+    }
+
+    async fn process(
+        &self,
+        event: &Event,
+        history: Vec<api::Comment>,
+        batch: &mut Batch,
+    ) -> Result<(), String> {
+        if batch.requests.is_empty() {
+            return Ok(());
+        }
+        let worktree = worktree::prepare(&self.worktrees, &self.repos[&event.repo], event).await?;
+        let mut error = None;
+        for comment in &history {
+            let Some(pending) = batch.requests.remove(&comment.id) else {
                 continue;
             };
-            let root = event.thread(comment);
-            for (keyword, command) in routes {
-                let key = json!([event.repo, event.pull, command]).to_string();
-                if session::handled(&self.db.lock().unwrap(), &key, root, comment.id)
-                    .map_err(|_| "Cannot check GitHub request")?
-                {
-                    continue;
-                }
-                let directory = match &worktree {
-                    Some(path) => path,
-                    None => worktree.insert(
-                        worktree::prepare(&self.worktrees, &self.repos[&event.repo], &event)
-                            .await?,
-                    ),
-                };
+            for (keyword, key) in pending.agents {
                 let job = Request {
-                    event: &event,
-                    worktree: directory,
+                    event,
+                    worktree: &worktree,
                     comment,
                     history: &history,
-                    request,
-                    root,
+                    request: &pending.request,
+                    root: event.thread(comment),
                     key,
                 };
-                if let Err(message) = self.reply(&job, &keyword, command).await {
+                if let Err(message) = self.reply(&job, &keyword, &self.commands[&keyword]).await {
                     error = Some(message);
                 }
-            }
-            if !matches!(event.kind, Kind::Review { .. }) && worktree.is_some() {
-                break;
             }
         }
         error.map_or(Ok(()), Err)
@@ -424,9 +390,11 @@ impl Runner {
             )
             .map_err(|_| "Cannot record GitHub request")?;
         }
-        let sent = api::post(&destination, &body).await.map_err(
-            |_| "GitHub reply could not be confirmed. Check the thread before retrying.",
-        )?;
+        let sent = api::post(&destination, json!({"body":body}))
+            .await
+            .map_err(
+                |_| "GitHub reply could not be confirmed. Check the thread before retrying.",
+            )?;
         self.queue.lock().unwrap().replies += 1;
         session::remember(&self.db.lock().unwrap(), key, root, sent)
             .map_err(|_| "Cannot record GitHub reply")?;

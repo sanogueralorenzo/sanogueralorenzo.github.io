@@ -85,16 +85,28 @@ pub async fn comments(endpoint: &str) -> Result<Vec<Comment>, String> {
     Ok(pages.into_iter().flatten().collect())
 }
 
-pub async fn post(endpoint: &str, body: &str) -> Result<u64, String> {
-    let output = gh(
-        &["--method", "POST", "--input", "-"],
-        endpoint,
-        Some(&json!({"body":body})),
-    )
-    .await?;
+pub async fn post(endpoint: &str, body: Value) -> Result<u64, String> {
+    let output = gh(&["--method", "POST", "--input", "-"], endpoint, Some(&body)).await?;
     serde_json::from_str::<Value>(&output)
         .ok()
         .and_then(|value| value["id"].as_u64())
         .filter(|id| *id > 0)
-        .ok_or_else(|| "GitHub did not confirm the reply ID".into())
+        .ok_or_else(|| "GitHub did not return an ID".into())
+}
+
+pub async fn eyes(endpoint: String, finished: tokio::sync::oneshot::Receiver<()>) {
+    let limit = Duration::from_secs(4);
+    let add = post(&endpoint, json!({"content":"eyes"}));
+    let Ok(Ok(id)) = timeout(limit, add).await else {
+        eprintln!("Could not add the GitHub eyes reaction");
+        return;
+    };
+    let _ = finished.await;
+    let path = format!("{endpoint}/{id}");
+    if !matches!(
+        timeout(limit, gh(&["--method", "DELETE"], &path, None)).await,
+        Ok(Ok(_))
+    ) {
+        eprintln!("Could not remove the GitHub eyes reaction");
+    }
 }
