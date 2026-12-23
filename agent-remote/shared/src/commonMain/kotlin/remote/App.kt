@@ -52,17 +52,16 @@ fun App(remote: Remote) = Theme {
                     remote.suggestion?.let { return@BoxWithConstraints Suggestion(remote, it) }
                     if (remote.screen == Screen.Settings) return@BoxWithConstraints Settings(remote)
 
-                    val transcribing = remote.voice.state == Mic.Transcribing
-                    val sending = remote.pending && remote.turn == null
-                    val waiting = remote.waitingForReply
-                    if (transcribing || sending || waiting) Loading(Modifier.align(Alignment.Center))
                     when {
-                        transcribing -> Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) {
-                            Action(Symbol.Close, label = "Cancel transcription") { remote.voice.cancel() }
+                        remote.voice.state == Mic.Transcribing -> {
+                            Loading(Modifier.align(Alignment.Center))
+                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) {
+                                Action(Symbol.Close, label = "Cancel transcription") { remote.voice.cancel() }
+                            }
                         }
-                        sending -> Unit
+                        remote.onHome && remote.pending -> Loading(Modifier.align(Alignment.Center))
                         remote.onHome -> Home(remote)
-                        else -> Conversation(remote, maxWidth >= 780.dp, waiting)
+                        else -> Conversation(remote, maxWidth >= 780.dp)
                     }
                 }
             }

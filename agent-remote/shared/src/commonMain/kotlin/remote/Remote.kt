@@ -84,10 +84,8 @@ class Remote(
     private var retry: Outgoing? = null
     val editor get() = drafts.getOrPut(key) { Draft() }
     private val busy get() = pending || turn?.busy == true || selected?.busy == true
-    val waitingForReply get() = turn?.let {
-        it.busy && selected?.waiting != true && it.answer.isBlank() && it.approval == null && it.error.isBlank() &&
-            !it.queued && it.steers.isEmpty() && editor.text.isBlank()
-    } ?: (screen == Screen.Turn && loading)
+    internal var sending by mutableStateOf<Turn?>(null)
+        private set
     val activeTurn get() = turn?.takeIf { isCodex && it.canStop }
     private val ready get() = connected && !loading && !pending && !picking
     val canRecord get() = visible && ready && targetProvider in providers
@@ -264,7 +262,7 @@ class Remote(
         if (active) {
             if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && !picking && editor.empty) reset()
             openingResult = false
-            watch(force = true)
+            if (sending == null) watch(force = true)
         } else {
             expanded = false
             leaving()
@@ -342,7 +340,7 @@ class Remote(
         watch(true)
     }
 
-    val onHome get() = screen == Screen.Home && destination == null
+    val onHome get() = screen == Screen.Home && destination == null && sending == null
     val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || suggestion != null || voice.state != Mic.Off)
 
     fun back() {
@@ -395,14 +393,12 @@ class Remote(
         retry = outgoing
         suggestion = null
         watcher?.cancel()
-        val previousTurn = turn
-        if (target == null) turn = null
+        sending = outgoing.preview(target)
         action {
             try {
                 val sent = outgoing.deliver(connection)
                 retry = null
                 if (sent.summary.isNotBlank() || sent.choices.isNotEmpty()) {
-                    turn = previousTurn
                     if (sent.summary.isNotBlank()) editor.text = ""
                     suggestion = sent
                     return@action
@@ -413,8 +409,7 @@ class Remote(
                 destination = null
                 selected = session
                 focus = session.key
-                if (sent.turn != null) turn = sent.turn
-                loading = turn == null
+                turn = sent.turn ?: sending
                 if (sent.turn != null && !sent.inspect) {
                     editor.text = sent.text
                     editor.shared = message.shared
@@ -423,10 +418,10 @@ class Remote(
                 screen = Screen.Turn
                 if (!visible) leaving()
             } catch (e: Exception) {
-                turn = previousTurn
                 if (e is Problem) retry = null
                 throw e
             } finally {
+                sending = null
                 watch()
             }
         }

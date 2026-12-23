@@ -18,9 +18,9 @@ import remote.*
 import remote.composer.Composer
 
 @Composable
-fun Conversation(remote: Remote, wide: Boolean, waiting: Boolean) {
-    val turn = remote.turn
-    val destination = remote.destination
+fun Conversation(remote: Remote, wide: Boolean) {
+    val turn = remote.sending ?: remote.turn
+    val destination = remote.destination?.takeIf { turn == null }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -43,13 +43,14 @@ fun Conversation(remote: Remote, wide: Boolean, waiting: Boolean) {
             }
         }
         Box(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()) {
-            if (waiting || destination != null) return@Box
+            if (destination != null) return@Box
             if (turn == null) {
-                Text("No messages yet.", Modifier.padding(24.dp), color = colors.onSurfaceVariant)
+                if (remote.loading) Loading(Modifier.align(Alignment.Center))
+                else Text("No messages yet.", Modifier.padding(24.dp), color = colors.onSurfaceVariant)
             } else key(remote.key, turn.id) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(horizontal = if (wide) 40.dp else 23.dp, vertical = if (wide) 32.dp else 12.dp)) {
-                    if (remote.writerConflict) {
+                    if (remote.writerConflict && remote.sending == null) {
                         Text("Started separately because the original is in use.", color = colors.onSurfaceVariant, fontSize = 14.sp)
                         Spacer(Modifier.height(16.dp))
                     }
@@ -73,6 +74,7 @@ fun Conversation(remote: Remote, wide: Boolean, waiting: Boolean) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Brand(20)
                         Text(when {
+                            remote.sending != null -> "Sending…"
                             turn.approval != null -> "Needs approval"
                             remote.selected?.waiting == true -> "Waiting for input in Codex"
                             turn.queued -> "Working · Message queued"
