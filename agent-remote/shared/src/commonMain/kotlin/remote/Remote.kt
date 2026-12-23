@@ -75,6 +75,7 @@ class Remote(
     private val drafts = mutableMapOf<String, Draft>()
     private var client: Connection? = null
     private var watcher: Job? = null
+    private var results: Job? = null
     private var homeVersion = 0L
     internal var visible by mutableStateOf(false)
         private set
@@ -105,6 +106,11 @@ class Remote(
     private fun connect(link: String) {
         homeVersion = 0L
         client = Connection(device, link)
+        results = scope.launch {
+            resultUpdates.collect {
+                if (visible && onHome && !pending) watch()
+            }
+        }
         screen = Screen.Home
         watch()
     }
@@ -474,6 +480,7 @@ class Remote(
     }
 
     fun close() {
+        results?.cancel()
         watcher?.cancel()
         voice.cancel()
         client?.close()
