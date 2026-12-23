@@ -17,6 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -45,16 +47,16 @@ internal fun ComposerMenu(remote: Remote) {
         containerColor = colors.surface,
         dragHandle = null
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 6.dp, end = 8.dp),
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text("New conversation", Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            MenuHeading("New conversation", Modifier.weight(1f))
             Action(Symbol.Close) { open = false }
         }
         val preferred = remote.destination?.provider ?: remote.provider
         var selected by remember { mutableStateOf(preferred) }
         val provider = selected.takeIf(remote::canStart) ?: remote.providers.keys.firstOrNull(remote::canStart)
         Providers(remote, provider) { selected = it }
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = colors.outlineVariant)
+        Spacer(Modifier.height(8.dp))
         if (remote.directory.projects.isEmpty()) {
             LaunchedEffect(Unit) {
                 remote.loadProjects()
@@ -80,7 +82,10 @@ internal fun ComposerMenu(remote: Remote) {
             }
         }
         if (remote.canAttach) {
-            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = colors.outlineVariant)
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp),
+                color = colors.outlineVariant)
+            MenuHeading("Attach to message")
+            Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 for (source in Attachment.entries) {
                     if (source == Attachment.Camera && !remote.cameraAvailable) continue
@@ -101,6 +106,13 @@ internal fun ComposerMenu(remote: Remote) {
             }
         }
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun MenuHeading(title: String, modifier: Modifier = Modifier) {
+    Box(modifier.padding(start = 20.dp).semantics(mergeDescendants = true) { heading() }) {
+        Eyebrow(title)
     }
 }
 
