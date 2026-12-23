@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "rex-notifications",
+  "version": "1.0.0",
+  "description": "Show the Codex conversation title and a reply preview in Rex notifications on macOS.",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json"
+    }
+  }
+}

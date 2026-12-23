@@ -15,6 +15,7 @@ A small collection of things I'm building and experimenting with.
 - [Clipboard](./clipboard/README.md) — encrypted clipboard history for macOS.
 - [Agent Bridge](./agent-bridge/README.md) — connect signed-in websites to local CLI agents.
 - [Overlay](./overlay/README.md) — an Android screen overlay for background audio.
+- [Rex Notifications](./rex/README.md) — Codex conversation titles and reply previews in Rex on macOS.
 - [Voice](./voice/README.md) — private, local dictation.
 
 ## Site
