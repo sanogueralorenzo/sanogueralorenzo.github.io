@@ -2,19 +2,15 @@ package remote
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,12 +50,7 @@ fun Conversation(remote: Remote, wide: Boolean) {
             Text(session?.title ?: "Session", Modifier.weight(1f).clickable { editing = true }.padding(
                 start = if (wide) 18.dp else 2.dp, top = 11.dp, bottom = 11.dp), fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (wide || remote.turns.size <= 1) Action(Symbol.Edit) { editing = true }
-            if (remote.turns.size > 1) {
-                Action(Symbol.Earlier, remote.offset < remote.turns.lastIndex) { remote.offset++ }
-                Text("${remote.turns.size - remote.offset} / ${remote.turns.size}", fontSize = 12.sp, color = colors.onSurfaceVariant)
-                Action(Symbol.Later, remote.offset > 0) { remote.offset-- }
-            }
+            Action(Symbol.Edit) { editing = true }
         }
         HorizontalDivider(color = colors.outlineVariant)
         remote.goal?.let { goal ->
@@ -70,20 +61,8 @@ fun Conversation(remote: Remote, wide: Boolean) {
                 if (remote.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.primary)
                 else Text("No messages yet.", Modifier.padding(24.dp), color = colors.onSurfaceVariant)
             } else key(remote.key, turn.id) {
-                val scroll = rememberScrollState()
-                Column(Modifier.fillMaxSize().pointerInput(Unit) {
-                    var delta = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { delta = 0f },
-                        onHorizontalDrag = { _, amount -> delta += amount },
-                        onDragEnd = {
-                            if (delta > 68.dp.toPx() && remote.offset < remote.turns.lastIndex) remote.offset++
-                            if (delta < -68.dp.toPx() && remote.offset > 0) remote.offset--
-                        }
-                    )
-                }.verticalScroll(scroll).padding(horizontal = if (wide) 40.dp else 23.dp, vertical = if (wide) 46.dp else 32.dp)) {
-                    Eyebrow(if (remote.offset == 0) "Latest turn" else "Earlier turn", colors.primary)
-                    Spacer(Modifier.height(12.dp))
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = if (wide) 40.dp else 23.dp, vertical = if (wide) 46.dp else 32.dp)) {
                     SelectionContainer {
                         if (turn.question.length < 145) Heading(turn.question, wide)
                         else Text(turn.question, fontSize = 22.sp, lineHeight = 30.sp)
@@ -117,9 +96,7 @@ fun Conversation(remote: Remote, wide: Boolean) {
                 }
             }
         }
-        if (remote.offset > 0) {
-            Pill("Back to latest") { remote.offset = 0 }
-        } else if (turn?.approval != null) {
+        if (turn?.approval != null) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().background(colors.surfaceVariant).padding(16.dp)) {
                 Text(turn.approval, Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()))
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

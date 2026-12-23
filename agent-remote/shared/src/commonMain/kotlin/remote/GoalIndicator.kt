@@ -48,7 +48,7 @@ fun GoalIndicator(remote: Remote, goal: Goal) {
         Text("Goal · " + goal.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tint)
         Text(goal.objective, Modifier.weight(1f), maxLines = 1, fontSize = 13.sp,
             overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
-        Glyph(Symbol.Later, colors.onSurfaceVariant, 16)
+        Glyph(Symbol.GoalDetails, colors.onSurfaceVariant, 16)
     }
     when (panel) {
         Panel.Details -> AlertDialog(

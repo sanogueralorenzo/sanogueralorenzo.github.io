@@ -84,7 +84,7 @@ private fun Settings(remote: Remote) {
         Eyebrow(if (remote.connected) "Connected" else "Offline", if (remote.connected) colors.secondary else colors.primary)
         Heading(remote.computer.ifEmpty { "Your computer" })
         Text(remote.providers.joinToString("   ·   ") { it.displayName() }.ifEmpty { "No agents available" })
-        Text("Previous turns and drafts stay in memory on this device. Each CLI keeps its own session history on the computer.",
+        Text("Agent Remote shows only the latest turn. Unsent drafts stay in memory on this device. Your computer keeps the full session history.",
             color = colors.onSurfaceVariant)
         Text("Dictation sends a recording to your computer for transcription through your ChatGPT account. Review the text before sending.",
             color = colors.onSurfaceVariant)

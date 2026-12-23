@@ -1,6 +1,6 @@
 # Agent Remote
 
-Use your computer’s Codex sessions from Android, iOS, desktop or the web. A new message replaces the visible turn. Swipe or use the arrows to revisit up to 50 turns seen in this app session. Drafts and earlier turns stay in memory. Codex keeps its own history.
+Use your computer’s Codex sessions from Android, iOS, desktop or the web. Agent Remote shows only the latest turn. Unsent drafts stay in memory on this device. Codex keeps the full session history on your computer.
 
 ## Host
 

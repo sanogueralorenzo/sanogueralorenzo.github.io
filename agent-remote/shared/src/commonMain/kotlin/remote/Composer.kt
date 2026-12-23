@@ -22,7 +22,6 @@ import kotlinx.coroutines.delay
 @Composable
 fun Composer(remote: Remote) {
     val mic = remote.mic
-    val latest = remote.turns.lastOrNull()
     val ready = remote.canSubmit && remote.draft.isNotBlank()
     Row(Modifier.widthIn(max = 648.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp)
         .border(1.dp, if (mic != Mic.Off) colors.primary else colors.onSurface.copy(.23f), RoundedCornerShape(28.dp))
@@ -41,7 +40,6 @@ fun Composer(remote: Remote) {
             val hint = when {
                 remote.screen == Screen.New -> "What should we work on?"
                 remote.steering -> "Steer Codex…"
-                remote.offset > 0 -> "Reply to latest…"
                 else -> "Follow up…"
             }
             key(remote.key) {
@@ -66,7 +64,7 @@ fun Composer(remote: Remote) {
                 TextButton(enabled = ready, onClick = { remote.send() }) { Text("Steer") }
             }
         }
-        if (latest?.canStop == true) Action(Symbol.Stop, remote.connected && !remote.pending, true) { remote.command("stop") }
+        if (remote.turn?.canStop == true) Action(Symbol.Stop, remote.connected && !remote.pending, true) { remote.command("stop") }
         else if (mic == Mic.Off) Action(Symbol.Send, ready, true) { remote.send() }
     }
 }
