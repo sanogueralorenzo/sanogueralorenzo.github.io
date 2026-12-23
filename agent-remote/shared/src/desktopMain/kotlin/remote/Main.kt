@@ -15,7 +15,7 @@ fun main() = application {
         remote.start("")
         onDispose { remote.close() }
     }
-    Window(onCloseRequest = ::exitApplication, title = "Agent Remote",
+    Window(onCloseRequest = ::exitApplication, title = "Agent Remote", icon = RemoteIcon,
         state = rememberWindowState(width = 1080.dp, height = 760.dp)) {
         App(remote)
     }

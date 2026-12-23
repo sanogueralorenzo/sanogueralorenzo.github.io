@@ -64,7 +64,7 @@ private fun Suggestion(remote: Remote, result: Result) {
         horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.weight(1f).widthIn(max = 540.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center) {
-            Glyph(Symbol.Brand, colors.primary, 24)
+            Brand(28)
             Spacer(Modifier.height(20.dp))
             Heading(if (result.choices.isEmpty()) "Right now" else "Which task?")
             Spacer(Modifier.height(20.dp))
@@ -90,7 +90,7 @@ private fun Pairing(remote: Remote) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 510.dp).verticalScroll(rememberScrollState()).padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Glyph(Symbol.Brand, colors.primary, 36)
+            Brand(42)
             Eyebrow("Agent Remote")
             Heading("Connect your computer", true)
             Text("Paste a single-use link from your Agent Remote host. Only pair a computer you trust.",

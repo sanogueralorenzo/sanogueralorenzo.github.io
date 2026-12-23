@@ -54,7 +54,7 @@ fun Theme(content: @Composable () -> Unit) {
 }
 
 enum class Symbol(val label: String) {
-    Brand("Agent Remote"), Back("Back"),
+    Back("Back"),
     Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"),
     Settings("Connection settings"), Keyboard("Write")
 }
@@ -67,7 +67,6 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
         fun line(x: Int, y: Int, a: Int, b: Int, w: Float = 1.8f) =
             drawLine(color, Offset(x*u, y*u), Offset(a*u, b*u), w*u, StrokeCap.Round)
         when (icon) {
-            Symbol.Brand -> { line(2,14,8,4,3.6f); line(7,20,18,2,3.6f); line(16,21,22,11,3.6f) }
             Symbol.Back -> { line(4,12,20,12); line(4,12,11,5); line(4,12,11,19) }
             Symbol.Send -> { line(12,20,12,4); line(5,11,12,4); line(12,4,19,11) }
             Symbol.Close -> { line(6,6,18,18); line(6,18,18,6) }

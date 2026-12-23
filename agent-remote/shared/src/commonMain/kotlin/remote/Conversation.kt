@@ -58,7 +58,7 @@ fun Conversation(remote: Remote, wide: Boolean, waiting: Boolean) {
                     }
                     Spacer(Modifier.height(32.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Glyph(Symbol.Brand, colors.primary, 16)
+                        Brand(20)
                         Text(when {
                             turn.approval != null -> "Needs approval"
                             turn.queued -> "Working · Message queued"
