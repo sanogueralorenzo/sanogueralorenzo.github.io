@@ -43,8 +43,11 @@ fun Composer(remote: Remote) {
             focus.requestFocus()
         }
     }
-    val shape = RoundedCornerShape(30.dp)
-    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+    val followUp = remote.screen == Screen.Turn
+    val inset = if (followUp) 3.dp else 6.dp
+    val shape = RoundedCornerShape(24.dp + inset)
+    Column(Modifier.widthIn(max = if (followUp) 560.dp else 640.dp).fillMaxWidth()
+        .padding(horizontal = if (followUp) 24.dp else 16.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         remote.shared?.let { content ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -64,7 +67,7 @@ fun Composer(remote: Remote) {
                 maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
         }
         Row(Modifier.clip(shape).background(colors.surfaceVariant).border(1.dp, colors.outlineVariant, shape)
-            .animateContentSize(alignment = Alignment.Center).padding(6.dp),
+            .animateContentSize(alignment = Alignment.Center).padding(inset),
             verticalAlignment = Alignment.Bottom) {
             if (recording) {
                 Action(Symbol.Close) { remote.cancelVoice() }
@@ -123,9 +126,10 @@ private fun Writing(remote: Remote, modifier: Modifier, enabled: Boolean) {
     val editor = remote.editor
     val field = editor.input
     LaunchedEffect(editor) { editor.detectPaste() }
-    val hint = if (remote.screen == Screen.Home) "Message…" else "Follow up…"
+    val home = remote.screen == Screen.Home
     BasicTextField(state = field, enabled = enabled, modifier = modifier.heightIn(min = 48.dp)
-        .onFocusChanged { if (it.isFocused) remote.typing() }.semantics { contentDescription = hint }.onPreviewKeyEvent {
+        .onFocusChanged { if (it.isFocused) remote.typing() }
+        .semantics { contentDescription = if (home) "Message" else "Follow up" }.onPreviewKeyEvent {
             if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)) {
                 remote.send(queue = remote.activeTurn != null && it.isShiftPressed)
                 true
@@ -134,7 +138,7 @@ private fun Writing(remote: Remote, modifier: Modifier, enabled: Boolean) {
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5), cursorBrush = SolidColor(colors.primary),
         decorator = { inner ->
             Box(Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                if (field.text.isEmpty()) Text(hint, color = colors.onSurfaceVariant, fontSize = 17.sp, maxLines = 1)
+                if (home && field.text.isEmpty()) Text("Message…", color = colors.onSurfaceVariant, fontSize = 17.sp, maxLines = 1)
                 inner()
             }
         })
