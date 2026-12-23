@@ -19,15 +19,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -70,14 +79,21 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
             AnchoredDraggableState(remote.expanded, DraggableAnchors { true at 0f; false at travel })
         }
         val threshold = with(density) { minOf(48.dp.toPx(), travel / 2) }
-        val fling = remember(sheet, threshold) { SheetFling(sheet, travel, threshold) }
+        val gestures = remember(sheet, threshold) { SheetGestures(sheet, travel, threshold, scope) }
         LaunchedEffect(sheet, remote.expanded) {
             if (sheet.settledValue != remote.expanded) sheet.animateTo(remote.expanded, SheetMotion)
         }
         LaunchedEffect(sheet) {
             snapshotFlow { sheet.settledValue }.drop(1).collect { remote.expanded = it }
         }
-        Box(Modifier.fillMaxSize().anchoredDraggable(sheet, Orientation.Vertical, flingBehavior = fling)) {
+        Box(Modifier.fillMaxSize()
+            .anchoredDraggable(sheet, Orientation.Vertical, flingBehavior = gestures)
+            .nestedScroll(gestures)
+            .pointerInput(gestures) {
+                awaitPointerEventScope {
+                    while (true) gestures.onPointerEvent(awaitPointerEvent())
+                }
+            }) {
             Column(Modifier.fillMaxSize().graphicsLayer { translationY = sheet.requireOffset() }) {
                 SheetHandle(sheet) { scope.launch { sheet.animateTo(!sheet.targetValue, SheetMotion) } }
                 Box(Modifier.fillMaxSize()) {
@@ -89,16 +105,52 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
     }
 }
 
-private class SheetFling(
+private class SheetGestures(
     private val sheet: AnchoredDraggableState<Boolean>,
     private val travel: Float,
-    private val threshold: Float
-) : FlingBehavior {
+    private val threshold: Float,
+    private val scope: CoroutineScope
+) : FlingBehavior, NestedScrollConnection {
+    private var canPull = false
+
+    fun onPointerEvent(event: PointerEvent) {
+        if (event.type == PointerEventType.Press) canPull = true
+        if (event.type != PointerEventType.Scroll) return
+        canPull = false
+        val change = event.changes.first()
+        val open = change.scrollDelta.y > 0f
+        if (change.isConsumed || change.scrollDelta.y == 0f || open == sheet.settledValue || sheet.isAnimationRunning) return
+        change.consume()
+        scope.launch { sheet.animateTo(open, SheetMotion) }
+    }
+
+    private fun shouldOpen(velocity: Float): Boolean {
+        val projected = sheet.requireOffset() + velocity * .1f
+        return if (sheet.settledValue) projected < threshold else projected < travel - threshold
+    }
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || available.y >= 0f || sheet.requireOffset() == 0f) return Offset.Zero
+        return Offset(0f, sheet.dispatchRawDelta(available.y))
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput) return Offset.Zero
+        if (consumed.y != 0f) canPull = false
+        if (!canPull || available.y <= 0f) return Offset.Zero
+        return Offset(0f, sheet.dispatchRawDelta(available.y))
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        canPull = false
+        if (sheet.requireOffset() == 0f) return Velocity.Zero
+        sheet.animateTo(shouldOpen(available.y), SheetMotion)
+        return Velocity(0f, available.y)
+    }
+
     override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
         val offset = sheet.requireOffset()
-        val projected = offset + initialVelocity * .1f
-        val open = if (sheet.settledValue) projected < threshold else projected < travel - threshold
-        val target = if (open) 0f else travel
+        val target = if (shouldOpen(initialVelocity)) 0f else travel
         if (target == offset) return 0f
         animate(offset, target, animationSpec = SheetMotion) { position, _ ->
             scrollBy(position - sheet.requireOffset())

@@ -30,7 +30,7 @@ internal fun Conversations(remote: Remote, now: Long, expanded: Boolean, modifie
     val directory = remote.directory
     val recent = if (expanded) directory.recent.takeWhile { now - it.updated < 24.hours.inWholeMilliseconds }
         else directory.latest
-    LazyColumn(modifier) {
+    LazyColumn(modifier, userScrollEnabled = expanded) {
         if (expanded && directory.pinned.isNotEmpty()) {
             item { Box(Modifier.padding(8.dp)) { Eyebrow("Pinned", colors.primary) } }
             items(directory.pinned, key = { it.key }) { Shortcut(remote, it, now, expanded) }
