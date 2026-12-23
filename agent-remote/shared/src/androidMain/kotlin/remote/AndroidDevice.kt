@@ -9,6 +9,11 @@ class AndroidDevice(private val context: Context, private val permission: suspen
     private val credential = File(context.noBackupFilesDir, "connection")
     private val audio = File(context.cacheDir, "dictation.m4a")
     private var recorder: MediaRecorder? = null
+    private val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    override var recentHours: Int
+        get() = settings.getInt("recentHours", 0)
+        set(value) { settings.edit().putInt("recentHours", value).apply() }
 
     override fun engine(certificate: String) = transport(certificate)
     override fun load() = if (credential.exists()) credential.readText() else ""

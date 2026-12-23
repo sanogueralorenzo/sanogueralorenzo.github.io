@@ -81,6 +81,7 @@ data class HostReply(
 data class Recording(val type: String, val bytes: ByteArray)
 
 interface Device {
+    var recentHours: Int
     fun load(): String
     fun save(value: String)
     fun engine(certificate: String): HttpClientEngine

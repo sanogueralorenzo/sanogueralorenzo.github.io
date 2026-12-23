@@ -31,6 +31,10 @@ interface Phone {
 }
 
 private class IOSDevice(val phone: Phone) : Device {
+    override var recentHours: Int
+        get() = NSUserDefaults.standardUserDefaults.integerForKey("recentHours").toInt()
+        set(value) { NSUserDefaults.standardUserDefaults.setInteger(value.toLong(), forKey = "recentHours") }
+
     override fun load() = phone.load()
     override fun save(value: String) = phone.save(value)
     override fun engine(certificate: String) = Darwin.create {

@@ -3,6 +3,7 @@ package remote
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.prefs.Preferences
 import javax.sound.sampled.AudioFileFormat
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioInputStream
@@ -20,6 +21,11 @@ class DesktopDevice : Device {
     private var worker: Thread? = null
     @Volatile private var peak = 0f
     private var buffer = ByteArrayOutputStream()
+    private val settings = Preferences.userRoot().node("com/sanogueralorenzo/agentremote")
+
+    override var recentHours: Int
+        get() = settings.getInt("recentHours", 0)
+        set(value) { settings.putInt("recentHours", value) }
 
     override fun load() = if (credential.exists()) credential.readText() else ""
     override fun save(value: String) {

@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.time.Duration.Companion.hours
 import remote.*
 
-private enum class Filter(val label: String) { All("All"), Recent("Recent · 48h"), Pinned("Pinned") }
+private enum class Filter { All, Recent, Pinned }
 
 private val CommandGap = 8.dp
 private val CommandStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
@@ -37,6 +37,7 @@ private val CommandStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontW
 @Composable
 internal fun History(remote: Remote, now: Long, width: Dp, modifier: Modifier) {
     val directory = remote.directory
+    val recentHours = remote.recentHours
     var filter by remember { mutableStateOf(if (directory.latest.isEmpty()) Filter.All else Filter.Recent) }
     val measure = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -49,9 +50,9 @@ internal fun History(remote: Remote, now: Long, width: Dp, modifier: Modifier) {
         }
     }
     Column(modifier) {
-        Filters(filter) { filter = it }
+        Filters(filter, recentHours) { filter = it }
         key(filter) {
-            val cutoff = now - 48.hours.inWholeMilliseconds
+            val cutoff = now - recentHours.hours.inWholeMilliseconds
             fun visible(sessions: List<Session>) = if (filter == Filter.All) sessions else sessions.takeWhile { it.updated > cutoff }
             var collapsed by remember { mutableStateOf(emptySet<String>()) }
             LazyColumn(Modifier.fillMaxSize()) {
@@ -87,7 +88,7 @@ internal fun History(remote: Remote, now: Long, width: Dp, modifier: Modifier) {
                     }
                     items(other, key = { it.key }) { Shortcut(remote, it, now) }
                 } else if (!hasProjects && directory.pinned.isEmpty()) {
-                    item { EmptyHistory("No conversations in the last 48 hours") }
+                    item { EmptyHistory("No conversations in the last $recentHours hours") }
                 }
             }
         }
@@ -95,7 +96,7 @@ internal fun History(remote: Remote, now: Long, width: Dp, modifier: Modifier) {
 }
 
 @Composable
-private fun Filters(selected: Filter, select: (Filter) -> Unit) {
+private fun Filters(selected: Filter, hours: Int, select: (Filter) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically) {
         for (filter in Filter.entries) {
@@ -106,7 +107,8 @@ private fun Filters(selected: Filter, select: (Filter) -> Unit) {
                 .padding(vertical = 7.dp)
                 .then(if (active) Modifier.background(colors.onSurface, CircleShape) else Modifier),
                 contentAlignment = Alignment.Center) {
-                Text(filter.label, style = CommandStyle, color = if (active) colors.surface else colors.onSurfaceVariant)
+                val label = if (filter == Filter.Recent) "Recent · ${hours}h" else filter.name
+                Text(label, style = CommandStyle, color = if (active) colors.surface else colors.onSurfaceVariant)
             }
         }
     }

@@ -3,6 +3,8 @@ history.replaceState(null, '', location.pathname)
 function invitation() { return link }
 function readConnection() { return sessionStorage.getItem('host') || '' }
 function saveConnection(value) { sessionStorage.setItem('host', value) }
+function readRecentHours() { return Number(localStorage.getItem('recentHours')) }
+function saveRecentHours(hours) { localStorage.setItem('recentHours', hours) }
 
 let recorder
 let meter

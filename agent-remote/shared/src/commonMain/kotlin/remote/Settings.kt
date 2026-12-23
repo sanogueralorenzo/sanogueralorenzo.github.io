@@ -44,6 +44,8 @@ fun Pairing(remote: Remote) {
     }
 }
 
+internal val recentWindows = listOf(6, 12, 24, 48)
+
 @Composable
 fun Settings(remote: Remote) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
@@ -56,6 +58,12 @@ fun Settings(remote: Remote) {
                 remote.providers.forEach { (id, label) ->
                     Pill(label, active = remote.provider == id) { remote.provider = id }
                 }
+            }
+        }
+        Eyebrow("Recent window")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (hours in recentWindows) {
+                Pill("${hours}h", active = remote.recentHours == hours) { remote.setRecentWindow(hours) }
             }
         }
         Eyebrow("Default folder")

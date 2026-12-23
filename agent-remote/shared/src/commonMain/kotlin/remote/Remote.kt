@@ -1,6 +1,7 @@
 package remote
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
@@ -39,6 +40,14 @@ class Remote(
     var directory by mutableStateOf(Directory())
         private set
     internal var expanded by mutableStateOf(false)
+    internal var recentHours by mutableIntStateOf(device.recentHours.takeIf { it in recentWindows } ?: 12)
+        private set
+
+    internal fun setRecentWindow(hours: Int) {
+        device.recentHours = hours
+        recentHours = hours
+    }
+
     var providers by mutableStateOf(emptyMap<String, String>())
         private set
     private var defaultProvider by mutableStateOf("codex")
