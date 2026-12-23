@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
 import { commandFor, defaultProvider, inProject, projectFor } from './config.mjs'
+import { conversations } from './home.mjs'
 
 const filler = new Set(('the and for are can you could would please let lets want need about from that this with where what ' +
   'were have has was our your its how into work working continue resume open find pick back again thread session ' +
@@ -67,10 +68,11 @@ async function matches(text, recent, api, folder) {
   return []
 }
 
-export async function route({ action, key, provider, text, shared, focus, choice }, providers, scan) {
+export async function route({ action, key, provider, text, shared, focus, choice, project }, providers, scan) {
   let question = text?.trim()
   if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
-  const automatic = !key && action === 'send'
+  if (project !== undefined && (key || action !== 'send' || choice)) throw Error('Choose a project or a thread.')
+  const automatic = !key && action === 'send' && project === undefined
   if (automatic) {
     const command = commandFor(question)
     provider = command?.provider || provider || defaultProvider
@@ -80,13 +82,19 @@ export async function route({ action, key, provider, text, shared, focus, choice
   const api = providers[provider]
   if (!api?.send) throw Error('Agent unavailable on host: ' + provider)
   if (shared && !api.steer) throw Error('Sharing requires Codex.')
-  const purpose = !shared && api.active && action !== 'queue' && intent(question)
+  const purpose = project === undefined && !shared && api.active && action !== 'queue' && intent(question)
   if (purpose === 'overview') return { summary: await overview(api) }
   const target = { api, provider, question, key, automatic, inspect: purpose === 'progress' }
   if (key || action !== 'send') return target
 
   const { sessions, available } = await scan()
   if (!available.includes(provider)) throw Error('Agent unavailable on host: ' + provider)
+  if (project !== undefined) {
+    if (!conversations(sessions.values(), available).projects.some(p => p.id === project))
+      throw Error('Project unavailable. Refresh and try again.')
+    return { ...target, folder: project }
+  }
+
   const instruction = question.replace(/https?:\/\/\S+/gi, ' ').trim()
   target.folder = projectFor(instruction)
   if (choice === 'new') return target

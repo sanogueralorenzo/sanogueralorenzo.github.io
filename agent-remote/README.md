@@ -51,7 +51,8 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-- **Home** opens with the latest three conversations. Swipe up on the list for pins and conversations from the last 24 hours. Pull down at the top to collapse, or tap the divider to toggle.
+- **Home** opens with the latest three conversations. Swipe up or tap the divider for **Recent** (48 hours), **All** (including inactive projects), or **Pinned** only. Pins stay visible in every filter. Pull down at the top to collapse.
+- **Projects** group conversations by folder. Tap the project name to fold its history. Tap a command beside **New** to compose in that project with that provider. Sending starts a fresh conversation there without automatic routing.
 - **Routing** uses the request on Home. “New thread” starts fresh and “Last thread” resumes the latest. An open conversation keeps its provider and folder. If another client holds the write lock, an automatic match starts separately in that folder.
 - **Dictation** uses ChatGPT. The arrow sends, × cancels, and the square appends speech to existing text for review. Leaving the app cancels recording.
 - **Delivery** checks for a receipt after a lost response. Unconfirmed messages stay in the draft. Allow mobile notifications for results and approvals while away. Tap to open the task. Background delivery can be delayed.

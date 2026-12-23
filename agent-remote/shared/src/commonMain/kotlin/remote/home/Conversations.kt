@@ -20,31 +20,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.time.Duration.Companion.hours
 import remote.*
 
 internal val RecentHeight = 48.dp
 
 @Composable
-internal fun Conversations(remote: Remote, now: Long, expanded: Boolean, modifier: Modifier) {
-    val directory = remote.directory
-    val recent = if (expanded) directory.recent.takeWhile { now - it.updated < 24.hours.inWholeMilliseconds }
-        else directory.latest
-    LazyColumn(modifier, userScrollEnabled = expanded) {
-        if (expanded && directory.pinned.isNotEmpty()) {
-            item { Box(Modifier.padding(8.dp)) { Eyebrow("Pinned", colors.primary) } }
-            items(directory.pinned, key = { it.key }) { Shortcut(remote, it, now, expanded) }
-        }
-        if (expanded && recent.isNotEmpty()) {
-            item { Box(Modifier.padding(8.dp)) { Eyebrow("Recent") } }
-        }
-        items(recent, key = { it.key }) { Shortcut(remote, it, now, expanded) }
-        if (expanded && recent.isEmpty() && directory.pinned.isEmpty()) {
-            item {
-                Text("No conversations in the last 24 hours", Modifier.padding(8.dp),
-                    color = colors.onSurfaceVariant, fontSize = 14.sp)
-            }
-        }
+internal fun Latest(remote: Remote, now: Long, modifier: Modifier) {
+    LazyColumn(modifier, userScrollEnabled = false) {
+        items(remote.directory.latest, key = { it.key }) { Shortcut(remote, it, now, expanded = false) }
     }
 }
 
@@ -56,7 +39,7 @@ private fun age(minutes: Long) = when {
 }
 
 @Composable
-private fun Shortcut(remote: Remote, session: Session, now: Long, expanded: Boolean) {
+internal fun Shortcut(remote: Remote, session: Session, now: Long, expanded: Boolean = true) {
     Row(Modifier.fillMaxWidth().heightIn(min = RecentHeight).clip(RoundedCornerShape(12.dp))
         .semantics {
             contentDescription = session.provider.displayName() + ", " + session.title

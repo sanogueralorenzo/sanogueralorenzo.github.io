@@ -16,6 +16,8 @@ import remote.composer.Outgoing
 
 enum class Screen { Pair, Home, Turn, Settings }
 
+data class Destination(val id: String, val name: String, val provider: String)
+
 class Remote(
     private val device: Device,
     private val scope: CoroutineScope,
@@ -30,7 +32,9 @@ class Remote(
     var writerConflict by mutableStateOf(false)
         private set
     val key get() = selected?.key.orEmpty()
-    val targetProvider get() = selected?.provider ?: provider
+    var destination by mutableStateOf<Destination?>(null)
+        private set
+    val targetProvider get() = selected?.provider ?: destination?.provider ?: provider
     private val isCodex get() = selected?.provider?.substringBefore('-') == "codex"
     var directory by mutableStateOf(Directory())
         private set
@@ -126,6 +130,14 @@ class Remote(
     fun openResult(thread: String) {
         if (!thread.matches(Regex("(?:codex|claude)(?:-[a-z][a-z0-9_-]*)?:[a-f0-9-]{36}"))) return
         openThread(thread)
+    }
+
+    fun canStart(agent: String) = canSubmit && agent in providers && (shared == null || agent.startsWith("codex"))
+
+    fun startProject(project: Project, agent: String) {
+        if (!canStart(agent)) return
+        notice = ""
+        destination = Destination(project.id, project.name, agent)
     }
 
     fun openRecent(session: Session) {
@@ -256,7 +268,7 @@ class Remote(
         watch(true)
     }
 
-    val onHome get() = screen == Screen.Home
+    val onHome get() = screen == Screen.Home && destination == null
     val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || suggestion != null || voice.state != Mic.Off)
 
     fun back() {
@@ -287,6 +299,7 @@ class Remote(
     private fun reset() {
         expanded = false
         if (drafts[key]?.text?.isEmpty() == true) drafts.remove(key)
+        destination = null
         selected = null
         suggestion = null
         writerConflict = false
@@ -302,7 +315,7 @@ class Remote(
         if (queue && target == null) return
         val connection = client ?: return
         val message = Outgoing(
-            key = key, text = question, provider = targetProvider,
+            key = key, text = question, provider = targetProvider, project = destination?.id,
             focus = focus, choice = choice, shared = shared, turn = target?.id, queue = queue
         )
         val outgoing = retry?.takeIf { it == message } ?: message
@@ -323,6 +336,7 @@ class Remote(
                 }
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
                 editor.text = ""
+                destination = null
                 selected = session
                 focus = session.key
                 if (sent.turn != null) turn = sent.turn

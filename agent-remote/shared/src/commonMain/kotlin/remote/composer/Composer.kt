@@ -37,6 +37,9 @@ fun Composer(remote: Remote) {
     val editable = !remote.pending && !appending
     val focus = remember { FocusRequester() }
     var focusAfterVoice by remember(remote.key) { mutableStateOf(false) }
+    LaunchedEffect(remote.destination) {
+        if (remote.destination != null && !recording) focus.requestFocus()
+    }
     LaunchedEffect(remote.voice.state) {
         if (focusAfterVoice && remote.voice.state == Mic.Off) {
             focusAfterVoice = false
@@ -129,7 +132,7 @@ private fun Writing(remote: Remote, modifier: Modifier, enabled: Boolean) {
     val editor = remote.editor
     val field = editor.input
     LaunchedEffect(editor) { editor.detectPaste() }
-    val home = remote.onHome
+    val home = remote.screen == Screen.Home
     BasicTextField(state = field, enabled = enabled, modifier = modifier.heightIn(min = 48.dp)
         .semantics { contentDescription = if (home) "Message" else "Follow up" }.onPreviewKeyEvent {
             if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)) {

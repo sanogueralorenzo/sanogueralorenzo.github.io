@@ -25,33 +25,44 @@ function projectRoot(cwd) {
   }
 }
 
-function projectName(cwd) {
-  if (cwd === homedir()) return 'Home'
-  const folder = projectRoot(cwd)
-  if (folder === undefined) return
-  if (!folder) return basename(cwd) || 'Root'
-  const parent = roots.find(root => root !== homedir() && folder.startsWith(root + sep))
-  return parent ? relative(dirname(parent), folder) : basename(folder) || 'Root'
+function projectName(id, paths) {
+  if (id === homedir()) return 'Home'
+  const repo = paths.filter(path => path !== homedir() && id.startsWith(path + sep)).sort().at(-1) ?? id
+  let base = dirname(repo)
+  let name = relative(base, id)
+  while (base !== homedir() && base !== dirname(base) && paths.some(path => path !== id && path.endsWith(sep + name))) {
+    base = dirname(base)
+    name = relative(base, id)
+  }
+  return name || 'Root'
 }
 
 export function conversations(sessions, available) {
-  const cutoff = Date.now() - 24 * 60 * 60 * 1000
   const ordered = [...sessions]
     .filter(s => available.includes(s.key.split(':')[0]))
     .sort((a, b) => b.updated - a.updated || b.key.localeCompare(a.key))
   const latest = []
   const pinned = []
-  const recent = []
-  const labels = new Map()
+  const other = []
+  const groups = new Map()
+  const folders = new Map()
   for (const { cwd, key, title, busy, waiting, updated, pinned: pin } of ordered) {
-    if (!cwd || !isAbsolute(cwd) || (!pin && updated <= cutoff && latest.length === 3)) continue
-    if (!labels.has(cwd)) labels.set(cwd, projectName(cwd))
-    const project = labels.get(cwd)
-    if (!project && !pin) continue
-    const item = { key, title, busy, waiting, updated, project: project || basename(cwd) }
+    if (!cwd || !isAbsolute(cwd)) continue
+    if (!folders.has(cwd)) folders.set(cwd, projectRoot(cwd))
+    const folder = folders.get(cwd)
+    if (folder === undefined && !pin) continue
+    const item = { key, title, busy, waiting, updated }
     if (latest.length < 3) latest.push(item)
-    if (pin) pinned.push(item)
-    else if (updated > cutoff) recent.push(item)
+    if (folder && !groups.has(folder)) groups.set(folder, [])
+    if (pin) pinned.push({ ...item, project: folder === homedir() ? 'Home' : basename(folder || cwd) })
+    else if (folder) groups.get(folder).push(item)
+    else other.push({ ...item, project: basename(cwd) || 'Root' })
   }
-  return { latest, pinned, recent }
+  for (const root of roots) {
+    const folder = projectRoot(root)
+    if (folder && !groups.has(folder)) groups.set(folder, [])
+  }
+  const paths = [...groups.keys()]
+  const projects = paths.map(id => ({ id, name: projectName(id, paths), sessions: groups.get(id) }))
+  return { latest, pinned, projects, other }
 }
