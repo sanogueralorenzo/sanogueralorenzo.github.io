@@ -25,16 +25,40 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun Home(remote: Remote) {
-    val pages = remember(remote.recent) { remote.recent.chunked(4) }
-    val shortcuts = pages.isNotEmpty() && remote.shared == null && remote.draft.isBlank() && remote.mic != Mic.Appending
-    val pager = rememberPagerState { pages.size }
-    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(start = 24.dp, top = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Brand(25)
             Spacer(Modifier.weight(1f))
-            if (shortcuts && pager.pageCount > 1) {
+            Action(Symbol.Settings) { remote.settings() }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState(), reverseScrolling = true),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                when {
+                    !remote.connected -> Unit
+                    remote.provider !in remote.providers -> Text("${remote.provider.displayName()} unavailable")
+                    else -> Voice(remote)
+                }
+            }
+            if (remote.recent.isNotEmpty() && remote.shared == null && remote.draft.isBlank() && remote.mic != Mic.Appending) {
+                Recent(remote)
+            }
+        }
+        Composer(remote)
+    }
+}
+
+@Composable
+private fun Recent(remote: Remote) {
+    val pages = remember(remote.recent) { remote.recent.chunked(4) }
+    val pager = rememberPagerState { pages.size }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Eyebrow("Recent")
+            Spacer(Modifier.weight(1f))
+            if (pager.pageCount > 1) {
                 Action(Symbol.Newer, pager.canScrollBackward) {
                     scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
                 }
@@ -42,10 +66,8 @@ fun Home(remote: Remote) {
                     scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                 }
             }
-            Action(Symbol.Settings) { remote.settings() }
         }
-        if (shortcuts) HorizontalPager(pager, Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 20.dp),
-            pageSpacing = 12.dp, verticalAlignment = Alignment.Top) { page ->
+        HorizontalPager(pager, pageSpacing = 12.dp, verticalAlignment = Alignment.Top) { page ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (row in pages[page].chunked(2)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -55,15 +77,6 @@ fun Home(remote: Remote) {
                 }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-            contentAlignment = Alignment.Center) {
-            when {
-                !remote.connected -> Unit
-                remote.provider !in remote.providers -> Text("${remote.provider.displayName()} unavailable")
-                else -> Voice(remote)
-            }
-        }
-        Composer(remote)
     }
 }
 

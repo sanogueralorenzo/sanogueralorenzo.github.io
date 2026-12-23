@@ -25,10 +25,16 @@ fun Voice(remote: Remote) {
         Mic.Transcribing -> return
         Mic.Off, Mic.Appending -> "What’s next?"
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Signal(remote, compact = false)
-        Spacer(Modifier.height(36.dp))
-        Heading(label, true)
+    BoxWithConstraints {
+        if (maxHeight < 48.dp) return@BoxWithConstraints
+        val showSignal = maxHeight >= 280.dp
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (showSignal) {
+                Signal(remote, compact = false)
+                Spacer(Modifier.height(36.dp))
+            }
+            Heading(label, true)
+        }
     }
 }
 
