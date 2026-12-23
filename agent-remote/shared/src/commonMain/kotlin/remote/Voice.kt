@@ -23,7 +23,7 @@ fun Voice(remote: Remote) {
         Mic.Starting -> "Starting mic…"
         Mic.On -> "Listening"
         Mic.Transcribing -> return
-        Mic.Off -> "What’s next?"
+        Mic.Off, Mic.Appending -> "What’s next?"
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Signal(remote, compact = false)
@@ -61,7 +61,7 @@ private fun Timer() {
 @Composable
 private fun Signal(remote: Remote, compact: Boolean) {
     val mic = remote.mic
-    val active = mic != Mic.Off
+    val active = remote.recording
     var frame by remember { mutableIntStateOf(0) }
     val levels = remember(mic) { FloatArray(40) }
     LaunchedEffect(mic) {

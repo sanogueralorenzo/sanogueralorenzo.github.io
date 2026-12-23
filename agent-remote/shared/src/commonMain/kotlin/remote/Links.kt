@@ -94,7 +94,7 @@ fun Message(value: String, content: @Composable (String) -> Unit) {
 }
 
 @Composable
-fun LinkRow(url: String, remove: (() -> Unit)? = null) {
+fun LinkRow(url: String, enabled: Boolean = true, remove: (() -> Unit)? = null) {
     Row(Modifier.padding(vertical = 5.dp).background(colors.surfaceVariant, RoundedCornerShape(16.dp))
         .padding(start = 14.dp, end = if (remove == null) 14.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -102,6 +102,6 @@ fun LinkRow(url: String, remove: (() -> Unit)? = null) {
             withLink(LinkAnnotation.Url(url)) { append("↗  ${url.label()}") }
         }, Modifier.weight(1f, fill = false).padding(vertical = 12.dp), fontSize = 15.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.primary)
-        if (remove != null) Action(Symbol.Close, onClick = remove)
+        if (remove != null) Action(Symbol.Close, enabled, onClick = remove)
     }
 }

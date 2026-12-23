@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.Role
@@ -29,9 +31,18 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun Composer(remote: Remote) {
-    val recording = remote.mic != Mic.Off
+    val recording = remote.recording
     val hasText = remote.draft.isNotBlank()
-    val expanded = recording || remote.writing || hasText
+    val appending = remote.mic == Mic.Appending
+    val editable = !remote.pending && !appending
+    val focus = remember { FocusRequester() }
+    var focusAfterVoice by remember(remote.key) { mutableStateOf(false) }
+    LaunchedEffect(remote.mic) {
+        if (focusAfterVoice && remote.mic == Mic.Off) {
+            focusAfterVoice = false
+            focus.requestFocus()
+        }
+    }
     val shape = RoundedCornerShape(30.dp)
     Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -42,11 +53,11 @@ fun Composer(remote: Remote) {
                         Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, color = colors.onSurfaceVariant)
                     }
                 }
-                Action(Symbol.Close, !remote.pending) { remote.removeShared() }
+                Action(Symbol.Close, editable) { remote.removeShared() }
             }
         }
         remote.editor.link?.let { url ->
-            LinkRow(url) { if (!remote.pending) remote.editor.link = null }
+            LinkRow(url, enabled = editable) { remote.editor.link = null }
         }
         if (recording && remote.editor.input.text.isNotBlank()) {
             Text(remote.editor.input.text.toString(), Modifier.padding(horizontal = 16.dp),
@@ -55,24 +66,30 @@ fun Composer(remote: Remote) {
         Row(Modifier.clip(shape).background(colors.surfaceVariant).border(1.dp, colors.outlineVariant, shape)
             .animateContentSize(alignment = Alignment.Center).padding(6.dp),
             verticalAlignment = Alignment.Bottom) {
-            when {
-                !expanded -> {
-                    Mode(Symbol.Mic, remote.canRecord, remote::listen)
-                    Spacer(Modifier.align(Alignment.CenterVertically).size(1.dp, 22.dp).background(colors.outlineVariant))
-                    Mode(Symbol.Keyboard, !remote.pending, remote::write)
+            if (recording) {
+                Action(Symbol.Close) { remote.cancelVoice() }
+                Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
+                    RecordingBar(remote)
                 }
-                recording -> {
-                    Action(Symbol.Close) { remote.cancelVoice() }
-                    Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
-                        RecordingBar(remote)
+                if (hasText) {
+                    Action(Symbol.Stop, remote.mic == Mic.On, label = "Add speech to draft") {
+                        focusAfterVoice = true
+                        remote.finish(review = true)
                     }
-                    Action(Symbol.Keyboard, label = if (hasText) "Add speech to draft" else "Switch to typing") { remote.write() }
+                } else {
+                    Action(Symbol.Keyboard) {
+                        focusAfterVoice = true
+                        remote.cancelVoice()
+                    }
                 }
-                else -> {
-                    Writing(remote, Modifier.weight(1f).padding(start = 14.dp))
-                    Action(Symbol.Mic, remote.canRecord) { remote.listen() }
-                    if (!hasText) Action(Symbol.Close) { remote.collapse() }
-                }
+            } else {
+                Writing(remote, Modifier.weight(1f).padding(start = 14.dp).focusRequester(focus), editable)
+                if (appending) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(21.dp).semantics { contentDescription = "Adding speech" },
+                            color = colors.primary, strokeWidth = 2.dp)
+                    }
+                } else Action(Symbol.Mic, remote.canRecord) { remote.listen() }
             }
             if (recording || hasText) Submit(remote)
         }
@@ -80,16 +97,8 @@ fun Composer(remote: Remote) {
 }
 
 @Composable
-private fun Mode(icon: Symbol, enabled: Boolean, click: () -> Unit) {
-    Box(Modifier.size(66.dp, 48.dp).clip(CircleShape).semantics { contentDescription = icon.label }
-        .clickable(enabled = enabled, role = Role.Button, onClick = click), contentAlignment = Alignment.Center) {
-        Glyph(icon, colors.onSurface.copy(if (enabled) 1f else .32f), 25)
-    }
-}
-
-@Composable
 private fun Submit(remote: Remote) {
-    val recording = remote.mic != Mic.Off
+    val recording = remote.recording
     val ready = if (recording) remote.mic == Mic.On && remote.canSend else remote.canSubmit
     val active = remote.activeTurn != null
     fun submit(queue: Boolean) {
@@ -110,19 +119,15 @@ private fun Submit(remote: Remote) {
 }
 
 @Composable
-private fun Writing(remote: Remote, modifier: Modifier) {
-    val focus = remember { FocusRequester() }
+private fun Writing(remote: Remote, modifier: Modifier, enabled: Boolean) {
     val editor = remote.editor
     val field = editor.input
     LaunchedEffect(editor) { editor.detectPaste() }
     val hint = if (remote.screen == Screen.Home) "Message…" else "Follow up…"
-    BasicTextField(state = field, enabled = !remote.pending, modifier = modifier.heightIn(min = 48.dp)
-        .focusRequester(focus).semantics { contentDescription = hint }.onPreviewKeyEvent {
+    BasicTextField(state = field, enabled = enabled, modifier = modifier.heightIn(min = 48.dp)
+        .onFocusChanged { if (it.isFocused) remote.typing() }.semantics { contentDescription = hint }.onPreviewKeyEvent {
             if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)) {
                 remote.send(queue = remote.activeTurn != null && it.isShiftPressed)
-                true
-            } else if (it.type == KeyEventType.KeyDown && it.key == Key.Escape && remote.draft.isBlank()) {
-                remote.collapse()
                 true
             } else false
         }, textStyle = TextStyle(color = colors.onSurface, fontSize = 17.sp, lineHeight = 24.sp),
@@ -133,5 +138,4 @@ private fun Writing(remote: Remote, modifier: Modifier) {
                 inner()
             }
         })
-    LaunchedEffect(editor) { focus.requestFocus() }
 }

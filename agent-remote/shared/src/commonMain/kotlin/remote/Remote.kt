@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
 enum class Screen { Pair, Home, Turn, Settings }
-enum class Mic { Off, Starting, On, Transcribing }
+enum class Mic { Off, Starting, On, Appending, Transcribing }
 
 class Remote(
     private val device: Device,
@@ -38,8 +38,6 @@ class Remote(
     var notice by mutableStateOf("")
     var mic by mutableStateOf(Mic.Off)
         private set
-    var writing by mutableStateOf(false)
-        private set
     var turn by mutableStateOf<Turn?>(null)
         private set
     var shared by mutableStateOf<SharedContent?>(null)
@@ -63,6 +61,7 @@ class Remote(
             !it.queued && it.steers.isEmpty() && draft.isBlank()
     } ?: (screen == Screen.Turn && loading)
     val activeTurn get() = turn?.takeIf { key.startsWith("codex:") && it.canStop }
+    val recording get() = mic == Mic.Starting || mic == Mic.On
     val canRecord get() = connected && !loading && !pending && provider in providers
     val canSend get() = connected && !loading && !pending && (!busy || activeTurn != null)
     val canSubmit get() = canSend && mic == Mic.Off
@@ -122,7 +121,6 @@ class Remote(
         cancelVoice()
         reset()
         notice = ""
-        writing = false
         removeShared()
         listenOnOpen = false
         openingResult = !visible
@@ -147,7 +145,6 @@ class Remote(
         cancelVoice()
         watcher?.cancel()
         reset()
-        writing = false
         provider = "codex"
         removeShared()
         action {
@@ -173,7 +170,6 @@ class Remote(
             if (screen == Screen.Turn && !busy && !openingResult && draft.isBlank()) reset()
             listenOnOpen = !openingResult && screen == Screen.Home
             openingResult = false
-            if (draft.isBlank()) writing = false
             watch()
         } else {
             leaving()
@@ -203,7 +199,7 @@ class Remote(
                     if (result.turn != null || since == 0L) turn = result.turn
                     if (listenOnOpen && canRecord) {
                         listenOnOpen = false
-                        if (mic == Mic.Off && draft.isBlank() && !writing && suggestion == null) listen()
+                        if (mic == Mic.Off && draft.isBlank() && suggestion == null) listen()
                     }
                     since = result.version
                     backoff = 1000L
@@ -243,13 +239,10 @@ class Remote(
         if (pending) return
         leaving()
         cancelVoice()
-        if (screen == Screen.Turn) {
-            removeShared()
-            writing = false
-        }
+        if (screen == Screen.Turn) removeShared()
         notice = ""
         reset()
-        listenOnOpen = !writing && draft.isBlank()
+        listenOnOpen = draft.isBlank()
         watch()
     }
 
@@ -300,7 +293,6 @@ class Remote(
                 }
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
                 draft = ""
-                writing = false
                 selected = session
                 if (session.key.startsWith("codex:")) focus = session.key
                 if (sent.turn != null) turn = sent.turn
@@ -325,25 +317,14 @@ class Remote(
         watch()
     }
 
-    fun write() {
-        if (pending) return
-        if (mic == Mic.On && draft.isNotBlank()) {
-            finish(review = true)
-            return
-        }
-        cancelVoice()
-        writing = true
-    }
-
-    fun collapse() {
-        if (draft.isBlank()) writing = false
+    fun typing() {
+        listenOnOpen = false
     }
 
     fun level() = if (mic == Mic.On) device.level() else 0f
 
     fun listen() {
         if (!visible || !canRecord || mic != Mic.Off) return
-        writing = false
         listenOnOpen = false
         mic = Mic.Starting
         record {
@@ -358,7 +339,7 @@ class Remote(
     fun finish(queue: Boolean = false, review: Boolean = false) {
         if (mic != Mic.On) return
         val target = activeTurn?.id
-        mic = Mic.Transcribing
+        mic = if (review) Mic.Appending else Mic.Transcribing
         record {
             val audio = device.finish()
             val text = client!!.call("dictate", recording = audio).text.trim()
@@ -371,10 +352,9 @@ class Remote(
             val body = editor.input.text.toString().trimEnd()
             val combined = if (body.isEmpty()) text else "$body $text"
             editor.input.setTextAndPlaceCursorAtEnd("$combined ")
-            if (!review && target == activeTurn?.id && canSubmit) send(queue)
-            else {
-                writing = true
-                if (!review && target != activeTurn?.id) notice = "The turn changed. Review before sending."
+            if (!review) {
+                if (target == activeTurn?.id) send(queue)
+                else notice = "The turn changed. Review before sending."
             }
         }
     }
@@ -394,7 +374,6 @@ class Remote(
     }
 
     fun cancelVoice() {
-        if (mic != Mic.Off && draft.isNotBlank()) writing = true
         listenOnOpen = false
         voice?.cancel()
         device.cancel()
@@ -414,7 +393,6 @@ class Remote(
         connected = false
         computer = ""
         focus = ""
-        writing = false
         drafts.clear()
         removeShared()
     }
