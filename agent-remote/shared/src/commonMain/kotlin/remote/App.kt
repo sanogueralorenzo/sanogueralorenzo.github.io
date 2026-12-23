@@ -12,9 +12,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 
 @Composable
 fun App(remote: Remote) = Theme {
+    LifecycleStartEffect(remote) {
+        remote.visibility(true)
+        onStopOrDispose { remote.visibility(false) }
+    }
     Surface(Modifier.fillMaxSize(), color = colors.surface) {
         Column(Modifier.safeDrawingPadding().imePadding()) {
             if (remote.notice.isNotEmpty()) {
@@ -33,24 +38,11 @@ fun App(remote: Remote) = Theme {
                 }
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val wide = maxWidth >= 780.dp
-                    Row {
-                        if (wide || remote.screen == Screen.Sessions) {
-                            Sessions(remote, if (wide) Modifier.width(310.dp) else Modifier.fillMaxWidth(), wide)
-                        }
-                        if (wide) VerticalDivider(color = colors.outlineVariant)
-                        when (remote.screen) {
-                            Screen.New -> NewSession(remote, wide)
-                            Screen.Turn -> Conversation(remote, wide)
-                            Screen.Settings -> Settings(remote)
-                            Screen.Sessions -> if (wide) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                                    Glyph(Symbol.Brand, colors.primary, 42)
-                                    Heading("Pick a session")
-                                    Pill("New session", active = true, enabled = remote.providers.isNotEmpty()) { remote.navigate(Screen.New) }
-                                }
-                            }
-                            else -> Unit
-                        }
+                    when (remote.screen) {
+                        Screen.Home -> Home(remote)
+                        Screen.Turn -> Conversation(remote, wide)
+                        Screen.Settings -> Settings(remote)
+                        Screen.Pair -> Unit
                     }
                 }
             }
@@ -80,13 +72,20 @@ private fun Pairing(remote: Remote) {
 private fun Settings(remote: Remote) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Action(Symbol.Back) { remote.navigate(Screen.Sessions) }
+        Action(Symbol.Back) { remote.home() }
         Eyebrow(if (remote.connected) "Connected" else "Offline", if (remote.connected) colors.secondary else colors.primary)
         Heading(remote.computer.ifEmpty { "Your computer" })
-        Text(remote.providers.joinToString("   ·   ") { it.displayName() }.ifEmpty { "No agents available" })
-        Text("Agent Remote shows only the latest turn. Unsent drafts stay in memory on this device. Your computer keeps the full session history.",
-            color = colors.onSurfaceVariant)
-        Text("Dictation sends a recording to your computer for transcription through your ChatGPT account. Review the text before sending.",
+        if (remote.providers.size > 1) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                remote.providers.forEach { name ->
+                    Pill(name.displayName(), active = remote.provider == name) { remote.provider = name }
+                }
+            }
+        }
+        Eyebrow("New threads")
+        Text(remote.workspace)
+        Text("Your request resumes a matching thread or starts a new one in this folder.", color = colors.onSurfaceVariant)
+        Text("Listening starts when you open the app. Tap Send to transcribe through your ChatGPT account and send the request. Cancel discards the recording.",
             color = colors.onSurfaceVariant)
         Pill("Disconnect device", enabled = !remote.pending) { remote.disconnect() }
     }

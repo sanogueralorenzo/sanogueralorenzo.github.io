@@ -90,13 +90,27 @@ async function request(method, params) {
   return rpc(await connection, method, params)
 }
 
-export async function list(limit) {
-  const { data } = await request('thread/list', { limit, sortKey: 'updated_at', useStateDbOnly: true,
-    currentAccountOnly: true, sourceKinds: ['cli', 'vscode', 'appServer', 'exec'] })
-  return data.map(t => ({
-    key: 'codex:' + t.id, title: t.name || t.preview || 'Untitled session', cwd: t.cwd,
+const history = { sortKey: 'updated_at', currentAccountOnly: true, sourceKinds: ['cli', 'vscode', 'appServer', 'exec'] }
+
+function interactive(t) {
+  return !t.ephemeral && !t.preview?.startsWith('<realtime_delegation>')
+}
+
+function session(t) {
+  return {
+    key: 'codex:' + t.id, title: t.name || t.preview || 'Untitled thread', cwd: t.cwd,
     updated: t.updatedAt * 1000, busy: t.status.type === 'active'
-  }))
+  }
+}
+
+export async function list(limit) {
+  const { data } = await request('thread/list', { ...history, limit, useStateDbOnly: true })
+  return data.filter(interactive).map(session)
+}
+
+export async function search(searchTerm) {
+  const { data } = await request('thread/search', { ...history, searchTerm, limit: 30 })
+  return data.map(item => item.thread).filter(interactive).map(session)
 }
 
 export async function read(threadId) {
@@ -168,9 +182,6 @@ export async function send(threadId, run, fresh) {
     throw e
   }
 }
-
-export const archive = threadId => request('thread/archive', { threadId })
-export const rename = (threadId, name) => request('thread/name/set', { threadId, name })
 
 export async function dictate(bytes, mime) {
   const type = { 'audio/mp4': 'm4a', 'audio/webm': 'webm', 'audio/wav': 'wav', 'audio/ogg': 'ogg' }[mime]

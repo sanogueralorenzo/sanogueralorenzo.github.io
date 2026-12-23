@@ -54,9 +54,9 @@ fun Theme(content: @Composable () -> Unit) {
 }
 
 enum class Symbol(val label: String) {
-    Brand("Agent Remote"), New("New session"), Back("Back"), GoalDetails("Goal details"),
-    Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"), Edit("Rename session"),
-    Refresh("Refresh"), Search("Search"), Settings("Connection settings"), Check("Finish dictation")
+    Brand("Agent Remote"), Back("Back"), GoalDetails("Goal details"),
+    Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"),
+    Settings("Connection settings"), Check("Finish dictation")
 }
 
 @Composable
@@ -68,7 +68,6 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
             drawLine(color, Offset(x*u, y*u), Offset(a*u, b*u), w*u, StrokeCap.Round)
         when (icon) {
             Symbol.Brand -> { line(2,14,8,4,3.6f); line(7,20,18,2,3.6f); line(16,21,22,11,3.6f) }
-            Symbol.New -> { line(5,12,19,12); line(12,5,12,19) }
             Symbol.Back -> { line(4,12,20,12); line(4,12,11,5); line(4,12,11,19) }
             Symbol.GoalDetails -> { line(9,6,15,12); line(15,12,9,18) }
             Symbol.Send -> { line(12,20,12,4); line(5,11,12,4); line(12,4,19,11) }
@@ -79,9 +78,6 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
                 drawArc(color, 0f, 180f, false, Offset(5*u,4*u), Size(14*u,14*u), style = stroke)
                 line(12,18,12,22)
             }
-            Symbol.Edit -> { line(5,15,16,4); line(16,4,20,8); line(20,8,9,19); line(9,19,4,20); line(4,20,5,15); line(13,7,17,11) }
-            Symbol.Search -> { drawCircle(color, 6.7f*u, Offset(10*u,10*u), style = stroke); line(15,15,21,21) }
-            Symbol.Refresh -> { drawArc(color, 0f, 305f, false, Offset(4*u,4*u), Size(16*u,16*u), style = stroke); line(17,2,17,6); line(17,6,13,6) }
             Symbol.Settings -> repeat(3) { drawCircle(color, 1.65f*u, Offset((6+it*6)*u,12*u)) }
             Symbol.Check -> { line(4,12,10,18); line(10,18,20,6) }
         }

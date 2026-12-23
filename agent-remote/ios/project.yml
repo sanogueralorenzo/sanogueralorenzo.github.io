@@ -14,7 +14,7 @@ targets:
       properties:
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
-        NSMicrophoneUsageDescription: Dictate messages for review before sending.
+        NSMicrophoneUsageDescription: Speak a request to find the right thread and send it.
         NSLocalNetworkUsageDescription: Connect to your paired computer.
     settings:
       base:

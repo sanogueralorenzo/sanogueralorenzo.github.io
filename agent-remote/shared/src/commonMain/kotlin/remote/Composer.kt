@@ -38,13 +38,13 @@ fun Composer(remote: Remote) {
             Action(Symbol.Check, mic == Mic.On, true) { remote.dictate() }
         } else {
             val hint = when {
-                remote.screen == Screen.New -> "What should we work on?"
+                remote.screen == Screen.Home -> "Type a request…"
                 remote.steering -> "Steer Codex…"
                 else -> "Follow up…"
             }
             key(remote.key) {
                 val field = remote.editor
-                BasicTextField(state = field, modifier = Modifier.weight(1f).padding(start = 14.dp, end = 4.dp)
+                BasicTextField(state = field, enabled = !remote.pending, modifier = Modifier.weight(1f).padding(start = 14.dp, end = 4.dp)
                     .semantics { contentDescription = hint }.onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)) {
                             remote.send()
@@ -59,7 +59,7 @@ fun Composer(remote: Remote) {
                         }
                     })
             }
-            Action(Symbol.Mic, remote.connected && !remote.pending) { remote.dictate() }
+            if (remote.screen != Screen.Home) Action(Symbol.Mic, remote.connected && !remote.pending) { remote.dictate() }
             if (remote.steering && remote.draft.isNotBlank()) {
                 TextButton(enabled = ready, onClick = { remote.send() }) { Text("Steer") }
             }

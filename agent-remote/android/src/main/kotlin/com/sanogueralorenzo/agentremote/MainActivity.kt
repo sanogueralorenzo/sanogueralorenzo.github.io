@@ -38,22 +38,11 @@ class MainActivity : ComponentActivity() {
         val link = filesDir.resolve("pair")
         remote.start(if (link.exists()) link.readText().also { link.delete() } else "")
         setContent {
-            BackHandler(remote.screen !in listOf(Screen.Sessions, Screen.Pair)) {
-                if (remote.mic != Mic.Off) remote.cancelVoice() else remote.navigate(Screen.Sessions)
+            BackHandler(remote.mic != Mic.Off || remote.screen == Screen.Turn || remote.screen == Screen.Settings) {
+                if (remote.mic != Mic.Off) remote.cancelVoice() else remote.home()
             }
             App(remote)
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        remote.visibility(true)
-    }
-
-    override fun onStop() {
-        remote.visibility(false)
-        if (remote.mic == Mic.On) remote.cancelVoice()
-        super.onStop()
     }
 
     override fun onDestroy() {

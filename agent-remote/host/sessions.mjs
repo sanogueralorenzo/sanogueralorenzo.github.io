@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { stat } from 'node:fs/promises'
-import { homedir, hostname } from 'node:os'
-import { isAbsolute } from 'node:path'
+import { hostname } from 'node:os'
+import { route } from './route.mjs'
 import * as codex from './codex.mjs'
 
+const workspace = process.env.AGENT_REMOTE_CWD || process.cwd()
 const providers = { codex }
 if (process.argv.includes('--claude')) providers.claude = await import('./claude.mjs')
 const sessions = new Map()
@@ -17,7 +17,6 @@ let available = []
 let lastScan = 0
 let scanning
 let revision = Date.now()
-let catalog = revision
 let scheduled
 
 codex.events.on('goal', (id, goal) => {
@@ -40,12 +39,11 @@ codex.events.on('activity', (id, turnId) => {
   turns.delete(key)
   session.busy = !!turnId
   session.updated = Date.now()
-  notify(true)
+  notify()
 })
 
-function notify(index = false) {
+function notify() {
   revision++
-  if (index) catalog = revision
   if (!scheduled) scheduled = setTimeout(() => {
     scheduled = null
     for (const wake of waiting) wake()
@@ -88,7 +86,7 @@ async function refresh() {
     }
   }
   lastScan = Date.now()
-  if (changed || previous.join() !== available.join()) notify(true)
+  if (changed || previous.join() !== available.join()) notify()
   else if (reading) notify()
 }
 
@@ -117,8 +115,9 @@ async function sync({ key, since = 0, force }, response) {
   if (response.destroyed) return
   const scanningNow = force || Date.now() - lastScan >= 18000
   if (scanningNow) await scan()
-  const result = { computer, available, home: homedir() }
-  if (key && sessions.has(key)) {
+  const result = { computer, available, workspace }
+  if (key) {
+    if (!sessions.has(key)) throw Error('Thread no longer available. Describe the work again.')
     const [provider, id] = key.split(':')
     if (provider === 'codex' && (!since || (goals.get(key)?.at ?? 0) < lastScan)) {
       goals.set(key, { goal: await codex.goal(id), at: Date.now() })
@@ -131,18 +130,16 @@ async function sync({ key, since = 0, force }, response) {
         const session = sessions.get(key)
         if (provider === 'codex' && session && session.busy !== latest.busy) {
           session.busy = latest.busy
-          notify(true)
+          notify()
         }
       }
       turn = turns.get(key)
     }
     if (turn && (external || since !== revision)) result.turn = snapshot(turn)
     if (provider === 'codex') result.goal = goals.get(key)?.goal
+    result.session = sessions.get(key)
   }
   result.version = revision
-  if (!since || since < catalog || since > revision) {
-    result.sessions = Array.from(sessions.values()).sort((a, b) => b.updated - a.updated)
-  }
   return result
 }
 
@@ -176,7 +173,7 @@ function begin(session, question, request) {
       run.approvals = []
       run.stop = null
       session.updated = Date.now()
-      notify(true)
+      notify()
     },
     lost() {
       run.finish('Codex disconnected. Reconnecting…')
@@ -188,13 +185,30 @@ function begin(session, question, request) {
   session.busy = true
   session.updated = Date.now()
   update(session)
-  notify(true)
+  notify()
   return run
 }
 
-async function send({ action, key, provider, cwd, text, request, turn }) {
+async function send({ action, key, provider, text, request, turn }, response) {
   const question = text?.trim()
   if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
+  if (!key && action === 'send') {
+    await scan()
+    if (!available.includes(provider)) throw Error('Provider unavailable on host.')
+    const recent = Array.from(sessions.values()).filter(s => s.key.startsWith(provider + ':'))
+    const match = await route(question, recent, provider)
+    if (response.destroyed) throw Error('Disconnected before sending.')
+    if (match) {
+      key = match.key
+      if (!sessions.has(key)) update(match)
+      const current = await sync({ key }, response)
+      if (!current) throw Error('Disconnected before sending.')
+      if (current.turn?.busy) {
+        action = 'steer'
+        turn = current.turn.id
+      }
+    }
+  }
   if (action === 'steer') {
     const run = turns.get(key)
     if (!key?.startsWith('codex:') || !run?.busy || !run.stop || run.id !== turn)
@@ -207,12 +221,10 @@ async function send({ action, key, provider, cwd, text, request, turn }) {
   const fresh = !key
   let session = sessions.get(key)
   if (fresh) {
-    if (!available.includes(provider)) throw Error('Provider unavailable on host.')
-    if (!cwd || !isAbsolute(cwd) || !(await stat(cwd)).isDirectory()) throw Error('Choose a folder on the host.')
-    key = provider + ':' + await providers[provider].create(cwd)
-    session = { key, cwd, title: question }
+    key = provider + ':' + await providers[provider].create(workspace)
+    session = { key, cwd: workspace, title: question }
   }
-  if (!session) throw Error('Refresh your sessions first.')
+  if (!session) throw Error('That thread is unavailable. Describe the work again.')
   if (session.busy || locks.has(key)) throw Error('This session is already working.')
   const [name, id] = key.split(':')
   locks.add(key)
@@ -235,12 +247,12 @@ export async function handle(input, response) {
   if (action === 'send' || action === 'steer') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
     if (!requests.has(request)) {
-      const sent = send(input)
+      const sent = send(input, response)
       requests.set(request, sent)
       setTimeout(() => requests.delete(request), 600000).unref()
     }
     const sentKey = await requests.get(request)
-    return { key: sentKey }
+    return { session: sessions.get(sentKey) }
   }
   const session = sessions.get(key)
   if (!session) throw Error('Session no longer available.')
@@ -251,18 +263,6 @@ export async function handle(input, response) {
     lastScan = 0
     notify()
     return { goal }
-  } else if (action === 'archive' && key.startsWith('codex:') && !session.busy) {
-    await codex.archive(key.split(':')[1])
-    sessions.delete(key)
-    turns.delete(key)
-    goals.delete(key)
-    notify(true)
-  } else if (action === 'rename' && input.text?.trim()) {
-    const [name, id] = key.split(':')
-    const title = input.text.trim().slice(0, 100)
-    await providers[name].rename(id, title)
-    session.title = title
-    notify(true)
   } else if (action === 'stop' && run?.busy && run.stop && run.id === input.turn) {
     await run.stop()
     if (!run.local) {

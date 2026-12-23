@@ -1,4 +1,4 @@
-import { getSessionMessages, listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
+import { getSessionMessages, listSessions } from '@anthropic-ai/claude-agent-sdk'
 import { spawn, execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
@@ -31,7 +31,6 @@ export async function read(id) {
 }
 
 export const create = () => randomUUID()
-export const rename = (id, title) => renameSession(id, title)
 
 export async function send(id, run, fresh) {
   if (!fresh && (await active()).has(id)) throw Error('This session is in use. Close it in Claude before resuming.')

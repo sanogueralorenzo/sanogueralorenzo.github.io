@@ -13,20 +13,17 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
-enum class Screen { Pair, Sessions, New, Turn, Settings }
+enum class Screen { Pair, Home, Turn, Settings }
 enum class Mic { Off, Starting, On, Transcribing }
 
 class Remote(private val device: Device, private val scope: CoroutineScope) {
     var screen by mutableStateOf(Screen.Pair)
-    var sessions by mutableStateOf(emptyList<Session>())
-    var key by mutableStateOf("")
+    var selected by mutableStateOf<Session?>(null)
+        private set
+    val key get() = selected?.key.orEmpty()
     var providers by mutableStateOf(emptyList<String>())
     var provider by mutableStateOf("codex")
-    val folder = TextFieldState()
-    var cwd: String
-        get() = folder.text.toString()
-        set(value) { folder.setTextAndPlaceCursorAtEnd(value) }
-    var home by mutableStateOf("")
+    var workspace by mutableStateOf("")
     var computer by mutableStateOf("")
     var connected by mutableStateOf(false)
     var pending by mutableStateOf(false)
@@ -40,10 +37,10 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
     private val drafts = mutableMapOf<String, TextFieldState>()
     private var client: Connection? = null
     private var watcher: Job? = null
-    private var visible = true
+    private var visible = false
+    private var listenOnOpen = true
     private var voice: Job? = null
     private var retry: Pair<String, String>? = null
-    val selected get() = sessions.find { it.key == key }
     val editor get() = drafts.getOrPut(key) { TextFieldState() }
     var draft: String
         get() = editor.text.toString()
@@ -62,7 +59,8 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
 
     private fun connect(link: String) {
         client = Connection(device, link)
-        screen = Screen.Sessions
+        listenOnOpen = true
+        screen = Screen.Home
         watch()
     }
 
@@ -89,7 +87,14 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
     fun visibility(active: Boolean) {
         if (active == visible) return
         visible = active
-        if (active) watch() else watcher?.cancel()
+        if (active) {
+            if (!pending && draft.isBlank() && screen == Screen.Turn) reset()
+            listenOnOpen = true
+            watch()
+        } else {
+            watcher?.cancel()
+            if (mic != Mic.Off) cancelVoice()
+        }
     }
 
     private fun watch(force: Boolean = false) {
@@ -104,10 +109,10 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                 try {
                     val result = connection.call("sync", viewing, since, force && since == 0L)
                     if (!isActive) return@launch
-                    result.sessions?.let { sessions = it }
+                    selected = result.session
                     providers = result.available
                     computer = result.computer
-                    home = result.home
+                    workspace = result.workspace
                     connected = true
                     loading = false
                     goal = result.goal
@@ -117,6 +122,10 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                             question = turn?.takeIf { it.id == incoming.id }?.question ?: goal?.objective ?: "Continued session"
                         )
                     } else if (since == 0L) turn = null
+                    if (listenOnOpen) {
+                        listenOnOpen = false
+                        if (screen == Screen.Home && mic == Mic.Off && draft.isBlank() && provider in providers) dictate()
+                    }
                     since = result.version
                     backoff = 1000L
                 } catch (e: CancellationException) { throw e }
@@ -132,7 +141,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                     if (e is Problem) {
                         notice = e.message.orEmpty()
                         if (viewing.isNotBlank()) {
-                            select(Screen.Sessions)
+                            reset()
                             watch()
                             return@launch
                         }
@@ -151,23 +160,26 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         watch(true)
     }
 
-    fun navigate(to: Screen, session: Session? = null) {
-        if (pending || mic != Mic.Off) return
-        if (to == Screen.New) {
-            cwd = selected?.cwd ?: sessions.firstOrNull()?.cwd ?: home
-            provider = selected?.provider ?: providers.firstOrNull() ?: "codex"
-        }
+    fun home() {
+        if (pending) return
+        cancelVoice()
         notice = ""
-        select(to, session)
+        reset()
         watch()
     }
 
-    private fun select(to: Screen, session: Session? = null) {
-        key = session?.key.orEmpty()
+    fun settings() {
+        if (pending) return
+        cancelVoice()
+        screen = Screen.Settings
+    }
+
+    private fun reset() {
+        selected = null
         turn = null
         goal = null
-        screen = to
-        loading = key.isNotEmpty()
+        screen = Screen.Home
+        loading = false
     }
 
     fun send() {
@@ -175,7 +187,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         if (question.isEmpty() || !canSubmit) return
         val target = if (steering) turn else null
         val previous = key
-        val payload = listOf(previous, target?.id, provider, cwd, question).joinToString("\u0000")
+        val payload = listOf(previous, target?.id, provider, question).joinToString("\u0000")
         val id = retry?.takeIf { it.first == payload }?.second ?: Uuid.random().toString()
         retry = payload to id
         watcher?.cancel()
@@ -184,9 +196,9 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         action {
             try {
                 val sent = client!!.call(if (target == null) "send" else "steer", previous,
-                    text = question, cwd = cwd, provider = provider, request = id, turn = target)
+                    text = question, provider = provider, request = id, turn = target)
                 retry = null
-                if (previous.isEmpty()) key = sent.key
+                selected = sent.session ?: throw Problem("Thread unavailable. Try again.")
                 screen = Screen.Turn
             } catch (e: Exception) {
                 if (target == null) turn = null
@@ -210,15 +222,12 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
 
     fun command(name: String, text: String = "", allow: Boolean = false) = action {
         client!!.call(name, key, text = text, turn = turn, allow = allow)
-        if (name == "archive") {
-            drafts.remove(key)
-            select(Screen.Sessions)
-        }
         watch()
     }
 
     fun dictate() {
-        if (mic == Mic.Starting || mic == Mic.Transcribing) return
+        if (!visible || mic == Mic.Starting || mic == Mic.Transcribing) return
+        listenOnOpen = false
         voice?.cancel()
         val start = mic == Mic.Off
         mic = if (start) Mic.Starting else Mic.Transcribing
@@ -229,12 +238,14 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                     device.start()
                     mic = Mic.On
                     delay(120000)
-                    dictate()
+                    cancelVoice()
+                    notice = "Recording timed out. Nothing was sent."
                 } else {
                     val audio = device.finish()
                     val text = client!!.call("dictate", recording = audio).text
                     draft = listOf(draft.trimEnd(), text).filter { it.isNotBlank() }.joinToString(" ")
                     mic = Mic.Off
+                    if (screen == Screen.Home && visible) send()
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
@@ -259,8 +270,8 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         close()
         device.save("")
         client = null
-        select(Screen.Pair)
-        sessions = emptyList()
+        reset()
+        screen = Screen.Pair
         connected = false
         computer = ""
         drafts.clear()

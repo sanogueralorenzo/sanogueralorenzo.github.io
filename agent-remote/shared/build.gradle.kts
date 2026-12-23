@@ -30,6 +30,7 @@ kotlin {
         androidMain { kotlin.srcDir("src/jvmCommon/kotlin") }
         getByName("desktopMain").kotlin.srcDir("src/jvmCommon/kotlin")
         commonMain.dependencies {
+            implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
             implementation("org.jetbrains.compose.components:components-resources:1.13.0")
             api("org.jetbrains.compose.material3:material3:1.13.0")
             implementation("org.jetbrains.compose.ui:ui:1.13.0")
@@ -64,7 +65,7 @@ compose.desktop {
             macOS {
                 iconFile.set(project.file("remote.icns"))
                 bundleID = "com.sanogueralorenzo.agentremote"
-                infoPlist { extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Dictate a follow-up.</string>" }
+                infoPlist { extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Speak a request to find the right thread and send it.</string>" }
             }
         }
     }

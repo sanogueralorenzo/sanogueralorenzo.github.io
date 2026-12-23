@@ -41,11 +41,10 @@ data class Result(
     val token: String = "",
     val error: String = "",
     val computer: String = "",
-    val home: String = "",
+    val workspace: String = "",
     val available: List<String> = emptyList(),
-    val sessions: List<Session>? = null,
+    val session: Session? = null,
     val version: Long = 0,
-    val key: String = "",
     val text: String = "",
     val turn: Turn? = null,
     val goal: Goal? = null
@@ -99,7 +98,6 @@ class Connection(device: Device, link: String) {
         force: Boolean = false,
         text: String = "",
         provider: String = "",
-        cwd: String = "",
         request: String = "",
         turn: Turn? = null,
         expectedGoal: Goal? = null,
@@ -120,7 +118,6 @@ class Connection(device: Device, link: String) {
                     put("since", since)
                     put("force", force)
                     put("text", text)
-                    put("cwd", cwd)
                     put("provider", provider)
                     put("request", request)
                     put("turn", turn?.id)
