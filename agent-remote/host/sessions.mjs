@@ -6,7 +6,7 @@ import { projectList } from './projects.mjs'
 import { attach } from './sharing.mjs'
 import { intent, overview, route } from './route.mjs'
 import { codex } from './codex.mjs'
-import { checkFolder, commandFor, defaultProvider, homes, inProject, projectFor, workspace } from './config.mjs'
+import { checkFolder, commandFor, defaultProvider, homes, inProject, projectFor, providerLabel, workspace } from './config.mjs'
 
 const providers = {}
 for (const [name, home] of homes) {
@@ -137,7 +137,8 @@ async function sync({ key, since = 0, force }, response) {
   if (response.destroyed) return
   const scanningNow = force || (!key && !since) || Date.now() - lastScan >= 18000
   if (scanningNow) await scan()
-  const result = { computer, available, workspace, defaultProvider }
+  const labels = Object.fromEntries(available.map(id => [id, providerLabel(id)]))
+  const result = { computer, available: labels, workspace, defaultProvider }
   if (!key && since !== recentRevision) {
     if (!since) result.expanded = existsSync(expandedFile)
     result.home = projectList(sessions.values(), available)

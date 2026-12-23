@@ -62,7 +62,7 @@ data class Result(
     val error: String = "",
     val computer: String = "",
     val workspace: String = "",
-    val available: List<String> = emptyList(),
+    val available: Map<String, String> = emptyMap(),
     val defaultProvider: String = "codex",
     val session: Session? = null,
     val home: Directory? = null,

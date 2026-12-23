@@ -42,7 +42,8 @@ class Remote(
         private set
     private var restoreLayout = true
     private val layoutWrites = Mutex()
-    var providers by mutableStateOf(emptyList<String>())
+    var providers by mutableStateOf(emptyMap<String, String>())
+        private set
     private var defaultProvider by mutableStateOf("codex")
     private var preference by mutableStateOf<String?>(null)
     var provider: String

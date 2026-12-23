@@ -29,7 +29,7 @@ fun Conversation(remote: Remote, wide: Boolean, waiting: Boolean) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ProviderMark(destination.provider)
-                        Text(destination.provider.displayName(), fontSize = 13.sp, color = colors.onSurfaceVariant)
+                        Text(remote.providers[destination.provider] ?: destination.provider.displayName(), fontSize = 13.sp, color = colors.onSurfaceVariant)
                     }
                 }
             } else Spacer(Modifier.weight(1f))

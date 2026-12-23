@@ -79,6 +79,22 @@ const instances = keywords('instances', alias, (settings, name) => {
   return provider
 })
 
+const names = new Map()
+for (const [command, agent] of Object.entries(config.commands ?? {})) {
+  if (!names.has(agent) || command.toLowerCase() === config.defaultCommand?.toLowerCase()) names.set(agent, command)
+}
+for (const name of Object.keys(config.instances ?? {})) {
+  const instance = name.toLowerCase()
+  for (const agent of agents) {
+    const label = instances.get(instance) === agent ? name : (names.get(agent) ?? agent) + ' ' + name
+    names.set(agent + '-' + instance, label)
+  }
+}
+
+export function providerLabel(provider) {
+  return names.get(provider) ?? provider
+}
+
 function prefix(text, keywords) {
   const token = text.split(/\s/, 1)[0].toLowerCase()
   const key = keywords.has(token) ? token : token.replace(/[,:]$/, '')
