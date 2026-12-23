@@ -33,6 +33,14 @@ internal class AirNotificationListener : NotificationListenerService() {
         WristAlertService.active?.remove(sbn.key)
     }
 
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap) {
+        WristAlertService.active?.recheckCurrent()
+    }
+
+    override fun onInterruptionFilterChanged(interruptionFilter: Int) {
+        WristAlertService.active?.recheckCurrent()
+    }
+
     private fun disconnect() {
         if (instance !== this) return
         instance = null

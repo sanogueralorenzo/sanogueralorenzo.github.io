@@ -1,125 +1,100 @@
 package com.sanogueralorenzo.air.band
 
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.os.PowerManager
-import dev.airpulse.fitbit_air.AirLink
+import android.os.SystemClock
+import dev.airpulse.fitbit_air.FitbitAir as AirClient
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 
 internal enum class BandStatus { Unknown, Paired, NotPaired, BluetoothOff }
 
-internal class FitbitAir(private val context: Context) {
+internal enum class BuzzPattern(
+    val pulses: Int,
+    val deliveryMillis: Long = 10_000L,
+    val repeatOffsetsMillis: List<Long> = emptyList(),
+) {
+    Alert(1),
+    Calendar(2),
+    Call(3, deliveryMillis = 30_000L, repeatOffsetsMillis = listOf(4_000L, 8_000L)),
+}
+
+internal class FitbitAir(context: Context) {
     private val bluetooth = context.getSystemService(BluetoothManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
+    private val client = AirClient(context)
     private val session = Mutex()
-    private var testConnection: Pair<BluetoothDevice, AirLink>? = null
 
+    @SuppressLint("MissingPermission")
     fun status(): BandStatus = runCatching {
-        val adapter = enabledAdapter() ?: return BandStatus.BluetoothOff
-        if (bondedAir(adapter) == null) BandStatus.NotPaired else BandStatus.Paired
+        val adapter = bluetooth?.adapter?.takeIf { it.isEnabled } ?: return BandStatus.BluetoothOff
+        if (adapter.bondedDevices.any { it.name?.contains("Fitbit Air", ignoreCase = true) == true }) {
+            BandStatus.Paired
+        } else {
+            BandStatus.NotPaired
+        }
     }.getOrDefault(BandStatus.Unknown)
 
-    @SuppressLint("MissingPermission")
-    private fun enabledAdapter(): BluetoothAdapter? = bluetooth?.adapter?.takeIf { it.isEnabled }
+    fun keepTestConnectionWarm(enabled: Boolean) = client.keepLinkWarm(enabled)
 
-    @SuppressLint("MissingPermission")
-    private fun bondedAir(adapter: BluetoothAdapter): BluetoothDevice? = adapter.bondedDevices.firstOrNull {
-        it.name?.contains("Fitbit Air", ignoreCase = true) == true
-    }
-
-    suspend fun keepTestConnectionWarm(): Unit = withContext(Dispatchers.Main.immediate) {
-        val device = pairedDevice() ?: return@withContext
-        val connection = device to AirLink(context, device)
-        try {
-            session.withLock {
-                releaseTestConnection()
-                ensureActive()
-                testConnection = connection
-                connection.second.warm()
-            }
-            awaitCancellation()
-        } finally {
-            withContext(NonCancellable) {
-                session.withLock {
-                    if (testConnection === connection) releaseTestConnection()
-                }
-            }
-        }
-    }
-
-    private suspend fun releaseTestConnection() {
-        val link = testConnection?.second ?: return
-        testConnection = null
-        withContext(NonCancellable) {
-            suspendCancellableCoroutine<Unit> { response ->
-                link.stopWarming { response.resume(Unit) }
-            }
-        }
-    }
-
-    private fun pairedDevice(): BluetoothDevice? =
-        runCatching { enabledAdapter()?.let(::bondedAir) }.getOrNull()
-
+    @SuppressLint("WakelockTimeout")
     suspend fun buzz(
-        pattern: AirLink.Pattern,
+        pattern: BuzzPattern,
         expiresAt: Long = Long.MAX_VALUE,
         mayPulse: () -> Boolean = { true },
         onDelivered: (Long) -> Unit = {},
     ) = withContext(Dispatchers.Main.immediate) {
         session.withLock {
-            val device = pairedDevice() ?: return@withLock
-            if (testConnection?.first != device) releaseTestConnection()
-            val link = testConnection?.second
-            if (link != null) awaitHandoff(link)
-            if (!mayPulse()) return@withLock
-            send(link ?: AirLink(context, device), pattern, expiresAt, mayPulse, onDelivered)
-        }
-    }
-
-    private suspend fun awaitHandoff(link: AirLink) {
-        suspendCancellableCoroutine<Unit> { response ->
-            link.afterHandoff { response.resume(Unit) }
-        }
-    }
-
-    @SuppressLint("WakelockTimeout")
-    private suspend fun send(
-        link: AirLink,
-        pattern: AirLink.Pattern,
-        expiresAt: Long,
-        mayPulse: () -> Boolean,
-        onDelivered: (Long) -> Unit,
-    ) {
-        val wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "air:alert")
-        wakeLock?.acquire(pattern.maxWakeMillis)
-        var completed = false
-        try {
-            completed = withTimeoutOrNull(pattern.maxWakeMillis) {
-                suspendCancellableCoroutine<Unit> { response ->
-                    link.ring(pattern, expiresAt, mayPulse, onDelivered) { response.resume(Unit) }
-                }
-            } != null
-        } finally {
+            val now = SystemClock.elapsedRealtime()
+            val deadline = minOf(expiresAt, now + pattern.deliveryMillis)
+            if (deadline <= now || !mayPulse()) return@withLock
+            val wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "air:alert")
+            wakeLock?.acquire(pattern.deliveryMillis + HANDOFF_MILLIS)
             try {
-                if (!completed) {
-                    link.cancelRing()
-                    withContext(NonCancellable) { awaitHandoff(link) }
+                if (!burst(pattern.pulses, deadline)) return@withLock
+                val handoff = client.commandMetrics().lastOrNull()?.handoffMs ?: 0L
+                val deliveredAt = SystemClock.elapsedRealtime() - handoff
+                onDelivered(deliveredAt)
+                for (offset in pattern.repeatOffsetsMillis) {
+                    val next = deliveredAt + offset
+                    if (next >= deadline || !mayPulse()) break
+                    delay(next - SystemClock.elapsedRealtime())
+                    if (!mayPulse() || !burst(pattern.pulses, deadline)) break
                 }
             } finally {
                 if (wakeLock?.isHeld == true) wakeLock.release()
             }
         }
+    }
+
+    private suspend fun burst(pulses: Int, deadline: Long): Boolean {
+        val remaining = deadline - SystemClock.elapsedRealtime()
+        if (remaining <= 0) return false
+        val result = CompletableDeferred<Boolean>()
+        client.ring(gapMillis = 300L, maxMillis = 5_000L, pulses = pulses) { response ->
+            result.complete(response.getOrNull()?.pulses == pulses)
+        }
+        try {
+            return withTimeoutOrNull(remaining) { result.await() } ?: false
+        } finally {
+            if (!result.isCompleted) {
+                client.stopRing()
+                withContext(NonCancellable) {
+                    withTimeoutOrNull(HANDOFF_MILLIS) { result.join() }
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val HANDOFF_MILLIS = 12_000L
     }
 }

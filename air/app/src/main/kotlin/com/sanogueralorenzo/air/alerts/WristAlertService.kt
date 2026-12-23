@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.os.IBinder
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
@@ -18,9 +19,9 @@ import androidx.core.content.ContextCompat
 import com.sanogueralorenzo.air.MainActivity
 import com.sanogueralorenzo.air.R
 import com.sanogueralorenzo.air.air
+import com.sanogueralorenzo.air.band.BuzzPattern
 import com.sanogueralorenzo.air.settings.AlertPermissions
 import com.sanogueralorenzo.air.settings.defaultDialer
-import dev.airpulse.fitbit_air.AirLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -38,16 +39,22 @@ internal class WristAlertService : Service() {
     private val preferences get() = air.settings.state.value
     private var current: Delivery? = null
 
-    private class Delivery(val alert: WristAlert, val job: Job)
+    private class Delivery(val alert: WristAlert, val job: Job) {
+        var allowed: (() -> Boolean)? = null
+    }
+
+    private val modeListener = AudioManager.OnModeChangedListener { recheckCurrent() }
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             policy.onUnlock()
+            current?.job?.cancel()
         }
     }
 
     override fun onCreate() {
         super.onCreate()
+        getSystemService(AudioManager::class.java).addOnModeChangedListener(mainExecutor, modeListener)
         ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_EXPORTED)
     }
 
@@ -109,6 +116,11 @@ internal class WristAlertService : Service() {
         cancelCurrentIf { it.key == key }
     }
 
+    fun recheckCurrent() {
+        val delivery = current ?: return
+        if (delivery.allowed?.invoke() == false) delivery.job.cancel()
+    }
+
     fun discardPending() {
         queue.clear()
         current?.job?.cancel()
@@ -126,7 +138,8 @@ internal class WristAlertService : Service() {
 
     private suspend fun deliver(alert: WristAlert) {
         val job = currentCoroutineContext().job
-        current = Delivery(alert, job)
+        val delivery = Delivery(alert, job)
+        current = delivery
         try {
             val favorite = policy.favoriteWhenNeeded(alert)
             val dialer = if (alert.kind == AlertKind.Call) defaultDialer(this) else null
@@ -142,10 +155,11 @@ internal class WristAlertService : Service() {
                     } && policy.allows(alert, favorite)
             }
             if (allowed()) {
+                delivery.allowed = allowed
                 val pattern = when (alert.kind) {
-                    AlertKind.Call -> AirLink.Pattern.Call
-                    AlertKind.Calendar -> AirLink.Pattern.Calendar
-                    AlertKind.Email, AlertKind.App -> AirLink.Pattern.Alert
+                    AlertKind.Call -> BuzzPattern.Call
+                    AlertKind.Calendar -> BuzzPattern.Calendar
+                    AlertKind.Email, AlertKind.App -> BuzzPattern.Alert
                 }
                 air.band.buzz(pattern, alert.expiresAt, allowed) { acknowledgedAt ->
                     policy.recordDelivery(alert.kind, acknowledgedAt)
@@ -176,6 +190,7 @@ internal class WristAlertService : Service() {
     }
 
     override fun onDestroy() {
+        getSystemService(AudioManager::class.java).removeOnModeChangedListener(modeListener)
         unregisterReceiver(unlockReceiver)
         discardPending()
         scope.cancel()

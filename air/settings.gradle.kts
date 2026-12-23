@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Air"
-include(":app", ":transport")
+include(":app")

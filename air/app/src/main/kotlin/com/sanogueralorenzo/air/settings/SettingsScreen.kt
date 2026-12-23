@@ -72,8 +72,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sanogueralorenzo.air.alerts.AirNotificationListener
 import com.sanogueralorenzo.air.alerts.WristAlertService
 import com.sanogueralorenzo.air.band.BandStatus
+import com.sanogueralorenzo.air.band.BuzzPattern
 import com.sanogueralorenzo.air.band.FitbitAir
-import dev.airpulse.fitbit_air.AirLink
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -115,10 +115,10 @@ internal fun SettingsScreen(settings: AlertSettings, band: FitbitAir) {
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
     LifecycleResumeEffect(band, bandStatus) {
-        val warming = if (bandStatus == BandStatus.Paired) scope.launch { band.keepTestConnectionWarm() } else null
+        if (bandStatus == BandStatus.Paired) band.keepTestConnectionWarm(true)
         onPauseOrDispose {
             testJob?.cancel()
-            warming?.cancel()
+            band.keepTestConnectionWarm(false)
         }
     }
     DisposableEffect(context) {
@@ -310,7 +310,7 @@ private fun selectionDetail(selection: Set<String>, apps: List<AlertApp>): Strin
 private fun TestBuzzCard(
     paired: Boolean,
     testing: Boolean,
-    onTest: (AirLink.Pattern) -> Unit,
+    onTest: (BuzzPattern) -> Unit,
 ) {
     AirSection("Test buzz") {
         Row(
@@ -319,9 +319,9 @@ private fun TestBuzzCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val patterns = listOf(
-                "Phone" to AirLink.Pattern.Call,
-                "Calendar" to AirLink.Pattern.Calendar,
-                "App" to AirLink.Pattern.Alert,
+                "Phone" to BuzzPattern.Call,
+                "Calendar" to BuzzPattern.Calendar,
+                "App" to BuzzPattern.Alert,
             )
             for ((label, pattern) in patterns) {
                 OutlinedButton(
