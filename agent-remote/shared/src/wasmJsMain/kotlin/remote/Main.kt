@@ -16,6 +16,7 @@ private external fun readConnection(): String
 private external fun saveConnection(value: String)
 private external fun invitation(): String
 private external fun record(ready: () -> Unit, failed: () -> Unit)
+private external fun recordingLevel(): Float
 private external fun stopRecording(ready: (String, String) -> Unit, failed: () -> Unit)
 private external fun cancelRecording()
 
@@ -28,6 +29,7 @@ private object BrowserDevice : Device {
             if (task.isActive) task.resumeWithException(Problem("Allow microphone access in your browser."))
         })
     }
+    override fun level() = recordingLevel()
     override suspend fun finish(): Recording = suspendCancellableCoroutine { task ->
         stopRecording({ mime, bytes -> if (task.isActive) task.resume(Recording(mime, Base64.decode(bytes))) },
             { if (task.isActive) task.resumeWithException(Problem("No recording available.")) })

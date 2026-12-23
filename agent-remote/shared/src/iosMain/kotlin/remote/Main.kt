@@ -19,6 +19,7 @@ interface Phone {
     fun save(value: String)
     fun trust(challenge: NSURLAuthenticationChallenge, certificate: String): Boolean
     fun record(done: (Boolean) -> Unit)
+    fun level(): Float
     fun finish(): String
     fun cancel()
 }
@@ -43,6 +44,7 @@ private class IOSDevice(val phone: Phone) : Device {
         }
     }
 
+    override fun level() = phone.level()
     override suspend fun finish() = Recording("audio/mp4", Base64.decode(phone.finish()))
     override fun cancel() = phone.cancel()
 }

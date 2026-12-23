@@ -5,11 +5,24 @@ function readConnection() { return sessionStorage.getItem('host') || '' }
 function saveConnection(value) { sessionStorage.setItem('host', value) }
 
 let recorder
+let meter
+const samples = new Float32Array(2048)
+
+function recordingLevel() {
+    if (!meter) return 0
+    meter.getFloatTimeDomainData(samples)
+    let peak = 0
+    for (const v of samples) peak = Math.max(peak, Math.abs(v))
+    return peak
+}
+
 let generation = 0
 function cancelRecording() {
     generation++
     if (recorder) recorder.stream.getTracks().forEach(track => track.stop())
     recorder = null
+    meter?.context.close()
+    meter = null
 }
 
 async function record(ready, failed) {
@@ -20,9 +33,15 @@ async function record(ready, failed) {
         try {
             recorder = new MediaRecorder(stream)
             recorder.start()
+            if (window.AudioContext) {
+                const audio = new AudioContext()
+                meter = audio.createAnalyser()
+                audio.createMediaStreamSource(stream).connect(meter)
+            }
             ready()
         } catch {
             stream.getTracks().forEach(track => track.stop())
+            cancelRecording()
             failed()
         }
     } catch {

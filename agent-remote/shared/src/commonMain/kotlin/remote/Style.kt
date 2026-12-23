@@ -56,7 +56,7 @@ fun Theme(content: @Composable () -> Unit) {
 enum class Symbol(val label: String) {
     Brand("Agent Remote"), Back("Back"),
     Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"),
-    Settings("Connection settings"), Check("Finish dictation")
+    Settings("Connection settings"), Keyboard("Write")
 }
 
 @Composable
@@ -78,19 +78,20 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
                 line(12,18,12,22)
             }
             Symbol.Settings -> repeat(3) { drawCircle(color, 1.65f*u, Offset((6+it*6)*u,12*u)) }
-            Symbol.Check -> { line(4,12,10,18); line(10,18,20,6) }
+            Symbol.Keyboard -> {
+                drawRoundRect(color, Offset(2*u,5*u), Size(20*u,14*u), CornerRadius(2*u), style = stroke)
+                repeat(2) { y -> repeat(5) { x -> drawCircle(color, .89f*u, Offset((6+x*3)*u,(9+y*3)*u)) } }
+                line(8,15,16,15)
+            }
         }
     }
 }
 
 @Composable
-fun Action(icon: Symbol, enabled: Boolean = true, filled: Boolean = false, onClick: () -> Unit) {
-    val tint = if (filled) colors.surface else colors.onSurface
-    val alpha = if (enabled) 1f else .32f
-    Box(Modifier.size(46.dp).clip(CircleShape).semantics { contentDescription = icon.label }
+fun Action(icon: Symbol, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = icon.label }
         .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(39.dp).background(if (filled) colors.onSurface.copy(alpha) else Color.Transparent, CircleShape),
-            contentAlignment = Alignment.Center) { Glyph(icon, tint.copy(if (filled) 1f else alpha)) }
+        Glyph(icon, colors.onSurface.copy(if (enabled) 1f else .32f))
     }
 }
 
@@ -109,10 +110,12 @@ fun Eyebrow(text: String, color: Color = colors.onSurfaceVariant) {
     Text(text.uppercase(), color = color, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
 }
 
+val serif @Composable get() = FontFamily(Font(Res.font.source_serif))
+
 @Composable
 fun Heading(text: String, large: Boolean = false) {
     val size = if (large) 42 else 34
-    Text(text, fontSize = size.sp, lineHeight = (size+5).sp, fontFamily = FontFamily(Font(Res.font.source_serif)), style = TextStyle(lineBreak = LineBreak.Heading),
+    Text(text, fontSize = size.sp, lineHeight = (size+5).sp, fontFamily = serif, style = TextStyle(lineBreak = LineBreak.Heading),
         letterSpacing = (-.95).sp, color = colors.onSurface)
 }
 

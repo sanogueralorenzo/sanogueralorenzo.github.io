@@ -68,10 +68,17 @@ final class DeviceServices: NSObject, Phone {
                         AVSampleRateKey: 44100,
                         AVEncoderBitRateKey: 64000
                     ])
+                    self.recorder?.isMeteringEnabled = true
                     done(KotlinBoolean(bool: self.recorder?.record() == true))
                 } catch { done(false) }
             }
         }
+    }
+
+    func level() -> Float {
+        guard let recorder else { return 0 }
+        recorder.updateMeters()
+        return pow(10, recorder.peakPower(forChannel: 0) / 20)
     }
 
     func finish() -> String {

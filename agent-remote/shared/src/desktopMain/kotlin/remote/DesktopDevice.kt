@@ -9,6 +9,7 @@ import javax.sound.sampled.AudioInputStream
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.TargetDataLine
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -17,6 +18,7 @@ class DesktopDevice : Device {
     private val format = AudioFormat(16000f, 16, 1, true, false)
     private var line: TargetDataLine? = null
     private var worker: Thread? = null
+    @Volatile private var peak = 0f
     private var buffer = ByteArrayOutputStream()
 
     override fun load() = if (credential.exists()) credential.readText() else ""
@@ -40,16 +42,25 @@ class DesktopDevice : Device {
         input.open(format)
         val capture = ByteArrayOutputStream()
         buffer = capture
+        peak = 0f
         input.start()
         worker = thread(isDaemon = true) {
-            val chunk = ByteArray(4096)
+            val chunk = ByteArray(1600)
             while (input.isOpen) {
                 val size = input.read(chunk, 0, chunk.size)
                 if (size <= 0) break
+                var max = 0
+                for (i in 1 until size step 2) {
+                    val sample = (chunk[i].toInt() shl 8) or (chunk[i - 1].toInt() and 255)
+                    max = maxOf(max, abs(sample))
+                }
+                peak = max / 32768f
                 capture.write(chunk, 0, size)
             }
         }
     }
+
+    override fun level() = peak
 
     override suspend fun finish(): Recording = withContext(Dispatchers.IO) {
         val capture = buffer

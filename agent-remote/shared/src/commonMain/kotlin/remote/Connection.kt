@@ -15,9 +15,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Serializable
-data class Session(val key: String, val title: String, val cwd: String, val updated: Long, val busy: Boolean = false) {
-    val provider get() = key.substringBefore(':')
-}
+data class Session(val key: String, val busy: Boolean = false)
 
 @Serializable
 data class Turn(
@@ -55,6 +53,7 @@ interface Device {
     fun save(value: String)
     fun engine(certificate: String): HttpClientEngine
     suspend fun start()
+    fun level(): Float
     suspend fun finish(): Recording
     fun cancel()
 }

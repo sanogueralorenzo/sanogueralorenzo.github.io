@@ -31,6 +31,8 @@ class AndroidDevice(private val context: Context, private val permission: suspen
         mic.start()
     }
 
+    override fun level() = (recorder?.maxAmplitude ?: 0) / 32768f
+
     override suspend fun finish(): Recording {
         try {
             recorder?.stop()

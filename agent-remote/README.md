@@ -1,6 +1,6 @@
 # Agent Remote
 
-Speak or type a request from Android, iOS, desktop or the web. Your computer searches Codex for a matching thread and sends your words unchanged. Weak or tied matches start a new thread. Agent Remote shows only the latest turn.
+Speak a request from Android, iOS, desktop or the web. Your computer searches Codex for a matching thread and sends your words unchanged. Weak or tied matches start a new thread. Agent Remote shows only the latest turn.
 
 ## Host
 
@@ -23,13 +23,11 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-Opening the paired app starts listening. Tap the arrow to transcribe through ChatGPT and send, or cancel to discard the recording and type. Leaving the app cancels recording. Press **⌘/Ctrl + Enter** to send typed text.
+The paired app listens on open. Tap **Send** to transcribe through ChatGPT. Cancel or leave the app to discard the recording. Say **“Let me switch to writing”** on its own and submit the recording to unlock the keyboard until the next fresh launch. The command stays out of the conversation.
 
-Mention the project and task. Start with “New thread” to start fresh or “Last thread” to continue the most recent conversation. Use Back to ask about something else.
+Mention the project and task. Say “New thread” to start fresh or “Last thread” to continue the most recent conversation. Back returns to automatic routing. If another client holds the write lock, a home request starts a separate thread in the same folder.
 
-If another client holds the matched thread’s write lock, a home request starts a separate thread in the same folder. A new recording on the home screen replaces any draft.
-
-While Codex works, type or dictate a message. **Queue** saves it for the next turn. **Steer** changes the current turn. Press **⌘/Ctrl + Enter** to steer or add **Shift** to queue. With an empty draft, **Stop** interrupts the current turn.
+When Codex is working, **Queue** saves your message for the next turn and **Steer** changes the current one. A busy match waits for your choice. **Stop** interrupts the turn. Press **⌘/Ctrl + Enter** to send or steer typed text, or add **Shift** to queue.
 
 ## Build
 

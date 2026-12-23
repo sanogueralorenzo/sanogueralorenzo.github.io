@@ -2,7 +2,6 @@ package remote
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.text.input.setTextAndSelectAll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +15,8 @@ import kotlin.uuid.Uuid
 
 enum class Screen { Pair, Home, Turn, Settings }
 enum class Mic { Off, Starting, On, Transcribing }
+
+private val writingCommand = Regex("""(?i)(?:let me )?switch to writing(?: mode)?[.!?,…]*""")
 
 class Remote(private val device: Device, private val scope: CoroutineScope) {
     var screen by mutableStateOf(Screen.Pair)
@@ -33,6 +34,11 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
     var loading by mutableStateOf(false)
     var notice by mutableStateOf("")
     var mic by mutableStateOf(Mic.Off)
+        private set
+    var writingUnlocked by mutableStateOf(false)
+        private set
+    var writing by mutableStateOf(false)
+        private set
     var turn by mutableStateOf<Turn?>(null)
         private set
     private val drafts = mutableMapOf<String, TextFieldState>()
@@ -48,6 +54,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         set(value) { editor.setTextAndPlaceCursorAtEnd(value) }
     val busy get() = pending || turn?.busy == true || selected?.busy == true
     val activeTurn get() = turn?.takeIf { key.startsWith("codex:") && it.canStop }
+    val canRecord get() = connected && !loading && !pending && provider in providers
     val canSubmit get() = connected && !loading && !pending && mic == Mic.Off && (!busy || activeTurn != null)
 
     fun start(link: String) {
@@ -89,8 +96,9 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         if (active == visible) return
         visible = active
         if (active) {
-            if (!pending && draft.isBlank() && screen == Screen.Turn) reset()
-            listenOnOpen = true
+            if (screen == Screen.Turn && !busy && draft.isBlank()) reset()
+            listenOnOpen = screen == Screen.Home || screen == Screen.Turn
+            if (draft.isBlank()) writing = false
             watch()
         } else {
             watcher?.cancel()
@@ -117,9 +125,9 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                     connected = true
                     loading = false
                     if (result.turn != null || since == 0L) turn = result.turn
-                    if (listenOnOpen) {
+                    if (listenOnOpen && canRecord) {
                         listenOnOpen = false
-                        if (screen == Screen.Home && mic == Mic.Off && draft.isBlank() && provider in providers) dictate()
+                        if (mic == Mic.Off && draft.isBlank() && !writing) listen()
                     }
                     since = result.version
                     backoff = 1000L
@@ -160,6 +168,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         cancelVoice()
         notice = ""
         reset()
+        listenOnOpen = !writing && draft.isBlank()
         watch()
     }
 
@@ -192,19 +201,23 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         val id = retry?.takeIf { it.first == payload }?.second ?: Uuid.random().toString()
         retry = payload to id
         watcher?.cancel()
-        draft = ""
         if (target == null) turn = Turn(id, question, busy = true)
         action {
             try {
                 val sent = client!!.call(method, previous,
                     text = question, provider = provider, request = id, turn = target)
                 retry = null
-                selected = sent.session ?: throw Problem("Thread unavailable. Try again.")
+                val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
+                draft = ""
+                selected = session
+                if (sent.turn != null) {
+                    turn = sent.turn
+                    draft = question
+                }
                 writerConflict = sent.writerConflict
                 screen = Screen.Turn
             } catch (e: Exception) {
                 if (target == null) turn = null
-                if (previous.isEmpty()) editor.setTextAndSelectAll(question) else draft = question
                 if (e is Problem) retry = null
                 throw e
             } finally {
@@ -218,29 +231,59 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         watch()
     }
 
-    fun dictate() {
-        if (!visible || mic == Mic.Starting || mic == Mic.Transcribing) return
+    fun write() {
+        if (!writingUnlocked || pending) return
+        if (mic != Mic.Off) cancelVoice()
+        writing = true
+    }
+
+    fun level() = if (mic == Mic.On) device.level() else 0f
+
+    fun listen() {
+        if (!visible || !canRecord || mic != Mic.Off) return
+        writing = false
         listenOnOpen = false
+        mic = Mic.Starting
+        record {
+            device.start()
+            mic = Mic.On
+            delay(120000)
+            cancelVoice()
+            notice = "Recording timed out. Nothing was sent."
+        }
+    }
+
+    fun finish(queue: Boolean = false) {
+        if (mic != Mic.On) return
+        val target = activeTurn?.id
+        mic = Mic.Transcribing
+        record {
+            val audio = device.finish()
+            val text = client!!.call("dictate", recording = audio).text.trim()
+            mic = Mic.Off
+            if (!visible) return@record
+            when {
+                writingCommand.matches(text) -> {
+                    writingUnlocked = true
+                    writing = true
+                }
+                text.isBlank() -> notice = "No speech detected."
+                draft.isNotBlank() -> draft = draft.trimEnd() + " " + text
+                else -> {
+                    draft = text
+                    if (target == activeTurn?.id) send(queue)
+                    else notice = "The turn changed. Review before sending."
+                }
+            }
+        }
+    }
+
+    private fun record(block: suspend () -> Unit) {
         voice?.cancel()
-        val start = mic == Mic.Off
-        mic = if (start) Mic.Starting else Mic.Transcribing
         notice = ""
         voice = scope.launch {
             try {
-                if (start) {
-                    device.start()
-                    mic = Mic.On
-                    delay(120000)
-                    cancelVoice()
-                    notice = "Recording timed out. Nothing was sent."
-                } else {
-                    val audio = device.finish()
-                    val text = client!!.call("dictate", recording = audio).text
-                    draft = if (screen == Screen.Home) text else
-                        listOf(draft.trimEnd(), text).filter { it.isNotBlank() }.joinToString(" ")
-                    mic = Mic.Off
-                    if (screen == Screen.Home && visible) send()
-                }
+                block()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 device.cancel()
@@ -251,6 +294,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
     }
 
     fun cancelVoice() {
+        listenOnOpen = false
         voice?.cancel()
         device.cancel()
         mic = Mic.Off
@@ -268,6 +312,8 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         screen = Screen.Pair
         connected = false
         computer = ""
+        writing = false
+        writingUnlocked = false
         drafts.clear()
         retry = null
     }

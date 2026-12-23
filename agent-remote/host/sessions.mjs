@@ -207,10 +207,7 @@ async function send({ action, key, provider, text, request, turn }, response) {
       if (!sessions.has(key)) update(match)
       const current = await sync({ key }, response)
       if (!current) throw Error('Disconnected before sending.')
-      if (current.turn?.busy) {
-        action = 'steer'
-        turn = current.turn.id
-      }
+      if (current.turn?.busy) return { key, turn: current.turn }
     }
   }
   if (action === 'steer' || action === 'queue') {
@@ -271,7 +268,7 @@ export async function handle(input, response) {
       setTimeout(() => requests.delete(request), 600000).unref()
     }
     const sent = await requests.get(request)
-    return { session: sessions.get(sent.key), writerConflict: sent.writerConflict }
+    return { session: sessions.get(sent.key), turn: sent.turn, writerConflict: sent.writerConflict }
   }
   const session = sessions.get(key)
   if (!session) throw Error('Session no longer available.')

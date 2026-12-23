@@ -85,7 +85,7 @@ private fun Settings(remote: Remote) {
         Eyebrow("New threads")
         Text(remote.workspace)
         Text("Your request resumes a matching thread or starts a new one in this folder.", color = colors.onSurfaceVariant)
-        Text("Listening starts when you open the app. Tap Send to transcribe through your ChatGPT account and send the request. Cancel discards the recording.",
+        Text("Listening starts on open. Send transcribes through ChatGPT. Say “Let me switch to writing” by itself to unlock typing until you quit. Cancel discards the recording.",
             color = colors.onSurfaceVariant)
         Pill("Disconnect device", enabled = !remote.pending) { remote.disconnect() }
     }
