@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -11,8 +12,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -57,7 +58,7 @@ data class Turn(
 )
 
 @Serializable
-data class Result(
+data class HostReply(
     val token: String = "",
     val error: String = "",
     val computer: String = "",
@@ -124,51 +125,27 @@ class Connection(device: Device, link: String) {
         return origin + "/#" + token + if (certificate.isEmpty()) "" else "." + certificate
     }
 
-    suspend fun call(
-        action: String,
-        key: String = "",
-        since: Long = 0,
-        force: Boolean = false,
-        text: String = "",
-        provider: String = "",
-        project: String? = null,
-        expanded: Boolean? = null,
-        request: String = "",
-        turn: Turn? = null,
-        allow: Boolean = false,
-        focus: String = "",
-        choice: String = "",
-        shared: SharedContent? = null,
-        recording: Recording? = null
-    ): Result {
-        val response = client.post(origin + if (recording == null) "/api" else "/dictate") {
+    suspend fun call(action: String, key: String = "", fields: JsonObjectBuilder.() -> Unit = {}): HostReply =
+        post("/api") {
             if (action != "pair") bearerAuth(secret)
-            if (recording != null) {
-                contentType(ContentType.parse(recording.type))
-                setBody(recording.bytes)
-            } else {
-                contentType(ContentType.Application.Json)
-                setBody(buildJsonObject {
-                    put("action", action)
-                    if (action == "pair") put("code", secret)
-                    put("key", key)
-                    put("since", since)
-                    put("force", force)
-                    put("text", text)
-                    if (focus.isNotBlank()) put("focus", focus)
-                    if (choice.isNotBlank()) put("choice", choice)
-                    if (shared != null) put("shared", json.encodeToJsonElement(shared))
-                    put("provider", provider)
-                    if (expanded != null) put("expanded", expanded)
-                    if (project != null) put("project", project)
-                    put("request", request)
-                    put("turn", turn?.id)
-                    put("approvalId", turn?.approvalId)
-                    put("allow", allow)
-                }.toString())
-            }
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject {
+                put("action", action)
+                if (action == "pair") put("code", secret)
+                if (key.isNotBlank()) put("key", key)
+                fields()
+            }.toString())
         }
-        val result = json.decodeFromString<Result>(response.bodyAsText())
+
+    suspend fun dictate(recording: Recording): String = post("/dictate") {
+        bearerAuth(secret)
+        contentType(ContentType.parse(recording.type))
+        setBody(recording.bytes)
+    }.text.trim()
+
+    private suspend fun post(path: String, configure: HttpRequestBuilder.() -> Unit): HostReply {
+        val response = client.post(origin + path, configure)
+        val result = json.decodeFromString<HostReply>(response.bodyAsText())
         if (response.status.value != 200) throw Problem(result.error.ifBlank { "Check your connection to the host." }, response.status.value)
         return result
     }

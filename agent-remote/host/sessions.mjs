@@ -1,14 +1,12 @@
-import { randomUUID } from 'node:crypto'
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, hostname } from 'node:os'
-import { join } from 'node:path'
-import { projectList } from './projects.mjs'
+import { hostname } from 'node:os'
+import { expanded, projectList, saveLayout } from './projects.mjs'
+import { liveTurn, snapshot } from './turns.mjs'
 import { attach } from './sharing.mjs'
-import { intent, overview, route } from './route.mjs'
+import { route } from './route.mjs'
 import { codex } from './codex.mjs'
-import { checkFolder, commandFor, defaultProvider, homes, inProject, projectFor, providerLabel, workspace } from './config.mjs'
+import { checkFolder, defaultProvider, homes, providerLabel, workspace } from './config.mjs'
 
-const providers = {}
+const providers = Object.create(null)
 for (const [name, home] of homes) {
   const create = name.startsWith('codex') ? codex : (await import('./claude.mjs')).claude
   providers[name] = create(name, home)
@@ -19,7 +17,6 @@ const turns = new Map()
 const locks = new Set()
 const waiters = new Set()
 const requests = new Map()
-const expandedFile = join(homedir(), '.agent-remote', 'expanded')
 const computer = hostname().split('.')[0]
 let available = []
 let lastScan = 0
@@ -64,7 +61,8 @@ function notify(recents = false) {
 }
 
 async function refresh() {
-  const results = await Promise.allSettled(Object.values(providers).map(api => api.list()))
+  const names = Object.keys(providers)
+  const results = await Promise.allSettled(names.map(name => providers[name].list()))
   const previous = available
   available = []
   let changed = false
@@ -72,7 +70,7 @@ async function refresh() {
   const seen = new Set()
   results.forEach((result, index) => {
     if (result.status !== 'fulfilled') return
-    available.push(Object.keys(providers)[index])
+    available.push(names[index])
     for (const s of result.value) {
       seen.add(s.key)
       const run = turns.get(s.key)
@@ -92,8 +90,8 @@ async function refresh() {
       if (!old || old.updated !== s.updated || old.busy !== s.busy || old.waiting !== s.waiting || old.title !== s.title || old.cwd !== s.cwd || old.pinned !== s.pinned) changed = true
     }
   })
-  for (const key of sessions.keys()) {
-    if (available.includes(key.split(':')[0]) && !seen.has(key) && !turns.get(key)?.busy && Date.now() - sessions.get(key).updated > 30000) {
+  for (const [key, session] of sessions) {
+    if (available.includes(key.split(':')[0]) && !seen.has(key) && !turns.get(key)?.busy && Date.now() - session.updated > 30000) {
       changed = true
       sessions.delete(key)
       turns.delete(key)
@@ -102,6 +100,7 @@ async function refresh() {
   lastScan = Date.now()
   if (changed || previous.join() !== available.join()) notify(true)
   else if (reading) notify()
+  return { sessions, available }
 }
 
 function scan() {
@@ -109,7 +108,7 @@ function scan() {
   return scanning
 }
 
-function wait(res, timeout, ready = () => true) {
+function wait(res, timeout, ready) {
   return new Promise(resolve => {
     function wake() {
       if (ready()) finish()
@@ -140,7 +139,7 @@ async function sync({ key, since = 0, force }, response) {
   const labels = Object.fromEntries(available.map(id => [id, providerLabel(id)]))
   const result = { computer, available: labels, workspace, defaultProvider }
   if (!key && since !== recentRevision) {
-    if (!since) result.expanded = existsSync(expandedFile)
+    if (!since) result.expanded = expanded()
     result.home = projectList(sessions.values(), available)
   }
   if (key) {
@@ -193,113 +192,28 @@ async function attention(key, response) {
   return { done: true, turn }
 }
 
-function snapshot(run) {
-  const { id, question, steers, answer, busy, stopped, error, approvals } = run
-  const prompt = approvals?.[0]
-  return { id, question, steers, answer, busy, stopped, error, queued: busy && run.queued, approval: prompt?.text, approvalId: prompt?.id, canStop: !!run.stop && busy }
-}
-
 function begin(session, question, request) {
-  const { key, cwd } = session
-  let part
-  const run = {
-    id: request, question, steers: [], cwd, busy: true, local: true, approvals: [], answer: '',
-    prompt(text) {
-      run.question = text
-      notify()
-    },
-    write(item, text, replace) {
-      if (!run.busy) return
-      if (part !== item || replace) run.answer = ''
-      part = item
-      run.answer += text
-      notify()
-    },
-    ask(text, reply) {
-      run.approvals.push({ id: randomUUID(), text, reply })
-      session.waiting = true
-      notify(true)
-    },
-    finish(error = '', stopped = false) {
-      if (!run.busy) return
-      run.busy = session.busy = session.waiting = false
-      run.error = error
-      run.stopped = stopped
-      run.approvals = []
-      run.stop = null
-      session.updated = Date.now()
-      notify(true)
-    },
-    lost() {
-      run.finish('Codex disconnected. Reconnecting…')
-      turns.delete(key)
-      lastScan = 0
-    }
-  }
+  const { key } = session
+  const run = liveTurn(session, question, request, notify, () => {
+    turns.delete(key)
+    lastScan = 0
+  })
   turns.set(key, run)
-  session.busy = true
-  session.waiting = false
-  session.updated = Date.now()
-  sessions.set(session.key, session)
-  notify(true)
+  sessions.set(key, session)
   return run
 }
 
-async function send({ action, key, provider, text, request, turn, shared, focus, choice, project }, response) {
-  let question = text?.trim()
-  if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
-  const automatic = !key && action === 'send' && project === undefined
-  let folder
-  if (project !== undefined) {
-    if (key || action !== 'send' || choice) throw Error('Choose a project or a thread.')
-    await scan()
-    if (!available.includes(provider)) throw Error('Agent unavailable on host: ' + provider)
-    folder = projectList(sessions.values(), available).projects.find(p => p.id === project)?.id
-    if (!folder) throw Error('Project unavailable. Refresh and try again.')
-    if (response.destroyed) throw Error('Disconnected before sending.')
-  }
-  if (automatic) {
-    const command = commandFor(question)
-    provider = command?.provider || provider || defaultProvider
-    question = command?.question ?? question
-  } else if (key) provider = key.split(':')[0]
-  const api = providers[provider]
-  if (!api?.send) throw Error('Agent unavailable on host: ' + provider)
-  if (shared && !api.steer) throw Error('Sharing requires Codex.')
-  const purpose = !folder && !shared && api.active && action !== 'queue' && intent(question)
-  if (purpose === 'overview') return { summary: await overview(api) }
-  if (automatic) {
-    const instruction = question.replace(/https?:\/\/\S+/gi, ' ').trim()
-    folder = projectFor(instruction)
-    await scan()
-    if (!available.includes(provider)) throw Error('Agent unavailable on host: ' + provider)
-    const recent = Array.from(sessions.values()).filter(s => s.key.startsWith(provider + ':') && inProject(s, folder))
-    if (choice && choice !== 'new') {
-      if (!choice.startsWith(provider + ':')) throw Error('Choose a session from the selected provider.')
-      key = choice
-    } else if (choice !== 'new' && purpose && recent.some(s => s.key === focus)) key = focus
-    else if (purpose === 'progress') {
-      const active = await api.active()
-      if (!active.length) return { summary: 'No recent request on this device. Codex is idle.' }
-      if (active.length > 1) return { choices: active, inspect: true }
-      key = active[0].key
-    } else if (choice !== 'new') {
-      const match = await route(instruction, recent, api, folder)
-      if (Array.isArray(match)) {
-        for (const s of match) if (!sessions.has(s.key)) sessions.set(s.key, s)
-        return { choices: match }
-      }
-      if (match) {
-        key = match.key
-        if (!sessions.has(key)) sessions.set(match.key, match)
-      }
-    }
-    if (response.destroyed) throw Error('Disconnected before sending.')
-  }
-  if (key && (automatic || purpose === 'progress')) {
+async function send(input, response) {
+  const target = await route(input, providers, scan)
+  if (target.summary || target.choices) return target
+  if (response.destroyed) throw Error('Disconnected before sending.')
+  const { action, request, turn, shared } = input
+  const { key, api, provider, automatic, inspect, folder } = target
+  let { question } = target
+  if (key && (automatic || inspect)) {
     const current = await sync({ key }, response)
     if (!current) throw Error('Disconnected before sending.')
-    if (purpose === 'progress') return { key, inspect: true, turn: current.turn }
+    if (inspect) return { key, inspect, turn: current.turn }
     if (current.turn?.busy) return { key, turn: current.turn, text: question }
   }
   const content = shared && await attach(shared)
@@ -356,12 +270,7 @@ async function startTurn(session, question, request, fresh, image) {
 export async function handle(input, response) {
   const { action, key, request } = input
   if (action === 'sync') return sync(input, response)
-  if (action === 'layout') {
-    if (typeof input.expanded !== 'boolean') throw Error('Choose a home layout.')
-    if (input.expanded) writeFileSync(expandedFile, '', { mode: 0o600 })
-    else rmSync(expandedFile, { force: true })
-    return {}
-  }
+  if (action === 'layout') return saveLayout(input.expanded)
   if (action === 'attention') return attention(key, response)
   if (action === 'send' || action === 'steer' || action === 'queue' || action === 'receipt') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
@@ -371,12 +280,10 @@ export async function handle(input, response) {
       requests.set(request, sent)
       setTimeout(() => requests.delete(request), 600000).unref()
     }
-    const sent = await requests.get(request)
-    return { session: sessions.get(sent.key), turn: sent.turn, text: sent.text, writerConflict: sent.writerConflict,
-      inspect: sent.inspect, summary: sent.summary, choices: sent.choices?.map(({ key, title }) => ({ key, title })) }
+    const { key: thread, choices, ...result } = await requests.get(request)
+    return { ...result, session: sessions.get(thread), choices: choices?.map(({ key, title }) => ({ key, title })) }
   }
-  const session = sessions.get(key)
-  if (!session) throw Error('Session no longer available.')
+  if (!sessions.has(key)) throw Error('Session no longer available.')
   const run = turns.get(key)
   if (action === 'stop' && run?.busy && run.stop && run.id === input.turn) {
     await run.stop()
@@ -384,10 +291,8 @@ export async function handle(input, response) {
       turns.delete(key)
       notify()
     }
-  } else if (action === 'approve' && run?.approvals?.length && run.approvals[0].id === input.approvalId) {
-    run.approvals.shift().reply(input.allow === true)
-    session.waiting = run.approvals.length > 0
-    notify(true)
+  } else if (action === 'approve' && run?.approve) {
+    run.approve(input.approvalId, input.allow)
   } else throw Error('This action is no longer available.')
   return {}
 }

@@ -41,6 +41,12 @@ class Draft {
             input.setTextAndPlaceCursorAtEnd(value)
         }
 
+    fun appendSpeech(text: String) {
+        val body = input.text.toString().trimEnd()
+        val combined = if (body.isEmpty()) text else "$body $text"
+        input.setTextAndPlaceCursorAtEnd("$combined ")
+    }
+
     suspend fun detectPaste() {
         var previous = input.text.length
         snapshotFlow { input.text.toString() }.collect { value ->

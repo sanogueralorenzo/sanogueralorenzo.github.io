@@ -32,7 +32,7 @@ function keywords(field, pattern, parse) {
   for (const [name, value] of Object.entries(values)) {
     const keyword = name.toLowerCase()
     if (!pattern.test(keyword) || result.has(keyword)) throw Error('Invalid or duplicate keyword: ' + name)
-    result.set(keyword, parse(value, keyword))
+    result.set(keyword, parse(value, keyword, name))
   }
   return result
 }
@@ -41,8 +41,11 @@ const alias = /^[a-z][a-z0-9_-]*$/
 const folders = keywords('projects', alias, directory)
 export const roots = [...new Set([workspace, ...folders.values()])].sort((a, b) => b.length - a.length)
 const agents = ['codex', 'claude']
-const commands = keywords('commands', /^[!-~]{1,40}$/, agent => {
+const preferred = typeof config.defaultCommand === 'string' && config.defaultCommand.toLowerCase()
+const names = new Map()
+const commands = keywords('commands', /^[!-~]{1,40}$/, (agent, keyword, label) => {
   if (!agents.includes(agent)) throw Error('Invalid agent in ' + file)
+  if (!names.has(agent) || keyword === preferred) names.set(agent, label)
   return agent
 })
 
@@ -61,7 +64,7 @@ function existingHome(path) {
 }
 
 const registered = new Set(agents.map(agent => existingHome(homes.get(agent) || join(homedir(), '.' + agent))))
-const instances = keywords('instances', alias, (settings, name) => {
+const instances = keywords('instances', alias, (settings, name, label) => {
   if (commands.has(name) || !settings || typeof settings !== 'object' || Array.isArray(settings)) {
     throw Error('Invalid or ambiguous instance: ' + name)
   }
@@ -74,22 +77,12 @@ const instances = keywords('instances', alias, (settings, name) => {
     if (!home) continue
     if (registered.has(home)) throw Error('Duplicate CLI home for ' + name)
     registered.add(home)
-    homes.set(agent + '-' + name, home)
+    const id = agent + '-' + name
+    homes.set(id, home)
+    names.set(id, agent === provider ? label : providerLabel(agent) + ' ' + label)
   }
   return provider
 })
-
-const names = new Map()
-for (const [command, agent] of Object.entries(config.commands ?? {})) {
-  if (!names.has(agent) || command.toLowerCase() === config.defaultCommand?.toLowerCase()) names.set(agent, command)
-}
-for (const name of Object.keys(config.instances ?? {})) {
-  const instance = name.toLowerCase()
-  for (const agent of agents) {
-    const label = instances.get(instance) === agent ? name : (names.get(agent) ?? agent) + ' ' + name
-    names.set(agent + '-' + instance, label)
-  }
-}
 
 export function providerLabel(provider) {
   return names.get(provider) ?? provider

@@ -1,15 +1,12 @@
 package remote
 
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,7 +20,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -32,9 +28,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.style.LineBreak
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import remote.resources.Res
@@ -137,17 +133,6 @@ fun Heading(text: String, large: Boolean = false) {
     val size = if (large) 42 else 34
     Text(text, fontSize = size.sp, lineHeight = (size+5).sp, fontFamily = serif, style = TextStyle(lineBreak = LineBreak.Heading),
         letterSpacing = (-.95).sp, color = colors.onSurface)
-}
-
-@Composable
-fun Field(field: TextFieldState, hint: String) {
-    BasicTextField(state = field, lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine, textStyle = TextStyle(color = colors.onSurface, fontSize = 16.sp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, colors.outlineVariant, RoundedCornerShape(15.dp))
-            .semantics { contentDescription = hint }.padding(horizontal = 16.dp, vertical = 15.dp),
-        cursorBrush = SolidColor(colors.primary), decorator = { inner ->
-            if (field.text.isEmpty()) Text(hint, color = colors.onSurfaceVariant, fontSize = 15.sp)
-            inner()
-        })
 }
 
 fun String.displayName() = if (this == "claude") "Claude Code" else

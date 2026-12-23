@@ -1,4 +1,4 @@
-package remote
+package remote.composer
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -27,20 +27,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import remote.*
 
 @Composable
 fun Composer(remote: Remote) {
-    val recording = remote.recording
-    val hasText = remote.draft.isNotBlank()
-    val appending = remote.mic == Mic.Appending
+    val recording = remote.voice.recording
+    val hasText = remote.editor.text.isNotBlank()
+    val appending = remote.voice.state == Mic.Appending
     val editable = !remote.pending && !appending
     val focus = remember { FocusRequester() }
     var focusAfterVoice by remember(remote.key) { mutableStateOf(false) }
     LaunchedEffect(remote.destination) {
         if (remote.destination != null && !recording) focus.requestFocus()
     }
-    LaunchedEffect(remote.mic) {
-        if (focusAfterVoice && remote.mic == Mic.Off) {
+    LaunchedEffect(remote.voice.state) {
+        if (focusAfterVoice && remote.voice.state == Mic.Off) {
             focusAfterVoice = false
             focus.requestFocus()
         }
@@ -75,19 +76,19 @@ fun Composer(remote: Remote) {
             .animateContentSize(alignment = Alignment.Center).padding(inset),
             verticalAlignment = Alignment.Bottom) {
             if (recording) {
-                Action(Symbol.Close) { remote.cancelVoice() }
+                Action(Symbol.Close) { remote.voice.cancel() }
                 Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
-                    RecordingBar(remote)
+                    RecordingBar(remote.voice)
                 }
                 if (hasText) {
-                    Action(Symbol.Stop, remote.mic == Mic.On, label = "Add speech to draft") {
+                    Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Add speech to draft") {
                         focusAfterVoice = true
                         remote.finish(review = true)
                     }
                 } else {
                     Action(Symbol.Keyboard) {
                         focusAfterVoice = true
-                        remote.cancelVoice()
+                        remote.voice.cancel()
                     }
                 }
             } else {
@@ -97,7 +98,7 @@ fun Composer(remote: Remote) {
                         CircularProgressIndicator(Modifier.size(21.dp).semantics { contentDescription = "Adding speech" },
                             color = colors.primary, strokeWidth = 2.dp)
                     }
-                } else Action(Symbol.Mic, remote.canRecord) { remote.listen() }
+                } else Action(Symbol.Mic, remote.canRecord) { remote.voice.start() }
             }
             if (recording || hasText) Submit(remote)
         }
@@ -106,8 +107,8 @@ fun Composer(remote: Remote) {
 
 @Composable
 private fun Submit(remote: Remote) {
-    val recording = remote.recording
-    val ready = if (recording) remote.mic == Mic.On && remote.canSend else remote.canSubmit
+    val recording = remote.voice.recording
+    val ready = if (recording) remote.voice.state == Mic.On && remote.canSend else remote.canSubmit
     val active = remote.activeTurn != null
     fun submit(queue: Boolean) {
         if (recording) remote.finish(queue) else remote.send(queue)

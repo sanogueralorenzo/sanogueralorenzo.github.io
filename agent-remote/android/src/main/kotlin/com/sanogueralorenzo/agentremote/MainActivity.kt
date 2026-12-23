@@ -15,9 +15,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.CompletableDeferred
 import remote.AndroidDevice
 import remote.App
-import remote.Mic
 import remote.Remote
-import remote.Screen
 
 class MainActivity : ComponentActivity() {
     private lateinit var remote: Remote
@@ -57,16 +55,7 @@ class MainActivity : ComponentActivity() {
                 }
                 onStopOrDispose {}
             }
-            val collapse = remote.screen == Screen.Home && remote.expanded && remote.destination == null
-            BackHandler(collapse || remote.destination != null || remote.suggestion != null || remote.mic != Mic.Off ||
-                remote.screen == Screen.Turn || remote.screen == Screen.Settings) {
-                when {
-                    remote.suggestion != null -> remote.suggestion = null
-                    remote.mic != Mic.Off -> remote.cancelVoice()
-                    collapse -> remote.showProjects(false)
-                    else -> remote.home()
-                }
-            }
+            BackHandler(remote.canGoBack, onBack = remote::back)
             App(remote)
         }
     }

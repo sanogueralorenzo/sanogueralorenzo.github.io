@@ -3,8 +3,6 @@
 package remote
 
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.window.ComposeUIViewController
 import io.ktor.client.engine.darwin.Darwin
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -77,15 +75,10 @@ class ResultWatch(phone: Phone) {
 }
 
 fun controller(phone: Phone): UIViewController = ComposeUIViewController {
-    val scope = rememberCoroutineScope()
-    val remote = remember { Remote(IOSDevice(phone), scope, phone::watch) }
-    DisposableEffect(Unit) {
-        remote.start("")
+    val remote = rememberRemote(watchAway = phone::watch) { IOSDevice(phone) }
+    DisposableEffect(remote) {
         phone.onResult(remote::openResult)
-        onDispose {
-            phone.onResult(null)
-            remote.close()
-        }
+        onDispose { phone.onResult(null) }
     }
     LifecycleStartEffect(remote.key) {
         if (remote.key.isNotEmpty()) phone.view(remote.key)

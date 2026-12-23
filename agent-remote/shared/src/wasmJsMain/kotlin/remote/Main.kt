@@ -2,9 +2,6 @@
 
 package remote
 
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.window.ComposeViewport
 import io.ktor.client.engine.js.Js
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -39,12 +36,6 @@ private object BrowserDevice : Device {
 
 fun main() {
     ComposeViewport {
-        val scope = rememberCoroutineScope()
-        val remote = remember { Remote(BrowserDevice, scope) }
-        DisposableEffect(Unit) {
-            remote.start(invitation())
-            onDispose { remote.close() }
-        }
-        App(remote)
+        App(rememberRemote(invitation()) { BrowserDevice })
     }
 }

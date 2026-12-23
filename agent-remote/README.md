@@ -1,6 +1,6 @@
 # Agent Remote
 
-Delegate to Codex from Android, iOS, desktop or the web. Agent Remote shows only the latest turn. A clear match resumes a thread, close matches offer a choice, and weak matches start fresh.
+Delegate to Codex or Claude Code from Android, iOS, desktop or the web. Agent Remote shows only the latest turn. A clear match resumes a thread, close matches offer a choice, and weak matches start fresh.
 
 ## Host
 
@@ -36,16 +36,7 @@ Save your own keywords and paths in `~/.agent-remote/config.json` on the host, t
 }
 ```
 
-| Request | Agent | Project |
-| --- | --- | --- |
-| `Check the mobile login flow` | Codex (default) | mobile |
-| `chat check the API response` | Codex | api |
-| `claude check the API response` | Claude | api |
-| `work check the mobile login flow` | Codex Work (work default) | mobile |
-| `chat work check the API response` | Codex Work | api |
-| `claude work check the mobile login flow` | Claude Work | mobile |
-
-Leading keywords ignore case and override Settings. Without a prefix, the app uses your selection or `defaultCommand`. Each instance inherits the global default unless it defines its own. Replies stay with the open session.
+Prefixes ignore case and override Settings. Without a prefix, the app uses your selection or `defaultCommand`. Here `work` and `chat work` both select Codex Work. An instance inherits the global default unless it defines its own.
 
 The first whole project keyword outside links limits matching to that folder. Without a project keyword, new threads use `workspace` (your home directory here). If omitted, `workspace` defaults to `AGENT_REMOTE_CWD` or the host launch directory.
 
@@ -60,27 +51,12 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-Home shows the three most recently updated conversations across providers. Swipe up above the input or tap the divider for pins and projects. Pull the divider down to collapse. Paired clients use the last layout you chose when they reopen.
-
-The full list combines Codex desktop pins and Claude sessions tagged `pinned`. Tap a project name for older sessions. **Other** shows the newest unpinned session outside Home and Git repositories. A briefcase marks Work, a spinner means working, and a question mark means input is needed.
-
-Tap a session to open its latest turn. Under a project, tap a command beside **+ New** to type or dictate there. An instance’s default agent uses the instance name alone. Send creates the session and skips automatic routing. Back returns to the list with your draft.
-
-Tap the field to type or the mic to start recording. Tap the arrow to transcribe through ChatGPT and send. The × cancels recording and keeps your draft. Leaving the app cancels recording.
-
-If a send loses its reply, the app checks whether the host received it. If delivery is still uncertain, the app keeps your draft and leaves the decision to retry to you.
-
-On Android and iOS, allow notifications for approvals, failures and results while away. Tap an alert to open that task’s latest turn. Delivery depends on background access and can be delayed, especially on iOS.
-
-On Android, share a link, screenshot or document into Agent Remote, then speak or type the request.
-
-Share one PNG, JPEG, WebP, PDF, DOCX or text file up to 6 MB. Codex receives images directly. The host keeps shared documents in `~/.agent-remote/shared` for about a day. Reading them depends on the tools and permissions available to Codex.
-
-Type or paste a link, then tap the mic to add speech. Tap the square to append the transcript for review or the arrow to send it directly. Link labels hide query strings and fragments but open the full URL. Ask “How’s that going?” to reopen the last task or “What are you working on?” for current activity. Both check Codex without starting a turn.
-
-Mention the project and task. Say “New thread” to start fresh or “Last thread” to continue the most recent conversation. Back returns to automatic routing. If another client holds the write lock, a home request starts a separate thread in the same folder.
-
-When Codex is working, **Queue** saves your message for the next turn and **Steer** changes the current one. A busy match waits for your choice. **Stop** interrupts the turn. Press **⌘/Ctrl + Enter** to send or steer typed text, or add **Shift** to queue.
+- **Home** shows the three latest conversations. Swipe up or tap the divider for pins and projects. Tap a project name for older sessions or a command beside **+ New** to start there. Paired devices remember the layout.
+- **Routing** uses the request on Home. “New thread” starts fresh and “Last thread” resumes the latest. An open conversation keeps its provider and folder. If another client holds the write lock, an automatic match starts separately in that folder.
+- **Dictation** uses ChatGPT. The arrow sends, × cancels, and the square appends speech to existing text for review. Leaving the app cancels recording.
+- **Delivery** checks for a receipt after a lost response. Unconfirmed messages stay in the draft. Allow mobile notifications for results and approvals while away. Tap to open the task. Background delivery can be delayed.
+- **Codex** supports **Steer** for the current turn, **Queue** for the next and **Stop** to interrupt. Press ⌘/Ctrl + Enter to send or steer, or add Shift to queue. “How’s that going?” and “What are you working on?” check status without starting a turn.
+- **Android sharing** accepts a link or one PNG, JPEG, WebP, PDF, DOCX or text file up to 6 MB. Codex receives images directly. Documents stay in `~/.agent-remote/shared` for about a day and require file access.
 
 ## Build
 

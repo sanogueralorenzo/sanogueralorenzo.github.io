@@ -1,6 +1,5 @@
 package remote
 
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,10 +11,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.uuid.Uuid
+import kotlinx.serialization.json.put
+import remote.composer.Dictation
+import remote.composer.Mic
+import remote.composer.Outgoing
 
 enum class Screen { Pair, Home, Turn, Settings }
-enum class Mic { Off, Starting, On, Appending, Transcribing }
 
 data class Destination(val id: String, val name: String, val provider: String)
 
@@ -25,8 +26,9 @@ class Remote(
     private val watchAway: (String) -> Unit = {}
 ) {
     var screen by mutableStateOf(Screen.Pair)
+        private set
     var focus = ""
-    var suggestion by mutableStateOf<Result?>(null)
+    var suggestion by mutableStateOf<HostReply?>(null)
     var selected by mutableStateOf<Session?>(null)
         private set
     var writerConflict by mutableStateOf(false)
@@ -50,13 +52,17 @@ class Remote(
         get() = preference ?: defaultProvider
         set(value) { preference = value.takeUnless { it == defaultProvider } }
     var workspace by mutableStateOf("")
-    var computer by mutableStateOf("")
-    var connected by mutableStateOf(false)
-    var pending by mutableStateOf(false)
-    var loading by mutableStateOf(false)
-    var notice by mutableStateOf("")
-    var mic by mutableStateOf(Mic.Off)
         private set
+    var computer by mutableStateOf("")
+        private set
+    var connected by mutableStateOf(false)
+        private set
+    var pending by mutableStateOf(false)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var notice by mutableStateOf("")
+    val voice = Dictation(device, scope) { notice = it }
     var turn by mutableStateOf<Turn?>(null)
         private set
     var shared by mutableStateOf<SharedContent?>(null)
@@ -64,25 +70,24 @@ class Remote(
     private val drafts = mutableMapOf<String, Draft>()
     private var client: Connection? = null
     private var watcher: Job? = null
-    private var visible = false
+    private var visible by mutableStateOf(false)
     private var openingResult = false
     private var nextResult: String? = null
-    private var voice: Job? = null
-    private var retry: Pair<String, String>? = null
+    private var retry: Outgoing? = null
     val editor get() = drafts.getOrPut(key) { Draft() }
-    var draft: String
-        get() = editor.text
-        set(value) { editor.text = value }
-    val busy get() = pending || turn?.busy == true || selected?.busy == true
+    private val busy get() = pending || turn?.busy == true || selected?.busy == true
     val waitingForReply get() = turn?.let {
         it.busy && selected?.waiting != true && it.answer.isBlank() && it.approval == null && it.error.isBlank() &&
-            !it.queued && it.steers.isEmpty() && draft.isBlank()
+            !it.queued && it.steers.isEmpty() && editor.text.isBlank()
     } ?: (screen == Screen.Turn && loading)
     val activeTurn get() = turn?.takeIf { isCodex && it.canStop }
-    val recording get() = mic == Mic.Starting || mic == Mic.On
-    val canRecord get() = connected && !loading && !pending && targetProvider in providers
-    val canSend get() = connected && !loading && !pending && (!busy || activeTurn != null)
-    val canSubmit get() = canSend && mic == Mic.Off
+    private val ready get() = connected && !loading && !pending
+    val canRecord get() = visible && ready && targetProvider in providers
+    val canSend get() = ready && (!busy || activeTurn != null)
+    val canSubmit get() = canSend && voice.state == Mic.Off
+    val canOpenRecent get() = canSubmit && shared == null
+
+    fun canStart(agent: String) = canSubmit && agent in providers && (shared == null || agent.startsWith("codex"))
 
     fun start(link: String) {
         val stored = device.load()
@@ -140,7 +145,7 @@ class Remote(
         expanded = show
         scope.launch {
             try {
-                layoutWrites.withLock { connection.call("layout", expanded = show) }
+                layoutWrites.withLock { connection.call("layout") { put("expanded", show) } }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 if (client === connection && expanded == show) notice = "Couldn’t save the layout for other devices."
@@ -149,11 +154,11 @@ class Remote(
     }
 
     fun openRecent(session: Session) {
-        if (canSubmit && shared == null) openThread(session.key)
+        if (canOpenRecent) openThread(session.key)
     }
 
     fun startProject(project: Project, agent: String) {
-        if (!canSubmit || agent !in providers) return
+        if (!canStart(agent)) return
         notice = ""
         destination = Destination(project.id, project.name, agent)
     }
@@ -165,7 +170,7 @@ class Remote(
             return
         }
         if (thread != key) leaving()
-        cancelVoice()
+        voice.cancel()
         reset()
         notice = ""
         removeShared()
@@ -188,7 +193,7 @@ class Remote(
             return
         }
         leaving()
-        cancelVoice()
+        voice.cancel()
         watcher?.cancel()
         reset()
         removeShared()
@@ -212,13 +217,13 @@ class Remote(
         visible = active
         if (active) {
             restoreLayout = true
-            if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && draft.isBlank()) reset()
+            if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && editor.text.isBlank()) reset()
             openingResult = false
             watch()
         } else {
             leaving()
             watcher?.cancel()
-            if (mic != Mic.Off) cancelVoice()
+            voice.cancel()
         }
     }
 
@@ -232,21 +237,12 @@ class Remote(
             var backoff = 1000L
             while (isActive) {
                 try {
-                    val result = connection.call("sync", viewing, since, force && since == 0L)
-                    if (!isActive) return@launch
-                    selected = result.session
-                    result.home?.let { directory = it }
-                    if (restoreLayout && result.expanded != null) {
-                        if (!layoutWrites.isLocked) expanded = result.expanded
-                        restoreLayout = false
+                    val result = connection.call("sync", viewing) {
+                        if (since != 0L) put("since", since)
+                        else if (force) put("force", true)
                     }
-                    providers = result.available
-                    defaultProvider = result.defaultProvider
-                    computer = result.computer
-                    workspace = result.workspace
-                    connected = true
-                    loading = false
-                    if (result.turn != null || since == 0L) turn = result.turn
+                    if (!isActive) return@launch
+                    applySync(result, initial = since == 0L)
                     since = result.version
                     backoff = 1000L
                 } catch (e: CancellationException) { throw e }
@@ -273,16 +269,44 @@ class Remote(
         }
     }
 
+    private fun applySync(result: HostReply, initial: Boolean) {
+        selected = result.session
+        result.home?.let { directory = it }
+        if (restoreLayout && result.expanded != null) {
+            if (!layoutWrites.isLocked) expanded = result.expanded
+            restoreLayout = false
+        }
+        providers = result.available
+        defaultProvider = result.defaultProvider
+        computer = result.computer
+        workspace = result.workspace
+        connected = true
+        loading = false
+        if (result.turn != null || initial) turn = result.turn
+    }
+
     fun refresh() {
         notice = ""
         loading = true
         watch(true)
     }
 
+    val onHome get() = screen == Screen.Home && destination == null
+    val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || suggestion != null || voice.state != Mic.Off)
+
+    fun back() {
+        when {
+            suggestion != null -> suggestion = null
+            voice.state != Mic.Off -> voice.cancel()
+            onHome && expanded -> showProjects(false)
+            else -> home()
+        }
+    }
+
     fun home() {
         if (pending) return
         leaving()
-        cancelVoice()
+        voice.cancel()
         if (screen == Screen.Turn) removeShared()
         notice = ""
         reset()
@@ -291,11 +315,12 @@ class Remote(
 
     fun settings() {
         if (pending) return
-        cancelVoice()
+        voice.cancel()
         screen = Screen.Settings
     }
 
     private fun reset() {
+        if (drafts[key]?.text?.isEmpty() == true) drafts.remove(key)
         destination = null
         selected = null
         suggestion = null
@@ -306,52 +331,39 @@ class Remote(
     }
 
     fun send(queue: Boolean = false, choice: String = "") {
-        val question = draft.trim()
+        val question = editor.text.trim()
         if (question.isEmpty() || !canSubmit) return
         val target = activeTurn
         if (queue && target == null) return
-        val method = when {
-            queue -> "queue"
-            target != null -> "steer"
-            else -> "send"
-        }
+        val connection = client ?: return
+        val message = Outgoing(
+            key = key, text = question, provider = targetProvider, project = destination?.id,
+            focus = focus, choice = choice, shared = shared, turn = target?.id, queue = queue
+        )
+        val outgoing = retry?.takeIf { it == message } ?: message
+        retry = outgoing
         suggestion = null
-        val previous = key
-        val project = destination?.id
-        val agent = targetProvider
-        val payload = listOf(method, previous, target?.id, agent, project, question, choice).joinToString("\u0000")
-        val id = retry?.takeIf { it.first == payload }?.second ?: Uuid.random().toString()
-        retry = payload to id
         watcher?.cancel()
         val previousTurn = turn
         if (target == null) turn = null
         action {
             try {
-                val connection = client!!
-                val sent = try {
-                    connection.call(method, previous, text = question, provider = agent, project = project,
-                        request = id, turn = target, focus = focus, choice = choice, shared = shared)
-                } catch (e: CancellationException) { throw e }
-                catch (e: Problem) { throw e }
-                catch (_: Exception) {
-                    delay(750)
-                    connection.call("receipt", request = id)
-                }
+                val sent = outgoing.deliver(connection)
                 retry = null
                 if (sent.summary.isNotBlank() || sent.choices.isNotEmpty()) {
                     turn = previousTurn
-                    if (sent.summary.isNotBlank()) draft = ""
+                    if (sent.summary.isNotBlank()) editor.text = ""
                     suggestion = sent
                     return@action
                 }
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
-                draft = ""
+                editor.text = ""
                 destination = null
                 selected = session
                 focus = session.key
                 if (sent.turn != null) turn = sent.turn
                 loading = turn == null
-                if (sent.turn != null && !sent.inspect) draft = sent.text
+                if (sent.turn != null && !sent.inspect) editor.text = sent.text
                 else removeShared()
                 writerConflict = sent.writerConflict
                 screen = Screen.Turn
@@ -367,65 +379,28 @@ class Remote(
     }
 
     fun command(name: String, allow: Boolean = false) = action {
-        client!!.call(name, key, turn = turn, allow = allow)
+        val connection = client ?: return@action
+        val current = turn ?: return@action
+        connection.call(name, key) {
+            if (name == "approve") {
+                put("approvalId", current.approvalId)
+                put("allow", allow)
+            } else put("turn", current.id)
+        }
         watch()
     }
 
-    fun level() = if (mic == Mic.On) device.level() else 0f
-
-    fun listen() {
-        if (!visible || !canRecord || mic != Mic.Off) return
-        mic = Mic.Starting
-        record {
-            device.start()
-            mic = Mic.On
-            delay(120000)
-            cancelVoice()
-            notice = "Recording timed out. Nothing was sent."
-        }
-    }
-
     fun finish(queue: Boolean = false, review: Boolean = false) {
-        if (mic != Mic.On) return
+        val connection = client ?: return
         val target = activeTurn?.id
-        mic = if (review) Mic.Appending else Mic.Transcribing
-        record {
-            val audio = device.finish()
-            val text = client!!.call("dictate", recording = audio).text.trim()
-            mic = Mic.Off
-            if (!visible) return@record
-            if (text.isBlank()) {
-                notice = "No speech detected."
-                return@record
-            }
-            val body = editor.input.text.toString().trimEnd()
-            val combined = if (body.isEmpty()) text else "$body $text"
-            editor.input.setTextAndPlaceCursorAtEnd("$combined ")
+        voice.finish(connection, review) transcript@{ text ->
+            if (!visible) return@transcript
+            editor.appendSpeech(text)
             if (!review) {
                 if (target == activeTurn?.id) send(queue)
                 else notice = "The turn changed. Review before sending."
             }
         }
-    }
-
-    private fun record(block: suspend () -> Unit) {
-        voice?.cancel()
-        notice = ""
-        voice = scope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
-                cancelVoice()
-                notice = (e as? Problem)?.message ?: "Couldn’t dictate. Check the microphone and connection."
-            }
-        }
-    }
-
-    fun cancelVoice() {
-        voice?.cancel()
-        device.cancel()
-        mic = Mic.Off
     }
 
     fun disconnect() = action {
@@ -440,6 +415,9 @@ class Remote(
         screen = Screen.Pair
         connected = false
         computer = ""
+        workspace = ""
+        providers = emptyMap()
+        defaultProvider = "codex"
         focus = ""
         directory = Directory()
         expanded = false
@@ -451,7 +429,7 @@ class Remote(
 
     fun close() {
         watcher?.cancel()
-        cancelVoice()
+        voice.cancel()
         client?.close()
     }
 }
