@@ -64,3 +64,26 @@ function stopRecording(ready, failed) {
     capture.stop()
     cancelRecording()
 }
+
+function cameraAvailableOnDevice() {
+    return navigator.maxTouchPoints > 0 && 'capture' in document.createElement('input')
+}
+
+function pickAttachment(source, done) {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = source === 'Files' ? 'image/png,image/jpeg,image/webp,.docx,.pdf,text/*,.md,.json' : 'image/*'
+    if (source === 'Camera') input.capture = 'environment'
+    input.oncancel = () => done('', '', '')
+    input.onchange = () => {
+        const file = input.files[0]
+        if (!file) return done('', '', '')
+        if (!file.size) return done('The file is empty.', '', '')
+        if (file.size > 6 * 1024 * 1024) return done('Choose a file up to 6 MB.', '', '')
+        const reader = new FileReader()
+        reader.onload = () => done(file.name, file.type, reader.result.split(',')[1])
+        reader.onerror = () => done('Couldn’t read that file.', '', '')
+        reader.readAsDataURL(file)
+    }
+    input.click()
+}

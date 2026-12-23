@@ -18,9 +18,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Serializable
-data class SharedContent(val name: String, val type: String = "", val data: String = "")
-
-@Serializable
 data class Session(
     val key: String,
     val busy: Boolean = false,
@@ -81,6 +78,8 @@ data class HostReply(
 data class Recording(val type: String, val bytes: ByteArray)
 
 interface Device {
+    val cameraAvailable: Boolean
+    suspend fun pick(source: Attachment): SharedContent?
     var recentHours: Int
     fun load(): String
     fun save(value: String)

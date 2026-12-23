@@ -16,13 +16,22 @@ struct RemoteView: UIViewControllerRepresentable {
     let device: DeviceServices
 
     func makeUIViewController(context: Context) -> UIViewController {
-        MainKt.controller(phone: device)
+        let controller = MainKt.controller(phone: device)
+        device.attachments.controller = controller
+        return controller
     }
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
 final class DeviceServices: NSObject, Phone, UIApplicationDelegate {
     let results = Results()
+    let attachments = AttachmentPicker()
+
+    func cameraAvailable() -> Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+
+    func pick(source: String, done: @escaping (String, String, String) -> Void) {
+        DispatchQueue.main.async { self.attachments.pick(source, done: done) }
+    }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         results.start(self)

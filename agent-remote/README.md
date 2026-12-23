@@ -53,12 +53,12 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 - **Home** opens with the latest three conversations. Swipe up or tap the divider to expand. Use the tabs above the composer for **Recent**, **All**, or **Other** (unconfigured folders). Recent and All show pins first. Pull down at the top to collapse.
 - **Settings → Recent window** defaults to 12 hours. Choose 6, 12, 24, or 48 hours on each device.
-- **New conversation** — Tap **+** in the composer and choose a provider under Home, your configured workspace, or a folder listed in `projects`. Sending starts a fresh thread there. Unsent replies stay with their original threads.
+- **New conversation** — Tap **+**, keep the default provider or choose another, then tap a folder. Sending starts a fresh thread there. Unsent replies stay with their original threads.
 - **Routing** uses the request on Home. “New thread” starts fresh and “Last thread” resumes the latest. An open conversation keeps its provider and folder. If another client holds the write lock, an automatic match starts separately in that folder.
 - **Dictation** uses ChatGPT. The arrow sends, × cancels, and the square appends speech to existing text for review. Leaving the app cancels recording.
 - **Delivery** checks for a receipt after a lost response. Unconfirmed messages stay in the draft. Allow mobile notifications for results and approvals while away. Tap to open the task. Background delivery can be delayed.
 - **Codex** supports **Steer** for the current turn, **Queue** for the next and **Stop** to interrupt. Press ⌘/Ctrl + Enter to send or steer, or add Shift to queue. “How’s that going?” and “What are you working on?” check status without starting a turn.
-- **Android sharing** accepts a link or one PNG, JPEG, WebP, PDF, DOCX or text file up to 6 MB. Codex receives images directly. Documents stay in `~/.agent-remote/shared` for about a day and require file access.
+- **Codex attachments** — Tap **+** for Photos, Files, or Camera where available. Add one PNG, JPEG, WebP, PDF, DOCX or text file up to 6 MB, then send with a message. Android also accepts shared links and files. Documents stay in `~/.agent-remote/shared` for about a day and require file access.
 
 ## Build
 

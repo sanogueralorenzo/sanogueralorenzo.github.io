@@ -3,6 +3,9 @@ package remote
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.awt.FileDialog
+import java.awt.Frame
+import java.nio.file.Files
 import java.util.prefs.Preferences
 import javax.sound.sampled.AudioFileFormat
 import javax.sound.sampled.AudioFormat
@@ -22,6 +25,24 @@ class DesktopDevice : Device {
     @Volatile private var peak = 0f
     private var buffer = ByteArrayOutputStream()
     private val settings = Preferences.userRoot().node("com/sanogueralorenzo/agentremote")
+
+    override val cameraAvailable = false
+
+    override suspend fun pick(source: Attachment): SharedContent? {
+        val dialog = FileDialog(null as Frame?, "Choose a file", FileDialog.LOAD)
+        val file = try {
+            if (source == Attachment.Photos) dialog.setFilenameFilter { _, name ->
+                name.substringAfterLast('.').lowercase() in setOf("png", "jpg", "jpeg", "webp")
+            }
+            dialog.isVisible = true
+            dialog.files.firstOrNull() ?: return null
+        } finally {
+            dialog.dispose()
+        }
+        return withContext(Dispatchers.IO) {
+            file.inputStream().use { it.readAttachment(file.name, Files.probeContentType(file.toPath()).orEmpty()) }
+        }
+    }
 
     override var recentHours: Int
         get() = settings.getInt("recentHours", 0)

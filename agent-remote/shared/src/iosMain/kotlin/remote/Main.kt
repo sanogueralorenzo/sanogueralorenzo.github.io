@@ -18,6 +18,8 @@ import kotlin.coroutines.resumeWithException
 import kotlin.io.encoding.Base64
 
 interface Phone {
+    fun cameraAvailable(): Boolean
+    fun pick(source: String, done: (String, String, String) -> Unit)
     fun onResult(handler: ((String) -> Unit)?)
     fun watch(key: String)
     fun view(key: String)
@@ -31,6 +33,9 @@ interface Phone {
 }
 
 private class IOSDevice(val phone: Phone) : Device {
+    override val cameraAvailable get() = phone.cameraAvailable()
+    override suspend fun pick(source: Attachment) = pickAttachmentResult { phone.pick(source.name, it) }
+
     override var recentHours: Int
         get() = NSUserDefaults.standardUserDefaults.integerForKey("recentHours").toInt()
         set(value) { NSUserDefaults.standardUserDefaults.setInteger(value.toLong(), forKey = "recentHours") }

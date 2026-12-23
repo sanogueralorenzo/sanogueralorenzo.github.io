@@ -13,6 +13,8 @@ private external fun readConnection(): String
 private external fun saveConnection(value: String)
 private external fun readRecentHours(): Int
 private external fun saveRecentHours(hours: Int)
+private external fun cameraAvailableOnDevice(): Boolean
+private external fun pickAttachment(source: String, done: (String, String, String) -> Unit)
 private external fun invitation(): String
 private external fun record(ready: () -> Unit, failed: () -> Unit)
 private external fun recordingLevel(): Float
@@ -20,6 +22,9 @@ private external fun stopRecording(ready: (String, String) -> Unit, failed: () -
 private external fun cancelRecording()
 
 private object BrowserDevice : Device {
+    override val cameraAvailable get() = cameraAvailableOnDevice()
+    override suspend fun pick(source: Attachment) = pickAttachmentResult { pickAttachment(source.name, it) }
+
     override var recentHours: Int
         get() = readRecentHours()
         set(value) = saveRecentHours(value)

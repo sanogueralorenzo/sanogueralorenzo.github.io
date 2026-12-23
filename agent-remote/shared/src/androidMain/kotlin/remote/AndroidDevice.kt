@@ -1,11 +1,19 @@
 package remote
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.MediaRecorder
 import android.os.Build
 import java.io.File
 
-class AndroidDevice(private val context: Context, private val permission: suspend () -> Boolean) : Device {
+class AndroidDevice(
+    private val context: Context,
+    private val picker: suspend (Attachment) -> SharedContent? = { null },
+    private val permission: suspend () -> Boolean
+) : Device {
+    override val cameraAvailable get() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+    override suspend fun pick(source: Attachment) = picker(source)
+
     private val credential = File(context.noBackupFilesDir, "connection")
     private val audio = File(context.cacheDir, "dictation.m4a")
     private var recorder: MediaRecorder? = null

@@ -28,6 +28,8 @@ private fun String.webAddress(): String? {
 
 class Draft {
     val input = TextFieldState()
+    var shared by mutableStateOf<SharedContent?>(null)
+    val empty get() = shared == null && text.isEmpty()
     var link by mutableStateOf<String?>(null)
     var text: String
         get() {

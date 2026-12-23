@@ -69,8 +69,10 @@ class Remote(
     val voice = Dictation(device, scope) { notice = it }
     var turn by mutableStateOf<Turn?>(null)
         private set
-    var shared by mutableStateOf<SharedContent?>(null)
-        private set
+    val shared get() = editor.shared
+    private var picking by mutableStateOf(false)
+    internal val cameraAvailable get() = device.cameraAvailable
+    internal val canAttach get() = canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
     private val drafts = mutableMapOf<String, Draft>()
     private var client: Connection? = null
     private var watcher: Job? = null
@@ -86,7 +88,7 @@ class Remote(
             !it.queued && it.steers.isEmpty() && editor.text.isBlank()
     } ?: (screen == Screen.Turn && loading)
     val activeTurn get() = turn?.takeIf { isCodex && it.canStop }
-    private val ready get() = connected && !loading && !pending
+    private val ready get() = connected && !loading && !pending && !picking
     val canRecord get() = visible && ready && targetProvider in providers
     val canSend get() = ready && (!busy || activeTurn != null)
     val canSubmit get() = canSend && voice.state == Mic.Off
@@ -154,7 +156,8 @@ class Remote(
         }
     }
 
-    internal fun canStart(agent: String) = canPickProject && agent in providers && (shared == null || agent.startsWith("codex"))
+    internal fun canStart(agent: String) = canPickProject && agent in providers &&
+        (drafts[""]?.shared == null || agent.substringBefore('-') == "codex")
 
     internal fun startProject(project: Project, agent: String) {
         if (!canStart(agent)) return
@@ -177,7 +180,6 @@ class Remote(
         voice.cancel()
         reset()
         notice = ""
-        removeShared()
         openingResult = !visible
         focus = thread
         selected = Session(thread)
@@ -187,8 +189,32 @@ class Remote(
     }
 
     fun removeShared() {
-        shared = null
+        editor.shared = null
         retry = null
+    }
+
+    internal fun pick(source: Attachment) {
+        if (!canAttach) return
+        val draft = editor
+        picking = true
+        notice = ""
+        scope.launch {
+            try {
+                val content = device.pick(source) ?: return@launch
+                if (draft === editor) {
+                    draft.shared = content
+                    retry = null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                notice = e.message.orEmpty()
+            } catch (_: Exception) {
+                notice = "Couldn’t open the attachment. Try again."
+            } finally {
+                picking = false
+            }
+        }
     }
 
     fun share(read: suspend () -> SharedContent) {
@@ -203,7 +229,7 @@ class Remote(
         removeShared()
         action {
             try {
-                shared = read()
+                editor.shared = read()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
@@ -220,7 +246,7 @@ class Remote(
         if (active == visible) return
         visible = active
         if (active) {
-            if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && editor.text.isBlank()) reset()
+            if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && !picking && editor.empty) reset()
             openingResult = false
             watch()
         } else {
@@ -307,7 +333,6 @@ class Remote(
         if (pending) return
         leaving()
         voice.cancel()
-        if (screen == Screen.Turn) removeShared()
         notice = ""
         reset()
         watch()
@@ -321,7 +346,7 @@ class Remote(
 
     private fun reset() {
         expanded = false
-        if (drafts[key]?.text?.isEmpty() == true) drafts.remove(key)
+        if (drafts[key]?.empty == true) drafts.remove(key)
         destination = null
         selected = null
         suggestion = null
@@ -359,13 +384,16 @@ class Remote(
                 }
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
                 editor.text = ""
+                editor.shared = null
                 destination = null
                 selected = session
                 focus = session.key
                 if (sent.turn != null) turn = sent.turn
                 loading = turn == null
-                if (sent.turn != null && !sent.inspect) editor.text = sent.text
-                else removeShared()
+                if (sent.turn != null && !sent.inspect) {
+                    editor.text = sent.text
+                    editor.shared = message.shared
+                }
                 writerConflict = sent.writerConflict
                 screen = Screen.Turn
                 if (!visible) leaving()
@@ -423,7 +451,7 @@ class Remote(
         directory = Directory()
         preference = null
         drafts.clear()
-        removeShared()
+        retry = null
     }
 
     fun close() {

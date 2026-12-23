@@ -57,14 +57,15 @@ enum class Symbol(val label: String) {
     Back("Back"), Expand("Show all"), Collapse("Show fewer"), Work("Work"),
     Claude("Claude Code"),
     Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"),
-    Settings("Connection settings"), Keyboard("Write"), New("New conversation")
+    Settings("Connection settings"), Keyboard("Write"), New("New conversation or attachment"),
+    Folder("Project"), Next("Open"), Camera("Camera"), Photos("Photos"), Files("Files")
 }
 
 @Composable
-fun ProviderMark(provider: String) {
+fun ProviderMark(provider: String, tint: Color = colors.onSurface) {
     if (provider.startsWith("claude")) Glyph(Symbol.Claude, colors.primary, 17)
     else Icon(painterResource(Res.drawable.chatgpt), contentDescription = null,
-        modifier = Modifier.size(17.dp).requiredSize(34.dp), tint = colors.onSurface)
+        modifier = Modifier.size(17.dp).requiredSize(34.dp), tint = tint)
 }
 
 @Composable
@@ -92,6 +93,26 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
                 drawRoundRect(color, Offset(9*u,2*u), Size(6*u,12*u), CornerRadius(3*u), style = stroke)
                 drawArc(color, 0f, 180f, false, Offset(5*u,4*u), Size(14*u,14*u), style = stroke)
                 line(12,18,12,22)
+            }
+            Symbol.Folder -> {
+                line(2,7,2,19); line(2,19,22,19); line(22,19,22,7); line(22,7,11,7)
+                line(11,7,9,5); line(9,5,2,5); line(2,5,2,7)
+            }
+            Symbol.Next -> { line(9,6,15,12); line(15,12,9,18) }
+            Symbol.Camera -> {
+                drawRoundRect(color, Offset(2*u,6*u), Size(20*u,14*u), CornerRadius(3*u), style = stroke)
+                line(9,4,15,4)
+                drawCircle(color, 4*u, Offset(12*u,13*u), style = stroke)
+            }
+            Symbol.Photos -> {
+                drawRoundRect(color, Offset(3*u,3*u), Size(18*u,18*u), CornerRadius(3*u), style = stroke)
+                drawCircle(color, 1.7f*u, Offset(8*u,8*u))
+                line(3,17,9,11); line(9,11,14,16); line(14,16,17,13); line(17,13,21,17)
+            }
+            Symbol.Files -> {
+                line(5,3,14,3); line(14,3,19,8); line(14,3,14,8); line(14,8,19,8)
+                line(19,8,19,21); line(19,21,5,21); line(5,21,5,3)
+                line(9,12,15,12); line(9,16,13,16)
             }
             Symbol.Settings -> repeat(3) { drawCircle(color, 1.65f*u, Offset((6+it*6)*u,12*u)) }
             Symbol.Keyboard -> {

@@ -92,7 +92,7 @@ fun Composer(remote: Remote) {
                     }
                 }
             } else {
-                NewConversation(remote)
+                ComposerMenu(remote)
                 Writing(remote, Modifier.weight(1f).focusRequester(focus), editable)
                 if (appending) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {

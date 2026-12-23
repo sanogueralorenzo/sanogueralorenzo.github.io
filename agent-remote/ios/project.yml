@@ -9,6 +9,7 @@ targets:
     sources:
       - Remote.swift
       - Results.swift
+      - Attachments.swift
       - Assets.xcassets
     info:
       path: Info.plist
@@ -17,6 +18,7 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.sanogueralorenzo.agentremote.results]
+        NSCameraUsageDescription: Take a photo to attach to a Codex message.
         NSMicrophoneUsageDescription: Speak a request to find the right thread and send it.
         NSAppTransportSecurity:
           NSExceptionDomains:
