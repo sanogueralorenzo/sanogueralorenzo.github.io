@@ -60,7 +60,7 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-Home shows the three most recently updated conversations across providers. Tap or pull up the divider for pins and projects. Pull down to collapse. Paired clients use the last layout you chose when they reopen.
+Home shows the three most recently updated conversations across providers. Swipe up above the input or tap the divider for pins and projects. Pull the divider down to collapse. Paired clients use the last layout you chose when they reopen.
 
 The full list combines Codex desktop pins and Claude sessions tagged `pinned`. Tap a project name for older sessions. **Other** shows the newest unpinned session outside Home and Git repositories. A briefcase marks Work, a spinner means working, and a question mark means input is needed.
 
@@ -88,7 +88,7 @@ Use JDK 21 and Android SDK 37.1. On macOS install Xcode and XcodeGen for iOS.
 
 | Client | Command |
 | --- | --- |
-| Android | `./gradlew :android:installDebug` |
+| Android (local, optimized) | `./gradlew :android:installOptimized` |
 | Web | `./gradlew :shared:wasmJsBrowserDistribution` |
 | Desktop | `./gradlew :shared:run` |
 | macOS, Windows or Linux package | `./gradlew :shared:packageDistributionForCurrentOS` on that OS |

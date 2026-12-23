@@ -1,12 +1,13 @@
 package remote
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.clickable
@@ -25,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -32,16 +35,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 private const val ProjectPreviewCount = 2
+private val SheetMotion = tween<Float>(220)
 private val HandleHeight = 48.dp
 private val RecentHeight = 48.dp
 
@@ -71,51 +73,79 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
         val sheet = remember(travel) {
             AnchoredDraggableState(remote.expanded, DraggableAnchors { true at 0f; false at travel })
         }
-        val threshold = with(density) { 56.dp.toPx() }
-        val fling = AnchoredDraggableDefaults.flingBehavior(sheet, positionalThreshold = { minOf(it / 2, threshold) })
+        val threshold = with(density) { minOf(48.dp.toPx(), travel / 2) }
+        val fling = remember(sheet, threshold) { SheetFling(sheet, travel, threshold) }
         LaunchedEffect(sheet, remote.expanded) {
-            if (sheet.settledValue != remote.expanded) sheet.animateTo(remote.expanded)
+            if (sheet.settledValue != remote.expanded) sheet.animateTo(remote.expanded, SheetMotion)
         }
         LaunchedEffect(sheet) {
             snapshotFlow { sheet.settledValue }.drop(1).collect { remote.showProjects(it) }
         }
-        Column(Modifier.fillMaxSize().offset { IntOffset(0, sheet.requireOffset().roundToInt()) }
-            .anchoredDraggable(sheet, Orientation.Vertical, flingBehavior = fling)) {
-            val open = sheet.currentValue
-            SheetHandle(open) { scope.launch { sheet.animateTo(!sheet.targetValue) } }
-            Crossfade(open, animationSpec = tween(140)) { full ->
-                if (full) Projects(remote)
-                else Recents(remote)
+        Box(Modifier.fillMaxSize().anchoredDraggable(sheet, Orientation.Vertical, flingBehavior = fling)) {
+            Column(Modifier.fillMaxSize().graphicsLayer { translationY = sheet.requireOffset() }) {
+                SheetHandle(sheet) { scope.launch { sheet.animateTo(!sheet.targetValue, SheetMotion) } }
+                Box(Modifier.fillMaxSize()) {
+                    Projects(remote, Modifier.panel(sheet, true))
+                    Recents(remote, Modifier.panel(sheet, false))
+                }
             }
         }
     }
 }
 
+private class SheetFling(
+    private val sheet: AnchoredDraggableState<Boolean>,
+    private val travel: Float,
+    private val threshold: Float
+) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+        val offset = sheet.requireOffset()
+        val projected = offset + initialVelocity * .1f
+        val open = if (sheet.settledValue) projected < threshold else projected < travel - threshold
+        val target = if (open) 0f else travel
+        if (target == offset) return 0f
+        animate(offset, target, animationSpec = SheetMotion) { position, _ ->
+            scrollBy(position - sheet.requireOffset())
+        }
+        return 0f
+    }
+}
+
+private fun Modifier.panel(sheet: AnchoredDraggableState<Boolean>, projects: Boolean) = fillMaxSize().graphicsLayer {
+    val progress = sheet.progress(false, true)
+    compositingStrategy = CompositingStrategy.ModulateAlpha
+    alpha = if (projects) ((progress - .06f) / .12f).coerceIn(0f, 1f)
+        else (1f - progress / .06f).coerceAtLeast(0f)
+    translationY = if (alpha == 0f) size.height else 0f
+}
+
 @Composable
-private fun SheetHandle(open: Boolean, toggle: () -> Unit) {
+private fun SheetHandle(sheet: AnchoredDraggableState<Boolean>, toggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(HandleHeight).clip(CircleShape)
-        .semantics { contentDescription = if (open) "Show recent conversations" else "Show all projects" }
+        .semantics { contentDescription = if (sheet.settledValue) "Show recent conversations" else "Show all projects" }
         .clickable(role = Role.Button, onClick = toggle)
         .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalDivider(Modifier.weight(1f), color = colors.outlineVariant)
         Box(Modifier.size(48.dp, 24.dp).background(colors.surfaceVariant, CircleShape),
             contentAlignment = Alignment.Center) {
-            Glyph(if (open) Symbol.Expand else Symbol.Collapse, colors.onSurfaceVariant, 18)
+            Box(Modifier.graphicsLayer { rotationX = 180f * sheet.progress(false, true) }) {
+                Glyph(Symbol.Collapse, colors.onSurfaceVariant, 18)
+            }
         }
         HorizontalDivider(Modifier.weight(1f), color = colors.outlineVariant)
     }
 }
 
 @Composable
-private fun Recents(remote: Remote) {
+private fun Recents(remote: Remote, modifier: Modifier) {
     val now by produceState(Clock.System.now().toEpochMilliseconds()) {
         while (true) {
             delay(30000)
             value = Clock.System.now().toEpochMilliseconds()
         }
     }
-    LazyColumn {
+    LazyColumn(modifier) {
         items(remote.directory.latest, key = { it.key }) { session ->
             val minutes = (now - session.updated) / 60000
             val age = when {
@@ -130,10 +160,10 @@ private fun Recents(remote: Remote) {
 }
 
 @Composable
-private fun Projects(remote: Remote) {
+private fun Projects(remote: Remote, modifier: Modifier) {
     var expanded by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val directory = remote.directory
-    LazyColumn {
+    LazyColumn(modifier) {
         if (directory.pinned.isNotEmpty()) {
             item { Box(Modifier.padding(8.dp)) { Eyebrow("Pinned", colors.primary) } }
             items(directory.pinned, key = { it.key }) { Shortcut(remote, it) }
@@ -233,7 +263,11 @@ private fun Shortcut(remote: Remote, session: Session, age: String? = null) {
                 contentAlignment = Alignment.Center) {
                 Text("?", fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = colors.surface)
             }
-            session.busy -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.secondary)
+            session.busy -> Box(Modifier.size(16.dp)) {
+                if (remote.expanded == (age == null)) {
+                    CircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp, color = colors.secondary)
+                }
+            }
         }
         if (age != null) Text(age, fontSize = 12.sp, color = colors.onSurfaceVariant)
     }
