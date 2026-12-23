@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 export function snapshot(run) {
   const { id, question, steers, answer, busy, stopped, error, approvals } = run
   const prompt = approvals?.[0]
-  return { id, question, steers, answer, busy, stopped, error, queued: busy && run.queued, approval: prompt?.text, approvalId: prompt?.id, canStop: !!run.stop && busy }
+  return { id, question, steers: steers?.slice(), answer, busy, stopped, error, queued: busy && run.queued, approval: prompt?.text, approvalId: prompt?.id, canStop: !!run.stop && busy }
 }
 
 export function liveTurn(session, question, request, notify, onLost) {

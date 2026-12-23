@@ -71,6 +71,7 @@ data class HostReply(
     val summary: String = "",
     val choices: List<Session> = emptyList(),
     val version: Long = 0,
+    val append: Boolean = false,
     val text: String = "",
     val turn: Turn? = null
 )

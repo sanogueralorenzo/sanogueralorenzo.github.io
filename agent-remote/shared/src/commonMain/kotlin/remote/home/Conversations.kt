@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -69,11 +68,7 @@ internal fun Shortcut(remote: Remote, session: Session, now: Long, expanded: Boo
                 contentAlignment = Alignment.Center) {
                 Text("?", fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = colors.surface)
             }
-            session.busy -> Box(Modifier.size(16.dp)) {
-                if (remote.expanded == expanded) {
-                    CircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp, color = colors.secondary)
-                }
-            }
+            session.busy -> Glyph(Symbol.Working, colors.secondary, 16)
         }
         Text(age((now - session.updated) / 60000), fontSize = 12.sp, color = colors.onSurfaceVariant)
     }

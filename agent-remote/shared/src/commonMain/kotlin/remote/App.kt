@@ -44,7 +44,7 @@ fun App(remote: Remote) = Theme {
             if (remote.screen == Screen.Pair) Pairing(remote)
             else {
                 if (!remote.connected && remote.screen != Screen.Settings) {
-                    Text(if (remote.computer.isEmpty()) "Connecting…" else "Reconnecting…   Tap to retry",
+                    Text(if (remote.loading) "Connecting…" else "Offline · Tap to retry",
                         Modifier.fillMaxWidth().background(colors.secondaryContainer)
                             .clickable { remote.refresh() }.padding(14.dp), fontSize = 13.sp)
                 }

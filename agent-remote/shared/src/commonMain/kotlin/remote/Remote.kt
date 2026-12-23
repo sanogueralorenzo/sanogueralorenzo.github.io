@@ -76,6 +76,7 @@ class Remote(
     private val drafts = mutableMapOf<String, Draft>()
     private var client: Connection? = null
     private var watcher: Job? = null
+    private var homeVersion = 0L
     internal var visible by mutableStateOf(false)
         private set
     private var openingResult = false
@@ -103,6 +104,7 @@ class Remote(
     }
 
     private fun connect(link: String) {
+        homeVersion = 0L
         client = Connection(device, link)
         screen = Screen.Home
         watch()
@@ -257,7 +259,7 @@ class Remote(
         if (active) {
             if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && !picking && editor.empty) reset()
             openingResult = false
-            watch()
+            watch(force = true)
         } else {
             expanded = false
             leaving()
@@ -271,23 +273,29 @@ class Remote(
         watcher?.cancel()
         val connection = client ?: return
         val viewing = key
+        if (!connected) loading = true
         watcher = scope.launch {
             var since = 0L
             var backoff = 1000L
             while (isActive) {
                 try {
                     val result = connection.call("sync", viewing) {
-                        if (since != 0L) put("since", since)
+                        if (viewing.isEmpty()) put("homeVersion", homeVersion)
+                        else if (since != 0L) put("since", since)
                         else if (force) put("force", true)
                     }
                     if (!isActive) return@launch
                     applySync(result, initial = since == 0L)
+                    if (viewing.isEmpty()) {
+                        homeVersion = result.version
+                        return@launch
+                    }
+                    if (turn?.busy != true && selected?.busy != true) return@launch
                     since = result.version
                     backoff = 1000L
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
                     if (!isActive) return@launch
-                    loading = false
                     connected = false
                     if (e is Problem && e.status == 401) {
                         clear()
@@ -300,6 +308,11 @@ class Remote(
                         watch()
                         return@launch
                     }
+                    if (!busy && backoff > 4000) {
+                        loading = false
+                        return@launch
+                    }
+                    loading = true
                     delay(backoff)
                     backoff = (backoff * 2).coerceAtMost(15000)
                     since = 0
@@ -317,7 +330,10 @@ class Remote(
         workspace = result.workspace
         connected = true
         loading = false
-        if (result.turn != null || initial) turn = result.turn
+        if (initial || result.turn != null || result.session?.busy != true) {
+            turn = if (result.append) result.turn?.copy(answer = turn?.answer.orEmpty() + result.turn.answer)
+            else result.turn
+        }
     }
 
     fun refresh() {
