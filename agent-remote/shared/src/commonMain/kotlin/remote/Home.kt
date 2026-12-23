@@ -17,9 +17,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,9 +40,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.time.Clock
-import org.jetbrains.compose.resources.painterResource
-import remote.resources.Res
-import remote.resources.chatgpt
 
 private const val ProjectPreviewCount = 2
 private val HandleHeight = 48.dp
@@ -58,17 +55,6 @@ fun Home(remote: Remote) {
             Action(Symbol.Settings) { remote.settings() }
         }
         ConversationSheet(remote, Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp))
-        remote.destination?.let { target ->
-            Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 24.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("New · " + target.provider.displayName() + " · " + target.name, Modifier.weight(1f),
-                    fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Action(Symbol.Close, remote.mic == Mic.Off, "Use automatic routing") { remote.home() }
-            }
-        }
-        if (remote.connected && remote.targetProvider !in remote.providers) {
-            Text("${remote.targetProvider.displayName()} unavailable", color = colors.onSurfaceVariant)
-        }
         Composer(remote)
     }
 }
@@ -76,7 +62,6 @@ fun Home(remote: Remote) {
 @Composable
 private fun ConversationSheet(remote: Remote, modifier: Modifier) {
     val directory = remote.directory
-    val expandedProjects = remember { mutableStateListOf<String>() }
     val scope = rememberCoroutineScope()
     BoxWithConstraints(modifier.clipToBounds()) {
         if (directory.latest.isEmpty() && directory.projects.isEmpty()) return@BoxWithConstraints
@@ -99,7 +84,7 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
             val open = sheet.currentValue
             SheetHandle(open) { scope.launch { sheet.animateTo(!sheet.targetValue) } }
             Crossfade(open, animationSpec = tween(140)) { full ->
-                if (full) Projects(remote, expandedProjects)
+                if (full) Projects(remote)
                 else Recents(remote)
             }
         }
@@ -145,7 +130,8 @@ private fun Recents(remote: Remote) {
 }
 
 @Composable
-private fun Projects(remote: Remote, expanded: MutableList<String>) {
+private fun Projects(remote: Remote) {
+    var expanded by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val directory = remote.directory
     LazyColumn {
         if (directory.pinned.isNotEmpty()) {
@@ -157,7 +143,7 @@ private fun Projects(remote: Remote, expanded: MutableList<String>) {
             item(key = project.id) {
                 if (index > 0 || directory.pinned.isNotEmpty()) ProjectDivider()
                 ProjectHeader(remote, project, open) {
-                    if (open) expanded.remove(project.id) else expanded.add(project.id)
+                    expanded = if (open) expanded - project.id else expanded + project.id
                 }
             }
             items(if (open) project.sessions else project.sessions.take(ProjectPreviewCount), key = { it.key }) { Shortcut(remote, it) }
@@ -179,54 +165,46 @@ private fun ProjectDivider() {
 
 @Composable
 private fun ProjectHeader(remote: Remote, project: Project, expanded: Boolean, toggle: () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val actionsWidth = (maxWidth - 132.dp).coerceAtLeast(64.dp)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val hasMore = project.sessions.size > ProjectPreviewCount
-            Row(Modifier.weight(1f).heightIn(min = 48.dp)
-                .then(if (hasMore) Modifier.clickable(onClickLabel = if (expanded) "Show fewer" else "Show all", onClick = toggle) else Modifier)
-                .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(project.name.replace(".", "\u200B."), Modifier.weight(1f, fill = false),
-                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (hasMore) Glyph(if (expanded) Symbol.Collapse else Symbol.Expand, colors.onSurfaceVariant, 15)
-            }
-            FlowRow(Modifier.widthIn(max = actionsWidth), horizontalArrangement = Arrangement.End) {
-                for (provider in remote.providers) {
-                    StartButton(remote, project, provider)
-                }
+    val hasMore = project.sessions.size > ProjectPreviewCount
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .then(if (hasMore) Modifier.clickable(onClickLabel = if (expanded) "Show fewer" else "Show all", onClick = toggle) else Modifier)
+        .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(project.name, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (hasMore) Glyph(if (expanded) Symbol.Collapse else Symbol.Expand, colors.onSurfaceVariant, 18)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        val density = LocalDensity.current
+        val wide = with(density) { 52.dp + 92.sp.toDp() }
+        val narrow = with(density) { 52.dp + 48.sp.toDp() }
+        val fullNames = remote.providers.count { '-' in it } > 1 ||
+            maxWidth + 8.dp >= (wide + 8.dp) * remote.providers.size
+        val minimum = if (fullNames) wide else narrow
+        val columns = ((maxWidth + 8.dp) / (minimum + 8.dp)).toInt().coerceAtLeast(1)
+        FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns,
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (provider in remote.providers) {
+                val label = if (fullNames && '-' in provider) provider.displayName()
+                    else provider.substringAfter('-').replaceFirstChar { it.uppercaseChar() }
+                StartButton(remote, project, provider, label, Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun StartButton(remote: Remote, project: Project, provider: String) {
-    val compact = remote.providers.size > 3
+private fun StartButton(remote: Remote, project: Project, provider: String, label: String, modifier: Modifier) {
     val enabled = remote.canSubmit && (remote.shared == null || provider.startsWith("codex"))
-    Box(Modifier.height(48.dp).alpha(if (enabled) 1f else .45f).clip(CircleShape)
+    Row(modifier.heightIn(min = 48.dp).alpha(if (enabled) 1f else .45f)
+        .clip(RoundedCornerShape(14.dp)).background(colors.surfaceVariant)
         .semantics { contentDescription = "New ${provider.displayName()} conversation in ${project.name}" }
         .clickable(enabled = enabled, role = Role.Button) { remote.startProject(project, provider) }
-        .padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
-        Row(Modifier.height(32.dp).background(colors.surfaceVariant, CircleShape)
-            .padding(horizontal = if (compact) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Glyph(Symbol.Add, colors.onSurfaceVariant, 10)
-            ProviderIcon(provider)
-        }
-    }
-}
-
-@Composable
-private fun ProviderIcon(provider: String) {
-    if (provider.startsWith("claude")) Glyph(Symbol.Claude, colors.primary, 17)
-    else Icon(painterResource(Res.drawable.chatgpt), contentDescription = null,
-        modifier = Modifier.size(17.dp).requiredSize(34.dp), tint = colors.onSurface)
-    when (val instance = provider.substringAfter('-', "")) {
-        "" -> Unit
-        "work" -> Glyph(Symbol.Work, colors.onSurfaceVariant, 14)
-        else -> Text(instance, fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        .padding(horizontal = 5.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
+        ProviderMark(provider)
+        Text(label, Modifier.weight(1f, fill = false), fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Glyph(Symbol.Add, colors.onSurfaceVariant, 14)
     }
 }
 
@@ -242,7 +220,12 @@ private fun Shortcut(remote: Remote, session: Session, age: String? = null) {
         .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            ProviderIcon(session.provider)
+            ProviderMark(session.provider)
+            when (val instance = session.provider.substringAfter('-', "")) {
+                "" -> Unit
+                "work" -> Glyph(Symbol.Work, colors.onSurfaceVariant, 14)
+                else -> Text(instance, fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Text(session.title, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         when {

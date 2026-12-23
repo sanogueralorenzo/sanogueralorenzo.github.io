@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,7 @@ fun App(remote: Remote) = Theme {
             }
             if (remote.screen == Screen.Pair) Pairing(remote)
             else {
+                val homeState = rememberSaveableStateHolder()
                 if (!remote.connected && remote.screen != Screen.Settings) {
                     Text(if (remote.computer.isEmpty()) "Connecting…" else "Reconnecting…   Tap to retry",
                         Modifier.fillMaxWidth().background(colors.secondaryContainer)
@@ -49,7 +51,8 @@ fun App(remote: Remote) = Theme {
                             Action(Symbol.Close, label = "Cancel transcription") { remote.cancelVoice() }
                         }
                         sending -> Unit
-                        remote.screen == Screen.Home -> Home(remote)
+                        remote.screen == Screen.Home && remote.destination == null ->
+                            homeState.SaveableStateProvider("home") { Home(remote) }
                         else -> Conversation(remote, maxWidth >= 780.dp, waiting)
                     }
                 }

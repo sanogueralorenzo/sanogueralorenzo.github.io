@@ -51,6 +51,9 @@ fun Composer(remote: Remote) {
     Column(Modifier.widthIn(max = if (followUp) 560.dp else 640.dp).fillMaxWidth()
         .padding(horizontal = if (followUp) 24.dp else 16.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!followUp && remote.connected && remote.targetProvider !in remote.providers) {
+            Text("${remote.targetProvider.displayName()} unavailable", color = colors.onSurfaceVariant)
+        }
         remote.shared?.let { content ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f, fill = false)) {

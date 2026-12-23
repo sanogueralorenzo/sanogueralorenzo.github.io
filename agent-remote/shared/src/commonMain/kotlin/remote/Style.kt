@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -35,7 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.LineBreak
 import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.painterResource
 import remote.resources.Res
+import remote.resources.chatgpt
 import remote.resources.source_serif
 
 val colors @Composable get() = MaterialTheme.colorScheme
@@ -59,6 +62,13 @@ enum class Symbol(val label: String) {
     Claude("Claude Code"),
     Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"),
     Settings("Connection settings"), Keyboard("Write")
+}
+
+@Composable
+fun ProviderMark(provider: String) {
+    if (provider.startsWith("claude")) Glyph(Symbol.Claude, colors.primary, 17)
+    else Icon(painterResource(Res.drawable.chatgpt), contentDescription = null,
+        modifier = Modifier.size(17.dp).requiredSize(34.dp), tint = colors.onSurface)
 }
 
 @Composable
