@@ -1,4 +1,5 @@
 import { basename } from 'node:path'
+import { inProject } from './projects.mjs'
 
 const filler = new Set(('the and for are can you could would please let lets want need about from that this with where what ' +
   'were have has was our your its how into work working continue resume open find pick back again thread session ' +
@@ -27,7 +28,7 @@ export async function overview(api) {
   return lines.join('\n\n')
 }
 
-export async function route(text, recent, api) {
+export async function route(text, recent, api, folder) {
   if (/^(?:start (?:a )?)?(?:new|fresh) (?:thread|session|conversation)\b/i.test(text)) return
   if (/^(?:(?:please|continue|open|resume|the|my|in|on|with)\s+)*(?:last|latest|most recent) (?:thread|session|conversation)\b/i.test(text)) {
     return recent.sort((a, b) => b.updated - a.updated)[0]
@@ -40,6 +41,7 @@ export async function route(text, recent, api) {
   if (api.search) {
     await Promise.all(phrases.map(async phrase => {
       for (const session of await api.search(phrase)) {
+        if (!inProject(session, folder)) continue
         if (!candidates.has(session.key)) candidates.set(session.key, { session, hits: 0 })
         candidates.get(session.key).hits++
       }

@@ -116,9 +116,9 @@ private fun Settings(remote: Remote) {
                 }
             }
         }
-        Eyebrow("New threads")
+        Eyebrow("Default folder")
         Text(remote.workspace)
-        Text("Your request resumes a matching thread or starts a new one in this folder.", color = colors.onSurfaceVariant)
+        Text("The first project keyword in a new request selects its folder. Replies stay in the original thread.", color = colors.onSurfaceVariant)
         Text("Tap the field to type or the mic to dictate through ChatGPT. If you already have a draft, tap the square to review the combined message or the arrow to send.",
             color = colors.onSurfaceVariant)
         Pill("Disconnect device", enabled = !remote.pending) { remote.disconnect() }

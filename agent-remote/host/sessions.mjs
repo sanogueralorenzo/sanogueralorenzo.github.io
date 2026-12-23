@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { attach } from './sharing.mjs'
 import { intent, overview, route } from './route.mjs'
 import { codex } from './codex.mjs'
+import { checkFolder, inProject, projectFor, workspace } from './projects.mjs'
 
-const workspace = process.env.AGENT_REMOTE_CWD || process.cwd()
 const work = process.argv.includes('--codex-work')
 const providers = { codex: codex('codex', work ? join(homedir(), '.codex') : process.env.CODEX_HOME) }
 if (work) providers['codex-work'] = codex('codex-work', join(homedir(), '.codex-work'))
@@ -237,21 +237,22 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
   if (!api?.send) throw Error('Provider unavailable on host.')
   const purpose = !shared && api.active && action !== 'queue' && intent(question)
   if (purpose === 'overview') return { summary: await overview(api) }
+  const folder = automatic ? projectFor(question) : undefined
   if (automatic) {
     await scan()
     if (!available.includes(provider)) throw Error('Provider unavailable on host.')
-    const recent = Array.from(sessions.values()).filter(s => s.key.startsWith(provider + ':'))
+    const recent = Array.from(sessions.values()).filter(s => s.key.startsWith(provider + ':') && inProject(s, folder))
     if (choice && choice !== 'new') {
       if (!choice.startsWith(provider + ':')) throw Error('Choose a session from the selected provider.')
       key = choice
-    } else if (choice !== 'new' && purpose && focus?.startsWith(provider + ':')) key = focus
+    } else if (choice !== 'new' && purpose && recent.some(s => s.key === focus)) key = focus
     else if (purpose === 'progress') {
       const active = await api.active()
       if (!active.length) return { summary: 'No recent request on this device. Codex is idle.' }
       if (active.length > 1) return { choices: active, inspect: true }
       key = active[0].key
     } else if (choice !== 'new') {
-      const match = await route(question, recent, api)
+      const match = await route(question, recent, api, folder)
       if (Array.isArray(match)) {
         for (const s of match) if (!sessions.has(s.key)) update(s)
         return { choices: match }
@@ -293,7 +294,8 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
     if (await startTurn(session, question, request, false, content?.image)) return { key }
     if (!automatic) throw Error('Another Codex client owns this thread. Go back to send a separate request.')
   }
-  const cwd = session?.cwd ?? workspace
+  const cwd = session?.cwd ?? folder ?? workspace
+  checkFolder(cwd)
   const newKey = provider + ':' + await api.create(cwd)
   await startTurn({ key: newKey, cwd, title: question }, question, request, true, content?.image)
   return { key: newKey, writerConflict: !!session }

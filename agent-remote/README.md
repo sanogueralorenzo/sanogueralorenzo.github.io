@@ -4,7 +4,7 @@ Delegate to Codex from Android, iOS, desktop or the web. Agent Remote shows only
 
 ## Host
 
-Use Node 24+, a recent Codex CLI signed in with ChatGPT, and a running local Codex daemon on macOS or Linux. Run from this folder. New threads use the directory where you start the host. Set `AGENT_REMOTE_CWD` to an absolute path to choose another folder.
+Use Node 24+, a recent Codex CLI signed in with ChatGPT, and a running local Codex daemon on macOS or Linux. Run from this folder.
 
 ```sh
 codex app-server daemon start
@@ -13,6 +13,19 @@ node host/server.mjs --tailscale
 ```
 
 For a Mac background process until logout, use `node host/mac.mjs start --tailscale` instead of the last command. Use `node host/mac.mjs status` or `node host/mac.mjs stop`. Add `--claude` to include local Claude Code sessions and enable Claude CLI follow-ups. For Codex Work, start `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start` and add `--codex-work` to the host command.
+
+## Project folders
+
+To route requests by keyword, save a private `~/.agent-remote/config.json` on the host and restart it. Use existing folders with absolute paths or `~/`.
+
+```json
+{
+  "workspace": "~/Projects/inbox",
+  "projects": { "website": "~/Projects/site", "docs": "~/Projects/manual" }
+}
+```
+
+The first whole keyword outside links selects the folder, ignoring case. “New thread, website, check the footer” starts fresh there. Automatic matches stay in that project. Replies keep their original folder. Without a keyword, new threads use `workspace`, which defaults to `AGENT_REMOTE_CWD` or the host launch directory.
 
 ## Pair
 
