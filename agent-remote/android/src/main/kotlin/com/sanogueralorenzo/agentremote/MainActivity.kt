@@ -57,11 +57,13 @@ class MainActivity : ComponentActivity() {
                 }
                 onStopOrDispose {}
             }
-            BackHandler(remote.destination != null || remote.suggestion != null || remote.mic != Mic.Off ||
+            val collapse = remote.screen == Screen.Home && remote.expanded && remote.destination == null
+            BackHandler(collapse || remote.destination != null || remote.suggestion != null || remote.mic != Mic.Off ||
                 remote.screen == Screen.Turn || remote.screen == Screen.Settings) {
                 when {
                     remote.suggestion != null -> remote.suggestion = null
                     remote.mic != Mic.Off -> remote.cancelVoice()
+                    collapse -> remote.showProjects(false)
                     else -> remote.home()
                 }
             }

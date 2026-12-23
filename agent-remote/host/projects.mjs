@@ -41,6 +41,7 @@ export function projectList(sessions, available) {
   const recent = [...sessions]
     .filter(s => available.includes(s.key.split(':')[0]))
     .sort((a, b) => b.updated - a.updated || b.key.localeCompare(a.key))
+  const latest = []
   const pinned = []
   const groups = new Map()
   const folders = new Map()
@@ -52,6 +53,7 @@ export function projectList(sessions, available) {
     if (session.pinned) pinned.push(item)
     if (!folders.has(cwd)) folders.set(cwd, projectRoot(cwd))
     const folder = folders.get(cwd)
+    if (latest.length < 3 && (session.pinned || folder !== undefined)) latest.push({ ...item, updated: session.updated })
     if (folder === null && !session.pinned) other ??= item
     if (!folder) continue
     if (!groups.has(folder)) groups.set(folder, [])
@@ -63,5 +65,5 @@ export function projectList(sessions, available) {
   }
   const paths = [...groups.keys()]
   const projects = paths.map(id => ({ id, name: projectName(id, paths), sessions: groups.get(id) }))
-  return { pinned, projects, other }
+  return { latest, pinned, projects, other }
 }

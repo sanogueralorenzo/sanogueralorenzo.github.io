@@ -20,7 +20,13 @@ import kotlinx.serialization.json.put
 data class SharedContent(val name: String, val type: String = "", val data: String = "")
 
 @Serializable
-data class Session(val key: String, val busy: Boolean = false, val waiting: Boolean = false, val title: String = "") {
+data class Session(
+    val key: String,
+    val busy: Boolean = false,
+    val waiting: Boolean = false,
+    val title: String = "",
+    val updated: Long = 0
+) {
     val provider get() = key.substringBefore(':')
 }
 
@@ -29,6 +35,7 @@ data class Project(val id: String, val name: String, val sessions: List<Session>
 
 @Serializable
 data class Directory(
+    val latest: List<Session> = emptyList(),
     val pinned: List<Session> = emptyList(),
     val projects: List<Project> = emptyList(),
     val other: Session? = null
@@ -59,6 +66,7 @@ data class Result(
     val defaultProvider: String = "codex",
     val session: Session? = null,
     val home: Directory? = null,
+    val expanded: Boolean? = null,
     val writerConflict: Boolean = false,
     val inspect: Boolean = false,
     val done: Boolean = false,
@@ -124,6 +132,7 @@ class Connection(device: Device, link: String) {
         text: String = "",
         provider: String = "",
         project: String? = null,
+        expanded: Boolean? = null,
         request: String = "",
         turn: Turn? = null,
         allow: Boolean = false,
@@ -150,6 +159,7 @@ class Connection(device: Device, link: String) {
                     if (choice.isNotBlank()) put("choice", choice)
                     if (shared != null) put("shared", json.encodeToJsonElement(shared))
                     put("provider", provider)
+                    if (expanded != null) put("expanded", expanded)
                     if (project != null) put("project", project)
                     put("request", request)
                     put("turn", turn?.id)

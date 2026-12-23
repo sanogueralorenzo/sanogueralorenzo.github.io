@@ -10,6 +10,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.uuid.Uuid
 
 enum class Screen { Pair, Home, Turn, Settings }
@@ -36,6 +38,10 @@ class Remote(
     private val isCodex get() = selected?.provider?.substringBefore('-') == "codex"
     var directory by mutableStateOf(Directory())
         private set
+    var expanded by mutableStateOf(false)
+        private set
+    private var restoreLayout = true
+    private val layoutWrites = Mutex()
     var providers by mutableStateOf(emptyList<String>())
     private var defaultProvider by mutableStateOf("codex")
     private var preference by mutableStateOf<String?>(null)
@@ -126,6 +132,21 @@ class Remote(
         openThread(thread)
     }
 
+    fun showProjects(show: Boolean) {
+        val connection = client ?: return
+        if (expanded == show) return
+        restoreLayout = false
+        expanded = show
+        scope.launch {
+            try {
+                layoutWrites.withLock { connection.call("layout", expanded = show) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                if (client === connection && expanded == show) notice = "Couldn’t save the layout for other devices."
+            }
+        }
+    }
+
     fun openRecent(session: Session) {
         if (canSubmit && shared == null) openThread(session.key)
     }
@@ -189,6 +210,7 @@ class Remote(
         if (active == visible) return
         visible = active
         if (active) {
+            restoreLayout = true
             if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && draft.isBlank()) reset()
             openingResult = false
             watch()
@@ -213,6 +235,10 @@ class Remote(
                     if (!isActive) return@launch
                     selected = result.session
                     result.home?.let { directory = it }
+                    if (restoreLayout && result.expanded != null) {
+                        if (!layoutWrites.isLocked) expanded = result.expanded
+                        restoreLayout = false
+                    }
                     providers = result.available
                     defaultProvider = result.defaultProvider
                     computer = result.computer
@@ -415,6 +441,8 @@ class Remote(
         computer = ""
         focus = ""
         directory = Directory()
+        expanded = false
+        restoreLayout = true
         preference = null
         drafts.clear()
         removeShared()

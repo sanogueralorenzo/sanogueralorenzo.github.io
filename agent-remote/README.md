@@ -60,7 +60,9 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-Home combines Codex desktop pins and Claude sessions tagged `pinned`. Home and each Git repository show their two newest unpinned sessions. Tap a project name for older sessions. **Other** shows only the newest unpinned session across all remaining folders. A briefcase marks Work, a spinner means working, and a question mark means input is needed.
+Home shows the three most recently updated conversations across providers. Tap or pull up the divider for pins and projects. Pull down to collapse. Paired clients use the last layout you chose when they reopen.
+
+The full list combines Codex desktop pins and Claude sessions tagged `pinned`. Tap a project name for older sessions. **Other** shows the newest unpinned session outside Home and Git repositories. A briefcase marks Work, a spinner means working, and a question mark means input is needed.
 
 Tap a session to open its latest turn. Tap a provider’s + beside a project to start there on send. This keeps the message intact and skips automatic routing. Tap × to return to automatic routing.
 

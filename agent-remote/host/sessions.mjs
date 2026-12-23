@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { hostname } from 'node:os'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, hostname } from 'node:os'
+import { join } from 'node:path'
 import { projectList } from './projects.mjs'
 import { attach } from './sharing.mjs'
 import { intent, overview, route } from './route.mjs'
@@ -17,6 +19,7 @@ const turns = new Map()
 const locks = new Set()
 const waiters = new Set()
 const requests = new Map()
+const expandedFile = join(homedir(), '.agent-remote', 'expanded')
 const computer = hostname().split('.')[0]
 let available = []
 let lastScan = 0
@@ -136,6 +139,7 @@ async function sync({ key, since = 0, force }, response) {
   if (scanningNow) await scan()
   const result = { computer, available, workspace, defaultProvider }
   if (!key && since !== recentRevision) {
+    if (!since) result.expanded = existsSync(expandedFile)
     result.home = projectList(sessions.values(), available)
   }
   if (key) {
@@ -351,6 +355,12 @@ async function startTurn(session, question, request, fresh, image) {
 export async function handle(input, response) {
   const { action, key, request } = input
   if (action === 'sync') return sync(input, response)
+  if (action === 'layout') {
+    if (typeof input.expanded !== 'boolean') throw Error('Choose a home layout.')
+    if (input.expanded) writeFileSync(expandedFile, '', { mode: 0o600 })
+    else rmSync(expandedFile, { force: true })
+    return {}
+  }
   if (action === 'attention') return attention(key, response)
   if (action === 'send' || action === 'steer' || action === 'queue' || action === 'receipt') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
