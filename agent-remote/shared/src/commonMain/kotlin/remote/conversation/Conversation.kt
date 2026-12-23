@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,21 +19,11 @@ import remote.composer.Composer
 @Composable
 fun Conversation(remote: Remote, wide: Boolean, waiting: Boolean) {
     val turn = remote.turn
-    val destination = remote.destination
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Action(Symbol.Back, !remote.pending) { remote.home() }
-            if (destination != null) {
-                Column(Modifier.weight(1f).padding(start = 6.dp, end = 18.dp)) {
-                    Text(destination.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ProviderMark(destination.provider)
-                        Text(remote.providers[destination.provider] ?: destination.provider.displayName(), fontSize = 13.sp, color = colors.onSurfaceVariant)
-                    }
-                }
-            } else Spacer(Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
             if (turn?.canStop == true) TextButton(enabled = remote.connected && !remote.pending,
                 onClick = { remote.command("stop") }) {
                 Glyph(Symbol.Stop, colors.primary, 16)
@@ -43,7 +32,7 @@ fun Conversation(remote: Remote, wide: Boolean, waiting: Boolean) {
             }
         }
         Box(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()) {
-            if (waiting || destination != null) return@Box
+            if (waiting) return@Box
             if (turn == null) {
                 Text("No messages yet.", Modifier.padding(24.dp), color = colors.onSurfaceVariant)
             } else key(remote.key, turn.id) {

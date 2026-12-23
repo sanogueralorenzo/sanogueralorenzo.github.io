@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { expanded, projectList, saveLayout } from './projects.mjs'
+import { conversations, expanded, saveLayout } from './home.mjs'
 import { liveTurn, snapshot } from './turns.mjs'
 import { attach } from './sharing.mjs'
 import { route } from './route.mjs'
@@ -140,7 +140,7 @@ async function sync({ key, since = 0, force }, response) {
   const result = { computer, available: labels, workspace, defaultProvider }
   if (!key && since !== recentRevision) {
     if (!since) result.expanded = expanded()
-    result.home = projectList(sessions.values(), available)
+    result.home = conversations(sessions.values(), available)
   }
   if (key) {
     if (!sessions.has(key) && api?.find) {

@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.time.Clock
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import remote.*
@@ -54,7 +56,13 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
     val directory = remote.directory
     val scope = rememberCoroutineScope()
     BoxWithConstraints(modifier.clipToBounds()) {
-        if (directory.latest.isEmpty() && directory.projects.isEmpty()) return@BoxWithConstraints
+        if (directory.latest.isEmpty()) return@BoxWithConstraints
+        val now by produceState(Clock.System.now().toEpochMilliseconds()) {
+            while (true) {
+                delay(30000)
+                value = Clock.System.now().toEpochMilliseconds()
+            }
+        }
         val density = LocalDensity.current
         val row = with(density) { maxOf(RecentHeight, 20.sp.toDp() + 16.dp) }
         val travel = with(density) { (maxHeight - HandleHeight - row * directory.latest.size).toPx().coerceAtLeast(1f) }
@@ -67,14 +75,14 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
             if (sheet.settledValue != remote.expanded) sheet.animateTo(remote.expanded, SheetMotion)
         }
         LaunchedEffect(sheet) {
-            snapshotFlow { sheet.settledValue }.drop(1).collect { remote.showProjects(it) }
+            snapshotFlow { sheet.settledValue }.drop(1).collect { remote.showHistory(it) }
         }
         Box(Modifier.fillMaxSize().anchoredDraggable(sheet, Orientation.Vertical, flingBehavior = fling)) {
             Column(Modifier.fillMaxSize().graphicsLayer { translationY = sheet.requireOffset() }) {
                 SheetHandle(sheet) { scope.launch { sheet.animateTo(!sheet.targetValue, SheetMotion) } }
                 Box(Modifier.fillMaxSize()) {
-                    Projects(remote, this@BoxWithConstraints.maxWidth, Modifier.panel(sheet, true))
-                    Recents(remote, Modifier.panel(sheet, false))
+                    Conversations(remote, now, expanded = true, modifier = Modifier.panel(sheet, true))
+                    Conversations(remote, now, expanded = false, modifier = Modifier.panel(sheet, false))
                 }
             }
         }
@@ -99,10 +107,10 @@ private class SheetFling(
     }
 }
 
-private fun Modifier.panel(sheet: AnchoredDraggableState<Boolean>, projects: Boolean) = fillMaxSize().graphicsLayer {
+private fun Modifier.panel(sheet: AnchoredDraggableState<Boolean>, expanded: Boolean) = fillMaxSize().graphicsLayer {
     val progress = sheet.progress(false, true)
     compositingStrategy = CompositingStrategy.ModulateAlpha
-    alpha = if (projects) ((progress - .06f) / .12f).coerceIn(0f, 1f)
+    alpha = if (expanded) ((progress - .06f) / .12f).coerceIn(0f, 1f)
         else (1f - progress / .06f).coerceAtLeast(0f)
     translationY = if (alpha == 0f) size.height else 0f
 }
@@ -110,7 +118,7 @@ private fun Modifier.panel(sheet: AnchoredDraggableState<Boolean>, projects: Boo
 @Composable
 private fun SheetHandle(sheet: AnchoredDraggableState<Boolean>, toggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(HandleHeight).clip(CircleShape)
-        .semantics { contentDescription = if (sheet.settledValue) "Show recent conversations" else "Show all projects" }
+        .semantics { contentDescription = if (sheet.settledValue) "Show latest three" else "Show pinned and recent conversations" }
         .clickable(role = Role.Button, onClick = toggle)
         .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {

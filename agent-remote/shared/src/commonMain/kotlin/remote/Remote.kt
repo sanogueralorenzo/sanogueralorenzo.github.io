@@ -18,8 +18,6 @@ import remote.composer.Outgoing
 
 enum class Screen { Pair, Home, Turn, Settings }
 
-data class Destination(val id: String, val name: String, val provider: String)
-
 class Remote(
     private val device: Device,
     private val scope: CoroutineScope,
@@ -34,9 +32,7 @@ class Remote(
     var writerConflict by mutableStateOf(false)
         private set
     val key get() = selected?.key.orEmpty()
-    var destination by mutableStateOf<Destination?>(null)
-        private set
-    val targetProvider get() = selected?.provider ?: destination?.provider ?: provider
+    val targetProvider get() = selected?.provider ?: provider
     private val isCodex get() = selected?.provider?.substringBefore('-') == "codex"
     var directory by mutableStateOf(Directory())
         private set
@@ -87,8 +83,6 @@ class Remote(
     val canSubmit get() = canSend && voice.state == Mic.Off
     val canOpenRecent get() = canSubmit && shared == null
 
-    fun canStart(agent: String) = canSubmit && agent in providers && (shared == null || agent.startsWith("codex"))
-
     fun start(link: String) {
         val stored = device.load()
         if (link.isNotBlank()) pair(link)
@@ -138,7 +132,7 @@ class Remote(
         openThread(thread)
     }
 
-    fun showProjects(show: Boolean) {
+    fun showHistory(show: Boolean) {
         val connection = client ?: return
         if (expanded == show) return
         restoreLayout = false
@@ -155,12 +149,6 @@ class Remote(
 
     fun openRecent(session: Session) {
         if (canOpenRecent) openThread(session.key)
-    }
-
-    fun startProject(project: Project, agent: String) {
-        if (!canStart(agent)) return
-        notice = ""
-        destination = Destination(project.id, project.name, agent)
     }
 
     private fun openThread(thread: String) {
@@ -291,14 +279,14 @@ class Remote(
         watch(true)
     }
 
-    val onHome get() = screen == Screen.Home && destination == null
+    val onHome get() = screen == Screen.Home
     val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || suggestion != null || voice.state != Mic.Off)
 
     fun back() {
         when {
             suggestion != null -> suggestion = null
             voice.state != Mic.Off -> voice.cancel()
-            onHome && expanded -> showProjects(false)
+            onHome && expanded -> showHistory(false)
             else -> home()
         }
     }
@@ -321,7 +309,6 @@ class Remote(
 
     private fun reset() {
         if (drafts[key]?.text?.isEmpty() == true) drafts.remove(key)
-        destination = null
         selected = null
         suggestion = null
         writerConflict = false
@@ -337,7 +324,7 @@ class Remote(
         if (queue && target == null) return
         val connection = client ?: return
         val message = Outgoing(
-            key = key, text = question, provider = targetProvider, project = destination?.id,
+            key = key, text = question, provider = targetProvider,
             focus = focus, choice = choice, shared = shared, turn = target?.id, queue = queue
         )
         val outgoing = retry?.takeIf { it == message } ?: message
@@ -358,7 +345,6 @@ class Remote(
                 }
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
                 editor.text = ""
-                destination = null
                 selected = session
                 focus = session.key
                 if (sent.turn != null) turn = sent.turn

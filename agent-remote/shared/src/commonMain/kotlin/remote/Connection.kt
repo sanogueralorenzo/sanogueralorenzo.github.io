@@ -26,20 +26,17 @@ data class Session(
     val busy: Boolean = false,
     val waiting: Boolean = false,
     val title: String = "",
-    val updated: Long = 0
+    val updated: Long = 0,
+    val project: String = ""
 ) {
     val provider get() = key.substringBefore(':')
 }
 
 @Serializable
-data class Project(val id: String, val name: String, val sessions: List<Session>)
-
-@Serializable
 data class Directory(
     val latest: List<Session> = emptyList(),
     val pinned: List<Session> = emptyList(),
-    val projects: List<Project> = emptyList(),
-    val other: Session? = null
+    val recent: List<Session> = emptyList()
 )
 
 @Serializable

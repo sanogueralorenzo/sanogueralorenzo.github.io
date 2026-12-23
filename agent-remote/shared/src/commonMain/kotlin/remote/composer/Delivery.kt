@@ -23,7 +23,6 @@ internal data class Outgoing(
     val key: String,
     val text: String,
     val provider: String,
-    val project: String?,
     val focus: String,
     val choice: String,
     val shared: SharedContent?,
@@ -46,11 +45,8 @@ internal data class Outgoing(
                 if (shared != null) put("shared", Json.encodeToJsonElement(shared))
                 if (key.isEmpty()) {
                     put("provider", provider)
-                    if (project != null) put("project", project)
-                    else {
-                        if (focus.isNotBlank()) put("focus", focus)
-                        if (choice.isNotBlank()) put("choice", choice)
-                    }
+                    if (focus.isNotBlank()) put("focus", focus)
+                    if (choice.isNotBlank()) put("choice", choice)
                 }
             }
         } catch (e: CancellationException) { throw e }
