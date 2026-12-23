@@ -4,8 +4,7 @@ import { tailnet } from './tailnet.mjs'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { allowed, pair, revoke } from './access.mjs'
-import { handle } from './sessions.mjs'
-import { dictate } from './codex.mjs'
+import { handle, dictate } from './sessions.mjs'
 
 const web = new URL('../shared/build/dist/wasmJs/productionExecutable/', import.meta.url)
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',

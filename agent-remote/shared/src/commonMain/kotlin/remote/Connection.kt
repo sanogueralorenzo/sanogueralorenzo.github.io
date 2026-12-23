@@ -19,7 +19,9 @@ import kotlinx.serialization.json.put
 data class SharedContent(val name: String, val type: String = "", val data: String = "")
 
 @Serializable
-data class Session(val key: String, val busy: Boolean = false, val title: String = "")
+data class Session(val key: String, val busy: Boolean = false, val title: String = "") {
+    val provider get() = key.substringBefore(':')
+}
 
 @Serializable
 data class Turn(
@@ -44,6 +46,7 @@ data class Result(
     val workspace: String = "",
     val available: List<String> = emptyList(),
     val session: Session? = null,
+    val recent: List<Session>? = null,
     val writerConflict: Boolean = false,
     val inspect: Boolean = false,
     val done: Boolean = false,

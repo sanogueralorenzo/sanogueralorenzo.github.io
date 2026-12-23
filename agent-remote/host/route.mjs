@@ -1,5 +1,4 @@
 import { basename } from 'node:path'
-import { active, read, search } from './codex.mjs'
 
 const filler = new Set(('the and for are can you could would please let lets want need about from that this with where what ' +
   'were have has was our your its how into work working continue resume open find pick back again thread session ' +
@@ -16,19 +15,19 @@ export function intent(text) {
   if (/^(?:please )?(?:continue|keep going|try again|go ahead|do (?:it|that)|make (?:it|that) .+|(?:explain|show|fix|change|repeat|expand on|revert|undo) (?:it|that)(?: .+)?)$/.test(phrase)) return 'follow'
 }
 
-export async function overview() {
-  const tasks = await active()
+export async function overview(api) {
+  const tasks = await api.active()
   if (!tasks.length) return 'Codex is idle.'
   tasks.sort((a, b) => Number(b.waiting) - Number(a.waiting))
   const lines = await Promise.all(tasks.map(async task => {
-    const turn = await read(task.key.slice(6)).catch(() => null)
+    const turn = await api.read(task.key.split(':')[1]).catch(() => null)
     const title = (turn?.question || task.title).replace(/\s+/g, ' ').slice(0, 100)
     return (task.waiting ? 'Needs input · ' : 'Working · ') + title
   }))
   return lines.join('\n\n')
 }
 
-export async function route(text, recent, provider) {
+export async function route(text, recent, api) {
   if (/^(?:start (?:a )?)?(?:new|fresh) (?:thread|session|conversation)\b/i.test(text)) return
   if (/^(?:(?:please|continue|open|resume|the|my|in|on|with)\s+)*(?:last|latest|most recent) (?:thread|session|conversation)\b/i.test(text)) {
     return recent.sort((a, b) => b.updated - a.updated)[0]
@@ -38,9 +37,9 @@ export async function route(text, recent, provider) {
   if (terms.length < 2) return
   const phrases = [...new Set(query.slice(1, 6).map((word, i) => query[i] + ' ' + word))]
   const candidates = new Map(recent.map(session => [session.key, { session, hits: 0 }]))
-  if (provider === 'codex') {
+  if (api.search) {
     await Promise.all(phrases.map(async phrase => {
-      for (const session of await search(phrase)) {
+      for (const session of await api.search(phrase)) {
         if (!candidates.has(session.key)) candidates.set(session.key, { session, hits: 0 })
         candidates.get(session.key).hits++
       }

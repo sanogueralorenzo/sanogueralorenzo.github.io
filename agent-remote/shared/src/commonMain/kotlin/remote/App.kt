@@ -110,7 +110,7 @@ private fun Settings(remote: Remote) {
         Eyebrow(if (remote.connected) "Connected" else "Offline", if (remote.connected) colors.secondary else colors.primary)
         Heading(remote.computer.ifEmpty { "Your computer" })
         if (remote.providers.size > 1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 remote.providers.forEach { name ->
                     Pill(name.displayName(), active = remote.provider == name) { remote.provider = name }
                 }

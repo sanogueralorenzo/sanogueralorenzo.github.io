@@ -21,6 +21,7 @@ fun Conversation(remote: Remote, wide: Boolean, waiting: Boolean) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Action(Symbol.Back, !remote.pending) { remote.home() }
+            if (remote.targetProvider != "codex") Eyebrow(remote.targetProvider.displayName())
             Spacer(Modifier.weight(1f))
             if (turn?.canStop == true) TextButton(enabled = remote.connected && !remote.pending,
                 onClick = { remote.command("stop") }) {

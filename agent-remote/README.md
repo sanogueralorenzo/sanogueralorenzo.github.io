@@ -12,7 +12,7 @@ npm ci --prefix host --omit=optional --ignore-scripts
 node host/server.mjs --tailscale
 ```
 
-For a Mac background process until logout, use `node host/mac.mjs start --tailscale` instead of the last command. Use `node host/mac.mjs status` or `node host/mac.mjs stop`. Add `--claude` to opt into the installed Claude Code CLI.
+For a Mac background process until logout, use `node host/mac.mjs start --tailscale` instead of the last command. Use `node host/mac.mjs status` or `node host/mac.mjs stop`. Add `--claude` to include local Claude Code sessions and enable Claude CLI follow-ups. For Codex Work, start `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start` and add `--codex-work` to the host command.
 
 ## Pair
 
@@ -23,7 +23,9 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-The paired app listens on open. Tap the arrow to transcribe through ChatGPT and send, or the keyboard to start typing. For follow-ups, tap the field to write or the mic to speak. The × cancels the recording and keeps your draft. Leaving the app cancels recording.
+The paired app listens on open. Swipe through the four shortcuts at the top for older sessions across enabled accounts, ordered by last update. Tap one to cancel recording and open its latest turn without sending a message. Replies stay with that account.
+
+Tap the arrow to transcribe through ChatGPT and send, or the keyboard to start typing. For follow-ups, tap the field to write or the mic to speak. The × cancels the recording and keeps your draft. Leaving the app cancels recording.
 
 On Android and iOS, allow notifications for approvals, failures and results while away. Tap an alert to open that task’s latest turn. Delivery depends on background access and can be delayed, especially on iOS.
 

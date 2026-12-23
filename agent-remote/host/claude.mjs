@@ -9,11 +9,11 @@ async function active() {
   return new Set(JSON.parse(stdout).map(s => s.sessionId ?? s.id))
 }
 
-export async function list(limit) {
-  const [sessions, busy] = await Promise.all([listSessions({ limit }), active()])
+export async function list() {
+  const sessions = await listSessions()
   return sessions.filter(s => s.cwd && !s.archived).map(s => ({
     key: 'claude:' + s.sessionId, title: s.customTitle || s.summary || s.firstPrompt || 'Untitled session',
-    updated: s.lastModified, cwd: s.cwd, busy: busy.has(s.sessionId)
+    updated: s.lastModified, cwd: s.cwd, busy: false
   }))
 }
 

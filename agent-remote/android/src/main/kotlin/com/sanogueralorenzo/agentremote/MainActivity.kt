@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) receive(intent)
         setContent {
             LifecycleStartEffect(remote.key) {
-                if (remote.key.startsWith("codex:")) {
+                if (remote.isCodex) {
                     viewResult(remote.key)
                     preferences.edit().putString("focus", remote.key).apply()
                     if (Build.VERSION.SDK_INT >= 33 && !preferences.getBoolean("asked", false) &&

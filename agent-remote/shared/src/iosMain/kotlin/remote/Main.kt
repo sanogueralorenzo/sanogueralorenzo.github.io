@@ -88,7 +88,7 @@ fun controller(phone: Phone): UIViewController = ComposeUIViewController {
         }
     }
     LifecycleStartEffect(remote.key) {
-        if (remote.key.startsWith("codex:")) phone.view(remote.key)
+        if (remote.isCodex) phone.view(remote.key)
         onStopOrDispose {}
     }
     App(remote)

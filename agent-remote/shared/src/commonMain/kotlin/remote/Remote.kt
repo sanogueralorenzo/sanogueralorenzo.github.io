@@ -28,6 +28,10 @@ class Remote(
     var writerConflict by mutableStateOf(false)
         private set
     val key get() = selected?.key.orEmpty()
+    val targetProvider get() = selected?.provider ?: provider
+    val isCodex get() = selected != null && (targetProvider == "codex" || targetProvider == "codex-work")
+    var recent by mutableStateOf(emptyList<Session>())
+        private set
     var providers by mutableStateOf(emptyList<String>())
     var provider by mutableStateOf("codex")
     var workspace by mutableStateOf("")
@@ -60,9 +64,9 @@ class Remote(
         it.busy && it.answer.isBlank() && it.approval == null && it.error.isBlank() &&
             !it.queued && it.steers.isEmpty() && draft.isBlank()
     } ?: (screen == Screen.Turn && loading)
-    val activeTurn get() = turn?.takeIf { key.startsWith("codex:") && it.canStop }
+    val activeTurn get() = turn?.takeIf { isCodex && it.canStop }
     val recording get() = mic == Mic.Starting || mic == Mic.On
-    val canRecord get() = connected && !loading && !pending && provider in providers
+    val canRecord get() = connected && !loading && !pending && targetProvider in providers
     val canSend get() = connected && !loading && !pending && (!busy || activeTurn != null)
     val canSubmit get() = canSend && mic == Mic.Off
 
@@ -108,11 +112,20 @@ class Remote(
     }
 
     private fun leaving() {
-        if (key.startsWith("codex:") && (turn?.busy == true || selected?.busy == true)) watchAway(key)
+        if (isCodex && (turn?.busy == true || selected?.busy == true)) watchAway(key)
     }
 
     fun openResult(thread: String) {
-        if (client == null || !thread.matches(Regex("codex:[a-f0-9-]{36}"))) return
+        if (!thread.matches(Regex("(?:codex|codex-work):[a-f0-9-]{36}"))) return
+        openThread(thread)
+    }
+
+    fun openRecent(session: Session) {
+        if (!pending && session in recent) openThread(session.key)
+    }
+
+    private fun openThread(thread: String) {
+        if (client == null) return
         if (pending) {
             nextResult = thread
             return
@@ -191,6 +204,7 @@ class Remote(
                     val result = connection.call("sync", viewing, since, force && since == 0L)
                     if (!isActive) return@launch
                     selected = result.session
+                    result.recent?.let { recent = it }
                     providers = result.available
                     computer = result.computer
                     workspace = result.workspace
@@ -273,7 +287,8 @@ class Remote(
         }
         suggestion = null
         val previous = key
-        val payload = listOf(method, previous, target?.id, provider, question, choice).joinToString("\u0000")
+        val destination = targetProvider
+        val payload = listOf(method, previous, target?.id, destination, question, choice).joinToString("\u0000")
         val id = retry?.takeIf { it.first == payload }?.second ?: Uuid.random().toString()
         retry = payload to id
         watcher?.cancel()
@@ -282,7 +297,7 @@ class Remote(
         action {
             try {
                 val sent = client!!.call(method, previous,
-                    text = question, provider = provider, request = id, turn = target,
+                    text = question, provider = destination, request = id, turn = target,
                     focus = focus, choice = choice, shared = shared)
                 retry = null
                 if (sent.summary.isNotBlank() || sent.choices.isNotEmpty()) {
@@ -294,7 +309,7 @@ class Remote(
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
                 draft = ""
                 selected = session
-                if (session.key.startsWith("codex:")) focus = session.key
+                focus = session.key
                 if (sent.turn != null) turn = sent.turn
                 loading = turn == null
                 if (sent.turn != null && !sent.inspect) draft = question
@@ -393,6 +408,7 @@ class Remote(
         connected = false
         computer = ""
         focus = ""
+        recent = emptyList()
         drafts.clear()
         removeShared()
     }

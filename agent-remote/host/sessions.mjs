@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { hostname } from 'node:os'
+import { homedir, hostname } from 'node:os'
+import { join } from 'node:path'
 import { attach } from './sharing.mjs'
 import { intent, overview, route } from './route.mjs'
-import * as codex from './codex.mjs'
+import { codex } from './codex.mjs'
 
 const workspace = process.env.AGENT_REMOTE_CWD || process.cwd()
-const providers = { codex }
+const work = process.argv.includes('--codex-work')
+const providers = { codex: codex('codex', work ? join(homedir(), '.codex') : process.env.CODEX_HOME) }
+if (work) providers['codex-work'] = codex('codex-work', join(homedir(), '.codex-work'))
+export const dictate = providers.codex.dictate
 if (process.argv.includes('--claude')) providers.claude = await import('./claude.mjs')
 const sessions = new Map()
 const turns = new Map()
@@ -19,28 +23,31 @@ let scanning
 let revision = Date.now()
 let scheduled
 
-codex.events.on('queue', id => {
-  const run = turns.get('codex:' + id)
-  if (run) {
-    run.queued = undefined
-    notify()
-  }
-})
+for (const [name, api] of Object.entries(providers)) {
+  if (!api.events) continue
+  api.events.on('queue', id => {
+    const run = turns.get(name + ':' + id)
+    if (run) {
+      run.queued = undefined
+      notify()
+    }
+  })
 
-codex.events.on('activity', (id, turnId) => {
-  const key = 'codex:' + id
-  const session = sessions.get(key)
-  const run = turns.get(key)
-  if (!session || (run?.local && run.busy)) return
-  if (turnId) {
-    codex.track(id, begin(session, '', turnId), turnId)
-    return
-  }
-  turns.delete(key)
-  session.busy = false
-  session.updated = Date.now()
-  notify()
-})
+  api.events.on('activity', (id, turnId) => {
+    const key = name + ':' + id
+    const session = sessions.get(key)
+    const run = turns.get(key)
+    if (!session || (run?.local && run.busy)) return
+    if (turnId) {
+      api.track(id, begin(session, '', turnId), turnId)
+      return
+    }
+    turns.delete(key)
+    session.busy = false
+    session.updated = Date.now()
+    notify()
+  })
+}
 
 function notify() {
   revision++
@@ -56,7 +63,7 @@ function update(session) {
 }
 
 async function refresh() {
-  const results = await Promise.allSettled(Object.values(providers).map(api => api.list(100)))
+  const results = await Promise.allSettled(Object.values(providers).map(api => api.list()))
   const previous = available
   available = []
   let changed = false
@@ -111,35 +118,42 @@ function wait(res, timeout, ready = () => true) {
 }
 
 async function sync({ key, since = 0, force }, response) {
-  const external = key?.startsWith('codex:') && sessions.get(key)?.busy && !turns.get(key)?.local
+  const [provider, id] = (key || '').split(':')
+  const api = providers[provider]
+  const external = api?.track && sessions.get(key)?.busy && !turns.get(key)?.local
   if (!force && since === revision && Date.now() - lastScan < 18000) await wait(response, external ? 2000 : 20000)
   if (response.destroyed) return
-  const scanningNow = force || Date.now() - lastScan >= 18000
+  const scanningNow = force || (!key && !since) || Date.now() - lastScan >= 18000
   if (scanningNow) await scan()
   const result = { computer, available, workspace }
+  if (!key && !since) {
+    result.recent = [...sessions.values()]
+      .filter(s => available.includes(s.key.split(':')[0]))
+      .sort((a, b) => b.updated - a.updated || b.key.localeCompare(a.key))
+      .map(({ key, title }) => ({ key, title }))
+  }
   if (key) {
-    if (!sessions.has(key) && key.startsWith('codex:')) {
-      const session = await codex.find(key.slice(6))
+    if (!sessions.has(key) && api?.find) {
+      const session = await api.find(id)
       if (session) update(session)
     }
     if (!sessions.has(key)) throw Error('Thread no longer available. Describe the work again.')
-    const [provider, id] = key.split(':')
     let turn = turns.get(key)
     if (!turn || (external && !turn.local)) {
-      const latest = await providers[provider].read(id)
+      const latest = await api.read(id)
       if (latest && turns.get(key) === turn) {
         turns.set(key, latest)
         const session = sessions.get(key)
-        if (provider === 'codex' && session && session.busy !== latest.busy) {
+        if (api.track && session && session.busy !== latest.busy) {
           session.busy = latest.busy
           notify()
         }
       }
       turn = turns.get(key)
     }
-    if (provider === 'codex' && turn?.busy && turn.queued == null) {
+    if (api.hasQueue && turn?.busy && turn.queued == null) {
       const version = revision
-      const queued = await codex.hasQueue(id)
+      const queued = await api.hasQueue(id)
       if (version === revision) turn.queued = queued
       turn = turns.get(key)
     }
@@ -218,21 +232,26 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
   let question = text?.trim()
   if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
   const automatic = !key && action === 'send'
-  const purpose = !shared && provider === 'codex' && action !== 'queue' && intent(question)
-  if (purpose === 'overview') return { summary: await overview() }
+  if (key) provider = key.split(':')[0]
+  const api = providers[provider]
+  if (!api?.send) throw Error('Provider unavailable on host.')
+  const purpose = !shared && api.active && action !== 'queue' && intent(question)
+  if (purpose === 'overview') return { summary: await overview(api) }
   if (automatic) {
     await scan()
     if (!available.includes(provider)) throw Error('Provider unavailable on host.')
     const recent = Array.from(sessions.values()).filter(s => s.key.startsWith(provider + ':'))
-    if (choice && choice !== 'new') key = choice
-    else if (choice !== 'new' && purpose && focus?.startsWith('codex:')) key = focus
+    if (choice && choice !== 'new') {
+      if (!choice.startsWith(provider + ':')) throw Error('Choose a session from the selected provider.')
+      key = choice
+    } else if (choice !== 'new' && purpose && focus?.startsWith(provider + ':')) key = focus
     else if (purpose === 'progress') {
-      const active = await codex.active()
+      const active = await api.active()
       if (!active.length) return { summary: 'No recent request on this device. Codex is idle.' }
       if (active.length > 1) return { choices: active, inspect: true }
       key = active[0].key
     } else if (choice !== 'new') {
-      const match = await route(question, recent, provider)
+      const match = await route(question, recent, api)
       if (Array.isArray(match)) {
         for (const s of match) if (!sessions.has(s.key)) update(s)
         return { choices: match }
@@ -250,19 +269,19 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
     if (purpose === 'progress') return { key, inspect: true, turn: current.turn }
     if (current.turn?.busy) return { key, turn: current.turn }
   }
-  if (shared && provider !== 'codex') throw Error('Sharing requires Codex.')
+  if (shared && !api.steer) throw Error('Sharing requires Codex.')
   const content = shared && await attach(shared)
   if (content) question += '\n\n' + content.text
   if (action === 'steer' || action === 'queue') {
     const run = turns.get(key)
-    if (!key?.startsWith('codex:') || !run?.busy || !run.stop || run.id !== turn)
+    if (!api.steer || !run?.busy || !run.stop || run.id !== turn)
       throw Error('That turn ended. Review your draft before sending a new message.')
     const id = key.split(':')[1]
     if (action === 'queue') {
-      await codex.queue(id, question, request, content?.image)
+      await api.queue(id, question, request, content?.image)
       run.queued = true
     } else {
-      await codex.steer(id, turn, question, request, content?.image)
+      await api.steer(id, turn, question, request, content?.image)
       run.steers.push(question)
     }
     notify()
@@ -275,7 +294,7 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
     if (!automatic) throw Error('Another Codex client owns this thread. Go back to send a separate request.')
   }
   const cwd = session?.cwd ?? workspace
-  const newKey = provider + ':' + await providers[provider].create(cwd)
+  const newKey = provider + ':' + await api.create(cwd)
   await startTurn({ key: newKey, cwd, title: question }, question, request, true, content?.image)
   return { key: newKey, writerConflict: !!session }
 }
@@ -284,12 +303,13 @@ async function startTurn(session, question, request, fresh, image) {
   const { key } = session
   if (session.busy || locks.has(key)) throw Error('This session is already working.')
   const [name, id] = key.split(':')
+  const api = providers[name]
   locks.add(key)
   let run
   try {
-    if (!fresh && name === 'codex' && !await codex.resume(id)) return false
+    if (!fresh && api.resume && !await api.resume(id)) return false
     run = begin(session, question, request)
-    await providers[name].send(id, run, fresh, image)
+    await api.send(id, run, fresh, image)
     notify()
     return true
   } catch (e) {
