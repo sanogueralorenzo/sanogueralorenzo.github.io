@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,8 +29,6 @@ private const val PreviewCount = 2
 @Composable
 fun Home(remote: Remote) {
     val directory = remote.directory
-    val (projects, others) = remember(directory) { directory.projects.partition { it.configured } }
-    var more by remember { mutableStateOf(false) }
     val expanded = remember { mutableStateListOf<String>() }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 24.dp, top = 4.dp, end = 12.dp),
@@ -46,7 +43,7 @@ fun Home(remote: Remote) {
                 item { Box(Modifier.padding(8.dp)) { Eyebrow("Pinned", colors.primary) } }
                 items(directory.pinned, key = { it.key }) { Shortcut(remote, it) }
             }
-            fun LazyListScope.project(project: Project) {
+            for (project in directory.projects) {
                 val open = project.id in expanded
                 item(key = project.id) {
                     ProjectHeader(remote, project, open) {
@@ -55,15 +52,13 @@ fun Home(remote: Remote) {
                 }
                 items(if (open) project.sessions else project.sessions.take(PreviewCount), key = { it.key }) { Shortcut(remote, it) }
             }
-            projects.forEach { project(it) }
-            if (others.isNotEmpty()) item {
-                Row(Modifier.fillMaxWidth().height(48.dp).clickable { more = !more }.padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (more) "Fewer folders" else "More folders", color = colors.onSurfaceVariant, fontSize = 14.sp)
-                    Glyph(if (more) Symbol.Collapse else Symbol.Expand, colors.onSurfaceVariant, 16)
+            directory.other?.let { session ->
+                item(key = session.key) {
+                    HorizontalDivider(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = colors.outlineVariant)
+                    Box(Modifier.padding(8.dp)) { Eyebrow("Other") }
+                    Shortcut(remote, session)
                 }
             }
-            if (more) others.forEach { project(it) }
         }
         remote.destination?.let { target ->
             Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 24.dp, end = 16.dp),

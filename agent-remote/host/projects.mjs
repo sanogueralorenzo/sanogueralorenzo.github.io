@@ -1,13 +1,27 @@
-import { statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, isAbsolute } from 'node:path'
-import { roots, inProject } from './config.mjs'
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { roots } from './config.mjs'
 
-function isDirectory(path) {
+function projectRoot(cwd) {
+  if (cwd === homedir()) return cwd
   try {
-    return statSync(path).isDirectory()
+    for (let folder = cwd; folder !== homedir(); folder = dirname(folder)) {
+      const marker = join(folder, '.git')
+      const git = statSync(marker, { throwIfNoEntry: false })
+      if (git?.isDirectory()) return folder
+      if (git?.isFile() && git.size < 4096) {
+        const target = readFileSync(marker, 'utf8').match(/^gitdir: (.+)/)?.[1]
+        if (target) {
+          const path = resolve(folder, target)
+          return roots.find(root => path.startsWith(join(root, '.git', 'worktrees') + sep)) ?? folder
+        }
+      }
+      if (dirname(folder) === folder) break
+    }
+    if (statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) return null
   } catch {
-    return false
+    return
   }
 }
 
@@ -17,22 +31,28 @@ export function projectList(sessions, available) {
     .sort((a, b) => b.updated - a.updated || b.key.localeCompare(a.key))
   const pinned = []
   const groups = new Map()
+  const folders = new Map()
+  let other
   for (const session of recent) {
-    const { cwd } = session
+    const { cwd, key, title, busy, waiting } = session
     if (!cwd || !isAbsolute(cwd)) continue
-    const folder = roots.find(root => root === cwd || (root !== homedir() && inProject(session, root))) ?? cwd
-    if (!groups.has(folder)) groups.set(folder, [])
-    const { key, title, busy, waiting } = session
     const item = { key, title, busy, waiting }
     if (session.pinned) pinned.push(item)
-    else groups.get(folder).push(item)
+    if (!folders.has(cwd)) folders.set(cwd, projectRoot(cwd))
+    const folder = folders.get(cwd)
+    if (folder === null && !session.pinned) other ??= item
+    if (!folder) continue
+    if (!groups.has(folder)) groups.set(folder, [])
+    if (!session.pinned) groups.get(folder).push(item)
   }
-  for (const root of roots) if (!groups.has(root)) groups.set(root, [])
+  for (const root of roots) {
+    const folder = projectRoot(root)
+    if (folder && !groups.has(folder)) groups.set(folder, [])
+  }
   const projects = []
   for (const [id, sessions] of groups) {
-    if (!isDirectory(id)) continue
     const name = id === homedir() ? 'Home' : basename(id) || id
-    projects.push({ id, name, sessions, configured: roots.includes(id) })
+    projects.push({ id, name, sessions })
   }
   const names = projects.map(p => p.name)
   for (const project of projects) {
@@ -40,5 +60,5 @@ export function projectList(sessions, available) {
       project.name = project.id
     }
   }
-  return { pinned, projects }
+  return { pinned, projects, other }
 }

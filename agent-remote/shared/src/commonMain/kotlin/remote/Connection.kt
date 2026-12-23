@@ -25,10 +25,14 @@ data class Session(val key: String, val busy: Boolean = false, val waiting: Bool
 }
 
 @Serializable
-data class Project(val id: String, val name: String, val sessions: List<Session>, val configured: Boolean)
+data class Project(val id: String, val name: String, val sessions: List<Session>)
 
 @Serializable
-data class Directory(val pinned: List<Session> = emptyList(), val projects: List<Project> = emptyList())
+data class Directory(
+    val pinned: List<Session> = emptyList(),
+    val projects: List<Project> = emptyList(),
+    val other: Session? = null
+)
 
 @Serializable
 data class Turn(
