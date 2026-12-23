@@ -7,7 +7,7 @@ A Codex plugin for [Rex](https://www.superlogical.com/rex) on macOS. When Codex 
 With Python 3 and the Codex CLI installed, run these commands in Rex.
 
 ```sh
-codex plugin marketplace add sanogueralorenzo/sanogueralorenzo.github.io --sparse rex
+codex plugin marketplace add sanogueralorenzo/sanogueralorenzo.github.io --sparse .agents/plugins --sparse rex
 codex plugin add rex-notifications@sanogueralorenzo
 codex --no-daemon
 ```
