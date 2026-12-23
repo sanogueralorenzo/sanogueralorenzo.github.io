@@ -59,7 +59,12 @@ fun Composer(remote: Remote) {
                         }
                     })
             }
-            if (remote.screen != Screen.Home) Action(Symbol.Mic, remote.connected && !remote.pending) { remote.dictate() }
+            if (remote.screen == Screen.Home) {
+                if (remote.draft.isNotEmpty()) Action(Symbol.Close) {
+                    remote.draft = ""
+                    remote.notice = ""
+                }
+            } else Action(Symbol.Mic, remote.connected && !remote.pending) { remote.dictate() }
             if (remote.steering && remote.draft.isNotBlank()) {
                 TextButton(enabled = ready, onClick = { remote.send() }) { Text("Steer") }
             }

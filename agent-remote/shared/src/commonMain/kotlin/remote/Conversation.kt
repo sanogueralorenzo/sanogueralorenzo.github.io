@@ -23,7 +23,12 @@ fun Conversation(remote: Remote, wide: Boolean) {
             verticalAlignment = Alignment.CenterVertically) {
             Action(Symbol.Back) { remote.home() }
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                Text(if (session.title == turn?.question) session.provider.displayName() else session.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                val title = when {
+                    remote.writerConflict -> "New thread · Original in use elsewhere"
+                    session.title == turn?.question -> session.provider.displayName()
+                    else -> session.title
+                }
+                Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 Text(session.cwd, fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)

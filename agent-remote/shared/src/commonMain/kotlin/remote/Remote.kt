@@ -2,6 +2,7 @@ package remote
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.setTextAndSelectAll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +20,8 @@ enum class Mic { Off, Starting, On, Transcribing }
 class Remote(private val device: Device, private val scope: CoroutineScope) {
     var screen by mutableStateOf(Screen.Pair)
     var selected by mutableStateOf<Session?>(null)
+        private set
+    var writerConflict by mutableStateOf(false)
         private set
     val key get() = selected?.key.orEmpty()
     var providers by mutableStateOf(emptyList<String>())
@@ -176,6 +179,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
 
     private fun reset() {
         selected = null
+        writerConflict = false
         turn = null
         goal = null
         screen = Screen.Home
@@ -199,10 +203,11 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                     text = question, provider = provider, request = id, turn = target)
                 retry = null
                 selected = sent.session ?: throw Problem("Thread unavailable. Try again.")
+                writerConflict = sent.writerConflict
                 screen = Screen.Turn
             } catch (e: Exception) {
                 if (target == null) turn = null
-                draft = question
+                if (previous.isEmpty()) editor.setTextAndSelectAll(question) else draft = question
                 if (e is Problem) retry = null
                 throw e
             } finally {
@@ -243,7 +248,8 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                 } else {
                     val audio = device.finish()
                     val text = client!!.call("dictate", recording = audio).text
-                    draft = listOf(draft.trimEnd(), text).filter { it.isNotBlank() }.joinToString(" ")
+                    draft = if (screen == Screen.Home) text else
+                        listOf(draft.trimEnd(), text).filter { it.isNotBlank() }.joinToString(" ")
                     mic = Mic.Off
                     if (screen == Screen.Home && visible) send()
                 }

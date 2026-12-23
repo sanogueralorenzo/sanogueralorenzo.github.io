@@ -27,6 +27,8 @@ Opening the paired app starts listening. Tap the arrow to transcribe through Cha
 
 Mention the project and task. Start with “New thread” to start fresh or “Last thread” to continue the most recent conversation. Use Back to ask about something else.
 
+If another client holds the matched thread’s write lock, a home request starts a separate thread in the same folder. A new recording on the home screen replaces any draft.
+
 While Codex works, type or dictate a correction and press **Steer** to keep it in the same turn. **Stop** interrupts the current turn.
 
 Ask Codex to start or complete a goal. Tap an existing goal to edit, pause, resume or clear it. Pausing prevents the next turn.

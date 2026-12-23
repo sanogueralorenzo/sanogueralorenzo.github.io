@@ -44,6 +44,7 @@ data class Result(
     val workspace: String = "",
     val available: List<String> = emptyList(),
     val session: Session? = null,
+    val writerConflict: Boolean = false,
     val version: Long = 0,
     val text: String = "",
     val turn: Turn? = null,

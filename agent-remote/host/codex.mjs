@@ -32,7 +32,7 @@ async function connect() {
       const call = pending.get(id)
       if (call) {
         pending.delete(id)
-        if (error) call.reject(Error(error.message))
+        if (error) call.reject(Object.assign(Error(error.message), { code: error.code }))
         else call.resolve(result)
       }
       return
@@ -168,11 +168,18 @@ export function track(threadId, run, turnId) {
   running.set(threadId, run)
 }
 
-export async function send(threadId, run, fresh) {
-  if (!fresh) {
+export async function resume(threadId) {
+  try {
     const { thread } = await request('thread/resume', { threadId, excludeTurns: true })
     if (thread.status.type === 'active') throw Error('This session is working in another window.')
+    return true
+  } catch (error) {
+    if (error.code === -32600 && error.message.includes('already has an active writer')) return false
+    throw error
   }
+}
+
+export async function send(threadId, run) {
   running.set(threadId, run)
   try {
     const { turn } = await request('turn/start', { threadId, input: [{ type: 'text', text: run.question, text_elements: [] }] })

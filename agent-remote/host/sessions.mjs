@@ -192,7 +192,8 @@ function begin(session, question, request) {
 async function send({ action, key, provider, text, request, turn }, response) {
   const question = text?.trim()
   if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
-  if (!key && action === 'send') {
+  const automatic = !key && action === 'send'
+  if (automatic) {
     await scan()
     if (!available.includes(provider)) throw Error('Provider unavailable on host.')
     const recent = Array.from(sessions.values()).filter(s => s.key.startsWith(provider + ':'))
@@ -216,25 +217,34 @@ async function send({ action, key, provider, text, request, turn }, response) {
     await codex.steer(key.split(':')[1], turn, question, request)
     run.steers.push(question)
     notify()
-    return key
+    return { key }
   }
-  const fresh = !key
-  let session = sessions.get(key)
-  if (fresh) {
-    key = provider + ':' + await providers[provider].create(workspace)
-    session = { key, cwd: workspace, title: question }
+  const session = sessions.get(key)
+  if (key) {
+    if (!session) throw Error('That thread is unavailable. Describe the work again.')
+    if (await startTurn(session, question, request, false)) return { key }
+    if (!automatic) throw Error('Another Codex client owns this thread. Go back to send a separate request.')
   }
-  if (!session) throw Error('That thread is unavailable. Describe the work again.')
+  const cwd = session?.cwd ?? workspace
+  const newKey = provider + ':' + await providers[provider].create(cwd)
+  await startTurn({ key: newKey, cwd, title: question }, question, request, true)
+  return { key: newKey, writerConflict: !!session }
+}
+
+async function startTurn(session, question, request, fresh) {
+  const { key } = session
   if (session.busy || locks.has(key)) throw Error('This session is already working.')
   const [name, id] = key.split(':')
   locks.add(key)
-  const run = begin(session, question, request)
+  let run
   try {
+    if (!fresh && name === 'codex' && !await codex.resume(id)) return false
+    run = begin(session, question, request)
     await providers[name].send(id, run, fresh)
     notify()
-    return key
+    return true
   } catch (e) {
-    run.finish(e.message)
+    run?.finish(e.message)
     throw e
   } finally {
     locks.delete(key)
@@ -251,8 +261,8 @@ export async function handle(input, response) {
       requests.set(request, sent)
       setTimeout(() => requests.delete(request), 600000).unref()
     }
-    const sentKey = await requests.get(request)
-    return { session: sessions.get(sentKey) }
+    const sent = await requests.get(request)
+    return { session: sessions.get(sent.key), writerConflict: sent.writerConflict }
   }
   const session = sessions.get(key)
   if (!session) throw Error('Session no longer available.')
