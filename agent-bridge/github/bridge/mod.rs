@@ -268,9 +268,9 @@ impl Runner {
                 return Ok(Vec::new());
             }
         }
-        for delay in [0, 400, 1200, 2500] {
+        for delay in [0, 2, 4] {
             if delay > 0 {
-                tokio::time::sleep(Duration::from_millis(delay)).await;
+                tokio::time::sleep(Duration::from_secs(delay)).await;
             }
             let mut history = api::comments(&endpoint).await?;
             history.sort_unstable_by_key(|comment| comment.id);
