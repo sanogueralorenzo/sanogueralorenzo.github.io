@@ -23,7 +23,8 @@ function directory(value) {
 
 const config = load()
 if (!config || typeof config !== 'object' || Array.isArray(config)) throw Error('Invalid config in ' + file)
-export const workspace = directory(config.workspace ?? process.env.AGENT_REMOTE_CWD ?? process.cwd())
+const configuredWorkspace = config.workspace ?? process.env.AGENT_REMOTE_CWD
+export const workspace = directory(configuredWorkspace ?? process.cwd())
 
 function keywords(field, pattern, parse) {
   const values = config[field] === undefined ? {} : config[field]
@@ -39,7 +40,8 @@ function keywords(field, pattern, parse) {
 
 const alias = /^[a-z][a-z0-9_-]*$/
 const folders = keywords('projects', alias, directory)
-export const roots = [...new Set([workspace, ...folders.values()])].sort((a, b) => b.length - a.length)
+export const roots = new Set([homedir(), ...folders.values()])
+if (configuredWorkspace) roots.add(workspace)
 const agents = ['codex', 'claude']
 const preferred = typeof config.defaultCommand === 'string' && config.defaultCommand.toLowerCase()
 const names = new Map()

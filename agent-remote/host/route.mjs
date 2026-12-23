@@ -1,6 +1,5 @@
 import { basename } from 'node:path'
-import { commandFor, defaultProvider, inProject, projectFor } from './config.mjs'
-import { conversations } from './home.mjs'
+import { commandFor, defaultProvider, inProject, projectFor, roots } from './config.mjs'
 
 const filler = new Set(('the and for are can you could would please let lets want need about from that this with where what ' +
   'were have has was our your its how into work working continue resume open find pick back again thread session ' +
@@ -90,8 +89,7 @@ export async function route({ action, key, provider, text, shared, focus, choice
   const { sessions, available } = await scan()
   if (!available.includes(provider)) throw Error('Agent unavailable on host: ' + provider)
   if (project !== undefined) {
-    if (!conversations(sessions.values(), available).projects.some(p => p.id === project))
-      throw Error('Project unavailable. Refresh and try again.')
+    if (!roots.has(project)) throw Error('Project unavailable. Refresh and try again.')
     return { ...target, folder: project }
   }
 

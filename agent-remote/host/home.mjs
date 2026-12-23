@@ -7,15 +7,19 @@ function projectRoot(cwd) {
   if (cwd === homedir()) return cwd
   try {
     for (let folder = cwd; folder !== homedir(); folder = dirname(folder)) {
+      if (roots.has(folder) && statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return folder
       const marker = join(folder, '.git')
       const git = statSync(marker, { throwIfNoEntry: false })
-      if (git?.isDirectory()) return folder
+      if (git?.isDirectory()) return null
       if (git?.isFile() && git.size < 4096) {
         const target = readFileSync(marker, 'utf8').match(/^gitdir: (.+)/)?.[1]
         if (target) {
           const path = resolve(folder, target)
-          return roots.find(root => path.startsWith(join(root, '.git', 'worktrees') + sep)) ?? folder
+          for (const root of roots) {
+            if (path.startsWith(join(root, '.git', 'worktrees') + sep)) return root
+          }
         }
+        return null
       }
       if (dirname(folder) === folder) break
     }
@@ -59,8 +63,7 @@ export function conversations(sessions, available) {
     else other.push({ ...item, project: basename(cwd) || 'Root' })
   }
   for (const root of roots) {
-    const folder = projectRoot(root)
-    if (folder && !groups.has(folder)) groups.set(folder, [])
+    if (!groups.has(root) && projectRoot(root) === root) groups.set(root, [])
   }
   const paths = [...groups.keys()]
   const projects = paths.map(id => ({ id, name: projectName(id, paths), sessions: groups.get(id) }))
