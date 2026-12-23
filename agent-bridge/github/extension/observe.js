@@ -51,7 +51,7 @@
   }
 
   function observe(input, init) {
-    if (!active) return Reflect.apply(fetchRequest, this, arguments);
+    if (!active || !location.href.includes("/pull/")) return Reflect.apply(fetchRequest, this, arguments);
     let match, payload, sentAt;
     try {
       const url = new URL(input?.url || input, location.href);

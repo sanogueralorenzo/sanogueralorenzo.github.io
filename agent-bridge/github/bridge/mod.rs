@@ -91,46 +91,25 @@ impl Event {
         }
     }
 
-    async fn comments(&self, viewer: &str) -> Result<Vec<api::Comment>, String> {
-        if let Kind::Review { id } = &self.kind {
-            let review: api::Review =
-                api::get(&format!("{}/reviews/{id}", self.pull_endpoint())).await?;
-            if review.submitted_at.is_none()
-                || review.state == "PENDING"
-                || review.user.login != viewer
-            {
-                return Ok(Vec::new());
-            }
+    fn matches(&self, comment: &api::Comment, viewer: &str) -> bool {
+        if comment
+            .user
+            .as_ref()
+            .is_none_or(|user| user.login != viewer)
+        {
+            return false;
         }
-        let mut comments = api::comments(&self.comment_endpoint()).await?;
-        comments.sort_unstable_by_key(|comment| comment.id);
-        Ok(comments)
-    }
-
-    fn requests<'a>(&self, comments: &'a [api::Comment], viewer: &str) -> Vec<&'a api::Comment> {
-        let mine = comments.iter().filter(|comment| {
-            comment
-                .user
-                .as_ref()
-                .is_some_and(|user| user.login == viewer)
-        });
         match &self.kind {
-            Kind::Review { id } => mine
-                .filter(|comment| comment.pull_request_review_id == Some(id.get()))
-                .collect(),
+            Kind::Review { id } => comment.pull_request_review_id == Some(id.get()),
             Kind::Timeline(post) | Kind::Inline(post) => {
-                let mut matches: Vec<_> = mine
-                    .filter(|comment| {
-                        comment.updated_at > post.since && comment.body.as_ref() == Some(&post.text)
+                comment.updated_at > post.since
+                    && post.id.map_or_else(
+                        || comment.created_at >= post.since,
+                        |id| comment.id == id.get(),
+                    )
+                    && comment.body.as_deref().is_some_and(|body| {
+                        body.trim_end().lines().eq(post.text.trim_end().lines())
                     })
-                    .collect();
-                if let Some(id) = post.id
-                    && let Some(&exact) = matches.iter().find(|comment| comment.id == id.get())
-                {
-                    return vec![exact];
-                }
-                matches.retain(|comment| comment.created_at >= post.since);
-                matches
             }
         }
     }
@@ -277,13 +256,42 @@ struct Runner {
 impl Runner {
     async fn prepare(&self, event: &Event, batch: &mut Batch) -> Result<Vec<api::Comment>, String> {
         let viewer: api::User = api::get("user").await?;
-        let history = event.comments(&viewer.login).await?;
-        for comment in event.requests(&history, &viewer.login) {
-            if batch.accept(self, event, comment)? && !matches!(event.kind, Kind::Review { .. }) {
-                break;
+        let endpoint = event.comment_endpoint();
+        let is_review = matches!(event.kind, Kind::Review { .. });
+        if let Kind::Review { id } = &event.kind {
+            let review: api::Review =
+                api::get(&format!("{}/reviews/{id}", event.pull_endpoint())).await?;
+            if review.submitted_at.is_none()
+                || review.state == "PENDING"
+                || review.user.login != viewer.login
+            {
+                return Ok(Vec::new());
             }
         }
-        Ok(history)
+        for delay in [0, 400, 1200, 2500] {
+            if delay > 0 {
+                tokio::time::sleep(Duration::from_millis(delay)).await;
+            }
+            let mut history = api::comments(&endpoint).await?;
+            history.sort_unstable_by_key(|comment| comment.id);
+            let mut requests = history
+                .iter()
+                .filter(|comment| event.matches(comment, &viewer.login))
+                .peekable();
+            if !is_review && requests.peek().is_none() {
+                continue;
+            }
+            for comment in requests {
+                if batch.accept(self, event, comment)? && !is_review {
+                    break;
+                }
+            }
+            return Ok(history);
+        }
+        Err(format!(
+            "Could not verify the published GitHub comment on {}#{}",
+            event.repo, event.pull
+        ))
     }
 
     async fn process(

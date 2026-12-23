@@ -10,8 +10,8 @@
   "content_scripts": [
     { "matches": ["https://app.slack.com/*"], "js": ["slack/listener.js"], "world": "MAIN", "run_at": "document_idle" },
     { "matches": ["https://app.slack.com/*"], "js": ["slack/extension/relay.js"], "world": "ISOLATED", "run_at": "document_idle" },
-    { "matches": ["https://github.com/*/*/pull/*"], "js": ["github/extension/observe.js"], "world": "MAIN", "run_at": "document_start" },
-    { "matches": ["https://github.com/*/*/pull/*"], "js": ["github/extension/relay.js"], "world": "ISOLATED", "run_at": "document_start" }
+    { "matches": ["https://github.com/*"], "js": ["github/extension/observe.js"], "world": "MAIN", "run_at": "document_start" },
+    { "matches": ["https://github.com/*"], "js": ["github/extension/relay.js"], "world": "ISOLATED", "run_at": "document_start" }
   ],
   "icons": { "128": "popup/bridge-icons/128.png" },
   "action": {
