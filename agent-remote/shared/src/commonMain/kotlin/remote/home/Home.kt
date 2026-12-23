@@ -56,7 +56,7 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
     val directory = remote.directory
     val scope = rememberCoroutineScope()
     BoxWithConstraints(modifier.clipToBounds()) {
-        if (directory.latest.isEmpty()) return@BoxWithConstraints
+        if (!remote.visible || directory.latest.isEmpty()) return@BoxWithConstraints
         val now by produceState(Clock.System.now().toEpochMilliseconds()) {
             while (true) {
                 delay(30000)
@@ -75,7 +75,7 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
             if (sheet.settledValue != remote.expanded) sheet.animateTo(remote.expanded, SheetMotion)
         }
         LaunchedEffect(sheet) {
-            snapshotFlow { sheet.settledValue }.drop(1).collect { remote.showHistory(it) }
+            snapshotFlow { sheet.settledValue }.drop(1).collect { remote.expanded = it }
         }
         Box(Modifier.fillMaxSize().anchoredDraggable(sheet, Orientation.Vertical, flingBehavior = fling)) {
             Column(Modifier.fillMaxSize().graphicsLayer { translationY = sheet.requireOffset() }) {

@@ -9,8 +9,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.put
 import remote.composer.Dictation
 import remote.composer.Mic
@@ -36,10 +34,7 @@ class Remote(
     private val isCodex get() = selected?.provider?.substringBefore('-') == "codex"
     var directory by mutableStateOf(Directory())
         private set
-    var expanded by mutableStateOf(false)
-        private set
-    private var restoreLayout = true
-    private val layoutWrites = Mutex()
+    internal var expanded by mutableStateOf(false)
     var providers by mutableStateOf(emptyMap<String, String>())
         private set
     private var defaultProvider by mutableStateOf("codex")
@@ -66,7 +61,8 @@ class Remote(
     private val drafts = mutableMapOf<String, Draft>()
     private var client: Connection? = null
     private var watcher: Job? = null
-    private var visible by mutableStateOf(false)
+    internal var visible by mutableStateOf(false)
+        private set
     private var openingResult = false
     private var nextResult: String? = null
     private var retry: Outgoing? = null
@@ -132,21 +128,6 @@ class Remote(
         openThread(thread)
     }
 
-    fun showHistory(show: Boolean) {
-        val connection = client ?: return
-        if (expanded == show) return
-        restoreLayout = false
-        expanded = show
-        scope.launch {
-            try {
-                layoutWrites.withLock { connection.call("layout") { put("expanded", show) } }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) {
-                if (client === connection && expanded == show) notice = "Couldn’t save the layout for other devices."
-            }
-        }
-    }
-
     fun openRecent(session: Session) {
         if (canOpenRecent) openThread(session.key)
     }
@@ -204,11 +185,11 @@ class Remote(
         if (active == visible) return
         visible = active
         if (active) {
-            restoreLayout = true
             if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && editor.text.isBlank()) reset()
             openingResult = false
             watch()
         } else {
+            expanded = false
             leaving()
             watcher?.cancel()
             voice.cancel()
@@ -260,10 +241,6 @@ class Remote(
     private fun applySync(result: HostReply, initial: Boolean) {
         selected = result.session
         result.home?.let { directory = it }
-        if (restoreLayout && result.expanded != null) {
-            if (!layoutWrites.isLocked) expanded = result.expanded
-            restoreLayout = false
-        }
         providers = result.available
         defaultProvider = result.defaultProvider
         computer = result.computer
@@ -286,7 +263,7 @@ class Remote(
         when {
             suggestion != null -> suggestion = null
             voice.state != Mic.Off -> voice.cancel()
-            onHome && expanded -> showHistory(false)
+            onHome && expanded -> expanded = false
             else -> home()
         }
     }
@@ -308,6 +285,7 @@ class Remote(
     }
 
     private fun reset() {
+        expanded = false
         if (drafts[key]?.text?.isEmpty() == true) drafts.remove(key)
         selected = null
         suggestion = null
@@ -406,8 +384,6 @@ class Remote(
         defaultProvider = "codex"
         focus = ""
         directory = Directory()
-        expanded = false
-        restoreLayout = true
         preference = null
         drafts.clear()
         removeShared()

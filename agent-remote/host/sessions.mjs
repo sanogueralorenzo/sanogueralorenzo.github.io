@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { conversations, expanded, saveLayout } from './home.mjs'
+import { conversations } from './home.mjs'
 import { liveTurn, snapshot } from './turns.mjs'
 import { attach } from './sharing.mjs'
 import { route } from './route.mjs'
@@ -138,10 +138,7 @@ async function sync({ key, since = 0, force }, response) {
   if (scanningNow) await scan()
   const labels = Object.fromEntries(available.map(id => [id, providerLabel(id)]))
   const result = { computer, available: labels, workspace, defaultProvider }
-  if (!key && since !== recentRevision) {
-    if (!since) result.expanded = expanded()
-    result.home = conversations(sessions.values(), available)
-  }
+  if (!key && since !== recentRevision) result.home = conversations(sessions.values(), available)
   if (key) {
     if (!sessions.has(key) && api?.find) {
       const session = await api.find(id)
@@ -270,7 +267,6 @@ async function startTurn(session, question, request, fresh, image) {
 export async function handle(input, response) {
   const { action, key, request } = input
   if (action === 'sync') return sync(input, response)
-  if (action === 'layout') return saveLayout(input.expanded)
   if (action === 'attention') return attention(key, response)
   if (action === 'send' || action === 'steer' || action === 'queue' || action === 'receipt') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')

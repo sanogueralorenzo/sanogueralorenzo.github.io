@@ -51,7 +51,7 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-- **Home** shows the latest three conversations. Swipe up or tap the divider for all pins and a chronological list of other conversations updated in the last 24 hours. Paired devices remember the layout.
+- **Home** opens with the latest three conversations. Swipe up or tap the divider for all pins and a chronological list of other conversations updated in the last 24 hours.
 - **Routing** uses the request on Home. “New thread” starts fresh and “Last thread” resumes the latest. An open conversation keeps its provider and folder. If another client holds the write lock, an automatic match starts separately in that folder.
 - **Dictation** uses ChatGPT. The arrow sends, × cancels, and the square appends speech to existing text for review. Leaving the app cancels recording.
 - **Delivery** checks for a receipt after a lost response. Unconfirmed messages stay in the draft. Allow mobile notifications for results and approvals while away. Tap to open the task. Background delivery can be delayed.

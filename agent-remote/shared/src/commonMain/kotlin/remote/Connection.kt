@@ -64,7 +64,6 @@ data class HostReply(
     val defaultProvider: String = "codex",
     val session: Session? = null,
     val home: Directory? = null,
-    val expanded: Boolean? = null,
     val writerConflict: Boolean = false,
     val inspect: Boolean = false,
     val done: Boolean = false,

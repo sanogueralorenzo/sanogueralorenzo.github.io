@@ -1,20 +1,7 @@
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { roots } from './config.mjs'
-
-const expandedFile = join(homedir(), '.agent-remote', 'expanded')
-
-export function expanded() {
-  return existsSync(expandedFile)
-}
-
-export function saveLayout(show) {
-  if (typeof show !== 'boolean') throw Error('Choose a home layout.')
-  if (show) writeFileSync(expandedFile, '', { mode: 0o600 })
-  else rmSync(expandedFile, { force: true })
-  return {}
-}
 
 function projectRoot(cwd) {
   if (cwd === homedir()) return cwd
