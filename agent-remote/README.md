@@ -23,7 +23,9 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-The paired app listens on open. Tap **Send** to transcribe through ChatGPT. Cancel or leave the app to discard the recording. Say **“Let me switch to writing”** on its own and submit the recording to unlock the keyboard until the next fresh launch. The command stays out of the conversation.
+The paired app listens on open. Tap **Send** to transcribe through ChatGPT and send, or tap the keyboard to discard the recording and type. Leaving the app cancels recording.
+
+To ask about a link, paste it, tap the mic, then tap **Add to draft**. The transcript appears after the link for review before sending.
 
 Mention the project and task. Say “New thread” to start fresh or “Last thread” to continue the most recent conversation. Back returns to automatic routing. If another client holds the write lock, a home request starts a separate thread in the same folder.
 

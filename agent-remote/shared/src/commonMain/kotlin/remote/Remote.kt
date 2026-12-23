@@ -16,8 +16,6 @@ import kotlin.uuid.Uuid
 enum class Screen { Pair, Home, Turn, Settings }
 enum class Mic { Off, Starting, On, Transcribing }
 
-private val writingCommand = Regex("""(?i)(?:let me )?switch to writing(?: mode)?[.!?,…]*""")
-
 class Remote(private val device: Device, private val scope: CoroutineScope) {
     var screen by mutableStateOf(Screen.Pair)
     var selected by mutableStateOf<Session?>(null)
@@ -34,8 +32,6 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
     var loading by mutableStateOf(false)
     var notice by mutableStateOf("")
     var mic by mutableStateOf(Mic.Off)
-        private set
-    var writingUnlocked by mutableStateOf(false)
         private set
     var writing by mutableStateOf(false)
         private set
@@ -232,8 +228,12 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
     }
 
     fun write() {
-        if (!writingUnlocked || pending) return
-        if (mic != Mic.Off) cancelVoice()
+        if (pending) return
+        if (mic == Mic.On && draft.isNotBlank()) {
+            finish()
+            return
+        }
+        cancelVoice()
         writing = true
     }
 
@@ -263,12 +263,11 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
             mic = Mic.Off
             if (!visible) return@record
             when {
-                writingCommand.matches(text) -> {
-                    writingUnlocked = true
+                text.isBlank() -> notice = "No speech detected."
+                draft.isNotBlank() -> {
+                    draft = draft.trimEnd() + " " + text + " "
                     writing = true
                 }
-                text.isBlank() -> notice = "No speech detected."
-                draft.isNotBlank() -> draft = draft.trimEnd() + " " + text
                 else -> {
                     draft = text
                     if (target == activeTurn?.id) send(queue)
@@ -286,14 +285,14 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                 block()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                device.cancel()
-                mic = Mic.Off
+                cancelVoice()
                 notice = (e as? Problem)?.message ?: "Couldn’t dictate. Check the microphone and connection."
             }
         }
     }
 
     fun cancelVoice() {
+        if (mic != Mic.Off && draft.isNotBlank()) writing = true
         listenOnOpen = false
         voice?.cancel()
         device.cancel()
@@ -313,7 +312,6 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         connected = false
         computer = ""
         writing = false
-        writingUnlocked = false
         drafts.clear()
         retry = null
     }

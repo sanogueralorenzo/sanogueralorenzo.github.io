@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -38,45 +39,42 @@ fun Composer(remote: Remote) {
     }
     Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (recording && remote.screen == Screen.Turn) Voice(remote, compact = true)
         when {
-            recording && remote.screen == Screen.Turn -> Voice(remote, compact = true)
-            writing -> if (remote.screen == Screen.Turn) Writing(remote)
-            hasText && !recording -> Text(remote.draft, Modifier.heightIn(max = 138.dp)
+            writing && remote.screen == Screen.Turn -> Writing(remote)
+            adding -> Text(remote.draft, maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
+            hasText && !writing -> Text(remote.draft, Modifier.heightIn(max = 138.dp)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 10.dp), fontSize = 17.sp, lineHeight = 24.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             when {
                 recording -> Action(Symbol.Close) { remote.cancelVoice() }
-                writing -> Action(Symbol.Mic, remote.canRecord) { remote.listen() }
-                hasText -> Action(Symbol.Close, !remote.pending) { remote.draft = "" }
+                hasText && !writing -> Action(Symbol.Close, !remote.pending) { remote.draft = "" }
             }
             when {
+                adding -> Primary("Add to draft", Symbol.Keyboard, ready) { remote.write() }
                 recording && !ready -> Unit
                 !recording && !hasText && !writing -> Primary("Speak", Symbol.Mic, remote.canRecord) { remote.listen() }
-                active && !adding -> {
+                active -> {
                     Pill("Queue", enabled = ready) { submit(queue = true) }
-                    Primary("Steer", Symbol.Send, ready) { submit() }
+                    Primary("Steer", null, ready) { submit() }
                 }
-                else -> Primary(if (adding) "Add" else "Send", Symbol.Send, ready) { submit() }
+                else -> Primary("Send", Symbol.Send, ready) { submit() }
             }
-            if (remote.writingUnlocked && !writing && (!recording || !active)) {
-                Action(Symbol.Keyboard, !remote.pending) { remote.write() }
-            }
-        }
-        if (!remote.writingUnlocked && remote.mic == Mic.On) {
-            Text("Say “Let me switch to writing”", color = colors.onSurfaceVariant, fontSize = 13.sp)
+            if (writing) Action(Symbol.Mic, remote.canRecord) { remote.listen() }
+            else if (!adding) Action(Symbol.Keyboard, !remote.pending) { remote.write() }
         }
     }
 }
 
 @Composable
-private fun Primary(label: String, icon: Symbol, enabled: Boolean, click: () -> Unit) {
+private fun Primary(label: String, icon: Symbol?, enabled: Boolean, click: () -> Unit) {
     val ink = colors.surface
     Row(Modifier.heightIn(min = 56.dp).clip(CircleShape).background(colors.onSurface.copy(if (enabled) 1f else .3f))
-        .clickable(enabled = enabled, onClick = click).padding(horizontal = 29.dp, vertical = 14.dp),
+        .clickable(enabled = enabled, onClick = click).padding(horizontal = if (icon == null) 20.dp else 29.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(label, color = ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-        Glyph(icon, ink, 20)
+        if (icon != null) Glyph(icon, ink, 20)
     }
 }
 
