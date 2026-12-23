@@ -92,7 +92,8 @@ fun Composer(remote: Remote) {
                     }
                 }
             } else {
-                Writing(remote, Modifier.weight(1f).padding(start = 14.dp).focusRequester(focus), editable)
+                NewConversation(remote)
+                Writing(remote, Modifier.weight(1f).focusRequester(focus), editable)
                 if (appending) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.size(21.dp).semantics { contentDescription = "Adding speech" },

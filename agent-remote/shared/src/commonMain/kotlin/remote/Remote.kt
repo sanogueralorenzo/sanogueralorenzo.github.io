@@ -141,10 +141,24 @@ class Remote(
         openThread(thread)
     }
 
-    fun canStart(agent: String) = canSubmit && agent in providers && (shared == null || agent.startsWith("codex"))
+    internal val canPickProject get() = ready && voice.state == Mic.Off && providers.isNotEmpty()
 
-    fun startProject(project: Project, agent: String) {
+    internal suspend fun loadProjects() {
+        val connection = client ?: return
+        try {
+            connection.call("sync").home?.let { directory = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            notice = "Couldn’t load projects. Try again."
+        }
+    }
+
+    internal fun canStart(agent: String) = canPickProject && agent in providers && (shared == null || agent.startsWith("codex"))
+
+    internal fun startProject(project: Project, agent: String) {
         if (!canStart(agent)) return
+        if (screen == Screen.Turn) home()
         notice = ""
         destination = Destination(project.id, project.name, agent)
     }

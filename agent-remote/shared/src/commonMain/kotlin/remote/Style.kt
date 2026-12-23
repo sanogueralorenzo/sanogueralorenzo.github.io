@@ -57,7 +57,7 @@ enum class Symbol(val label: String) {
     Back("Back"), Expand("Show all"), Collapse("Show fewer"), Work("Work"),
     Claude("Claude Code"),
     Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"),
-    Settings("Connection settings"), Keyboard("Write")
+    Settings("Connection settings"), Keyboard("Write"), New("New conversation")
 }
 
 @Composable
@@ -86,6 +86,7 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
             Symbol.Claude -> repeat(6) { rotate(it * 30f) { line(12,2,12,22,2.3f) } }
             Symbol.Send -> { line(12,20,12,4); line(5,11,12,4); line(12,4,19,11) }
             Symbol.Close -> { line(6,6,18,18); line(6,18,18,6) }
+            Symbol.New -> { line(4,12,20,12); line(12,4,12,20) }
             Symbol.Stop -> drawRoundRect(color, Offset(5*u,5*u), Size(14*u,14*u), CornerRadius(2*u))
             Symbol.Mic -> {
                 drawRoundRect(color, Offset(9*u,2*u), Size(6*u,12*u), CornerRadius(3*u), style = stroke)

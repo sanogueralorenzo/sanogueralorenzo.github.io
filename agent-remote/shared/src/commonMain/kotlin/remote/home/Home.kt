@@ -65,7 +65,7 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
     val directory = remote.directory
     val scope = rememberCoroutineScope()
     BoxWithConstraints(modifier.clipToBounds()) {
-        if (!remote.visible || (directory.latest.isEmpty() && directory.projects.isEmpty())) return@BoxWithConstraints
+        if (!remote.visible || directory.latest.isEmpty()) return@BoxWithConstraints
         val now by produceState(Clock.System.now().toEpochMilliseconds()) {
             while (true) {
                 delay(30000)
@@ -97,7 +97,7 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
             Column(Modifier.fillMaxSize().graphicsLayer { translationY = sheet.requireOffset() }) {
                 SheetHandle(sheet) { scope.launch { sheet.animateTo(!sheet.targetValue, SheetMotion) } }
                 Box(Modifier.fillMaxSize()) {
-                    History(remote, now, this@BoxWithConstraints.maxWidth, Modifier.panel(sheet, true))
+                    History(remote, now, Modifier.panel(sheet, true))
                     Latest(remote, now, Modifier.panel(sheet, false))
                 }
             }
