@@ -71,6 +71,6 @@ async function serve(req, res) {
 
 if (process.argv.includes('--tailscale')) {
   const { ip, tls } = tailnet()
-  https(tls, serve).listen(4189, ip, () => console.log('Private HTTPS ready on Tailscale'))
+  https(tls(), serve).listen(4189, ip, () => console.log('Private HTTPS ready on Tailscale'))
 }
 createServer(serve).listen(4188, '127.0.0.1', () => console.log('Agent Remote listening at http://127.0.0.1:4188'))

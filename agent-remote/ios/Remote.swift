@@ -5,19 +5,34 @@ import SwiftUI
 
 @main
 struct RemoteApp: App {
+    @UIApplicationDelegateAdaptor(DeviceServices.self) var device
+
     var body: some Scene {
-        WindowGroup { RemoteView().ignoresSafeArea() }
+        WindowGroup { RemoteView(device: device).ignoresSafeArea() }
     }
 }
 
 struct RemoteView: UIViewControllerRepresentable {
+    let device: DeviceServices
+
     func makeUIViewController(context: Context) -> UIViewController {
-        MainKt.controller(phone: DeviceServices())
+        MainKt.controller(phone: device)
     }
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
-final class DeviceServices: NSObject, Phone {
+final class DeviceServices: NSObject, Phone, UIApplicationDelegate {
+    let results = Results()
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        results.start(self)
+        return true
+    }
+
+    func onResult(handler: ((String) -> Void)?) { results.bind(handler) }
+    func watch(key: String) { results.watch(key) }
+    func view(key: String) { results.view(key) }
+
     private let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: "com.sanogueralorenzo.agentremote",
@@ -36,6 +51,7 @@ final class DeviceServices: NSObject, Phone {
     }
 
     func save(value: String) {
+        results.clear()
         SecItemDelete(query as CFDictionary)
         guard !value.isEmpty else { return }
         var item = query

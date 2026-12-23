@@ -7,6 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.window.ComposeUIViewController
 import io.ktor.client.engine.darwin.Darwin
+import androidx.lifecycle.compose.LifecycleStartEffect
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.Foundation.*
 import platform.UIKit.UIViewController
@@ -15,6 +20,9 @@ import kotlin.coroutines.resumeWithException
 import kotlin.io.encoding.Base64
 
 interface Phone {
+    fun onResult(handler: ((String) -> Unit)?)
+    fun watch(key: String)
+    fun view(key: String)
     fun load(): String
     fun save(value: String)
     fun trust(challenge: NSURLAuthenticationChallenge, certificate: String): Boolean
@@ -49,12 +57,39 @@ private class IOSDevice(val phone: Phone) : Device {
     override fun cancel() = phone.cancel()
 }
 
+class ResultWatch(phone: Phone) {
+    private val device = IOSDevice(phone)
+    private var job: Job? = null
+
+    fun start(key: String, complete: (ResultAlert?, Boolean) -> Unit) {
+        job = MainScope().launch {
+            try {
+                complete(device.awaitResult(key), true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                complete(null, false)
+            }
+        }
+    }
+
+    fun cancel() { job?.cancel() }
+}
+
 fun controller(phone: Phone): UIViewController = ComposeUIViewController {
     val scope = rememberCoroutineScope()
-    val remote = remember { Remote(IOSDevice(phone), scope) }
+    val remote = remember { Remote(IOSDevice(phone), scope, phone::watch) }
     DisposableEffect(Unit) {
         remote.start("")
-        onDispose { remote.close() }
+        phone.onResult(remote::openResult)
+        onDispose {
+            phone.onResult(null)
+            remote.close()
+        }
+    }
+    LifecycleStartEffect(remote.key) {
+        if (remote.key.startsWith("codex:")) phone.view(remote.key)
+        onStopOrDispose {}
     }
     App(remote)
 }

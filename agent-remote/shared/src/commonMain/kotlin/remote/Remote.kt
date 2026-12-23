@@ -1,6 +1,5 @@
 package remote
 
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,18 +44,19 @@ class Remote(
         private set
     var shared by mutableStateOf<SharedContent?>(null)
         private set
-    private val drafts = mutableMapOf<String, TextFieldState>()
+    private val drafts = mutableMapOf<String, Draft>()
     private var client: Connection? = null
     private var watcher: Job? = null
     private var visible = false
     private var listenOnOpen = true
     private var openingResult = false
+    private var nextResult: String? = null
     private var voice: Job? = null
     private var retry: Pair<String, String>? = null
-    val editor get() = drafts.getOrPut(key) { TextFieldState() }
+    val editor get() = drafts.getOrPut(key) { Draft() }
     var draft: String
-        get() = editor.text.toString()
-        set(value) { editor.setTextAndPlaceCursorAtEnd(value) }
+        get() = editor.text
+        set(value) { editor.text = value }
     val busy get() = pending || turn?.busy == true || selected?.busy == true
     val activeTurn get() = turn?.takeIf { key.startsWith("codex:") && it.canStop }
     val canRecord get() = connected && !loading && !pending && provider in providers
@@ -86,7 +86,13 @@ class Remote(
             catch (e: CancellationException) { throw e }
             catch (e: Problem) { notice = e.message.orEmpty() }
             catch (_: Exception) { notice = "Couldn’t reach the host. Check the link and your network." }
-            finally { pending = false }
+            finally {
+                pending = false
+                nextResult?.let {
+                    nextResult = null
+                    openResult(it)
+                }
+            }
         }
     }
 
@@ -102,13 +108,18 @@ class Remote(
     }
 
     fun openResult(thread: String) {
-        if (pending || client == null || !thread.matches(Regex("codex:[a-f0-9-]{36}"))) return
+        if (client == null || !thread.matches(Regex("codex:[a-f0-9-]{36}"))) return
+        if (pending) {
+            nextResult = thread
+            return
+        }
         if (thread != key) leaving()
         cancelVoice()
         reset()
         notice = ""
         writing = false
         removeShared()
+        listenOnOpen = false
         openingResult = !visible
         focus = thread
         selected = Session(thread)
@@ -342,7 +353,8 @@ class Remote(
             when {
                 text.isBlank() -> notice = "No speech detected."
                 draft.isNotBlank() -> {
-                    draft = draft.trimEnd() + " " + text + " "
+                    val body = editor.input.text.toString().trimEnd()
+                    editor.input.setTextAndPlaceCursorAtEnd(listOf(body, text).filter { it.isNotEmpty() }.joinToString(" ") + " ")
                     writing = true
                 }
                 else -> {

@@ -43,15 +43,17 @@ fun Conversation(remote: Remote, wide: Boolean) {
                     if (turn.question.isNotBlank()) SelectionContainer {
                         var expanded by remember { mutableStateOf(false) }
                         val prompt = turn.question.substringBefore("\nShared file: ").trim()
-                        Text(prompt, Modifier.clickable { expanded = !expanded },
-                            maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
-                            fontSize = 18.sp, lineHeight = 25.sp, color = colors.onSurfaceVariant)
+                        Message(prompt) {
+                            Text(it, Modifier.clickable { expanded = !expanded },
+                                maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                                fontSize = 18.sp, lineHeight = 25.sp, color = colors.onSurfaceVariant)
+                        }
                     }
                     turn.steers.forEach { correction ->
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("↳", color = colors.primary, fontSize = 19.sp)
-                            SelectionContainer { Text(correction, fontSize = 17.sp, lineHeight = 24.sp) }
+                            Column { SelectionContainer { Message(correction) { Text(it, fontSize = 17.sp, lineHeight = 24.sp) } } }
                         }
                     }
                     Spacer(Modifier.height(32.dp))
@@ -68,8 +70,10 @@ fun Conversation(remote: Remote, wide: Boolean) {
                     }
                     Spacer(Modifier.height(12.dp))
                     if (turn.answer.isNotEmpty()) SelectionContainer {
-                        if (!turn.busy && turn.answer.length < 120 && turn.answer.none { it in "*/#`\n" }) Heading(turn.answer, wide)
-                        else Answer(turn.answer)
+                        Message(turn.answer) { body ->
+                            if (!turn.busy && body.length < 120 && body.none { it in "*/#`\n" }) Heading(body, wide)
+                            else Answer(body)
+                        }
                     }
                     if (turn.error.isNotEmpty()) Text(turn.error, color = colors.error)
                     if (!turn.busy && turn.answer.isEmpty() && turn.error.isBlank() && !turn.stopped) {

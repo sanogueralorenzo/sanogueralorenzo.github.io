@@ -25,11 +25,13 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 The paired app listens on open. Tap **Send** to transcribe through ChatGPT and send, or tap the keyboard to discard the recording and type. Leaving the app cancels recording.
 
-On Android, share a link, screenshot or document into Agent Remote, then speak or type the request. Allow notifications to hear about approvals, failures and results while away. Tap an alert to open the latest reply. Android power and network restrictions can delay delivery.
+On Android and iOS, allow notifications for approvals, failures and results while away. Tap an alert to open that task’s latest turn. Delivery depends on background access and can be delayed, especially on iOS.
+
+On Android, share a link, screenshot or document into Agent Remote, then speak or type the request.
 
 Share one PNG, JPEG, WebP, PDF, DOCX or text file up to 6 MB. Codex receives images directly. The host keeps shared documents in `~/.agent-remote/shared` for about a day. Reading them depends on the tools and permissions available to Codex.
 
-On any client, paste a link, tap the mic and choose **Add to draft** to review before sending. Ask “How’s that going?” to reopen the last task or “What are you working on?” for current activity. Both check Codex without starting a turn.
+Paste a link to attach it, tap the mic and choose **Add to draft** to review before sending. Link labels hide query strings and fragments but open the full URL. Ask “How’s that going?” to reopen the last task or “What are you working on?” for current activity. Both check Codex without starting a turn.
 
 Mention the project and task. Say “New thread” to start fresh or “Last thread” to continue the most recent conversation. Back returns to automatic routing. If another client holds the write lock, a home request starts a separate thread in the same folder.
 

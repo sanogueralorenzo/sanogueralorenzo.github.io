@@ -39,19 +39,26 @@ fun Composer(remote: Remote) {
     }
     Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (writing || adding) remote.editor.link?.let { url ->
+            LinkRow(url) { remote.editor.link = null }
+        }
         remote.shared?.let { content ->
             Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(content.name, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    fontSize = 15.sp, color = colors.onSurfaceVariant)
+                Column(Modifier.weight(1f, fill = false)) {
+                    Message(content.name) {
+                        Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, color = colors.onSurfaceVariant)
+                    }
+                }
                 Action(Symbol.Close, !remote.pending) { remote.removeShared() }
             }
         }
         if (recording && remote.screen == Screen.Turn) Voice(remote, compact = true)
         when {
             writing && remote.screen == Screen.Turn -> Writing(remote)
-            adding -> Text(remote.draft, maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
-            hasText && !writing -> Text(remote.draft, Modifier.heightIn(max = 138.dp)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 10.dp), fontSize = 17.sp, lineHeight = 24.sp)
+            adding -> if (remote.editor.input.text.isNotBlank()) Text(remote.editor.input.text.toString(), maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
+            hasText && !writing -> Column(Modifier.heightIn(max = 138.dp).verticalScroll(rememberScrollState())) {
+                Message(remote.draft) { Text(it, fontSize = 17.sp, lineHeight = 24.sp) }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             when {
@@ -88,7 +95,9 @@ private fun Primary(label: String, icon: Symbol?, enabled: Boolean, click: () ->
 @Composable
 fun Writing(remote: Remote, home: Boolean = false) {
     val focus = remember { FocusRequester() }
-    val field = remote.editor
+    val editor = remote.editor
+    val field = editor.input
+    LaunchedEffect(editor) { editor.detectPaste() }
     val hint = if (home) "What’s next?" else "Follow up…"
     val style = if (home) TextStyle(fontFamily = serif, fontSize = 30.sp, lineHeight = 38.sp, textAlign = TextAlign.Center)
         else TextStyle(fontSize = 19.sp, lineHeight = 27.sp)

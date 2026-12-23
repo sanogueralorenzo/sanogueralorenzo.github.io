@@ -8,13 +8,20 @@ targets:
     platform: iOS
     sources:
       - Remote.swift
+      - Results.swift
       - Assets.xcassets
     info:
       path: Info.plist
       properties:
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.sanogueralorenzo.agentremote.results]
         NSMicrophoneUsageDescription: Speak a request to find the right thread and send it.
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            "100.64.0.0/10":
+              NSExceptionAllowsInsecureHTTPLoads: true
         NSLocalNetworkUsageDescription: Connect to your paired computer.
     settings:
       base:

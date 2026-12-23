@@ -10,13 +10,20 @@ export function tailnet() {
     throw Error('Connect to Tailscale first.')
   const key = join(homedir(), '.agent-remote', ip + '.key')
   const cert = key + '.crt'
+  const options = ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes']
   if (!existsSync(cert)) {
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
-      '-nodes', '-days', '365', '-subj', '/CN=Agent Remote', '-addext', 'subjectAltName=IP:' + ip,
-      '-keyout', key, '-out', cert], { stdio: 'ignore' })
+    execFileSync('openssl', [...options, '-days', '365', '-subj', '/CN=Agent Remote',
+      '-addext', 'basicConstraints=critical,CA:TRUE', '-keyout', key, '-out', cert], { stdio: 'ignore' })
   }
-  const tls = { key: readFileSync(key), cert: readFileSync(cert) }
-  const certificate = new X509Certificate(tls.cert)
-  if (Date.parse(certificate.validTo) <= Date.now()) throw Error('Renew ' + cert + ' and pair again.')
-  return { ip, tls, pin: certificate.raw.toString('base64url') }
+  const authority = new X509Certificate(readFileSync(cert))
+  if (Date.parse(authority.validTo) <= Date.now()) throw Error('Renew ' + cert + ' and pair again.')
+  function tls() {
+    const pem = execFileSync('openssl', [...options, '-CA', cert, '-CAkey', key, '-days', '365',
+      '-subj', '/CN=Agent Remote Host', '-addext', 'subjectAltName=IP:' + ip,
+      '-addext', 'basicConstraints=critical,CA:FALSE', '-addext', 'extendedKeyUsage=serverAuth',
+      '-keyout', '-', '-out', '-'], { stdio: ['ignore', 'pipe', 'ignore'] })
+    const start = pem.indexOf('-----BEGIN CERTIFICATE-----')
+    return { key: pem.subarray(0, start), cert: pem.subarray(start) }
+  }
+  return { ip, tls, pin: authority.raw.toString('base64url') }
 }
