@@ -58,6 +58,10 @@ class Remote(
         get() = editor.text
         set(value) { editor.text = value }
     val busy get() = pending || turn?.busy == true || selected?.busy == true
+    val waitingForReply get() = turn?.let {
+        it.busy && it.answer.isBlank() && it.approval == null && it.error.isBlank() &&
+            !it.queued && it.steers.isEmpty() && draft.isBlank()
+    } ?: (screen == Screen.Turn && loading)
     val activeTurn get() = turn?.takeIf { key.startsWith("codex:") && it.canStop }
     val canRecord get() = connected && !loading && !pending && provider in providers
     val canSend get() = connected && !loading && !pending && (!busy || activeTurn != null)
@@ -281,7 +285,7 @@ class Remote(
         retry = payload to id
         watcher?.cancel()
         val previousTurn = turn
-        if (target == null) turn = Turn(id, question, busy = true)
+        if (target == null) turn = null
         action {
             try {
                 val sent = client!!.call(method, previous,
@@ -300,6 +304,7 @@ class Remote(
                 selected = session
                 if (session.key.startsWith("codex:")) focus = session.key
                 if (sent.turn != null) turn = sent.turn
+                loading = turn == null
                 if (sent.turn != null && !sent.inspect) draft = question
                 else removeShared()
                 writerConflict = sent.writerConflict
@@ -366,10 +371,10 @@ class Remote(
             val body = editor.input.text.toString().trimEnd()
             val combined = if (body.isEmpty()) text else "$body $text"
             editor.input.setTextAndPlaceCursorAtEnd("$combined ")
-            writing = true
-            if (!review) {
-                if (target == activeTurn?.id) send(queue)
-                else notice = "The turn changed. Review before sending."
+            if (!review && target == activeTurn?.id && canSubmit) send(queue)
+            else {
+                writing = true
+                if (!review && target != activeTurn?.id) notice = "The turn changed. Review before sending."
             }
         }
     }

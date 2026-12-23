@@ -37,14 +37,20 @@ fun App(remote: Remote) = Theme {
                             .clickable { remote.refresh() }.padding(14.dp), fontSize = 13.sp)
                 }
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val wide = maxWidth >= 780.dp
-                    val suggestion = remote.suggestion
-                    if (suggestion != null) Suggestion(remote, suggestion)
-                    else when (remote.screen) {
-                        Screen.Home -> Home(remote)
-                        Screen.Turn -> Conversation(remote, wide)
-                        Screen.Settings -> Settings(remote)
-                        Screen.Pair -> Unit
+                    remote.suggestion?.let { return@BoxWithConstraints Suggestion(remote, it) }
+                    if (remote.screen == Screen.Settings) return@BoxWithConstraints Settings(remote)
+
+                    val transcribing = remote.mic == Mic.Transcribing
+                    val sending = remote.pending && remote.turn == null
+                    val waiting = remote.waitingForReply
+                    if (transcribing || sending || waiting) Loading(Modifier.align(Alignment.Center))
+                    when {
+                        transcribing -> Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) {
+                            Action(Symbol.Close, label = "Cancel transcription") { remote.cancelVoice() }
+                        }
+                        sending -> Unit
+                        remote.screen == Screen.Home -> Home(remote)
+                        else -> Conversation(remote, maxWidth >= 780.dp, waiting)
                     }
                 }
             }

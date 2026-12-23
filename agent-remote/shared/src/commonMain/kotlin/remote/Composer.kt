@@ -66,8 +66,7 @@ fun Composer(remote: Remote) {
                     Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
                         RecordingBar(remote)
                     }
-                    Action(Symbol.Keyboard, remote.mic != Mic.Transcribing,
-                        label = if (hasText) "Add speech to draft" else "Switch to typing") { remote.write() }
+                    Action(Symbol.Keyboard, label = if (hasText) "Add speech to draft" else "Switch to typing") { remote.write() }
                 }
                 else -> {
                     Writing(remote, Modifier.weight(1f).padding(start = 14.dp))

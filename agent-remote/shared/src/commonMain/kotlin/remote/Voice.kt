@@ -22,7 +22,7 @@ fun Voice(remote: Remote) {
     val label = when (mic) {
         Mic.Starting -> "Starting mic…"
         Mic.On -> "Listening"
-        Mic.Transcribing -> "Transcribing…"
+        Mic.Transcribing -> return
         Mic.Off -> "What’s next?"
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -37,11 +37,8 @@ fun RecordingBar(remote: Remote) {
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val compact = maxWidth < 110.dp
         when {
-            remote.mic != Mic.On -> Text(when {
-                compact -> "…"
-                remote.mic == Mic.Starting -> "Starting…"
-                else -> "Transcribing…"
-            }, maxLines = 1, color = colors.onSurfaceVariant, fontSize = 13.sp)
+            remote.mic == Mic.Starting -> Text(if (compact) "…" else "Starting…",
+                maxLines = 1, color = colors.onSurfaceVariant, fontSize = 13.sp)
             remote.screen == Screen.Home -> Timer()
             else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) { Signal(remote, compact = true) }

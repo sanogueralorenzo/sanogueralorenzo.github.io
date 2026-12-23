@@ -15,17 +15,16 @@ fun Home(remote: Remote) {
         Row(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(start = 24.dp, top = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Glyph(Symbol.Brand, colors.primary, 21)
-            Action(Symbol.Settings, !remote.pending) { remote.settings() }
+            Action(Symbol.Settings) { remote.settings() }
         }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             contentAlignment = Alignment.Center) {
             when {
-                remote.pending -> Heading("Finding your thread…")
                 !remote.connected -> Unit
                 remote.provider !in remote.providers -> Text("Codex unavailable")
                 else -> Voice(remote)
             }
         }
-        if (!remote.pending) Composer(remote)
+        Composer(remote)
     }
 }

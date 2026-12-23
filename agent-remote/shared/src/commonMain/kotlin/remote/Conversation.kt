@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun Conversation(remote: Remote, wide: Boolean) {
+fun Conversation(remote: Remote, wide: Boolean, waiting: Boolean) {
     val turn = remote.turn
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp),
@@ -30,9 +30,9 @@ fun Conversation(remote: Remote, wide: Boolean) {
             }
         }
         Box(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()) {
+            if (waiting) return@Box
             if (turn == null) {
-                if (remote.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.primary)
-                else Text("No messages yet.", Modifier.padding(24.dp), color = colors.onSurfaceVariant)
+                Text("No messages yet.", Modifier.padding(24.dp), color = colors.onSurfaceVariant)
             } else key(remote.key, turn.id) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(horizontal = if (wide) 40.dp else 23.dp, vertical = if (wide) 32.dp else 12.dp)) {
@@ -91,6 +91,6 @@ fun Conversation(remote: Remote, wide: Boolean) {
                 }
             }
         }
-        Composer(remote)
+        if (!remote.pending && !remote.loading) Composer(remote)
     }
 }
