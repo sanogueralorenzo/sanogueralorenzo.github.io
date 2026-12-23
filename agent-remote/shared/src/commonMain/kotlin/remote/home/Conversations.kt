@@ -34,6 +34,7 @@ import remote.*
 
 private const val ProjectPreviewCount = 2
 internal val RecentHeight = 48.dp
+private val CommandGap = 8.dp
 private val CommandStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
 
 @Composable
@@ -65,9 +66,9 @@ internal fun Projects(remote: Remote, width: Dp, modifier: Modifier) {
     val columns = remember(remote.providers, width, measure, density) {
         with(density) {
             fun textWidth(text: String) = measure.measure(text, CommandStyle).size.width.toDp()
-            val space = width - textWidth("New") - 42.dp
+            val space = width - textWidth("New") - 28.dp
             val cell = (remote.providers.values.maxOfOrNull { textWidth(it) } ?: 0.dp) + 38.dp
-            (space / cell).toInt().coerceAtLeast(1)
+            ((space + CommandGap) / (cell + CommandGap)).toInt().coerceAtLeast(1)
         }
     }
     var expanded by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -118,22 +119,12 @@ private fun ProjectHeader(project: Project, expanded: Boolean, toggle: () -> Uni
 @Composable
 private fun NewConversation(remote: Remote, project: Project, columns: Int) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        Row(Modifier.heightIn(min = 48.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Glyph(Symbol.Add, colors.onSurfaceVariant, 14)
+        Box(Modifier.heightIn(min = 48.dp).padding(end = 12.dp), contentAlignment = Alignment.Center) {
             Text("New", style = CommandStyle, color = colors.onSurfaceVariant)
         }
-        Column(Modifier.weight(1f)) {
-            for (row in remote.providers.entries.chunked(columns)) {
-                Box {
-                    Box(Modifier.matchParentSize().padding(vertical = 7.dp).background(colors.surfaceVariant, RoundedCornerShape(12.dp)))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        row.forEachIndexed { index, (provider, label) ->
-                            if (index > 0) Spacer(Modifier.size(1.dp, 16.dp).background(colors.outlineVariant))
-                            StartButton(remote, project, provider, label, Modifier.weight(1f))
-                        }
-                    }
-                }
+        FlowRow(Modifier.weight(1f), maxItemsInEachRow = columns, horizontalArrangement = Arrangement.spacedBy(CommandGap)) {
+            for ((provider, label) in remote.providers) {
+                StartButton(remote, project, provider, label, Modifier.weight(1f))
             }
         }
     }
@@ -143,10 +134,11 @@ private fun NewConversation(remote: Remote, project: Project, columns: Int) {
 private fun StartButton(remote: Remote, project: Project, provider: String, label: String, modifier: Modifier) {
     val enabled = remote.canStart(provider)
     Row(modifier.heightIn(min = 48.dp).alpha(if (enabled) 1f else .45f)
-        .clip(RoundedCornerShape(12.dp))
+        .clip(CircleShape)
         .semantics { contentDescription = "New $label conversation in ${project.name}" }
         .clickable(enabled = enabled, role = Role.Button) { remote.startProject(project, provider) }
-        .padding(horizontal = 5.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        .padding(vertical = 7.dp).background(colors.surfaceVariant, CircleShape)
+        .padding(horizontal = 5.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
         ProviderMark(provider)
         Text(label, Modifier.weight(1f, fill = false), style = CommandStyle)
