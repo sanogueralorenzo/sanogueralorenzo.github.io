@@ -18,8 +18,8 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.sanogueralorenzo.agentremote.results]
-        NSCameraUsageDescription: Take a photo to attach to a Codex message.
-        NSMicrophoneUsageDescription: Speak a request to find the right thread and send it.
+        NSCameraUsageDescription: Take a photo or video to attach to a Codex message.
+        NSMicrophoneUsageDescription: Dictate messages or record audio and video attachments.
         NSAppTransportSecurity:
           NSExceptionDomains:
             "100.64.0.0/10":

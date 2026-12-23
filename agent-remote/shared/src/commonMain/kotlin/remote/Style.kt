@@ -58,7 +58,7 @@ enum class Symbol(val label: String) {
     Claude("Claude Code"),
     Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"),
     Settings("Connection settings"), Keyboard("Write"), New("New conversation or attachment"),
-    Folder("Project"), Next("Open"), Camera("Camera"), Photos("Photos"), Files("Files")
+    Folder("Project"), Next("Open"), Camera("Camera"), Video("Video"), Audio("Audio"), Gallery("Gallery"), Files("Files")
 }
 
 @Composable
@@ -104,7 +104,14 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
                 line(9,4,15,4)
                 drawCircle(color, 4*u, Offset(12*u,13*u), style = stroke)
             }
-            Symbol.Photos -> {
+            Symbol.Video -> {
+                drawRoundRect(color, Offset(2*u,5*u), Size(14*u,14*u), CornerRadius(3*u), style = stroke)
+                line(16,10,22,6); line(22,6,22,18); line(22,18,16,14)
+            }
+            Symbol.Audio -> {
+                line(4,10,4,14); line(8,6,8,18); line(12,3,12,21); line(16,8,16,16); line(20,10,20,14)
+            }
+            Symbol.Gallery -> {
                 drawRoundRect(color, Offset(3*u,3*u), Size(18*u,18*u), CornerRadius(3*u), style = stroke)
                 drawCircle(color, 1.7f*u, Offset(8*u,8*u))
                 line(3,17,9,11); line(9,11,14,16); line(14,16,17,13); line(17,13,21,17)

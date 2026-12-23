@@ -11,7 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
-import remote.composer.Dictation
+import remote.composer.Voice
 import remote.composer.Mic
 import remote.composer.Outgoing
 
@@ -66,7 +66,7 @@ class Remote(
     var loading by mutableStateOf(false)
         private set
     var notice by mutableStateOf("")
-    val voice = Dictation(device, scope) { notice = it }
+    val voice = Voice(device, scope) { notice = it }
     var turn by mutableStateOf<Turn?>(null)
         private set
     val shared get() = editor.shared
@@ -191,6 +191,15 @@ class Remote(
     fun removeShared() {
         editor.shared = null
         retry = null
+    }
+
+    internal fun recordAudio() {
+        if (!canAttach) return
+        val draft = editor
+        voice.start { clip ->
+            draft.shared = clip
+            retry = null
+        }
     }
 
     internal fun pick(source: Attachment) {

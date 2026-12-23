@@ -72,14 +72,20 @@ function cameraAvailableOnDevice() {
 function pickAttachment(source, done) {
     const input = document.createElement('input')
     input.type = 'file'
-    input.accept = source === 'Files' ? 'image/png,image/jpeg,image/webp,.docx,.pdf,text/*,.md,.json' : 'image/*'
-    if (source === 'Camera') input.capture = 'environment'
+    input.accept = {
+        Camera: 'image/*',
+        Video: 'video/*',
+        Gallery: 'image/*,video/*',
+        Files: 'image/png,image/jpeg,image/webp,audio/*,video/*,.docx,.pdf,text/*,.md,.json'
+    }[source]
+    if (source === 'Camera' || source === 'Video') input.capture = 'environment'
     input.oncancel = () => done('', '', '')
     input.onchange = () => {
         const file = input.files[0]
         if (!file) return done('', '', '')
         if (!file.size) return done('The file is empty.', '', '')
-        if (file.size > 6 * 1024 * 1024) return done('Choose a file up to 6 MB.', '', '')
+        const limit = /^(audio|video)\//.test(file.type) || /\.(mp3|m4a|wav|ogg|aac|flac|opus|weba|mp4|mov|webm|m4v|3gp|mkv)$/i.test(file.name) ? 24 : 6
+        if (file.size > limit * 1024 * 1024) return done('Choose a file up to ' + limit + ' MB.', '', '')
         const reader = new FileReader()
         reader.onload = () => done(file.name, file.type, reader.result.split(',')[1])
         reader.onerror = () => done('Couldn’t read that file.', '', '')

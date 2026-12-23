@@ -4,6 +4,7 @@ import { tailnet } from './tailnet.mjs'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { allowed, pair, revoke } from './access.mjs'
+import { mediaMB } from './sharing.mjs'
 import { handle, dictate } from './sessions.mjs'
 
 const web = new URL('../shared/build/dist/wasmJs/productionExecutable/', import.meta.url)
@@ -51,7 +52,9 @@ async function serve(req, res) {
       return reply(200, { text })
     }
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(415, {})
-    const input = JSON.parse((await body(req, 9 * 1024 * 1024)).toString())
+    const paired = allowed(token)
+    const limit = paired ? (mediaMB * 4 / 3 + 1) * 1024 * 1024 : 16384
+    const input = JSON.parse((await body(req, limit)).toString())
     if (input.action === 'pair') {
       const device = typeof input.code === 'string' && pair(input.code)
       return device ? reply(200, { token: device }) : reply(401, { error: 'Link expired or already used. Create a new link.' })

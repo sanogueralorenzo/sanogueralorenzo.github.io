@@ -65,7 +65,7 @@ compose.desktop {
             macOS {
                 iconFile.set(project.file("remote.icns"))
                 bundleID = "com.sanogueralorenzo.agentremote"
-                infoPlist { extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Speak a request to find the right thread and send it.</string>" }
+                infoPlist { extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Dictate messages or record audio attachments.</string>" }
             }
         }
     }

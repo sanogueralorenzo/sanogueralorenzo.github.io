@@ -58,7 +58,8 @@ Pairing links expire after five minutes and work once. A paired device can run r
 - **Dictation** uses ChatGPT. The arrow sends, × cancels, and the square appends speech to existing text for review. Leaving the app cancels recording.
 - **Delivery** checks for a receipt after a lost response. Unconfirmed messages stay in the draft. Allow mobile notifications for results and approvals while away. Tap to open the task. Background delivery can be delayed.
 - **Codex** supports **Steer** for the current turn, **Queue** for the next and **Stop** to interrupt. Press ⌘/Ctrl + Enter to send or steer, or add Shift to queue. “How’s that going?” and “What are you working on?” check status without starting a turn.
-- **Codex attachments** — Tap **+** for Photos, Files, or Camera where available. Add one PNG, JPEG, WebP, PDF, DOCX or text file up to 6 MB, then send with a message. Android also accepts shared links and files. Documents stay in `~/.agent-remote/shared` for about a day and require file access.
+- **Codex attachments** — Tap **+** to record **Audio**, capture a photo or **Video** on supported devices, choose photos and videos from **Gallery**, or select an existing recording or document from **Files**. Stop an audio recording to attach it. The composer mic still dictates text.
+- **Limits** — Send one file with a message. The audio recorder stops and attaches the clip after two minutes. Audio and video files can be up to 24 MB. PNG, JPEG, WebP, PDF, DOCX and text files can be up to 6 MB. Clips and documents stay in `~/.agent-remote/shared` for about a day and require host file access. Android also accepts shared links and files.
 
 ## Build
 

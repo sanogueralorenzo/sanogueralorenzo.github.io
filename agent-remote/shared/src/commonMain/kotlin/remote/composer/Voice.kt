@@ -23,28 +23,46 @@ import remote.*
 
 enum class Mic { Off, Starting, On, Appending, Transcribing }
 
-class Dictation(private val device: Device, private val scope: CoroutineScope, private val notice: (String) -> Unit) {
+class Voice(private val device: Device, private val scope: CoroutineScope, private val notice: (String) -> Unit) {
     private var job: Job? = null
     var state by mutableStateOf(Mic.Off)
         private set
     val recording get() = state == Mic.Starting || state == Mic.On
 
+    private var onClip: ((SharedContent) -> Unit)? = null
+    val recordingClip get() = recording && onClip != null
+
     fun level() = if (state == Mic.On) device.level() else 0f
 
-    fun start() {
+    fun start(attach: ((SharedContent) -> Unit)? = null) {
         if (state != Mic.Off) return
+        onClip = attach
         state = Mic.Starting
         record {
             device.start()
             state = Mic.On
             delay(120000)
-            cancel()
-            notice("Recording timed out. Nothing was sent.")
+            if (attach != null) finishClip() else {
+                cancel()
+                notice("Recording timed out. Nothing was sent.")
+            }
+        }
+    }
+
+    fun finishClip() {
+        val attach = onClip ?: return
+        if (state != Mic.On) return
+        state = Mic.Appending
+        record {
+            val clip = device.finish().clip()
+            onClip = null
+            state = Mic.Off
+            attach(clip)
         }
     }
 
     fun finish(connection: Connection, review: Boolean, append: (String) -> Unit) {
-        if (state != Mic.On) return
+        if (state != Mic.On || recordingClip) return
         state = if (review) Mic.Appending else Mic.Transcribing
         record {
             val text = connection.dictate(device.finish())
@@ -62,7 +80,7 @@ class Dictation(private val device: Device, private val scope: CoroutineScope, p
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 cancel()
-                notice((e as? Problem)?.message ?: "Couldn’t dictate. Check the microphone and connection.")
+                notice((e as? Problem)?.message ?: "Couldn’t process audio. Try again.")
             }
         }
     }
@@ -71,13 +89,14 @@ class Dictation(private val device: Device, private val scope: CoroutineScope, p
         if (state == Mic.Off) return
         job?.cancel()
         job = null
+        onClip = null
         device.cancel()
         state = Mic.Off
     }
 }
 
 @Composable
-fun RecordingBar(voice: Dictation) {
+fun RecordingBar(voice: Voice) {
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val compact = maxWidth < 110.dp
         when {
@@ -102,7 +121,7 @@ private fun Timer() {
 }
 
 @Composable
-private fun Signal(voice: Dictation) {
+private fun Signal(voice: Voice) {
     var frame by remember { mutableIntStateOf(0) }
     val levels = remember(voice) { FloatArray(40) }
     LaunchedEffect(voice) {

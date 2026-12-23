@@ -80,7 +80,11 @@ fun Composer(remote: Remote) {
                 Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
                     RecordingBar(remote.voice)
                 }
-                if (hasText) {
+                if (remote.voice.recordingClip) {
+                    Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Stop and attach audio") {
+                        remote.voice.finishClip()
+                    }
+                } else if (hasText) {
                     Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Add speech to draft") {
                         focusAfterVoice = true
                         remote.finish(review = true)
@@ -96,12 +100,12 @@ fun Composer(remote: Remote) {
                 Writing(remote, Modifier.weight(1f).focusRequester(focus), editable)
                 if (appending) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(21.dp).semantics { contentDescription = "Adding speech" },
+                        CircularProgressIndicator(Modifier.size(21.dp).semantics { contentDescription = "Adding audio" },
                             color = colors.primary, strokeWidth = 2.dp)
                     }
                 } else Action(Symbol.Mic, remote.canRecord) { remote.voice.start() }
             }
-            if (recording || hasText) Submit(remote)
+            if (!remote.voice.recordingClip && (recording || hasText)) Submit(remote)
         }
     }
 }

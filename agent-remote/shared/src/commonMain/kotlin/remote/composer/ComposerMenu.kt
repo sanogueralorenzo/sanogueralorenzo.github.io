@@ -86,26 +86,34 @@ internal fun ComposerMenu(remote: Remote) {
                 color = colors.outlineVariant)
             MenuHeading("Attach to message")
             Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                for (source in Attachment.entries) {
-                    if (source == Attachment.Camera && !remote.cameraAvailable) continue
-                    val icon = when (source) {
-                        Attachment.Camera -> Symbol.Camera
-                        Attachment.Photos -> Symbol.Photos
-                        Attachment.Files -> Symbol.Files
-                    }
-                    Column(Modifier.weight(1f).clip(CircleShape).clickable(role = Role.Button) {
-                        open = false
-                        remote.pick(source)
-                    }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Glyph(icon)
-                        Text(icon.label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    }
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                fun pick(source: Attachment) {
+                    open = false
+                    remote.pick(source)
                 }
+                if (remote.cameraAvailable) {
+                    Tool(Symbol.Camera) { pick(Attachment.Camera) }
+                    Tool(Symbol.Video) { pick(Attachment.Video) }
+                }
+                Tool(Symbol.Audio) {
+                    open = false
+                    remote.recordAudio()
+                }
+                Tool(Symbol.Gallery) { pick(Attachment.Gallery) }
+                Tool(Symbol.Files) { pick(Attachment.Files) }
             }
         }
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun FlowRowScope.Tool(icon: Symbol, click: () -> Unit) {
+    Column(Modifier.widthIn(min = 60.dp).weight(1f).clip(CircleShape).clickable(role = Role.Button, onClick = click)
+        .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Glyph(icon)
+        Text(icon.label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 

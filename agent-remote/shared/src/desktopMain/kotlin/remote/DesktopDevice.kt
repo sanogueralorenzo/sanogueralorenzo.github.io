@@ -31,9 +31,7 @@ class DesktopDevice : Device {
     override suspend fun pick(source: Attachment): SharedContent? {
         val dialog = FileDialog(null as Frame?, "Choose a file", FileDialog.LOAD)
         val file = try {
-            if (source == Attachment.Photos) dialog.setFilenameFilter { _, name ->
-                name.substringAfterLast('.').lowercase() in setOf("png", "jpg", "jpeg", "webp")
-            }
+            if (source == Attachment.Gallery) dialog.setFilenameFilter { _, name -> isGalleryItem(name) }
             dialog.isVisible = true
             dialog.files.firstOrNull() ?: return null
         } finally {
