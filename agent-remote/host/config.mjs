@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve, sep } from 'node:path'
 
@@ -32,25 +32,65 @@ function keywords(field, pattern, parse) {
   for (const [name, value] of Object.entries(values)) {
     const keyword = name.toLowerCase()
     if (!pattern.test(keyword) || result.has(keyword)) throw Error('Invalid or duplicate keyword: ' + name)
-    result.set(keyword, parse(value))
+    result.set(keyword, parse(value, keyword))
   }
   return result
 }
 
-const folders = keywords('projects', /^[a-z][a-z0-9_-]*$/, directory)
-const commands = keywords('commands', /^[!-~]{1,40}$/, provider => {
-  if (!['codex', 'codex-work', 'claude'].includes(provider)) throw Error('Invalid provider in ' + file)
+const alias = /^[a-z][a-z0-9_-]*$/
+const folders = keywords('projects', alias, directory)
+const agents = ['codex', 'claude']
+const commands = keywords('commands', /^[!-~]{1,40}$/, agent => {
+  if (!agents.includes(agent)) throw Error('Invalid agent in ' + file)
+  return agent
+})
+
+function agentFor(command) {
+  const agent = typeof command === 'string' && commands.get(command.toLowerCase())
+  if (!agent) throw Error('Unknown defaultCommand in ' + file)
+  return agent
+}
+
+export const defaultProvider = config.defaultCommand === undefined ? 'codex' : agentFor(config.defaultCommand)
+export const homes = new Map([['codex', process.env.CODEX_HOME]])
+if ([...commands.values()].includes('claude')) homes.set('claude', process.env.CLAUDE_CONFIG_DIR)
+
+function existingHome(path) {
+  if (statSync(path, { throwIfNoEntry: false })?.isDirectory()) return realpathSync(path)
+}
+
+const registered = new Set(agents.map(agent => existingHome(homes.get(agent) || join(homedir(), '.' + agent))))
+const instances = keywords('instances', alias, (settings, name) => {
+  if (commands.has(name) || !settings || typeof settings !== 'object' || Array.isArray(settings)) {
+    throw Error('Invalid or ambiguous instance: ' + name)
+  }
+  const provider = settings.defaultCommand === undefined ? defaultProvider : agentFor(settings.defaultCommand)
+  if (!Object.hasOwn(settings, provider)) throw Error('Missing ' + provider + ' home for ' + name)
+  for (const [agent, value] of Object.entries(settings)) {
+    if (agent === 'defaultCommand') continue
+    if (!agents.includes(agent)) throw Error('Unknown agent for ' + name)
+    const home = existingHome(directory(value))
+    if (!home) continue
+    if (registered.has(home)) throw Error('Duplicate CLI home for ' + name)
+    registered.add(home)
+    homes.set(agent + '-' + name, home)
+  }
   return provider
 })
-const { defaultCommand } = config
-export const defaultProvider = defaultCommand === undefined ? 'codex' : commands.get(defaultCommand.toLowerCase())
-if (!defaultProvider) throw Error('Unknown defaultCommand in ' + file)
+
+function prefix(text, keywords) {
+  const token = text.split(/\s/, 1)[0].toLowerCase()
+  const key = keywords.has(token) ? token : token.replace(/[,:]$/, '')
+  if (keywords.has(key)) return { key, rest: text.slice(token.length).trimStart() }
+}
 
 export function commandFor(text) {
-  const first = text.split(/\s/, 1)[0].toLowerCase()
-  const provider = commands.get(first) ?? commands.get(first.replace(/[,:]$/, ''))
-  if (!provider) return
-  const question = text.slice(first.length).trimStart()
+  const command = prefix(text, commands)
+  const instance = prefix(command?.rest ?? text, instances)
+  if (!command && !instance) return
+  const agent = command ? commands.get(command.key) : instances.get(instance.key)
+  const provider = instance ? agent + '-' + instance.key : agent
+  const question = instance?.rest ?? command.rest
   if (!question) throw Error('Enter a request after the command.')
   return { provider, question }
 }

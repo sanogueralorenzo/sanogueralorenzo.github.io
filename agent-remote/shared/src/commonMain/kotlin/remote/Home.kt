@@ -87,11 +87,10 @@ private fun RowScope.Shortcut(session: Session, enabled: Boolean, open: () -> Un
         .semantics { contentDescription = session.provider.displayName() + ", " + session.title }
         .clickable(enabled = enabled, onClick = open).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        when (session.provider) {
-            "codex-work" -> Glyph(Symbol.Work, colors.secondary, 16)
-            "claude" -> Glyph(Symbol.Claude, colors.primary, 16)
-            else -> Glyph(Symbol.Terminal, colors.onSurfaceVariant, 16)
-        }
-        Text(session.title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val instance = session.provider.substringAfter('-', "")
+        val title = if (instance.isEmpty()) session.title else "${instance.displayName()} · ${session.title}"
+        if (session.provider.substringBefore('-') == "claude") Glyph(Symbol.Claude, colors.primary, 16)
+        else Glyph(Symbol.Terminal, if (instance.isEmpty()) colors.onSurfaceVariant else colors.secondary, 16)
+        Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

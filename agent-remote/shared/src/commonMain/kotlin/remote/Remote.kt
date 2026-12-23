@@ -29,7 +29,7 @@ class Remote(
         private set
     val key get() = selected?.key.orEmpty()
     val targetProvider get() = selected?.provider ?: if (shared != null) "codex" else provider
-    val isCodex get() = selected != null && (targetProvider == "codex" || targetProvider == "codex-work")
+    val isCodex get() = selected?.provider?.substringBefore('-') == "codex"
     var recent by mutableStateOf(emptyList<Session>())
         private set
     var providers by mutableStateOf(emptyList<String>())
@@ -118,7 +118,7 @@ class Remote(
     }
 
     fun openResult(thread: String) {
-        if (!thread.matches(Regex("(?:codex|codex-work):[a-f0-9-]{36}"))) return
+        if (!thread.matches(Regex("codex(?:-[a-z][a-z0-9_-]*)?:[a-f0-9-]{36}"))) return
         openThread(thread)
     }
 

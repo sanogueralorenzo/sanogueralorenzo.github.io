@@ -56,7 +56,7 @@ fun Theme(content: @Composable () -> Unit) {
 
 enum class Symbol(val label: String) {
     Back("Back"), Newer("Newer sessions"), Older("Older sessions"),
-    Terminal("Codex"), Work("Codex Work"), Claude("Claude Code"),
+    Terminal("Codex"), Claude("Claude Code"),
     Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"),
     Settings("Connection settings"), Keyboard("Write")
 }
@@ -74,11 +74,6 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
             Symbol.Older -> { line(9,6,15,12); line(15,12,9,18) }
             Symbol.Terminal -> { line(3,6,9,12); line(9,12,3,18); line(12,18,21,18) }
             Symbol.Claude -> repeat(6) { rotate(it * 30f) { line(12,2,12,22,2.3f) } }
-            Symbol.Work -> {
-                drawRoundRect(color, Offset(9*u,3*u), Size(6*u,5*u), CornerRadius(u), style = stroke)
-                drawRoundRect(color, Offset(2*u,8*u), Size(20*u,13*u), CornerRadius(3*u), style = stroke)
-                line(2,14,22,14)
-            }
             Symbol.Send -> { line(12,20,12,4); line(5,11,12,4); line(12,4,19,11) }
             Symbol.Close -> { line(6,6,18,18); line(6,18,18,6) }
             Symbol.Stop -> drawRoundRect(color, Offset(5*u,5*u), Size(14*u,14*u), CornerRadius(2*u))
@@ -140,9 +135,5 @@ fun Field(field: TextFieldState, hint: String) {
         })
 }
 
-fun String.displayName() = when (this) {
-    "codex" -> "Codex"
-    "codex-work" -> "Codex Work"
-    "claude" -> "Claude Code"
-    else -> this
-}
+fun String.displayName() = if (this == "claude") "Claude Code" else
+    split('-', '_').joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }

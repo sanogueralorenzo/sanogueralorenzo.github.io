@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { homedir, hostname } from 'node:os'
-import { join } from 'node:path'
+import { hostname } from 'node:os'
 import { attach } from './sharing.mjs'
 import { intent, overview, route } from './route.mjs'
 import { codex } from './codex.mjs'
-import { checkFolder, commandFor, defaultProvider, inProject, projectFor, workspace } from './config.mjs'
+import { checkFolder, commandFor, defaultProvider, homes, inProject, projectFor, workspace } from './config.mjs'
 
-const work = process.argv.includes('--codex-work')
-const providers = { codex: codex('codex', work ? join(homedir(), '.codex') : process.env.CODEX_HOME) }
-if (work) providers['codex-work'] = codex('codex-work', join(homedir(), '.codex-work'))
+const providers = {}
+for (const [name, home] of homes) {
+  const create = name.startsWith('codex') ? codex : (await import('./claude.mjs')).claude
+  providers[name] = create(name, home)
+}
 export const dictate = providers.codex.dictate
-if (process.argv.includes('--claude')) providers.claude = await import('./claude.mjs')
 const sessions = new Map()
 const turns = new Map()
 const locks = new Set()
@@ -238,13 +238,13 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
     question = command?.question ?? question
   } else if (key) provider = key.split(':')[0]
   const api = providers[provider]
-  if (!api?.send) throw Error('Provider unavailable on host.')
+  if (!api?.send) throw Error('Agent unavailable on host: ' + provider)
   const purpose = !shared && api.active && action !== 'queue' && intent(question)
   if (purpose === 'overview') return { summary: await overview(api) }
   const folder = automatic ? projectFor(question) : undefined
   if (automatic) {
     await scan()
-    if (!available.includes(provider)) throw Error('Provider unavailable on host.')
+    if (!available.includes(provider)) throw Error('Agent unavailable on host: ' + provider)
     const recent = Array.from(sessions.values()).filter(s => s.key.startsWith(provider + ':') && inProject(s, folder))
     if (choice && choice !== 'new') {
       if (!choice.startsWith(provider + ':')) throw Error('Choose a session from the selected provider.')

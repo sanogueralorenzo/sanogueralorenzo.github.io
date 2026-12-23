@@ -1,42 +1,41 @@
-import { getSessionMessages, listSessions } from '@anthropic-ai/claude-agent-sdk'
 import { spawn, execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
+import { fileURLToPath } from 'node:url'
+import { history } from './claude-history.mjs'
 
-async function active() {
-  const { stdout } = await promisify(execFile)('claude', ['agents', '--json'], { timeout: 8000 })
+const runFile = promisify(execFile)
+const reader = fileURLToPath(new URL('./claude-history.mjs', import.meta.url))
+
+export function claude(name, home) {
+  const env = home ? { ...process.env, CLAUDE_CONFIG_DIR: home } : process.env
+
+  async function sessions(id) {
+    if (!home) return history(id)
+    const { stdout } = await runFile(process.execPath, id ? [reader, id] : [reader], {
+      env, timeout: 15000, maxBuffer: 16 * 1024 * 1024
+    })
+    return JSON.parse(stdout)
+  }
+
+  async function list() {
+    return (await sessions()).map(({ id, ...session }) => ({ key: name + ':' + id, ...session }))
+  }
+
+  return { list, read: sessions, create: () => randomUUID(), send: (id, run, fresh) => send(id, run, fresh, env) }
+}
+
+async function active(env) {
+  const { stdout } = await runFile('claude', ['agents', '--json'], { env, timeout: 8000 })
   return new Set(JSON.parse(stdout).map(s => s.sessionId ?? s.id))
 }
 
-export async function list() {
-  const sessions = await listSessions()
-  return sessions.filter(s => s.cwd && !s.archived).map(s => ({
-    key: 'claude:' + s.sessionId, title: s.customTitle || s.summary || s.firstPrompt || 'Untitled session',
-    updated: s.lastModified, cwd: s.cwd, busy: false
-  }))
-}
-
-function text(message) {
-  const content = message?.message?.content
-  return typeof content === 'string' ? content : content?.filter(i => i.type === 'text').map(i => i.text).join('\n') || ''
-}
-
-export async function read(id) {
-  const messages = await getSessionMessages(id)
-  const index = messages.findLastIndex(m => m.type === 'user' && text(m))
-  if (index < 0) return null
-  const reply = messages.slice(index + 1).findLast(m => m.type === 'assistant' && text(m))
-  return { id: messages[index].uuid, question: text(messages[index]), answer: text(reply) }
-}
-
-export const create = () => randomUUID()
-
-export async function send(id, run, fresh) {
-  if (!fresh && (await active()).has(id)) throw Error('This session is in use. Close it in Claude before resuming.')
+async function send(id, run, fresh, env) {
+  if (!fresh && (await active(env)).has(id)) throw Error('This session is in use. Close it in Claude before resuming.')
   const child = spawn('claude', ['-p', fresh ? '--session-id' : '--resume', id,
     '--output-format', 'stream-json', '--verbose', '--include-partial-messages'], {
-    cwd: run.cwd, stdio: ['pipe', 'pipe', 'ignore']
+    env, cwd: run.cwd, stdio: ['pipe', 'pipe', 'ignore']
   })
   let stopped = false
   run.stop = () => {

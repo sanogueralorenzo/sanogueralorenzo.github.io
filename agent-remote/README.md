@@ -12,9 +12,9 @@ npm ci --prefix host --omit=optional --ignore-scripts
 node host/server.mjs --tailscale
 ```
 
-For a Mac background process until logout, use `node host/mac.mjs start --tailscale` instead of the last command. Use `node host/mac.mjs status` or `node host/mac.mjs stop`. Add `--claude` to include local Claude Code sessions and enable Claude CLI follow-ups. For Codex Work, start `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start` and add `--codex-work` to the host command.
+For a Mac background process until logout, use `node host/mac.mjs start --tailscale` instead of the last command. Use `node host/mac.mjs status` or `node host/mac.mjs stop`.
 
-## Agent and project keywords
+## Commands, instances and projects
 
 To route requests by keyword, save a private `~/.agent-remote/config.json` on the host and restart it. Use existing folders with absolute paths or `~/`.
 
@@ -22,12 +22,23 @@ To route requests by keyword, save a private `~/.agent-remote/config.json` on th
 {
   "commands": { "ask": "codex", "review": "claude" },
   "defaultCommand": "ask",
-  "workspace": "~/Projects/inbox",
+  "instances": {
+    "studio": {
+      "defaultCommand": "ask",
+      "codex": "~/.codex-studio",
+      "claude": "~/.claude-studio"
+    }
+  },
+  "workspace": "~",
   "projects": { "website": "~/Projects/site", "docs": "~/Projects/manual" }
 }
 ```
 
-On Home, the first word can select `codex`, `codex-work` or `claude` through a configured command. “Review, check the website” sends “check the website” to Claude. Commands ignore case and override the agent selected in Settings. Without a selection or command, `defaultCommand` names the default alias. Omitting it defaults to Codex. Open threads keep their agent.
+Map command words to `codex` or `claude`. Codex is included by default. Mapping a command to Claude enables the installed Claude CLI. On Home, leading keywords ignore case and override Settings. Unprefixed requests use your selection or `defaultCommand`, which defaults to Codex.
+
+Each optional instance maps agents to separate CLI homes. With this example, “review studio check the website” selects Claude Studio. “studio check the website” uses the instance default, Codex Studio. An omitted instance default inherits the global one. Replies stay with the open session.
+
+Sign in separately with `CODEX_HOME` or `CLAUDE_CONFIG_DIR` set to each instance folder. Start each Codex daemon, for example `CODEX_HOME="$HOME/.codex-studio" codex app-server daemon start`. Restart the host after adding a home. Unavailable instances return an error.
 
 The first whole project keyword outside links selects the folder, ignoring case. “New thread, website, check the footer” starts fresh there. Automatic matches stay in that project. Replies keep their original folder. Without a keyword, new threads use `workspace`, which defaults to `AGENT_REMOTE_CWD` or the host launch directory.
 
