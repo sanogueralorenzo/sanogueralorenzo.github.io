@@ -1,10 +1,25 @@
 # Rex Notifications
 
-A Codex plugin for [Rex](https://www.superlogical.com/rex) on macOS. When Codex finishes a reply, Rex shows the tab title and up to 150 characters of the reply. Previews can appear on the lock screen.
+Get Codex reply previews in [Rex](https://www.superlogical.com/rex) on macOS. Previews can appear on the lock screen.
 
-## Setup
+## Built-in notifications
 
-With Python 3 and the Codex CLI installed, run these commands in Rex.
+With the default shared Codex daemon, each terminal sends its own reply to Rex. Rex uses the existing tab title and session name. Replies can include Markdown.
+
+Add these settings to the `[tui]` section of `$CODEX_HOME/config.toml` (normally `~/.codex/config.toml`) and start a new Codex session.
+
+```toml
+[tui]
+notification_method = "osc9"
+notification_condition = "always"
+notifications = ["agent-turn-complete", "approval-requested"]
+```
+
+In **Rex → Settings → Notifications**, enable **Terminal notifications**. To avoid duplicate alerts, turn off **Program Activity → Done → Show system notifications**. This affects all programs in Rex.
+
+## Optional plugin for standalone Codex
+
+The plugin cleans up the tab title, strips Markdown and limits the preview to 150 characters. It needs Python 3 and a local Codex process in each tab. Use this option with the default TUI settings to avoid duplicate notifications.
 
 ```sh
 codex plugin marketplace add sanogueralorenzo/sanogueralorenzo.github.io --sparse .agents/plugins --sparse rex
@@ -12,8 +27,4 @@ codex plugin add rex-notifications@sanogueralorenzo
 codex --no-daemon
 ```
 
-Trust the plugin’s `Stop` hook when prompted, or review it in `/hooks`. Use `codex --no-daemon` in each tab so the hook runs in the terminal that owns the conversation. A shared Codex server can retain another tab’s environment.
-
-In **Rex → Settings → Notifications**, enable **Terminal notifications**. To avoid duplicate alerts, turn off **Program Activity → Done → Show system notifications**. This affects all programs in Rex.
-
-Remove the plugin with `codex plugin remove rex-notifications@sanogueralorenzo`.
+Trust the plugin’s `Stop` hook when prompted or review it in `/hooks`. Remove the plugin with `codex plugin remove rex-notifications@sanogueralorenzo`.
