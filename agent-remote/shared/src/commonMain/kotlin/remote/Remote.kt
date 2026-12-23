@@ -50,7 +50,6 @@ class Remote(
     private var client: Connection? = null
     private var watcher: Job? = null
     private var visible = false
-    private var listenOnOpen = true
     private var openingResult = false
     private var nextResult: String? = null
     private var voice: Job? = null
@@ -80,7 +79,6 @@ class Remote(
 
     private fun connect(link: String) {
         client = Connection(device, link)
-        listenOnOpen = true
         screen = Screen.Home
         watch()
     }
@@ -135,7 +133,6 @@ class Remote(
         reset()
         notice = ""
         removeShared()
-        listenOnOpen = false
         openingResult = !visible
         focus = thread
         selected = Session(thread)
@@ -163,7 +160,6 @@ class Remote(
         action {
             try {
                 shared = read()
-                listenOnOpen = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
@@ -181,7 +177,6 @@ class Remote(
         visible = active
         if (active) {
             if (screen == Screen.Turn && !busy && !openingResult && draft.isBlank()) reset()
-            listenOnOpen = !openingResult && screen == Screen.Home
             openingResult = false
             watch()
         } else {
@@ -211,10 +206,6 @@ class Remote(
                     connected = true
                     loading = false
                     if (result.turn != null || since == 0L) turn = result.turn
-                    if (listenOnOpen && canRecord) {
-                        listenOnOpen = false
-                        if (mic == Mic.Off && draft.isBlank() && suggestion == null) listen()
-                    }
                     since = result.version
                     backoff = 1000L
                 } catch (e: CancellationException) { throw e }
@@ -256,7 +247,6 @@ class Remote(
         if (screen == Screen.Turn) removeShared()
         notice = ""
         reset()
-        listenOnOpen = draft.isBlank()
         watch()
     }
 
@@ -332,15 +322,10 @@ class Remote(
         watch()
     }
 
-    fun typing() {
-        listenOnOpen = false
-    }
-
     fun level() = if (mic == Mic.On) device.level() else 0f
 
     fun listen() {
         if (!visible || !canRecord || mic != Mic.Off) return
-        listenOnOpen = false
         mic = Mic.Starting
         record {
             device.start()
@@ -389,7 +374,6 @@ class Remote(
     }
 
     fun cancelVoice() {
-        listenOnOpen = false
         voice?.cancel()
         device.cancel()
         mic = Mic.Off

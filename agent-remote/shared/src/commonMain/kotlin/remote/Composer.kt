@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.Role
@@ -128,7 +127,6 @@ private fun Writing(remote: Remote, modifier: Modifier, enabled: Boolean) {
     LaunchedEffect(editor) { editor.detectPaste() }
     val home = remote.screen == Screen.Home
     BasicTextField(state = field, enabled = enabled, modifier = modifier.heightIn(min = 48.dp)
-        .onFocusChanged { if (it.isFocused) remote.typing() }
         .semantics { contentDescription = if (home) "Message" else "Follow up" }.onPreviewKeyEvent {
             if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)) {
                 remote.send(queue = remote.activeTurn != null && it.isShiftPressed)
