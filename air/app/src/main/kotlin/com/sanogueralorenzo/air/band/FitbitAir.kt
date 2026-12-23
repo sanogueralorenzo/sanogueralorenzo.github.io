@@ -65,7 +65,7 @@ internal class FitbitAir(context: Context) {
 
     private suspend fun ring(pulses: Int, remaining: Long): Boolean {
         val result = CompletableDeferred<Boolean>()
-        client.ring(gapMillis = 1_000L, pulses = pulses) { response ->
+        client.ring(pulses = pulses) { response ->
             result.complete(response.getOrNull()?.pulses == pulses)
         }
         try {
