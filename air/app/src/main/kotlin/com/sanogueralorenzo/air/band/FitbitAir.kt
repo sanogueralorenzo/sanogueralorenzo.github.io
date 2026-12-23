@@ -18,8 +18,8 @@ internal enum class BandStatus { Unknown, Paired, NotPaired, BluetoothOff }
 
 internal enum class BuzzPattern(val pulses: Int, val deliveryMillis: Long = 10_000L) {
     Alert(1),
-    Calendar(2),
-    Call(3, deliveryMillis = 30_000L),
+    Calendar(3),
+    Call(6, deliveryMillis = 30_000L),
 }
 
 internal class FitbitAir(context: Context) {
@@ -65,7 +65,7 @@ internal class FitbitAir(context: Context) {
 
     private suspend fun ring(pulses: Int, remaining: Long): Boolean {
         val result = CompletableDeferred<Boolean>()
-        client.ring(pulses = pulses) { response ->
+        client.ring(gapMillis = 1_000L, pulses = pulses) { response ->
             result.complete(response.getOrNull()?.pulses == pulses)
         }
         try {
