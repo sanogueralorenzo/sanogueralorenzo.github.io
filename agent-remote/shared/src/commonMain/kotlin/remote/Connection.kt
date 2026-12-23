@@ -11,6 +11,10 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -68,6 +72,9 @@ data class HostReply(
     val writerConflict: Boolean = false,
     val inspect: Boolean = false,
     val done: Boolean = false,
+    val event: String = "",
+    val outcome: String = "",
+    val preview: String = "",
     val summary: String = "",
     val choices: List<Session> = emptyList(),
     val version: Long = 0,
@@ -91,7 +98,31 @@ interface Device {
     fun cancel()
 }
 
-class Problem(message: String, val status: Int = 0) : Exception(message)
+class Problem(message: String, val status: Int = 0) : Exception(message) {
+    val terminal get() = status == 401 || status == 404
+}
+
+internal suspend fun retryRead(
+    keepTrying: Boolean = false,
+    onRetry: () -> Unit = {},
+    read: suspend () -> HostReply
+): HostReply {
+    var backoff = 1000L
+    while (true) {
+        try {
+            return read()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (e is Problem && e.terminal) throw e
+            if (!keepTrying && backoff > 4000) throw e
+            onRetry()
+            delay(backoff)
+            backoff = (backoff * 2).coerceAtMost(15000)
+        }
+    }
+}
 
 class Connection(device: Device, link: String) {
     private val origin = link.substringBefore('#').trimEnd('/')

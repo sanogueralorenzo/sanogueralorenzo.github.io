@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
@@ -276,13 +275,18 @@ class Remote(
         if (!connected) loading = true
         watcher = scope.launch {
             var since = 0L
-            var backoff = 1000L
-            while (isActive) {
-                try {
-                    val result = connection.call("sync", viewing) {
-                        if (viewing.isEmpty()) put("homeVersion", homeVersion)
-                        else if (since != 0L) put("since", since)
-                        else if (force) put("force", true)
+            try {
+                while (isActive) {
+                    val result = retryRead(keepTrying = viewing.isNotEmpty() && busy, onRetry = {
+                        connected = false
+                        loading = true
+                        since = 0
+                    }) {
+                        connection.call("sync", viewing) {
+                            if (viewing.isEmpty()) put("homeVersion", homeVersion)
+                            else if (since != 0L) put("since", since)
+                            else if (force) put("force", true)
+                        }
                     }
                     if (!isActive) return@launch
                     applySync(result, initial = since == 0L)
@@ -292,30 +296,20 @@ class Remote(
                     }
                     if (turn?.busy != true && selected?.busy != true) return@launch
                     since = result.version
-                    backoff = 1000L
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) {
-                    if (!isActive) return@launch
-                    connected = false
-                    if (e is Problem && e.status == 401) {
-                        clear()
-                        notice = "This device was disconnected. Pair it again."
-                        return@launch
-                    }
-                    if (e is Problem && e.status == 404 && viewing.isNotBlank()) {
-                        notice = e.message.orEmpty()
-                        reset()
-                        watch()
-                        return@launch
-                    }
-                    if (!busy && backoff > 4000) {
-                        loading = false
-                        return@launch
-                    }
-                    loading = true
-                    delay(backoff)
-                    backoff = (backoff * 2).coerceAtMost(15000)
-                    since = 0
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!isActive) return@launch
+                connected = false
+                loading = false
+                if (e is Problem && e.status == 401) {
+                    clear()
+                    notice = "This device was disconnected. Pair it again."
+                } else if (e is Problem && e.status == 404 && viewing.isNotBlank()) {
+                    notice = e.message.orEmpty()
+                    reset()
+                    watch()
                 }
             }
         }

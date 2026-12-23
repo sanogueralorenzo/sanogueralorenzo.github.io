@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { hostname } from 'node:os'
 import { conversations } from './home.mjs'
-import { liveTurn, snapshot } from './turns.mjs'
+import { liveTurn, notification, snapshot } from './turns.mjs'
 import { attach } from './sharing.mjs'
 import { route } from './route.mjs'
 import { codex } from './codex.mjs'
@@ -22,8 +22,7 @@ const computer = hostname().split('.')[0]
 let available = []
 let scanning
 let revision = Date.now()
-let recentRevision = revision
-let viewVersion = revision
+let directoryVersion = revision
 let scheduled
 
 for (const [name, api] of Object.entries(providers)) {
@@ -32,7 +31,7 @@ for (const [name, api] of Object.entries(providers)) {
     const run = turns.get(name + ':' + id)
     if (run) {
       run.queued = undefined
-      notify()
+      notify(run)
     }
   })
 
@@ -48,14 +47,15 @@ for (const [name, api] of Object.entries(providers)) {
     turns.delete(key)
     session.busy = session.waiting = false
     session.updated = Date.now()
-    notify(true)
+    notify(null, true)
   })
 }
 
-function notify(recents = false) {
+function notify(run, recents = false) {
   revision++
-  if (recents) recentRevision = revision
-  if (!scheduled) scheduled = setTimeout(() => {
+  if (run) run.version = revision
+  if (recents) directoryVersion = revision
+  if (waiters.size && !scheduled) scheduled = setTimeout(() => {
     scheduled = null
     for (const wake of waiters) wake()
   }, 120)
@@ -67,7 +67,6 @@ async function refresh() {
   const previous = available
   available = []
   let changed = false
-  let reading = false
   const seen = new Set()
   results.forEach((result, index) => {
     if (result.status !== 'fulfilled') return
@@ -80,15 +79,16 @@ async function refresh() {
         if (s.title !== old.title || s.pinned !== old.pinned) {
           old.pinned = s.pinned
           old.title = s.title
-          changed = true
+          notify(run, true)
         }
         continue
       }
       if (old?.updated > s.updated && Date.now() - old.updated < 5000) continue
-      if (run && (s.busy || old?.busy)) reading = true
-      if (s.updated !== old?.updated || s.busy || old?.busy) turns.delete(s.key)
+      if (isDeepStrictEqual(old, s)) continue
+      if (old?.updated !== s.updated || old?.busy !== s.busy) turns.delete(s.key)
+      else if (run?.busy) notify(run)
       sessions.set(s.key, s)
-      if (!old || old.updated !== s.updated || old.busy !== s.busy || old.waiting !== s.waiting || old.title !== s.title || old.cwd !== s.cwd || old.pinned !== s.pinned) changed = true
+      changed = true
     }
   })
   for (const [key, session] of sessions) {
@@ -98,8 +98,7 @@ async function refresh() {
       turns.delete(key)
     }
   }
-  if (changed || previous.join() !== available.join()) notify(true)
-  else if (reading) notify()
+  if (changed || previous.join() !== available.join()) notify(null, true)
   return { sessions, available }
 }
 
@@ -136,40 +135,35 @@ async function readTurn(key, force) {
     if (api && !available.includes(provider)) throw Error('Agent unavailable on host.')
     throw Object.assign(Error('Thread no longer available. Describe the work again.'), { status: 404 })
   }
-  let turn = turns.get(key)
-  if (!turn || (!turn.local && (force || sessions.get(key).busy))) {
-    const latest = await api.read(id)
-    if (latest && turns.get(key) === turn) {
-      latest.view = turn?.view
-      turns.set(key, latest)
-      const session = sessions.get(key)
-      if (api.track && session && session.busy !== latest.busy) {
-        session.busy = latest.busy
-        if (!session.busy) session.waiting = false
-        notify(true)
-      }
-    }
-    turn = turns.get(key)
-  }
+  const current = turns.get(key)
+  const session = sessions.get(key)
+  const version = current?.version
+  let turn = current
+  if (!turn || (!turn.local && (force || session.busy))) turn = await api.read(id) ?? current
   if (api.hasQueue && turn?.busy && turn.queued == null) {
-    const version = revision
     const queued = await api.hasQueue(id)
-    if (version === revision) turn.queued = queued
-    turn = turns.get(key)
+    if (current?.version === version) turn.queued = queued
   }
+  if (turns.get(key) !== current || current?.version !== version) return turns.get(key)
+  if (turn === current || (current && isDeepStrictEqual(snapshot(current), snapshot(turn)))) return current
+  const busyChanged = api.track && session.busy !== turn.busy
+  if (busyChanged) {
+    session.busy = turn.busy
+    if (!session.busy) session.waiting = false
+  }
+  turn.sent = current?.sent
+  turns.set(key, turn)
+  notify(turn, busyChanged)
   return turn
 }
 
 function update(session, run, since) {
-  const turn = snapshot(run)
-  const previous = run.view
-  if (!previous || !isDeepStrictEqual(turn, previous.turn) || !isDeepStrictEqual(session, previous.session)) {
-    run.view = { version: ++viewVersion, turn, session: { ...session } }
-  }
-  const { version } = run.view
+  const { version, sent } = run
   if (since === version && run.busy) return
-  if (since === previous?.version && previous.turn.id === turn.id && turn.answer.startsWith(previous.turn.answer)) {
-    return { session, version, turn: { ...turn, answer: turn.answer.slice(previous.turn.answer.length) }, append: true }
+  const turn = snapshot(run)
+  run.sent = run.busy ? { version, id: turn.id, answer: turn.answer } : undefined
+  if (since === sent?.version && sent.id === turn.id && turn.answer.startsWith(sent.answer)) {
+    return { session, version, turn: { ...turn, answer: turn.answer.slice(sent.answer.length) }, append: true }
   }
   return { session, version, turn }
 }
@@ -184,7 +178,7 @@ async function observe({ action, key, force, since = 0 }, response) {
     const remaining = deadline - Date.now()
     if (attention) {
       if (run?.stopped || (!run && !session.busy)) return { done: true }
-      if (run && (!run.busy || run.approvals?.length)) return { done: true, turn: snapshot(run) }
+      if (run && (!run.busy || run.approvals?.length)) return notification(run)
       if (remaining <= 0) return {}
     } else {
       if (!run && !session.busy) return { session }
@@ -192,9 +186,8 @@ async function observe({ action, key, force, since = 0 }, response) {
       if (change) return change
       if (remaining <= 0) return { session, version: since }
     }
-    const before = revision
     await wait(response, run?.local ? remaining : Math.min(2000, remaining), () =>
-      turns.get(key) !== run || (attention ? run?.approvals?.length || run?.busy === false : revision !== before))
+      turns.get(key) !== run || (attention ? run?.approvals?.length || run?.busy === false : run?.version !== since))
   }
 }
 
@@ -207,8 +200,8 @@ async function sync(input, response) {
   const labels = Object.fromEntries(available.map(id => [id, providerLabel(id)]))
   const result = { computer, available: labels, workspace, defaultProvider }
   if (key) return { ...result, ...data }
-  if (homeVersion !== recentRevision) result.home = conversations(sessions.values(), available)
-  result.version = recentRevision
+  if (homeVersion !== directoryVersion) result.home = conversations(sessions.values(), available)
+  result.version = directoryVersion
   return result
 }
 
@@ -247,7 +240,7 @@ async function send(input, response) {
       await api.steer(id, turn, question, request, content?.image)
       run.steers.push(question)
     }
-    notify()
+    notify(run)
     return { key }
   }
   const session = sessions.get(key)
@@ -274,7 +267,7 @@ async function startTurn(session, question, request, fresh, image) {
     if (!fresh && api.resume && !await api.resume(id)) return false
     run = begin(session, question, request)
     await api.send(id, run, fresh, image)
-    notify()
+    notify(run)
     return true
   } catch (e) {
     run?.finish(e.message)
@@ -304,7 +297,7 @@ export async function handle(input, response) {
     await run.stop()
     if (!run.local) {
       turns.delete(key)
-      notify()
+      notify(run)
     }
   } else if (action === 'approve' && run?.approve) {
     run.approve(input.approvalId, input.allow)
