@@ -8,6 +8,7 @@ const providers = { codex }
 if (process.argv.includes('--claude')) providers.claude = await import('./claude.mjs')
 const sessions = new Map()
 const turns = new Map()
+const goals = new Map()
 const locks = new Set()
 const waiting = new Set()
 const requests = new Map()
@@ -18,6 +19,29 @@ let scanning
 let revision = Date.now()
 let catalog = revision
 let scheduled
+
+codex.events.on('goal', (id, goal) => {
+  const key = 'codex:' + id
+  if (!sessions.has(key)) return
+  goals.set(key, { goal, at: Date.now() })
+  notify()
+})
+
+codex.events.on('activity', (id, turnId) => {
+  const key = 'codex:' + id
+  const session = sessions.get(key)
+  const run = turns.get(key)
+  if (!session || (run?.local && run.busy)) return
+  const goal = goals.get(key)?.goal
+  if (turnId && goal?.status === 'active') {
+    codex.track(id, begin(session, goal.objective, turnId), turnId)
+    return
+  }
+  turns.delete(key)
+  session.busy = !!turnId
+  session.updated = Date.now()
+  notify(true)
+})
 
 function notify(index = false) {
   revision++
@@ -60,6 +84,7 @@ async function refresh() {
       changed = true
       sessions.delete(key)
       turns.delete(key)
+      goals.delete(key)
     }
   }
   lastScan = Date.now()
@@ -72,7 +97,7 @@ function scan() {
   return scanning
 }
 
-function wait(res) {
+function wait(res, timeout) {
   return new Promise(resolve => {
     function wake() {
       clearTimeout(timer)
@@ -80,45 +105,58 @@ function wait(res) {
       res.off('close', wake)
       resolve()
     }
-    const timer = setTimeout(wake, 20000)
+    const timer = setTimeout(wake, timeout)
     waiting.add(wake)
     res.on('close', wake)
   })
 }
 
 async function sync({ key, since = 0, force }, response) {
-  if (!force && since === revision && Date.now() - lastScan < 18000) await wait(response)
+  const external = key?.startsWith('codex:') && sessions.get(key)?.busy && !turns.get(key)?.local
+  if (!force && since === revision && Date.now() - lastScan < 18000) await wait(response, external ? 2000 : 20000)
   if (response.destroyed) return
-  if (force || Date.now() - lastScan >= 18000) await scan()
-  const version = revision
-  const result = { version, computer, available, home: homedir() }
-  if (!since || since < catalog || since > version) {
-    result.sessions = Array.from(sessions.values()).sort((a, b) => b.updated - a.updated)
-  }
-  if (key && sessions.has(key) && (since !== version || !turns.has(key))) {
+  const scanningNow = force || Date.now() - lastScan >= 18000
+  if (scanningNow) await scan()
+  const result = { computer, available, home: homedir() }
+  if (key && sessions.has(key)) {
+    const [provider, id] = key.split(':')
+    if (provider === 'codex' && (!since || (goals.get(key)?.at ?? 0) < lastScan)) {
+      goals.set(key, { goal: await codex.goal(id), at: Date.now() })
+    }
     let turn = turns.get(key)
-    if (!turn) {
-      const [provider, id] = key.split(':')
+    if (!turn || (external && !turn.local)) {
       const latest = await providers[provider].read(id)
-      if (latest && !turns.has(key)) turns.set(key, latest)
+      if (latest && turns.get(key) === turn) {
+        turns.set(key, latest)
+        const session = sessions.get(key)
+        if (provider === 'codex' && session && session.busy !== latest.busy) {
+          session.busy = latest.busy
+          notify(true)
+        }
+      }
       turn = turns.get(key)
     }
-    if (turn) result.turn = snapshot(turn)
+    if (turn && (external || since !== revision)) result.turn = snapshot(turn)
+    if (provider === 'codex') result.goal = goals.get(key)?.goal
+  }
+  result.version = revision
+  if (!since || since < catalog || since > revision) {
+    result.sessions = Array.from(sessions.values()).sort((a, b) => b.updated - a.updated)
   }
   return result
 }
 
 function snapshot(run) {
-  const { id, question, answer, busy, stopped, error, approvals } = run
+  const { id, question, steers, answer, busy, stopped, error, approvals } = run
   const prompt = approvals?.[0]
-  return { id, question, answer, busy, stopped, error, approval: prompt?.text, approvalId: prompt?.id, canStop: !!run.stop && busy }
+  return { id, question, steers, answer, busy, stopped, error, approval: prompt?.text, approvalId: prompt?.id, canStop: !!run.stop && busy }
 }
 
 function begin(session, question, request) {
   const { key, cwd } = session
   let part
   const run = {
-    id: request, question, cwd, busy: true, local: true, approvals: [], answer: '',
+    id: request, question, steers: [], cwd, busy: true, local: true, approvals: [], answer: '',
     write(item, text, replace) {
       if (!run.busy) return
       if (part !== item || replace) run.answer = ''
@@ -154,9 +192,18 @@ function begin(session, question, request) {
   return run
 }
 
-async function send({ key, provider, cwd, text, request }) {
+async function send({ action, key, provider, cwd, text, request, turn }) {
   const question = text?.trim()
   if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
+  if (action === 'steer') {
+    const run = turns.get(key)
+    if (!key?.startsWith('codex:') || !run?.busy || !run.stop || run.id !== turn)
+      throw Error('That turn ended. Review your draft before sending a new message.')
+    await codex.steer(key.split(':')[1], turn, question, request)
+    run.steers.push(question)
+    notify()
+    return key
+  }
   const fresh = !key
   let session = sessions.get(key)
   if (fresh) {
@@ -185,7 +232,7 @@ async function send({ key, provider, cwd, text, request }) {
 export async function handle(input, response) {
   const { action, key, request } = input
   if (action === 'sync') return sync(input, response)
-  if (action === 'send') {
+  if (action === 'send' || action === 'steer') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
     if (!requests.has(request)) {
       const sent = send(input)
@@ -198,10 +245,17 @@ export async function handle(input, response) {
   const session = sessions.get(key)
   if (!session) throw Error('Session no longer available.')
   const run = turns.get(key)
-  if (action === 'archive' && key.startsWith('codex:') && !session.busy) {
+  if (['editGoal', 'pauseGoal', 'resumeGoal', 'clearGoal'].includes(action) && key.startsWith('codex:')) {
+    const goal = await codex.changeGoal(key.split(':')[1], input)
+    goals.set(key, { goal, at: Date.now() })
+    lastScan = 0
+    notify()
+    return { goal }
+  } else if (action === 'archive' && key.startsWith('codex:') && !session.busy) {
     await codex.archive(key.split(':')[1])
     sessions.delete(key)
     turns.delete(key)
+    goals.delete(key)
     notify(true)
   } else if (action === 'rename' && input.text?.trim()) {
     const [name, id] = key.split(':')
@@ -209,8 +263,12 @@ export async function handle(input, response) {
     await providers[name].rename(id, title)
     session.title = title
     notify(true)
-  } else if (action === 'stop' && run?.stop && run.id === input.turn) {
+  } else if (action === 'stop' && run?.busy && run.stop && run.id === input.turn) {
     await run.stop()
+    if (!run.local) {
+      turns.delete(key)
+      notify()
+    }
   } else if (action === 'approve' && run?.approvals?.length && run.approvals[0].id === input.approvalId) {
     run.approvals.shift().reply(input.allow === true)
     notify()

@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,8 +23,7 @@ import kotlinx.coroutines.delay
 fun Composer(remote: Remote) {
     val mic = remote.mic
     val latest = remote.turns.lastOrNull()
-    val working = remote.busy
-    val ready = remote.connected && !working && !remote.loading
+    val ready = remote.canSubmit && remote.draft.isNotBlank()
     Row(Modifier.widthIn(max = 648.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp)
         .border(1.dp, if (mic != Mic.Off) colors.primary else colors.onSurface.copy(.23f), RoundedCornerShape(28.dp))
         .padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -40,6 +40,7 @@ fun Composer(remote: Remote) {
         } else {
             val hint = when {
                 remote.screen == Screen.New -> "What should we work on?"
+                remote.steering -> "Steer Codex…"
                 remote.offset > 0 -> "Reply to latest…"
                 else -> "Follow up…"
             }
@@ -61,8 +62,11 @@ fun Composer(remote: Remote) {
                     })
             }
             Action(Symbol.Mic, remote.connected && !remote.pending) { remote.dictate() }
-            if (working && latest?.canStop == true) Action(Symbol.Stop, !remote.pending, true) { remote.command("stop") }
-            else Action(Symbol.Send, ready && remote.draft.isNotBlank(), true) { remote.send() }
+            if (remote.steering && remote.draft.isNotBlank()) {
+                TextButton(enabled = ready, onClick = { remote.send() }) { Text("Steer") }
+            }
         }
+        if (latest?.canStop == true) Action(Symbol.Stop, remote.connected && !remote.pending, true) { remote.command("stop") }
+        else if (mic == Mic.Off) Action(Symbol.Send, ready, true) { remote.send() }
     }
 }

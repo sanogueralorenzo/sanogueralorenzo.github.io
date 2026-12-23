@@ -62,6 +62,9 @@ fun Conversation(remote: Remote, wide: Boolean) {
             }
         }
         HorizontalDivider(color = colors.outlineVariant)
+        remote.goal?.let { goal ->
+            key(remote.key, goal.createdAt) { GoalIndicator(remote, goal) }
+        }
         Box(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()) {
             if (turn == null) {
                 if (remote.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.primary)
@@ -84,6 +87,13 @@ fun Conversation(remote: Remote, wide: Boolean) {
                     SelectionContainer {
                         if (turn.question.length < 145) Heading(turn.question, wide)
                         else Text(turn.question, fontSize = 22.sp, lineHeight = 30.sp)
+                    }
+                    turn.steers.forEach { correction ->
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("↳", color = colors.primary, fontSize = 19.sp)
+                            SelectionContainer { Text(correction, fontSize = 17.sp, lineHeight = 24.sp) }
+                        }
                     }
                     Spacer(Modifier.height(32.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {

@@ -25,6 +25,10 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 Search the 100 most recent sessions per provider or press **+** to choose a working folder and start one. Tap the title to rename or archive a Codex session. Press **⌘/Ctrl + Enter** to send. Tap the microphone to dictate, then the checkmark to review before sending. Recordings go through your host to ChatGPT’s transcription endpoint using the host’s Codex login.
 
+While Codex works, type or dictate a correction and press **Steer** to keep it in the same turn. **Stop** interrupts the current turn.
+
+Ask Codex to start or complete a goal. Tap an existing goal to edit, pause, resume or clear it. Pausing prevents the next turn.
+
 ## Build
 
 Use JDK 21 and Android SDK 37.1. On macOS install Xcode and XcodeGen for iOS.

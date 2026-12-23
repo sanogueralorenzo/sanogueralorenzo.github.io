@@ -35,6 +35,8 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
     var notice by mutableStateOf("")
     var mic by mutableStateOf(Mic.Off)
     var offset by mutableStateOf(0)
+    var goal by mutableStateOf<Goal?>(null)
+        private set
     private val history = mutableStateMapOf<String, List<Turn>>()
     private val drafts = mutableMapOf<String, TextFieldState>()
     private var client: Connection? = null
@@ -50,6 +52,8 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         get() = editor.text.toString()
         set(value) { editor.setTextAndPlaceCursorAtEnd(value) }
     val busy get() = pending || turns.lastOrNull()?.busy == true || selected?.busy == true
+    val steering get() = key.startsWith("codex:") && turns.lastOrNull()?.canStop == true
+    val canSubmit get() = connected && !loading && !pending && mic == Mic.Off && (!busy || steering)
 
     fun start(link: String) {
         val stored = device.load()
@@ -85,9 +89,12 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         connect(saved)
     }
 
-    private fun remember(k: String, next: Turn) {
+    private fun remember(k: String, incoming: Turn) {
         val before = history[k].orEmpty()
         val last = before.lastOrNull()
+        val next = if (incoming.question.isNotBlank()) incoming else incoming.copy(
+            question = last?.takeIf { it.id == incoming.id }?.question ?: goal?.objective ?: "Continued session"
+        )
         val replacing = last?.id == next.id || (last?.question == next.question &&
             (last.busy || last.answer == next.answer))
         val list = if (replacing) before.dropLast(1) else before
@@ -119,6 +126,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                     home = result.home
                     connected = true
                     loading = false
+                    goal = result.goal
                     result.turn?.let { remember(viewing, it) }
                     since = result.version
                     backoff = 1000L
@@ -162,6 +170,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
             provider = selected?.provider ?: providers.firstOrNull() ?: "codex"
         }
         key = session?.key.orEmpty()
+        goal = null
         screen = to
         offset = 0
         notice = ""
@@ -171,19 +180,21 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
 
     fun send() {
         val question = draft.trim()
-        if (question.isEmpty() || busy || !connected || mic != Mic.Off) return
+        if (question.isEmpty() || !canSubmit) return
+        val target = if (steering) turns.last() else null
         val previous = key
-        val payload = listOf(previous, provider, cwd, question).joinToString("\u0000")
+        val payload = listOf(previous, target?.id, provider, cwd, question).joinToString("\u0000")
         val id = retry?.takeIf { it.first == payload }?.second ?: Uuid.random().toString()
         retry = payload to id
         val before = turns
         watcher?.cancel()
         draft = ""
-        remember(key, Turn(id, question, busy = true))
+        if (target == null) remember(key, Turn(id, question, busy = true))
         offset = 0
         action {
             try {
-                val sent = client!!.call("send", previous, text = question, cwd = cwd, provider = provider, request = id)
+                val sent = client!!.call(if (target == null) "send" else "steer", previous,
+                    text = question, cwd = cwd, provider = provider, request = id, turn = target)
                 retry = null
                 if (previous.isEmpty()) {
                     history[sent.key] = history.remove("").orEmpty()
@@ -198,6 +209,15 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
             } finally {
                 watch()
             }
+        }
+    }
+
+    fun changeGoal(name: String, expected: Goal, text: String = "") = action {
+        watcher?.cancel()
+        try {
+            goal = client!!.call(name, key, text = text, expectedGoal = expected).goal
+        } finally {
+            watch()
         }
     }
 
@@ -260,6 +280,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         connected = false
         computer = ""
         history.clear()
+        goal = null
         drafts.clear()
         retry = null
         key = ""

@@ -24,6 +24,7 @@ data class Turn(
     val id: String,
     val question: String,
     val answer: String = "",
+    val steers: List<String> = emptyList(),
     val busy: Boolean = false,
     val stopped: Boolean = false,
     val error: String = "",
@@ -31,6 +32,9 @@ data class Turn(
     val approvalId: String? = null,
     val canStop: Boolean = false
 )
+
+@Serializable
+data class Goal(val objective: String, val status: String, val createdAt: Long)
 
 @Serializable
 data class Result(
@@ -43,7 +47,8 @@ data class Result(
     val version: Long = 0,
     val key: String = "",
     val text: String = "",
-    val turn: Turn? = null
+    val turn: Turn? = null,
+    val goal: Goal? = null
 )
 
 data class Recording(val type: String, val bytes: ByteArray)
@@ -97,6 +102,7 @@ class Connection(device: Device, link: String) {
         cwd: String = "",
         request: String = "",
         turn: Turn? = null,
+        expectedGoal: Goal? = null,
         allow: Boolean = false,
         recording: Recording? = null
     ): Result {
@@ -118,6 +124,7 @@ class Connection(device: Device, link: String) {
                     put("provider", provider)
                     put("request", request)
                     put("turn", turn?.id)
+                    if (expectedGoal != null) put("expectedGoal", json.encodeToJsonElement(Goal.serializer(), expectedGoal))
                     put("approvalId", turn?.approvalId)
                     put("allow", allow)
                 }.toString())

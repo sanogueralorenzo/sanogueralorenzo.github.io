@@ -1,9 +1,11 @@
 import { execFile } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { promisify } from 'node:util'
 import WebSocket from 'ws'
 
 const pending = new Map()
 const running = new Map()
+export const events = new EventEmitter()
 let next = 0
 let connection
 
@@ -35,7 +37,15 @@ async function connect() {
       }
       return
     }
+    if (method === 'thread/goal/updated' || method === 'thread/goal/cleared') {
+      events.emit('goal', p.threadId, p.goal ?? null)
+      return
+    }
     const run = running.get(p?.threadId)
+    if (!run && (method === 'turn/started' || method === 'turn/completed')) {
+      events.emit('activity', p.threadId, method === 'turn/started' ? p.turn.id : null)
+      return
+    }
     if (!run || (p.turnId && run.id && p.turnId !== run.id)) return
     if (id != null) {
       const answer = result => ws.send(JSON.stringify({ id, result }))
@@ -93,16 +103,55 @@ export async function read(threadId) {
   const { data } = await request('thread/turns/list', { threadId, limit: 1, itemsView: 'full', sortDirection: 'desc' })
   const t = data[0]
   if (!t) return null
-  const user = t.items.findLast(item => item.type === 'userMessage')
+  const messages = t.items.filter(i => i.type === 'userMessage')
+  const steers = messages.map(item => item.content.map(i => i.text || '[Attachment]').join(' '))
+  const question = messages[0]?.clientId?.startsWith('remote-steer-') ? null : steers.shift()
   const assistant = t.items.findLast(item => item.type === 'agentMessage')
-  return { id: t.id, question: user?.content.map(i => i.text || '[Attachment]').join(' ') || 'Continued session',
+  return { id: t.id, question: question || '', steers,
     answer: assistant?.text || '', busy: t.status === 'inProgress', error: t.error?.message || '',
-    stopped: t.status === 'interrupted' }
+    stopped: t.status === 'interrupted', stop: () => interrupt(threadId, t.id) }
+}
+
+function interrupt(threadId, turnId) {
+  return request('turn/interrupt', { threadId, turnId })
+}
+
+export async function steer(threadId, expectedTurnId, text, requestId) {
+  await request('turn/steer', { threadId, expectedTurnId, clientUserMessageId: 'remote-steer-' + requestId,
+    input: [{ type: 'text', text, text_elements: [] }] })
+}
+
+export async function goal(threadId) {
+  return (await request('thread/goal/get', { threadId })).goal
+}
+
+export async function changeGoal(threadId, { action, text, expectedGoal }) {
+  const current = await goal(threadId)
+  if (!current || current.createdAt !== expectedGoal?.createdAt || current.status !== expectedGoal.status ||
+      current.objective !== expectedGoal.objective) throw Error('The goal changed. Review it and try again.')
+  const params = { threadId, origin: 'user' }
+  if (action === 'clearGoal') {
+    await request('thread/goal/clear', params)
+    return null
+  }
+  if (action === 'editGoal' && text?.trim() && current.status !== 'complete') params.objective = text.trim()
+  else if (action === 'pauseGoal' && current.status === 'active') params.status = 'paused'
+  else if (action === 'resumeGoal' && ['paused', 'blocked', 'usageLimited', 'budgetLimited'].includes(current.status)) {
+    await request('thread/resume', { threadId, excludeTurns: true })
+    params.status = 'active'
+  } else throw Error('This goal action is no longer available.')
+  return (await request('thread/goal/set', params)).goal
 }
 
 export async function create(cwd) {
   const { thread } = await request('thread/start', { cwd, ephemeral: false })
   return thread.id
+}
+
+export function track(threadId, run, turnId) {
+  run.id = turnId
+  run.stop = () => interrupt(threadId, turnId)
+  running.set(threadId, run)
 }
 
 export async function send(threadId, run, fresh) {
@@ -113,8 +162,7 @@ export async function send(threadId, run, fresh) {
   running.set(threadId, run)
   try {
     const { turn } = await request('turn/start', { threadId, input: [{ type: 'text', text: run.question, text_elements: [] }] })
-    run.id = turn.id
-    run.stop = () => request('turn/interrupt', { threadId, turnId: turn.id })
+    if (run.busy) track(threadId, run, turn.id)
   } catch (e) {
     running.delete(threadId)
     throw e
