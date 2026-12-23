@@ -48,6 +48,7 @@ export function codex(name, home) {
         events.emit('activity', p.threadId, method === 'turn/started' ? p.turn.id : null)
         return
       }
+      if (run && method === 'turn/started') track(p.threadId, run, p.turn.id)
       if (!run || (p.turnId && run.id && p.turnId !== run.id)) return
       if (id != null) {
         const answer = result => ws.send(JSON.stringify({ id, result }))
@@ -101,9 +102,11 @@ export function codex(name, home) {
   }
 
   function session(t) {
+    const busy = t.status.type === 'active'
+    const waiting = busy && t.status.activeFlags.some(flag => flag === 'waitingOnApproval' || flag === 'waitingOnUserInput')
     return {
       key: name + ':' + t.id, title: t.name || t.preview || 'Untitled thread', cwd: t.cwd,
-      updated: t.updatedAt * 1000, busy: t.status.type === 'active'
+      updated: t.updatedAt * 1000, busy, waiting
     }
   }
 
@@ -125,8 +128,7 @@ export function codex(name, home) {
       const { data } = await request('thread/list', { ...history, limit: 100, includedThreadIds: ids.slice(i, i + 100) })
       for (const thread of data) {
         if (!interactive(thread) || thread.status.type !== 'active') continue
-        const waiting = thread.status.activeFlags.some(flag => flag === 'waitingOnApproval' || flag === 'waitingOnUserInput')
-        tasks.push({ ...session(thread), waiting })
+        tasks.push(session(thread))
       }
     }
     return tasks

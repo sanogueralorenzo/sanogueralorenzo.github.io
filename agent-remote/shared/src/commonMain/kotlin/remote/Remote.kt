@@ -28,8 +28,8 @@ class Remote(
     var writerConflict by mutableStateOf(false)
         private set
     val key get() = selected?.key.orEmpty()
-    val targetProvider get() = selected?.provider ?: if (shared != null) "codex" else provider
-    val isCodex get() = selected?.provider?.substringBefore('-') == "codex"
+    val targetProvider get() = selected?.provider ?: provider
+    private val isCodex get() = selected?.provider?.substringBefore('-') == "codex"
     var recent by mutableStateOf(emptyList<Session>())
         private set
     var providers by mutableStateOf(emptyList<String>())
@@ -64,7 +64,7 @@ class Remote(
         set(value) { editor.text = value }
     val busy get() = pending || turn?.busy == true || selected?.busy == true
     val waitingForReply get() = turn?.let {
-        it.busy && it.answer.isBlank() && it.approval == null && it.error.isBlank() &&
+        it.busy && selected?.waiting != true && it.answer.isBlank() && it.approval == null && it.error.isBlank() &&
             !it.queued && it.steers.isEmpty() && draft.isBlank()
     } ?: (screen == Screen.Turn && loading)
     val activeTurn get() = turn?.takeIf { isCodex && it.canStop }
@@ -114,11 +114,11 @@ class Remote(
     }
 
     private fun leaving() {
-        if (isCodex && (turn?.busy == true || selected?.busy == true)) watchAway(key)
+        if (key.isNotEmpty() && (turn?.busy == true || selected?.busy == true)) watchAway(key)
     }
 
     fun openResult(thread: String) {
-        if (!thread.matches(Regex("codex(?:-[a-z][a-z0-9_-]*)?:[a-f0-9-]{36}"))) return
+        if (!thread.matches(Regex("(?:codex|claude)(?:-[a-z][a-z0-9_-]*)?:[a-f0-9-]{36}"))) return
         openThread(thread)
     }
 
@@ -179,7 +179,7 @@ class Remote(
         if (active == visible) return
         visible = active
         if (active) {
-            if (screen == Screen.Turn && !busy && !openingResult && draft.isBlank()) reset()
+            if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && draft.isBlank()) reset()
             openingResult = false
             watch()
         } else {
@@ -217,18 +217,16 @@ class Remote(
                     if (!isActive) return@launch
                     loading = false
                     connected = false
-                    if (e is Problem && e.expired) {
+                    if (e is Problem && e.status == 401) {
                         clear()
                         notice = "This device was disconnected. Pair it again."
                         return@launch
                     }
-                    if (e is Problem) {
+                    if (e is Problem && e.status == 404 && viewing.isNotBlank()) {
                         notice = e.message.orEmpty()
-                        if (viewing.isNotBlank()) {
-                            reset()
-                            watch()
-                            return@launch
-                        }
+                        reset()
+                        watch()
+                        return@launch
                     }
                     delay(backoff)
                     backoff = (backoff * 2).coerceAtMost(15000)
@@ -290,9 +288,16 @@ class Remote(
         if (target == null) turn = null
         action {
             try {
-                val sent = client!!.call(method, previous,
-                    text = question, provider = destination, request = id, turn = target,
-                    focus = focus, choice = choice, shared = shared)
+                val connection = client!!
+                val sent = try {
+                    connection.call(method, previous, text = question, provider = destination,
+                        request = id, turn = target, focus = focus, choice = choice, shared = shared)
+                } catch (e: CancellationException) { throw e }
+                catch (e: Problem) { throw e }
+                catch (_: Exception) {
+                    delay(750)
+                    connection.call("receipt", request = id)
+                }
                 retry = null
                 if (sent.summary.isNotBlank() || sent.choices.isNotEmpty()) {
                     turn = previousTurn

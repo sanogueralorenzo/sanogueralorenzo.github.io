@@ -55,7 +55,7 @@ class Attention(context: Context, params: WorkerParameters) : CoroutineWorker(co
         if (!manager.areNotificationsEnabled()) return@with
         val seen = getSharedPreferences(channel, Context.MODE_PRIVATE)
         if (seen.getString(key, null) == result.event) return@with
-        manager.createNotificationChannel(NotificationChannel(channel, "Codex results", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(channel, "Task results", NotificationManager.IMPORTANCE_DEFAULT))
         val open = Intent(this, MainActivity::class.java).apply {
             data = Uri.parse("agentremote://result/$key")
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

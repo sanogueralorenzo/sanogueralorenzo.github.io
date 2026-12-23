@@ -96,7 +96,7 @@ export function commandFor(text) {
 }
 
 export function projectFor(message) {
-  const text = message.replace(/https?:\/\/\S+/gi, ' ').toLowerCase()
+  const text = message.toLowerCase()
   for (const word of text.match(/[\p{L}\p{M}\p{N}_-]+/gu) ?? []) {
     if (folders.has(word)) return folders.get(word)
   }

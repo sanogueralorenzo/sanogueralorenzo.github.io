@@ -14,13 +14,14 @@ export const dictate = providers.codex.dictate
 const sessions = new Map()
 const turns = new Map()
 const locks = new Set()
-const waiting = new Set()
+const waiters = new Set()
 const requests = new Map()
 const computer = hostname().split('.')[0]
 let available = []
 let lastScan = 0
 let scanning
 let revision = Date.now()
+let recentRevision = revision
 let scheduled
 
 for (const [name, api] of Object.entries(providers)) {
@@ -43,23 +44,19 @@ for (const [name, api] of Object.entries(providers)) {
       return
     }
     turns.delete(key)
-    session.busy = false
+    session.busy = session.waiting = false
     session.updated = Date.now()
-    notify()
+    notify(true)
   })
 }
 
-function notify() {
+function notify(recents = false) {
   revision++
+  if (recents) recentRevision = revision
   if (!scheduled) scheduled = setTimeout(() => {
     scheduled = null
-    for (const wake of waiting) wake()
+    for (const wake of waiters) wake()
   }, 120)
-}
-
-function update(session) {
-  session.title = session.title.replace(/\s+/g, ' ').trim().slice(0, 110)
-  sessions.set(session.key, session)
 }
 
 async function refresh() {
@@ -75,13 +72,19 @@ async function refresh() {
     for (const s of result.value) {
       seen.add(s.key)
       const run = turns.get(s.key)
-      if (run?.busy && run.local) continue
       const old = sessions.get(s.key)
+      if (run?.busy && run.local) {
+        if (s.title !== old.title) {
+          old.title = s.title
+          changed = true
+        }
+        continue
+      }
       if (old?.updated > s.updated && Date.now() - old.updated < 5000) continue
       if (run && (s.busy || old?.busy)) reading = true
       if (s.updated !== old?.updated || s.busy || old?.busy) turns.delete(s.key)
-      update(s)
-      if (!old || old.updated !== s.updated || old.busy !== s.busy || old.title !== s.title || old.cwd !== s.cwd) changed = true
+      sessions.set(s.key, s)
+      if (!old || old.updated !== s.updated || old.busy !== s.busy || old.waiting !== s.waiting || old.title !== s.title || old.cwd !== s.cwd) changed = true
     }
   })
   for (const key of sessions.keys()) {
@@ -92,7 +95,8 @@ async function refresh() {
     }
   }
   lastScan = Date.now()
-  if (changed || reading || previous.join() !== available.join()) notify()
+  if (changed || previous.join() !== available.join()) notify(true)
+  else if (reading) notify()
 }
 
 function scan() {
@@ -107,12 +111,12 @@ function wait(res, timeout, ready = () => true) {
     }
     function finish() {
       clearTimeout(timer)
-      waiting.delete(wake)
+      waiters.delete(wake)
       res.off('close', finish)
       resolve()
     }
     const timer = setTimeout(finish, timeout)
-    waiting.add(wake)
+    waiters.add(wake)
     res.on('close', finish)
   })
 }
@@ -121,23 +125,29 @@ async function sync({ key, since = 0, force }, response) {
   const [provider, id] = (key || '').split(':')
   const api = providers[provider]
   const external = api?.track && sessions.get(key)?.busy && !turns.get(key)?.local
-  if (!force && since === revision && Date.now() - lastScan < 18000) await wait(response, external ? 2000 : 20000)
+  const currentVersion = () => key ? revision : recentRevision
+  if (!force && since === currentVersion() && Date.now() - lastScan < 18000) {
+    await wait(response, external ? 2000 : 20000, () => since !== currentVersion())
+  }
   if (response.destroyed) return
   const scanningNow = force || (!key && !since) || Date.now() - lastScan >= 18000
   if (scanningNow) await scan()
   const result = { computer, available, workspace, defaultProvider }
-  if (!key && !since) {
+  if (!key && since !== recentRevision) {
     result.recent = [...sessions.values()]
       .filter(s => available.includes(s.key.split(':')[0]))
       .sort((a, b) => b.updated - a.updated || b.key.localeCompare(a.key))
-      .map(({ key, title }) => ({ key, title }))
+      .map(({ key, title, busy, waiting }) => ({ key, title, busy, waiting }))
   }
   if (key) {
     if (!sessions.has(key) && api?.find) {
       const session = await api.find(id)
-      if (session) update(session)
+      if (session) sessions.set(session.key, session)
     }
-    if (!sessions.has(key)) throw Error('Thread no longer available. Describe the work again.')
+    if (!sessions.has(key)) {
+      if (api && !available.includes(provider)) throw Error('Agent unavailable on host.')
+      throw Object.assign(Error('Thread no longer available. Describe the work again.'), { status: 404 })
+    }
     let turn = turns.get(key)
     if (!turn || (external && !turn.local)) {
       const latest = await api.read(id)
@@ -146,7 +156,8 @@ async function sync({ key, since = 0, force }, response) {
         const session = sessions.get(key)
         if (api.track && session && session.busy !== latest.busy) {
           session.busy = latest.busy
-          notify()
+          if (!session.busy) session.waiting = false
+          notify(true)
         }
       }
       turn = turns.get(key)
@@ -160,7 +171,7 @@ async function sync({ key, since = 0, force }, response) {
     if (turn && (external || since !== revision)) result.turn = snapshot(turn)
     result.session = sessions.get(key)
   }
-  result.version = revision
+  result.version = currentVersion()
   return result
 }
 
@@ -202,17 +213,18 @@ function begin(session, question, request) {
     },
     ask(text, reply) {
       run.approvals.push({ id: randomUUID(), text, reply })
-      notify()
+      session.waiting = true
+      notify(true)
     },
     finish(error = '', stopped = false) {
       if (!run.busy) return
-      run.busy = session.busy = false
+      run.busy = session.busy = session.waiting = false
       run.error = error
       run.stopped = stopped
       run.approvals = []
       run.stop = null
       session.updated = Date.now()
-      notify()
+      notify(true)
     },
     lost() {
       run.finish('Codex disconnected. Reconnecting…')
@@ -222,9 +234,10 @@ function begin(session, question, request) {
   }
   turns.set(key, run)
   session.busy = true
+  session.waiting = false
   session.updated = Date.now()
-  update(session)
-  notify()
+  sessions.set(session.key, session)
+  notify(true)
   return run
 }
 
@@ -239,10 +252,13 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
   } else if (key) provider = key.split(':')[0]
   const api = providers[provider]
   if (!api?.send) throw Error('Agent unavailable on host: ' + provider)
+  if (shared && !api.steer) throw Error('Sharing requires Codex.')
   const purpose = !shared && api.active && action !== 'queue' && intent(question)
   if (purpose === 'overview') return { summary: await overview(api) }
-  const folder = automatic ? projectFor(question) : undefined
+  let folder
   if (automatic) {
+    const instruction = question.replace(/https?:\/\/\S+/gi, ' ').trim()
+    folder = projectFor(instruction)
     await scan()
     if (!available.includes(provider)) throw Error('Agent unavailable on host: ' + provider)
     const recent = Array.from(sessions.values()).filter(s => s.key.startsWith(provider + ':') && inProject(s, folder))
@@ -256,14 +272,14 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
       if (active.length > 1) return { choices: active, inspect: true }
       key = active[0].key
     } else if (choice !== 'new') {
-      const match = await route(question, recent, api, folder)
+      const match = await route(instruction, recent, api, folder)
       if (Array.isArray(match)) {
-        for (const s of match) if (!sessions.has(s.key)) update(s)
+        for (const s of match) if (!sessions.has(s.key)) sessions.set(s.key, s)
         return { choices: match }
       }
       if (match) {
         key = match.key
-        if (!sessions.has(key)) update(match)
+        if (!sessions.has(key)) sessions.set(match.key, match)
       }
     }
     if (response.destroyed) throw Error('Disconnected before sending.')
@@ -274,7 +290,6 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
     if (purpose === 'progress') return { key, inspect: true, turn: current.turn }
     if (current.turn?.busy) return { key, turn: current.turn, text: question }
   }
-  if (shared && !api.steer) throw Error('Sharing requires Codex.')
   const content = shared && await attach(shared)
   if (content) question += '\n\n' + content.text
   if (action === 'steer' || action === 'queue') {
@@ -330,9 +345,10 @@ export async function handle(input, response) {
   const { action, key, request } = input
   if (action === 'sync') return sync(input, response)
   if (action === 'attention') return attention(key, response)
-  if (action === 'send' || action === 'steer' || action === 'queue') {
+  if (action === 'send' || action === 'steer' || action === 'queue' || action === 'receipt') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
     if (!requests.has(request)) {
+      if (action === 'receipt') throw Error('Delivery unconfirmed. Your draft is still here.')
       const sent = send(input, response)
       requests.set(request, sent)
       setTimeout(() => requests.delete(request), 600000).unref()
@@ -352,7 +368,8 @@ export async function handle(input, response) {
     }
   } else if (action === 'approve' && run?.approvals?.length && run.approvals[0].id === input.approvalId) {
     run.approvals.shift().reply(input.allow === true)
-    notify()
+    session.waiting = run.approvals.length > 0
+    notify(true)
   } else throw Error('This action is no longer available.')
   return {}
 }

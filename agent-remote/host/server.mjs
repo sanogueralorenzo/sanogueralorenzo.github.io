@@ -64,7 +64,7 @@ async function serve(req, res) {
     const data = await handle(input, res)
     if (!res.destroyed) allowed(token) ? reply(200, data) : reply(401, {})
   } catch (e) {
-    if (!res.destroyed) reply(400, { error: e.message.slice(0, 350) })
+    if (!res.destroyed) reply(e.status === 404 ? 404 : 400, { error: e.message.slice(0, 350) })
   }
 }
 

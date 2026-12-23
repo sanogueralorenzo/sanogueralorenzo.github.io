@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -18,6 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,13 +88,22 @@ private fun Recent(remote: Remote) {
 private fun RowScope.Shortcut(session: Session, enabled: Boolean, open: () -> Unit) {
     val height = with(LocalDensity.current) { 36.sp.toDp() } + 18.dp
     Row(Modifier.weight(1f).heightIn(min = height).clip(RoundedCornerShape(16.dp)).background(colors.surfaceVariant)
-        .semantics { contentDescription = session.provider.displayName() + ", " + session.title }
+        .semantics {
+            contentDescription = session.provider.displayName() + ", " + session.title
+            if (session.waiting) stateDescription = "Needs input"
+            else if (session.busy) stateDescription = "Working"
+        }
         .clickable(enabled = enabled, onClick = open).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        val instance = session.provider.substringAfter('-', "")
-        val title = if (instance.isEmpty()) session.title else "${instance.displayName()} · ${session.title}"
-        if (session.provider.substringBefore('-') == "claude") Glyph(Symbol.Claude, colors.primary, 16)
-        else Glyph(Symbol.Terminal, if (instance.isEmpty()) colors.onSurfaceVariant else colors.secondary, 16)
-        Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        when {
+            session.waiting -> Box(Modifier.size(16.dp).background(colors.primary, CircleShape),
+                contentAlignment = Alignment.Center) {
+                Text("?", fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = colors.surface)
+            }
+            session.busy -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.secondary)
+            session.provider.substringBefore('-') == "claude" -> Glyph(Symbol.Claude, colors.primary, 16)
+            else -> Glyph(Symbol.Terminal, colors.onSurfaceVariant, 16)
+        }
+        Text(session.title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

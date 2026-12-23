@@ -16,7 +16,7 @@ suspend fun Device.awaitResult(key: String): ResultAlert? {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (e is Problem && (e.expired || e.message?.startsWith("Thread no longer") == true)) return null
+                if (e is Problem && (e.status == 401 || e.status == 404)) return null
                 if (backoff > 8000) throw e
                 delay(backoff)
                 backoff *= 2
@@ -26,10 +26,11 @@ suspend fun Device.awaitResult(key: String): ResultAlert? {
             if (!update.done) continue
             val turn = update.turn ?: return null
             if (load() != link) return null
+            val agent = key.substringBefore(':').displayName()
             val title = when {
-                turn.approval != null -> "Codex needs approval"
-                turn.error.isNotBlank() -> "Codex couldn’t finish"
-                else -> "Codex finished"
+                turn.approval != null -> "$agent needs approval"
+                turn.error.isNotBlank() -> "$agent couldn’t finish"
+                else -> "$agent finished"
             }
             val text = turn.approval ?: turn.error.ifBlank { turn.answer.ifBlank { turn.question }.resultPreview() }
             return ResultAlert(turn.approvalId ?: turn.id, title, text.take(420))

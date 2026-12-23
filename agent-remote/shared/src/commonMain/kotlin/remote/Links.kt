@@ -29,13 +29,12 @@ private fun String.webAddress(): String? {
 class Draft {
     val input = TextFieldState()
     var link by mutableStateOf<String?>(null)
-    private var first = true
     var text: String
         get() {
             val url = link ?: return input.text.toString()
             val body = input.text.toString()
             if (body.isBlank()) return url
-            return if (first) "$url $body" else body.trimEnd() + " " + url
+            return body.trimEnd() + " " + url
         }
         set(value) {
             link = null
@@ -50,7 +49,7 @@ class Draft {
             if (!pasted || link != null) return@collect
             val raw = value.trim()
             val url = token.find(raw)?.value?.webAddress() ?: return@collect
-            first = raw == url || raw.startsWith("$url ") || raw.startsWith("$url\n")
+            val first = raw == url || raw.startsWith("$url ") || raw.startsWith("$url\n")
             if (!first && !raw.endsWith(" $url") && !raw.endsWith("\n$url")) return@collect
             link = url
             input.setTextAndPlaceCursorAtEnd(if (first) raw.removePrefix(url).trimStart() else raw.removeSuffix(url))

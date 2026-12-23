@@ -2,6 +2,7 @@ package remote
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.post
@@ -19,7 +20,7 @@ import kotlinx.serialization.json.put
 data class SharedContent(val name: String, val type: String = "", val data: String = "")
 
 @Serializable
-data class Session(val key: String, val busy: Boolean = false, val title: String = "") {
+data class Session(val key: String, val busy: Boolean = false, val waiting: Boolean = false, val title: String = "") {
     val provider get() = key.substringBefore(':')
 }
 
@@ -70,7 +71,7 @@ interface Device {
     fun cancel()
 }
 
-class Problem(message: String, val expired: Boolean = false) : Exception(message)
+class Problem(message: String, val status: Int = 0) : Exception(message)
 
 class Connection(device: Device, link: String) {
     private val origin = link.substringBefore('#').trimEnd('/')
@@ -86,6 +87,11 @@ class Connection(device: Device, link: String) {
         if (!secret.matches(Regex("[a-zA-Z0-9_-]{16,64}"))) throw Problem("Paste the entire pairing link, including the code.")
         client = HttpClient(device.engine(certificate)) {
             followRedirects = false
+            HttpResponseValidator {
+                handleResponseExceptionWithRequest { cause, _ ->
+                    if (cause !is Exception) throw Exception(cause)
+                }
+            }
             install(HttpTimeout) {
                 connectTimeoutMillis = 10000
                 socketTimeoutMillis = 65000
@@ -141,7 +147,7 @@ class Connection(device: Device, link: String) {
             }
         }
         val result = json.decodeFromString<Result>(response.bodyAsText())
-        if (response.status.value != 200) throw Problem(result.error.ifBlank { "Check your connection to the host." }, response.status.value == 401)
+        if (response.status.value != 200) throw Problem(result.error.ifBlank { "Check your connection to the host." }, response.status.value)
         return result
     }
 

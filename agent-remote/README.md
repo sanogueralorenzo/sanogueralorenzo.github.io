@@ -60,9 +60,11 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-Home shows the four most recently updated sessions across enabled accounts. Swipe for older sessions. Tap one to open its latest turn without sending a message. Replies stay with that account.
+Home shows the four most recent sessions with their original titles. A spinner means work is in progress. A question mark means input is needed. Swipe for older sessions or tap one to open its latest turn without sending a message.
 
 Tap the field to type or the mic to start recording. Tap the arrow to transcribe through ChatGPT and send. The × cancels recording and keeps your draft. Leaving the app cancels recording.
+
+If a send loses its reply, the app checks whether the host received it. If delivery is still uncertain, the app keeps your draft and leaves the decision to retry to you.
 
 On Android and iOS, allow notifications for approvals, failures and results while away. Tap an alert to open that task’s latest turn. Delivery depends on background access and can be delayed, especially on iOS.
 
