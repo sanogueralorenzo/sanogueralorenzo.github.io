@@ -57,10 +57,13 @@ class MainActivity : ComponentActivity() {
                 }
                 onStopOrDispose {}
             }
-            BackHandler(remote.suggestion != null || remote.mic != Mic.Off || remote.screen == Screen.Turn || remote.screen == Screen.Settings) {
+            val emptyInput = remote.writing && remote.draft.isBlank() && remote.screen != Screen.Settings
+            BackHandler(remote.suggestion != null || remote.mic != Mic.Off || emptyInput ||
+                remote.screen == Screen.Turn || remote.screen == Screen.Settings) {
                 when {
                     remote.suggestion != null -> remote.suggestion = null
                     remote.mic != Mic.Off -> remote.cancelVoice()
+                    emptyInput -> remote.collapse()
                     else -> remote.home()
                 }
             }

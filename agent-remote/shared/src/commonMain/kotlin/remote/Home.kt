@@ -21,7 +21,6 @@ fun Home(remote: Remote) {
             contentAlignment = Alignment.Center) {
             when {
                 remote.pending -> Heading("Finding your thread…")
-                remote.writing -> Writing(remote, home = true)
                 !remote.connected -> Unit
                 remote.provider !in remote.providers -> Text("Codex unavailable")
                 else -> Voice(remote)

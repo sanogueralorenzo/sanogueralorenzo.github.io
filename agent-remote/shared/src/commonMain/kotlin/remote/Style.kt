@@ -88,8 +88,8 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
 }
 
 @Composable
-fun Action(icon: Symbol, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = icon.label }
+fun Action(icon: Symbol, enabled: Boolean = true, label: String = icon.label, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = label }
         .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
         Glyph(icon, colors.onSurface.copy(if (enabled) 1f else .32f))
     }

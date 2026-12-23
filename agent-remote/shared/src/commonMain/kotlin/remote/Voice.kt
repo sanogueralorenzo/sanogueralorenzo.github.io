@@ -17,25 +17,36 @@ import kotlinx.coroutines.delay
 import kotlin.math.*
 
 @Composable
-fun Voice(remote: Remote, compact: Boolean = false) {
+fun Voice(remote: Remote) {
     val mic = remote.mic
-    val listening = mic == Mic.On
     val label = when (mic) {
         Mic.Starting -> "Starting mic…"
         Mic.On -> "Listening"
         Mic.Transcribing -> "Transcribing…"
-        Mic.Off -> if (remote.draft.isBlank()) "What’s next?" else "Ready to send"
+        Mic.Off -> "What’s next?"
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Signal(remote, compact)
-        Spacer(Modifier.height(if (compact) 4.dp else 36.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (compact) Text(label, fontSize = 14.sp, color = colors.onSurfaceVariant)
-            else Heading(label, true)
-            if (listening && compact) Timer()
-        }
-        if (!compact) Box(Modifier.height(38.dp), contentAlignment = Alignment.Center) {
-            if (listening) Timer()
+        Signal(remote, compact = false)
+        Spacer(Modifier.height(36.dp))
+        Heading(label, true)
+    }
+}
+
+@Composable
+fun RecordingBar(remote: Remote) {
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val compact = maxWidth < 110.dp
+        when {
+            remote.mic != Mic.On -> Text(when {
+                compact -> "…"
+                remote.mic == Mic.Starting -> "Starting…"
+                else -> "Transcribing…"
+            }, maxLines = 1, color = colors.onSurfaceVariant, fontSize = 13.sp)
+            remote.screen == Screen.Home -> Timer()
+            else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) { Signal(remote, compact = true) }
+                if (!compact) Timer()
+            }
         }
     }
 }
@@ -67,8 +78,8 @@ private fun Signal(remote: Remote, compact: Boolean) {
     }
     val accent = colors.primary
     val ink = colors.onSurfaceVariant
-    Canvas(if (compact) Modifier.size(128.dp, 42.dp) else Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1.54f)) {
-        val count = if (compact) 27 else 39
+    Canvas(if (compact) Modifier.fillMaxWidth().height(40.dp) else Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1.54f)) {
+        val count = if (compact) (size.width / 5.dp.toPx()).toInt().coerceIn(5, 71) else 39
         val pitch = size.width / (count + 1)
         val phase = frame * .068f
         repeat(count) { i ->
@@ -76,7 +87,7 @@ private fun Signal(remote: Remote, compact: Boolean) {
             val d = abs(t * 2 - 1)
             val voice = levels[abs(i - count / 2)]
             val wave = sin(10f * t - phase) * .15f + cos(15f * t + phase * .6f) * .12f
-            val shape = (1 - d * d) * (.60f + wave + .46f * voice)
+            val shape = if (compact) .11f + voice * .87f else (1 - d * d) * (.60f + wave + .46f * voice)
             val h = size.height * .46f * shape.coerceIn(.02f, 1f)
             val x = size.width * t
             val y = center.y + size.height * .075f * sin(t * 8 - phase)
