@@ -1,0 +1,46 @@
+package remote
+
+import android.content.Context
+import android.media.MediaRecorder
+import android.os.Build
+import java.io.File
+
+class AndroidDevice(private val context: Context, private val permission: suspend () -> Boolean) : Device {
+    private val credential = File(context.noBackupFilesDir, "connection")
+    private val audio = File(context.cacheDir, "dictation.m4a")
+    private var recorder: MediaRecorder? = null
+
+    override fun engine(certificate: String) = transport(certificate)
+    override fun load() = if (credential.exists()) credential.readText() else ""
+    override fun save(value: String) {
+        if (value.isEmpty()) credential.delete() else credential.writeText(value)
+    }
+
+    @Suppress("DEPRECATION")
+    override suspend fun start() {
+        if (!permission()) throw Problem("Allow microphone access in Settings to dictate.")
+        val mic = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
+        recorder = mic
+        mic.setAudioSource(MediaRecorder.AudioSource.MIC)
+        mic.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+        mic.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+        mic.setAudioSamplingRate(44100)
+        mic.setAudioEncodingBitRate(64000)
+        mic.setOutputFile(audio.absolutePath)
+        mic.prepare()
+        mic.start()
+    }
+
+    override suspend fun finish(): Recording {
+        try {
+            recorder?.stop()
+            return Recording("audio/mp4", audio.readBytes())
+        } finally { cancel() }
+    }
+
+    override fun cancel() {
+        recorder?.release()
+        recorder = null
+        audio.delete()
+    }
+}

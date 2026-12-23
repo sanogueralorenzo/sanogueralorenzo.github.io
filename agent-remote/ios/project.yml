@@ -1,0 +1,33 @@
+name: AgentRemote
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Remote:
+    type: application
+    platform: iOS
+    sources:
+      - Remote.swift
+      - Assets.xcassets
+    info:
+      path: Info.plist
+      properties:
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        NSMicrophoneUsageDescription: Dictate messages for review before sending.
+        NSLocalNetworkUsageDescription: Connect to your paired computer.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sanogueralorenzo.agentremote
+        PRODUCT_NAME: Agent Remote
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        SWIFT_VERSION: "5.0"
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework AgentRemote"
+    preBuildScripts:
+      - name: Build Kotlin
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode

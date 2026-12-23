@@ -1,0 +1,58 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
+package remote
+
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.window.ComposeUIViewController
+import io.ktor.client.engine.darwin.Darwin
+import kotlinx.coroutines.suspendCancellableCoroutine
+import platform.Foundation.*
+import platform.UIKit.UIViewController
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.io.encoding.Base64
+
+interface Phone {
+    fun load(): String
+    fun save(value: String)
+    fun trust(challenge: NSURLAuthenticationChallenge, certificate: String): Boolean
+    fun record(done: (Boolean) -> Unit)
+    fun finish(): String
+    fun cancel()
+}
+
+private class IOSDevice(val phone: Phone) : Device {
+    override fun load() = phone.load()
+    override fun save(value: String) = phone.save(value)
+    override fun engine(certificate: String) = Darwin.create {
+        if (certificate.isNotBlank()) handleChallenge { _, _, challenge, complete ->
+            val trust = challenge.protectionSpace.serverTrust
+            if (trust != null && phone.trust(challenge, certificate)) {
+                complete(NSURLSessionAuthChallengeUseCredential, NSURLCredential.credentialForTrust(trust))
+            } else complete(NSURLSessionAuthChallengeCancelAuthenticationChallenge, null)
+        }
+    }
+
+    override suspend fun start() = suspendCancellableCoroutine<Unit> { task ->
+        phone.record {
+            if (!task.isActive) phone.cancel()
+            else if (it) task.resume(Unit)
+            else task.resumeWithException(Problem("Allow microphone access in Settings to dictate."))
+        }
+    }
+
+    override suspend fun finish() = Recording("audio/mp4", Base64.decode(phone.finish()))
+    override fun cancel() = phone.cancel()
+}
+
+fun controller(phone: Phone): UIViewController = ComposeUIViewController {
+    val scope = rememberCoroutineScope()
+    val remote = remember { Remote(IOSDevice(phone), scope) }
+    DisposableEffect(Unit) {
+        remote.start("")
+        onDispose { remote.close() }
+    }
+    App(remote)
+}

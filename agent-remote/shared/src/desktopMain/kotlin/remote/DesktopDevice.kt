@@ -1,0 +1,73 @@
+package remote
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import javax.sound.sampled.AudioFileFormat
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioInputStream
+import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.TargetDataLine
+import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class DesktopDevice : Device {
+    private val credential = File(System.getProperty("user.home"), ".agent-remote/client")
+    private val format = AudioFormat(16000f, 16, 1, true, false)
+    private var line: TargetDataLine? = null
+    private var worker: Thread? = null
+    private var buffer = ByteArrayOutputStream()
+
+    override fun load() = if (credential.exists()) credential.readText() else ""
+    override fun save(value: String) {
+        if (value.isEmpty()) credential.delete()
+        else {
+            credential.parentFile.mkdirs()
+            credential.createNewFile()
+            credential.setReadable(false, false)
+            credential.setWritable(false, false)
+            credential.setReadable(true, true)
+            credential.setWritable(true, true)
+            credential.writeText(value)
+        }
+    }
+    override fun engine(certificate: String) = transport(certificate)
+
+    override suspend fun start() {
+        val input = AudioSystem.getTargetDataLine(format)
+        line = input
+        input.open(format)
+        val capture = ByteArrayOutputStream()
+        buffer = capture
+        input.start()
+        worker = thread(isDaemon = true) {
+            val chunk = ByteArray(4096)
+            while (input.isOpen) {
+                val size = input.read(chunk, 0, chunk.size)
+                if (size <= 0) break
+                capture.write(chunk, 0, size)
+            }
+        }
+    }
+
+    override suspend fun finish(): Recording = withContext(Dispatchers.IO) {
+        val capture = buffer
+        val reader = worker
+        cancel()
+        reader?.join(1000)
+        val data = capture.toByteArray()
+        if (data.isEmpty()) throw Problem("No microphone input detected.")
+        val out = ByteArrayOutputStream()
+        AudioInputStream(ByteArrayInputStream(data), format, data.size.toLong() / format.frameSize).use {
+            AudioSystem.write(it, AudioFileFormat.Type.WAVE, out)
+        }
+        Recording("audio/wav", out.toByteArray())
+    }
+
+    override fun cancel() {
+        line?.close()
+        line = null
+        buffer = ByteArrayOutputStream()
+    }
+}
