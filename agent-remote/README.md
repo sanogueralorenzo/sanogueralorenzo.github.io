@@ -16,31 +16,40 @@ For a Mac background process until logout, use `node host/mac.mjs start --tailsc
 
 ## Commands, instances and projects
 
-To route requests by keyword, save a private `~/.agent-remote/config.json` on the host and restart it. Use existing folders with absolute paths or `~/`.
+On Home, start a request with an agent, an instance, or both. For example, `claude work check the mobile login flow` selects Claude Work and the mobile project.
+
+Save your own keywords and paths in `~/.agent-remote/config.json` on the host, then restart it. This example uses two projects and an optional work account for each CLI.
 
 ```json
 {
-  "commands": { "ask": "codex", "review": "claude" },
-  "defaultCommand": "ask",
+  "commands": { "chat": "codex", "claude": "claude" },
+  "defaultCommand": "chat",
   "instances": {
-    "studio": {
-      "defaultCommand": "ask",
-      "codex": "~/.codex-studio",
-      "claude": "~/.claude-studio"
+    "work": {
+      "defaultCommand": "chat",
+      "codex": "~/.codex-work",
+      "claude": "~/.claude-work"
     }
   },
   "workspace": "~",
-  "projects": { "website": "~/Projects/site", "docs": "~/Projects/manual" }
+  "projects": { "mobile": "~/Projects/mobile", "api": "~/Projects/api" }
 }
 ```
 
-Map command words to `codex` or `claude`. Codex is included by default. Mapping a command to Claude enables the installed Claude CLI. On Home, leading keywords ignore case and override Settings. Unprefixed requests use your selection or `defaultCommand`, which defaults to Codex.
+| Request | Agent | Project |
+| --- | --- | --- |
+| `Check the mobile login flow` | Codex (default) | mobile |
+| `chat check the API response` | Codex | api |
+| `claude check the API response` | Claude | api |
+| `work check the mobile login flow` | Codex Work (work default) | mobile |
+| `chat work check the API response` | Codex Work | api |
+| `claude work check the mobile login flow` | Claude Work | mobile |
 
-Each optional instance maps agents to separate CLI homes. With this example, “review studio check the website” selects Claude Studio. “studio check the website” uses the instance default, Codex Studio. An omitted instance default inherits the global one. Replies stay with the open session.
+Leading keywords ignore case and override Settings. Without a prefix, the app uses your selection or `defaultCommand`. Each instance inherits the global default unless it defines its own. Replies stay with the open session.
 
-Sign in separately with `CODEX_HOME` or `CLAUDE_CONFIG_DIR` set to each instance folder. Start each Codex daemon, for example `CODEX_HOME="$HOME/.codex-studio" codex app-server daemon start`. Restart the host after adding a home. Unavailable instances return an error.
+The first whole project keyword outside links limits matching to that folder. Without a project keyword, new threads use `workspace` (your home directory here). If omitted, `workspace` defaults to `AGENT_REMOTE_CWD` or the host launch directory.
 
-The first whole project keyword outside links selects the folder, ignoring case. “New thread, website, check the footer” starts fresh there. Automatic matches stay in that project. Replies keep their original folder. Without a keyword, new threads use `workspace`, which defaults to `AGENT_REMOTE_CWD` or the host launch directory.
+Mapping a command to Claude enables the installed Claude CLI. Sign in separately with `CODEX_HOME` or `CLAUDE_CONFIG_DIR` set to each instance folder. Start each Codex daemon, for example `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start`. Restart the host after adding a home. Unavailable instances return an error.
 
 ## Pair
 
