@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { attach } from './sharing.mjs'
 import { intent, overview, route } from './route.mjs'
 import { codex } from './codex.mjs'
-import { checkFolder, inProject, projectFor, workspace } from './projects.mjs'
+import { checkFolder, commandFor, defaultProvider, inProject, projectFor, workspace } from './config.mjs'
 
 const work = process.argv.includes('--codex-work')
 const providers = { codex: codex('codex', work ? join(homedir(), '.codex') : process.env.CODEX_HOME) }
@@ -125,7 +125,7 @@ async function sync({ key, since = 0, force }, response) {
   if (response.destroyed) return
   const scanningNow = force || (!key && !since) || Date.now() - lastScan >= 18000
   if (scanningNow) await scan()
-  const result = { computer, available, workspace }
+  const result = { computer, available, workspace, defaultProvider }
   if (!key && !since) {
     result.recent = [...sessions.values()]
       .filter(s => available.includes(s.key.split(':')[0]))
@@ -232,7 +232,11 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
   let question = text?.trim()
   if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
   const automatic = !key && action === 'send'
-  if (key) provider = key.split(':')[0]
+  if (automatic) {
+    const command = commandFor(question)
+    provider = command?.provider || provider || defaultProvider
+    question = command?.question ?? question
+  } else if (key) provider = key.split(':')[0]
   const api = providers[provider]
   if (!api?.send) throw Error('Provider unavailable on host.')
   const purpose = !shared && api.active && action !== 'queue' && intent(question)
@@ -268,7 +272,7 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
     const current = await sync({ key }, response)
     if (!current) throw Error('Disconnected before sending.')
     if (purpose === 'progress') return { key, inspect: true, turn: current.turn }
-    if (current.turn?.busy) return { key, turn: current.turn }
+    if (current.turn?.busy) return { key, turn: current.turn, text: question }
   }
   if (shared && !api.steer) throw Error('Sharing requires Codex.')
   const content = shared && await attach(shared)
@@ -334,7 +338,7 @@ export async function handle(input, response) {
       setTimeout(() => requests.delete(request), 600000).unref()
     }
     const sent = await requests.get(request)
-    return { session: sessions.get(sent.key), turn: sent.turn, writerConflict: sent.writerConflict,
+    return { session: sessions.get(sent.key), turn: sent.turn, text: sent.text, writerConflict: sent.writerConflict,
       inspect: sent.inspect, summary: sent.summary, choices: sent.choices?.map(({ key, title }) => ({ key, title })) }
   }
   const session = sessions.get(key)

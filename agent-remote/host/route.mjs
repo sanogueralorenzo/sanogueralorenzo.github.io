@@ -1,5 +1,5 @@
 import { basename } from 'node:path'
-import { inProject } from './projects.mjs'
+import { inProject } from './config.mjs'
 
 const filler = new Set(('the and for are can you could would please let lets want need about from that this with where what ' +
   'were have has was our your its how into work working continue resume open find pick back again thread session ' +

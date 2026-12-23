@@ -28,12 +28,16 @@ class Remote(
     var writerConflict by mutableStateOf(false)
         private set
     val key get() = selected?.key.orEmpty()
-    val targetProvider get() = selected?.provider ?: provider
+    val targetProvider get() = selected?.provider ?: if (shared != null) "codex" else provider
     val isCodex get() = selected != null && (targetProvider == "codex" || targetProvider == "codex-work")
     var recent by mutableStateOf(emptyList<Session>())
         private set
     var providers by mutableStateOf(emptyList<String>())
-    var provider by mutableStateOf("codex")
+    private var defaultProvider by mutableStateOf("codex")
+    private var preference by mutableStateOf<String?>(null)
+    var provider: String
+        get() = preference ?: defaultProvider
+        set(value) { preference = value.takeUnless { it == defaultProvider } }
     var workspace by mutableStateOf("")
     var computer by mutableStateOf("")
     var connected by mutableStateOf(false)
@@ -155,7 +159,6 @@ class Remote(
         cancelVoice()
         watcher?.cancel()
         reset()
-        provider = "codex"
         removeShared()
         action {
             try {
@@ -201,6 +204,7 @@ class Remote(
                     selected = result.session
                     result.recent?.let { recent = it }
                     providers = result.available
+                    defaultProvider = result.defaultProvider
                     computer = result.computer
                     workspace = result.workspace
                     connected = true
@@ -302,7 +306,7 @@ class Remote(
                 focus = session.key
                 if (sent.turn != null) turn = sent.turn
                 loading = turn == null
-                if (sent.turn != null && !sent.inspect) draft = question
+                if (sent.turn != null && !sent.inspect) draft = sent.text
                 else removeShared()
                 writerConflict = sent.writerConflict
                 screen = Screen.Turn
@@ -393,6 +397,7 @@ class Remote(
         computer = ""
         focus = ""
         recent = emptyList()
+        preference = null
         drafts.clear()
         removeShared()
     }

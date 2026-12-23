@@ -37,7 +37,7 @@ fun Home(remote: Remote) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 when {
                     !remote.connected -> Unit
-                    remote.provider !in remote.providers -> Text("${remote.provider.displayName()} unavailable")
+                    remote.targetProvider !in remote.providers -> Text("${remote.targetProvider.displayName()} unavailable")
                     else -> Voice(remote)
                 }
             }

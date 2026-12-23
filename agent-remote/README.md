@@ -14,18 +14,22 @@ node host/server.mjs --tailscale
 
 For a Mac background process until logout, use `node host/mac.mjs start --tailscale` instead of the last command. Use `node host/mac.mjs status` or `node host/mac.mjs stop`. Add `--claude` to include local Claude Code sessions and enable Claude CLI follow-ups. For Codex Work, start `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start` and add `--codex-work` to the host command.
 
-## Project folders
+## Agent and project keywords
 
 To route requests by keyword, save a private `~/.agent-remote/config.json` on the host and restart it. Use existing folders with absolute paths or `~/`.
 
 ```json
 {
+  "commands": { "ask": "codex", "review": "claude" },
+  "defaultCommand": "ask",
   "workspace": "~/Projects/inbox",
   "projects": { "website": "~/Projects/site", "docs": "~/Projects/manual" }
 }
 ```
 
-The first whole keyword outside links selects the folder, ignoring case. “New thread, website, check the footer” starts fresh there. Automatic matches stay in that project. Replies keep their original folder. Without a keyword, new threads use `workspace`, which defaults to `AGENT_REMOTE_CWD` or the host launch directory.
+On Home, the first word can select `codex`, `codex-work` or `claude` through a configured command. “Review, check the website” sends “check the website” to Claude. Commands ignore case and override the agent selected in Settings. Without a selection or command, `defaultCommand` names the default alias. Omitting it defaults to Codex. Open threads keep their agent.
+
+The first whole project keyword outside links selects the folder, ignoring case. “New thread, website, check the footer” starts fresh there. Automatic matches stay in that project. Replies keep their original folder. Without a keyword, new threads use `workspace`, which defaults to `AGENT_REMOTE_CWD` or the host launch directory.
 
 ## Pair
 

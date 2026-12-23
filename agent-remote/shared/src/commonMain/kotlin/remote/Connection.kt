@@ -45,6 +45,7 @@ data class Result(
     val computer: String = "",
     val workspace: String = "",
     val available: List<String> = emptyList(),
+    val defaultProvider: String = "codex",
     val session: Session? = null,
     val recent: List<Session>? = null,
     val writerConflict: Boolean = false,
