@@ -4,7 +4,7 @@ async function list() {
   const sessions = await listSessions()
   return sessions.filter(s => s.cwd && !s.archived).map(s => ({
     id: s.sessionId, title: s.customTitle || s.summary || s.firstPrompt || 'Untitled session',
-    updated: s.lastModified, cwd: s.cwd, busy: false
+    updated: s.lastModified, cwd: s.cwd, busy: false, pinned: s.tag?.toLowerCase() === 'pinned'
   }))
 }
 

@@ -39,6 +39,7 @@ function keywords(field, pattern, parse) {
 
 const alias = /^[a-z][a-z0-9_-]*$/
 const folders = keywords('projects', alias, directory)
+export const roots = [...new Set([workspace, ...folders.values()])].sort((a, b) => b.length - a.length)
 const agents = ['codex', 'claude']
 const commands = keywords('commands', /^[!-~]{1,40}$/, agent => {
   if (!agents.includes(agent)) throw Error('Invalid agent in ' + file)

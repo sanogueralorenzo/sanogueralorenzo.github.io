@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
                 }
                 onStopOrDispose {}
             }
-            BackHandler(remote.suggestion != null || remote.mic != Mic.Off ||
+            BackHandler(remote.destination != null || remote.suggestion != null || remote.mic != Mic.Off ||
                 remote.screen == Screen.Turn || remote.screen == Screen.Settings) {
                 when {
                     remote.suggestion != null -> remote.suggestion = null

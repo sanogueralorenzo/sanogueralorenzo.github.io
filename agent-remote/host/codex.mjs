@@ -1,6 +1,9 @@
 import { execFile } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { promisify } from 'node:util'
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import WebSocket from 'ws'
 
 export function codex(name, home) {
@@ -110,12 +113,24 @@ export function codex(name, home) {
     }
   }
 
+  async function pins() {
+    try {
+      const file = join(home || join(homedir(), '.codex'), '.codex-global-state.json')
+      return new Set(JSON.parse(await readFile(file, 'utf8'))['pinned-thread-ids'])
+    } catch {
+      return new Set()
+    }
+  }
+
   async function list() {
+    const pinned = await pins()
     const sessions = []
     let cursor
     do {
       const page = await request('thread/list', { ...history, limit: 100, useStateDbOnly: true, cursor })
-      sessions.push(...page.data.filter(interactive).map(session))
+      for (const thread of page.data) {
+        if (interactive(thread)) sessions.push({ ...session(thread), pinned: pinned.has(thread.id) })
+      }
       cursor = page.nextCursor
     } while (cursor)
     return sessions

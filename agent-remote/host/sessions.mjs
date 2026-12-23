@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
+import { projectList } from './projects.mjs'
 import { attach } from './sharing.mjs'
 import { intent, overview, route } from './route.mjs'
 import { codex } from './codex.mjs'
@@ -74,7 +75,8 @@ async function refresh() {
       const run = turns.get(s.key)
       const old = sessions.get(s.key)
       if (run?.busy && run.local) {
-        if (s.title !== old.title) {
+        if (s.title !== old.title || s.pinned !== old.pinned) {
+          old.pinned = s.pinned
           old.title = s.title
           changed = true
         }
@@ -84,7 +86,7 @@ async function refresh() {
       if (run && (s.busy || old?.busy)) reading = true
       if (s.updated !== old?.updated || s.busy || old?.busy) turns.delete(s.key)
       sessions.set(s.key, s)
-      if (!old || old.updated !== s.updated || old.busy !== s.busy || old.waiting !== s.waiting || old.title !== s.title || old.cwd !== s.cwd) changed = true
+      if (!old || old.updated !== s.updated || old.busy !== s.busy || old.waiting !== s.waiting || old.title !== s.title || old.cwd !== s.cwd || old.pinned !== s.pinned) changed = true
     }
   })
   for (const key of sessions.keys()) {
@@ -134,10 +136,7 @@ async function sync({ key, since = 0, force }, response) {
   if (scanningNow) await scan()
   const result = { computer, available, workspace, defaultProvider }
   if (!key && since !== recentRevision) {
-    result.recent = [...sessions.values()]
-      .filter(s => available.includes(s.key.split(':')[0]))
-      .sort((a, b) => b.updated - a.updated || b.key.localeCompare(a.key))
-      .map(({ key, title, busy, waiting }) => ({ key, title, busy, waiting }))
+    result.home = projectList(sessions.values(), available)
   }
   if (key) {
     if (!sessions.has(key) && api?.find) {
@@ -241,10 +240,19 @@ function begin(session, question, request) {
   return run
 }
 
-async function send({ action, key, provider, text, request, turn, shared, focus, choice }, response) {
+async function send({ action, key, provider, text, request, turn, shared, focus, choice, project }, response) {
   let question = text?.trim()
   if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
-  const automatic = !key && action === 'send'
+  const automatic = !key && action === 'send' && project === undefined
+  let folder
+  if (project !== undefined) {
+    if (key || action !== 'send' || choice) throw Error('Choose a project or a thread.')
+    await scan()
+    if (!available.includes(provider)) throw Error('Agent unavailable on host: ' + provider)
+    folder = projectList(sessions.values(), available).projects.find(p => p.id === project)?.id
+    if (!folder) throw Error('Project unavailable. Refresh and try again.')
+    if (response.destroyed) throw Error('Disconnected before sending.')
+  }
   if (automatic) {
     const command = commandFor(question)
     provider = command?.provider || provider || defaultProvider
@@ -253,9 +261,8 @@ async function send({ action, key, provider, text, request, turn, shared, focus,
   const api = providers[provider]
   if (!api?.send) throw Error('Agent unavailable on host: ' + provider)
   if (shared && !api.steer) throw Error('Sharing requires Codex.')
-  const purpose = !shared && api.active && action !== 'queue' && intent(question)
+  const purpose = !folder && !shared && api.active && action !== 'queue' && intent(question)
   if (purpose === 'overview') return { summary: await overview(api) }
-  let folder
   if (automatic) {
     const instruction = question.replace(/https?:\/\/\S+/gi, ' ').trim()
     folder = projectFor(instruction)

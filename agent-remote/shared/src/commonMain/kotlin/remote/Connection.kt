@@ -25,6 +25,12 @@ data class Session(val key: String, val busy: Boolean = false, val waiting: Bool
 }
 
 @Serializable
+data class Project(val id: String, val name: String, val sessions: List<Session>, val configured: Boolean)
+
+@Serializable
+data class Directory(val pinned: List<Session> = emptyList(), val projects: List<Project> = emptyList())
+
+@Serializable
 data class Turn(
     val id: String,
     val question: String,
@@ -48,7 +54,7 @@ data class Result(
     val available: List<String> = emptyList(),
     val defaultProvider: String = "codex",
     val session: Session? = null,
-    val recent: List<Session>? = null,
+    val home: Directory? = null,
     val writerConflict: Boolean = false,
     val inspect: Boolean = false,
     val done: Boolean = false,
@@ -113,6 +119,7 @@ class Connection(device: Device, link: String) {
         force: Boolean = false,
         text: String = "",
         provider: String = "",
+        project: String? = null,
         request: String = "",
         turn: Turn? = null,
         allow: Boolean = false,
@@ -139,6 +146,7 @@ class Connection(device: Device, link: String) {
                     if (choice.isNotBlank()) put("choice", choice)
                     if (shared != null) put("shared", json.encodeToJsonElement(shared))
                     put("provider", provider)
+                    if (project != null) put("project", project)
                     put("request", request)
                     put("turn", turn?.id)
                     put("approvalId", turn?.approvalId)

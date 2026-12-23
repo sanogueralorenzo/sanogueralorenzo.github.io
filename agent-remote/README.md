@@ -60,7 +60,9 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-Home shows the four most recent sessions with their original titles. A spinner means work is in progress. A question mark means input is needed. Swipe for older sessions or tap one to open its latest turn without sending a message.
+Home combines Codex desktop pins and Claude sessions tagged `pinned`. Each project shows its two newest unpinned sessions. Tap the project name for older sessions or **More folders** for other working directories. A briefcase marks Work, a spinner means working, and a question mark means input is needed.
+
+Tap a session to open its latest turn. Tap a provider’s + beside a project to start there on send. This keeps the message intact and skips automatic routing. Tap × to return to automatic routing.
 
 Tap the field to type or the mic to start recording. Tap the arrow to transcribe through ChatGPT and send. The × cancels recording and keeps your draft. Leaving the app cancels recording.
 

@@ -36,6 +36,9 @@ fun Composer(remote: Remote) {
     val editable = !remote.pending && !appending
     val focus = remember { FocusRequester() }
     var focusAfterVoice by remember(remote.key) { mutableStateOf(false) }
+    LaunchedEffect(remote.destination) {
+        if (remote.destination != null && !recording) focus.requestFocus()
+    }
     LaunchedEffect(remote.mic) {
         if (focusAfterVoice && remote.mic == Mic.Off) {
             focusAfterVoice = false

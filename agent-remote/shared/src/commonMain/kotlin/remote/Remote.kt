@@ -15,6 +15,8 @@ import kotlin.uuid.Uuid
 enum class Screen { Pair, Home, Turn, Settings }
 enum class Mic { Off, Starting, On, Appending, Transcribing }
 
+data class Destination(val id: String, val name: String, val provider: String)
+
 class Remote(
     private val device: Device,
     private val scope: CoroutineScope,
@@ -28,9 +30,11 @@ class Remote(
     var writerConflict by mutableStateOf(false)
         private set
     val key get() = selected?.key.orEmpty()
-    val targetProvider get() = selected?.provider ?: provider
+    var destination by mutableStateOf<Destination?>(null)
+        private set
+    val targetProvider get() = selected?.provider ?: destination?.provider ?: provider
     private val isCodex get() = selected?.provider?.substringBefore('-') == "codex"
-    var recent by mutableStateOf(emptyList<Session>())
+    var directory by mutableStateOf(Directory())
         private set
     var providers by mutableStateOf(emptyList<String>())
     private var defaultProvider by mutableStateOf("codex")
@@ -123,7 +127,13 @@ class Remote(
     }
 
     fun openRecent(session: Session) {
-        if (!pending && session in recent) openThread(session.key)
+        if (canSubmit && shared == null) openThread(session.key)
+    }
+
+    fun startProject(project: Project, agent: String) {
+        if (!canSubmit || agent !in providers) return
+        notice = ""
+        destination = Destination(project.id, project.name, agent)
     }
 
     private fun openThread(thread: String) {
@@ -202,7 +212,7 @@ class Remote(
                     val result = connection.call("sync", viewing, since, force && since == 0L)
                     if (!isActive) return@launch
                     selected = result.session
-                    result.recent?.let { recent = it }
+                    result.home?.let { directory = it }
                     providers = result.available
                     defaultProvider = result.defaultProvider
                     computer = result.computer
@@ -259,6 +269,7 @@ class Remote(
     }
 
     private fun reset() {
+        destination = null
         selected = null
         suggestion = null
         writerConflict = false
@@ -279,8 +290,9 @@ class Remote(
         }
         suggestion = null
         val previous = key
-        val destination = targetProvider
-        val payload = listOf(method, previous, target?.id, destination, question, choice).joinToString("\u0000")
+        val project = destination?.id
+        val agent = targetProvider
+        val payload = listOf(method, previous, target?.id, agent, project, question, choice).joinToString("\u0000")
         val id = retry?.takeIf { it.first == payload }?.second ?: Uuid.random().toString()
         retry = payload to id
         watcher?.cancel()
@@ -290,7 +302,7 @@ class Remote(
             try {
                 val connection = client!!
                 val sent = try {
-                    connection.call(method, previous, text = question, provider = destination,
+                    connection.call(method, previous, text = question, provider = agent, project = project,
                         request = id, turn = target, focus = focus, choice = choice, shared = shared)
                 } catch (e: CancellationException) { throw e }
                 catch (e: Problem) { throw e }
@@ -307,6 +319,7 @@ class Remote(
                 }
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
                 draft = ""
+                destination = null
                 selected = session
                 focus = session.key
                 if (sent.turn != null) turn = sent.turn
@@ -401,7 +414,7 @@ class Remote(
         connected = false
         computer = ""
         focus = ""
-        recent = emptyList()
+        directory = Directory()
         preference = null
         drafts.clear()
         removeShared()
