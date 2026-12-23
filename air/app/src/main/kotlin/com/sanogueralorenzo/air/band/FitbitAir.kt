@@ -18,8 +18,8 @@ internal enum class BandStatus { Unknown, Paired, NotPaired, BluetoothOff }
 
 internal enum class BuzzPattern(val pulses: Int, val deliveryMillis: Long = 10_000L) {
     Alert(1),
-    Calendar(3),
-    Call(6, deliveryMillis = 30_000L),
+    Calendar(1),
+    Call(3, deliveryMillis = 30_000L),
 }
 
 internal class FitbitAir(context: Context) {
