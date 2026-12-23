@@ -35,8 +35,6 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
     var mic by mutableStateOf(Mic.Off)
     var turn by mutableStateOf<Turn?>(null)
         private set
-    var goal by mutableStateOf<Goal?>(null)
-        private set
     private val drafts = mutableMapOf<String, TextFieldState>()
     private var client: Connection? = null
     private var watcher: Job? = null
@@ -49,8 +47,8 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         get() = editor.text.toString()
         set(value) { editor.setTextAndPlaceCursorAtEnd(value) }
     val busy get() = pending || turn?.busy == true || selected?.busy == true
-    val steering get() = key.startsWith("codex:") && turn?.canStop == true
-    val canSubmit get() = connected && !loading && !pending && mic == Mic.Off && (!busy || steering)
+    val activeTurn get() = turn?.takeIf { key.startsWith("codex:") && it.canStop }
+    val canSubmit get() = connected && !loading && !pending && mic == Mic.Off && (!busy || activeTurn != null)
 
     fun start(link: String) {
         val stored = device.load()
@@ -118,13 +116,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                     workspace = result.workspace
                     connected = true
                     loading = false
-                    goal = result.goal
-                    val incoming = result.turn
-                    if (incoming != null) {
-                        turn = if (incoming.question.isNotBlank()) incoming else incoming.copy(
-                            question = turn?.takeIf { it.id == incoming.id }?.question ?: goal?.objective ?: "Continued session"
-                        )
-                    } else if (since == 0L) turn = null
+                    if (result.turn != null || since == 0L) turn = result.turn
                     if (listenOnOpen) {
                         listenOnOpen = false
                         if (screen == Screen.Home && mic == Mic.Off && draft.isBlank() && provider in providers) dictate()
@@ -181,17 +173,22 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         selected = null
         writerConflict = false
         turn = null
-        goal = null
         screen = Screen.Home
         loading = false
     }
 
-    fun send() {
+    fun send(queue: Boolean = false) {
         val question = draft.trim()
         if (question.isEmpty() || !canSubmit) return
-        val target = if (steering) turn else null
+        val target = activeTurn
+        if (queue && target == null) return
+        val method = when {
+            queue -> "queue"
+            target != null -> "steer"
+            else -> "send"
+        }
         val previous = key
-        val payload = listOf(previous, target?.id, provider, question).joinToString("\u0000")
+        val payload = listOf(method, previous, target?.id, provider, question).joinToString("\u0000")
         val id = retry?.takeIf { it.first == payload }?.second ?: Uuid.random().toString()
         retry = payload to id
         watcher?.cancel()
@@ -199,7 +196,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         if (target == null) turn = Turn(id, question, busy = true)
         action {
             try {
-                val sent = client!!.call(if (target == null) "send" else "steer", previous,
+                val sent = client!!.call(method, previous,
                     text = question, provider = provider, request = id, turn = target)
                 retry = null
                 selected = sent.session ?: throw Problem("Thread unavailable. Try again.")
@@ -216,17 +213,8 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         }
     }
 
-    fun changeGoal(name: String, expected: Goal, text: String = "") = action {
-        watcher?.cancel()
-        try {
-            goal = client!!.call(name, key, text = text, expectedGoal = expected).goal
-        } finally {
-            watch()
-        }
-    }
-
-    fun command(name: String, text: String = "", allow: Boolean = false) = action {
-        client!!.call(name, key, text = text, turn = turn, allow = allow)
+    fun command(name: String, allow: Boolean = false) = action {
+        client!!.call(name, key, turn = turn, allow = allow)
         watch()
     }
 

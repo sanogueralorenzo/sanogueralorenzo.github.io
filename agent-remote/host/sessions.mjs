@@ -8,7 +8,6 @@ const providers = { codex }
 if (process.argv.includes('--claude')) providers.claude = await import('./claude.mjs')
 const sessions = new Map()
 const turns = new Map()
-const goals = new Map()
 const locks = new Set()
 const waiting = new Set()
 const requests = new Map()
@@ -19,11 +18,12 @@ let scanning
 let revision = Date.now()
 let scheduled
 
-codex.events.on('goal', (id, goal) => {
-  const key = 'codex:' + id
-  if (!sessions.has(key)) return
-  goals.set(key, { goal, at: Date.now() })
-  notify()
+codex.events.on('queue', id => {
+  const run = turns.get('codex:' + id)
+  if (run) {
+    run.queued = undefined
+    notify()
+  }
 })
 
 codex.events.on('activity', (id, turnId) => {
@@ -31,13 +31,12 @@ codex.events.on('activity', (id, turnId) => {
   const session = sessions.get(key)
   const run = turns.get(key)
   if (!session || (run?.local && run.busy)) return
-  const goal = goals.get(key)?.goal
-  if (turnId && goal?.status === 'active') {
-    codex.track(id, begin(session, goal.objective, turnId), turnId)
+  if (turnId) {
+    codex.track(id, begin(session, '', turnId), turnId)
     return
   }
   turns.delete(key)
-  session.busy = !!turnId
+  session.busy = false
   session.updated = Date.now()
   notify()
 })
@@ -82,12 +81,10 @@ async function refresh() {
       changed = true
       sessions.delete(key)
       turns.delete(key)
-      goals.delete(key)
     }
   }
   lastScan = Date.now()
-  if (changed || previous.join() !== available.join()) notify()
-  else if (reading) notify()
+  if (changed || reading || previous.join() !== available.join()) notify()
 }
 
 function scan() {
@@ -119,9 +116,6 @@ async function sync({ key, since = 0, force }, response) {
   if (key) {
     if (!sessions.has(key)) throw Error('Thread no longer available. Describe the work again.')
     const [provider, id] = key.split(':')
-    if (provider === 'codex' && (!since || (goals.get(key)?.at ?? 0) < lastScan)) {
-      goals.set(key, { goal: await codex.goal(id), at: Date.now() })
-    }
     let turn = turns.get(key)
     if (!turn || (external && !turn.local)) {
       const latest = await providers[provider].read(id)
@@ -135,8 +129,13 @@ async function sync({ key, since = 0, force }, response) {
       }
       turn = turns.get(key)
     }
+    if (provider === 'codex' && turn?.busy && turn.queued == null) {
+      const version = revision
+      const queued = await codex.hasQueue(id)
+      if (version === revision) turn.queued = queued
+      turn = turns.get(key)
+    }
     if (turn && (external || since !== revision)) result.turn = snapshot(turn)
-    if (provider === 'codex') result.goal = goals.get(key)?.goal
     result.session = sessions.get(key)
   }
   result.version = revision
@@ -146,7 +145,7 @@ async function sync({ key, since = 0, force }, response) {
 function snapshot(run) {
   const { id, question, steers, answer, busy, stopped, error, approvals } = run
   const prompt = approvals?.[0]
-  return { id, question, steers, answer, busy, stopped, error, approval: prompt?.text, approvalId: prompt?.id, canStop: !!run.stop && busy }
+  return { id, question, steers, answer, busy, stopped, error, queued: busy && run.queued, approval: prompt?.text, approvalId: prompt?.id, canStop: !!run.stop && busy }
 }
 
 function begin(session, question, request) {
@@ -154,6 +153,10 @@ function begin(session, question, request) {
   let part
   const run = {
     id: request, question, steers: [], cwd, busy: true, local: true, approvals: [], answer: '',
+    prompt(text) {
+      run.question = text
+      notify()
+    },
     write(item, text, replace) {
       if (!run.busy) return
       if (part !== item || replace) run.answer = ''
@@ -210,12 +213,18 @@ async function send({ action, key, provider, text, request, turn }, response) {
       }
     }
   }
-  if (action === 'steer') {
+  if (action === 'steer' || action === 'queue') {
     const run = turns.get(key)
     if (!key?.startsWith('codex:') || !run?.busy || !run.stop || run.id !== turn)
       throw Error('That turn ended. Review your draft before sending a new message.')
-    await codex.steer(key.split(':')[1], turn, question, request)
-    run.steers.push(question)
+    const id = key.split(':')[1]
+    if (action === 'queue') {
+      await codex.queue(id, question, request)
+      run.queued = true
+    } else {
+      await codex.steer(id, turn, question, request)
+      run.steers.push(question)
+    }
     notify()
     return { key }
   }
@@ -254,7 +263,7 @@ async function startTurn(session, question, request, fresh) {
 export async function handle(input, response) {
   const { action, key, request } = input
   if (action === 'sync') return sync(input, response)
-  if (action === 'send' || action === 'steer') {
+  if (action === 'send' || action === 'steer' || action === 'queue') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
     if (!requests.has(request)) {
       const sent = send(input, response)
@@ -267,13 +276,7 @@ export async function handle(input, response) {
   const session = sessions.get(key)
   if (!session) throw Error('Session no longer available.')
   const run = turns.get(key)
-  if (['editGoal', 'pauseGoal', 'resumeGoal', 'clearGoal'].includes(action) && key.startsWith('codex:')) {
-    const goal = await codex.changeGoal(key.split(':')[1], input)
-    goals.set(key, { goal, at: Date.now() })
-    lastScan = 0
-    notify()
-    return { goal }
-  } else if (action === 'stop' && run?.busy && run.stop && run.id === input.turn) {
+  if (action === 'stop' && run?.busy && run.stop && run.id === input.turn) {
     await run.stop()
     if (!run.local) {
       turns.delete(key)

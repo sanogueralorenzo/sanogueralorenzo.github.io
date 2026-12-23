@@ -29,9 +29,7 @@ Mention the project and task. Start with “New thread” to start fresh or “L
 
 If another client holds the matched thread’s write lock, a home request starts a separate thread in the same folder. A new recording on the home screen replaces any draft.
 
-While Codex works, type or dictate a correction and press **Steer** to keep it in the same turn. **Stop** interrupts the current turn.
-
-Ask Codex to start or complete a goal. Tap an existing goal to edit, pause, resume or clear it. Pausing prevents the next turn.
+While Codex works, type or dictate a message. **Queue** saves it for the next turn. **Steer** changes the current turn. Press **⌘/Ctrl + Enter** to steer or add **Shift** to queue. With an empty draft, **Stop** interrupts the current turn.
 
 ## Build
 

@@ -22,7 +22,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun Composer(remote: Remote) {
     val mic = remote.mic
-    val ready = remote.canSubmit && remote.draft.isNotBlank()
+    val hasText = remote.draft.isNotBlank()
+    val ready = remote.canSubmit && hasText
+    val choosing = remote.activeTurn != null && hasText && mic == Mic.Off
     Row(Modifier.widthIn(max = 648.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp)
         .border(1.dp, if (mic != Mic.Off) colors.primary else colors.onSurface.copy(.23f), RoundedCornerShape(28.dp))
         .padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -39,7 +41,7 @@ fun Composer(remote: Remote) {
         } else {
             val hint = when {
                 remote.screen == Screen.Home -> "Type a request…"
-                remote.steering -> "Steer Codex…"
+                remote.activeTurn != null -> "Queue or steer…"
                 else -> "Follow up…"
             }
             key(remote.key) {
@@ -47,7 +49,7 @@ fun Composer(remote: Remote) {
                 BasicTextField(state = field, enabled = !remote.pending, modifier = Modifier.weight(1f).padding(start = 14.dp, end = 4.dp)
                     .semantics { contentDescription = hint }.onPreviewKeyEvent {
                         if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)) {
-                            remote.send()
+                            remote.send(queue = choosing && it.isShiftPressed)
                             true
                         } else false
                     }, textStyle = TextStyle(color = colors.onSurface, fontSize = 16.sp, lineHeight = 22.sp),
@@ -65,11 +67,14 @@ fun Composer(remote: Remote) {
                     remote.notice = ""
                 }
             } else Action(Symbol.Mic, remote.connected && !remote.pending) { remote.dictate() }
-            if (remote.steering && remote.draft.isNotBlank()) {
-                TextButton(enabled = ready, onClick = { remote.send() }) { Text("Steer") }
-            }
         }
-        if (remote.turn?.canStop == true) Action(Symbol.Stop, remote.connected && !remote.pending, true) { remote.command("stop") }
-        else if (mic == Mic.Off) Action(Symbol.Send, ready, true) { remote.send() }
+        when {
+            choosing -> {
+                TextButton(enabled = ready, onClick = { remote.send(queue = true) }) { Text("Queue") }
+                Pill("Steer", active = true, enabled = ready) { remote.send() }
+            }
+            remote.turn?.canStop == true -> Action(Symbol.Stop, remote.connected && !remote.pending, true) { remote.command("stop") }
+            mic == Mic.Off -> Action(Symbol.Send, ready, true) { remote.send() }
+        }
     }
 }

@@ -37,8 +37,8 @@ async function connect() {
       }
       return
     }
-    if (method === 'thread/goal/updated' || method === 'thread/goal/cleared') {
-      events.emit('goal', p.threadId, p.goal ?? null)
+    if (method === 'thread/queue/changed') {
+      events.emit('queue', p.threadId)
       return
     }
     const run = running.get(p?.threadId)
@@ -55,6 +55,8 @@ async function connect() {
       } else {
         ws.send(JSON.stringify({ id, error: { code: -32601, message: 'Unsupported request in Agent Remote' } }))
       }
+    } else if (method === 'item/started' && p.item.type === 'userMessage' && !run.question && !p.item.clientId?.startsWith('remote-steer-')) {
+      run.prompt(messageText(p.item))
     } else if (method === 'item/agentMessage/delta') {
       run.write(p.itemId, p.delta)
     } else if (method === 'item/completed' && p.item.type === 'agentMessage') {
@@ -113,12 +115,16 @@ export async function search(searchTerm) {
   return data.map(item => item.thread).filter(interactive).map(session)
 }
 
+function messageText(item) {
+  return item.content.map(i => i.text || '[Attachment]').join(' ')
+}
+
 export async function read(threadId) {
   const { data } = await request('thread/turns/list', { threadId, limit: 1, itemsView: 'full', sortDirection: 'desc' })
   const t = data[0]
   if (!t) return null
   const messages = t.items.filter(i => i.type === 'userMessage')
-  const steers = messages.map(item => item.content.map(i => i.text || '[Attachment]').join(' '))
+  const steers = messages.map(messageText)
   const question = messages[0]?.clientId?.startsWith('remote-steer-') ? null : steers.shift()
   const assistant = t.items.findLast(item => item.type === 'agentMessage')
   return { id: t.id, question: question || '', steers,
@@ -135,26 +141,13 @@ export async function steer(threadId, expectedTurnId, text, requestId) {
     input: [{ type: 'text', text, text_elements: [] }] })
 }
 
-export async function goal(threadId) {
-  return (await request('thread/goal/get', { threadId })).goal
+export async function queue(threadId, text, requestId) {
+  await request('thread/queue/add', { threadId, clientUserMessageId: 'remote-queue-' + requestId,
+    input: [{ type: 'text', text, text_elements: [] }] })
 }
 
-export async function changeGoal(threadId, { action, text, expectedGoal }) {
-  const current = await goal(threadId)
-  if (!current || current.createdAt !== expectedGoal?.createdAt || current.status !== expectedGoal.status ||
-      current.objective !== expectedGoal.objective) throw Error('The goal changed. Review it and try again.')
-  const params = { threadId, origin: 'user' }
-  if (action === 'clearGoal') {
-    await request('thread/goal/clear', params)
-    return null
-  }
-  if (action === 'editGoal' && text?.trim() && current.status !== 'complete') params.objective = text.trim()
-  else if (action === 'pauseGoal' && current.status === 'active') params.status = 'paused'
-  else if (action === 'resumeGoal' && ['paused', 'blocked', 'usageLimited', 'budgetLimited'].includes(current.status)) {
-    await request('thread/resume', { threadId, excludeTurns: true })
-    params.status = 'active'
-  } else throw Error('This goal action is no longer available.')
-  return (await request('thread/goal/set', params)).goal
+export async function hasQueue(threadId) {
+  return (await request('thread/queue/list', { threadId, limit: 1 })).data.length > 0
 }
 
 export async function create(cwd) {

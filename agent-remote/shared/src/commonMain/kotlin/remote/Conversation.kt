@@ -35,9 +35,6 @@ fun Conversation(remote: Remote, wide: Boolean) {
             }
         }
         HorizontalDivider(color = colors.outlineVariant)
-        remote.goal?.let { goal ->
-            key(remote.key, goal.createdAt) { GoalIndicator(remote, goal) }
-        }
         Box(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()) {
             if (turn == null) {
                 if (remote.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.primary)
@@ -46,7 +43,7 @@ fun Conversation(remote: Remote, wide: Boolean) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(horizontal = if (wide) 40.dp else 23.dp, vertical = if (wide) 46.dp else 32.dp)) {
                     SelectionContainer {
-                        if (turn.question.length < 145) Heading(turn.question, wide)
+                        if (turn.question.length < 145) Heading(turn.question.ifBlank { "Continued session" }, wide)
                         else Text(turn.question, fontSize = 22.sp, lineHeight = 30.sp)
                     }
                     turn.steers.forEach { correction ->
@@ -62,6 +59,7 @@ fun Conversation(remote: Remote, wide: Boolean) {
                         Text(session.provider.displayName(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text(when {
                             turn.approval != null -> "Needs approval"
+                            turn.queued -> "Working · Message queued"
                             turn.busy -> "Working…"
                             turn.stopped -> "Stopped"
                             turn.error.isNotBlank() -> "Interrupted"
