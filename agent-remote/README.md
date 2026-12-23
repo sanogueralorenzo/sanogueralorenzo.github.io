@@ -51,7 +51,7 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-- **Home** opens with the latest three conversations. Swipe up or tap the divider for **Recent** or **All** (including inactive projects). Both tabs show pinned conversations first. Pull down at the top to collapse.
+- **Home** opens with the latest three conversations. Swipe up or tap the divider to expand. Use the tabs above the composer for **Recent**, **All** (including inactive projects), or **Other** (unconfigured folders). Recent and All show pins first. Pull down at the top to collapse.
 - **Settings → Recent window** defaults to 12 hours. Choose 6, 12, 24, or 48 hours on each device.
 - **Projects** shows Home, your configured workspace, and folders listed in `projects`. Other conversations appear under **Other**. Tap a project name to fold its history or a command beside **New** to start a conversation there with that provider.
 - **Routing** uses the request on Home. “New thread” starts fresh and “Last thread” resumes the latest. An open conversation keeps its provider and folder. If another client holds the write lock, an automatic match starts separately in that folder.

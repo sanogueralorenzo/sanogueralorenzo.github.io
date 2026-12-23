@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.time.Duration.Companion.hours
 import remote.*
 
-private enum class Filter { All, Recent }
+private enum class Filter { All, Recent, Other }
 
 private val CommandGap = 8.dp
 private val CommandStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
@@ -50,12 +50,16 @@ internal fun History(remote: Remote, now: Long, width: Dp, modifier: Modifier) {
         }
     }
     Column(modifier) {
-        Filters(filter) { filter = it }
         key(filter) {
             val cutoff = now - recentHours.hours.inWholeMilliseconds
             fun visible(sessions: List<Session>) = if (filter == Filter.All) sessions else sessions.takeWhile { it.updated > cutoff }
             var collapsed by remember { mutableStateOf(emptySet<String>()) }
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                if (filter == Filter.Other) {
+                    if (directory.other.isEmpty()) item { EmptyHistory("No other conversations") }
+                    items(directory.other, key = { it.key }) { Shortcut(remote, it, now) }
+                    return@LazyColumn
+                }
                 if (directory.pinned.isNotEmpty()) {
                     item { Box(Modifier.padding(8.dp)) { Eyebrow("Pinned", colors.primary) } }
                     items(directory.pinned, key = { it.key }) { Shortcut(remote, it, now) }
@@ -84,14 +88,18 @@ internal fun History(remote: Remote, now: Long, width: Dp, modifier: Modifier) {
                     }
                     items(other, key = { it.key }) { Shortcut(remote, it, now) }
                 } else if (!hasProjects && directory.pinned.isEmpty()) {
-                    item {
-                        Text("No conversations in the last $recentHours hours", Modifier.padding(8.dp),
-                            color = colors.onSurfaceVariant, fontSize = 14.sp)
-                    }
+                    item { EmptyHistory("No conversations in the last $recentHours hours") }
                 }
             }
         }
+        HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = colors.outlineVariant)
+        Filters(filter) { filter = it }
     }
+}
+
+@Composable
+private fun EmptyHistory(text: String) {
+    Text(text, Modifier.padding(8.dp), color = colors.onSurfaceVariant, fontSize = 14.sp)
 }
 
 @Composable
