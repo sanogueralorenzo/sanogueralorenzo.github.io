@@ -38,13 +38,41 @@ fun App(remote: Remote) = Theme {
                 }
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val wide = maxWidth >= 780.dp
-                    when (remote.screen) {
+                    val suggestion = remote.suggestion
+                    if (suggestion != null) Suggestion(remote, suggestion)
+                    else when (remote.screen) {
                         Screen.Home -> Home(remote)
                         Screen.Turn -> Conversation(remote, wide)
                         Screen.Settings -> Settings(remote)
                         Screen.Pair -> Unit
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Suggestion(remote: Remote, result: Result) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f).widthIn(max = 540.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center) {
+            Glyph(Symbol.Brand, colors.primary, 24)
+            Spacer(Modifier.height(20.dp))
+            Heading(if (result.choices.isEmpty()) "Right now" else "Which task?")
+            Spacer(Modifier.height(20.dp))
+            if (result.summary.isNotBlank()) Text(result.summary, lineHeight = 25.sp)
+            result.choices.forEach { task ->
+                Text(task.title, Modifier.fillMaxWidth().clickable(enabled = remote.canSubmit) { remote.send(choice = task.key) }
+                    .padding(vertical = 18.dp), fontSize = 18.sp, lineHeight = 24.sp, maxLines = 3)
+                HorizontalDivider(color = colors.outlineVariant)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Action(Symbol.Close) { remote.suggestion = null }
+            if (result.choices.isNotEmpty() && !result.inspect) {
+                Pill("Start fresh", enabled = remote.canSubmit) { remote.send(choice = "new") }
             }
         }
     }

@@ -16,8 +16,14 @@ import kotlin.uuid.Uuid
 enum class Screen { Pair, Home, Turn, Settings }
 enum class Mic { Off, Starting, On, Transcribing }
 
-class Remote(private val device: Device, private val scope: CoroutineScope) {
+class Remote(
+    private val device: Device,
+    private val scope: CoroutineScope,
+    private val watchAway: (String) -> Unit = {}
+) {
     var screen by mutableStateOf(Screen.Pair)
+    var focus = ""
+    var suggestion by mutableStateOf<Result?>(null)
     var selected by mutableStateOf<Session?>(null)
         private set
     var writerConflict by mutableStateOf(false)
@@ -37,11 +43,14 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         private set
     var turn by mutableStateOf<Turn?>(null)
         private set
+    var shared by mutableStateOf<SharedContent?>(null)
+        private set
     private val drafts = mutableMapOf<String, TextFieldState>()
     private var client: Connection? = null
     private var watcher: Job? = null
     private var visible = false
     private var listenOnOpen = true
+    private var openingResult = false
     private var voice: Job? = null
     private var retry: Pair<String, String>? = null
     val editor get() = drafts.getOrPut(key) { TextFieldState() }
@@ -88,15 +97,70 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         connect(saved)
     }
 
+    private fun leaving() {
+        if (key.startsWith("codex:") && (turn?.busy == true || selected?.busy == true)) watchAway(key)
+    }
+
+    fun openResult(thread: String) {
+        if (pending || client == null || !thread.matches(Regex("codex:[a-f0-9-]{36}"))) return
+        if (thread != key) leaving()
+        cancelVoice()
+        reset()
+        notice = ""
+        writing = false
+        removeShared()
+        openingResult = !visible
+        focus = thread
+        selected = Session(thread)
+        screen = Screen.Turn
+        loading = true
+        watch(true)
+    }
+
+    fun removeShared() {
+        shared = null
+        retry = null
+    }
+
+    fun share(read: suspend () -> SharedContent) {
+        if (pending || client == null) {
+            notice = "Connect first and share again."
+            return
+        }
+        leaving()
+        cancelVoice()
+        watcher?.cancel()
+        reset()
+        writing = false
+        provider = "codex"
+        removeShared()
+        action {
+            try {
+                shared = read()
+                listenOnOpen = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                throw Problem(e.message.orEmpty())
+            } catch (_: Exception) {
+                throw Problem("Couldn’t read that file. Try sharing it again.")
+            } finally {
+                watch()
+            }
+        }
+    }
+
     fun visibility(active: Boolean) {
         if (active == visible) return
         visible = active
         if (active) {
-            if (screen == Screen.Turn && !busy && draft.isBlank()) reset()
-            listenOnOpen = screen == Screen.Home || screen == Screen.Turn
+            if (screen == Screen.Turn && !busy && !openingResult && draft.isBlank()) reset()
+            listenOnOpen = !openingResult && (screen == Screen.Home || screen == Screen.Turn)
+            openingResult = false
             if (draft.isBlank()) writing = false
             watch()
         } else {
+            leaving()
             watcher?.cancel()
             if (mic != Mic.Off) cancelVoice()
         }
@@ -123,7 +187,7 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
                     if (result.turn != null || since == 0L) turn = result.turn
                     if (listenOnOpen && canRecord) {
                         listenOnOpen = false
-                        if (mic == Mic.Off && draft.isBlank() && !writing) listen()
+                        if (mic == Mic.Off && draft.isBlank() && !writing && suggestion == null) listen()
                     }
                     since = result.version
                     backoff = 1000L
@@ -161,7 +225,9 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
 
     fun home() {
         if (pending) return
+        leaving()
         cancelVoice()
+        if (screen == Screen.Turn) removeShared()
         notice = ""
         reset()
         listenOnOpen = !writing && draft.isBlank()
@@ -176,13 +242,14 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
 
     private fun reset() {
         selected = null
+        suggestion = null
         writerConflict = false
         turn = null
         screen = Screen.Home
         loading = false
     }
 
-    fun send(queue: Boolean = false) {
+    fun send(queue: Boolean = false, choice: String = "") {
         val question = draft.trim()
         if (question.isEmpty() || !canSubmit) return
         val target = activeTurn
@@ -192,28 +259,38 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
             target != null -> "steer"
             else -> "send"
         }
+        suggestion = null
         val previous = key
-        val payload = listOf(method, previous, target?.id, provider, question).joinToString("\u0000")
+        val payload = listOf(method, previous, target?.id, provider, question, choice).joinToString("\u0000")
         val id = retry?.takeIf { it.first == payload }?.second ?: Uuid.random().toString()
         retry = payload to id
         watcher?.cancel()
+        val previousTurn = turn
         if (target == null) turn = Turn(id, question, busy = true)
         action {
             try {
                 val sent = client!!.call(method, previous,
-                    text = question, provider = provider, request = id, turn = target)
+                    text = question, provider = provider, request = id, turn = target,
+                    focus = focus, choice = choice, shared = shared)
                 retry = null
+                if (sent.summary.isNotBlank() || sent.choices.isNotEmpty()) {
+                    turn = previousTurn
+                    if (sent.summary.isNotBlank()) draft = ""
+                    suggestion = sent
+                    return@action
+                }
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
                 draft = ""
                 selected = session
-                if (sent.turn != null) {
-                    turn = sent.turn
-                    draft = question
-                }
+                if (session.key.startsWith("codex:")) focus = session.key
+                if (sent.turn != null) turn = sent.turn
+                if (sent.turn != null && !sent.inspect) draft = question
+                else removeShared()
                 writerConflict = sent.writerConflict
                 screen = Screen.Turn
+                if (!visible) leaving()
             } catch (e: Exception) {
-                if (target == null) turn = null
+                turn = previousTurn
                 if (e is Problem) retry = null
                 throw e
             } finally {
@@ -311,9 +388,10 @@ class Remote(private val device: Device, private val scope: CoroutineScope) {
         screen = Screen.Pair
         connected = false
         computer = ""
+        focus = ""
         writing = false
         drafts.clear()
-        retry = null
+        removeShared()
     }
 
     fun close() {

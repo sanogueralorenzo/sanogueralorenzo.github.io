@@ -52,7 +52,7 @@ async function serve(req, res) {
       return reply(200, { text })
     }
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(415, {})
-    const input = JSON.parse((await body(req, 160000)).toString())
+    const input = JSON.parse((await body(req, 9 * 1024 * 1024)).toString())
     if (input.action === 'pair') {
       const device = typeof input.code === 'string' && pair(input.code)
       return device ? reply(200, { token: device }) : reply(401, { error: 'Link expired or already used. Create a new link.' })

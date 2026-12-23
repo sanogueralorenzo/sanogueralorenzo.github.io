@@ -13,6 +13,7 @@ class AndroidDevice(private val context: Context, private val permission: suspen
     override fun engine(certificate: String) = transport(certificate)
     override fun load() = if (credential.exists()) credential.readText() else ""
     override fun save(value: String) {
+        context.getSharedPreferences("results", Context.MODE_PRIVATE).edit().clear().apply()
         if (value.isEmpty()) credential.delete() else credential.writeText(value)
     }
 

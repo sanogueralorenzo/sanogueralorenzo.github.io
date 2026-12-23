@@ -39,6 +39,13 @@ fun Composer(remote: Remote) {
     }
     Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        remote.shared?.let { content ->
+            Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(content.name, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    fontSize = 15.sp, color = colors.onSurfaceVariant)
+                Action(Symbol.Close, !remote.pending) { remote.removeShared() }
+            }
+        }
         if (recording && remote.screen == Screen.Turn) Voice(remote, compact = true)
         when {
             writing && remote.screen == Screen.Turn -> Writing(remote)

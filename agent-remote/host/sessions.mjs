@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
-import { route } from './route.mjs'
+import { attach } from './sharing.mjs'
+import { intent, overview, route } from './route.mjs'
 import * as codex from './codex.mjs'
 
 const workspace = process.env.AGENT_REMOTE_CWD || process.cwd()
@@ -92,17 +93,20 @@ function scan() {
   return scanning
 }
 
-function wait(res, timeout) {
+function wait(res, timeout, ready = () => true) {
   return new Promise(resolve => {
     function wake() {
+      if (ready()) finish()
+    }
+    function finish() {
       clearTimeout(timer)
       waiting.delete(wake)
-      res.off('close', wake)
+      res.off('close', finish)
       resolve()
     }
-    const timer = setTimeout(wake, timeout)
+    const timer = setTimeout(finish, timeout)
     waiting.add(wake)
-    res.on('close', wake)
+    res.on('close', finish)
   })
 }
 
@@ -114,6 +118,10 @@ async function sync({ key, since = 0, force }, response) {
   if (scanningNow) await scan()
   const result = { computer, available, workspace }
   if (key) {
+    if (!sessions.has(key) && key.startsWith('codex:')) {
+      const session = await codex.find(key.slice(6))
+      if (session) update(session)
+    }
     if (!sessions.has(key)) throw Error('Thread no longer available. Describe the work again.')
     const [provider, id] = key.split(':')
     let turn = turns.get(key)
@@ -140,6 +148,20 @@ async function sync({ key, since = 0, force }, response) {
   }
   result.version = revision
   return result
+}
+
+async function attention(key, response) {
+  const current = turns.get(key)
+  if (current?.busy && !current.approvals?.length) {
+    await wait(response, current.local ? 25000 : 3000,
+      () => turns.get(key) !== current || !current.busy || current.approvals?.length)
+  }
+  if (response.destroyed) return
+  const result = await sync({ key }, response)
+  const turn = result?.turn
+  if (!turn || turn.stopped) return { done: true }
+  if (turn.busy && !turn.approval) return {}
+  return { done: true, turn }
 }
 
 function snapshot(run) {
@@ -192,34 +214,55 @@ function begin(session, question, request) {
   return run
 }
 
-async function send({ action, key, provider, text, request, turn }, response) {
-  const question = text?.trim()
+async function send({ action, key, provider, text, request, turn, shared, focus, choice }, response) {
+  let question = text?.trim()
   if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
   const automatic = !key && action === 'send'
+  const purpose = !shared && provider === 'codex' && action !== 'queue' && intent(question)
+  if (purpose === 'overview') return { summary: await overview() }
   if (automatic) {
     await scan()
     if (!available.includes(provider)) throw Error('Provider unavailable on host.')
     const recent = Array.from(sessions.values()).filter(s => s.key.startsWith(provider + ':'))
-    const match = await route(question, recent, provider)
-    if (response.destroyed) throw Error('Disconnected before sending.')
-    if (match) {
-      key = match.key
-      if (!sessions.has(key)) update(match)
-      const current = await sync({ key }, response)
-      if (!current) throw Error('Disconnected before sending.')
-      if (current.turn?.busy) return { key, turn: current.turn }
+    if (choice && choice !== 'new') key = choice
+    else if (choice !== 'new' && purpose && focus?.startsWith('codex:')) key = focus
+    else if (purpose === 'progress') {
+      const active = await codex.active()
+      if (!active.length) return { summary: 'No recent request on this device. Codex is idle.' }
+      if (active.length > 1) return { choices: active, inspect: true }
+      key = active[0].key
+    } else if (choice !== 'new') {
+      const match = await route(question, recent, provider)
+      if (Array.isArray(match)) {
+        for (const s of match) if (!sessions.has(s.key)) update(s)
+        return { choices: match }
+      }
+      if (match) {
+        key = match.key
+        if (!sessions.has(key)) update(match)
+      }
     }
+    if (response.destroyed) throw Error('Disconnected before sending.')
   }
+  if (key && (automatic || purpose === 'progress')) {
+    const current = await sync({ key }, response)
+    if (!current) throw Error('Disconnected before sending.')
+    if (purpose === 'progress') return { key, inspect: true, turn: current.turn }
+    if (current.turn?.busy) return { key, turn: current.turn }
+  }
+  if (shared && provider !== 'codex') throw Error('Sharing requires Codex.')
+  const content = shared && await attach(shared)
+  if (content) question += '\n\n' + content.text
   if (action === 'steer' || action === 'queue') {
     const run = turns.get(key)
     if (!key?.startsWith('codex:') || !run?.busy || !run.stop || run.id !== turn)
       throw Error('That turn ended. Review your draft before sending a new message.')
     const id = key.split(':')[1]
     if (action === 'queue') {
-      await codex.queue(id, question, request)
+      await codex.queue(id, question, request, content?.image)
       run.queued = true
     } else {
-      await codex.steer(id, turn, question, request)
+      await codex.steer(id, turn, question, request, content?.image)
       run.steers.push(question)
     }
     notify()
@@ -228,16 +271,16 @@ async function send({ action, key, provider, text, request, turn }, response) {
   const session = sessions.get(key)
   if (key) {
     if (!session) throw Error('That thread is unavailable. Describe the work again.')
-    if (await startTurn(session, question, request, false)) return { key }
+    if (await startTurn(session, question, request, false, content?.image)) return { key }
     if (!automatic) throw Error('Another Codex client owns this thread. Go back to send a separate request.')
   }
   const cwd = session?.cwd ?? workspace
   const newKey = provider + ':' + await providers[provider].create(cwd)
-  await startTurn({ key: newKey, cwd, title: question }, question, request, true)
+  await startTurn({ key: newKey, cwd, title: question }, question, request, true, content?.image)
   return { key: newKey, writerConflict: !!session }
 }
 
-async function startTurn(session, question, request, fresh) {
+async function startTurn(session, question, request, fresh, image) {
   const { key } = session
   if (session.busy || locks.has(key)) throw Error('This session is already working.')
   const [name, id] = key.split(':')
@@ -246,7 +289,7 @@ async function startTurn(session, question, request, fresh) {
   try {
     if (!fresh && name === 'codex' && !await codex.resume(id)) return false
     run = begin(session, question, request)
-    await providers[name].send(id, run, fresh)
+    await providers[name].send(id, run, fresh, image)
     notify()
     return true
   } catch (e) {
@@ -260,6 +303,7 @@ async function startTurn(session, question, request, fresh) {
 export async function handle(input, response) {
   const { action, key, request } = input
   if (action === 'sync') return sync(input, response)
+  if (action === 'attention') return attention(key, response)
   if (action === 'send' || action === 'steer' || action === 'queue') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
     if (!requests.has(request)) {
@@ -268,7 +312,8 @@ export async function handle(input, response) {
       setTimeout(() => requests.delete(request), 600000).unref()
     }
     const sent = await requests.get(request)
-    return { session: sessions.get(sent.key), turn: sent.turn, writerConflict: sent.writerConflict }
+    return { session: sessions.get(sent.key), turn: sent.turn, writerConflict: sent.writerConflict,
+      inspect: sent.inspect, summary: sent.summary, choices: sent.choices?.map(({ key, title }) => ({ key, title })) }
   }
   const session = sessions.get(key)
   if (!session) throw Error('Session no longer available.')

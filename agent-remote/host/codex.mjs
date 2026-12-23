@@ -110,13 +110,32 @@ export async function list(limit) {
   return data.filter(interactive).map(session)
 }
 
+export async function active() {
+  const { data: ids } = await request('thread/loaded/list', {})
+  const tasks = []
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data } = await request('thread/list', { ...history, limit: 100, includedThreadIds: ids.slice(i, i + 100) })
+    for (const thread of data) {
+      if (!interactive(thread) || thread.status.type !== 'active') continue
+      const waiting = thread.status.activeFlags.some(flag => flag === 'waitingOnApproval' || flag === 'waitingOnUserInput')
+      tasks.push({ ...session(thread), waiting })
+    }
+  }
+  return tasks
+}
+
+export async function find(id) {
+  const { data } = await request('thread/list', { ...history, limit: 1, includedThreadIds: [id] })
+  if (data[0] && interactive(data[0])) return session(data[0])
+}
+
 export async function search(searchTerm) {
   const { data } = await request('thread/search', { ...history, searchTerm, limit: 30 })
   return data.map(item => item.thread).filter(interactive).map(session)
 }
 
 function messageText(item) {
-  return item.content.map(i => i.text || '[Attachment]').join(' ')
+  return item.content.map(i => i.text).filter(Boolean).join(' ') || '[Attachment]'
 }
 
 export async function read(threadId) {
@@ -136,14 +155,20 @@ function interrupt(threadId, turnId) {
   return request('turn/interrupt', { threadId, turnId })
 }
 
-export async function steer(threadId, expectedTurnId, text, requestId) {
-  await request('turn/steer', { threadId, expectedTurnId, clientUserMessageId: 'remote-steer-' + requestId,
-    input: [{ type: 'text', text, text_elements: [] }] })
+function input(text, image) {
+  const parts = [{ type: 'text', text, text_elements: [] }]
+  if (image) parts.push({ type: 'image', url: image })
+  return parts
 }
 
-export async function queue(threadId, text, requestId) {
+export async function steer(threadId, expectedTurnId, text, requestId, image) {
+  await request('turn/steer', { threadId, expectedTurnId, clientUserMessageId: 'remote-steer-' + requestId,
+    input: input(text, image) })
+}
+
+export async function queue(threadId, text, requestId, image) {
   await request('thread/queue/add', { threadId, clientUserMessageId: 'remote-queue-' + requestId,
-    input: [{ type: 'text', text, text_elements: [] }] })
+    input: input(text, image) })
 }
 
 export async function hasQueue(threadId) {
@@ -172,10 +197,10 @@ export async function resume(threadId) {
   }
 }
 
-export async function send(threadId, run) {
+export async function send(threadId, run, fresh, image) {
   running.set(threadId, run)
   try {
-    const { turn } = await request('turn/start', { threadId, input: [{ type: 'text', text: run.question, text_elements: [] }] })
+    const { turn } = await request('turn/start', { threadId, clientUserMessageId: 'remote-' + run.id, input: input(run.question, image) })
     if (run.busy) track(threadId, run, turn.id)
   } catch (e) {
     running.delete(threadId)

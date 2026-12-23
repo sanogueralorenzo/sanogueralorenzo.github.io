@@ -3,6 +3,9 @@ package remote
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -10,12 +13,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 
-private val inline = Regex("""\*\*(.+?)\*\*|`([^`]+)`""")
+private val inline = Regex("""\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)]\((https?://[^\s)]+)\)|(https?://[^\s<>]+)""")
 
 @Composable
 fun Answer(value: String) {
     val tint = colors.surfaceVariant
-    val text = remember(value, tint) {
+    val link = colors.primary
+    val text = remember(value, tint, link) {
         buildAnnotatedString {
             var code = false
             val mono = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, background = tint)
@@ -34,8 +38,16 @@ fun Answer(value: String) {
                     for (match in inline.findAll(body)) {
                         append(body.substring(from, match.range.first))
                         val bold = match.groups[1]?.value
-                        withStyle(if (bold == null) mono else SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append(bold ?: match.groupValues[2])
+                        val url = match.groups[4]?.value ?: match.groups[5]?.value?.trimEnd('.', ',', ')')
+                        when {
+                            url != null -> {
+                                withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = link)))) {
+                                    append(match.groups[3]?.value ?: url)
+                                }
+                                if (match.groups[5] != null) append(match.value.drop(url.length))
+                            }
+                            bold != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }
+                            else -> withStyle(mono) { append(match.groupValues[2]) }
                         }
                         from = match.range.last + 1
                     }

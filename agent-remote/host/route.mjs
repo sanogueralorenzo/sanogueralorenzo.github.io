@@ -1,5 +1,5 @@
 import { basename } from 'node:path'
-import { search } from './codex.mjs'
+import { active, read, search } from './codex.mjs'
 
 const filler = new Set(('the and for are can you could would please let lets want need about from that this with where what ' +
   'were have has was our your its how into work working continue resume open find pick back again thread session ' +
@@ -7,6 +7,25 @@ const filler = new Set(('the and for are can you could would please let lets wan
 
 function words(text) {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(w => w.length >= 3 && !filler.has(w)) ?? []
+}
+
+export function intent(text) {
+  const phrase = text.toLowerCase().replace(/[’']/g, '').replace(/[.?!,]+$/g, '').trim()
+  if (/^(?:what (?:are you|is codex) (?:working on|doing)|whats (?:running|in progress|active)|show (?:my )?active (?:work|tasks))(?: right now| now)?$/.test(phrase)) return 'overview'
+  if (/^(?:how(?:s| is) (?:it|that|this)(?: going| coming along)?|(?:any|whats the) (?:updates?|progress|status)|(?:is|was) (?:that|it) (?:done|finished)|did (?:it|that) (?:work|finish))$/.test(phrase)) return 'progress'
+  if (/^(?:please )?(?:continue|keep going|try again|go ahead|do (?:it|that)|make (?:it|that) .+|(?:explain|show|fix|change|repeat|expand on|revert|undo) (?:it|that)(?: .+)?)$/.test(phrase)) return 'follow'
+}
+
+export async function overview() {
+  const tasks = await active()
+  if (!tasks.length) return 'Codex is idle.'
+  tasks.sort((a, b) => Number(b.waiting) - Number(a.waiting))
+  const lines = await Promise.all(tasks.map(async task => {
+    const turn = await read(task.key.slice(6)).catch(() => null)
+    const title = (turn?.question || task.title).replace(/\s+/g, ' ').slice(0, 100)
+    return (task.waiting ? 'Needs input · ' : 'Working · ') + title
+  }))
+  return lines.join('\n\n')
 }
 
 export async function route(text, recent, provider) {
@@ -35,9 +54,13 @@ export async function route(text, recent, provider) {
     const phrase = phrases.some(p => title.join(' ').includes(p) || project.join(' ').includes(p))
     if (!hits && !phrase && named < 3) continue
     const exact = title.length >= 2 && (' ' + query.join(' ') + ' ').includes(' ' + title.join(' ') + ' ')
-    ranked.push({ session, score: hits * 3 + named + (exact ? 4 : 0) })
+    ranked.push({ session, score: hits * 3 + named + (exact ? 4 : 0), named })
   }
   ranked.sort((a, b) => b.score - a.score)
   const [best, next] = ranked
-  if (best && (!next || best.score >= next.score + 2)) return best.session
+  if (!best) return
+  if (!next || best.score >= next.score + 2) return best.session
+  if (next.score >= 4 || (best.named >= 3 && next.named >= 3)) {
+    return ranked.filter(item => best.score - item.score < 2).slice(0, 3).map(item => item.session)
+  }
 }

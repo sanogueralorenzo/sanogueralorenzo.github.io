@@ -10,12 +10,16 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Serializable
-data class Session(val key: String, val busy: Boolean = false)
+data class SharedContent(val name: String, val type: String = "", val data: String = "")
+
+@Serializable
+data class Session(val key: String, val busy: Boolean = false, val title: String = "")
 
 @Serializable
 data class Turn(
@@ -41,6 +45,10 @@ data class Result(
     val available: List<String> = emptyList(),
     val session: Session? = null,
     val writerConflict: Boolean = false,
+    val inspect: Boolean = false,
+    val done: Boolean = false,
+    val summary: String = "",
+    val choices: List<Session> = emptyList(),
     val version: Long = 0,
     val text: String = "",
     val turn: Turn? = null
@@ -98,6 +106,9 @@ class Connection(device: Device, link: String) {
         request: String = "",
         turn: Turn? = null,
         allow: Boolean = false,
+        focus: String = "",
+        choice: String = "",
+        shared: SharedContent? = null,
         recording: Recording? = null
     ): Result {
         val response = client.post(origin + if (recording == null) "/api" else "/dictate") {
@@ -114,6 +125,9 @@ class Connection(device: Device, link: String) {
                     put("since", since)
                     put("force", force)
                     put("text", text)
+                    if (focus.isNotBlank()) put("focus", focus)
+                    if (choice.isNotBlank()) put("choice", choice)
+                    if (shared != null) put("shared", json.encodeToJsonElement(shared))
                     put("provider", provider)
                     put("request", request)
                     put("turn", turn?.id)

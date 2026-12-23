@@ -1,6 +1,7 @@
 package remote
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -9,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -39,8 +41,11 @@ fun Conversation(remote: Remote, wide: Boolean) {
                         Spacer(Modifier.height(16.dp))
                     }
                     if (turn.question.isNotBlank()) SelectionContainer {
-                        if (turn.question.length < 145) Heading(turn.question, wide)
-                        else Text(turn.question, fontSize = 22.sp, lineHeight = 30.sp)
+                        var expanded by remember { mutableStateOf(false) }
+                        val prompt = turn.question.substringBefore("\nShared file: ").trim()
+                        Text(prompt, Modifier.clickable { expanded = !expanded },
+                            maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                            fontSize = 18.sp, lineHeight = 25.sp, color = colors.onSurfaceVariant)
                     }
                     turn.steers.forEach { correction ->
                         Spacer(Modifier.height(12.dp))
@@ -62,7 +67,10 @@ fun Conversation(remote: Remote, wide: Boolean) {
                         }, color = colors.onSurfaceVariant, fontSize = 13.sp)
                     }
                     Spacer(Modifier.height(12.dp))
-                    if (turn.answer.isNotEmpty()) SelectionContainer { Answer(turn.answer) }
+                    if (turn.answer.isNotEmpty()) SelectionContainer {
+                        if (!turn.busy && turn.answer.length < 120 && turn.answer.none { it in "*/#`\n" }) Heading(turn.answer, wide)
+                        else Answer(turn.answer)
+                    }
                     if (turn.error.isNotEmpty()) Text(turn.error, color = colors.error)
                     if (!turn.busy && turn.answer.isEmpty() && turn.error.isBlank() && !turn.stopped) {
                         Text("No reply in this turn.", color = colors.onSurfaceVariant)
