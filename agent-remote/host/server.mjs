@@ -8,7 +8,7 @@ import { handle, dictate } from './sessions.mjs'
 
 const web = new URL('../shared/build/dist/wasmJs/productionExecutable/', import.meta.url)
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.svg': 'image/svg+xml' }
+  '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.xml': 'application/xml' }
 
 async function body(req, limit) {
   const chunks = []
@@ -33,7 +33,7 @@ async function serve(req, res) {
     const path = req.url.split('?')[0]
     if (req.method === 'GET') {
       const name = path === '/' ? 'index.html' : path.slice(1)
-      if (!/^(?:composeResources\/[a-zA-Z0-9._-]+\/font\/)?[a-zA-Z0-9._-]+$/.test(name) || !types[extname(name)]) return reply(404, {})
+      if (!/^(?:composeResources\/remote\.resources\/(?:font|drawable)\/)?[a-zA-Z0-9._-]+$/.test(name) || !types[extname(name)]) return reply(404, {})
       const file = await readFile(new URL(name, web)).catch(() => null)
       if (!file) return reply(404, { error: 'Build the web app first.' })
       res.writeHead(200, { 'Content-Type': types[extname(name)], 'Cache-Control': 'no-cache' })

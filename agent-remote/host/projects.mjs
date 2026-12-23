@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { roots } from './config.mjs'
 
 function projectRoot(cwd) {
@@ -23,6 +23,18 @@ function projectRoot(cwd) {
   } catch {
     return
   }
+}
+
+function projectName(id, paths) {
+  if (id === homedir()) return 'Home'
+  const repo = paths.filter(path => path !== homedir() && id.startsWith(path + sep)).sort().at(-1) ?? id
+  let base = dirname(repo)
+  let name = relative(base, id)
+  while (base !== homedir() && base !== dirname(base) && paths.some(path => path !== id && path.endsWith(sep + name))) {
+    base = dirname(base)
+    name = relative(base, id)
+  }
+  return name || 'Root'
 }
 
 export function projectList(sessions, available) {
@@ -49,16 +61,7 @@ export function projectList(sessions, available) {
     const folder = projectRoot(root)
     if (folder && !groups.has(folder)) groups.set(folder, [])
   }
-  const projects = []
-  for (const [id, sessions] of groups) {
-    const name = id === homedir() ? 'Home' : basename(id) || id
-    projects.push({ id, name, sessions })
-  }
-  const names = projects.map(p => p.name)
-  for (const project of projects) {
-    if (names.indexOf(project.name) !== names.lastIndexOf(project.name)) {
-      project.name = project.id
-    }
-  }
+  const paths = [...groups.keys()]
+  const projects = paths.map(id => ({ id, name: projectName(id, paths), sessions: groups.get(id) }))
   return { pinned, projects, other }
 }

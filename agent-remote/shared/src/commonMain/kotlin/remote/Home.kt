@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.jetbrains.compose.resources.painterResource
+import remote.resources.Res
+import remote.resources.chatgpt
 
 private const val PreviewCount = 2
 
@@ -120,7 +124,8 @@ private fun StartButton(remote: Remote, project: Project, provider: String) {
 @Composable
 private fun ProviderIcon(provider: String) {
     if (provider.startsWith("claude")) Glyph(Symbol.Claude, colors.primary, 17)
-    else Glyph(Symbol.Terminal, colors.onSurface, 17)
+    else Icon(painterResource(Res.drawable.chatgpt), contentDescription = null,
+        modifier = Modifier.size(17.dp).requiredSize(34.dp), tint = colors.onSurface)
     when (val instance = provider.substringAfter('-', "")) {
         "" -> Unit
         "work" -> Glyph(Symbol.Work, colors.onSurfaceVariant, 14)
