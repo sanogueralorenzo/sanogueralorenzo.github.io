@@ -86,7 +86,6 @@ class Remote(
     internal var visible by mutableStateOf(false)
         private set
     private var nextResult: String? = null
-    private var retry: Outgoing? = null
     val editor get() = drafts.getOrPut(key) { Draft() }
     private val busy get() = pending || turn?.busy == true || selected?.busy == true
     internal var sending by mutableStateOf<Turn?>(null)
@@ -200,7 +199,7 @@ class Remote(
 
     fun removeShared() {
         editor.shared = null
-        retry = null
+        editor.retry = null
     }
 
     internal fun recordAudio() {
@@ -208,7 +207,7 @@ class Remote(
         val draft = editor
         voice.start { clip ->
             draft.shared = clip
-            retry = null
+            draft.retry = null
         }
     }
 
@@ -222,7 +221,7 @@ class Remote(
                 val content = device.pick(source) ?: return@launch
                 if (draft === editor) {
                     draft.shared = content
-                    retry = null
+                    draft.retry = null
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -386,25 +385,26 @@ class Remote(
     }
 
     internal fun send(choice: String = "") {
-        val question = editor.text.trim()
+        val draft = editor
+        val question = draft.text.trim()
         if (question.isEmpty() || !canSubmit) return
         val target = activeTurn
         val connection = client ?: return
         val message = Outgoing(
             key = key, text = question, provider = targetProvider, project = destination?.id,
-            focus = focus, choice = choice, shared = shared, turn = target?.id
+            choice = choice, shared = draft.shared
         )
-        val outgoing = retry?.takeIf { it == message } ?: message
-        retry = outgoing
+        val outgoing = draft.retry?.takeIf { it == message } ?: message
+        draft.retry = outgoing
         suggestion = null
         watcher?.cancel()
         sending = outgoing.preview(target)
         action {
             try {
-                val sent = outgoing.deliver(connection)
-                retry = null
+                val sent = outgoing.deliver(connection, focus, target?.id)
+                draft.retry = null
                 if (sent.summary.isNotBlank() || sent.choices.isNotEmpty()) {
-                    if (sent.summary.isNotBlank()) editor.text = ""
+                    if (sent.summary.isNotBlank()) draft.text = ""
                     suggestion = sent
                     return@action
                 }
@@ -412,8 +412,8 @@ class Remote(
                 val transferDraft = sent.turn != null && !sent.inspect
                 val keepBoth = transferDraft && drafts[session.key]?.empty == false
                 if (!keepBoth) {
-                    editor.text = ""
-                    editor.shared = null
+                    draft.text = ""
+                    draft.shared = null
                 }
                 destination = null
                 select(session)
@@ -427,7 +427,7 @@ class Remote(
                 writerConflict = sent.writerConflict
                 if (!visible) leaving()
             } catch (e: Exception) {
-                if (e is Problem) retry = null
+                if (e is Problem) draft.retry = null
                 throw e
             } finally {
                 sending = null
@@ -505,7 +505,6 @@ class Remote(
         directory = Directory()
         preference = null
         drafts.clear()
-        retry = null
     }
 
     fun close() {

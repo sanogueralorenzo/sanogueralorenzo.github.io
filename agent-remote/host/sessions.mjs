@@ -390,11 +390,15 @@ export async function handle(input, response) {
   } else if (['removeQueued', 'editQueued', 'steer'].includes(action) && input.queuedId && run && run.id === input.turn &&
       (run.busy && run.stop || run.stopped && action !== 'steer')) {
     const [name, id] = key.split(':')
+    const lock = key + ':' + input.queuedId
+    if (locks.has(lock)) throw Error('This queued message is being changed. Review it and try again.')
+    locks.add(lock)
     try {
       const hasPrompt = !!run.question
       const text = await providers[name].changeQueue(id, input)
       if (action === 'steer' && hasPrompt) run.steers.push(text)
     } finally {
+      locks.delete(lock)
       run.queue = undefined
       notify(run)
     }

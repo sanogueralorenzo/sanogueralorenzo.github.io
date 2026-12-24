@@ -24,10 +24,8 @@ internal data class Outgoing(
     val text: String,
     val provider: String,
     val project: String?,
-    val focus: String,
     val choice: String,
-    val shared: SharedContent?,
-    val turn: String?
+    val shared: SharedContent?
 ) {
     private val id = Uuid.random().toString()
 
@@ -37,7 +35,7 @@ internal data class Outgoing(
         else active.copy(queue = active.queue + QueuedMessage("", prompt))
     }
 
-    suspend fun deliver(connection: Connection): HostReply {
+    suspend fun deliver(connection: Connection, focus: String, turn: String?): HostReply {
         val action = if (turn == null) "send" else "queue"
         try {
             return connection.call(action, key) {

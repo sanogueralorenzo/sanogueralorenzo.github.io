@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import remote.composer.Outgoing
 
 private val token = Regex("""```[\s\S]*?(?:```|$)|`[^`\n]*`|\[[^\]\n]+\]\([^)\n]+\)|\bhttps?://[^\s<>`"]+""", RegexOption.IGNORE_CASE)
 
@@ -27,6 +28,7 @@ private fun String.webAddress(): String? {
 }
 
 class Draft {
+    internal var retry: Outgoing? = null
     val input = TextFieldState()
     var shared by mutableStateOf<SharedContent?>(null)
     val empty get() = shared == null && text.isEmpty()
