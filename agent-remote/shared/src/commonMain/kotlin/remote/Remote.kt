@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
@@ -155,7 +154,7 @@ class Remote(
     internal suspend fun loadProjects() {
         val connection = client ?: return
         try {
-            connection.updates("").first().home?.let { directory = it }
+            connection.call("home").home?.let { directory = it }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -434,6 +433,7 @@ class Remote(
                 if (queuedId != null) put("queuedId", queuedId)
             }
         }
+        if (name == "removeQueued") watch(true)
     }
 
     fun finish(review: Boolean = false) {

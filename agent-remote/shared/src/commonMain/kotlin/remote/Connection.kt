@@ -87,6 +87,7 @@ data class HostReply(
     val summary: String = "",
     val choices: List<Session> = emptyList(),
     val version: Long = 0,
+    val watching: Boolean = false,
     val append: Boolean = false,
     val text: String = "",
     val turn: Turn? = null
@@ -171,12 +172,9 @@ class Connection(device: Device, link: String) {
     ): Flow<HostReply> {
         var backoff = 1000L
         return channelFlow {
-            if (key.isEmpty()) {
-                send(call("home") { put("homeVersion", homeVersion) })
-                return@channelFlow
-            }
             client.preparePost(origin + "/api") {
                 request(if (attention) "attention" else "watch", key) {
+                    if (key.isEmpty()) put("homeVersion", homeVersion)
                     if (force) put("force", true)
                 }
                 timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
@@ -189,7 +187,7 @@ class Connection(device: Device, link: String) {
                     backoff = 1000L
                     val update = json.decodeFromString<HostReply>(line)
                     send(update)
-                    if (attention || update.turn?.busy != true && update.session?.busy != true) return@execute
+                    if (!update.watching) return@execute
                 }
             }
         }.retryWhen { cause, _ ->

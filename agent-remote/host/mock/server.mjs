@@ -63,17 +63,16 @@ function app(req, res) {
     res.writeHead(503, { 'Content-Type': 'application/json' })
     return res.end(JSON.stringify({ error: 'Dictation is offline in the mock host.' }))
   }
-  if (path === '/api' && req.method === 'POST') {
-    const timer = setTimeout(() => {
-      clients.add(res)
-      update('Client connected')
-    }, 150)
-    res.once('close', () => {
-      clearTimeout(timer)
-      if (clients.delete(res)) update('Client disconnected')
-    })
-  }
-  return serve(req, res)
+  return serve(req, res, trackStream)
+}
+
+function trackStream(res) {
+  clients.add(res)
+  update('Client connected')
+  res.once('close', () => {
+    clients.delete(res)
+    update('Client disconnected')
+  })
 }
 
 async function body(req, limit) {
@@ -122,7 +121,7 @@ const server = createServer(async (req, res) => {
         return res.end(link)
       }
       if (command.action === 'disconnect') {
-        for (const stream of clients) if (stream.headersSent) stream.destroy()
+        for (const stream of clients) stream.destroy()
       } else {
         const pending = requests.get(command.id)
         if (!pending) throw Error('This request has ended.')

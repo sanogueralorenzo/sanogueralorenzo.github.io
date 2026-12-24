@@ -55,13 +55,14 @@ With `--tailscale`, the host tries to reconnect a stopped Tailscale client at st
 
 - **Resume** returns to the last conversation on this device or browser tab. Go back to Home to start there next time.
 - **Home** opens with the latest three conversations. Swipe up or tap the divider to expand. Use the tabs above the composer for **Recent**, **All**, or **Other** (unconfigured folders). Recent and All show pins first. Pull down at the top to collapse.
-- **Home** refreshes once when opened or resumed. A conversation streams updates while work is running and disconnects when it finishes or you leave the screen.
+- **Home** refreshes on open or resume. While the host is managing work, it streams changes to the list, including approval requests and completions. Home and conversation streams close when idle or offscreen.
 - **Settings → Recent window** defaults to 12 hours. Choose 6, 12, 24, or 48 hours on each device.
 - **New conversation** — Tap **+**, keep the default provider or choose another, then tap a folder. Sending starts a fresh thread there. Unsent replies stay with their original threads.
 - **Routing** uses the request on Home. “New thread” starts fresh and “Last thread” resumes the latest. An open conversation keeps its provider and folder. If another client holds the write lock, an automatic match starts separately in that folder.
 - **Dictation** uses ChatGPT. The arrow sends, × cancels, and the square appends speech to existing text for review. Leaving the app cancels recording.
 - **Delivery** checks for a receipt after a lost response. Unconfirmed messages stay in the draft. Allow mobile notifications for results and approvals while away. Tap to open the task. Background delivery can be delayed.
-- **Codex** queues follow-ups while working. Send with the arrow or ⌘/Ctrl + Enter. Tap **Steer** beside a queued message to use it in the current turn. The square stops the task. While typing, use **+ → Stop task**. “How’s that going?” and “What are you working on?” check status without starting a turn.
+- **Codex** queues follow-ups while working. Send with the arrow or ⌘/Ctrl + Enter. Tap **Steer** to use a queued message in the current turn. Stop with the square or **+ → Stop task**. Codex keeps queued messages after Stop. Tap **Remove** to discard one before sending again.
+- **Status** — “How’s that going?” and “What are you working on?” check progress without starting a turn.
 - **Codex attachments** — Tap **+** to record **Audio**, capture a photo or **Video** on supported devices, choose photos and videos from **Gallery**, or select an existing recording or document from **Files**. Stop an audio recording to attach it. The composer mic still dictates text.
 - **Limits** — Send one file with a message. The audio recorder stops and attaches the clip after two minutes. Audio and video files can be up to 24 MB. PNG, JPEG, WebP, PDF, DOCX and text files can be up to 6 MB. Clips and documents stay in `~/.agent-remote/shared` for about a day and require host file access. Android also accepts shared links and files.
 

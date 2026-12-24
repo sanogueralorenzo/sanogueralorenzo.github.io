@@ -231,11 +231,15 @@ export function codex(name, home) {
     return messages
   }
 
+  async function removeQueued(threadId, queuedSubmissionId) {
+    const { deleted } = await request('thread/queue/delete', { threadId, queuedSubmissionId })
+    if (!deleted) throw Error('That message is no longer queued.')
+  }
+
   async function steer(threadId, expectedTurnId, queuedSubmissionId) {
     for await (const item of submissions(threadId)) {
       if (item.id !== queuedSubmissionId) continue
-      const { deleted } = await request('thread/queue/delete', { threadId, queuedSubmissionId })
-      if (!deleted) break
+      await removeQueued(threadId, queuedSubmissionId)
       const submission = { threadId, input: item.input, clientUserMessageId: item.clientUserMessageId,
         responsesapiClientMetadata: item.responsesapiClientMetadata }
       try {
@@ -305,5 +309,5 @@ export function codex(name, home) {
     throw Error('Sign into Codex again on the host.')
   }
 
-  return { events, list, active, find, search, read, watchTurn, steer, queue, queued, create, track, resume, send, dictate }
+  return { events, list, active, find, search, read, watchTurn, steer, queue, queued, removeQueued, create, track, resume, send, dictate }
 }

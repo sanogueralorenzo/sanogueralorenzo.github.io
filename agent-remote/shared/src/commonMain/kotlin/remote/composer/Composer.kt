@@ -139,9 +139,10 @@ private fun QueuedMessages(remote: Remote, messages: List<QueuedMessage>) {
                 Glyph(Symbol.Working, colors.onSurfaceVariant, 16)
                 Text(message.preview, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = colors.onSurfaceVariant, fontSize = 14.sp)
+                val stopped = remote.turn?.stopped == true
                 TextButton(enabled = message.id.isNotEmpty() && remote.canSubmit,
-                    onClick = { remote.command("steer", queuedId = message.id) }) {
-                    Text("Steer", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    onClick = { remote.command(if (stopped) "removeQueued" else "steer", queuedId = message.id) }) {
+                    Text(if (stopped) "Remove" else "Steer", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }

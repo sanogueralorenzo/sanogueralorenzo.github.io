@@ -21,7 +21,7 @@ async function body(req, limit) {
   return Buffer.concat(chunks)
 }
 
-export async function serve(req, res) {
+export async function serve(req, res, onStream) {
   const reply = (status, obj) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     res.end(JSON.stringify(obj))
@@ -65,6 +65,7 @@ export async function serve(req, res) {
       return reply(200, {})
     }
     if (input.action === 'watch' || input.action === 'attention') {
+      onStream?.(res)
       for await (const update of updates(input, res)) {
         if (res.destroyed) return
         if (!allowed(token)) return res.end()

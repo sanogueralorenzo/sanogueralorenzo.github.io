@@ -24,6 +24,7 @@ const scanning = new Map()
 let revision = Date.now()
 let directoryVersion = revision
 let scheduled
+const batchMs = 120
 
 for (const [name, api] of Object.entries(providers)) {
   if (!api.events) continue
@@ -58,7 +59,7 @@ function notify(run, recents = false) {
   if (waiters.size && !scheduled) scheduled = setTimeout(() => {
     scheduled = null
     for (const wake of waiters) wake()
-  }, 120)
+  }, batchMs)
 }
 
 async function refresh(name) {
@@ -75,6 +76,7 @@ async function refresh(name) {
     seen.add(s.key)
     const run = turns.get(s.key)
     const old = sessions.get(s.key)
+    if (run?.local && run.stopped && !s.busy && old.updated > s.updated) s.updated = old.updated
     const recent = old?.updated > s.updated && Date.now() - old.updated < 5000
     if (recent || (run?.busy && run.local)) {
       if (s.title !== old.title || s.pinned !== old.pinned) {
@@ -141,10 +143,11 @@ async function readTurn(key, force) {
   const version = current?.version
   let turn = current
   if (!turn || (!turn.local && (force || session.busy))) turn = await api.read(id) ?? current
-  if (api.queued && turn?.busy) {
-    turn.queue = !force && current?.id === turn.id && current.queue ? current.queue : await api.queued(id)
-  }
-  if (turns.get(key) !== current || current?.version !== version) return turns.get(key)
+  const includeQueue = api.queued && (turn?.busy || turn?.stopped)
+  const cached = !force && current?.id === turn?.id && current?.queue
+  const queue = includeQueue ? cached || await api.queued(id) : undefined
+  if (turns.get(key) !== current || current?.version !== version) return readTurn(key, false)
+  if (includeQueue) turn.queue = queue
   if (turn === current || (current && isDeepStrictEqual(snapshot(current), snapshot(turn)))) return current
   const busyChanged = api.track && session.busy !== turn.busy
   if (busyChanged) {
@@ -167,8 +170,42 @@ function home(version) {
   return result
 }
 
-export async function* updates({ action, key, force }, response) {
+async function* changes(response, ready) {
+  while (!response.destroyed && !ready()) {
+    await wait(response, 45000, ready)
+    if (!response.destroyed && !ready()) yield null
+  }
+}
+
+function queueHandoff(key, run, response) {
+  if (!run?.local || run.stopped || response.destroyed) return
+  if (run.busy && run.question || !run.busy && run.queue?.length === 0) return
+  if (!providers[key.split(':')[0]].queued) return
+  const elapsed = Date.now() - sessions.get(key).updated
+  const limit = run.queue?.length ? 1000 : batchMs
+  if (elapsed < limit) return wait(response, limit - elapsed, () => turns.get(key) !== run || run.busy && run.question)
+}
+
+async function* homeUpdates(response, version) {
+  await scan()
+  while (!response.destroyed) {
+    for (const [key, run] of turns) {
+      const handoff = queueHandoff(key, run, response)
+      if (handoff) await handoff
+    }
+    if (response.destroyed) return
+    const watching = [...turns.values()].some(run => run.local && run.busy)
+    const result = home(version)
+    version = result.version
+    yield { ...result, watching }
+    if (!watching) return
+    yield* changes(response, () => directoryVersion !== version)
+  }
+}
+
+export async function* updates({ action, key, force, homeVersion }, response) {
   const attention = action === 'attention'
+  if (action === 'watch' && !key) return yield* homeUpdates(response, homeVersion)
   if (!key) throw Error('Missing thread.')
   const [name, id] = key.split(':')
   if (!providers[name]) throw Object.assign(Error('This agent is no longer configured.'), { status: 404 })
@@ -180,8 +217,11 @@ export async function* updates({ action, key, force }, response) {
     while (!response.destroyed) {
       changed = false
       const run = await readTurn(key, force)
+      const handoff = queueHandoff(key, run, response)
+      if (handoff) await handoff
       if (response.destroyed) return
       force = false
+      if (run !== turns.get(key)) continue
       const session = sessions.get(key)
       const version = run?.version
       const busy = run?.busy || session.busy
@@ -201,7 +241,7 @@ export async function* updates({ action, key, force }, response) {
         const append = !!turn && previous?.id === turn.id && turn.answer.startsWith(previous.answer)
         const data = append ? { ...turn, answer: turn.answer.slice(previous.answer.length) } : turn
         previous = turn
-        yield { ...info(), session, turn: data, append }
+        yield { ...info(), session, turn: data, append, watching: !!busy }
         if (!busy) return
       }
       function ready() {
@@ -209,10 +249,7 @@ export async function* updates({ action, key, force }, response) {
         if (attention) return run ? !run.busy || run.approvals?.length : !session.busy
         return version !== run?.version
       }
-      while (!response.destroyed && !ready()) {
-        await wait(response, 45000, ready)
-        if (!response.destroyed && !ready()) yield null
-      }
+      yield* changes(response, ready)
     }
   } finally {
     watcher?.close()
@@ -311,6 +348,11 @@ export async function handle(input, response) {
       turns.delete(key)
       notify(run)
     }
+  } else if (action === 'removeQueued' && run?.stopped && run.id === input.turn && input.queuedId) {
+    const [name, id] = key.split(':')
+    await providers[name].removeQueued(id, input.queuedId)
+    run.queue = undefined
+    notify(run)
   } else if (action === 'steer' && run?.busy && run.stop && run.id === input.turn && input.queuedId) {
     const [name, id] = key.split(':')
     try {
