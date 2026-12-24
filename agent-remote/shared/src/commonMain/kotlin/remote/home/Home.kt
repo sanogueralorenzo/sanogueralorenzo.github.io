@@ -29,6 +29,7 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,8 +84,13 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
         LaunchedEffect(sheet, remote.expanded) {
             if (sheet.settledValue != remote.expanded) sheet.animateTo(remote.expanded, SheetMotion)
         }
+        val focus = LocalFocusManager.current
+        val keyboard = WindowInsets.ime
         LaunchedEffect(sheet) {
-            snapshotFlow { sheet.settledValue }.drop(1).collect { remote.expanded = it }
+            snapshotFlow { sheet.settledValue }.drop(1).collect { expanded ->
+                remote.expanded = expanded
+                if (expanded && keyboard.getBottom(density) > 0) focus.clearFocus()
+            }
         }
         Box(Modifier.fillMaxSize()
             .anchoredDraggable(sheet, Orientation.Vertical, flingBehavior = gestures)
