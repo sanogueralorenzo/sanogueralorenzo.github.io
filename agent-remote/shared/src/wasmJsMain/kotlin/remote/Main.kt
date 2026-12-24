@@ -22,6 +22,7 @@ private external fun stopRecording(ready: (String, String) -> Unit, failed: () -
 private external fun cancelRecording()
 
 private object BrowserDevice : Device {
+    override val reduceMotion get() = kotlinx.browser.window.matchMedia("(prefers-reduced-motion: reduce)").matches
     override val cameraAvailable get() = cameraAvailableOnDevice()
     override suspend fun pick(source: Attachment) = pickAttachmentResult { pickAttachment(source.name, it) }
 

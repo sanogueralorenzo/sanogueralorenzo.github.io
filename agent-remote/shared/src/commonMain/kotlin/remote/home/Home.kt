@@ -51,7 +51,7 @@ fun Home(remote: Remote) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 24.dp, top = 4.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Brand(24)
+            if (remote.expanded) Brand(24)
             Spacer(Modifier.weight(1f))
             Action(Symbol.Settings) { remote.settings() }
         }
@@ -65,7 +65,11 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
     val directory = remote.directory
     val scope = rememberCoroutineScope()
     BoxWithConstraints(modifier.clipToBounds()) {
-        if (!remote.visible || directory.latest.isEmpty()) return@BoxWithConstraints
+        if (!remote.visible) return@BoxWithConstraints
+        if (directory.latest.isEmpty()) {
+            if (remote.connected) HomeHare(remote, maxHeight) { 0f }
+            return@BoxWithConstraints
+        }
         val now by produceState(Clock.System.now().toEpochMilliseconds()) {
             while (true) {
                 delay(30000)
@@ -74,7 +78,8 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
         }
         val density = LocalDensity.current
         val row = with(density) { maxOf(RecentHeight, 20.sp.toDp() + 16.dp) }
-        val travel = with(density) { (maxHeight - HandleHeight - row * directory.latest.size).toPx().coerceAtLeast(1f) }
+        val space = maxHeight - HandleHeight - row * directory.latest.size
+        val travel = with(density) { space.toPx().coerceAtLeast(1f) }
         val sheet = remember(travel) {
             AnchoredDraggableState(remote.expanded, DraggableAnchors { true at 0f; false at travel })
         }
@@ -94,6 +99,9 @@ private fun ConversationSheet(remote: Remote, modifier: Modifier) {
                     while (true) gestures.onPointerEvent(awaitPointerEvent())
                 }
             }) {
+            if (remote.connected && space >= 136.dp) {
+                HomeHare(remote, space) { sheet.progress(false, true) }
+            }
             Column(Modifier.fillMaxSize().graphicsLayer { translationY = sheet.requireOffset() }) {
                 SheetHandle(sheet) { scope.launch { sheet.animateTo(!sheet.targetValue, SheetMotion) } }
                 Box(Modifier.fillMaxSize()) {

@@ -26,6 +26,17 @@ class DesktopDevice : Device {
     private var buffer = ByteArrayOutputStream()
     private val settings = Preferences.userRoot().node("com/sanogueralorenzo/agentremote")
 
+    override val reduceMotion by lazy {
+        if (System.getProperty("os.name").startsWith("Mac")) {
+            runCatching {
+                val command = ProcessBuilder("/usr/bin/defaults", "read", "com.apple.universalaccess", "reduceMotion")
+                command.redirectError(ProcessBuilder.Redirect.DISCARD).start().inputStream.bufferedReader().use {
+                    it.readLine() == "1"
+                }
+            }.getOrDefault(false)
+        } else java.awt.Toolkit.getDefaultToolkit().getDesktopProperty("win.animation.enabled") == false
+    }
+
     override val cameraAvailable = false
 
     override suspend fun pick(source: Attachment): SharedContent? {

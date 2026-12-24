@@ -33,6 +33,7 @@ interface Phone {
 }
 
 private class IOSDevice(val phone: Phone) : Device {
+    override val reduceMotion get() = platform.UIKit.UIAccessibilityIsReduceMotionEnabled()
     override val cameraAvailable get() = phone.cameraAvailable()
     override suspend fun pick(source: Attachment) = pickAttachmentResult { phone.pick(source.name, it) }
 

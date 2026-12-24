@@ -51,7 +51,8 @@ Pairing links expire after five minutes and work once. A paired device can run r
 
 ## Use
 
-- **Home** opens with the latest three conversations. Swipe up or tap the divider to expand. Use the tabs above the composer for **Recent**, **All**, or **Other** (unconfigured folders). Recent and All show pins first. Pull down at the top to collapse.
+- **Home** opens with the latest three conversations. The hare rests when idle, runs while work is underway, and perks up when a conversation needs your input.
+- **History** opens when you swipe up or tap the divider. Choose **Recent**, **All**, or **Other** (unconfigured folders). Recent and All show pins first. Pull down at the top to collapse.
 - **Updates** refresh once when you open or return to Home or a conversation. A working conversation stays live until it finishes. On mobile, a result or approval also refreshes Home if it’s visible.
 - **Settings → Recent window** defaults to 12 hours. Choose 6, 12, 24, or 48 hours on each device.
 - **New conversation** — Tap **+**, keep the default provider or choose another, then tap a folder. Sending starts a fresh thread there. Unsent replies stay with their original threads.
