@@ -54,7 +54,7 @@ With `--tailscale`, the host tries to reconnect a stopped Tailscale client at st
 ## Use
 
 - **Home** opens with the latest three conversations. Swipe up or tap the divider to expand. Use the tabs above the composer for **Recent**, **All**, or **Other** (unconfigured folders). Recent and All show pins first. Pull down at the top to collapse.
-- **Updates** refresh once when you open or return to Home or a conversation. A working conversation stays live until it finishes. On mobile, a result or approval also refreshes Home if it’s visible.
+- **Updates** stream over HTTPS while Home or a conversation is visible. The host watches local CLI history for changes. Returning to the app refreshes the current view.
 - **Settings → Recent window** defaults to 12 hours. Choose 6, 12, 24, or 48 hours on each device.
 - **New conversation** — Tap **+**, keep the default provider or choose another, then tap a folder. Sending starts a fresh thread there. Unsent replies stay with their original threads.
 - **Routing** uses the request on Home. “New thread” starts fresh and “Last thread” resumes the latest. An open conversation keeps its provider and folder. If another client holds the write lock, an automatic match starts separately in that folder.

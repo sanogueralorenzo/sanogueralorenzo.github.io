@@ -46,6 +46,14 @@ export function codex(name, home) {
         events.emit('queue', p.threadId)
         return
       }
+      if (method === 'thread/status/changed' || method === 'thread/reverted') {
+        events.emit('history', p.threadId)
+        return
+      }
+      if (['thread/started', 'thread/name/updated', 'thread/archived', 'thread/unarchived', 'thread/deleted'].includes(method)) {
+        events.emit('history')
+        return
+      }
       const run = running.get(p?.threadId)
       if (!run && (method === 'turn/started' || method === 'turn/completed')) {
         events.emit('activity', p.threadId, method === 'turn/started' ? p.turn.id : null)

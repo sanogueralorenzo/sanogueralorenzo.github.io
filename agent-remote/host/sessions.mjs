@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { hostname } from 'node:os'
+import { watchHistory } from './changes.mjs'
 import { conversations } from './home.mjs'
 import { liveTurn, notification, snapshot } from './turns.mjs'
 import { attach } from './sharing.mjs'
@@ -20,13 +21,41 @@ const waiters = new Set()
 const requests = new Map()
 const computer = hostname().split('.')[0]
 let available = []
-let scanning
+const scanning = new Map()
 let revision = Date.now()
 let directoryVersion = revision
 let scheduled
+let subscribers = 0
+let stopWatching
+let rescan
+const dirty = new Set()
+
+function historyChanged(key) {
+  if (!subscribers) return
+  const run = turns.get(key)
+  if (run?.local && run.busy) return
+  dirty.add(key)
+  rescan ??= setTimeout(async () => {
+    rescan = null
+    const keys = [...dirty]
+    dirty.clear()
+    const names = [...new Set(keys.map(key => key.split(':')[0]))]
+    await Promise.all(names.map(name => scanning.get(name)))
+    if (!subscribers) return
+    await scan(names)
+    for (const key of keys) {
+      const run = turns.get(key)
+      if (run && !run.local) {
+        turns.delete(key)
+        notify()
+      }
+    }
+  }, 1000)
+}
 
 for (const [name, api] of Object.entries(providers)) {
   if (!api.events) continue
+  api.events.on('history', id => historyChanged(id ? name + ':' + id : name))
   api.events.on('queue', id => {
     const run = turns.get(name + ':' + id)
     if (run) {
@@ -39,7 +68,8 @@ for (const [name, api] of Object.entries(providers)) {
     const key = name + ':' + id
     const session = sessions.get(key)
     const run = turns.get(key)
-    if (!session || (run?.local && run.busy)) return
+    if (!session) return historyChanged(key)
+    if (run?.local && run.busy) return
     if (turnId) {
       api.track(id, begin(session, '', turnId), turnId)
       return
@@ -61,50 +91,51 @@ function notify(run, recents = false) {
   }, 120)
 }
 
-async function refresh() {
-  const names = Object.keys(providers)
-  const results = await Promise.allSettled(names.map(name => providers[name].list()))
-  const previous = available
-  available = []
+async function refresh(name) {
+  const history = await providers[name].list().catch(() => null)
+  const online = history !== null
+  if (online !== available.includes(name)) {
+    available = Object.keys(providers).filter(id => id === name ? online : available.includes(id))
+    notify(null, true)
+  }
+  if (!history) return
   let changed = false
   const seen = new Set()
-  results.forEach((result, index) => {
-    if (result.status !== 'fulfilled') return
-    available.push(names[index])
-    for (const s of result.value) {
-      seen.add(s.key)
-      const run = turns.get(s.key)
-      const old = sessions.get(s.key)
-      if (run?.busy && run.local) {
-        if (s.title !== old.title || s.pinned !== old.pinned) {
-          old.pinned = s.pinned
-          old.title = s.title
-          notify(run, true)
-        }
-        continue
+  for (const s of history) {
+    seen.add(s.key)
+    const run = turns.get(s.key)
+    const old = sessions.get(s.key)
+    const recent = old?.updated > s.updated && Date.now() - old.updated < 5000
+    if (recent || (run?.busy && run.local)) {
+      if (s.title !== old.title || s.pinned !== old.pinned) {
+        old.pinned = s.pinned
+        old.title = s.title
+        notify(run, true)
       }
-      if (old?.updated > s.updated && Date.now() - old.updated < 5000) continue
-      if (isDeepStrictEqual(old, s)) continue
-      if (old?.updated !== s.updated || old?.busy !== s.busy) turns.delete(s.key)
-      else if (run?.busy) notify(run)
-      sessions.set(s.key, s)
-      changed = true
+      continue
     }
-  })
+    if (isDeepStrictEqual(old, s)) continue
+    if (old?.updated !== s.updated || old?.busy !== s.busy) turns.delete(s.key)
+    else if (run?.busy) notify(run)
+    sessions.set(s.key, s)
+    changed = true
+  }
   for (const [key, session] of sessions) {
-    if (available.includes(key.split(':')[0]) && !seen.has(key) && !turns.get(key)?.busy && Date.now() - session.updated > 30000) {
+    if (key.startsWith(name + ':') && !seen.has(key) && !turns.get(key)?.busy && Date.now() - session.updated > 30000) {
       changed = true
       sessions.delete(key)
       turns.delete(key)
     }
   }
-  if (changed || previous.join() !== available.join()) notify(null, true)
-  return { sessions, available }
+  if (changed) notify(null, true)
 }
 
-function scan() {
-  scanning ??= refresh().finally(() => { scanning = null })
-  return scanning
+async function scan(names = Object.keys(providers)) {
+  await Promise.all(names.map(name => {
+    if (!scanning.has(name)) scanning.set(name, refresh(name).finally(() => scanning.delete(name)))
+    return scanning.get(name)
+  }))
+  return { sessions, available }
 }
 
 function wait(res, timeout, ready) {
@@ -151,58 +182,73 @@ async function readTurn(key, force) {
     session.busy = turn.busy
     if (!session.busy) session.waiting = false
   }
-  turn.sent = current?.sent
   turns.set(key, turn)
   notify(turn, busyChanged)
   return turn
 }
 
-function update(session, run, since) {
-  const { version, sent } = run
-  if (since === version && run.busy) return
-  const turn = snapshot(run)
-  run.sent = run.busy ? { version, id: turn.id, answer: turn.answer } : undefined
-  if (since === sent?.version && sent.id === turn.id && turn.answer.startsWith(sent.answer)) {
-    return { session, version, turn: { ...turn, answer: turn.answer.slice(sent.answer.length) }, append: true }
-  }
-  return { session, version, turn }
-}
-
-async function observe({ action, key, force, since = 0 }, response) {
-  const attention = action === 'attention'
-  const deadline = Date.now() + 45000
-  while (!response.destroyed) {
-    const run = await readTurn(key, force)
-    if (response.destroyed) return
-    const session = sessions.get(key)
-    const remaining = deadline - Date.now()
-    if (attention) {
-      if (run?.stopped || (!run && !session.busy)) return { done: true }
-      if (run && (!run.busy || run.approvals?.length)) return notification(run)
-      if (remaining <= 0) return {}
-    } else {
-      if (!run && !session.busy) return { session }
-      const change = run && update(session, run, since)
-      if (change) return change
-      if (remaining <= 0) return { session, version: since }
-    }
-    await wait(response, run?.local ? remaining : Math.min(2000, remaining), () =>
-      turns.get(key) !== run || (attention ? run?.approvals?.length || run?.busy === false : run?.version !== since))
-  }
-}
-
-async function sync(input, response) {
-  const { key, force, homeVersion } = input
-  if (!key || force || !sessions.has(key)) await scan()
-  if (response.destroyed) return
-  const data = key && await observe(input, response)
-  if (response.destroyed || input.action === 'attention') return data
+function info() {
   const labels = Object.fromEntries(available.map(id => [id, providerLabel(id)]))
-  const result = { computer, available: labels, workspace, defaultProvider }
-  if (key) return { ...result, ...data }
-  if (homeVersion !== directoryVersion) result.home = conversations(sessions.values(), available)
-  result.version = directoryVersion
+  return { computer, available: labels, workspace, defaultProvider }
+}
+
+function home(version) {
+  const result = { ...info(), version: directoryVersion }
+  if (version !== directoryVersion) result.home = conversations(sessions.values(), available)
   return result
+}
+
+export async function* updates({ action, key, force, homeVersion }, response) {
+  const attention = action === 'attention'
+  if (attention && !key) throw Error('Missing thread.')
+  if (subscribers === 0) stopWatching = watchHistory(historyChanged)
+  subscribers++
+  try {
+    if (!key || force || !sessions.has(key)) await scan()
+    let previous
+    while (!response.destroyed) {
+      const run = key ? await readTurn(key, force) : undefined
+      if (response.destroyed) return
+      force = false
+      const session = sessions.get(key)
+      const version = run?.version
+      const directory = directoryVersion
+      const needsAttention = () => run ? !run.busy || run.approvals?.length : !session.busy
+      if (!key) {
+        yield home(homeVersion)
+        homeVersion = directory
+      } else if (attention) {
+        if (needsAttention()) {
+          yield run && !run.stopped ? notification(run) : {}
+          return
+        }
+      } else {
+        const turn = run && snapshot(run)
+        const append = !!turn && previous?.id === turn.id && turn.answer.startsWith(previous.answer)
+        const data = append ? { ...turn, answer: turn.answer.slice(previous.answer.length) } : turn
+        previous = turn
+        yield { ...info(), session, turn: data, append }
+      }
+      function ready() {
+        if (!key) return directory !== directoryVersion
+        if (run !== turns.get(key) || session !== sessions.get(key)) return true
+        if (attention) return needsAttention()
+        return version !== run?.version
+      }
+      while (!response.destroyed && !ready()) {
+        await wait(response, 40000, ready)
+        if (!response.destroyed && !ready()) yield null
+      }
+    }
+  } finally {
+    subscribers--
+    if (subscribers === 0) {
+      stopWatching()
+      clearTimeout(rescan)
+      rescan = null
+      dirty.clear()
+    }
+  }
 }
 
 function begin(session, question, request) {
@@ -279,7 +325,6 @@ async function startTurn(session, question, request, fresh, image) {
 
 export async function handle(input, response) {
   const { action, key, request } = input
-  if (action === 'sync' || action === 'attention') return sync(input, response)
   if (action === 'send' || action === 'steer' || action === 'queue' || action === 'receipt') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
     if (!requests.has(request)) {

@@ -11,7 +11,7 @@ export function notification(run) {
   const error = run.error?.trim()
   const outcome = approval ? 'approval' : error ? 'error' : 'finished'
   const text = approval?.text ?? (error || run.answer?.trim() || run.question)
-  return { done: true, event: approval?.id ?? run.id, outcome, preview: text.slice(0, 420).toWellFormed() }
+  return { event: approval?.id ?? run.id, outcome, preview: text.slice(0, 420).toWellFormed() }
 }
 
 export function liveTurn(session, question, request, notify, onLost) {

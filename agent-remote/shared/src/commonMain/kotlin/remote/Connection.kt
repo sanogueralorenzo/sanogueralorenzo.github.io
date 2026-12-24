@@ -4,17 +4,24 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
+import io.ktor.utils.io.readLine
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -71,7 +78,6 @@ data class HostReply(
     val home: Directory? = null,
     val writerConflict: Boolean = false,
     val inspect: Boolean = false,
-    val done: Boolean = false,
     val event: String = "",
     val outcome: String = "",
     val preview: String = "",
@@ -100,28 +106,6 @@ interface Device {
 
 class Problem(message: String, val status: Int = 0) : Exception(message) {
     val terminal get() = status == 401 || status == 404
-}
-
-internal suspend fun retryRead(
-    keepTrying: Boolean = false,
-    onRetry: (Exception) -> Unit = {},
-    read: suspend () -> HostReply
-): HostReply {
-    var backoff = 1000L
-    while (true) {
-        try {
-            return read()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
-            if (e is Problem && e.terminal) throw e
-            if (!keepTrying && backoff > 4000) throw e
-            onRetry(e)
-            delay(backoff)
-            backoff = (backoff * 2).coerceAtMost(15000)
-        }
-    }
 }
 
 class Connection(device: Device, link: String) {
@@ -160,16 +144,53 @@ class Connection(device: Device, link: String) {
     }
 
     suspend fun call(action: String, key: String = "", fields: JsonObjectBuilder.() -> Unit = {}): HostReply =
-        post("/api") {
-            if (action != "pair") bearerAuth(secret)
-            contentType(ContentType.Application.Json)
-            setBody(buildJsonObject {
-                put("action", action)
-                if (action == "pair") put("code", secret)
-                if (key.isNotBlank()) put("key", key)
-                fields()
-            }.toString())
+        post("/api") { request(action, key, fields) }
+
+    private fun HttpRequestBuilder.request(action: String, key: String, fields: JsonObjectBuilder.() -> Unit) {
+        if (action != "pair") bearerAuth(secret)
+        contentType(ContentType.Application.Json)
+        setBody(buildJsonObject {
+            put("action", action)
+            if (action == "pair") put("code", secret)
+            if (key.isNotBlank()) put("key", key)
+            fields()
+        }.toString())
+    }
+
+    internal fun updates(
+        key: String,
+        homeVersion: Long = 0,
+        force: Boolean = false,
+        attention: Boolean = false,
+        keepTrying: () -> Boolean = { false },
+        onRetry: (Throwable) -> Unit = {}
+    ): Flow<HostReply> {
+        var backoff = 1000L
+        return channelFlow {
+            client.preparePost(origin + "/api") {
+                request(if (attention) "attention" else "watch", key) {
+                    if (key.isEmpty()) put("homeVersion", homeVersion)
+                    if (force) put("force", true)
+                }
+                timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
+            }.execute { response ->
+                if (response.status.value != 200) response.reply()
+                val channel = response.bodyAsChannel()
+                while (true) {
+                    val line = withTimeoutOrNull(65000) { channel.readLine() } ?: error("Connection interrupted.")
+                    if (line.isEmpty()) continue
+                    backoff = 1000L
+                    send(json.decodeFromString<HostReply>(line))
+                }
+            }
+        }.retryWhen { cause, _ ->
+            if (cause is Problem && cause.terminal || backoff > 4000 && !keepTrying()) return@retryWhen false
+            onRetry(cause)
+            delay(backoff)
+            backoff = (backoff * 2).coerceAtMost(15000)
+            true
         }
+    }
 
     suspend fun dictate(recording: Recording): String = post("/dictate") {
         bearerAuth(secret)
@@ -177,10 +198,12 @@ class Connection(device: Device, link: String) {
         setBody(recording.bytes)
     }.text.trim()
 
-    private suspend fun post(path: String, configure: HttpRequestBuilder.() -> Unit): HostReply {
-        val response = client.post(origin + path, configure)
-        val result = json.decodeFromString<HostReply>(response.bodyAsText())
-        if (response.status.value != 200) throw Problem(result.error.ifBlank { "Check your connection to the host." }, response.status.value)
+    private suspend fun post(path: String, configure: HttpRequestBuilder.() -> Unit) =
+        client.post(origin + path, configure).reply()
+
+    private suspend fun HttpResponse.reply(): HostReply {
+        val result = json.decodeFromString<HostReply>(bodyAsText())
+        if (status.value != 200) throw Problem(result.error.ifBlank { "Check your connection to the host." }, status.value)
         return result
     }
 

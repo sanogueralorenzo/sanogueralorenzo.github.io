@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { allowed, pair, revoke } from './access.mjs'
 import { mediaMB } from './sharing.mjs'
-import { handle, dictate } from './sessions.mjs'
+import { handle, dictate, updates } from './sessions.mjs'
 
 const web = new URL('../shared/build/dist/wasmJs/productionExecutable/', import.meta.url)
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
@@ -63,9 +63,19 @@ async function serve(req, res) {
       revoke(token)
       return reply(200, {})
     }
+    if (input.action === 'watch' || input.action === 'attention') {
+      for await (const update of updates(input, res)) {
+        if (res.destroyed) return
+        if (!allowed(token)) return res.end()
+        if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' })
+        await new Promise(resolve => res.write(update ? JSON.stringify(update) + '\n' : '\n', resolve))
+      }
+      return res.end()
+    }
     const data = await handle(input, res)
     if (!res.destroyed) allowed(token) ? reply(200, data) : reply(401, {})
   } catch (e) {
+    if (res.headersSent) return res.destroy()
     if (!res.destroyed) reply(e.status === 404 ? 404 : 400, { error: e.message.slice(0, 350) })
   }
 }

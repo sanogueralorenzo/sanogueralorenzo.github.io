@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
@@ -78,7 +79,6 @@ class Remote(
     private var client by mutableStateOf<Connection?>(null)
     val usesTailscale get() = client?.tailscale == true
     private var watcher: Job? = null
-    private var results: Job? = null
     private var homeVersion = 0L
     internal var visible by mutableStateOf(false)
         private set
@@ -107,11 +107,6 @@ class Remote(
     private fun connect(link: String) {
         homeVersion = 0L
         client = Connection(device, link)
-        results = scope.launch {
-            resultUpdates.collect {
-                if (visible && onHome && !pending) watch()
-            }
-        }
         screen = Screen.Home
         watch()
     }
@@ -161,7 +156,7 @@ class Remote(
     internal suspend fun loadProjects() {
         val connection = client ?: return
         try {
-            connection.call("sync").home?.let { directory = it }
+            connection.updates("").first().home?.let { directory = it }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -174,7 +169,11 @@ class Remote(
 
     internal fun startProject(project: Project, agent: String) {
         if (!canStart(agent)) return
-        if (screen == Screen.Turn) home()
+        if (screen == Screen.Turn) {
+            leaving()
+            reset()
+        }
+        watcher?.cancel()
         notice = ""
         destination = Destination(project.id, project.name, agent)
     }
@@ -282,6 +281,7 @@ class Remote(
     private fun watch(force: Boolean = false) {
         if (!visible) return
         watcher?.cancel()
+        if (screen == Screen.Settings || destination != null && connected) return
         val connection = client ?: return
         val viewing = key
         if (!connected) {
@@ -289,29 +289,16 @@ class Remote(
             checkTailscale = connection.tailscale
         }
         watcher = scope.launch {
-            var since = 0L
             try {
-                while (isActive) {
-                    val result = retryRead(keepTrying = viewing.isNotEmpty() && busy, onRetry = {
+                connection.updates(viewing, homeVersion, force, keepTrying = { viewing.isNotEmpty() && busy },
+                    onRetry = {
                         checkTailscale = connection.tailscale && it !is Problem
                         connected = false
                         loading = true
-                        since = 0
-                    }) {
-                        connection.call("sync", viewing) {
-                            if (viewing.isEmpty()) put("homeVersion", homeVersion)
-                            else if (since != 0L) put("since", since)
-                            else if (force) put("force", true)
-                        }
-                    }
-                    if (!isActive) return@launch
-                    applySync(result, initial = since == 0L)
-                    if (viewing.isEmpty()) {
-                        homeVersion = result.version
-                        return@launch
-                    }
-                    if (turn?.busy != true && selected?.busy != true) return@launch
-                    since = result.version
+                    }).collect { result ->
+                    if (!isActive) return@collect
+                    applySync(result)
+                    if (viewing.isEmpty()) homeVersion = result.version
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -332,7 +319,7 @@ class Remote(
         }
     }
 
-    private fun applySync(result: HostReply, initial: Boolean) {
+    private fun applySync(result: HostReply) {
         selected = result.session
         result.home?.let { directory = it }
         providers = result.available
@@ -341,10 +328,8 @@ class Remote(
         workspace = result.workspace
         connected = true
         loading = false
-        if (initial || result.turn != null || result.session?.busy != true) {
-            turn = if (result.append) result.turn?.copy(answer = turn?.answer.orEmpty() + result.turn.answer)
-            else result.turn
-        }
+        turn = if (result.append) result.turn?.copy(answer = turn?.answer.orEmpty() + result.turn.answer)
+        else result.turn
     }
 
     fun refresh() {
@@ -377,6 +362,7 @@ class Remote(
     fun settings() {
         if (pending) return
         voice.cancel()
+        watcher?.cancel()
         screen = Screen.Settings
     }
 
@@ -449,7 +435,6 @@ class Remote(
                 put("allow", allow)
             } else put("turn", current.id)
         }
-        watch()
     }
 
     fun finish(queue: Boolean = false, review: Boolean = false) {
@@ -488,7 +473,6 @@ class Remote(
     }
 
     fun close() {
-        results?.cancel()
         watcher?.cancel()
         voice.cancel()
         client?.close()
