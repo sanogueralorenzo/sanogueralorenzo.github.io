@@ -211,7 +211,7 @@ export async function* updates({ action, key, force }, response) {
         return version !== run?.version
       }
       while (!response.destroyed && !ready()) {
-        await wait(response, 40000, ready)
+        await wait(response, 45000, ready)
         if (!response.destroyed && !ready()) yield null
       }
     }
