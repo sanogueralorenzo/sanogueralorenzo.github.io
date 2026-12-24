@@ -71,7 +71,6 @@ fun Conversation(remote: Remote, wide: Boolean) {
                             remote.sending != null -> "Sending…"
                             turn.approval != null -> "Needs approval"
                             remote.selected?.waiting == true -> "Waiting for input in Codex"
-                            turn.queued -> "Working · Message queued"
                             turn.busy -> "Working…"
                             turn.stopped -> "Stopped"
                             turn.error.isNotBlank() -> "Interrupted"
@@ -101,6 +100,6 @@ fun Conversation(remote: Remote, wide: Boolean) {
                 }
             }
         }
-        if (!remote.pending && !remote.loading) Composer(remote)
+        if (!remote.loading && (!remote.pending || turn?.canStop == true)) Composer(remote)
     }
 }

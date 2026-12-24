@@ -5,14 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +76,8 @@ fun Composer(remote: Remote) {
             Text(remote.editor.input.text.toString(), Modifier.padding(horizontal = 16.dp),
                 maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
         }
-        if (remote.turn?.canStop == true) TaskControls(remote, enabled = !transcribing)
+        val queue = (remote.sending ?: remote.turn)?.queue.orEmpty()
+        if (queue.isNotEmpty()) QueuedMessages(remote, queue)
         Row(Modifier.clip(shape).background(colors.surfaceVariant).border(1.dp, colors.outlineVariant, shape)
             .animateContentSize(alignment = Alignment.BottomCenter).padding(inset),
             verticalAlignment = Alignment.Bottom) {
@@ -110,7 +112,12 @@ fun Composer(remote: Remote) {
                 if (appending) AudioProgress()
                 else Action(Symbol.Mic, remote.canRecord) { remote.voice.start() }
             }
-            if (!transcribing && (recording || hasText) && !remote.voice.recordingClip) Submit(remote)
+            if (!transcribing && !remote.voice.recordingClip) {
+                if (recording || hasText) Submit(remote)
+                else if (remote.turn?.canStop == true) {
+                    ComposerAction(Symbol.Stop, remote.connected && editable, "Stop task") { remote.command("stop") }
+                }
+            }
         }
     }
 }
@@ -124,30 +131,17 @@ private fun AudioProgress() {
 }
 
 @Composable
-private fun TaskControls(remote: Remote, enabled: Boolean) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        val canStop = enabled && remote.connected
-        val tint = colors.primary.copy(alpha = if (canStop) 1f else .4f)
-        Row(Modifier.heightIn(min = 48.dp).clip(CircleShape)
-            .clickable(enabled = canStop, role = Role.Button) { remote.command("stop") }
-            .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Glyph(Symbol.Stop, tint, 17)
-            Text(if (remote.voice.recording) "Stop task" else "Stop", color = tint,
-                fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        }
-        Spacer(Modifier.weight(1f))
-        if (remote.activeTurn != null) {
-            Row(Modifier.selectableGroup().background(colors.surfaceVariant, CircleShape).padding(3.dp)) {
-                for (mode in FollowUp.entries) {
-                    val selected = remote.followUp == mode
-                    Box(Modifier.clip(CircleShape)
-                        .then(if (selected) Modifier.background(colors.onSurface) else Modifier)
-                        .selectable(selected, enabled, Role.RadioButton) { remote.followUp = mode }
-                        .heightIn(min = 34.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                        Text(mode.name, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                            color = if (selected) colors.surface else colors.onSurfaceVariant)
-                    }
+private fun QueuedMessages(remote: Remote, messages: List<QueuedMessage>) {
+    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 144.dp)) {
+        items(messages, key = { it.id }) { message ->
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Glyph(Symbol.Working, colors.onSurfaceVariant, 16)
+                Text(message.preview, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = colors.onSurfaceVariant, fontSize = 14.sp)
+                TextButton(enabled = message.id.isNotEmpty() && remote.canSubmit,
+                    onClick = { remote.command("steer", queuedId = message.id) }) {
+                    Text("Steer", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -158,16 +152,17 @@ private fun TaskControls(remote: Remote, enabled: Boolean) {
 private fun Submit(remote: Remote) {
     val recording = remote.voice.recording
     val ready = if (recording) remote.voice.state == Mic.On && remote.canSend else remote.canSubmit
-    val label = if (remote.activeTurn == null) Symbol.Send.label else when (remote.followUp) {
-        FollowUp.Queue -> "Queue message"
-        FollowUp.Steer -> "Steer current turn"
+    ComposerAction(Symbol.Send, ready, if (remote.activeTurn == null) "Send" else "Queue message") {
+        if (recording) remote.finish() else remote.send()
     }
+}
+
+@Composable
+private fun ComposerAction(icon: Symbol, ready: Boolean, label: String, click: () -> Unit) {
     Box(Modifier.size(48.dp).clip(CircleShape).background(colors.onSurface.copy(if (ready) 1f else .25f))
         .semantics { contentDescription = label }
-        .clickable(enabled = ready, role = Role.Button) {
-            if (recording) remote.finish() else remote.send()
-        }, contentAlignment = Alignment.Center) {
-        Glyph(Symbol.Send, colors.surface, 24)
+        .clickable(enabled = ready, role = Role.Button, onClick = click), contentAlignment = Alignment.Center) {
+        Glyph(icon, colors.surface, 24)
     }
 }
 
@@ -180,7 +175,7 @@ private fun Writing(remote: Remote, modifier: Modifier, enabled: Boolean) {
     BasicTextField(state = field, enabled = enabled, modifier = modifier.heightIn(min = 48.dp)
         .semantics { contentDescription = if (home) "Message" else "Follow up" }.onPreviewKeyEvent {
             if (it.type == KeyEventType.KeyDown && it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)) {
-                remote.send(if (it.isShiftPressed) FollowUp.Queue else remote.followUp)
+                remote.send()
                 true
             } else false
         }, textStyle = TextStyle(color = colors.onSurface, fontSize = 17.sp, lineHeight = 24.sp),

@@ -80,7 +80,7 @@ export async function route({ action, key, provider, text, shared, focus, choice
 
   const api = providers[provider]
   if (!api?.send) throw Error('Agent unavailable on host: ' + provider)
-  if (shared && !api.steer) throw Error('Sharing requires Codex.')
+  if (shared && !api.queue) throw Error('Sharing requires Codex.')
   const purpose = project === undefined && !shared && api.active && action !== 'queue' && intent(question)
   if (purpose === 'overview') return { summary: await overview(api) }
   const target = { api, provider, question, key, automatic, inspect: purpose === 'progress' }

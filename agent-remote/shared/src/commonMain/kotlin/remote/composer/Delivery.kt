@@ -19,8 +19,6 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import remote.*
 
-internal enum class FollowUp { Queue, Steer }
-
 internal data class Outgoing(
     val key: String,
     val text: String,
@@ -29,26 +27,18 @@ internal data class Outgoing(
     val focus: String,
     val choice: String,
     val shared: SharedContent?,
-    val turn: String?,
-    val queue: Boolean
+    val turn: String?
 ) {
     private val id = Uuid.random().toString()
 
     fun preview(active: Turn?): Turn {
         val prompt = if (shared == null) text else "$text\n\n${shared.name}"
-        return when {
-            active == null -> Turn(id, question = prompt, busy = true)
-            queue -> active.copy(queued = true)
-            else -> active.copy(steers = active.steers + prompt)
-        }
+        return if (active == null) Turn(id, question = prompt, busy = true)
+        else active.copy(queue = active.queue + QueuedMessage("", prompt))
     }
 
     suspend fun deliver(connection: Connection): HostReply {
-        val action = when {
-            queue -> "queue"
-            turn != null -> "steer"
-            else -> "send"
-        }
+        val action = if (turn == null) "send" else "queue"
         try {
             return connection.call(action, key) {
                 put("request", id)

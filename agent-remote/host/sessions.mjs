@@ -30,7 +30,7 @@ for (const [name, api] of Object.entries(providers)) {
   api.events.on('queue', id => {
     const run = turns.get(name + ':' + id)
     if (run) {
-      run.queued = undefined
+      run.queue = undefined
       notify(run)
     }
   })
@@ -141,9 +141,8 @@ async function readTurn(key, force) {
   const version = current?.version
   let turn = current
   if (!turn || (!turn.local && (force || session.busy))) turn = await api.read(id) ?? current
-  if (api.hasQueue && turn?.busy && turn.queued == null) {
-    const queued = await api.hasQueue(id)
-    if (current?.version === version) turn.queued = queued
+  if (api.queued && turn?.busy) {
+    turn.queue = !force && current?.id === turn.id && current.queue ? current.queue : await api.queued(id)
   }
   if (turns.get(key) !== current || current?.version !== version) return turns.get(key)
   if (turn === current || (current && isDeepStrictEqual(snapshot(current), snapshot(turn)))) return current
@@ -243,18 +242,13 @@ async function send(input, response) {
   }
   const content = shared && await attach(shared)
   if (content) question += '\n\n' + content.text
-  if (action === 'steer' || action === 'queue') {
+  if (action === 'queue') {
     const run = turns.get(key)
-    if (!api.steer || !run?.busy || !run.stop || run.id !== turn)
+    if (!api.queue || !run?.busy || !run.stop || run.id !== turn)
       throw Error('That turn ended. Review your draft before sending a new message.')
     const id = key.split(':')[1]
-    if (action === 'queue') {
-      await api.queue(id, question, request, content?.image)
-      run.queued = true
-    } else {
-      await api.steer(id, turn, question, request, content?.image)
-      run.steers.push(question)
-    }
+    await api.queue(id, question, request, content?.image)
+    run.queue = undefined
     notify(run)
     return { key }
   }
@@ -298,7 +292,7 @@ export async function handle(input, response) {
     await scan()
     return home(input.homeVersion)
   }
-  if (action === 'send' || action === 'steer' || action === 'queue' || action === 'receipt') {
+  if (action === 'send' || action === 'queue' || action === 'receipt') {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
     if (!requests.has(request)) {
       if (action === 'receipt') throw Error('Delivery unconfirmed. Your draft is still here.')
@@ -315,6 +309,15 @@ export async function handle(input, response) {
     await run.stop()
     if (!run.local) {
       turns.delete(key)
+      notify(run)
+    }
+  } else if (action === 'steer' && run?.busy && run.stop && run.id === input.turn && input.queuedId) {
+    const [name, id] = key.split(':')
+    try {
+      const text = await providers[name].steer(id, run.id, input.queuedId)
+      run.steers.push(text)
+    } finally {
+      run.queue = undefined
       notify(run)
     }
   } else if (action === 'approve' && run?.approve) {

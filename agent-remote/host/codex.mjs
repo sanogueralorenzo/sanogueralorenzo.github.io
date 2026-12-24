@@ -62,7 +62,7 @@ export function codex(name, home) {
         } else {
           ws.send(JSON.stringify({ id, error: { code: -32601, message: 'Unsupported request in Agent Remote' } }))
         }
-      } else if (method === 'item/started' && p.item.type === 'userMessage' && !run.question && !p.item.clientId?.startsWith('remote-steer-')) {
+      } else if (method === 'item/started' && p.item.type === 'userMessage' && !run.question) {
         run.prompt(messageText(p.item))
       } else if (method === 'item/agentMessage/delta') {
         run.write(p.itemId, p.delta)
@@ -182,7 +182,7 @@ export function codex(name, home) {
     if (!t) return null
     const messages = t.items.filter(i => i.type === 'userMessage')
     const steers = messages.map(messageText)
-    const question = messages[0]?.clientId?.startsWith('remote-steer-') ? null : steers.shift()
+    const question = steers.shift()
     const assistant = t.items.findLast(item => item.type === 'agentMessage')
     return { id: t.id, question: question || '', steers,
       answer: assistant?.text || '', busy: t.status === 'inProgress', error: t.error?.message || '',
@@ -199,18 +199,51 @@ export function codex(name, home) {
     return parts
   }
 
-  async function steer(threadId, expectedTurnId, text, requestId, image) {
-    await request('turn/steer', { threadId, expectedTurnId, clientUserMessageId: 'remote-steer-' + requestId,
-      input: input(text, image) })
-  }
-
   async function queue(threadId, text, requestId, image) {
     await request('thread/queue/add', { threadId, clientUserMessageId: 'remote-queue-' + requestId,
       input: input(text, image) })
   }
 
-  async function hasQueue(threadId) {
-    return (await request('thread/queue/list', { threadId, limit: 1 })).data.length > 0
+  async function* submissions(threadId) {
+    let cursor
+    do {
+      const page = await request('thread/queue/list', { threadId, cursor })
+      yield* page.data
+      cursor = page.nextCursor
+    } while (cursor)
+  }
+
+  function queuedText(item) {
+    return messageText({ content: item.input })
+  }
+
+  async function queued(threadId) {
+    const messages = []
+    for await (const item of submissions(threadId)) {
+      const preview = queuedText(item).split('\nShared file: ')[0].replace(/\s+/g, ' ').trim()
+      messages.push({ id: item.id, preview: preview.slice(0, 160).toWellFormed() })
+    }
+    return messages
+  }
+
+  async function steer(threadId, expectedTurnId, queuedSubmissionId) {
+    for await (const item of submissions(threadId)) {
+      if (item.id !== queuedSubmissionId) continue
+      const { deleted } = await request('thread/queue/delete', { threadId, queuedSubmissionId })
+      if (!deleted) break
+      const submission = { threadId, input: item.input, clientUserMessageId: item.clientUserMessageId,
+        responsesapiClientMetadata: item.responsesapiClientMetadata }
+      try {
+        await request('turn/steer', { ...submission, expectedTurnId })
+      } catch (error) {
+        if (error.code == null) throw Error('Could not confirm steering. Check the conversation before retrying.')
+        await request('thread/queue/add', submission)
+          .catch(() => { throw Error('Could not steer or restore the queued message. Check the conversation.') })
+        throw Error('Could not steer. The message was returned to the queue.')
+      }
+      return queuedText(item)
+    }
+    throw Error('That message is no longer queued.')
   }
 
   async function create(cwd) {
@@ -267,5 +300,5 @@ export function codex(name, home) {
     throw Error('Sign into Codex again on the host.')
   }
 
-  return { events, list, active, find, search, read, watchTurn, steer, queue, hasQueue, create, track, resume, send, dictate }
+  return { events, list, active, find, search, read, watchTurn, steer, queue, queued, create, track, resume, send, dictate }
 }

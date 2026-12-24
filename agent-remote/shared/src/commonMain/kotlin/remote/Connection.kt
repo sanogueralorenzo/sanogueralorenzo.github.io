@@ -52,6 +52,9 @@ data class Directory(
 )
 
 @Serializable
+data class QueuedMessage(val id: String, val preview: String)
+
+@Serializable
 data class Turn(
     val id: String,
     val question: String,
@@ -62,7 +65,7 @@ data class Turn(
     val error: String = "",
     val approval: String? = null,
     val approvalId: String? = null,
-    val queued: Boolean = false,
+    val queue: List<QueuedMessage> = emptyList(),
     val canStop: Boolean = false
 )
 

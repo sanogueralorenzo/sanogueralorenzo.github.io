@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
-import remote.composer.FollowUp
 import remote.composer.Voice
 import remote.composer.Mic
 import remote.composer.Outgoing
@@ -89,7 +88,6 @@ class Remote(
     private val busy get() = pending || turn?.busy == true || selected?.busy == true
     internal var sending by mutableStateOf<Turn?>(null)
         private set
-    internal var followUp by mutableStateOf(FollowUp.Queue)
     val activeTurn get() = turn?.takeIf { isCodex && it.canStop }
     private val ready get() = connected && !loading && !pending && !picking
     val canRecord get() = visible && ready && targetProvider in providers
@@ -323,7 +321,6 @@ class Remote(
         workspace = result.workspace
         connected = true
         loading = false
-        if (result.turn?.id != turn?.id || result.turn?.canStop != true) followUp = FollowUp.Queue
         turn = if (result.append) result.turn?.copy(answer = turn?.answer.orEmpty() + result.turn.answer)
         else result.turn
     }
@@ -363,7 +360,6 @@ class Remote(
     }
 
     private fun select(session: Session?) {
-        followUp = FollowUp.Queue
         selected = session
         screen = if (session == null) Screen.Home else Screen.Turn
         if (session != null) focus = session.key
@@ -381,15 +377,14 @@ class Remote(
         loading = false
     }
 
-    internal fun send(mode: FollowUp = followUp, choice: String = "") {
+    internal fun send(choice: String = "") {
         val question = editor.text.trim()
         if (question.isEmpty() || !canSubmit) return
         val target = activeTurn
         val connection = client ?: return
         val message = Outgoing(
             key = key, text = question, provider = targetProvider, project = destination?.id,
-            focus = focus, choice = choice, shared = shared, turn = target?.id,
-            queue = target != null && mode == FollowUp.Queue
+            focus = focus, choice = choice, shared = shared, turn = target?.id
         )
         val outgoing = retry?.takeIf { it == message } ?: message
         retry = outgoing
@@ -427,26 +422,28 @@ class Remote(
         }
     }
 
-    fun command(name: String, allow: Boolean = false) = action {
+    fun command(name: String, allow: Boolean = false, queuedId: String? = null) = action {
         val connection = client ?: return@action
         val current = turn ?: return@action
         connection.call(name, key) {
             if (name == "approve") {
                 put("approvalId", current.approvalId)
                 put("allow", allow)
-            } else put("turn", current.id)
+            } else {
+                put("turn", current.id)
+                if (queuedId != null) put("queuedId", queuedId)
+            }
         }
     }
 
     fun finish(review: Boolean = false) {
         val connection = client ?: return
         val target = activeTurn?.id
-        val mode = followUp
         voice.finish(connection, review) transcript@{ text ->
             if (!visible) return@transcript
             editor.appendSpeech(text)
             if (!review) {
-                if (target == activeTurn?.id) send(mode)
+                if (target == activeTurn?.id) send()
                 else notice = "The turn changed. Review before sending."
             }
         }
