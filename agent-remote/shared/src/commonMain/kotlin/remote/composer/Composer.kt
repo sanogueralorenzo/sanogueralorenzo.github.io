@@ -48,10 +48,11 @@ fun Composer(remote: Remote) {
         }
     }
     val inThread = remote.screen == Screen.Turn
+    val task = remote.turn?.takeIf { it.canStop && !recording && !transcribing }
     val inset = if (inThread) 3.dp else 6.dp
     val shape = RoundedCornerShape(24.dp + inset)
     Column(Modifier.widthIn(max = if (inThread) 560.dp else 640.dp).fillMaxWidth()
-        .padding(horizontal = if (inThread) 24.dp else 16.dp, vertical = 14.dp),
+        .padding(horizontal = if (inThread && task == null) 24.dp else 16.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!inThread && remote.connected && remote.targetProvider !in remote.providers) {
             Text("${remote.targetProvider.displayName()} unavailable", color = colors.onSurfaceVariant)
@@ -74,44 +75,56 @@ fun Composer(remote: Remote) {
                 maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
         }
         ComposerRows(remote)
-        Row(Modifier.clip(shape).background(colors.surfaceVariant).border(1.dp, colors.outlineVariant, shape)
-            .animateContentSize(alignment = Alignment.BottomCenter).padding(inset),
-            verticalAlignment = Alignment.Bottom) {
-            if (transcribing) {
-                Action(Symbol.Close, label = "Cancel transcription") { remote.voice.cancel() }
-                Text("Transcribing…", Modifier.weight(1f).align(Alignment.CenterVertically),
-                    color = colors.onSurfaceVariant, fontSize = 15.sp)
-                AudioProgress()
-            } else if (recording) {
-                Action(Symbol.Close) { remote.voice.cancel() }
-                Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
-                    RecordingBar(remote.voice)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (task != null) {
+                Box(Modifier.padding(vertical = inset)) {
+                    ComposerAction(Symbol.Stop, remote.connected && editable, "Stop task") { remote.stop(task) }
                 }
-                if (remote.voice.recordingClip) {
-                    Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Stop and attach audio") {
-                        remote.voice.finishClip()
-                    }
-                } else if (hasText) {
-                    Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Add speech to draft") {
-                        focusAfterVoice = true
-                        remote.finish(review = true)
-                    }
-                } else {
-                    Action(Symbol.Keyboard) {
-                        focusAfterVoice = true
-                        remote.voice.cancel()
-                    }
-                }
-            } else {
-                ComposerMenu(remote)
-                Writing(remote, Modifier.weight(1f).focusRequester(focus), editable)
-                if (appending) AudioProgress()
-                else Action(Symbol.Mic, remote.canRecord) { remote.voice.start() }
             }
-            if (!transcribing && !remote.voice.recordingClip) {
-                if (recording || hasText) Submit(remote)
-                else if (remote.turn?.canStop == true) {
-                    ComposerAction(Symbol.Stop, remote.connected && editable, "Stop task") { remote.command("stop") }
+            Row(Modifier.weight(1f).clip(shape).background(colors.surfaceVariant).border(1.dp, colors.outlineVariant, shape)
+                .animateContentSize(alignment = Alignment.BottomCenter).padding(inset),
+                verticalAlignment = Alignment.Bottom) {
+                if (transcribing) {
+                    Action(Symbol.Close, label = "Cancel transcription") { remote.voice.cancel() }
+                    Text("Transcribing…", Modifier.weight(1f).align(Alignment.CenterVertically),
+                        color = colors.onSurfaceVariant, fontSize = 15.sp)
+                    AudioProgress()
+                } else if (recording) {
+                    Action(Symbol.Close) { remote.voice.cancel() }
+                    Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
+                        RecordingBar(remote.voice)
+                    }
+                    if (remote.voice.recordingClip) {
+                        Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Stop and attach audio") {
+                            remote.voice.finishClip()
+                        }
+                    } else if (hasText) {
+                        Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Add speech to draft") {
+                            focusAfterVoice = true
+                            remote.finish(review = true)
+                        }
+                    } else {
+                        Action(Symbol.Keyboard) {
+                            focusAfterVoice = true
+                            remote.voice.cancel()
+                        }
+                    }
+                    if (!remote.voice.recordingClip) Submit(remote)
+                } else {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val stacked = hasText && maxWidth < 284.dp
+                        val field = if (stacked) Modifier.padding(start = 16.dp, end = 16.dp, bottom = 48.dp)
+                            else Modifier.padding(start = 48.dp, end = if (hasText) 96.dp else 48.dp)
+                        Writing(remote, Modifier.fillMaxWidth().then(field).focusRequester(focus), editable)
+                        Row(Modifier.align(Alignment.BottomCenter)) {
+                            ComposerMenu(remote)
+                            Spacer(Modifier.weight(1f))
+                            if (appending) AudioProgress()
+                            else Action(Symbol.Mic, remote.canRecord) { remote.voice.start() }
+                            if (hasText) Submit(remote)
+                        }
+                    }
                 }
             }
         }
@@ -137,10 +150,13 @@ private fun Submit(remote: Remote) {
 
 @Composable
 private fun ComposerAction(icon: Symbol, ready: Boolean, label: String, click: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(colors.onSurface.copy(if (ready) 1f else .25f))
+    val stop = icon == Symbol.Stop
+    val background = if (stop) colors.primary.copy(alpha = .09f) else colors.onSurface.copy(if (ready) 1f else .25f)
+    val tint = if (stop) colors.primary.copy(alpha = if (ready) 1f else .4f) else colors.surface
+    Box(Modifier.size(48.dp).clip(CircleShape).background(background)
         .semantics { contentDescription = label }
         .clickable(enabled = ready, role = Role.Button, onClick = click), contentAlignment = Alignment.Center) {
-        Glyph(icon, colors.surface, 24)
+        Glyph(icon, tint, 24)
     }
 }
 

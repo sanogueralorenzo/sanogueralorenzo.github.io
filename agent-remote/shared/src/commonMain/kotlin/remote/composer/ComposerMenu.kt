@@ -97,20 +97,10 @@ internal fun ComposerMenu(remote: Remote) {
                 }
                 Tool(Symbol.Audio) {
                     open = false
-                    remote.recordAudio()
+                    remote.voice.start(remote.editor::attach)
                 }
                 Tool(Symbol.Gallery) { pick(Attachment.Gallery) }
                 Tool(Symbol.Files) { pick(Attachment.Files) }
-            }
-        }
-        if (remote.turn?.canStop == true && remote.editor.text.isNotBlank()) {
-            TextButton(onClick = {
-                open = false
-                remote.command("stop")
-            }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                Glyph(Symbol.Stop, colors.primary, 16)
-                Spacer(Modifier.width(6.dp))
-                Text("Stop task")
             }
         }
         Spacer(Modifier.height(12.dp))

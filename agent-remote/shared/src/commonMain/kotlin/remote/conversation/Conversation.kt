@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.serialization.json.put
 import remote.*
 import remote.composer.Composer
 
@@ -88,14 +89,19 @@ fun Conversation(remote: Remote, wide: Boolean) {
             }
         }
         if (turn?.approval != null) {
+            fun answer(allow: Boolean) = remote.turnAction("approve") {
+                put("approvalId", turn.approvalId)
+                put("allow", allow)
+            }
+            val enabled = remote.connected && !remote.pending
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().background(colors.surfaceVariant).padding(16.dp)) {
                 Text(turn.approval, Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()))
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Pill("Decline") { remote.command("approve") }
-                    Pill("Allow once", active = true) { remote.command("approve", allow = true) }
+                    Pill("Decline", enabled = enabled) { answer(false) }
+                    Pill("Allow once", active = true, enabled = enabled) { answer(true) }
                 }
             }
         }
-        if (!remote.loading && (!remote.pending || turn?.canStop == true)) Composer(remote)
+        if ((turn != null || !remote.loading) && (!remote.pending || turn?.canStop == true)) Composer(remote)
     }
 }

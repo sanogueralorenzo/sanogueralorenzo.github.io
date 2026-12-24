@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
@@ -25,42 +27,48 @@ internal fun ComposerRows(remote: Remote) {
     val queue = turn?.queue.orEmpty()
     val goal = remote.goal
     val enabled = remote.canSubmit
-    if (goal != null) {
-        var editing by remember(remote.key, goal) { mutableStateOf(false) }
-        val edit = { editing = true }
-        val (label, action) = when (goal.status) {
-            "active" -> "Pause" to { remote.changeGoal("pauseGoal", goal) }
-            "complete" -> "Done" to edit
-            else -> "Resume" to { remote.changeGoal("resumeGoal", goal) }
-        }
-        ComposerRow(Symbol.Goal, goal.objective, enabled, label, action, edit = edit)
-        if (editing) {
-            val title = when (goal.status) {
-                "active" -> "Active goal"
-                "paused" -> "Paused goal"
-                "blocked" -> "Blocked goal"
-                "budgetLimited" -> "Goal budget reached"
-                "usageLimited" -> "Usage limit reached"
-                else -> "Completed goal"
+    if (goal == null && queue.isEmpty()) return
+    Column(Modifier.fillMaxWidth()) {
+        if (goal != null) GoalRow(remote, goal, enabled)
+        if (queue.isNotEmpty()) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 144.dp)) {
+                items(queue, key = { it.id }) { message ->
+                    var editing by remember(message) { mutableStateOf(false) }
+                    ComposerRow(Symbol.Working, message.text, enabled && message.id.isNotEmpty(),
+                        if (turn?.canStop == true) "Steer" else null,
+                        { remote.changeQueue("steer", message) },
+                        edit = if (message.editable) ({ editing = true }) else null,
+                        remove = { remote.changeQueue("removeQueued", message) })
+                    if (editing) EditDialog("Edit queued message", message.text, dismiss = { editing = false },
+                        save = { remote.changeQueue("editQueued", message, it) })
+                }
             }
-            EditDialog(title, goal.objective, dismiss = { editing = false },
-                save = if (goal.status == "complete") null else ({ remote.changeGoal("editGoal", goal, it) }),
-                end = { remote.changeGoal("clearGoal", goal) })
         }
     }
-    if (queue.isNotEmpty()) {
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 144.dp)) {
-            items(queue, key = { it.id }) { message ->
-                var editing by remember(message) { mutableStateOf(false) }
-                ComposerRow(Symbol.Working, message.text, enabled && message.id.isNotEmpty(),
-                    if (turn?.canStop == true) "Steer" else null,
-                    { remote.changeQueue("steer", message) },
-                    edit = if (message.editable) ({ editing = true }) else null,
-                    remove = { remote.changeQueue("removeQueued", message) })
-                if (editing) EditDialog("Edit queued message", message.text, dismiss = { editing = false },
-                    save = { remote.changeQueue("editQueued", message, it) })
-            }
+}
+
+@Composable
+private fun GoalRow(remote: Remote, goal: Goal, enabled: Boolean) {
+    var editing by remember(remote.key, goal) { mutableStateOf(false) }
+    val edit = { editing = true }
+    val (label, action) = when (goal.status) {
+        "active" -> "Pause" to { remote.changeGoal("pauseGoal", goal) }
+        "complete" -> "Done" to edit
+        else -> "Resume" to { remote.changeGoal("resumeGoal", goal) }
+    }
+    ComposerRow(Symbol.Goal, goal.objective, enabled, label, action, edit = edit)
+    if (editing) {
+        val title = when (goal.status) {
+            "active" -> "Active goal"
+            "paused" -> "Paused goal"
+            "blocked" -> "Blocked goal"
+            "budgetLimited" -> "Goal budget reached"
+            "usageLimited" -> "Usage limit reached"
+            else -> "Completed goal"
         }
+        EditDialog(title, goal.objective, dismiss = { editing = false },
+            save = if (goal.status == "complete") null else ({ remote.changeGoal("editGoal", goal, it) }),
+            end = { remote.changeGoal("clearGoal", goal) })
     }
 }
 
@@ -72,13 +80,19 @@ private fun ComposerRow(icon: Symbol, text: String, enabled: Boolean, label: Str
             .then(if (edit != null) Modifier.clickable(enabled, role = Role.Button, onClickLabel = "Edit", onClick = edit) else Modifier)
             .padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Glyph(icon, if (icon == Symbol.Goal) colors.primary else colors.onSurfaceVariant, 17)
+            Glyph(icon, colors.onSurfaceVariant, 16)
             Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant, fontSize = 14.sp)
         }
-        if (label != null) TextButton(enabled = enabled, onClick = action) {
-            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        if (remove != null) IconButton(onClick = remove, enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = Symbol.Delete.label },
+            colors = IconButtonDefaults.iconButtonColors(contentColor = colors.onSurfaceVariant)) {
+            Glyph(Symbol.Delete, LocalContentColor.current, 18)
         }
-        if (remove != null) Action(Symbol.Delete, enabled, onClick = remove)
+        if (label != null) TextButton(enabled = enabled, onClick = action,
+            modifier = Modifier.widthIn(min = 72.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface)) {
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 

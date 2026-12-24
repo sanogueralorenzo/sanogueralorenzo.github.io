@@ -45,8 +45,12 @@ internal data class Outgoing(
     }
 }
 
+internal fun Remote.stop(task: Turn) = turnAction("stop") {
+    put("turn", task.id)
+}
+
 internal fun Remote.changeQueue(name: String, message: QueuedMessage, text: String? = null) =
-    updateComposer(name) {
+    turnAction(name) {
         put("turn", turn?.id ?: throw Problem("That message is no longer queued."))
         put("queuedId", message.id)
         put("expectedText", message.text)
@@ -54,7 +58,7 @@ internal fun Remote.changeQueue(name: String, message: QueuedMessage, text: Stri
     }
 
 internal fun Remote.changeGoal(name: String, expected: Goal, text: String? = null) =
-    updateComposer(name) {
+    turnAction(name) {
         put("expectedGoal", Json.encodeToJsonElement(expected))
         if (text != null) put("text", text)
     }

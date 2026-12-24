@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import kotlinx.coroutines.delay
 import remote.conversation.Conversation
 import remote.home.Home
 
@@ -59,15 +58,7 @@ fun App(remote: Remote, tailscaleAction: @Composable () -> Unit = {}) = Theme {
 
 @Composable
 private fun ConnectionStatus(remote: Remote, tailscaleAction: @Composable () -> Unit) {
-    if (!remote.visible || remote.connected) return
-    if (remote.loading) {
-        var show by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            delay(8000)
-            show = true
-        }
-        if (!show) return
-    }
+    if (!remote.visible || remote.connected || remote.loading) return
     val bar = Modifier.fillMaxWidth().background(colors.secondaryContainer)
     if (remote.checkTailscale) {
         Column(bar.padding(horizontal = 14.dp).padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {

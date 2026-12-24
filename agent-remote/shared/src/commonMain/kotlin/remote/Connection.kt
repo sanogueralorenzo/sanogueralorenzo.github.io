@@ -17,6 +17,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.utils.io.readLine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -142,10 +143,15 @@ class Connection(device: Device, link: String) {
         }
     }
 
-    suspend fun pair(): String {
+    suspend fun pair(): String = try {
         val token = call("pair").token
         if (token.isEmpty()) throw Problem("The host did not confirm pairing.")
-        return origin + "/#" + token + if (certificate.isEmpty()) "" else "." + certificate
+        origin + "/#" + token + if (certificate.isEmpty()) "" else "." + certificate
+    } catch (e: Exception) {
+        if (e is CancellationException || e is Problem || !tailscale) throw e
+        throw Problem("Can’t reach your computer. Check Tailscale on both devices and try again.")
+    } finally {
+        close()
     }
 
     suspend fun call(action: String, key: String = "", fields: JsonObjectBuilder.() -> Unit = {}): HostReply =
@@ -168,7 +174,7 @@ class Connection(device: Device, link: String) {
         force: Boolean = false,
         attention: Boolean = false,
         keepTrying: () -> Boolean = { false },
-        onRetry: (Throwable) -> Unit = {}
+        onRetry: (cause: Throwable, silent: Boolean) -> Unit = { _, _ -> }
     ): Flow<HostReply> {
         var backoff = 1000L
         return channelFlow {
@@ -181,18 +187,26 @@ class Connection(device: Device, link: String) {
             }.execute { response ->
                 if (response.status.value != 200) response.reply()
                 val channel = response.bodyAsChannel()
+                var previous: HostReply? = null
                 while (true) {
                     val line = withTimeoutOrNull(65000) { channel.readLine() } ?: error("Connection interrupted.")
                     if (line.isEmpty()) continue
                     backoff = 1000L
                     val update = json.decodeFromString<HostReply>(line)
-                    send(update)
-                    if (!update.watching) return@execute
+                    val result = if (update.append) {
+                        val last = previous?.turn
+                        update.copy(append = false, goal = previous?.goal, turn = update.turn?.copy(
+                            answer = last?.answer.orEmpty() + update.turn.answer, queue = last?.queue.orEmpty()))
+                    } else update
+                    previous = result
+                    send(result)
+                    if (!result.watching) return@execute
                 }
             }
         }.retryWhen { cause, _ ->
-            if (cause is Problem && cause.terminal || backoff > 4000 && !keepTrying()) return@retryWhen false
-            onRetry(cause)
+            val silent = backoff <= 4000
+            if (cause is Problem && cause.terminal || !silent && !keepTrying()) return@retryWhen false
+            onRetry(cause, silent)
             delay(backoff)
             backoff = (backoff * 2).coerceAtMost(15000)
             true

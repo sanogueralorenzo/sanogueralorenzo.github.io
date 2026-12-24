@@ -10,7 +10,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.put
 import remote.composer.Voice
 import remote.composer.Mic
 import remote.composer.Draft
@@ -126,13 +125,7 @@ class Remote(
     }
 
     fun pair(link: String) = action {
-        val pairing = Connection(device, link.trim())
-        val saved = try {
-            pairing.pair()
-        } catch (e: Exception) {
-            if (e is CancellationException || e is Problem || !pairing.tailscale) throw e
-            throw Problem("Can’t reach your computer. Check Tailscale on both devices and try again.")
-        } finally { pairing.close() }
+        val saved = Connection(device, link.trim()).pair()
         device.save(saved)
         connect(saved)
     }
@@ -189,11 +182,6 @@ class Remote(
         notice = ""
         loading = true
         watch(true)
-    }
-
-    internal fun recordAudio() {
-        if (!canAttach) return
-        voice.start(editor::attach)
     }
 
     internal fun pick(source: Attachment) {
@@ -261,17 +249,14 @@ class Remote(
         if (screen == Screen.Settings || destination != null && connected) return
         val connection = client ?: return
         val viewing = key
-        if (!connected) {
-            loading = true
-            checkTailscale = connection.tailscale
-        }
+        if (!connected) loading = true
         watcher = scope.launch {
             try {
                 connection.updates(viewing, homeVersion, force, keepTrying = { viewing.isNotEmpty() && busy },
-                    onRetry = {
-                        checkTailscale = connection.tailscale && it !is Problem
+                    onRetry = { cause, silent ->
+                        checkTailscale = connection.tailscale && cause !is Problem
                         connected = false
-                        loading = true
+                        loading = silent
                     }).collect { result ->
                     if (!isActive) return@collect
                     applySync(result)
@@ -305,17 +290,12 @@ class Remote(
         workspace = result.workspace
         connected = true
         loading = false
-        if (result.append) {
-            turn = result.turn?.copy(answer = turn?.answer.orEmpty() + result.turn.answer, queue = turn?.queue.orEmpty())
-        } else {
-            goal = result.goal
-            turn = result.turn
-        }
+        goal = result.goal
+        turn = result.turn
     }
 
     fun refresh() {
         notice = ""
-        loading = true
         watch(true)
     }
 
@@ -386,17 +366,7 @@ class Remote(
         }
     }
 
-    fun command(name: String, allow: Boolean = false) = action {
-        val current = turn ?: return@action
-        client?.call(name, key) {
-            if (name == "approve") {
-                put("approvalId", current.approvalId)
-                put("allow", allow)
-            } else put("turn", current.id)
-        }
-    }
-
-    internal fun updateComposer(name: String, fields: JsonObjectBuilder.() -> Unit) = action {
+    internal fun turnAction(name: String, fields: JsonObjectBuilder.() -> Unit) = action {
         val connection = client ?: return@action
         try {
             connection.call(name, key, fields)
