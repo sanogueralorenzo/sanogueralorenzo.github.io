@@ -34,12 +34,6 @@ fun Conversation(remote: Remote, wide: Boolean) {
                         Text(remote.providers[destination.provider] ?: destination.provider.displayName(), fontSize = 13.sp, color = colors.onSurfaceVariant)
                     }
                 }
-            } else Spacer(Modifier.weight(1f))
-            if (turn?.canStop == true) TextButton(enabled = remote.connected && !remote.pending,
-                onClick = { remote.command("stop") }) {
-                Glyph(Symbol.Stop, colors.primary, 16)
-                Spacer(Modifier.width(5.dp))
-                Text("Stop")
             }
         }
         Box(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()) {

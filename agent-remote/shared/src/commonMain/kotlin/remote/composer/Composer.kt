@@ -10,7 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,40 +74,56 @@ fun Composer(remote: Remote) {
             Text(remote.editor.input.text.toString(), Modifier.padding(horizontal = 16.dp),
                 maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
         }
-        Row(Modifier.clip(shape).background(colors.surfaceVariant).border(1.dp, colors.outlineVariant, shape)
-            .animateContentSize(alignment = Alignment.Center).padding(inset),
-            verticalAlignment = Alignment.Bottom) {
-            if (recording) {
-                Action(Symbol.Close) { remote.voice.cancel() }
-                Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
-                    RecordingBar(remote.voice)
-                }
-                if (remote.voice.recordingClip) {
-                    Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Stop and attach audio") {
-                        remote.voice.finishClip()
+        val canStop = remote.turn?.canStop == true
+        val drafting = recording || hasText
+        Column(Modifier.clip(shape).background(colors.surfaceVariant).border(1.dp, colors.outlineVariant, shape)
+            .animateContentSize(alignment = Alignment.BottomCenter).padding(inset)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                if (recording) {
+                    Action(Symbol.Close) { remote.voice.cancel() }
+                    Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
+                        RecordingBar(remote.voice)
                     }
-                } else if (hasText) {
-                    Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Add speech to draft") {
-                        focusAfterVoice = true
-                        remote.finish(review = true)
+                    if (remote.voice.recordingClip) {
+                        Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Stop and attach audio") {
+                            remote.voice.finishClip()
+                        }
+                    } else if (hasText) {
+                        Action(Symbol.Stop, remote.voice.state == Mic.On, label = "Add speech to draft") {
+                            focusAfterVoice = true
+                            remote.finish(review = true)
+                        }
+                    } else {
+                        Action(Symbol.Keyboard) {
+                            focusAfterVoice = true
+                            remote.voice.cancel()
+                        }
                     }
                 } else {
-                    Action(Symbol.Keyboard) {
-                        focusAfterVoice = true
-                        remote.voice.cancel()
-                    }
+                    ComposerMenu(remote)
+                    Writing(remote, Modifier.weight(1f).focusRequester(focus), editable)
+                    if (appending) {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(21.dp).semantics { contentDescription = "Adding audio" },
+                                color = colors.primary, strokeWidth = 2.dp)
+                        }
+                    } else Action(Symbol.Mic, remote.canRecord) { remote.voice.start() }
                 }
-            } else {
-                ComposerMenu(remote)
-                Writing(remote, Modifier.weight(1f).focusRequester(focus), editable)
-                if (appending) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(21.dp).semantics { contentDescription = "Adding audio" },
-                            color = colors.primary, strokeWidth = 2.dp)
-                    }
-                } else Action(Symbol.Mic, remote.canRecord) { remote.voice.start() }
+                if (canStop && !drafting) {
+                    PrimaryAction(remote.connected, Symbol.Stop) { remote.command("stop") }
+                } else if (!canStop && drafting && !remote.voice.recordingClip) Submit(remote)
             }
-            if (!remote.voice.recordingClip && (recording || hasText)) Submit(remote)
+            if (canStop && drafting) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(enabled = remote.connected, onClick = { remote.command("stop") }) {
+                        Glyph(Symbol.Stop, LocalContentColor.current, 16)
+                        Spacer(Modifier.width(5.dp))
+                        Text(if (recording) "Stop task" else "Stop")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (!remote.voice.recordingClip) Submit(remote)
+                }
+            }
         }
     }
 }
@@ -124,11 +142,17 @@ private fun Submit(remote: Remote) {
             Text("Queue", color = colors.onSurface.copy(if (ready) 1f else .4f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
+    if (active) PrimaryAction(ready, text = "Steer") { submit(false) }
+    else PrimaryAction(ready, Symbol.Send) { submit(false) }
+}
+
+@Composable
+private fun PrimaryAction(ready: Boolean, icon: Symbol? = null, text: String = "", onClick: () -> Unit) {
     Box(Modifier.defaultMinSize(48.dp, 48.dp).clip(CircleShape).background(colors.onSurface.copy(if (ready) 1f else .25f))
-        .semantics { if (!active) contentDescription = Symbol.Send.label }
-        .clickable(enabled = ready, role = Role.Button) { submit(false) }, contentAlignment = Alignment.Center) {
-        if (active) Text("Steer", Modifier.padding(horizontal = 14.dp), color = colors.surface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        else Glyph(Symbol.Send, colors.surface, 24)
+        .semantics { if (icon != null) contentDescription = icon.label }
+        .clickable(enabled = ready, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        if (icon != null) Glyph(icon, colors.surface, 24)
+        else Text(text, Modifier.padding(horizontal = 14.dp), color = colors.surface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
