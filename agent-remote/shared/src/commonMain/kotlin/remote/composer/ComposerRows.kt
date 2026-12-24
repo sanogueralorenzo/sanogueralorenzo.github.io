@@ -19,28 +19,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 import remote.*
 
 @Composable
 internal fun ComposerRows(remote: Remote) {
-    val turn = remote.sending ?: remote.turn
+    val turn = remote.displayedTurn
     val queue = turn?.queue.orEmpty()
     val goal = remote.goal
-    val enabled = remote.canSubmit
     if (goal == null && queue.isEmpty()) return
     Column(Modifier.fillMaxWidth()) {
-        if (goal != null) GoalRow(remote, goal, enabled)
+        if (goal != null) GoalRow(remote, goal)
         if (queue.isNotEmpty()) {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 144.dp)) {
                 items(queue, key = { it.id }) { message ->
-                    var editing by remember(message) { mutableStateOf(false) }
-                    ComposerRow(Symbol.Working, message.text, enabled && message.id.isNotEmpty(),
-                        if (turn?.canStop == true) "Steer" else null,
-                        { remote.changeQueue("steer", message) },
-                        edit = if (message.editable) ({ editing = true }) else null,
-                        remove = { remote.changeQueue("removeQueued", message) })
-                    if (editing) EditDialog("Edit queued message", message.text, dismiss = { editing = false },
-                        save = { remote.changeQueue("editQueued", message, it) })
+                    QueueRow(remote, message, turn?.canStop == true)
                 }
             }
         }
@@ -48,14 +43,34 @@ internal fun ComposerRows(remote: Remote) {
 }
 
 @Composable
-private fun GoalRow(remote: Remote, goal: Goal, enabled: Boolean) {
+private fun QueueRow(remote: Remote, message: QueuedMessage, canSteer: Boolean) {
+    var editing by remember(message) { mutableStateOf(false) }
+    ComposerRow(Symbol.Working, message.text, remote.canSubmit && message.id.isNotEmpty(),
+        if (canSteer) "Steer" else null,
+        { remote.changeQueue("steer", message) },
+        edit = if (message.editable) ({ editing = true }) else null,
+        remove = { remote.changeQueue("removeQueued", message) })
+    if (editing) EditDialog("Edit queued message", message.text, maxLength = 32000,
+        dismiss = { editing = false }, save = { remote.changeQueue("editQueued", message, it) })
+}
+
+private fun Remote.changeQueue(name: String, message: QueuedMessage, text: String? = null) =
+    turnAction(name) {
+        put("turn", turn?.id ?: throw Problem("That message is no longer queued."))
+        put("queuedId", message.id)
+        put("expectedText", message.text)
+        if (text != null) put("text", text)
+    }
+
+@Composable
+private fun GoalRow(remote: Remote, goal: Goal) {
     val edit = { remote.goalDetails = goal }
     val (label, action) = when (goal.status) {
         "active" -> "Pause" to { remote.changeGoal("pauseGoal", goal) }
         "complete" -> "Done" to edit
         else -> "Resume" to { remote.changeGoal("resumeGoal", goal) }
     }
-    ComposerRow(Symbol.Goal, goal.objective, enabled, label, action, edit = edit)
+    ComposerRow(Symbol.Goal, goal.objective, remote.canSubmit, label, action, edit = edit)
     if (remote.goalDetails == goal) {
         val title = when (goal.status) {
             "active" -> "Active goal"
@@ -65,11 +80,17 @@ private fun GoalRow(remote: Remote, goal: Goal, enabled: Boolean) {
             "usageLimited" -> "Usage limit reached"
             else -> "Completed goal"
         }
-        EditDialog(title, goal.objective, dismiss = { remote.goalDetails = null },
+        EditDialog(title, goal.objective, maxLength = 4000, dismiss = { remote.goalDetails = null },
             save = if (goal.status == "complete") null else ({ remote.changeGoal("editGoal", goal, it) }),
             end = { remote.changeGoal("clearGoal", goal) })
     }
 }
+
+private fun Remote.changeGoal(name: String, expected: Goal, text: String? = null) =
+    turnAction(name) {
+        put("expectedGoal", Json.encodeToJsonElement(expected))
+        if (text != null) put("text", text)
+    }
 
 @Composable
 private fun ComposerRow(icon: Symbol, text: String, enabled: Boolean, label: String?, action: () -> Unit,
@@ -96,7 +117,7 @@ private fun ComposerRow(icon: Symbol, text: String, enabled: Boolean, label: Str
 }
 
 @Composable
-private fun EditDialog(title: String, original: String, dismiss: () -> Unit,
+private fun EditDialog(title: String, original: String, maxLength: Int, dismiss: () -> Unit,
     save: ((String) -> Unit)?, end: (() -> Unit)? = null) {
     val focus = remember { FocusRequester() }
     var field by remember { mutableStateOf(TextFieldValue(original, TextRange(original.length))) }
@@ -125,7 +146,7 @@ private fun EditDialog(title: String, original: String, dismiss: () -> Unit,
         },
         confirmButton = {
             if (ending) TextButton(onClick = { end?.invoke(); dismiss() }) { Text("End goal", color = colors.error) }
-            else if (save != null) TextButton(enabled = text.length in 1..(if (end == null) 32000 else 4000) && text != original,
+            else if (save != null) TextButton(enabled = text.length in 1..maxLength && text != original,
                 onClick = { save(text); dismiss() }) { Text("Save") }
         })
 }

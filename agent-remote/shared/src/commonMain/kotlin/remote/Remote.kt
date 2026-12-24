@@ -10,9 +10,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObjectBuilder
-import remote.composer.Voice
-import remote.composer.Mic
 import remote.composer.Draft
+import remote.composer.Mic
+import remote.composer.Voice
 
 enum class Screen { Pair, Home, Turn, Settings }
 
@@ -31,38 +31,33 @@ class Remote(
     var destination by mutableStateOf<Destination?>(null)
         private set
     val targetProvider get() = selected?.provider ?: destination?.provider ?: provider
-    private val isCodex get() = selected?.provider?.substringBefore('-') == "codex"
     var directory by mutableStateOf(Directory())
         private set
     internal var expanded by mutableStateOf(false)
     internal var recentHours by mutableIntStateOf(device.recentHours.takeIf { it in recentWindows } ?: 12)
         private set
 
-    internal fun setRecentWindow(hours: Int) {
-        device.recentHours = hours
-        recentHours = hours
-    }
-
-    var providers by mutableStateOf(emptyMap<String, String>())
+    internal var host by mutableStateOf(HostInfo())
         private set
-    private var defaultProvider by mutableStateOf("codex")
+    val providers get() = host.providers
     private var preference by mutableStateOf<String?>(null)
-    var provider: String
-        get() = preference ?: defaultProvider
-        set(value) { preference = value.takeUnless { it == defaultProvider } }
-    var workspace by mutableStateOf("")
+    val provider get() = preference ?: host.defaultProvider
+
+    private var client by mutableStateOf<Connection?>(null)
+    val usesTailscale get() = client?.tailscale == true
+    private var watcher: Job? = null
+    private var homeVersion = 0L
+    internal var visible by mutableStateOf(false)
         private set
-    var computer by mutableStateOf("")
-        private set
-    var connected by mutableStateOf(false)
-        private set
+    private var nextResult: String? = null
+    private var linkState by mutableStateOf(LinkState.Offline)
+    val connected get() = linkState == LinkState.Online || linkState == LinkState.OpeningThread
+    val loading get() = linkState == LinkState.Connecting || linkState == LinkState.OpeningThread
+    internal val checkTailscale get() = linkState == LinkState.CheckTailscale
     var pending by mutableStateOf(false)
         private set
-    var loading by mutableStateOf(false)
-        private set
-    internal var checkTailscale by mutableStateOf(false)
-        private set
     var notice by mutableStateOf("")
+
     val voice = Voice(device, scope) { notice = it }
     var turn by mutableStateOf<Turn?>(null)
         private set
@@ -71,25 +66,29 @@ class Remote(
     internal var goalDetails by mutableStateOf<Goal?>(null)
     private var picking by mutableStateOf(false)
     internal val cameraAvailable get() = device.cameraAvailable
-    internal val canAttach get() = canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
+    internal val canAttach get() = canPickProject && targetProvider in providers && targetProvider.isCodex
     private val drafts = mutableMapOf<String, Draft>()
-    private var client by mutableStateOf<Connection?>(null)
-    val usesTailscale get() = client?.tailscale == true
-    private var watcher: Job? = null
-    private var homeVersion = 0L
-    internal var visible by mutableStateOf(false)
-        private set
-    private var nextResult: String? = null
     internal val editor get() = drafts.getOrPut(key) { Draft() }
-    private val busy get() = pending || turn?.busy == true || selected?.busy == true
+    private val working get() = turn?.busy == true || selected?.busy == true
     internal var sending by mutableStateOf<Turn?>(null)
         private set
-    val activeTurn get() = turn?.takeIf { isCodex && it.canStop }
-    private val ready get() = connected && !loading && !pending && !picking
+    internal val displayedTurn get() = sending ?: turn
+    val activeTurn get() = turn?.takeIf { targetProvider.isCodex && it.canStop }
+    private val ready get() = linkState == LinkState.Online && !pending && !picking
     val canRecord get() = visible && ready && targetProvider in providers
-    val canSend get() = ready && (!busy || activeTurn != null)
+    val canSend get() = ready && (!working || activeTurn != null)
     val canSubmit get() = canSend && voice.state == Mic.Off
+    internal val canPickProject get() = ready && voice.state == Mic.Off && providers.isNotEmpty()
     val canOpenRecent get() = canSubmit && editor.shared == null
+
+    internal fun setRecentWindow(hours: Int) {
+        device.recentHours = hours
+        recentHours = hours
+    }
+
+    internal fun selectProvider(id: String) {
+        preference = id.takeUnless { it == host.defaultProvider }
+    }
 
     fun start(link: String) {
         val stored = device.load()
@@ -132,15 +131,13 @@ class Remote(
     }
 
     private fun leaving() {
-        if (key.isNotEmpty() && (turn?.busy == true || selected?.busy == true)) watchAway(key)
+        if (key.isNotEmpty() && working) watchAway(key)
     }
 
     fun openResult(thread: String) {
         if (!thread.matches(Regex("(?:codex|claude)(?:-[a-z][a-z0-9_-]*)?:[a-f0-9-]{36}"))) return
         openThread(thread)
     }
-
-    internal val canPickProject get() = ready && voice.state == Mic.Off && providers.isNotEmpty()
 
     internal suspend fun loadProjects() {
         val connection = client ?: return
@@ -154,7 +151,7 @@ class Remote(
     }
 
     internal fun canStart(agent: String) = canPickProject && agent in providers &&
-        (drafts[""]?.shared == null || agent.substringBefore('-') == "codex")
+        (drafts[""]?.shared == null || agent.isCodex)
 
     internal fun startProject(project: Project, agent: String) {
         if (!canStart(agent)) return
@@ -181,7 +178,7 @@ class Remote(
         voice.cancel()
         reset(Session(thread))
         notice = ""
-        loading = true
+        if (connected) linkState = LinkState.OpeningThread
         watch(true)
     }
 
@@ -250,15 +247,22 @@ class Remote(
         if (screen == Screen.Settings || destination != null && connected) return
         val connection = client ?: return
         val viewing = key
-        if (!connected) loading = true
+        if (!connected) linkState = LinkState.Connecting
+
+        fun disconnected(cause: Throwable, silent: Boolean) {
+            linkState = when {
+                silent -> LinkState.Connecting
+                connection.tailscale && cause !is Problem -> LinkState.CheckTailscale
+                else -> LinkState.Offline
+            }
+        }
+
         watcher = scope.launch {
             try {
-                connection.updates(viewing, homeVersion, force, keepTrying = { viewing.isNotEmpty() && busy },
-                    onRetry = { cause, silent ->
-                        checkTailscale = connection.tailscale && cause !is Problem
-                        connected = false
-                        loading = silent
-                    }).collect { result ->
+                connection.updates(viewing, homeVersion, force,
+                    keepTrying = { viewing.isNotEmpty() && (working || pending) },
+                    onRetry = ::disconnected
+                ).collect { result ->
                     if (!isActive) return@collect
                     applySync(result)
                     if (viewing.isEmpty()) homeVersion = result.version
@@ -267,9 +271,7 @@ class Remote(
                 throw e
             } catch (e: Exception) {
                 if (!isActive) return@launch
-                connected = false
-                loading = false
-                checkTailscale = connection.tailscale && e !is Problem
+                disconnected(e, false)
                 if (e is Problem && e.status == 401) {
                     clear()
                     notice = "This device was disconnected. Pair it again."
@@ -285,12 +287,8 @@ class Remote(
     private fun applySync(result: HostReply) {
         selected = result.session
         result.home?.let { directory = it }
-        providers = result.available
-        defaultProvider = result.defaultProvider
-        computer = result.computer
-        workspace = result.workspace
-        connected = true
-        loading = false
+        host = result.host
+        linkState = LinkState.Online
         if (goalDetails != result.goal) goalDetails = null
         goal = result.goal
         turn = result.turn
@@ -342,7 +340,7 @@ class Remote(
         destination = null
         select(session)
         turn = null
-        loading = false
+        if (linkState == LinkState.OpeningThread) linkState = LinkState.Online
     }
 
     internal fun send() {
@@ -350,9 +348,9 @@ class Remote(
         val connection = client ?: return
         val draft = editor
         val message = draft.prepare(key, targetProvider, destination?.id, goal) ?: return
-        val target = activeTurn?.takeUnless { message.goalCommand }
+        val target = activeTurn
         watcher?.cancel()
-        sending = if (message.goalCommand && key.isNotEmpty()) turn else message.preview(target)
+        sending = message.preview(turn, target)
         action {
             try {
                 val sent = draft.deliver(message, connection, target?.id)
@@ -402,11 +400,8 @@ class Remote(
         client = null
         reset()
         screen = Screen.Pair
-        connected = false
-        computer = ""
-        workspace = ""
-        providers = emptyMap()
-        defaultProvider = "codex"
+        linkState = LinkState.Offline
+        host = HostInfo()
         directory = Directory()
         preference = null
         drafts.clear()

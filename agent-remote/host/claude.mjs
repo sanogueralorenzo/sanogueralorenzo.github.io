@@ -23,7 +23,7 @@ export function claude(name, home) {
     return (await sessions()).map(({ id, ...session }) => ({ key: name + ':' + id, ...session }))
   }
 
-  return { list, read: sessions, create: () => randomUUID(), send: (id, run, fresh) => send(id, run, fresh, env) }
+  return { list, read: sessions, create: () => randomUUID(), send: (id, run, { fresh }) => send(id, run, fresh, env) }
 }
 
 async function active(env) {

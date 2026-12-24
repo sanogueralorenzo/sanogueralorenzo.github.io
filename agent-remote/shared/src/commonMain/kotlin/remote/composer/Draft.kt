@@ -12,16 +12,12 @@ internal class Draft {
         private set
     val empty get() = shared == null && text.isEmpty()
     var link by mutableStateOf<String?>(null)
-    var text: String
+    val text: String
         get() {
             val url = link ?: return input.text.toString()
             val body = input.text.toString()
             if (body.isBlank()) return url
             return body.trimEnd() + " " + url
-        }
-        set(value) {
-            link = null
-            input.setTextAndPlaceCursorAtEnd(value)
         }
 
     fun attach(content: SharedContent?) {
@@ -30,15 +26,16 @@ internal class Draft {
     }
 
     fun clear() {
-        text = ""
+        link = null
+        input.setTextAndPlaceCursorAtEnd("")
         attach(null)
     }
 
     fun prepare(key: String, provider: String, project: String?, goal: Goal?): Outgoing? {
         val prompt = text.trim()
         if (prompt.isEmpty()) return null
-        val message = Outgoing(key, prompt, provider, project, shared, goal)
-        return retry?.takeIf { it.copy(expectedGoal = goal) == message } ?: message
+        val message = DraftMessage(key, prompt, provider, project, shared)
+        return retry?.takeIf { it.message == message } ?: Outgoing(message, goal)
     }
 
     suspend fun deliver(message: Outgoing, connection: Connection, turn: String?): HostReply {

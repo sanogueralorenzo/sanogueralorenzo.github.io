@@ -1,7 +1,6 @@
 package remote
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutConfig
@@ -23,92 +22,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-@Serializable
-data class Session(
-    val key: String,
-    val busy: Boolean = false,
-    val waiting: Boolean = false,
-    val title: String = "",
-    val updated: Long = 0,
-    val project: String = ""
-) {
-    val provider get() = key.substringBefore(':')
-}
-
-@Serializable
-data class Project(val id: String, val name: String, val sessions: List<Session>)
-
-@Serializable
-data class Directory(
-    val latest: List<Session> = emptyList(),
-    val pinned: List<Session> = emptyList(),
-    val projects: List<Project> = emptyList(),
-    val other: List<Session> = emptyList()
-)
-
-@Serializable
-data class QueuedMessage(val id: String, val text: String, val editable: Boolean = false)
-
-@Serializable
-data class Goal(val objective: String, val status: String, val createdAt: Long)
-
-@Serializable
-data class Turn(
-    val id: String,
-    val question: String,
-    val answer: String = "",
-    val steers: List<String> = emptyList(),
-    val busy: Boolean = false,
-    val stopped: Boolean = false,
-    val error: String = "",
-    val approval: String? = null,
-    val approvalId: String? = null,
-    val queue: List<QueuedMessage> = emptyList(),
-    val canStop: Boolean = false
-)
-
-@Serializable
-data class HostReply(
-    val token: String = "",
-    val error: String = "",
-    val computer: String = "",
-    val workspace: String = "",
-    val available: Map<String, String> = emptyMap(),
-    val defaultProvider: String = "codex",
-    val session: Session? = null,
-    val home: Directory? = null,
-    val event: String = "",
-    val outcome: String = "",
-    val preview: String = "",
-    val version: Long = 0,
-    val watching: Boolean = false,
-    val append: Boolean = false,
-    val text: String = "",
-    val goal: Goal? = null,
-    val turn: Turn? = null
-)
-
-data class Recording(val type: String, val bytes: ByteArray)
-
-interface Device {
-    val cameraAvailable: Boolean
-    suspend fun pick(source: Attachment): SharedContent?
-    var recentHours: Int
-    var openThread: String
-    fun load(): String
-    fun save(value: String)
-    fun engine(certificate: String): HttpClientEngine
-    suspend fun start()
-    fun level(): Float
-    suspend fun finish(): Recording
-    fun cancel()
-}
+internal enum class LinkState { Connecting, Online, OpeningThread, Offline, CheckTailscale }
 
 class Problem(message: String, val status: Int = 0) : Exception(message) {
     val terminal get() = status == 401 || status == 404
@@ -192,12 +111,7 @@ class Connection(device: Device, link: String) {
                     val line = withTimeoutOrNull(65000) { channel.readLine() } ?: error("Connection interrupted.")
                     if (line.isEmpty()) continue
                     backoff = 1000L
-                    val update = json.decodeFromString<HostReply>(line)
-                    val result = if (update.append) {
-                        val last = previous?.turn
-                        update.copy(append = false, goal = previous?.goal, turn = update.turn?.copy(
-                            answer = last?.answer.orEmpty() + update.turn.answer, queue = last?.queue.orEmpty()))
-                    } else update
+                    val result = json.decodeFromString<HostReply>(line).after(previous)
                     previous = result
                     send(result)
                     if (!result.watching) return@execute

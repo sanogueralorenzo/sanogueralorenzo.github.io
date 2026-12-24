@@ -4,7 +4,9 @@ import { conversations } from './home.mjs'
 import { canStop, liveTurn, notification, snapshot } from './turns.mjs'
 import { attach } from './sharing.mjs'
 import { route } from './route.mjs'
-import { codex, sameGoal } from './codex.mjs'
+import { codex } from './codex.mjs'
+import { sameGoal } from './codex/goals.mjs'
+import { changes, directoryVersion, notify, turnUpdate } from './updates.mjs'
 import { checkFolder, defaultProvider, homes, providerLabel, workspace } from './config.mjs'
 
 const providers = Object.create(null)
@@ -17,15 +19,10 @@ const sessions = new Map()
 const turns = new Map()
 const goals = new Map()
 const locks = new Set()
-const waiters = new Set()
 const requests = new Map()
 const computer = hostname().split('.')[0]
 let available = []
 const scanning = new Map()
-let revision = Date.now()
-let directoryVersion = revision
-let scheduled
-const batchMs = 120
 
 for (const [name, api] of Object.entries(providers)) {
   if (!api.events) continue
@@ -66,16 +63,6 @@ function updateGoal(key, goal) {
   if (goal) goals.set(key, goal)
   else goals.delete(key)
   notify(turns.get(key), !sessions.get(key).busy)
-}
-
-function notify(run, recents = false) {
-  revision++
-  if (run) run.version = revision
-  if (recents) directoryVersion = revision
-  if (waiters.size && !scheduled) scheduled = setTimeout(() => {
-    scheduled = null
-    for (const wake of waiters) wake()
-  }, batchMs)
 }
 
 async function refresh(name) {
@@ -126,23 +113,6 @@ async function scan(names = Object.keys(providers)) {
   }))
 }
 
-function wait(res, ready) {
-  return new Promise(resolve => {
-    function wake() {
-      if (ready()) finish()
-    }
-    function finish() {
-      clearTimeout(timer)
-      waiters.delete(wake)
-      res.off('close', finish)
-      resolve()
-    }
-    const timer = setTimeout(finish, 45000)
-    waiters.add(wake)
-    res.on('close', finish)
-  })
-}
-
 async function readTurn(key, force) {
   const [provider, id] = key.split(':')
   const api = providers[provider]
@@ -157,8 +127,8 @@ async function readTurn(key, force) {
   const current = turns.get(key)
   const session = sessions.get(key)
   const version = current?.version
-  let turn = current
-  if (!turn || (!turn.local && (force || session.busy))) turn = await api.read(id) ?? current
+  const reload = !current || (!current.local && (force || session.busy))
+  const turn = reload ? await api.read(id) ?? current : current
   const includeQueue = api.queued && (turn?.busy || turn?.stopped)
   const cached = !force && current?.id === turn?.id && (current?.pendingQueue || current?.queue)
   const queue = includeQueue ? await (cached || api.queued(id)) : undefined
@@ -184,13 +154,6 @@ function home(version) {
   const result = { ...info(), version: directoryVersion }
   if (version !== directoryVersion) result.home = conversations(sessions.values(), available)
   return result
-}
-
-async function* changes(response, ready) {
-  while (!response.destroyed && !ready()) {
-    await wait(response, ready)
-    if (!response.destroyed && !ready()) yield null
-  }
 }
 
 function continues(key, run) {
@@ -220,7 +183,6 @@ export async function* updates({ action, key, force, homeVersion }, response) {
   const api = providers[name]
   if (api.goal && !attention && sessions.has(key)) updateGoal(key, await api.goal(id))
   let previous
-  let previousGoal
   let watcher
   let changed = false
   try {
@@ -248,12 +210,9 @@ export async function* updates({ action, key, force, homeVersion }, response) {
         }
       } else {
         const turn = run && snapshot(run)
-        const append = !!turn && previous?.id === turn.id && previous.queue === turn.queue &&
-          previousGoal === goal && turn.answer.startsWith(previous.answer)
-        const data = append ? { ...turn, queue: undefined, answer: turn.answer.slice(previous.answer.length) } : turn
-        previous = turn
-        previousGoal = goal
-        yield { ...info(), session, goal: append ? undefined : goal, turn: data, append, watching }
+        const update = turnUpdate(previous, turn, goal)
+        previous = { turn, goal }
+        yield { ...info(), session, ...update, watching }
         if (!watching) return
       }
       function ready() {
@@ -313,21 +272,18 @@ async function changeQueue(run, input) {
 async function send(input, response) {
   const { action, key, request, turn, shared } = input
   const { api, provider, project, question, goal } = route(input, providers)
-  let session = sessions.get(key)
-  if (key && !session) throw Error('That thread is unavailable. Describe the work again.')
+  const current = sessions.get(key)
+  if (key && !current) throw Error('That thread is unavailable. Describe the work again.')
   const content = shared && await attach(shared)
   if (response.destroyed) throw Error('Disconnected before sending.')
-  if (goal) {
-    goal.expectedGoal = input.expectedGoal
-    if (goal.action === 'showGoal') {
-      const current = await api.goal(key.split(':')[1])
-      if (!current) throw Error('No goal is set for this conversation.')
-      return { key, goal: current }
-    }
-    if (goal.action !== 'setGoal' || session?.busy) {
-      await withLock(key, () => changeGoal(session, goal))
-      return { key }
-    }
+  if (goal?.action === 'showGoal') {
+    const saved = await api.goal(key.split(':')[1])
+    if (!saved) throw Error('No goal is set for this conversation.')
+    return { key, goal: saved }
+  }
+  if (goal && (goal.action !== 'setGoal' || current?.busy)) {
+    await withLock(key, () => changeGoal(current, goal))
+    return { key }
   }
   const prompt = content ? question + '\n\n' + content.text : question
   if (action === 'queue' && !goal) {
@@ -338,57 +294,62 @@ async function send(input, response) {
     await api.queue(id, prompt, request, content?.image)
     return { key }
   }
-  if (!session) {
-    checkFolder(project)
-    session = { key: provider + ':' + await api.create(project), cwd: project, title: goal?.text ?? prompt }
-  }
-  await startTurn(session, prompt, request, !key, content?.image, goal)
+  const session = current ?? await createSession(api, provider, project, goal?.text ?? prompt)
+  await startTurn(session, prompt, request, { fresh: !key, image: content?.image, goal })
   return { key: session.key }
 }
 
-async function startTurn(session, question, request, fresh, image, goal) {
+async function createSession(api, provider, project, title) {
+  checkFolder(project)
+  const id = await api.create(project)
+  return { key: provider + ':' + id, cwd: project, title }
+}
+
+async function startTurn(session, question, request, options) {
   const { key } = session
   if (session.busy) throw Error('This session is already working.')
   const [name, id] = key.split(':')
   const api = providers[name]
   return withLock(key, async () => {
-    if (!fresh && api.resume && !await api.resume(id)) {
+    if (!options.fresh && api.resume && !await api.resume(id)) {
       throw Error('Another Codex client owns this thread. Go back to send a separate request.')
     }
     const previous = turns.get(key)
     const run = begin(session, question, request)
     try {
-      await api.send(id, run, fresh, image, goal)
+      await api.send(id, run, options)
       notify(run)
     } catch (e) {
       run.finish(e.message)
-      if (goal) {
+      if (options.goal) {
         if (previous) turns.set(key, previous)
         else turns.delete(key)
-        if (fresh) sessions.delete(key)
+        if (options.fresh) sessions.delete(key)
       }
       throw e
     }
   })
 }
 
+async function deliver(input, response) {
+  const { request } = input
+  if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
+  if (!requests.has(request)) {
+    if (input.action === 'receipt') throw Error('Delivery unconfirmed. Your draft is still here.')
+    requests.set(request, send(input, response))
+    setTimeout(() => requests.delete(request), 600000).unref()
+  }
+  const sent = await requests.get(request)
+  return { session: sessions.get(sent.key), goal: sent.goal }
+}
+
 export async function handle(input, response) {
-  const { action, key, request } = input
+  const { action, key } = input
   if (action === 'home') {
     await scan()
     return home(input.homeVersion)
   }
-  if (['send', 'queue', 'receipt'].includes(action)) {
-    if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
-    if (!requests.has(request)) {
-      if (action === 'receipt') throw Error('Delivery unconfirmed. Your draft is still here.')
-      const sent = send(input, response)
-      requests.set(request, sent)
-      setTimeout(() => requests.delete(request), 600000).unref()
-    }
-    const sent = await requests.get(request)
-    return { session: sessions.get(sent.key), goal: sent.goal }
-  }
+  if (['send', 'queue', 'receipt'].includes(action)) return deliver(input, response)
   const session = sessions.get(key)
   if (!session) throw Error('Session no longer available.')
   if (['pauseGoal', 'resumeGoal', 'editGoal', 'clearGoal'].includes(action)) {

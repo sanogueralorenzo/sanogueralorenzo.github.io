@@ -24,15 +24,27 @@ import remote.*
 
 private enum class Filter { All, Recent, Other }
 
+private fun Directory.visible(filter: Filter, cutoff: Long): Directory {
+    if (filter == Filter.Other) return Directory(other = other)
+    fun recent(sessions: List<Session>) =
+        if (filter == Filter.All) sessions else sessions.takeWhile { it.updated > cutoff }
+
+    val groups = projects.mapNotNull { project ->
+        val sessions = recent(project.sessions)
+        if (sessions.isEmpty()) null else project.copy(sessions = sessions)
+    }
+    return copy(projects = groups, other = recent(other))
+}
+
 @Composable
 internal fun History(remote: Remote, now: Long, modifier: Modifier) {
-    val directory = remote.directory
     val recentHours = remote.recentHours
     var filter by remember { mutableStateOf(Filter.Recent) }
     Column(modifier) {
         key(filter) {
-            val cutoff = now - recentHours.hours.inWholeMilliseconds
-            fun visible(sessions: List<Session>) = if (filter == Filter.All) sessions else sessions.takeWhile { it.updated > cutoff }
+            val directory = remember(remote.directory, now, recentHours) {
+                remote.directory.visible(filter, now - recentHours.hours.inWholeMilliseconds)
+            }
             val expanded = remember { mutableStateMapOf<String, Boolean>() }
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 if (filter == Filter.Other) {
@@ -44,27 +56,23 @@ internal fun History(remote: Remote, now: Long, modifier: Modifier) {
                     item { Box(Modifier.padding(8.dp)) { Eyebrow("Pinned", colors.primary) } }
                     items(directory.pinned, key = { it.key }) { Shortcut(remote, it, now) }
                 }
-                var hasProjects = false
-                for (project in directory.projects) {
-                    val sessions = visible(project.sessions)
-                    if (sessions.isEmpty()) continue
-                    val showDivider = hasProjects || directory.pinned.isNotEmpty()
-                    hasProjects = true
+                for ((index, project) in directory.projects.withIndex()) {
                     val open = expanded[project.id] ?: (filter == Filter.Recent)
                     item(key = project.id) {
-                        if (showDivider) ProjectDivider()
+                        if (index > 0 || directory.pinned.isNotEmpty()) ProjectDivider()
                         ProjectHeader(project, open) { expanded[project.id] = !open }
                     }
-                    if (open) items(sessions, key = { it.key }) { Shortcut(remote, it, now) }
+                    if (open) items(project.sessions, key = { it.key }) { Shortcut(remote, it, now) }
                 }
-                val other = visible(directory.other)
+                val hasGroups = directory.pinned.isNotEmpty() || directory.projects.isNotEmpty()
+                val other = directory.other
                 if (other.isNotEmpty()) {
                     item {
-                        if (hasProjects || directory.pinned.isNotEmpty()) ProjectDivider()
+                        if (hasGroups) ProjectDivider()
                         Box(Modifier.padding(8.dp)) { Eyebrow("Other") }
                     }
                     items(other, key = { it.key }) { Shortcut(remote, it, now) }
-                } else if (!hasProjects && directory.pinned.isEmpty()) {
+                } else if (!hasGroups) {
                     item { EmptyHistory("No conversations in the last $recentHours hours") }
                 }
             }

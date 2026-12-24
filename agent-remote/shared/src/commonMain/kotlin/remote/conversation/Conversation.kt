@@ -20,7 +20,7 @@ import remote.composer.Composer
 
 @Composable
 fun Conversation(remote: Remote, wide: Boolean) {
-    val turn = remote.sending ?: remote.turn
+    val turn = remote.displayedTurn
     val destination = remote.destination?.takeIf { turn == null }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp),

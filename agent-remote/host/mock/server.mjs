@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createServer as https } from 'node:https'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { response } from './model.mjs'
 
-const home = mkdtempSync('/tmp/agent-remote-')
+const home = realpathSync(mkdtempSync('/tmp/agent-remote-'))
 const directory = join(home, '.codex')
 const socket = join(home, 'app.sock')
 let child

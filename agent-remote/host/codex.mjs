@@ -6,10 +6,8 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import WebSocket from 'ws'
-
-export function sameGoal(a, b) {
-  return a?.createdAt === b?.createdAt && a?.status === b?.status && a?.objective === b?.objective
-}
+import { goalChange } from './codex/goals.mjs'
+import { codexQueue, messageText, userInput } from './codex/messages.mjs'
 
 export function codex(name, home) {
   const pending = new Map()
@@ -41,55 +39,63 @@ export function codex(name, home) {
       for (const run of running.values()) run.lost()
       running.clear()
     })
-    ws.on('message', raw => {
-      const { id, method, params: p, error, result } = JSON.parse(raw)
-      if (!method) {
-        const call = pending.get(id)
-        if (call) {
-          pending.delete(id)
-          if (error) call.reject(Object.assign(Error(error.message), { code: error.code }))
-          else call.resolve(result)
-        }
-        return
-      }
-      if (method === 'thread/goal/updated' || method === 'thread/goal/cleared') {
-        events.emit('goal', p.threadId, p.goal ?? null)
-        return
-      }
-      if (method === 'thread/queue/changed') {
-        events.emit('queue', p.threadId)
-        return
-      }
-      const run = running.get(p?.threadId)
-      if (!run && (method === 'turn/started' || method === 'turn/completed')) {
-        events.emit('activity', p.threadId, method === 'turn/started' ? p.turn.id : null)
-        return
-      }
-      if (run && method === 'turn/started') track(p.threadId, run, p.turn.id)
-      if (!run || (p.turnId && run.id && p.turnId !== run.id)) return
-      if (id != null) {
-        const answer = result => ws.send(JSON.stringify({ id, result }))
-        if (method === 'item/commandExecution/requestApproval' || method === 'item/fileChange/requestApproval') {
-          run.ask(p.command || p.reason || 'Allow file changes in ' + run.cwd + '?',
-            allow => answer({ decision: allow ? 'accept' : 'decline' }))
-        } else {
-          ws.send(JSON.stringify({ id, error: { code: -32601, message: 'Unsupported request in Agent Remote' } }))
-        }
-      } else if (method === 'item/started' && p.item.type === 'userMessage' && !run.question) {
-        run.prompt(messageText(p.item))
-      } else if (method === 'item/agentMessage/delta') {
-        run.write(p.itemId, p.delta)
-      } else if (method === 'item/completed' && p.item.type === 'agentMessage') {
-        run.write(p.item.id, p.item.text, true)
-      } else if (method === 'turn/completed' && (!run.id || run.id === p.turn.id)) {
-        running.delete(p.threadId)
-        run.finish(p.turn.error?.message, p.turn.status === 'interrupted')
-      }
-    })
+    ws.on('message', raw => receive(ws, JSON.parse(raw)))
     await rpc(ws, 'initialize', { clientInfo: { name: 'agent_remote', title: 'Agent Remote', version: '1.0' }, capabilities: { experimentalApi: true } })
       .catch(e => { ws.terminate(); throw e })
     ws.send(JSON.stringify({ method: 'initialized' }))
     return ws
+  }
+
+  function receive(ws, { id, method, params, error, result }) {
+    if (!method) {
+      const call = pending.get(id)
+      if (!call) return
+      pending.delete(id)
+      if (error) call.reject(Object.assign(Error(error.message), { code: error.code }))
+      else call.resolve(result)
+      return
+    }
+    const threadId = params?.threadId
+    if (method === 'thread/goal/updated' || method === 'thread/goal/cleared') {
+      events.emit('goal', threadId, params.goal ?? null)
+      return
+    }
+    if (method === 'thread/queue/changed') {
+      events.emit('queue', threadId)
+      return
+    }
+    const run = running.get(threadId)
+    if (!run) {
+      if (method === 'turn/started') events.emit('activity', threadId, params.turn.id)
+      if (method === 'turn/completed') events.emit('activity', threadId, null)
+      return
+    }
+    if (method === 'turn/started') track(threadId, run, params.turn.id)
+    if (params.turnId && run.id && params.turnId !== run.id) return
+    if (id != null) {
+      requestApproval(ws, run, id, method, params)
+    } else if (method === 'item/started' && params.item.type === 'userMessage' && !run.question) {
+      run.prompt(messageText(params.item.content))
+    } else if (method === 'item/agentMessage/delta') {
+      run.write(params.itemId, params.delta)
+    } else if (method === 'item/completed' && params.item.type === 'agentMessage') {
+      run.write(params.item.id, params.item.text, true)
+    } else if (method === 'turn/completed' && (!run.id || run.id === params.turn.id)) {
+      running.delete(threadId)
+      run.finish(params.turn.error?.message, params.turn.status === 'interrupted')
+    }
+  }
+
+  function requestApproval(ws, run, id, method, params) {
+    if (method !== 'item/commandExecution/requestApproval' && method !== 'item/fileChange/requestApproval') {
+      ws.send(JSON.stringify({ id, error: { code: -32601, message: 'Unsupported request in Agent Remote' } }))
+      return
+    }
+    const prompt = params.command || params.reason || 'Allow file changes in ' + run.cwd + '?'
+    run.ask(prompt, allow => {
+      const decision = allow ? 'accept' : 'decline'
+      ws.send(JSON.stringify({ id, result: { decision } }))
+    })
   }
 
   function rpc(ws, method, params) {
@@ -167,19 +173,14 @@ export function codex(name, home) {
     if (data[0] && interactive(data[0])) return session(data[0])
   }
 
-  function messageText(item) {
-    return item.content.map(i => i.text).filter(Boolean).join(' ') || '[Attachment]'
-  }
-
   async function read(threadId) {
     const { data } = await request('thread/turns/list', { threadId, limit: 1, itemsView: 'full', sortDirection: 'desc' })
     const t = data[0]
     if (!t) return null
     const messages = t.items.filter(i => i.type === 'userMessage')
-    const steers = messages.map(messageText)
-    const question = steers.shift()
+    const [question = '', ...steers] = messages.map(item => messageText(item.content))
     const assistant = t.items.findLast(item => item.type === 'agentMessage')
-    return { id: t.id, question: question || '', steers,
+    return { id: t.id, question, steers,
       answer: assistant?.text || '', busy: t.status === 'inProgress', error: t.error?.message || '',
       stopped: t.status === 'interrupted', stop: () => interrupt(threadId, t.id) }
   }
@@ -188,93 +189,18 @@ export function codex(name, home) {
     return request('turn/interrupt', { threadId, turnId })
   }
 
-  function input(text, image) {
-    const parts = [{ type: 'text', text, text_elements: [] }]
-    if (image) parts.push({ type: 'image', url: image })
-    return parts
-  }
-
-  async function queue(threadId, text, requestId, image) {
-    await request('thread/queue/add', { threadId, clientUserMessageId: 'remote-queue-' + requestId,
-      input: input(text, image) })
-  }
-
-  async function* submissions(threadId) {
-    let cursor
-    do {
-      const page = await request('thread/queue/list', { threadId, cursor })
-      yield* page.data
-      cursor = page.nextCursor
-    } while (cursor)
-  }
-
-  function queuedMessage(item) {
-    const parts = item.input.filter(part => part.type === 'text')
-    const editable = parts.length === 1 && !parts[0].text_elements?.length
-    const text = messageText({ content: item.input }).split('\nShared file: ')[0]
-    return { id: item.id, text, editable }
-  }
-
-  async function queued(threadId) {
-    const messages = []
-    for await (const item of submissions(threadId)) messages.push(queuedMessage(item))
-    return messages
-  }
-
-  async function changeQueue(threadId, { action, queuedId, turn, text, expectedText }) {
-    for await (const item of submissions(threadId)) {
-      if (item.id !== queuedId) continue
-      const message = queuedMessage(item)
-      if (message.text !== expectedText) throw Error('That queued message changed. Review it and try again.')
-      const params = { threadId, queuedSubmissionId: queuedId }
-      if (action === 'editQueued') {
-        if (!message.editable || !text?.trim() || text.length > 32000) throw Error('Cannot save this message.')
-        const part = item.input.find(part => part.type === 'text')
-        part.text = text.trim() + part.text.slice(message.text.length)
-        await request('thread/queue/update', { ...params, input: item.input })
-        return
-      }
-      const { deleted } = await request('thread/queue/delete', params)
-      if (!deleted) break
-      if (action === 'removeQueued') return
-      const submission = { threadId, input: item.input, clientUserMessageId: item.clientUserMessageId,
-        responsesapiClientMetadata: item.responsesapiClientMetadata }
-      try {
-        await request('turn/steer', { ...submission, expectedTurnId: turn })
-      } catch (error) {
-        if (error.code == null) throw Error('Could not confirm steering. Check the conversation before retrying.')
-        await request('thread/queue/add', submission)
-          .catch(() => { throw Error('Could not steer or restore the queued message. Check the conversation.') })
-        throw Error('Could not steer. The message was returned to the queue.')
-      }
-      return message.text
-    }
-    throw Error('That message is no longer queued.')
-  }
-
   async function goal(threadId) {
     return (await request('thread/goal/get', { threadId })).goal
   }
 
-  async function changeGoal(threadId, { action, text, expectedGoal }) {
-    const current = await goal(threadId)
+  async function changeGoal(threadId, command) {
+    const change = goalChange(await goal(threadId), command)
     const params = { threadId, origin: 'user' }
-    if (!sameGoal(current, expectedGoal)) throw Error('The goal changed. Review it and try again.')
-    if (!current && action !== 'setGoal') throw Error('No goal is set for this conversation.')
-    if (action === 'clearGoal') {
+    if (change === null) {
       await request('thread/goal/clear', params)
       return null
     }
-    if (action === 'setGoal' || action === 'editGoal' && current.status !== 'complete') {
-      if (!text?.trim() || text.length > 4000) throw Error('Enter a goal up to 4,000 characters.')
-      params.objective = text.trim()
-      if (action === 'setGoal') params.status = 'active'
-    } else if (action === 'pauseGoal' && current.status === 'active') {
-      params.status = 'paused'
-    } else if (action === 'resumeGoal' && ['paused', 'blocked', 'usageLimited', 'budgetLimited'].includes(current.status)) {
-      params.status = 'active'
-    } else throw Error('This goal action is unavailable.')
-    return (await request('thread/goal/set', params)).goal
+    return (await request('thread/goal/set', { ...params, ...change })).goal
   }
 
   async function create(cwd) {
@@ -299,11 +225,11 @@ export function codex(name, home) {
     }
   }
 
-  async function send(threadId, run, fresh, image, command) {
+  async function send(threadId, run, { image, goal }) {
     running.set(threadId, run)
     try {
-      if (command) return await changeGoal(threadId, command)
-      const { turn } = await request('turn/start', { threadId, clientUserMessageId: 'remote-' + run.id, input: input(run.question, image) })
+      if (goal) return await changeGoal(threadId, goal)
+      const { turn } = await request('turn/start', { threadId, clientUserMessageId: 'remote-' + run.id, input: userInput(run.question, image) })
       if (run.busy) track(threadId, run, turn.id)
     } catch (e) {
       running.delete(threadId)
@@ -332,5 +258,5 @@ export function codex(name, home) {
     throw Error('Sign into Codex again on the host.')
   }
 
-  return { events, list, find, read, watchTurn, goal, changeGoal, queue, queued, changeQueue, create, track, resume, send, dictate }
+  return { events, list, find, read, watchTurn, goal, changeGoal, create, track, resume, send, dictate, ...codexQueue(request) }
 }

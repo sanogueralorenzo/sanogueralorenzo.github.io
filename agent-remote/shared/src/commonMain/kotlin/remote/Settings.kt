@@ -52,11 +52,11 @@ fun Settings(remote: Remote) {
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Action(Symbol.Back) { remote.home() }
         Eyebrow(if (remote.connected) "Connected" else "Offline", if (remote.connected) colors.secondary else colors.primary)
-        Heading(remote.computer.ifEmpty { "Your computer" })
+        Heading(remote.host.computer.ifEmpty { "Your computer" })
         if (remote.providers.size > 1) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 remote.providers.forEach { (id, label) ->
-                    Pill(label, active = remote.provider == id) { remote.provider = id }
+                    Pill(label, active = remote.provider == id) { remote.selectProvider(id) }
                 }
             }
         }
@@ -67,7 +67,7 @@ fun Settings(remote: Remote) {
             }
         }
         Eyebrow("Default folder")
-        Text(remote.workspace)
+        Text(remote.host.workspace)
         Text("The first project keyword in a new request selects its folder. Replies stay in the original thread.", color = colors.onSurfaceVariant)
         Text("Tap the field to type or the mic to dictate through ChatGPT. If you already have a draft, tap the square to review the combined message or the arrow to send.",
             color = colors.onSurfaceVariant)
