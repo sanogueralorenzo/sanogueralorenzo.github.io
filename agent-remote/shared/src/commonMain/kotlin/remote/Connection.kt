@@ -86,7 +86,6 @@ data class HostReply(
 data class Recording(val type: String, val bytes: ByteArray)
 
 interface Device {
-    val reduceMotion: Boolean get() = false
     val cameraAvailable: Boolean
     suspend fun pick(source: Attachment): SharedContent?
     var recentHours: Int

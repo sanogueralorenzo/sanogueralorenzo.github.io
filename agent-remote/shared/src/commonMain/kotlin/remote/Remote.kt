@@ -70,7 +70,6 @@ class Remote(
         private set
     val shared get() = editor.shared
     private var picking by mutableStateOf(false)
-    internal val reduceMotion get() = device.reduceMotion
     internal val cameraAvailable get() = device.cameraAvailable
     internal val canAttach get() = canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
     private val drafts = mutableMapOf<String, Draft>()

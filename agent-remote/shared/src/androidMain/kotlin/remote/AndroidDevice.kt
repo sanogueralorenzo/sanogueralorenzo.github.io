@@ -11,7 +11,6 @@ class AndroidDevice(
     private val picker: suspend (Attachment) -> SharedContent? = { null },
     private val permission: suspend () -> Boolean
 ) : Device {
-    override val reduceMotion get() = !android.animation.ValueAnimator.areAnimatorsEnabled()
     override val cameraAvailable get() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     override suspend fun pick(source: Attachment) = picker(source)
 
