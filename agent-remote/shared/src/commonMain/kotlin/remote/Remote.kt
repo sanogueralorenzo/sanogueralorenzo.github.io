@@ -26,11 +26,7 @@ class Remote(
 ) {
     var screen by mutableStateOf(Screen.Pair)
         private set
-    var focus = ""
-    var suggestion by mutableStateOf<HostReply?>(null)
     var selected by mutableStateOf<Session?>(null)
-        private set
-    var writerConflict by mutableStateOf(false)
         private set
     val key get() = selected?.key.orEmpty()
     var destination by mutableStateOf<Destination?>(null)
@@ -324,11 +320,10 @@ class Remote(
     }
 
     val onHome get() = screen == Screen.Home && destination == null && sending == null
-    val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || suggestion != null || voice.state != Mic.Off)
+    val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || voice.state != Mic.Off)
 
     fun back() {
         when {
-            suggestion != null -> suggestion = null
             voice.state != Mic.Off -> voice.cancel()
             onHome && expanded -> expanded = false
             else -> home()
@@ -355,7 +350,6 @@ class Remote(
         if (session?.key != key) goal = null
         selected = session
         screen = if (session == null) Screen.Home else Screen.Turn
-        if (session != null) focus = session.key
         if (device.openThread != key) device.openThread = key
     }
 
@@ -364,43 +358,26 @@ class Remote(
         if (drafts[key]?.empty == true) drafts.remove(key)
         destination = null
         select(session)
-        suggestion = null
-        writerConflict = false
         turn = null
         loading = false
     }
 
-    internal fun send(choice: String = "") {
+    internal fun send() {
         if (!canSubmit) return
         val connection = client ?: return
         val draft = editor
-        val message = draft.prepare(key, targetProvider, destination?.id, choice) ?: return
+        val message = draft.prepare(key, targetProvider, destination?.id) ?: return
         val target = activeTurn
-        suggestion = null
         watcher?.cancel()
         sending = message.preview(target)
         action {
             try {
-                val sent = draft.deliver(message, connection, focus, target?.id)
-                if (sent.summary.isNotBlank() || sent.choices.isNotEmpty()) {
-                    if (sent.summary.isNotBlank()) draft.text = ""
-                    suggestion = sent
-                    return@action
-                }
+                val sent = draft.deliver(message, connection, target?.id)
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
-                val transferDraft = sent.turn != null && !sent.inspect
-                val keepBoth = transferDraft && drafts[session.key]?.empty == false
-                if (!keepBoth) draft.clear()
+                draft.clear()
                 destination = null
                 select(session)
-                turn = sent.turn ?: sending
-                if (keepBoth) {
-                    notice = "This thread already has a draft. Your new message is still on Home."
-                } else if (transferDraft) {
-                    editor.text = sent.text
-                    editor.attach(message.shared)
-                }
-                writerConflict = sent.writerConflict
+                turn = sending
                 if (!visible) leaving()
             } finally {
                 sending = null
@@ -419,11 +396,10 @@ class Remote(
         }
     }
 
-    internal fun updateComposer(name: String, onSuccess: () -> Unit, fields: JsonObjectBuilder.() -> Unit) = action {
+    internal fun updateComposer(name: String, fields: JsonObjectBuilder.() -> Unit) = action {
         val connection = client ?: return@action
         try {
             connection.call(name, key, fields)
-            onSuccess()
         } finally {
             if (turn?.busy != true) watch(true)
         }
@@ -457,7 +433,6 @@ class Remote(
         workspace = ""
         providers = emptyMap()
         defaultProvider = "codex"
-        focus = ""
         directory = Directory()
         preference = null
         drafts.clear()

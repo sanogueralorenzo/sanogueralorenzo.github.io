@@ -1,6 +1,6 @@
 # Agent Remote
 
-Delegate to Codex or Claude Code from Android, iOS, desktop or the web. Agent Remote shows only the latest turn. A clear match resumes a thread, close matches offer a choice, and weak matches start fresh.
+Delegate to Codex or Claude Code from Android, iOS, desktop or the web. Agent Remote shows only the latest turn. Send from Home to start a new conversation or open a thread to continue it.
 
 ## Host
 
@@ -31,14 +31,13 @@ Save your own keywords and paths in `~/.agent-remote/config.json` on the host, t
       "claude": "~/.claude-work"
     }
   },
-  "workspace": "~",
   "projects": { "mobile": "~/Projects/mobile", "api": "~/Projects/api" }
 }
 ```
 
 Prefixes ignore case and override Settings. Without a prefix, the app uses your selection or `defaultCommand`. Here `work` and `chat work` both select Codex Work. An instance inherits the global default unless it defines its own.
 
-The first whole project keyword outside links limits matching to that folder. Without a project keyword, new threads use `workspace` (your home directory here). If omitted, `workspace` defaults to `AGENT_REMOTE_CWD` or the host launch directory.
+The first whole project keyword outside links selects the working directory. Without a match, the host uses its home directory. Explicit folder selections and replies keep their provider and directory.
 
 Mapping a command to Claude enables the installed Claude CLI. Sign in separately with `CODEX_HOME` or `CLAUDE_CONFIG_DIR` set to each instance folder. Start each Codex daemon, for example `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start`. Restart the host after adding a home. Unavailable instances return an error.
 
@@ -58,12 +57,10 @@ With `--tailscale`, the host tries to reconnect a stopped Tailscale client at st
 - **Home** refreshes on open or resume. While the host is managing work, it streams changes to the list, including approval requests and completions. Home and conversation streams close when idle or offscreen.
 - **Settings → Recent window** defaults to 12 hours. Choose 6, 12, 24, or 48 hours on each device.
 - **New conversation** — Tap **+**, keep the default provider or choose another, then tap a folder. Sending starts a fresh thread there. Unsent replies stay with their original threads.
-- **Routing** uses the request on Home. “New thread” starts fresh and “Last thread” resumes the latest. An open conversation keeps its provider and folder. If another client holds the write lock, an automatic match starts separately in that folder.
 - **Dictation** uses ChatGPT. The arrow sends, × cancels, and the square appends speech to existing text for review. Leaving the app cancels recording.
 - **Delivery** checks for a receipt after a lost response. Unconfirmed messages stay in the draft. Allow mobile notifications for results and approvals while away. Tap to open the task. Background delivery can be delayed.
 - **Codex goals** — Type or dictate a request such as “Set a goal to fix the failing build.” When Codex creates the goal, it appears above the composer. Use **Pause** or **Resume** there. Tap the objective to edit or end it. Pausing or ending leaves the current turn running.
-- **Codex queue** — Send with the arrow or ⌘/Ctrl + Enter. Follow-ups queue while Codex works. Tap the text to edit, the trash icon to cancel, or **Steer** to use it immediately. Editing leaves the queue running. If the message starts, **Use as draft** moves your edit to an empty composer. The square or **+ → Stop task** stops the current turn and keeps pending messages.
-- **Status** — “How’s that going?” and “What are you working on?” check progress without starting a turn.
+- **Codex queue** — Send with the arrow or ⌘/Ctrl + Enter. Follow-ups queue while Codex works. Tap the text to edit, the trash icon to cancel, or **Steer** to use it immediately. If the message starts while you edit, Codex runs the original and the unsaved edit is discarded. The square or **+ → Stop task** stops the current turn and keeps pending messages.
 - **Codex attachments** — Tap **+** to record **Audio**, capture a photo or **Video** on supported devices, choose photos and videos from **Gallery**, or select an existing recording or document from **Files**. Stop an audio recording to attach it. The composer mic still dictates text.
 - **Limits** — Send one file with a message. The audio recorder stops and attaches the clip after two minutes. Audio and video files can be up to 24 MB. PNG, JPEG, WebP, PDF, DOCX and text files can be up to 6 MB. Clips and documents stay in `~/.agent-remote/shared` for about a day and require host file access. Android also accepts shared links and files.
 

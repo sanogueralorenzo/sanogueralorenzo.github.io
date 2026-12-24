@@ -30,7 +30,7 @@ const batchMs = 120
 for (const [name, api] of Object.entries(providers)) {
   if (!api.events) continue
   api.events.on('goal', (id, goal) => updateGoal(name + ':' + id, goal))
-  api.events.on('queue', id => invalidateQueue(turns.get(name + ':' + id)))
+  api.events.on('queue', id => refreshQueue(api, id, turns.get(name + ':' + id)))
 
   api.events.on('activity', (id, turnId) => {
     const key = name + ':' + id
@@ -38,7 +38,9 @@ for (const [name, api] of Object.entries(providers)) {
     const run = turns.get(key)
     if (!session || (run?.local && run.busy)) return
     if (turnId) {
-      api.track(id, begin(session, '', turnId), turnId)
+      const next = begin(session, '', turnId)
+      api.track(id, next, turnId)
+      if (run?.queue?.length) refreshQueue(api, id, next)
       return
     }
     turns.delete(key)
@@ -48,17 +50,22 @@ for (const [name, api] of Object.entries(providers)) {
   })
 }
 
-function invalidateQueue(run) {
-  if (!run) return
-  run.queue = undefined
-  notify(run)
+async function refreshQueue(api, id, run) {
+  if (!run?.busy && !run?.stopped) return
+  const pending = api.queued(id)
+  run.pendingQueue = pending
+  const queue = await pending.catch(() => undefined)
+  if (run.pendingQueue !== pending) return
+  run.pendingQueue = null
+  run.queue = queue
+  notify(run, !run.busy)
 }
 
 function updateGoal(key, goal) {
   if (!sessions.has(key) || sameGoal(goals.get(key), goal)) return
   if (goal) goals.set(key, goal)
   else goals.delete(key)
-  notify(turns.get(key))
+  notify(turns.get(key), !sessions.get(key).busy)
 }
 
 function notify(run, recents = false) {
@@ -117,10 +124,9 @@ async function scan(names = Object.keys(providers)) {
     if (!scanning.has(name)) scanning.set(name, refresh(name).finally(() => scanning.delete(name)))
     return scanning.get(name)
   }))
-  return { sessions, available }
 }
 
-function wait(res, timeout, ready) {
+function wait(res, ready) {
   return new Promise(resolve => {
     function wake() {
       if (ready()) finish()
@@ -131,7 +137,7 @@ function wait(res, timeout, ready) {
       res.off('close', finish)
       resolve()
     }
-    const timer = setTimeout(finish, timeout)
+    const timer = setTimeout(finish, 45000)
     waiters.add(wake)
     res.on('close', finish)
   })
@@ -154,8 +160,8 @@ async function readTurn(key, force) {
   let turn = current
   if (!turn || (!turn.local && (force || session.busy))) turn = await api.read(id) ?? current
   const includeQueue = api.queued && (turn?.busy || turn?.stopped)
-  const cached = !force && current?.id === turn?.id && current?.queue
-  const queue = includeQueue ? cached || await api.queued(id) : undefined
+  const cached = !force && current?.id === turn?.id && (current?.pendingQueue || current?.queue)
+  const queue = includeQueue ? await (cached || api.queued(id)) : undefined
   if (turns.get(key) !== current || current?.version !== version) return readTurn(key, false)
   if (includeQueue) turn.queue = queue
   if (turn === current || (current && isDeepStrictEqual(snapshot(current), snapshot(turn)))) return current
@@ -182,33 +188,20 @@ function home(version) {
 
 async function* changes(response, ready) {
   while (!response.destroyed && !ready()) {
-    await wait(response, 45000, ready)
+    await wait(response, ready)
     if (!response.destroyed && !ready()) yield null
   }
 }
 
-function queueHandoff(key, run, response) {
-  if (!run?.local || run.stopped || response.destroyed) return
-  if (run.busy && run.question) return
-  if (!providers[key.split(':')[0]].queued) return
-  let limit = batchMs
-  if (!run.busy) {
-    if (run.queue?.length || goals.get(key)?.status === 'active') limit = 1000
-    else if (run.queue?.length === 0) return
-  }
-  const elapsed = Date.now() - sessions.get(key).updated
-  if (elapsed < limit) return wait(response, limit - elapsed, () => turns.get(key) !== run || run.busy && run.question)
+function continues(key, run) {
+  return !!(run?.local && !run.stopped && (run.pendingQueue || run.queue?.length ||
+    !run.error && goals.get(key)?.status === 'active'))
 }
 
 async function* homeUpdates(response, version) {
   await scan()
   while (!response.destroyed) {
-    for (const [key, run] of turns) {
-      const handoff = queueHandoff(key, run, response)
-      if (handoff) await handoff
-    }
-    if (response.destroyed) return
-    const watching = [...turns.values()].some(run => run.local && run.busy)
+    const watching = [...turns].some(([key, run]) => run.local && (run.busy || continues(key, run)))
     const result = home(version)
     version = result.version
     yield { ...result, watching }
@@ -234,8 +227,6 @@ export async function* updates({ action, key, force, homeVersion }, response) {
     while (!response.destroyed) {
       changed = false
       const run = await readTurn(key, force)
-      const handoff = queueHandoff(key, run, response)
-      if (handoff) await handoff
       if (response.destroyed) return
       force = false
       if (run !== turns.get(key)) continue
@@ -243,6 +234,7 @@ export async function* updates({ action, key, force, homeVersion }, response) {
       const goal = goals.get(key)
       const version = run?.version
       const busy = run?.busy || session.busy
+      const watching = busy || continues(key, run)
       if (busy && !run?.local && !watcher) {
         watcher = providers[name].watchTurn?.(id, () => {
           changed = true
@@ -250,7 +242,7 @@ export async function* updates({ action, key, force, homeVersion }, response) {
         })
       }
       if (attention) {
-        if (!busy || run?.approvals?.length) {
+        if (!watching || run?.approvals?.length) {
           yield run && !run.stopped ? notification(run) : {}
           return
         }
@@ -261,12 +253,12 @@ export async function* updates({ action, key, force, homeVersion }, response) {
         const data = append ? { ...turn, queue: undefined, answer: turn.answer.slice(previous.answer.length) } : turn
         previous = turn
         previousGoal = goal
-        yield { ...info(), session, goal: append ? undefined : goal, turn: data, append, watching: !!busy }
-        if (!busy) return
+        yield { ...info(), session, goal: append ? undefined : goal, turn: data, append, watching }
+        if (!watching) return
       }
       function ready() {
         if (changed || run !== turns.get(key) || session !== sessions.get(key)) return true
-        if (attention) return run ? !run.busy || run.approvals?.length : !session.busy
+        if (attention) return run?.approvals?.length || (!session.busy && !run?.busy && !continues(key, run))
         return version !== run?.version || goal !== goals.get(key)
       }
       yield* changes(response, ready)
@@ -310,50 +302,38 @@ async function changeGoal(session, input) {
 async function changeQueue(run, input) {
   const [name, id] = input.key.split(':')
   const hasPrompt = !!run.question
-  try {
-    const text = await providers[name].changeQueue(id, input)
-    if (input.action === 'steer' && hasPrompt) run.steers.push(text)
-    return {}
-  } finally {
-    invalidateQueue(run)
+  const text = await providers[name].changeQueue(id, input)
+  if (input.action === 'steer' && hasPrompt) {
+    run.steers.push(text)
+    notify(run)
   }
+  return {}
 }
 
 async function send(input, response) {
-  const target = await route(input, providers, scan)
-  if (target.summary || target.choices) return target
-  if (response.destroyed) throw Error('Disconnected before sending.')
-  const { action, request, turn, shared } = input
-  const { key, api, provider, automatic, inspect, folder } = target
-  let { question } = target
-  if (key && (automatic || inspect)) {
-    const current = await readTurn(key, true)
-    if (response.destroyed) throw Error('Disconnected before sending.')
-    if (inspect) return { key, inspect, turn: current && snapshot(current) }
-    if (current?.busy) return { key, turn: snapshot(current), text: question }
-  }
+  const { action, key, request, turn, shared } = input
+  const { api, provider, project, question } = route(input, providers)
   const content = shared && await attach(shared)
-  if (content) question += '\n\n' + content.text
+  if (response.destroyed) throw Error('Disconnected before sending.')
+  const prompt = content ? question + '\n\n' + content.text : question
   if (action === 'queue') {
     const run = turns.get(key)
     if (!api.queue || !canStop(run) || run.id !== turn)
       throw Error('That turn ended. Review your draft before sending a new message.')
     const id = key.split(':')[1]
-    await api.queue(id, question, request, content?.image)
-    invalidateQueue(run)
-    return { key }
+    await api.queue(id, prompt, request, content?.image)
+    return key
   }
-  const session = sessions.get(key)
   if (key) {
+    const session = sessions.get(key)
     if (!session) throw Error('That thread is unavailable. Describe the work again.')
-    if (await startTurn(session, question, request, false, content?.image)) return { key }
-    if (!automatic) throw Error('Another Codex client owns this thread. Go back to send a separate request.')
+    await startTurn(session, prompt, request, false, content?.image)
+    return key
   }
-  const cwd = session?.cwd ?? folder ?? workspace
-  checkFolder(cwd)
-  const newKey = provider + ':' + await api.create(cwd)
-  await startTurn({ key: newKey, cwd, title: question }, question, request, true, content?.image)
-  return { key: newKey, writerConflict: !!session }
+  checkFolder(project)
+  const newKey = provider + ':' + await api.create(project)
+  await startTurn({ key: newKey, cwd: project, title: prompt }, prompt, request, true, content?.image)
+  return newKey
 }
 
 async function startTurn(session, question, request, fresh, image) {
@@ -362,12 +342,13 @@ async function startTurn(session, question, request, fresh, image) {
   const [name, id] = key.split(':')
   const api = providers[name]
   return withLock(key, async () => {
-    if (!fresh && api.resume && !await api.resume(id)) return false
+    if (!fresh && api.resume && !await api.resume(id)) {
+      throw Error('Another Codex client owns this thread. Go back to send a separate request.')
+    }
     const run = begin(session, question, request)
     try {
       await api.send(id, run, fresh, image)
       notify(run)
-      return true
     } catch (e) {
       run.finish(e.message)
       throw e
@@ -389,8 +370,7 @@ export async function handle(input, response) {
       requests.set(request, sent)
       setTimeout(() => requests.delete(request), 600000).unref()
     }
-    const { key: thread, choices, ...result } = await requests.get(request)
-    return { ...result, session: sessions.get(thread), choices: choices?.map(({ key, title }) => ({ key, title })) }
+    return { session: sessions.get(await requests.get(request)) }
   }
   const session = sessions.get(key)
   if (!session) throw Error('Session no longer available.')

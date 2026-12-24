@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.delay
-import remote.composer.Suggestion
 import remote.conversation.Conversation
 import remote.home.Home
 
@@ -45,7 +44,6 @@ fun App(remote: Remote, tailscaleAction: @Composable () -> Unit = {}) = Theme {
             else {
                 if (remote.screen != Screen.Settings) ConnectionStatus(remote, tailscaleAction)
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    remote.suggestion?.let { return@BoxWithConstraints Suggestion(remote, it) }
                     if (remote.screen == Screen.Settings) return@BoxWithConstraints Settings(remote)
 
                     when {

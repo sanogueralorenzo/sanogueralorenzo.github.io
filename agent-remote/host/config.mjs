@@ -1,6 +1,6 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, resolve, sep } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 
 const file = join(homedir(), '.agent-remote', 'config.json')
 
@@ -23,8 +23,7 @@ function directory(value) {
 
 const config = load()
 if (!config || typeof config !== 'object' || Array.isArray(config)) throw Error('Invalid config in ' + file)
-const configuredWorkspace = config.workspace ?? process.env.AGENT_REMOTE_CWD
-export const workspace = directory(configuredWorkspace ?? process.cwd())
+export const workspace = homedir()
 
 function keywords(field, pattern, parse) {
   const values = config[field] === undefined ? {} : config[field]
@@ -40,8 +39,7 @@ function keywords(field, pattern, parse) {
 
 const alias = /^[a-z][a-z0-9_-]*$/
 const folders = keywords('projects', alias, directory)
-export const roots = new Set([homedir(), ...folders.values()])
-if (configuredWorkspace) roots.add(workspace)
+export const roots = new Set([workspace, ...folders.values()])
 const agents = ['codex', 'claude']
 const preferred = typeof config.defaultCommand === 'string' && config.defaultCommand.toLowerCase()
 const names = new Map()
@@ -112,10 +110,6 @@ export function projectFor(message) {
   for (const word of text.match(/[\p{L}\p{M}\p{N}_-]+/gu) ?? []) {
     if (folders.has(word)) return folders.get(word)
   }
-}
-
-export function inProject(session, folder) {
-  return !folder || session.cwd === folder || session.cwd?.startsWith(folder + sep)
 }
 
 export function checkFolder(folder) {

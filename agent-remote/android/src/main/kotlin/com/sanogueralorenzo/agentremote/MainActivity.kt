@@ -38,7 +38,6 @@ class MainActivity : ComponentActivity() {
         }
         remote = Remote(device, lifecycleScope, ::watchResult)
         val preferences = getSharedPreferences("results", MODE_PRIVATE)
-        remote.focus = preferences.getString("focus", null).orEmpty()
         val link = filesDir.resolve("pair")
         remote.start(if (link.exists()) link.readText().also { link.delete() } else "")
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) receive(intent)
@@ -46,7 +45,6 @@ class MainActivity : ComponentActivity() {
             LifecycleStartEffect(remote.key) {
                 if (remote.key.isNotEmpty()) {
                     viewResult(remote.key)
-                    preferences.edit().putString("focus", remote.key).apply()
                     if (Build.VERSION.SDK_INT >= 33 && !preferences.getBoolean("asked", false) &&
                         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                         preferences.edit().putBoolean("asked", true).apply()

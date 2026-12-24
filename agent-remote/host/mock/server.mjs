@@ -10,7 +10,6 @@ import { response } from './model.mjs'
 const home = mkdtempSync('/tmp/agent-remote-')
 const directory = join(home, '.codex')
 const socket = join(home, 'app.sock')
-const workspace = join(home, 'workspace')
 let child
 let closing = false
 async function close(code) {
@@ -32,9 +31,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => c
 
 process.env.HOME = home
 process.env.CODEX_HOME = directory
-process.env.AGENT_REMOTE_CWD = workspace
 process.env.AGENT_REMOTE_CODEX_SOCKET = socket
-mkdirSync(workspace)
 mkdirSync(join(directory, 'rules'), { recursive: true })
 const { serve } = await import('../server.mjs')
 const { invite } = await import('../access.mjs')
@@ -154,7 +151,7 @@ stream_idle_timeout_ms = 3600000
 `)
 writeFileSync(join(directory, 'rules', 'mock.rules'), 'prefix_rule(pattern=["node", "--version"], decision="prompt")\n')
 child = spawn('codex', ['app-server', '--listen', 'unix://' + socket], {
-  cwd: workspace, env: { HOME: home, CODEX_HOME: directory, PATH: process.env.PATH, SHELL: '/bin/sh' },
+  cwd: home, env: { HOME: home, CODEX_HOME: directory, PATH: process.env.PATH, SHELL: '/bin/sh' },
   stdio: ['ignore', 'ignore', 'inherit']
 })
 child.once('exit', () => {
@@ -174,4 +171,4 @@ if (process.argv.includes('--tailscale')) {
   nativeLink = () => 'https://' + ip + ':' + remote.address().port + '/#' + invite() + '.' + pin
 }
 console.log('Mock model controls at http://' + address + '/mock')
-console.log('Workspace: ' + workspace + ' · Ctrl+C to remove')
+console.log('Workspace: ' + home + ' · Ctrl+C to remove')

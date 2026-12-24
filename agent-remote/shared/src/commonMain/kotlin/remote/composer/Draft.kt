@@ -34,17 +34,17 @@ internal class Draft {
         attach(null)
     }
 
-    fun prepare(key: String, provider: String, project: String?, choice: String): Outgoing? {
+    fun prepare(key: String, provider: String, project: String?): Outgoing? {
         val prompt = text.trim()
         if (prompt.isEmpty()) return null
-        val message = Outgoing(key, prompt, provider, project, choice, shared)
+        val message = Outgoing(key, prompt, provider, project, shared)
         return retry?.takeIf { it == message } ?: message
     }
 
-    suspend fun deliver(message: Outgoing, connection: Connection, focus: String, turn: String?): HostReply {
+    suspend fun deliver(message: Outgoing, connection: Connection, turn: String?): HostReply {
         retry = null
         try {
-            return message.deliver(connection, focus, turn)
+            return message.deliver(connection, turn)
         } catch (e: Exception) {
             if (e !is Problem) retry = message
             throw e

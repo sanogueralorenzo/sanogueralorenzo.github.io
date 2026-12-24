@@ -162,27 +162,9 @@ export function codex(name, home) {
     return sessions
   }
 
-  async function active() {
-    const { data: ids } = await request('thread/loaded/list', {})
-    const tasks = []
-    for (let i = 0; i < ids.length; i += 100) {
-      const { data } = await request('thread/list', { ...history, limit: 100, includedThreadIds: ids.slice(i, i + 100) })
-      for (const thread of data) {
-        if (!interactive(thread) || thread.status.type !== 'active') continue
-        tasks.push(session(thread))
-      }
-    }
-    return tasks
-  }
-
   async function find(id) {
     const { data } = await request('thread/list', { ...history, limit: 1, includedThreadIds: [id] })
     if (data[0] && interactive(data[0])) return session(data[0])
-  }
-
-  async function search(searchTerm) {
-    const { data } = await request('thread/search', { ...history, searchTerm, limit: 30 })
-    return data.map(item => item.thread).filter(interactive).map(session)
   }
 
   function messageText(item) {
@@ -347,5 +329,5 @@ export function codex(name, home) {
     throw Error('Sign into Codex again on the host.')
   }
 
-  return { events, list, active, find, search, read, watchTurn, goal, changeGoal, queue, queued, changeQueue, create, track, resume, send, dictate }
+  return { events, list, find, read, watchTurn, goal, changeGoal, queue, queued, changeQueue, create, track, resume, send, dictate }
 }

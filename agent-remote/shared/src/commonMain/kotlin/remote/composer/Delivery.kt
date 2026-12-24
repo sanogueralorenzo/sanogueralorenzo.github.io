@@ -13,7 +13,6 @@ internal data class Outgoing(
     val text: String,
     val provider: String,
     val project: String?,
-    val choice: String,
     val shared: SharedContent?
 ) {
     private val id = Uuid.random().toString()
@@ -24,7 +23,7 @@ internal data class Outgoing(
         else active.copy(queue = active.queue + QueuedMessage("", prompt))
     }
 
-    suspend fun deliver(connection: Connection, focus: String, turn: String?): HostReply {
+    suspend fun deliver(connection: Connection, turn: String?): HostReply {
         val action = if (turn == null) "send" else "queue"
         try {
             return connection.call(action, key) {
@@ -35,10 +34,6 @@ internal data class Outgoing(
                 if (key.isEmpty()) {
                     put("provider", provider)
                     if (project != null) put("project", project)
-                    else {
-                        if (focus.isNotBlank()) put("focus", focus)
-                        if (choice.isNotBlank()) put("choice", choice)
-                    }
                 }
             }
         } catch (e: CancellationException) { throw e }
@@ -50,16 +45,16 @@ internal data class Outgoing(
     }
 }
 
-internal fun Remote.changeQueue(name: String, message: QueuedMessage, text: String? = null, onSuccess: () -> Unit = {}) =
-    updateComposer(name, onSuccess) {
+internal fun Remote.changeQueue(name: String, message: QueuedMessage, text: String? = null) =
+    updateComposer(name) {
         put("turn", turn?.id ?: throw Problem("That message is no longer queued."))
         put("queuedId", message.id)
         put("expectedText", message.text)
         if (text != null) put("text", text)
     }
 
-internal fun Remote.changeGoal(name: String, expected: Goal, text: String? = null, onSuccess: () -> Unit = {}) =
-    updateComposer(name, onSuccess) {
+internal fun Remote.changeGoal(name: String, expected: Goal, text: String? = null) =
+    updateComposer(name) {
         put("expectedGoal", Json.encodeToJsonElement(expected))
         if (text != null) put("text", text)
     }

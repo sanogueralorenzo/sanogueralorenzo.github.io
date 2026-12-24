@@ -44,10 +44,6 @@ fun Conversation(remote: Remote, wide: Boolean) {
             } else key(remote.key, turn.id) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(horizontal = if (wide) 40.dp else 23.dp, vertical = if (wide) 32.dp else 12.dp)) {
-                    if (remote.writerConflict && remote.sending == null) {
-                        Text("Started separately because the original is in use.", color = colors.onSurfaceVariant, fontSize = 14.sp)
-                        Spacer(Modifier.height(16.dp))
-                    }
                     if (turn.question.isNotBlank()) SelectionContainer {
                         var expanded by remember { mutableStateOf(false) }
                         val prompt = turn.question.substringBefore("\nShared file: ").trim()
