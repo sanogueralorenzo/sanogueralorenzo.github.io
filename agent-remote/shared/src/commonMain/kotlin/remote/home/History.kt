@@ -33,7 +33,7 @@ internal fun History(remote: Remote, now: Long, modifier: Modifier) {
         key(filter) {
             val cutoff = now - recentHours.hours.inWholeMilliseconds
             fun visible(sessions: List<Session>) = if (filter == Filter.All) sessions else sessions.takeWhile { it.updated > cutoff }
-            var collapsed by remember { mutableStateOf(emptySet<String>()) }
+            val expanded = remember { mutableStateMapOf<String, Boolean>() }
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 if (filter == Filter.Other) {
                     if (directory.other.isEmpty()) item { EmptyHistory("No other conversations") }
@@ -50,12 +50,10 @@ internal fun History(remote: Remote, now: Long, modifier: Modifier) {
                     if (sessions.isEmpty()) continue
                     val showDivider = hasProjects || directory.pinned.isNotEmpty()
                     hasProjects = true
-                    val open = project.id !in collapsed
+                    val open = expanded[project.id] ?: (filter == Filter.Recent)
                     item(key = project.id) {
                         if (showDivider) ProjectDivider()
-                        ProjectHeader(project, open) {
-                            collapsed = if (open) collapsed + project.id else collapsed - project.id
-                        }
+                        ProjectHeader(project, open) { expanded[project.id] = !open }
                     }
                     if (open) items(sessions, key = { it.key }) { Shortcut(remote, it, now) }
                 }
