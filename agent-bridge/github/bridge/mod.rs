@@ -381,37 +381,31 @@ impl Runner {
         } else {
             format!("{}/comments/{root}/replies", event.pull_endpoint())
         };
-        let label = result
-            .as_ref()
-            .ok()
+        let reply = result.as_ref().ok();
+        let label = reply
             .and_then(|reply| reply.author())
             .unwrap_or(keyword)
             .replace(
                 |ch: char| !ch.is_ascii_alphanumeric() && !"-_".contains(ch),
                 "",
             );
+        let mut header = reply.and_then(|reply| reply.native_session()).map_or_else(
+            || format!("**{label}**"),
+            |id| {
+                format!(
+                    "[{label} ↗](#agent-bridge-session-{}-{id})",
+                    label.to_ascii_lowercase()
+                )
+            },
+        );
+        if root == 0 {
+            header.push_str(&format!(" · [Request]({})", comment.html_url));
+        }
         let mut body = match &result {
-            Ok(reply) => {
-                let header = reply.native_session().map_or_else(
-                    || format!("**{label}**"),
-                    |id| {
-                        format!(
-                            "[{label} ↗](#agent-bridge-session-{}-{id})",
-                            label.to_ascii_lowercase()
-                        )
-                    },
-                );
-                quote_reply(&header, &reply.answer)
-            }
-            Err(error) => format!("**{label}**\n\n⚠️ {}", error.message),
+            Ok(reply) => quote_reply(&header, &reply.answer),
+            Err(error) => format!("{header}\n\n⚠️ {}", error.message),
         };
         job.worktree.warn(&mut body);
-        if root == 0 {
-            body.push_str(&format!(
-                "\n\n[In reply to your request]({})",
-                comment.html_url
-            ));
-        }
         if result.is_ok() {
             session::complete(
                 &mut self.db.lock().unwrap(),

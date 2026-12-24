@@ -37,7 +37,8 @@ shows both commits and the reason.
 Requests run in order. Each agent keeps one session across the PR conversation
 and inline threads. Answers are posted as you.
 Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
-from the browser running the extension.
+from the browser running the extension. In the PR conversation, **Request**
+links to the original comment or review.
 Open the extension popup to check GitHub readiness. The dot is green when the
 bridge is reachable and paired, a repository is configured, and the `gh` login
 check passes. Run `agent-bridge status` to see queued requests and the latest error.
