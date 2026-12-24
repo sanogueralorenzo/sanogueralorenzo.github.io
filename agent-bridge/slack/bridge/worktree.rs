@@ -11,14 +11,14 @@ use tokio::sync::Mutex;
 
 pub struct Worktrees {
     root: PathBuf,
-    create: Mutex<()>,
+    fetch: Mutex<()>,
 }
 
 impl Worktrees {
     pub fn new(root: PathBuf) -> Self {
         Self {
             root,
-            create: Mutex::new(()),
+            fetch: Mutex::new(()),
         }
     }
 
@@ -27,9 +27,9 @@ impl Worktrees {
         workspace: &Path,
         thread: &str,
         cancel: &Cancel,
-    ) -> WorkResult<PathBuf> {
+    ) -> WorkResult<git::Worktree> {
         let Some((checkout, relative)) = git::checkout_paths(workspace) else {
-            return Ok(workspace.to_path_buf());
+            return Ok(git::Worktree::unchanged(workspace.to_path_buf()));
         };
         let key = Sha256::new()
             .chain_update(thread)
@@ -40,34 +40,45 @@ impl Worktrees {
             .file_name()
             .ok_or_else(|| HookError::new("worktree_failed"))?;
         let worktree = self.root.join(format!("{key:x}")).join(name);
-        let creation = tokio::select! {
+        let sha = tokio::select! {
             biased;
             _ = cancelled(cancel) => return Err(HookError::new("cancelled")),
-            creation = self.create.lock() => creation,
+            result = self.main_head(checkout) => result.map_err(|_| HookError::new("worktree_main_unavailable"))?,
         };
-        if !worktree.exists() {
-            tokio::select! {
-                biased;
-                _ = cancelled(cancel) => return Err(HookError::new("cancelled")),
-                result = git::run(checkout, &[
-                    "fetch",
-                    "--no-tags",
-                    "--no-recurse-submodules",
-                    "--no-write-fetch-head",
-                    "--",
-                    "origin",
-                    "+refs/heads/main:refs/remotes/origin/main",
-                ]) => result.map_err(|_| HookError::new("worktree_main_unavailable"))?,
-            };
-            git::add_worktree(checkout, &worktree, "refs/remotes/origin/main")
-                .await
-                .map_err(|_| HookError::new("worktree_failed"))?;
-        }
-        drop(creation);
-        git::verify_worktree(checkout, &worktree)
+        let head = git::worktree_head(checkout, &worktree)
             .await
             .map_err(|_| HookError::new("worktree_failed"))?;
-        git::worktree_directory(&worktree, relative)
-            .ok_or_else(|| HookError::new("workspace_missing"))
+        git::prepare_worktree(
+            checkout,
+            &worktree,
+            relative,
+            head.as_deref(),
+            sha.trim(),
+            "`origin/main`",
+        )
+        .await
+        .map_err(|_| HookError::new("worktree_failed"))
+    }
+
+    async fn main_head(&self, checkout: &Path) -> Result<String, String> {
+        let _guard = self.fetch.lock().await;
+        git::run(
+            checkout,
+            &[
+                "fetch",
+                "--no-tags",
+                "--no-recurse-submodules",
+                "--no-write-fetch-head",
+                "--",
+                "origin",
+                "+refs/heads/main:refs/remotes/origin/main",
+            ],
+        )
+        .await?;
+        git::run(
+            checkout,
+            &["rev-parse", "--verify", "refs/remotes/origin/main"],
+        )
+        .await
     }
 }

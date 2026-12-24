@@ -37,6 +37,11 @@ participants, and **Codex** or **Claude** for agent replies. Mentions retain the
 Slack IDs and quoted messages omit timestamps. Native models and permissions are
 preserved. Requests have no overall time limit.
 
+Each Slack thread reuses one worktree per Git project. Before each request,
+the bridge fetches `origin/main` and fast-forwards a clean, detached worktree.
+When local work or diverging history prevents an update, the reply shows
+both revisions and the reason. Paired agents share one refresh.
+
 ## Recovery and troubleshooting
 
 Accepted work continues if Slack closes or reloads while the bridge is running.

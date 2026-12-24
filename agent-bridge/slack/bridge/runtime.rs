@@ -11,6 +11,7 @@ use crate::agent::{
     errors::{HookError, WorkResult},
     process::{self, Cancel},
 };
+use crate::git::Worktree;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -18,7 +19,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
-use tokio::sync::{Notify, Semaphore, broadcast, watch};
+use tokio::sync::{Notify, OnceCell, Semaphore, broadcast, watch};
 
 struct Item {
     job: Job,
@@ -208,17 +209,21 @@ impl Runtime {
                 items
             };
             let _permit = self.limit.acquire_many(items.len() as u32).await.unwrap();
+            let worktree = OnceCell::new();
             let mut items = items.into_iter();
             let first = items.next().unwrap();
             if let Some(second) = items.next() {
-                tokio::join!(self.finish(first), self.finish(second));
+                tokio::join!(
+                    self.finish(first, &worktree),
+                    self.finish(second, &worktree)
+                );
             } else {
-                self.finish(first).await;
+                self.finish(first, &worktree).await;
             }
         }
     }
-    async fn finish(&self, item: Item) {
-        if let Err(error) = self.run(&item).await {
+    async fn finish(&self, item: Item, worktree: &OnceCell<Worktree>) {
+        if let Err(error) = self.run(&item, worktree).await {
             let mut inner = self.inner.lock().unwrap();
             let error = if inner.closed {
                 HookError::new("interrupted")
@@ -237,7 +242,7 @@ impl Runtime {
         let _ = self.events.send(json!({"type":"job","job":item.job.id}));
         self.idle.notify_one();
     }
-    async fn run(&self, item: &Item) -> WorkResult<()> {
+    async fn run(&self, item: &Item, worktree: &OnceCell<Worktree>) -> WorkResult<()> {
         if *item.cancel.borrow() {
             return Ok(());
         }
@@ -275,17 +280,19 @@ impl Runtime {
             (conversation, receipts, sessions)
         };
         let prompt = conversation.prompt(input, &receipts, &sessions)?;
-        let directory = self
-            .worktrees
-            .prepare(&conversation.workspace, &input.thread, &item.cancel)
+        let worktree = worktree
+            .get_or_try_init(|| {
+                self.worktrees
+                    .prepare(&conversation.workspace, &input.thread, &item.cancel)
+            })
             .await?;
         if *item.cancel.borrow() {
             return Ok(());
         }
-        let reply = process::execute(
+        let mut reply = process::execute(
             command,
-            &prompt,
-            &directory,
+            &worktree.prompt(prompt),
+            &worktree.directory,
             conversation.resume().map(|s| s.session_id.as_str()),
             &item.cancel,
             |returned| {
@@ -300,6 +307,7 @@ impl Runtime {
         .await?;
         let session = conversation.completed(&reply.session, &input.event.ts);
         let author = reply.author();
+        worktree.warn(&mut reply.answer);
         let answer = conversation.answer(reply);
         let mut inner = self.inner.lock().unwrap();
         if *item.cancel.borrow() {

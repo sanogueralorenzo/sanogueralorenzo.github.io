@@ -405,9 +405,7 @@ impl Runner {
             }
             Err(error) => format!("**{label}**\n\n⚠️ {}", error.message),
         };
-        if let Some(warning) = &job.worktree.warning {
-            body.insert_str(0, &format!("{warning}\n\n"));
-        }
+        job.worktree.warn(&mut body);
         if root == 0 {
             body.push_str(&format!(
                 "\n\n[In reply to your request]({})",
@@ -440,7 +438,7 @@ impl Runner {
 
 struct Request<'a> {
     event: &'a Event,
-    worktree: &'a worktree::Worktree,
+    worktree: &'a git::Worktree,
     comment: &'a api::Comment,
     history: &'a [api::Comment],
     request: &'a str,
