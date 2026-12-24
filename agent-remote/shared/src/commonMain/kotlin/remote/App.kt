@@ -27,7 +27,7 @@ internal fun rememberRemote(link: String = "", watchAway: (String) -> Unit = {},
 }
 
 @Composable
-fun App(remote: Remote) = Theme {
+fun App(remote: Remote, tailscaleAction: @Composable () -> Unit = {}) = Theme {
     LifecycleStartEffect(remote) {
         remote.visibility(true)
         onStopOrDispose { remote.visibility(false) }
@@ -43,11 +43,7 @@ fun App(remote: Remote) = Theme {
             }
             if (remote.screen == Screen.Pair) Pairing(remote)
             else {
-                if (!remote.connected && remote.screen != Screen.Settings) {
-                    Text(if (remote.loading) "Connecting…" else "Offline · Tap to retry",
-                        Modifier.fillMaxWidth().background(colors.secondaryContainer)
-                            .clickable { remote.refresh() }.padding(14.dp), fontSize = 13.sp)
-                }
+                if (remote.screen != Screen.Settings) ConnectionStatus(remote, tailscaleAction)
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     remote.suggestion?.let { return@BoxWithConstraints Suggestion(remote, it) }
                     if (remote.screen == Screen.Settings) return@BoxWithConstraints Settings(remote)
@@ -66,5 +62,23 @@ fun App(remote: Remote) = Theme {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ConnectionStatus(remote: Remote, tailscaleAction: @Composable () -> Unit) {
+    val bar = Modifier.fillMaxWidth().background(colors.secondaryContainer)
+    if (remote.checkTailscale) {
+        Column(bar.padding(horizontal = 14.dp).padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (remote.loading || remote.connected) "Still connecting…" else "Can’t reach your computer", fontSize = 14.sp)
+            Text("Check Tailscale on both devices.", fontSize = 13.sp, color = colors.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                tailscaleAction()
+                TextButton(onClick = remote::refresh) { Text("Retry") }
+            }
+        }
+    } else if (!remote.connected) {
+        Text(if (remote.loading) "Connecting…" else "Offline · Tap to retry",
+            bar.clickable { remote.refresh() }.padding(14.dp), fontSize = 13.sp)
     }
 }

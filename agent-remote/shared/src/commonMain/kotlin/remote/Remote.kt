@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
@@ -64,6 +65,8 @@ class Remote(
         private set
     var loading by mutableStateOf(false)
         private set
+    internal var checkTailscale by mutableStateOf(false)
+        private set
     var notice by mutableStateOf("")
     val voice = Voice(device, scope) { notice = it }
     var turn by mutableStateOf<Turn?>(null)
@@ -73,7 +76,8 @@ class Remote(
     internal val cameraAvailable get() = device.cameraAvailable
     internal val canAttach get() = canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
     private val drafts = mutableMapOf<String, Draft>()
-    private var client: Connection? = null
+    private var client by mutableStateOf<Connection?>(null)
+    val usesTailscale get() = client?.tailscale == true
     private var watcher: Job? = null
     private var results: Job? = null
     private var homeVersion = 0L
@@ -134,7 +138,12 @@ class Remote(
 
     fun pair(link: String) = action {
         val pairing = Connection(device, link.trim())
-        val saved = try { pairing.pair() } finally { pairing.close() }
+        val saved = try {
+            pairing.pair()
+        } catch (e: Exception) {
+            if (e is CancellationException || e is Problem || !pairing.tailscale) throw e
+            throw Problem("Can’t reach your computer. Check Tailscale on both devices and try again.")
+        } finally { pairing.close() }
         device.save(saved)
         connect(saved)
     }
@@ -265,6 +274,7 @@ class Remote(
             if (sending == null) watch(force = true)
         } else {
             expanded = false
+            checkTailscale = false
             leaving()
             watcher?.cancel()
             voice.cancel()
@@ -279,9 +289,15 @@ class Remote(
         if (!connected) loading = true
         watcher = scope.launch {
             var since = 0L
+            val slow = if (connection.tailscale && (!connected || force)) launch {
+                delay(1800)
+                checkTailscale = true
+            } else null
             try {
                 while (isActive) {
                     val result = retryRead(keepTrying = viewing.isNotEmpty() && busy, onRetry = {
+                        slow?.cancel()
+                        checkTailscale = connection.tailscale && it !is Problem
                         connected = false
                         loading = true
                         since = 0
@@ -293,6 +309,8 @@ class Remote(
                         }
                     }
                     if (!isActive) return@launch
+                    slow?.cancel()
+                    checkTailscale = false
                     applySync(result, initial = since == 0L)
                     if (viewing.isEmpty()) {
                         homeVersion = result.version
@@ -307,6 +325,7 @@ class Remote(
                 if (!isActive) return@launch
                 connected = false
                 loading = false
+                checkTailscale = connection.tailscale && e !is Problem
                 if (e is Problem && e.status == 401) {
                     clear()
                     notice = "This device was disconnected. Pair it again."
@@ -315,7 +334,7 @@ class Remote(
                     reset()
                     watch()
                 }
-            }
+            } finally { slow?.cancel() }
         }
     }
 
@@ -336,6 +355,7 @@ class Remote(
 
     fun refresh() {
         notice = ""
+        checkTailscale = false
         loading = true
         watch(true)
     }
@@ -462,6 +482,7 @@ class Remote(
         client = null
         reset()
         screen = Screen.Pair
+        checkTailscale = false
         connected = false
         computer = ""
         workspace = ""

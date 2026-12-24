@@ -93,5 +93,5 @@ fun controller(phone: Phone): UIViewController = ComposeUIViewController {
         if (remote.key.isNotEmpty()) phone.view(remote.key)
         onStopOrDispose {}
     }
-    App(remote)
+    App(remote) { TailscaleAction(remote) }
 }

@@ -1,6 +1,5 @@
 import { createServer } from 'node:http'
-import { createServer as https } from 'node:https'
-import { tailnet } from './tailnet.mjs'
+import { serveTailnet } from './tailnet.mjs'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { allowed, pair, revoke } from './access.mjs'
@@ -71,8 +70,5 @@ async function serve(req, res) {
   }
 }
 
-if (process.argv.includes('--tailscale')) {
-  const { ip, tls } = tailnet()
-  https(tls(), serve).listen(4189, ip, () => console.log('Private HTTPS ready on Tailscale'))
-}
+if (process.argv.includes('--tailscale')) serveTailnet(serve)
 createServer(serve).listen(4188, '127.0.0.1', () => console.log('Agent Remote listening at http://127.0.0.1:4188'))

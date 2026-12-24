@@ -49,6 +49,8 @@ Mapping a command to Claude enables the installed Claude CLI. Sign in separately
 
 Pairing links expire after five minutes and work once. A paired device can run requests with your CLI’s permissions. Keep links private. Disconnect from the menu in the app or use `node host/pair.mjs revoke` to revoke all devices. Host credentials live in `~/.agent-remote`.
 
+With `--tailscale`, the host tries to reconnect a stopped Tailscale client at startup and resumes HTTPS when the address returns. Paired Android devices request a connection on open if no VPN is active. On iOS, create a Shortcuts **App** automation for opening Agent Remote, choose **Run Immediately**, and add Tailscale’s **Connect** action.
+
 ## Use
 
 - **Home** opens with the latest three conversations. Swipe up or tap the divider to expand. Use the tabs above the composer for **Recent**, **All**, or **Other** (unconfigured folders). Recent and All show pins first. Pull down at the top to collapse.

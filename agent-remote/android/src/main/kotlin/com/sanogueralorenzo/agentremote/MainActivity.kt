@@ -56,7 +56,8 @@ class MainActivity : ComponentActivity() {
                 onStopOrDispose {}
             }
             BackHandler(remote.canGoBack, onBack = remote::back)
-            App(remote)
+            WatchTailscale(remote)
+            App(remote) { TailscaleAction(remote) }
         }
     }
 

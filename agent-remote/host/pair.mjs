@@ -7,7 +7,7 @@ if (address === 'revoke') {
   revoke()
   console.log('All devices disconnected.')
 } else if (address === '--tailscale') {
-  const { ip, pin } = tailnet()
+  const { ip, pin } = await tailnet()
   console.log('https://' + ip + ':4189/#' + invite() + '.' + pin)
 } else {
   const url = new URL(address)

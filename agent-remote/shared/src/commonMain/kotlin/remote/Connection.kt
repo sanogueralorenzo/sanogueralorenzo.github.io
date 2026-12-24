@@ -104,7 +104,7 @@ class Problem(message: String, val status: Int = 0) : Exception(message) {
 
 internal suspend fun retryRead(
     keepTrying: Boolean = false,
-    onRetry: () -> Unit = {},
+    onRetry: (Exception) -> Unit = {},
     read: suspend () -> HostReply
 ): HostReply {
     var backoff = 1000L
@@ -117,7 +117,7 @@ internal suspend fun retryRead(
             currentCoroutineContext().ensureActive()
             if (e is Problem && e.terminal) throw e
             if (!keepTrying && backoff > 4000) throw e
-            onRetry()
+            onRetry(e)
             delay(backoff)
             backoff = (backoff * 2).coerceAtMost(15000)
         }
@@ -129,6 +129,8 @@ class Connection(device: Device, link: String) {
     private val credential = link.substringAfter('#', "")
     private val secret = credential.substringBefore('.')
     private val certificate = credential.substringAfter('.', "")
+    internal val tailscale = certificate.isNotEmpty() && origin.startsWith("https://100.") &&
+        origin.substringAfter("100.").substringBefore('.').toIntOrNull() in 64..127
     private val json = Json { ignoreUnknownKeys = true }
     private val client: HttpClient
 
