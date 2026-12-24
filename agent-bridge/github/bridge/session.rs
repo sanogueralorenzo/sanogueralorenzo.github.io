@@ -36,7 +36,7 @@ pub fn load(db: &Connection, scope: &str, thread: u64) -> rusqlite::Result<Sessi
         |row| row.get::<_, i64>(0),
     ).optional()?.map(|id| id as u64);
     let seen = db
-        .prepare("SELECT comment FROM pr_comments WHERE scope=?1 AND thread=?2")?
+        .prepare("SELECT comment FROM pr_comments WHERE scope=?1 AND thread=?2 AND comment>0")?
         .query_map(params![scope, sql_id(thread)?], |row| {
             Ok(row.get::<_, i64>(0)? as u64)
         })?
@@ -48,10 +48,10 @@ pub fn load(db: &Connection, scope: &str, thread: u64) -> rusqlite::Result<Sessi
     })
 }
 
-pub fn handled(db: &Connection, scope: &str, thread: u64, comment: u64) -> rusqlite::Result<bool> {
+pub fn handled(db: &Connection, scope: &str, thread: u64, comment: i64) -> rusqlite::Result<bool> {
     db.query_row(
         "SELECT EXISTS(SELECT 1 FROM pr_comments WHERE scope=?1 AND thread=?2 AND comment=?3 AND handled=1)",
-        params![scope, sql_id(thread)?, sql_id(comment)?],
+        params![scope, sql_id(thread)?, comment],
         |row| row.get(0),
     )
 }
@@ -69,7 +69,7 @@ pub fn complete(
     db: &mut Connection,
     scope: &str,
     thread: u64,
-    comment: u64,
+    comment: i64,
     context: &[u64],
 ) -> rusqlite::Result<()> {
     let tx = db.transaction()?;
@@ -78,7 +78,7 @@ pub fn complete(
     }
     tx.execute(
         "INSERT OR REPLACE INTO pr_comments (scope, thread, comment, handled) VALUES (?1, ?2, ?3, 1)",
-        params![scope, sql_id(thread)?, sql_id(comment)?],
+        params![scope, sql_id(thread)?, comment],
     )?;
     tx.commit()
 }

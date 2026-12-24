@@ -21,9 +21,11 @@ impl Request<'_> {
         let messages = self
             .history
             .iter()
-            .take_while(|comment| comment.id < self.comment.id)
+            .filter(|comment| comment.precedes(self.comment))
             .filter_map(|comment| {
-                if self.event.thread(comment) != self.root || session.seen.contains(&comment.id) {
+                if (self.root != 0 && self.event.thread(comment) != self.root)
+                    || session.seen.contains(&comment.id)
+                {
                     return None;
                 }
                 let body = comment.body.as_deref()?;

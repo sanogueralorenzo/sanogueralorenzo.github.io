@@ -18,8 +18,10 @@ start in the matching directory inside each PR worktree.
 To use GitHub alone, move `integrations/slack/config.json` aside if it exists.
 Restart the bridge and open a pull request in Chrome. Try `Chat explain this`
 or `claude review this` with your [configured keywords](../README.md#commands-and-files).
-A direct comment or reply runs when published. Pending review comments run in
-order when you submit the review.
+A direct comment or reply runs when published.
+Start a review summary with a keyword when you choose **Approve**, **Comment**,
+or **Request changes**. Inline requests run first, then the summary. The bridge
+posts the summary reply in the PR conversation with a link to the review.
 
 👀 marks each accepted comment while it waits or runs. The bridge removes
 the reaction when all requested agents finish or the bridge stops.
@@ -32,7 +34,7 @@ and diff snippet when available.
 Each PR uses one worktree initialized from its first GitHub head. Later requests
 keep its local commits and edits. Requests queue in the order the bridge accepts
 them. Each agent keeps one session across the PR conversation and inline review
-threads. Answers are posted as you where you requested them.
+threads. Answers are posted as you.
 Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
 from the browser running the extension.
 Open the extension popup to check GitHub readiness. The dot is green when the

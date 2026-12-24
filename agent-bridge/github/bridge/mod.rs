@@ -76,18 +76,23 @@ impl Event {
         matches!(self.kind, Kind::Timeline(_))
     }
 
+    fn timeline_endpoint(&self) -> String {
+        format!("repos/{}/issues/{}/comments", self.repo, self.pull)
+    }
+
     fn comment_endpoint(&self) -> String {
         if self.timeline() {
-            format!("repos/{}/issues/{}/comments", self.repo, self.pull)
+            self.timeline_endpoint()
         } else {
             format!("{}/comments", self.pull_endpoint())
         }
     }
 
     fn thread(&self, comment: &api::Comment) -> u64 {
-        match self.kind {
-            Kind::Timeline(_) => 0,
-            _ => comment.in_reply_to_id.unwrap_or(comment.id),
+        if self.timeline() || comment.summary {
+            0
+        } else {
+            comment.in_reply_to_id.unwrap_or(comment.id)
         }
     }
 
@@ -257,16 +262,15 @@ impl Runner {
     async fn prepare(&self, event: &Event, batch: &mut Batch) -> Result<Vec<api::Comment>, String> {
         let viewer: api::User = api::get("user").await?;
         let endpoint = event.comment_endpoint();
+        let mut summary = None;
         let is_review = matches!(event.kind, Kind::Review { .. });
         if let Kind::Review { id } = &event.kind {
             let review: api::Review =
                 api::get(&format!("{}/reviews/{id}", event.pull_endpoint())).await?;
-            if review.submitted_at.is_none()
-                || review.state == "PENDING"
-                || review.user.login != viewer.login
-            {
+            if !review.published_by(&viewer.login) {
                 return Ok(Vec::new());
             }
+            summary = review.summary(event, id.get());
         }
         for delay in [0, 2, 4] {
             if delay > 0 {
@@ -285,6 +289,11 @@ impl Runner {
                 if batch.accept(self, event, comment)? && !is_review {
                     break;
                 }
+            }
+            if let Some(comment) = summary
+                && batch.accept(self, event, &comment)?
+            {
+                history.push(comment);
             }
             return Ok(history);
         }
@@ -306,15 +315,22 @@ impl Runner {
         let worktree = worktree::prepare(&self.worktrees, &self.repos[&event.repo], event).await?;
         let mut error = None;
         for comment in &history {
-            let Some(pending) = batch.requests.remove(&comment.id) else {
+            let Some(pending) = batch.requests.remove(&comment.request_id()?) else {
                 continue;
+            };
+            let timeline;
+            let context = if comment.summary {
+                timeline = api::comments(&event.timeline_endpoint()).await?;
+                &timeline
+            } else {
+                &history
             };
             for (keyword, key) in pending.agents {
                 let job = Request {
                     event,
                     worktree: &worktree,
                     comment,
-                    history: &history,
+                    history: context,
                     request: &pending.request,
                     root: event.thread(comment),
                     key,
@@ -354,7 +370,7 @@ impl Runner {
         .await;
 
         let destination = if root == 0 {
-            event.comment_endpoint()
+            event.timeline_endpoint()
         } else {
             format!("{}/comments/{root}/replies", event.pull_endpoint())
         };
@@ -393,7 +409,7 @@ impl Runner {
                 &mut self.db.lock().unwrap(),
                 key,
                 root,
-                comment.id,
+                comment.request_id()?,
                 &context,
             )
             .map_err(|_| "Cannot record GitHub request")?;

@@ -12,8 +12,11 @@ pub struct User {
     pub login: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct Comment {
+    #[serde(skip)]
+    pub summary: bool,
+    pub node_id: Option<String>,
     pub id: u64,
     pub user: Option<User>,
     pub body: Option<String>,
@@ -28,11 +31,54 @@ pub struct Comment {
     pub diff_hunk: Option<String>,
 }
 
+impl Comment {
+    pub fn request_id(&self) -> Result<i64, String> {
+        let id = i64::try_from(self.id).map_err(|_| "Invalid GitHub ID")?;
+        Ok(if self.summary { -id } else { id })
+    }
+
+    pub fn precedes(&self, request: &Self) -> bool {
+        if request.summary {
+            self.created_at <= request.created_at
+        } else {
+            self.id < request.id
+        }
+    }
+}
+
 #[derive(Deserialize)]
 pub struct Review {
+    pub body: Option<String>,
+    pub node_id: Option<String>,
     pub user: User,
     pub submitted_at: Option<String>,
     pub state: String,
+}
+
+impl Review {
+    pub fn published_by(&self, viewer: &str) -> bool {
+        self.user.login == viewer
+            && self.submitted_at.is_some()
+            && matches!(
+                self.state.as_str(),
+                "APPROVED" | "COMMENTED" | "CHANGES_REQUESTED"
+            )
+    }
+
+    pub fn summary(self, event: &super::Event, id: u64) -> Option<Comment> {
+        Some(Comment {
+            summary: true,
+            id,
+            node_id: self.node_id,
+            body: Some(self.body?),
+            created_at: self.submitted_at?,
+            html_url: format!(
+                "https://github.com/{}/pull/{}#pullrequestreview-{id}",
+                event.repo, event.pull
+            ),
+            ..Default::default()
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -94,19 +140,22 @@ pub async fn post(endpoint: &str, body: Value) -> Result<u64, String> {
         .ok_or_else(|| "GitHub did not return an ID".into())
 }
 
-pub async fn eyes(endpoint: String, finished: tokio::sync::oneshot::Receiver<()>) {
-    let limit = Duration::from_secs(4);
-    let add = post(&endpoint, json!({"content":"eyes"}));
-    let Ok(Ok(id)) = timeout(limit, add).await else {
+async fn react(node: &str, action: &str) -> bool {
+    let query = format!(
+        "mutation($node: ID!) {{ {action}Reaction(input: {{subjectId: $node, content: EYES}}) {{ clientMutationId }} }}"
+    );
+    let body = json!({"query":query, "variables":{"node":node}});
+    let call = gh(&["--input", "-"], "graphql", Some(&body));
+    matches!(timeout(Duration::from_secs(4), call).await, Ok(Ok(_)))
+}
+
+pub async fn eyes(node: &str, finished: tokio::sync::oneshot::Receiver<()>) {
+    if !react(node, "add").await {
         eprintln!("Could not add the GitHub eyes reaction");
         return;
-    };
+    }
     let _ = finished.await;
-    let path = format!("{endpoint}/{id}");
-    if !matches!(
-        timeout(limit, gh(&["--method", "DELETE"], &path, None)).await,
-        Ok(Ok(_))
-    ) {
+    if !react(node, "remove").await {
         eprintln!("Could not remove the GitHub eyes reaction");
     }
 }

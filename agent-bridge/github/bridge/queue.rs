@@ -20,7 +20,7 @@ struct Pull {
     validating: Option<oneshot::Receiver<()>>,
     running: Option<oneshot::Receiver<()>>,
     pending: usize,
-    active: HashSet<(bool, u64)>,
+    active: HashSet<(bool, i64)>,
 }
 
 pub(super) struct Pending {
@@ -31,8 +31,8 @@ pub(super) struct Pending {
 
 #[derive(Default)]
 pub(super) struct Batch {
-    pub requests: HashMap<u64, Pending>,
-    reactions: JoinSet<u64>,
+    pub requests: HashMap<i64, Pending>,
+    reactions: JoinSet<i64>,
 }
 
 impl Batch {
@@ -48,7 +48,7 @@ impl Batch {
         ) else {
             return Ok(false);
         };
-        let id = comment.id;
+        let id = comment.request_id()?;
         let mut agents = Vec::new();
         for (keyword, command) in routes {
             let key = json!([event.repo, event.pull, command]).to_string();
@@ -66,11 +66,12 @@ impl Batch {
         if !pull.active.insert((event.timeline(), id)) {
             return Ok(false);
         }
-        let kind = if event.timeline() { "issues" } else { "pulls" };
-        let endpoint = format!("repos/{}/{kind}/comments/{id}/reactions", event.repo);
+        let node = comment.node_id.clone();
         let (finish, finished) = oneshot::channel();
         self.reactions.spawn(async move {
-            api::eyes(endpoint, finished).await;
+            if let Some(node) = node {
+                api::eyes(&node, finished).await;
+            }
             id
         });
         self.requests.insert(
