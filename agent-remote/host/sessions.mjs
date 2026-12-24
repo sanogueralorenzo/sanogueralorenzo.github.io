@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from 'node:util'
 import { hostname } from 'node:os'
 import { conversations } from './home.mjs'
-import { liveTurn, notification, snapshot } from './turns.mjs'
+import { canStop, liveTurn, notification, snapshot } from './turns.mjs'
 import { attach } from './sharing.mjs'
 import { route } from './route.mjs'
-import { codex } from './codex.mjs'
+import { codex, sameGoal } from './codex.mjs'
 import { checkFolder, defaultProvider, homes, providerLabel, workspace } from './config.mjs'
 
 const providers = Object.create(null)
@@ -30,13 +30,7 @@ const batchMs = 120
 for (const [name, api] of Object.entries(providers)) {
   if (!api.events) continue
   api.events.on('goal', (id, goal) => updateGoal(name + ':' + id, goal))
-  api.events.on('queue', id => {
-    const run = turns.get(name + ':' + id)
-    if (run) {
-      run.queue = undefined
-      notify(run)
-    }
-  })
+  api.events.on('queue', id => invalidateQueue(turns.get(name + ':' + id)))
 
   api.events.on('activity', (id, turnId) => {
     const key = name + ':' + id
@@ -54,11 +48,14 @@ for (const [name, api] of Object.entries(providers)) {
   })
 }
 
+function invalidateQueue(run) {
+  if (!run) return
+  run.queue = undefined
+  notify(run)
+}
+
 function updateGoal(key, goal) {
-  if (!sessions.has(key)) return
-  const previous = goals.get(key)
-  if (previous?.createdAt === goal?.createdAt && previous?.status === goal?.status &&
-      previous?.objective === goal?.objective) return
+  if (!sessions.has(key) || sameGoal(goals.get(key), goal)) return
   if (goal) goals.set(key, goal)
   else goals.delete(key)
   notify(turns.get(key))
@@ -192,11 +189,14 @@ async function* changes(response, ready) {
 
 function queueHandoff(key, run, response) {
   if (!run?.local || run.stopped || response.destroyed) return
-  const activeGoal = goals.get(key)?.status === 'active'
-  if (run.busy && run.question || !run.busy && !activeGoal && run.queue?.length === 0) return
+  if (run.busy && run.question) return
   if (!providers[key.split(':')[0]].queued) return
+  let limit = batchMs
+  if (!run.busy) {
+    if (run.queue?.length || goals.get(key)?.status === 'active') limit = 1000
+    else if (run.queue?.length === 0) return
+  }
   const elapsed = Date.now() - sessions.get(key).updated
-  const limit = !run.busy && (activeGoal || run.queue?.length) ? 1000 : batchMs
   if (elapsed < limit) return wait(response, limit - elapsed, () => turns.get(key) !== run || run.busy && run.question)
 }
 
@@ -284,21 +284,38 @@ function begin(session, question, request) {
   return run
 }
 
+async function withLock(key, action) {
+  if (locks.has(key)) throw Error('Another change is in progress. Review and try again.')
+  locks.add(key)
+  try {
+    return await action()
+  } finally {
+    locks.delete(key)
+  }
+}
+
 async function changeGoal(session, input) {
   const { key } = session
   const [name, id] = key.split(':')
   const api = providers[name]
-  if (!api?.changeGoal || locks.has(key)) throw Error('This goal action is unavailable.')
-  locks.add(key)
+  if (!api?.changeGoal) throw Error('This goal action is unavailable.')
+  if (input.action === 'resumeGoal' && !session.busy && !await api.resume(id)) {
+    throw Error('Another client owns this thread.')
+  }
+  const goal = await api.changeGoal(id, input)
+  updateGoal(key, goal)
+  return { goal }
+}
+
+async function changeQueue(run, input) {
+  const [name, id] = input.key.split(':')
+  const hasPrompt = !!run.question
   try {
-    if (input.action === 'resumeGoal' && !session.busy && !await api.resume(id)) {
-      throw Error('Another client owns this thread.')
-    }
-    const goal = await api.changeGoal(id, input)
-    updateGoal(key, goal)
-    return { goal }
+    const text = await providers[name].changeQueue(id, input)
+    if (input.action === 'steer' && hasPrompt) run.steers.push(text)
+    return {}
   } finally {
-    locks.delete(key)
+    invalidateQueue(run)
   }
 }
 
@@ -319,12 +336,11 @@ async function send(input, response) {
   if (content) question += '\n\n' + content.text
   if (action === 'queue') {
     const run = turns.get(key)
-    if (!api.queue || !run?.busy || !run.stop || run.id !== turn)
+    if (!api.queue || !canStop(run) || run.id !== turn)
       throw Error('That turn ended. Review your draft before sending a new message.')
     const id = key.split(':')[1]
     await api.queue(id, question, request, content?.image)
-    run.queue = undefined
-    notify(run)
+    invalidateQueue(run)
     return { key }
   }
   const session = sessions.get(key)
@@ -342,23 +358,21 @@ async function send(input, response) {
 
 async function startTurn(session, question, request, fresh, image) {
   const { key } = session
-  if (session.busy || locks.has(key)) throw Error('This session is already working.')
+  if (session.busy) throw Error('This session is already working.')
   const [name, id] = key.split(':')
   const api = providers[name]
-  locks.add(key)
-  let run
-  try {
+  return withLock(key, async () => {
     if (!fresh && api.resume && !await api.resume(id)) return false
-    run = begin(session, question, request)
-    await api.send(id, run, fresh, image)
-    notify(run)
-    return true
-  } catch (e) {
-    run?.finish(e.message)
-    throw e
-  } finally {
-    locks.delete(key)
-  }
+    const run = begin(session, question, request)
+    try {
+      await api.send(id, run, fresh, image)
+      notify(run)
+      return true
+    } catch (e) {
+      run.finish(e.message)
+      throw e
+    }
+  })
 }
 
 export async function handle(input, response) {
@@ -378,32 +392,28 @@ export async function handle(input, response) {
     const { key: thread, choices, ...result } = await requests.get(request)
     return { ...result, session: sessions.get(thread), choices: choices?.map(({ key, title }) => ({ key, title })) }
   }
-  if (!sessions.has(key)) throw Error('Session no longer available.')
-  if (['pauseGoal', 'resumeGoal', 'editGoal', 'clearGoal'].includes(action)) return changeGoal(sessions.get(key), input)
+  const session = sessions.get(key)
+  if (!session) throw Error('Session no longer available.')
+  if (['pauseGoal', 'resumeGoal', 'editGoal', 'clearGoal'].includes(action)) {
+    return withLock(key, () => changeGoal(session, input))
+  }
   const run = turns.get(key)
-  if (action === 'stop' && run?.busy && run.stop && run.id === input.turn) {
+  if (action === 'approve' && run?.approve) {
+    run.approve(input.approvalId, input.allow)
+    return {}
+  }
+  if (!run || run.id !== input.turn) throw Error('This action is no longer available.')
+  if (action === 'stop' && canStop(run)) {
     await run.stop()
     if (!run.local) {
       turns.delete(key)
       notify(run)
     }
-  } else if (['removeQueued', 'editQueued', 'steer'].includes(action) && input.queuedId && run && run.id === input.turn &&
-      (run.busy && run.stop || run.stopped && action !== 'steer')) {
-    const [name, id] = key.split(':')
-    const lock = key + ':' + input.queuedId
-    if (locks.has(lock)) throw Error('This queued message is being changed. Review it and try again.')
-    locks.add(lock)
-    try {
-      const hasPrompt = !!run.question
-      const text = await providers[name].changeQueue(id, input)
-      if (action === 'steer' && hasPrompt) run.steers.push(text)
-    } finally {
-      locks.delete(lock)
-      run.queue = undefined
-      notify(run)
-    }
-  } else if (action === 'approve' && run?.approve) {
-    run.approve(input.approvalId, input.allow)
-  } else throw Error('This action is no longer available.')
-  return {}
+    return {}
+  }
+  const editable = canStop(run) || (run.stopped && action !== 'steer')
+  if (editable && input.queuedId && ['removeQueued', 'editQueued', 'steer'].includes(action)) {
+    return withLock(key + ':' + input.queuedId, () => changeQueue(run, input))
+  }
+  throw Error('This action is no longer available.')
 }

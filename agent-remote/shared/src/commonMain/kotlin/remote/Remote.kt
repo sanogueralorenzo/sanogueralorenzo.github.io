@@ -9,12 +9,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
 import remote.composer.Voice
 import remote.composer.Mic
-import remote.composer.Outgoing
+import remote.composer.Draft
 
 enum class Screen { Pair, Home, Turn, Settings }
 
@@ -74,7 +73,6 @@ class Remote(
         private set
     internal var goal by mutableStateOf<Goal?>(null)
         private set
-    val shared get() = editor.shared
     private var picking by mutableStateOf(false)
     internal val cameraAvailable get() = device.cameraAvailable
     internal val canAttach get() = canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
@@ -86,7 +84,7 @@ class Remote(
     internal var visible by mutableStateOf(false)
         private set
     private var nextResult: String? = null
-    val editor get() = drafts.getOrPut(key) { Draft() }
+    internal val editor get() = drafts.getOrPut(key) { Draft() }
     private val busy get() = pending || turn?.busy == true || selected?.busy == true
     internal var sending by mutableStateOf<Turn?>(null)
         private set
@@ -95,7 +93,7 @@ class Remote(
     val canRecord get() = visible && ready && targetProvider in providers
     val canSend get() = ready && (!busy || activeTurn != null)
     val canSubmit get() = canSend && voice.state == Mic.Off
-    val canOpenRecent get() = canSubmit && shared == null
+    val canOpenRecent get() = canSubmit && editor.shared == null
 
     fun start(link: String) {
         val stored = device.load()
@@ -197,18 +195,9 @@ class Remote(
         watch(true)
     }
 
-    fun removeShared() {
-        editor.shared = null
-        editor.retry = null
-    }
-
     internal fun recordAudio() {
         if (!canAttach) return
-        val draft = editor
-        voice.start { clip ->
-            draft.shared = clip
-            draft.retry = null
-        }
+        voice.start(editor::attach)
     }
 
     internal fun pick(source: Attachment) {
@@ -219,10 +208,7 @@ class Remote(
         scope.launch {
             try {
                 val content = device.pick(source) ?: return@launch
-                if (draft === editor) {
-                    draft.shared = content
-                    draft.retry = null
-                }
+                if (draft === editor) draft.attach(content)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
@@ -244,10 +230,10 @@ class Remote(
         voice.cancel()
         watcher?.cancel()
         reset()
-        removeShared()
+        editor.attach(null)
         action {
             try {
-                editor.shared = read()
+                editor.attach(read())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
@@ -385,24 +371,17 @@ class Remote(
     }
 
     internal fun send(choice: String = "") {
-        val draft = editor
-        val question = draft.text.trim()
-        if (question.isEmpty() || !canSubmit) return
-        val target = activeTurn
+        if (!canSubmit) return
         val connection = client ?: return
-        val message = Outgoing(
-            key = key, text = question, provider = targetProvider, project = destination?.id,
-            choice = choice, shared = draft.shared
-        )
-        val outgoing = draft.retry?.takeIf { it == message } ?: message
-        draft.retry = outgoing
+        val draft = editor
+        val message = draft.prepare(key, targetProvider, destination?.id, choice) ?: return
+        val target = activeTurn
         suggestion = null
         watcher?.cancel()
-        sending = outgoing.preview(target)
+        sending = message.preview(target)
         action {
             try {
-                val sent = outgoing.deliver(connection, focus, target?.id)
-                draft.retry = null
+                val sent = draft.deliver(message, connection, focus, target?.id)
                 if (sent.summary.isNotBlank() || sent.choices.isNotEmpty()) {
                     if (sent.summary.isNotBlank()) draft.text = ""
                     suggestion = sent
@@ -411,10 +390,7 @@ class Remote(
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
                 val transferDraft = sent.turn != null && !sent.inspect
                 val keepBoth = transferDraft && drafts[session.key]?.empty == false
-                if (!keepBoth) {
-                    draft.text = ""
-                    draft.shared = null
-                }
+                if (!keepBoth) draft.clear()
                 destination = null
                 select(session)
                 turn = sent.turn ?: sending
@@ -422,13 +398,10 @@ class Remote(
                     notice = "This thread already has a draft. Your new message is still on Home."
                 } else if (transferDraft) {
                     editor.text = sent.text
-                    editor.shared = message.shared
+                    editor.attach(message.shared)
                 }
                 writerConflict = sent.writerConflict
                 if (!visible) leaving()
-            } catch (e: Exception) {
-                if (e is Problem) draft.retry = null
-                throw e
             } finally {
                 sending = null
                 watch()
@@ -446,27 +419,10 @@ class Remote(
         }
     }
 
-    internal fun changeQueue(name: String, message: QueuedMessage, text: String? = null, onSuccess: () -> Unit = {}) = action {
-        val current = turn ?: throw Problem("That message is no longer queued.")
+    internal fun updateComposer(name: String, onSuccess: () -> Unit, fields: JsonObjectBuilder.() -> Unit) = action {
+        val connection = client ?: return@action
         try {
-            client?.call(name, key) {
-                put("turn", current.id)
-                put("queuedId", message.id)
-                put("expectedText", message.text)
-                if (text != null) put("text", text)
-            } ?: return@action
-            onSuccess()
-        } finally {
-            if (current.stopped) watch(true)
-        }
-    }
-
-    internal fun changeGoal(name: String, expected: Goal, text: String? = null, onSuccess: () -> Unit = {}) = action {
-        try {
-            client?.call(name, key) {
-                put("expectedGoal", Json.encodeToJsonElement(expected))
-                if (text != null) put("text", text)
-            } ?: return@action
+            connection.call(name, key, fields)
             onSuccess()
         } finally {
             if (turn?.busy != true) watch(true)

@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
+export function canStop(run) {
+  return !!run?.busy && !!run.stop
+}
+
 export function snapshot(run) {
   const { id, question, steers, answer, busy, stopped, error, approvals } = run
   const prompt = approvals?.[0]
-  return { id, question, steers: steers?.slice(), answer, busy, stopped, error, queue: busy || stopped ? run.queue : undefined, approval: prompt?.text, approvalId: prompt?.id, canStop: !!run.stop && busy }
+  return { id, question, steers: steers?.slice(), answer, busy, stopped, error, queue: busy || stopped ? run.queue : undefined, approval: prompt?.text, approvalId: prompt?.id, canStop: canStop(run) }
 }
 
 export function notification(run) {

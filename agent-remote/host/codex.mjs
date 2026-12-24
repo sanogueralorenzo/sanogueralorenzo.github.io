@@ -7,6 +7,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import WebSocket from 'ws'
 
+export function sameGoal(a, b) {
+  return a?.createdAt === b?.createdAt && a?.status === b?.status && a?.objective === b?.objective
+}
+
 export function codex(name, home) {
   const pending = new Map()
   const running = new Map()
@@ -273,8 +277,7 @@ export function codex(name, home) {
   async function changeGoal(threadId, { action, text, expectedGoal }) {
     const current = await goal(threadId)
     const params = { threadId, origin: 'user' }
-    if (!current || current.createdAt !== expectedGoal?.createdAt || current.status !== expectedGoal.status ||
-        current.objective !== expectedGoal.objective) throw Error('The goal changed. Review it and try again.')
+    if (!current || !sameGoal(current, expectedGoal)) throw Error('The goal changed. Review it and try again.')
     if (action === 'clearGoal') {
       await request('thread/goal/clear', params)
       return null

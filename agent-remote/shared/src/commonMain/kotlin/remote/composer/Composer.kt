@@ -31,7 +31,8 @@ import remote.*
 @Composable
 fun Composer(remote: Remote) {
     val recording = remote.voice.recording
-    val hasText = remote.editor.text.isNotBlank()
+    val editor = remote.editor
+    val hasText = editor.text.isNotBlank()
     val appending = remote.voice.state == Mic.Appending
     val transcribing = remote.voice.state == Mic.Transcribing
     val editable = !remote.pending && !appending && !transcribing
@@ -55,21 +56,21 @@ fun Composer(remote: Remote) {
         if (!inThread && remote.connected && remote.targetProvider !in remote.providers) {
             Text("${remote.targetProvider.displayName()} unavailable", color = colors.onSurfaceVariant)
         }
-        remote.shared?.let { content ->
+        editor.shared?.let { content ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f, fill = false)) {
                     Message(content.name) {
                         Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, color = colors.onSurfaceVariant)
                     }
                 }
-                Action(Symbol.Close, editable) { remote.removeShared() }
+                Action(Symbol.Close, editable) { editor.attach(null) }
             }
         }
-        remote.editor.link?.let { url ->
-            LinkRow(url, enabled = editable) { remote.editor.link = null }
+        editor.link?.let { url ->
+            LinkRow(url, enabled = editable) { editor.link = null }
         }
-        if ((recording || transcribing) && remote.editor.input.text.isNotBlank()) {
-            Text(remote.editor.input.text.toString(), Modifier.padding(horizontal = 16.dp),
+        if ((recording || transcribing) && editor.input.text.isNotBlank()) {
+            Text(editor.input.text.toString(), Modifier.padding(horizontal = 16.dp),
                 maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
         }
         ComposerRows(remote)

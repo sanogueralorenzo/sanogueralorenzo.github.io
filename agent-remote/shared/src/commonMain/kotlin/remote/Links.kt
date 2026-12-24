@@ -3,8 +3,6 @@ package remote
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,7 +13,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import remote.composer.Outgoing
 
 private val token = Regex("""```[\s\S]*?(?:```|$)|`[^`\n]*`|\[[^\]\n]+\]\([^)\n]+\)|\bhttps?://[^\s<>`"]+""", RegexOption.IGNORE_CASE)
 
@@ -27,45 +24,7 @@ private fun String.webAddress(): String? {
     return if (url.endsWith(')') && url.count { it == ')' } > url.count { it == '(' }) url.dropLast(1) else url
 }
 
-class Draft {
-    internal var retry: Outgoing? = null
-    val input = TextFieldState()
-    var shared by mutableStateOf<SharedContent?>(null)
-    val empty get() = shared == null && text.isEmpty()
-    var link by mutableStateOf<String?>(null)
-    var text: String
-        get() {
-            val url = link ?: return input.text.toString()
-            val body = input.text.toString()
-            if (body.isBlank()) return url
-            return body.trimEnd() + " " + url
-        }
-        set(value) {
-            link = null
-            input.setTextAndPlaceCursorAtEnd(value)
-        }
-
-    fun appendSpeech(text: String) {
-        val body = input.text.toString().trimEnd()
-        val combined = if (body.isEmpty()) text else "$body $text"
-        input.setTextAndPlaceCursorAtEnd("$combined ")
-    }
-
-    suspend fun detectPaste() {
-        var previous = input.text.length
-        snapshotFlow { input.text.toString() }.collect { value ->
-            val pasted = value.length - previous >= 8
-            previous = value.length
-            if (!pasted || link != null) return@collect
-            val raw = value.trim()
-            val url = token.find(raw)?.value?.webAddress() ?: return@collect
-            val first = raw == url || raw.startsWith("$url ") || raw.startsWith("$url\n")
-            if (!first && !raw.endsWith(" $url") && !raw.endsWith("\n$url")) return@collect
-            link = url
-            input.setTextAndPlaceCursorAtEnd(if (first) raw.removePrefix(url).trimStart() else raw.removeSuffix(url))
-        }
-    }
-}
+internal fun String.pastedLink() = token.find(this)?.value?.webAddress()
 
 private fun String.label() = substringAfter("://").substringBefore('?').substringBefore('#').trimEnd('/')
 
