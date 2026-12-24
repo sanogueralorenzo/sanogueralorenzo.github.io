@@ -3,6 +3,8 @@ history.replaceState(null, '', location.pathname)
 function invitation() { return link }
 function readConnection() { return sessionStorage.getItem('host') || '' }
 function saveConnection(value) { sessionStorage.setItem('host', value) }
+function readOpenThread() { return sessionStorage.getItem('openThread') || '' }
+function saveOpenThread(value) { sessionStorage.setItem('openThread', value) }
 function readRecentHours() { return Number(localStorage.getItem('recentHours')) }
 function saveRecentHours(hours) { localStorage.setItem('recentHours', hours) }
 

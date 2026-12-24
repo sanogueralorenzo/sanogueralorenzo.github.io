@@ -46,6 +46,10 @@ class DesktopDevice : Device {
         get() = settings.getInt("recentHours", 0)
         set(value) { settings.putInt("recentHours", value) }
 
+    override var openThread: String
+        get() = settings.get("openThread", "")
+        set(value) { settings.put("openThread", value) }
+
     override fun load() = if (credential.exists()) credential.readText() else ""
     override fun save(value: String) {
         if (value.isEmpty()) credential.delete()

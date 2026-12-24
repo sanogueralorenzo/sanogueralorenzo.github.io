@@ -95,6 +95,7 @@ interface Device {
     val cameraAvailable: Boolean
     suspend fun pick(source: Attachment): SharedContent?
     var recentHours: Int
+    var openThread: String
     fun load(): String
     fun save(value: String)
     fun engine(certificate: String): HttpClientEngine

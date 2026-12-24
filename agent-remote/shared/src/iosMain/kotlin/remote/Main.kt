@@ -40,6 +40,10 @@ private class IOSDevice(val phone: Phone) : Device {
         get() = NSUserDefaults.standardUserDefaults.integerForKey("recentHours").toInt()
         set(value) { NSUserDefaults.standardUserDefaults.setInteger(value.toLong(), forKey = "recentHours") }
 
+    override var openThread: String
+        get() = NSUserDefaults.standardUserDefaults.stringForKey("openThread").orEmpty()
+        set(value) { NSUserDefaults.standardUserDefaults.setObject(value, forKey = "openThread") }
+
     override fun load() = phone.load()
     override fun save(value: String) = phone.save(value)
     override fun engine(certificate: String) = Darwin.create {

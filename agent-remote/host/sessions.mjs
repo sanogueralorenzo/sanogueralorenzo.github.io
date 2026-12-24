@@ -172,7 +172,7 @@ export async function* updates({ action, key, force }, response) {
   const attention = action === 'attention'
   if (!key) throw Error('Missing thread.')
   const [name, id] = key.split(':')
-  if (!providers[name]) throw Error('Agent unavailable on host.')
+  if (!providers[name]) throw Object.assign(Error('This agent is no longer configured.'), { status: 404 })
   if (force || !sessions.has(key)) await scan([name])
   let previous
   let watcher

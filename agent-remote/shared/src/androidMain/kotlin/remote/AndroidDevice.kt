@@ -23,6 +23,10 @@ class AndroidDevice(
         get() = settings.getInt("recentHours", 0)
         set(value) { settings.edit().putInt("recentHours", value).apply() }
 
+    override var openThread: String
+        get() = settings.getString("openThread", null).orEmpty()
+        set(value) { settings.edit().putString("openThread", value).apply() }
+
     override fun engine(certificate: String) = transport(certificate)
     override fun load() = if (credential.exists()) credential.readText() else ""
     override fun save(value: String) {

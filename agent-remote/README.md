@@ -53,6 +53,7 @@ With `--tailscale`, the host tries to reconnect a stopped Tailscale client at st
 
 ## Use
 
+- **Resume** returns to the last conversation on this device or browser tab. Go back to Home to start there next time.
 - **Home** opens with the latest three conversations. Swipe up or tap the divider to expand. Use the tabs above the composer for **Recent**, **All**, or **Other** (unconfigured folders). Recent and All show pins first. Pull down at the top to collapse.
 - **Home** refreshes once when opened or resumed. A conversation streams updates while work is running and disconnects when it finishes or you leave the screen.
 - **Settings → Recent window** defaults to 12 hours. Choose 6, 12, 24, or 48 hours on each device.

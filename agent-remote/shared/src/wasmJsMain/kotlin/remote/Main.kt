@@ -11,6 +11,8 @@ import kotlin.io.encoding.Base64
 
 private external fun readConnection(): String
 private external fun saveConnection(value: String)
+private external fun readOpenThread(): String
+private external fun saveOpenThread(value: String)
 private external fun readRecentHours(): Int
 private external fun saveRecentHours(hours: Int)
 private external fun cameraAvailableOnDevice(): Boolean
@@ -28,6 +30,10 @@ private object BrowserDevice : Device {
     override var recentHours: Int
         get() = readRecentHours()
         set(value) = saveRecentHours(value)
+
+    override var openThread: String
+        get() = readOpenThread()
+        set(value) = saveOpenThread(value)
 
     override fun load() = readConnection()
     override fun save(value: String) = saveConnection(value)

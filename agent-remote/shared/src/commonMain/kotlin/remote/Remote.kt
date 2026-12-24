@@ -82,7 +82,6 @@ class Remote(
     private var homeVersion = 0L
     internal var visible by mutableStateOf(false)
         private set
-    private var openingResult = false
     private var nextResult: String? = null
     private var retry: Outgoing? = null
     val editor get() = drafts.getOrPut(key) { Draft() }
@@ -100,15 +99,15 @@ class Remote(
         val stored = device.load()
         if (link.isNotBlank()) pair(link)
         else if (stored.isNotBlank()) {
-            try { connect(stored) } catch (_: Exception) { notice = "Pair this device again." }
+            try { connect(stored, device.openThread) } catch (_: Exception) { notice = "Pair this device again." }
         }
     }
 
-    private fun connect(link: String) {
+    private fun connect(link: String, thread: String = "") {
         homeVersion = 0L
         client = Connection(device, link)
-        screen = Screen.Home
-        watch()
+        select(if (thread.isEmpty()) null else Session(thread))
+        watch(force = thread.isNotEmpty())
     }
 
     private fun action(block: suspend () -> Unit) {
@@ -190,12 +189,8 @@ class Remote(
         }
         if (thread != key) leaving()
         voice.cancel()
-        reset()
+        reset(Session(thread))
         notice = ""
-        openingResult = !visible
-        focus = thread
-        selected = Session(thread)
-        screen = Screen.Turn
         loading = true
         watch(true)
     }
@@ -267,8 +262,6 @@ class Remote(
         if (active == visible) return
         visible = active
         if (active) {
-            if (screen == Screen.Turn && connected && !loading && !busy && !openingResult && !picking && editor.empty) reset()
-            openingResult = false
             if (sending == null) watch(force = true)
         } else {
             expanded = false
@@ -366,15 +359,21 @@ class Remote(
         screen = Screen.Settings
     }
 
-    private fun reset() {
+    private fun select(session: Session?) {
+        selected = session
+        screen = if (session == null) Screen.Home else Screen.Turn
+        if (session != null) focus = session.key
+        if (device.openThread != key) device.openThread = key
+    }
+
+    private fun reset(session: Session? = null) {
         expanded = false
         if (drafts[key]?.empty == true) drafts.remove(key)
         destination = null
-        selected = null
+        select(session)
         suggestion = null
         writerConflict = false
         turn = null
-        screen = Screen.Home
         loading = false
     }
 
@@ -406,15 +405,13 @@ class Remote(
                 editor.text = ""
                 editor.shared = null
                 destination = null
-                selected = session
-                focus = session.key
+                select(session)
                 turn = sent.turn ?: sending
                 if (sent.turn != null && !sent.inspect) {
                     editor.text = sent.text
                     editor.shared = message.shared
                 }
                 writerConflict = sent.writerConflict
-                screen = Screen.Turn
                 if (!visible) leaving()
             } catch (e: Exception) {
                 if (e is Problem) retry = null
