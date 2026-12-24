@@ -19,6 +19,8 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import remote.*
 
+internal enum class FollowUp { Queue, Steer }
+
 internal data class Outgoing(
     val key: String,
     val text: String,

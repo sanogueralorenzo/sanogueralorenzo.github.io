@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.delay
-import remote.composer.Mic
 import remote.composer.Suggestion
 import remote.conversation.Conversation
 import remote.home.Home
@@ -50,12 +49,6 @@ fun App(remote: Remote, tailscaleAction: @Composable () -> Unit = {}) = Theme {
                     if (remote.screen == Screen.Settings) return@BoxWithConstraints Settings(remote)
 
                     when {
-                        remote.voice.state == Mic.Transcribing -> {
-                            Loading(Modifier.align(Alignment.Center))
-                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) {
-                                Action(Symbol.Close, label = "Cancel transcription") { remote.voice.cancel() }
-                            }
-                        }
                         remote.onHome && remote.pending -> Loading(Modifier.align(Alignment.Center))
                         remote.onHome -> Home(remote)
                         else -> Conversation(remote, maxWidth >= 780.dp)
