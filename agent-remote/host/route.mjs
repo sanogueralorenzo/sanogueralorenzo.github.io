@@ -70,9 +70,8 @@ async function matches(text, recent, api, folder) {
 export async function route({ action, key, provider, text, shared, focus, choice, project }, providers, scan) {
   let question = text?.trim()
   if (!question || question.length > 32000) throw Error('Enter a message up to 32,000 characters.')
-  const goal = action === 'startGoal'
-  if (project !== undefined && (key || action === 'queue' || choice)) throw Error('Choose a project or a thread.')
-  const automatic = !key && action !== 'queue' && project === undefined
+  if (project !== undefined && (key || action !== 'send' || choice)) throw Error('Choose a project or a thread.')
+  const automatic = !key && action === 'send' && project === undefined
   if (automatic) {
     const command = commandFor(question)
     provider = command?.provider || provider || defaultProvider
@@ -81,12 +80,11 @@ export async function route({ action, key, provider, text, shared, focus, choice
 
   const api = providers[provider]
   if (!api?.send) throw Error('Agent unavailable on host: ' + provider)
-  if (goal && (!api.changeGoal || shared)) throw Error('Goals require Codex and a text objective.')
   if (shared && !api.queue) throw Error('Sharing requires Codex.')
-  const purpose = !goal && project === undefined && !shared && api.active && action !== 'queue' && intent(question)
+  const purpose = project === undefined && !shared && api.active && action !== 'queue' && intent(question)
   if (purpose === 'overview') return { summary: await overview(api) }
   const target = { api, provider, question, key, automatic, inspect: purpose === 'progress' }
-  if (key || action === 'queue') return target
+  if (key || action !== 'send') return target
 
   const { sessions, available } = await scan()
   if (!available.includes(provider)) throw Error('Agent unavailable on host: ' + provider)
@@ -97,7 +95,7 @@ export async function route({ action, key, provider, text, shared, focus, choice
 
   const instruction = question.replace(/https?:\/\/\S+/gi, ' ').trim()
   target.folder = projectFor(instruction)
-  if (goal || choice === 'new') return target
+  if (choice === 'new') return target
   if (choice) {
     if (!choice.startsWith(provider + ':')) throw Error('Choose a session from the selected provider.')
     return { ...target, key: choice }

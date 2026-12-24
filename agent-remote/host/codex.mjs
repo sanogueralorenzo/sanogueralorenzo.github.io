@@ -273,25 +273,20 @@ export function codex(name, home) {
   async function changeGoal(threadId, { action, text, expectedGoal }) {
     const current = await goal(threadId)
     const params = { threadId, origin: 'user' }
-    if (action === 'startGoal') {
-      if (current && current.status !== 'complete') throw Error('This thread already has a goal.')
-      params.status = 'active'
-    } else {
-      if (!current || current.createdAt !== expectedGoal?.createdAt || current.status !== expectedGoal.status ||
-          current.objective !== expectedGoal.objective) throw Error('The goal changed. Review it and try again.')
-      if (action === 'clearGoal') {
-        await request('thread/goal/clear', params)
-        return null
-      }
-      if (action === 'pauseGoal' && current.status === 'active') params.status = 'paused'
-      else if (action === 'resumeGoal' && ['paused', 'blocked', 'usageLimited', 'budgetLimited'].includes(current.status)) {
-        params.status = 'active'
-      } else if (action !== 'editGoal' || current.status === 'complete') throw Error('This goal action is unavailable.')
+    if (!current || current.createdAt !== expectedGoal?.createdAt || current.status !== expectedGoal.status ||
+        current.objective !== expectedGoal.objective) throw Error('The goal changed. Review it and try again.')
+    if (action === 'clearGoal') {
+      await request('thread/goal/clear', params)
+      return null
     }
-    if (action === 'startGoal' || action === 'editGoal') {
+    if (action === 'editGoal' && current.status !== 'complete') {
       if (!text?.trim() || text.length > 32000) throw Error('Enter a goal up to 32,000 characters.')
       params.objective = text.trim()
-    }
+    } else if (action === 'pauseGoal' && current.status === 'active') {
+      params.status = 'paused'
+    } else if (action === 'resumeGoal' && ['paused', 'blocked', 'usageLimited', 'budgetLimited'].includes(current.status)) {
+      params.status = 'active'
+    } else throw Error('This goal action is unavailable.')
     return (await request('thread/goal/set', params)).goal
   }
 

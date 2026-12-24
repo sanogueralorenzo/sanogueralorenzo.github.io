@@ -37,8 +37,8 @@ fun Composer(remote: Remote) {
     val editable = !remote.pending && !appending && !transcribing
     val focus = remember { FocusRequester() }
     var focusAfterVoice by remember(remote.key) { mutableStateOf(false) }
-    LaunchedEffect(remote.destination, remote.settingGoal) {
-        if ((remote.destination != null || remote.settingGoal) && !recording) focus.requestFocus()
+    LaunchedEffect(remote.destination) {
+        if (remote.destination != null && !recording) focus.requestFocus()
     }
     LaunchedEffect(remote.voice.state) {
         if (focusAfterVoice && remote.voice.state == Mic.Off) {
@@ -129,12 +129,7 @@ private fun AudioProgress() {
 private fun Submit(remote: Remote) {
     val recording = remote.voice.recording
     val ready = if (recording) remote.voice.state == Mic.On && remote.canSend else remote.canSubmit
-    val label = when {
-        remote.settingGoal -> "Start goal"
-        remote.activeTurn != null -> "Queue message"
-        else -> "Send"
-    }
-    ComposerAction(if (remote.settingGoal) Symbol.Goal else Symbol.Send, ready, label) {
+    ComposerAction(Symbol.Send, ready, if (remote.activeTurn == null) "Send" else "Queue message") {
         if (recording) remote.finish() else remote.send()
     }
 }
@@ -164,7 +159,7 @@ private fun Writing(remote: Remote, modifier: Modifier, enabled: Boolean) {
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5), cursorBrush = SolidColor(colors.primary),
         decorator = { inner ->
             Box(Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                if ((home || remote.settingGoal) && field.text.isEmpty()) Text(if (remote.settingGoal) "Objective…" else "Message…", color = colors.onSurfaceVariant, fontSize = 17.sp, maxLines = 1)
+                if (home && field.text.isEmpty()) Text("Message…", color = colors.onSurfaceVariant, fontSize = 17.sp, maxLines = 1)
                 inner()
             }
         })

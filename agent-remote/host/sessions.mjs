@@ -284,18 +284,19 @@ function begin(session, question, request) {
   return run
 }
 
-async function changeGoal(session, input, fresh = false) {
+async function changeGoal(session, input) {
   const { key } = session
   const [name, id] = key.split(':')
   const api = providers[name]
   if (!api?.changeGoal || locks.has(key)) throw Error('This goal action is unavailable.')
   locks.add(key)
   try {
-    const starting = input.action === 'startGoal' || input.action === 'resumeGoal'
-    if (starting && !fresh && !session.busy && !await api.resume(id)) throw Error('Another client owns this thread.')
+    if (input.action === 'resumeGoal' && !session.busy && !await api.resume(id)) {
+      throw Error('Another client owns this thread.')
+    }
     const goal = await api.changeGoal(id, input)
     updateGoal(key, goal)
-    return { key, goal }
+    return { goal }
   } finally {
     locks.delete(key)
   }
@@ -329,19 +330,14 @@ async function send(input, response) {
   const session = sessions.get(key)
   if (key) {
     if (!session) throw Error('That thread is unavailable. Describe the work again.')
-    if (action === 'startGoal') return changeGoal(session, input)
     if (await startTurn(session, question, request, false, content?.image)) return { key }
     if (!automatic) throw Error('Another Codex client owns this thread. Go back to send a separate request.')
   }
   const cwd = session?.cwd ?? folder ?? workspace
   checkFolder(cwd)
-  const fresh = { key: provider + ':' + await api.create(cwd), cwd, title: question, updated: Date.now() }
-  if (action === 'startGoal') {
-    sessions.set(fresh.key, fresh)
-    return changeGoal(fresh, { action, text: question }, true)
-  }
-  await startTurn(fresh, question, request, true, content?.image)
-  return { key: fresh.key, writerConflict: !!session }
+  const newKey = provider + ':' + await api.create(cwd)
+  await startTurn({ key: newKey, cwd, title: question }, question, request, true, content?.image)
+  return { key: newKey, writerConflict: !!session }
 }
 
 async function startTurn(session, question, request, fresh, image) {
@@ -371,7 +367,7 @@ export async function handle(input, response) {
     await scan()
     return home(input.homeVersion)
   }
-  if (['send', 'queue', 'startGoal', 'receipt'].includes(action)) {
+  if (['send', 'queue', 'receipt'].includes(action)) {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
     if (!requests.has(request)) {
       if (action === 'receipt') throw Error('Delivery unconfirmed. Your draft is still here.')

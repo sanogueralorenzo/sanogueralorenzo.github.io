@@ -27,10 +27,7 @@ internal fun ComposerRows(remote: Remote) {
     val enabled = remote.canSubmit
     var editingGoal by remember(remote.key) { mutableStateOf<Goal?>(null) }
     var editingMessage by remember(remote.key) { mutableStateOf<QueuedMessage?>(null) }
-    if (remote.settingGoal) {
-        ComposerRow(Symbol.Goal, if (remote.key.isEmpty()) "Goal in a new conversation" else "Set a goal",
-            enabled, "Cancel", { remote.settingGoal = false })
-    } else if (goal != null) {
+    if (goal != null) {
         val active = goal.status == "active"
         val complete = goal.status == "complete"
         val label = when (goal.status) {

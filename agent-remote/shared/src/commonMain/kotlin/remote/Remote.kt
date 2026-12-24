@@ -74,12 +74,10 @@ class Remote(
         private set
     internal var goal by mutableStateOf<Goal?>(null)
         private set
-    internal var settingGoal by mutableStateOf(false)
     val shared get() = editor.shared
     private var picking by mutableStateOf(false)
     internal val cameraAvailable get() = device.cameraAvailable
-    internal val codexTools get() = !settingGoal && canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
-    internal val canSetGoal get() = codexTools && shared == null && (goal == null || goal?.status == "complete")
+    internal val canAttach get() = canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
     private val drafts = mutableMapOf<String, Draft>()
     private var client by mutableStateOf<Connection?>(null)
     val usesTailscale get() = client?.tailscale == true
@@ -179,7 +177,6 @@ class Remote(
         }
         watcher?.cancel()
         notice = ""
-        settingGoal = false
         destination = Destination(project.id, project.name, agent)
     }
 
@@ -207,7 +204,7 @@ class Remote(
     }
 
     internal fun recordAudio() {
-        if (!codexTools) return
+        if (!canAttach) return
         val draft = editor
         voice.start { clip ->
             draft.shared = clip
@@ -216,7 +213,7 @@ class Remote(
     }
 
     internal fun pick(source: Attachment) {
-        if (!codexTools) return
+        if (!canAttach) return
         val draft = editor
         picking = true
         notice = ""
@@ -342,13 +339,12 @@ class Remote(
     }
 
     val onHome get() = screen == Screen.Home && destination == null && sending == null
-    val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || settingGoal || suggestion != null || voice.state != Mic.Off)
+    val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || suggestion != null || voice.state != Mic.Off)
 
     fun back() {
         when {
             suggestion != null -> suggestion = null
             voice.state != Mic.Off -> voice.cancel()
-            settingGoal -> settingGoal = false
             onHome && expanded -> expanded = false
             else -> home()
         }
@@ -371,7 +367,6 @@ class Remote(
     }
 
     private fun select(session: Session?) {
-        settingGoal = false
         if (session?.key != key) goal = null
         selected = session
         screen = if (session == null) Screen.Home else Screen.Turn
@@ -397,8 +392,7 @@ class Remote(
         val connection = client ?: return
         val message = Outgoing(
             key = key, text = question, provider = targetProvider, project = destination?.id,
-            focus = focus, choice = choice, shared = shared, startGoal = settingGoal,
-            turn = if (settingGoal) null else target?.id
+            focus = focus, choice = choice, shared = shared, turn = target?.id
         )
         val outgoing = retry?.takeIf { it == message } ?: message
         retry = outgoing
@@ -419,7 +413,6 @@ class Remote(
                 editor.shared = null
                 destination = null
                 select(session)
-                if (message.startGoal) goal = sent.goal
                 turn = sent.turn ?: sending
                 if (sent.turn != null && !sent.inspect) {
                     editor.text = sent.text
