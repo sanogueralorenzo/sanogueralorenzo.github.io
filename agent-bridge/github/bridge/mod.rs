@@ -312,7 +312,6 @@ impl Runner {
         if batch.requests.is_empty() {
             return Ok(());
         }
-        let worktree = worktree::prepare(&self.worktrees, &self.repos[&event.repo], event).await?;
         let mut error = None;
         for comment in &history {
             let Some(pending) = batch.requests.remove(&comment.request_id()?) else {
@@ -325,6 +324,14 @@ impl Runner {
             } else {
                 &history
             };
+            let pull: api::Pull = api::get(&event.pull_endpoint()).await?;
+            let worktree = worktree::prepare(
+                &self.worktrees,
+                &self.repos[&event.repo],
+                event,
+                &pull.head.sha,
+            )
+            .await?;
             for (keyword, key) in pending.agents {
                 let job = Request {
                     event,
@@ -358,8 +365,8 @@ impl Runner {
         let (prompt, context) = job.prompt(&previous);
         let result = process::execute(
             command,
-            &prompt,
-            job.worktree,
+            &job.worktree.prompt(prompt),
+            &job.worktree.directory,
             previous.id.as_deref(),
             &self.cancel,
             |id| {
@@ -398,6 +405,9 @@ impl Runner {
             }
             Err(error) => format!("**{label}**\n\n⚠️ {}", error.message),
         };
+        if let Some(warning) = &job.worktree.warning {
+            body.insert_str(0, &format!("{warning}\n\n"));
+        }
         if root == 0 {
             body.push_str(&format!(
                 "\n\n[In reply to your request]({})",
@@ -430,7 +440,7 @@ impl Runner {
 
 struct Request<'a> {
     event: &'a Event,
-    worktree: &'a Path,
+    worktree: &'a worktree::Worktree,
     comment: &'a api::Comment,
     history: &'a [api::Comment],
     request: &'a str,

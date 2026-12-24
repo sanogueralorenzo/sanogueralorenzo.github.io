@@ -31,10 +31,11 @@ and any unseen comments from the same discussion, excluding its own replies.
 When entering an inline discussion, the agent also receives the file location
 and diff snippet when available.
 
-Each PR uses one worktree initialized from its first GitHub head. Later requests
-keep its local commits and edits. Requests queue in the order the bridge accepts
-them. Each agent keeps one session across the PR conversation and inline review
-threads. Answers are posted as you.
+Before each request, the bridge fast-forwards the PR’s worktree if it’s clean
+and detached. If local work or diverging history prevents that, the reply
+shows both commits and the reason.
+Requests run in order. Each agent keeps one session across the PR conversation
+and inline threads. Answers are posted as you.
 Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
 from the browser running the extension.
 Open the extension popup to check GitHub readiness. The dot is green when the
