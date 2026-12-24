@@ -167,9 +167,12 @@ class Connection(device: Device, link: String) {
     ): Flow<HostReply> {
         var backoff = 1000L
         return channelFlow {
+            if (key.isEmpty()) {
+                send(call("home") { put("homeVersion", homeVersion) })
+                return@channelFlow
+            }
             client.preparePost(origin + "/api") {
                 request(if (attention) "attention" else "watch", key) {
-                    if (key.isEmpty()) put("homeVersion", homeVersion)
                     if (force) put("force", true)
                 }
                 timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
@@ -180,7 +183,9 @@ class Connection(device: Device, link: String) {
                     val line = withTimeoutOrNull(65000) { channel.readLine() } ?: error("Connection interrupted.")
                     if (line.isEmpty()) continue
                     backoff = 1000L
-                    send(json.decodeFromString<HostReply>(line))
+                    val update = json.decodeFromString<HostReply>(line)
+                    send(update)
+                    if (attention || update.turn?.busy != true && update.session?.busy != true) return@execute
                 }
             }
         }.retryWhen { cause, _ ->

@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { promisify } from 'node:util'
+import { watch } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -44,14 +45,6 @@ export function codex(name, home) {
       }
       if (method === 'thread/queue/changed') {
         events.emit('queue', p.threadId)
-        return
-      }
-      if (method === 'thread/status/changed' || method === 'thread/reverted') {
-        events.emit('history', p.threadId)
-        return
-      }
-      if (['thread/started', 'thread/name/updated', 'thread/archived', 'thread/unarchived', 'thread/deleted'].includes(method)) {
-        events.emit('history')
         return
       }
       const run = running.get(p?.threadId)
@@ -118,6 +111,18 @@ export function codex(name, home) {
     return {
       key: name + ':' + t.id, title: t.name || t.preview || 'Untitled thread', cwd: t.cwd,
       updated: t.updatedAt * 1000, busy, waiting
+    }
+  }
+
+  function watchTurn(id, changed) {
+    try {
+      const watcher = watch(join(home || join(homedir(), '.codex'), 'sessions'), { recursive: true }, (_, file) => {
+        if (file?.endsWith(id + '.jsonl')) changed()
+      })
+      watcher.on('error', () => watcher.close())
+      return watcher
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.error('Turn watch unavailable:', error.code)
     }
   }
 
@@ -262,5 +267,5 @@ export function codex(name, home) {
     throw Error('Sign into Codex again on the host.')
   }
 
-  return { events, list, active, find, search, read, steer, queue, hasQueue, create, track, resume, send, dictate }
+  return { events, list, active, find, search, read, watchTurn, steer, queue, hasQueue, create, track, resume, send, dictate }
 }
