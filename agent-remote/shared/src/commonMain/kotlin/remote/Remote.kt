@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
@@ -274,7 +273,6 @@ class Remote(
             if (sending == null) watch(force = true)
         } else {
             expanded = false
-            checkTailscale = false
             leaving()
             watcher?.cancel()
             voice.cancel()
@@ -286,17 +284,15 @@ class Remote(
         watcher?.cancel()
         val connection = client ?: return
         val viewing = key
-        if (!connected) loading = true
+        if (!connected) {
+            loading = true
+            checkTailscale = connection.tailscale
+        }
         watcher = scope.launch {
             var since = 0L
-            val slow = if (connection.tailscale && (!connected || force)) launch {
-                delay(1800)
-                checkTailscale = true
-            } else null
             try {
                 while (isActive) {
                     val result = retryRead(keepTrying = viewing.isNotEmpty() && busy, onRetry = {
-                        slow?.cancel()
                         checkTailscale = connection.tailscale && it !is Problem
                         connected = false
                         loading = true
@@ -309,8 +305,6 @@ class Remote(
                         }
                     }
                     if (!isActive) return@launch
-                    slow?.cancel()
-                    checkTailscale = false
                     applySync(result, initial = since == 0L)
                     if (viewing.isEmpty()) {
                         homeVersion = result.version
@@ -334,7 +328,7 @@ class Remote(
                     reset()
                     watch()
                 }
-            } finally { slow?.cancel() }
+            }
         }
     }
 
@@ -355,7 +349,6 @@ class Remote(
 
     fun refresh() {
         notice = ""
-        checkTailscale = false
         loading = true
         watch(true)
     }
@@ -482,7 +475,6 @@ class Remote(
         client = null
         reset()
         screen = Screen.Pair
-        checkTailscale = false
         connected = false
         computer = ""
         workspace = ""

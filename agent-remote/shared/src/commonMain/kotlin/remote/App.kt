@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import kotlinx.coroutines.delay
 import remote.composer.Mic
 import remote.composer.Suggestion
 import remote.conversation.Conversation
@@ -67,18 +68,26 @@ fun App(remote: Remote, tailscaleAction: @Composable () -> Unit = {}) = Theme {
 
 @Composable
 private fun ConnectionStatus(remote: Remote, tailscaleAction: @Composable () -> Unit) {
+    if (!remote.visible || remote.connected) return
+    if (remote.loading) {
+        var show by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            delay(8000)
+            show = true
+        }
+        if (!show) return
+    }
     val bar = Modifier.fillMaxWidth().background(colors.secondaryContainer)
     if (remote.checkTailscale) {
         Column(bar.padding(horizontal = 14.dp).padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (remote.loading || remote.connected) "Still connecting…" else "Can’t reach your computer", fontSize = 14.sp)
+            Text("Can’t reach your computer", fontSize = 14.sp)
             Text("Check Tailscale on both devices.", fontSize = 13.sp, color = colors.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 tailscaleAction()
                 TextButton(onClick = remote::refresh) { Text("Retry") }
             }
         }
-    } else if (!remote.connected) {
-        Text(if (remote.loading) "Connecting…" else "Offline · Tap to retry",
-            bar.clickable { remote.refresh() }.padding(14.dp), fontSize = 13.sp)
+    } else {
+        Text("Offline · Tap to retry", bar.clickable { remote.refresh() }.padding(14.dp), fontSize = 13.sp)
     }
 }
