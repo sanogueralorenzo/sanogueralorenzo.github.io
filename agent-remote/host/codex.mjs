@@ -14,11 +14,16 @@ export function codex(name, home) {
   let next = 0
   let connection
 
-  async function connect() {
+  async function daemonSocket() {
     const env = home ? { ...process.env, CODEX_HOME: home } : process.env
     const { stdout } = await promisify(execFile)('codex', ['app-server', 'daemon', 'version'], { timeout: 6000, env })
     const { socketPath, status } = JSON.parse(stdout)
     if (status !== 'running') throw Error('Start the Codex daemon on your Mac.')
+    return socketPath
+  }
+
+  async function connect() {
+    const socketPath = process.env.AGENT_REMOTE_CODEX_SOCKET || await daemonSocket()
     const ws = new WebSocket('ws+unix://' + socketPath + ':/', { handshakeTimeout: 5000 })
     await new Promise((resolve, reject) => {
       ws.once('open', resolve)

@@ -124,7 +124,7 @@ class Connection(device: Device, link: String) {
 
     init {
         if (!origin.matches(Regex("https://[a-zA-Z0-9.-]+(:[0-9]+)?")) &&
-            origin !in listOf("http://127.0.0.1:4188", "http://localhost:4188")) throw Problem("Use a secure pairing link.")
+            !origin.matches(Regex("http://(127[.]0[.]0[.]1|localhost):[0-9]+"))) throw Problem("Use a secure pairing link.")
         if (!secret.matches(Regex("[a-zA-Z0-9_-]{16,64}"))) throw Problem("Paste the entire pairing link, including the code.")
         client = HttpClient(device.engine(certificate)) {
             followRedirects = false

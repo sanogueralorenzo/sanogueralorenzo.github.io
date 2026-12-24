@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "mock": "node mock/server.mjs",
     "start": "node server.mjs",
     "pair": "node pair.mjs"
   },

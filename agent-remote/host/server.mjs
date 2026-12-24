@@ -21,7 +21,7 @@ async function body(req, limit) {
   return Buffer.concat(chunks)
 }
 
-async function serve(req, res) {
+export async function serve(req, res) {
   const reply = (status, obj) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     res.end(JSON.stringify(obj))
@@ -41,7 +41,8 @@ async function serve(req, res) {
     }
     if (req.method !== 'POST' || !['/api', '/dictate'].includes(path)) return reply(404, {})
     const origin = req.headers.origin
-    if (origin && !['https://' + req.headers.host, 'http://127.0.0.1:4188', 'http://localhost:4188'].includes(origin))
+    const port = req.socket.localPort
+    if (origin && !['https://' + req.headers.host, 'http://127.0.0.1:' + port, 'http://localhost:' + port].includes(origin))
       return reply(403, {})
     const token = req.headers.authorization?.match(/^Bearer ([\w-]+)$/)?.[1]
     if (path === '/dictate') {
@@ -80,5 +81,7 @@ async function serve(req, res) {
   }
 }
 
-if (process.argv.includes('--tailscale')) serveTailnet(serve)
-createServer(serve).listen(4188, '127.0.0.1', () => console.log('Agent Remote listening at http://127.0.0.1:4188'))
+if (import.meta.main) {
+  if (process.argv.includes('--tailscale')) serveTailnet(serve)
+  createServer(serve).listen(4188, '127.0.0.1', () => console.log('Agent Remote listening at http://127.0.0.1:4188'))
+}

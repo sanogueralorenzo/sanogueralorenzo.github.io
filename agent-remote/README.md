@@ -65,6 +65,19 @@ With `--tailscale`, the host tries to reconnect a stopped Tailscale client at st
 - **Codex attachments** — Tap **+** to record **Audio**, capture a photo or **Video** on supported devices, choose photos and videos from **Gallery**, or select an existing recording or document from **Files**. Stop an audio recording to attach it. The composer mic still dictates text.
 - **Limits** — Send one file with a message. The audio recorder stops and attaches the clip after two minutes. Audio and video files can be up to 24 MB. PNG, JPEG, WebP, PDF, DOCX and text files can be up to 6 MB. Clips and documents stay in `~/.agent-remote/shared` for about a day and require host file access. Android also accepts shared links and files.
 
+## Mock model
+
+Install the host dependencies above and run these commands from `agent-remote`.
+
+```sh
+./gradlew :shared:wasmJsBrowserDistribution
+npm --prefix host run mock
+```
+
+Open the printed controls URL and click **Open Agent Remote**. Send a message in the new tab. The real Codex app server waits for your local reply. Set the delay and pace, then press **Stream**. Use **Finish** to release the rest or **Fail** to interrupt. **Request approval** asks to run `node --version`. After you respond in the app, finish the tool result in the panel. **Drop connections** cuts client streams while Codex keeps working.
+
+For a separate test device, use `npm --prefix host run mock -- --tailscale` and **Copy device link**. Only the app endpoint is shared. Keep your everyday client paired to its normal host. Dictation is disabled. Ctrl+C removes the isolated workspace, sessions and pairing.
+
 ## Build
 
 Use JDK 21 and Android SDK 37.1. On macOS install Xcode and XcodeGen for iOS.
