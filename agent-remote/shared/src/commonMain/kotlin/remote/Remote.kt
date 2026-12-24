@@ -409,12 +409,18 @@ class Remote(
                     return@action
                 }
                 val session = sent.session ?: throw Problem("Thread unavailable. Try again.")
-                editor.text = ""
-                editor.shared = null
+                val transferDraft = sent.turn != null && !sent.inspect
+                val keepBoth = transferDraft && drafts[session.key]?.empty == false
+                if (!keepBoth) {
+                    editor.text = ""
+                    editor.shared = null
+                }
                 destination = null
                 select(session)
                 turn = sent.turn ?: sending
-                if (sent.turn != null && !sent.inspect) {
+                if (keepBoth) {
+                    notice = "This thread already has a draft. Your new message is still on Home."
+                } else if (transferDraft) {
                     editor.text = sent.text
                     editor.shared = message.shared
                 }
@@ -440,26 +446,28 @@ class Remote(
         }
     }
 
-    internal fun changeQueue(name: String, message: QueuedMessage, text: String? = null) = action {
-        val current = turn ?: return@action
+    internal fun changeQueue(name: String, message: QueuedMessage, text: String? = null, onSuccess: () -> Unit = {}) = action {
+        val current = turn ?: throw Problem("That message is no longer queued.")
         try {
             client?.call(name, key) {
                 put("turn", current.id)
                 put("queuedId", message.id)
                 put("expectedText", message.text)
                 if (text != null) put("text", text)
-            }
+            } ?: return@action
+            onSuccess()
         } finally {
             if (current.stopped) watch(true)
         }
     }
 
-    internal fun changeGoal(name: String, expected: Goal, text: String? = null) = action {
+    internal fun changeGoal(name: String, expected: Goal, text: String? = null, onSuccess: () -> Unit = {}) = action {
         try {
             client?.call(name, key) {
                 put("expectedGoal", Json.encodeToJsonElement(expected))
                 if (text != null) put("text", text)
-            }
+            } ?: return@action
+            onSuccess()
         } finally {
             if (turn?.busy != true) watch(true)
         }

@@ -37,6 +37,8 @@ textarea { display: block; resize: vertical; line-height: 1.4; background: var(-
 input[type=number] { width: 96px; margin-left: 4px; font-variant-numeric: tabular-nums }
 input[type=checkbox] { accent-color: var(--ink); vertical-align: middle }
 .timing { margin: 12px 0 22px }
+#controls details { margin-top: 14px }
+#objective { flex: 1; min-width: 12em }
 footer { justify-content: space-between; padding: 14px 4px }
 footer button { background: transparent }
 summary { cursor: pointer; padding: 5px }
@@ -75,6 +77,14 @@ pre { color: var(--muted); font: 12px/1.75 ui-monospace, monospace; white-space:
       <button id="approve" title="Ask for permission to run node --version">Request approval</button>
       <button id="fail">Fail</button>
     </div>
+    <details>
+      <summary>Goal tools</summary>
+      <div class="row">
+        <input id="objective" aria-label="Goal objective" placeholder="Goal objective" maxlength="4000">
+        <button id="createGoal">Create goal</button>
+        <button id="completeGoal">Complete goal</button>
+      </div>
+    </details>
   </fieldset>
 </section>
 <p role="alert" id="error"></p>
@@ -131,6 +141,7 @@ for (const button of document.querySelectorAll('button')) {
   button.onclick = async () => {
     try {
       if (button.id === 'open') window.open(await command('pair'), '_blank', 'noopener')
+      else if (button.id === 'createGoal') await command('createGoal', {objective: el('objective').value})
       else if (button.id === 'pair') {
         await navigator.clipboard.writeText(await command('pair', {native: true}))
         button.textContent = 'Link copied'

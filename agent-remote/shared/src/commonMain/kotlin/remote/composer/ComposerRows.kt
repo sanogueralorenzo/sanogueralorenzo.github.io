@@ -52,8 +52,15 @@ internal fun ComposerRows(remote: Remote) {
         }
     }
     editingMessage?.let { message ->
-        EditDialog("Edit queued message", message.text, dismiss = { editingMessage = null },
-            save = { remote.changeQueue("editQueued", message, it) })
+        val close = { editingMessage = null }
+        val current = queue.find { it.id == message.id }
+        val changed = when (current) {
+            message -> null
+            null -> "This message is no longer queued."
+            else -> "This message was edited elsewhere."
+        }
+        EditDialog(remote, "Edit queued message", message.text, changed, dismiss = close,
+            save = { remote.changeQueue("editQueued", message, it, close) })
     }
     editingGoal?.let { current ->
         val title = when (current.status) {
@@ -64,9 +71,11 @@ internal fun ComposerRows(remote: Remote) {
             "usageLimited" -> "Usage limit reached"
             else -> "Completed goal"
         }
-        EditDialog(title, current.objective, dismiss = { editingGoal = null },
-            save = if (current.status == "complete") null else ({ remote.changeGoal("editGoal", current, it) }),
-            end = { remote.changeGoal("clearGoal", current) })
+        val close = { editingGoal = null }
+        val changed = if (goal != current) "This goal changed while you were editing." else null
+        EditDialog(remote, title, current.objective, changed, dismiss = close,
+            save = if (current.status == "complete") null else ({ remote.changeGoal("editGoal", current, it, close) }),
+            end = { remote.changeGoal("clearGoal", current, onSuccess = close) })
     }
 }
 
@@ -89,28 +98,41 @@ private fun ComposerRow(icon: Symbol, text: String, enabled: Boolean, label: Str
 }
 
 @Composable
-private fun EditDialog(title: String, original: String, dismiss: () -> Unit, save: ((String) -> Unit)?, end: (() -> Unit)? = null) {
+private fun EditDialog(remote: Remote, title: String, original: String, changed: String?, dismiss: () -> Unit,
+    save: ((String) -> Unit)?, end: (() -> Unit)? = null) {
     val focus = remember { FocusRequester() }
     var field by remember { mutableStateOf(TextFieldValue(original, TextRange(original.length))) }
     val text = field.text.trim()
     var ending by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = dismiss, containerColor = colors.surface,
+    var submitted by remember { mutableStateOf(false) }
+    val pending = remote.pending
+    AlertDialog(onDismissRequest = { if (!pending) dismiss() }, containerColor = colors.surface,
         title = { Text(if (ending) "End this goal?" else title) },
-        text = {
+        text = { Column {
             if (ending) Text("Codex will stop pursuing this goal. The current turn can still finish.")
-            else Column {
+            else {
                 if (save != null) LaunchedEffect(Unit) { focus.requestFocus() }
                 OutlinedTextField(field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus),
-                    readOnly = save == null, minLines = 3, maxLines = 7)
-                if (end != null) TextButton(onClick = { ending = true }) {
+                    readOnly = save == null || pending, minLines = 3, maxLines = 7)
+                if (end != null && changed == null) TextButton(enabled = !pending, onClick = { ending = true }) {
                     Text("End goal", color = colors.error)
                 }
             }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text(if (save == null && !ending) "Close" else "Cancel") } },
+            val error = changed ?: remote.notice.takeIf { submitted && it.isNotEmpty() }
+            if (error != null) Text(error, Modifier.padding(top = 8.dp), color = colors.error, fontSize = 14.sp)
+        } },
+        dismissButton = { TextButton(enabled = !pending, onClick = dismiss) { Text(if (save == null && !ending) "Close" else "Cancel") } },
         confirmButton = {
-            if (ending) TextButton(onClick = { end?.invoke(); dismiss() }) { Text("End goal", color = colors.error) }
-            else if (save != null) TextButton(enabled = text.length in 1..32000 && text != original,
-                onClick = { save(text); dismiss() }) { Text("Save") }
+            val valid = !pending && text.length in 1..32000 && text != original
+            if (changed != null) {
+                if (end == null && remote.editor.empty) TextButton(enabled = valid, onClick = {
+                    remote.editor.text = text
+                    dismiss()
+                }) { Text("Use as draft") }
+            } else if (ending) {
+                TextButton(enabled = !pending, onClick = { submitted = true; end?.invoke() }) { Text("End goal", color = colors.error) }
+            } else if (save != null) {
+                TextButton(enabled = valid, onClick = { submitted = true; save(text) }) { Text("Save") }
+            }
         })
 }

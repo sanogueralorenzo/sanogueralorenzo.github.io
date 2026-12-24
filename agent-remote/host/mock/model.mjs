@@ -28,7 +28,7 @@ export function response(res, input, update) {
     emit('response.output_text.delta', { output_index: 0, content_index: 0, item_id: message.id, delta })
   }
 
-  function finish(action) {
+  function finish(action, tool) {
     clearTimeout(timer)
     if (action === 'finish' && words.length) append(words.join(''))
     const output = []
@@ -40,9 +40,9 @@ export function response(res, input, update) {
       emit('response.output_item.done', { output_index: 0, item: message })
       output.push(message)
     }
-    if (action === 'approve') {
+    if (tool) {
       const item = { type: 'function_call', id: 'fc_' + id, call_id: 'call_' + id,
-        name: 'exec_command', arguments: JSON.stringify({ cmd: 'node --version' }) }
+        namespace: tool.namespace, name: tool.name, arguments: JSON.stringify(tool.args) }
       emit('response.output_item.added', { output_index: output.length, item })
       emit('response.output_item.done', { output_index: output.length, item })
       output.push(item)
@@ -61,8 +61,15 @@ export function response(res, input, update) {
     update()
   }
 
-  function control({ action, text, pace, delay, complete }) {
-    if (['finish', 'approve', 'fail'].includes(action)) {
+  function control({ action, text, pace, delay, complete, objective }) {
+    if (action === 'createGoal') {
+      if (!objective?.trim() || objective.length > 4000) throw Error('Enter an objective up to 4,000 characters.')
+      finish(action, { namespace: 'goals', name: 'create_goal', args: { objective: objective.trim() } })
+    } else if (action === 'completeGoal') {
+      finish(action, { namespace: 'goals', name: 'update_goal', args: { status: 'complete' } })
+    } else if (action === 'approve') {
+      finish(action, { name: 'exec_command', args: { cmd: 'node --version' } })
+    } else if (action === 'finish' || action === 'fail') {
       finish(action)
     } else if (action === 'pause' && ['Streaming', 'Delayed'].includes(state.status)) {
       clearTimeout(timer)

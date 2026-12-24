@@ -62,7 +62,7 @@ With `--tailscale`, the host tries to reconnect a stopped Tailscale client at st
 - **Dictation** uses ChatGPT. The arrow sends, × cancels, and the square appends speech to existing text for review. Leaving the app cancels recording.
 - **Delivery** checks for a receipt after a lost response. Unconfirmed messages stay in the draft. Allow mobile notifications for results and approvals while away. Tap to open the task. Background delivery can be delayed.
 - **Codex goals** — Type or dictate a request such as “Set a goal to fix the failing build.” When Codex creates the goal, it appears above the composer. Use **Pause** or **Resume** there. Tap the objective to edit or end it. Pausing or ending leaves the current turn running.
-- **Codex queue** — Send with the arrow or ⌘/Ctrl + Enter. Follow-ups queue while Codex works. Tap the text to edit in place, the trash icon to cancel, or **Steer** to use it immediately. The square or **+ → Stop task** stops the current turn and keeps pending messages.
+- **Codex queue** — Send with the arrow or ⌘/Ctrl + Enter. Follow-ups queue while Codex works. Tap the text to edit, the trash icon to cancel, or **Steer** to use it immediately. Editing leaves the queue running. If the message starts, **Use as draft** moves your edit to an empty composer. The square or **+ → Stop task** stops the current turn and keeps pending messages.
 - **Status** — “How’s that going?” and “What are you working on?” check progress without starting a turn.
 - **Codex attachments** — Tap **+** to record **Audio**, capture a photo or **Video** on supported devices, choose photos and videos from **Gallery**, or select an existing recording or document from **Files**. Stop an audio recording to attach it. The composer mic still dictates text.
 - **Limits** — Send one file with a message. The audio recorder stops and attaches the clip after two minutes. Audio and video files can be up to 24 MB. PNG, JPEG, WebP, PDF, DOCX and text files can be up to 6 MB. Clips and documents stay in `~/.agent-remote/shared` for about a day and require host file access. Android also accepts shared links and files.
@@ -76,7 +76,9 @@ Install the host dependencies above and run these commands from `agent-remote`.
 npm --prefix host run mock
 ```
 
-Open the printed controls URL and click **Open Agent Remote**. Send a message in the new tab. The real Codex app server waits for your local reply. Set the delay and pace, then press **Stream**. Use **Finish** to release the rest or **Fail** to interrupt. **Request approval** asks to run `node --version`. After you respond in the app, finish the tool result in the panel. **Drop connections** cuts client streams while Codex keeps working.
+Open the printed controls URL and click **Open Agent Remote**. Send a message in the new tab. The real Codex app server waits for your local reply. Set the delay and pace, then press **Stream**. Use **Finish** to release the rest or **Fail** to interrupt. **Drop connections** cuts client streams while Codex keeps working.
+
+**Request approval** asks to run `node --version`. **Goal tools** lets you create or complete a goal. After a tool runs, stream or finish the next reply in the panel.
 
 For a separate test device, use `npm --prefix host run mock -- --tailscale` and **Copy device link**. Only the app endpoint is shared. Keep your everyday client paired to its normal host. Dictation is disabled. Ctrl+C removes the isolated workspace, sessions and pairing.
 
