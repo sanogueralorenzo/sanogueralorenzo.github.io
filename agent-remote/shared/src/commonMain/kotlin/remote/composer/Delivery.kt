@@ -13,9 +13,11 @@ internal data class Outgoing(
     val text: String,
     val provider: String,
     val project: String?,
-    val shared: SharedContent?
+    val shared: SharedContent?,
+    val expectedGoal: Goal?
 ) {
     private val id = Uuid.random().toString()
+    val goalCommand = provider.substringBefore('-') == "codex" && Regex("^/goal(\\s|$)").containsMatchIn(text)
 
     fun preview(active: Turn?): Turn {
         val prompt = if (shared == null) text else "$text\n\n${shared.name}"
@@ -29,6 +31,7 @@ internal data class Outgoing(
             return connection.call(action, key) {
                 put("request", id)
                 put("text", text)
+                if (goalCommand && expectedGoal != null) put("expectedGoal", Json.encodeToJsonElement(expectedGoal))
                 if (turn != null) put("turn", turn)
                 if (shared != null) put("shared", Json.encodeToJsonElement(shared))
                 if (key.isEmpty()) {

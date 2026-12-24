@@ -312,31 +312,41 @@ async function changeQueue(run, input) {
 
 async function send(input, response) {
   const { action, key, request, turn, shared } = input
-  const { api, provider, project, question } = route(input, providers)
+  const { api, provider, project, question, goal } = route(input, providers)
+  let session = sessions.get(key)
+  if (key && !session) throw Error('That thread is unavailable. Describe the work again.')
   const content = shared && await attach(shared)
   if (response.destroyed) throw Error('Disconnected before sending.')
+  if (goal) {
+    goal.expectedGoal = input.expectedGoal
+    if (goal.action === 'showGoal') {
+      const current = await api.goal(key.split(':')[1])
+      if (!current) throw Error('No goal is set for this conversation.')
+      return { key, goal: current }
+    }
+    if (goal.action !== 'setGoal' || session?.busy) {
+      await withLock(key, () => changeGoal(session, goal))
+      return { key }
+    }
+  }
   const prompt = content ? question + '\n\n' + content.text : question
-  if (action === 'queue') {
+  if (action === 'queue' && !goal) {
     const run = turns.get(key)
     if (!api.queue || !canStop(run) || run.id !== turn)
       throw Error('That turn ended. Review your draft before sending a new message.')
     const id = key.split(':')[1]
     await api.queue(id, prompt, request, content?.image)
-    return key
+    return { key }
   }
-  if (key) {
-    const session = sessions.get(key)
-    if (!session) throw Error('That thread is unavailable. Describe the work again.')
-    await startTurn(session, prompt, request, false, content?.image)
-    return key
+  if (!session) {
+    checkFolder(project)
+    session = { key: provider + ':' + await api.create(project), cwd: project, title: goal?.text ?? prompt }
   }
-  checkFolder(project)
-  const newKey = provider + ':' + await api.create(project)
-  await startTurn({ key: newKey, cwd: project, title: prompt }, prompt, request, true, content?.image)
-  return newKey
+  await startTurn(session, prompt, request, !key, content?.image, goal)
+  return { key: session.key }
 }
 
-async function startTurn(session, question, request, fresh, image) {
+async function startTurn(session, question, request, fresh, image, goal) {
   const { key } = session
   if (session.busy) throw Error('This session is already working.')
   const [name, id] = key.split(':')
@@ -345,12 +355,18 @@ async function startTurn(session, question, request, fresh, image) {
     if (!fresh && api.resume && !await api.resume(id)) {
       throw Error('Another Codex client owns this thread. Go back to send a separate request.')
     }
+    const previous = turns.get(key)
     const run = begin(session, question, request)
     try {
-      await api.send(id, run, fresh, image)
+      await api.send(id, run, fresh, image, goal)
       notify(run)
     } catch (e) {
       run.finish(e.message)
+      if (goal) {
+        if (previous) turns.set(key, previous)
+        else turns.delete(key)
+        if (fresh) sessions.delete(key)
+      }
       throw e
     }
   })
@@ -370,7 +386,8 @@ export async function handle(input, response) {
       requests.set(request, sent)
       setTimeout(() => requests.delete(request), 600000).unref()
     }
-    return { session: sessions.get(await requests.get(request)) }
+    const sent = await requests.get(request)
+    return { session: sessions.get(sent.key), goal: sent.goal }
   }
   const session = sessions.get(key)
   if (!session) throw Error('Session no longer available.')

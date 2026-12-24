@@ -259,14 +259,16 @@ export function codex(name, home) {
   async function changeGoal(threadId, { action, text, expectedGoal }) {
     const current = await goal(threadId)
     const params = { threadId, origin: 'user' }
-    if (!current || !sameGoal(current, expectedGoal)) throw Error('The goal changed. Review it and try again.')
+    if (!sameGoal(current, expectedGoal)) throw Error('The goal changed. Review it and try again.')
+    if (!current && action !== 'setGoal') throw Error('No goal is set for this conversation.')
     if (action === 'clearGoal') {
       await request('thread/goal/clear', params)
       return null
     }
-    if (action === 'editGoal' && current.status !== 'complete') {
-      if (!text?.trim() || text.length > 32000) throw Error('Enter a goal up to 32,000 characters.')
+    if (action === 'setGoal' || action === 'editGoal' && current.status !== 'complete') {
+      if (!text?.trim() || text.length > 4000) throw Error('Enter a goal up to 4,000 characters.')
       params.objective = text.trim()
+      if (action === 'setGoal') params.status = 'active'
     } else if (action === 'pauseGoal' && current.status === 'active') {
       params.status = 'paused'
     } else if (action === 'resumeGoal' && ['paused', 'blocked', 'usageLimited', 'budgetLimited'].includes(current.status)) {
@@ -297,9 +299,10 @@ export function codex(name, home) {
     }
   }
 
-  async function send(threadId, run, fresh, image) {
+  async function send(threadId, run, fresh, image, command) {
     running.set(threadId, run)
     try {
+      if (command) return await changeGoal(threadId, command)
       const { turn } = await request('turn/start', { threadId, clientUserMessageId: 'remote-' + run.id, input: input(run.question, image) })
       if (run.busy) track(threadId, run, turn.id)
     } catch (e) {

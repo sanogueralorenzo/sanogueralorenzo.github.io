@@ -18,5 +18,14 @@ export function route({ action, key, provider, text, shared, project }, provider
   const api = providers[provider]
   if (!api?.send) throw Error('Agent unavailable on host: ' + provider)
   if (shared && !api.queue) throw Error('Sharing requires Codex.')
+  if (api.goal && /^\/goal(?:\s|$)/.test(question)) {
+    if (shared) throw Error('Send the attachment separately from the goal.')
+    const text = question.slice(5).trim()
+    const action = !text || text === 'edit' ? 'showGoal'
+      : ['pause', 'resume', 'clear'].includes(text) ? text + 'Goal' : 'setGoal'
+    if (!key && action !== 'setGoal') throw Error('Open a conversation or type /goal followed by an objective.')
+    if (text.length > 4000) throw Error('Enter a goal up to 4,000 characters.')
+    return { api, provider, project, question, goal: { action, text } }
+  }
   return { api, provider, question, project }
 }

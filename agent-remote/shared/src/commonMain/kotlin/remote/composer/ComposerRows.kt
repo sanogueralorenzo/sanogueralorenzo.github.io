@@ -49,15 +49,14 @@ internal fun ComposerRows(remote: Remote) {
 
 @Composable
 private fun GoalRow(remote: Remote, goal: Goal, enabled: Boolean) {
-    var editing by remember(remote.key, goal) { mutableStateOf(false) }
-    val edit = { editing = true }
+    val edit = { remote.goalDetails = goal }
     val (label, action) = when (goal.status) {
         "active" -> "Pause" to { remote.changeGoal("pauseGoal", goal) }
         "complete" -> "Done" to edit
         else -> "Resume" to { remote.changeGoal("resumeGoal", goal) }
     }
     ComposerRow(Symbol.Goal, goal.objective, enabled, label, action, edit = edit)
-    if (editing) {
+    if (remote.goalDetails == goal) {
         val title = when (goal.status) {
             "active" -> "Active goal"
             "paused" -> "Paused goal"
@@ -66,7 +65,7 @@ private fun GoalRow(remote: Remote, goal: Goal, enabled: Boolean) {
             "usageLimited" -> "Usage limit reached"
             else -> "Completed goal"
         }
-        EditDialog(title, goal.objective, dismiss = { editing = false },
+        EditDialog(title, goal.objective, dismiss = { remote.goalDetails = null },
             save = if (goal.status == "complete") null else ({ remote.changeGoal("editGoal", goal, it) }),
             end = { remote.changeGoal("clearGoal", goal) })
     }
@@ -126,7 +125,7 @@ private fun EditDialog(title: String, original: String, dismiss: () -> Unit,
         },
         confirmButton = {
             if (ending) TextButton(onClick = { end?.invoke(); dismiss() }) { Text("End goal", color = colors.error) }
-            else if (save != null) TextButton(enabled = text.length in 1..32000 && text != original,
+            else if (save != null) TextButton(enabled = text.length in 1..(if (end == null) 32000 else 4000) && text != original,
                 onClick = { save(text); dismiss() }) { Text("Save") }
         })
 }

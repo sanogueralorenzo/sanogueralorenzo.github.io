@@ -68,6 +68,7 @@ class Remote(
         private set
     internal var goal by mutableStateOf<Goal?>(null)
         private set
+    internal var goalDetails by mutableStateOf<Goal?>(null)
     private var picking by mutableStateOf(false)
     internal val cameraAvailable get() = device.cameraAvailable
     internal val canAttach get() = canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
@@ -290,6 +291,7 @@ class Remote(
         workspace = result.workspace
         connected = true
         loading = false
+        if (goalDetails != result.goal) goalDetails = null
         goal = result.goal
         turn = result.turn
     }
@@ -327,6 +329,7 @@ class Remote(
     }
 
     private fun select(session: Session?) {
+        goalDetails = null
         if (session?.key != key) goal = null
         selected = session
         screen = if (session == null) Screen.Home else Screen.Turn
@@ -346,10 +349,10 @@ class Remote(
         if (!canSubmit) return
         val connection = client ?: return
         val draft = editor
-        val message = draft.prepare(key, targetProvider, destination?.id) ?: return
-        val target = activeTurn
+        val message = draft.prepare(key, targetProvider, destination?.id, goal) ?: return
+        val target = activeTurn?.takeUnless { message.goalCommand }
         watcher?.cancel()
-        sending = message.preview(target)
+        sending = if (message.goalCommand && key.isNotEmpty()) turn else message.preview(target)
         action {
             try {
                 val sent = draft.deliver(message, connection, target?.id)
@@ -357,6 +360,7 @@ class Remote(
                 draft.clear()
                 destination = null
                 select(session)
+                goalDetails = sent.goal
                 turn = sending
                 if (!visible) leaving()
             } finally {

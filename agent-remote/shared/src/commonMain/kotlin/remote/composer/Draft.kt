@@ -34,11 +34,11 @@ internal class Draft {
         attach(null)
     }
 
-    fun prepare(key: String, provider: String, project: String?): Outgoing? {
+    fun prepare(key: String, provider: String, project: String?, goal: Goal?): Outgoing? {
         val prompt = text.trim()
         if (prompt.isEmpty()) return null
-        val message = Outgoing(key, prompt, provider, project, shared)
-        return retry?.takeIf { it == message } ?: message
+        val message = Outgoing(key, prompt, provider, project, shared, goal)
+        return retry?.takeIf { it.copy(expectedGoal = goal) == message } ?: message
     }
 
     suspend fun deliver(message: Outgoing, connection: Connection, turn: String?): HostReply {
