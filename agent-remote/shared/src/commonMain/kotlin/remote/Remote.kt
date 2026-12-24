@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import remote.composer.Voice
 import remote.composer.Mic
@@ -70,10 +72,14 @@ class Remote(
     val voice = Voice(device, scope) { notice = it }
     var turn by mutableStateOf<Turn?>(null)
         private set
+    internal var goal by mutableStateOf<Goal?>(null)
+        private set
+    internal var settingGoal by mutableStateOf(false)
     val shared get() = editor.shared
     private var picking by mutableStateOf(false)
     internal val cameraAvailable get() = device.cameraAvailable
-    internal val canAttach get() = canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
+    internal val codexTools get() = !settingGoal && canPickProject && targetProvider in providers && targetProvider.substringBefore('-') == "codex"
+    internal val canSetGoal get() = codexTools && shared == null && (goal == null || goal?.status == "complete")
     private val drafts = mutableMapOf<String, Draft>()
     private var client by mutableStateOf<Connection?>(null)
     val usesTailscale get() = client?.tailscale == true
@@ -173,6 +179,7 @@ class Remote(
         }
         watcher?.cancel()
         notice = ""
+        settingGoal = false
         destination = Destination(project.id, project.name, agent)
     }
 
@@ -200,7 +207,7 @@ class Remote(
     }
 
     internal fun recordAudio() {
-        if (!canAttach) return
+        if (!codexTools) return
         val draft = editor
         voice.start { clip ->
             draft.shared = clip
@@ -209,7 +216,7 @@ class Remote(
     }
 
     internal fun pick(source: Attachment) {
-        if (!canAttach) return
+        if (!codexTools) return
         val draft = editor
         picking = true
         notice = ""
@@ -320,8 +327,12 @@ class Remote(
         workspace = result.workspace
         connected = true
         loading = false
-        turn = if (result.append) result.turn?.copy(answer = turn?.answer.orEmpty() + result.turn.answer)
-        else result.turn
+        if (result.append) {
+            turn = result.turn?.copy(answer = turn?.answer.orEmpty() + result.turn.answer, queue = turn?.queue.orEmpty())
+        } else {
+            goal = result.goal
+            turn = result.turn
+        }
     }
 
     fun refresh() {
@@ -331,12 +342,13 @@ class Remote(
     }
 
     val onHome get() = screen == Screen.Home && destination == null && sending == null
-    val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || suggestion != null || voice.state != Mic.Off)
+    val canGoBack get() = screen != Screen.Pair && (!onHome || expanded || settingGoal || suggestion != null || voice.state != Mic.Off)
 
     fun back() {
         when {
             suggestion != null -> suggestion = null
             voice.state != Mic.Off -> voice.cancel()
+            settingGoal -> settingGoal = false
             onHome && expanded -> expanded = false
             else -> home()
         }
@@ -359,6 +371,8 @@ class Remote(
     }
 
     private fun select(session: Session?) {
+        settingGoal = false
+        if (session?.key != key) goal = null
         selected = session
         screen = if (session == null) Screen.Home else Screen.Turn
         if (session != null) focus = session.key
@@ -383,7 +397,8 @@ class Remote(
         val connection = client ?: return
         val message = Outgoing(
             key = key, text = question, provider = targetProvider, project = destination?.id,
-            focus = focus, choice = choice, shared = shared, turn = target?.id
+            focus = focus, choice = choice, shared = shared, startGoal = settingGoal,
+            turn = if (settingGoal) null else target?.id
         )
         val outgoing = retry?.takeIf { it == message } ?: message
         retry = outgoing
@@ -404,6 +419,7 @@ class Remote(
                 editor.shared = null
                 destination = null
                 select(session)
+                if (message.startGoal) goal = sent.goal
                 turn = sent.turn ?: sending
                 if (sent.turn != null && !sent.inspect) {
                     editor.text = sent.text
@@ -421,19 +437,39 @@ class Remote(
         }
     }
 
-    fun command(name: String, allow: Boolean = false, queuedId: String? = null) = action {
-        val connection = client ?: return@action
+    fun command(name: String, allow: Boolean = false) = action {
         val current = turn ?: return@action
-        connection.call(name, key) {
+        client?.call(name, key) {
             if (name == "approve") {
                 put("approvalId", current.approvalId)
                 put("allow", allow)
-            } else {
-                put("turn", current.id)
-                if (queuedId != null) put("queuedId", queuedId)
-            }
+            } else put("turn", current.id)
         }
-        if (name == "removeQueued") watch(true)
+    }
+
+    internal fun changeQueue(name: String, message: QueuedMessage, text: String? = null) = action {
+        val current = turn ?: return@action
+        try {
+            client?.call(name, key) {
+                put("turn", current.id)
+                put("queuedId", message.id)
+                put("expectedText", message.text)
+                if (text != null) put("text", text)
+            }
+        } finally {
+            if (current.stopped) watch(true)
+        }
+    }
+
+    internal fun changeGoal(name: String, expected: Goal, text: String? = null) = action {
+        try {
+            client?.call(name, key) {
+                put("expectedGoal", Json.encodeToJsonElement(expected))
+                if (text != null) put("text", text)
+            }
+        } finally {
+            if (turn?.busy != true) watch(true)
+        }
     }
 
     fun finish(review: Boolean = false) {

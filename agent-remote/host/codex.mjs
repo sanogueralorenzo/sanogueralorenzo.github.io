@@ -48,6 +48,10 @@ export function codex(name, home) {
         }
         return
       }
+      if (method === 'thread/goal/updated' || method === 'thread/goal/cleared') {
+        events.emit('goal', p.threadId, p.goal ?? null)
+        return
+      }
       if (method === 'thread/queue/changed') {
         events.emit('queue', p.threadId)
         return
@@ -218,41 +222,77 @@ export function codex(name, home) {
     } while (cursor)
   }
 
-  function queuedText(item) {
-    return messageText({ content: item.input })
+  function queuedMessage(item) {
+    const parts = item.input.filter(part => part.type === 'text')
+    const editable = parts.length === 1 && !parts[0].text_elements?.length
+    const text = messageText({ content: item.input }).split('\nShared file: ')[0]
+    return { id: item.id, text, editable }
   }
 
   async function queued(threadId) {
     const messages = []
-    for await (const item of submissions(threadId)) {
-      const preview = queuedText(item).split('\nShared file: ')[0].replace(/\s+/g, ' ').trim()
-      messages.push({ id: item.id, preview: preview.slice(0, 160).toWellFormed() })
-    }
+    for await (const item of submissions(threadId)) messages.push(queuedMessage(item))
     return messages
   }
 
-  async function removeQueued(threadId, queuedSubmissionId) {
-    const { deleted } = await request('thread/queue/delete', { threadId, queuedSubmissionId })
-    if (!deleted) throw Error('That message is no longer queued.')
-  }
-
-  async function steer(threadId, expectedTurnId, queuedSubmissionId) {
+  async function changeQueue(threadId, { action, queuedId, turn, text, expectedText }) {
     for await (const item of submissions(threadId)) {
-      if (item.id !== queuedSubmissionId) continue
-      await removeQueued(threadId, queuedSubmissionId)
+      if (item.id !== queuedId) continue
+      const message = queuedMessage(item)
+      if (message.text !== expectedText) throw Error('That queued message changed. Review it and try again.')
+      const params = { threadId, queuedSubmissionId: queuedId }
+      if (action === 'editQueued') {
+        if (!message.editable || !text?.trim() || text.length > 32000) throw Error('Cannot save this message.')
+        const part = item.input.find(part => part.type === 'text')
+        part.text = text.trim() + part.text.slice(message.text.length)
+        await request('thread/queue/update', { ...params, input: item.input })
+        return
+      }
+      const { deleted } = await request('thread/queue/delete', params)
+      if (!deleted) break
+      if (action === 'removeQueued') return
       const submission = { threadId, input: item.input, clientUserMessageId: item.clientUserMessageId,
         responsesapiClientMetadata: item.responsesapiClientMetadata }
       try {
-        await request('turn/steer', { ...submission, expectedTurnId })
+        await request('turn/steer', { ...submission, expectedTurnId: turn })
       } catch (error) {
         if (error.code == null) throw Error('Could not confirm steering. Check the conversation before retrying.')
         await request('thread/queue/add', submission)
           .catch(() => { throw Error('Could not steer or restore the queued message. Check the conversation.') })
         throw Error('Could not steer. The message was returned to the queue.')
       }
-      return queuedText(item)
+      return message.text
     }
     throw Error('That message is no longer queued.')
+  }
+
+  async function goal(threadId) {
+    return (await request('thread/goal/get', { threadId })).goal
+  }
+
+  async function changeGoal(threadId, { action, text, expectedGoal }) {
+    const current = await goal(threadId)
+    const params = { threadId, origin: 'user' }
+    if (action === 'startGoal') {
+      if (current && current.status !== 'complete') throw Error('This thread already has a goal.')
+      params.status = 'active'
+    } else {
+      if (!current || current.createdAt !== expectedGoal?.createdAt || current.status !== expectedGoal.status ||
+          current.objective !== expectedGoal.objective) throw Error('The goal changed. Review it and try again.')
+      if (action === 'clearGoal') {
+        await request('thread/goal/clear', params)
+        return null
+      }
+      if (action === 'pauseGoal' && current.status === 'active') params.status = 'paused'
+      else if (action === 'resumeGoal' && ['paused', 'blocked', 'usageLimited', 'budgetLimited'].includes(current.status)) {
+        params.status = 'active'
+      } else if (action !== 'editGoal' || current.status === 'complete') throw Error('This goal action is unavailable.')
+    }
+    if (action === 'startGoal' || action === 'editGoal') {
+      if (!text?.trim() || text.length > 32000) throw Error('Enter a goal up to 32,000 characters.')
+      params.objective = text.trim()
+    }
+    return (await request('thread/goal/set', params)).goal
   }
 
   async function create(cwd) {
@@ -309,5 +349,5 @@ export function codex(name, home) {
     throw Error('Sign into Codex again on the host.')
   }
 
-  return { events, list, active, find, search, read, watchTurn, steer, queue, queued, removeQueued, create, track, resume, send, dictate }
+  return { events, list, active, find, search, read, watchTurn, goal, changeGoal, queue, queued, changeQueue, create, track, resume, send, dictate }
 }

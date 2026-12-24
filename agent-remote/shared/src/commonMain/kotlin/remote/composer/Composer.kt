@@ -5,15 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +23,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,8 +37,8 @@ fun Composer(remote: Remote) {
     val editable = !remote.pending && !appending && !transcribing
     val focus = remember { FocusRequester() }
     var focusAfterVoice by remember(remote.key) { mutableStateOf(false) }
-    LaunchedEffect(remote.destination) {
-        if (remote.destination != null && !recording) focus.requestFocus()
+    LaunchedEffect(remote.destination, remote.settingGoal) {
+        if ((remote.destination != null || remote.settingGoal) && !recording) focus.requestFocus()
     }
     LaunchedEffect(remote.voice.state) {
         if (focusAfterVoice && remote.voice.state == Mic.Off) {
@@ -76,8 +72,7 @@ fun Composer(remote: Remote) {
             Text(remote.editor.input.text.toString(), Modifier.padding(horizontal = 16.dp),
                 maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
         }
-        val queue = (remote.sending ?: remote.turn)?.queue.orEmpty()
-        if (queue.isNotEmpty()) QueuedMessages(remote, queue)
+        ComposerRows(remote)
         Row(Modifier.clip(shape).background(colors.surfaceVariant).border(1.dp, colors.outlineVariant, shape)
             .animateContentSize(alignment = Alignment.BottomCenter).padding(inset),
             verticalAlignment = Alignment.Bottom) {
@@ -131,29 +126,15 @@ private fun AudioProgress() {
 }
 
 @Composable
-private fun QueuedMessages(remote: Remote, messages: List<QueuedMessage>) {
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 144.dp)) {
-        items(messages, key = { it.id }) { message ->
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Glyph(Symbol.Working, colors.onSurfaceVariant, 16)
-                Text(message.preview, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = colors.onSurfaceVariant, fontSize = 14.sp)
-                val stopped = remote.turn?.stopped == true
-                TextButton(enabled = message.id.isNotEmpty() && remote.canSubmit,
-                    onClick = { remote.command(if (stopped) "removeQueued" else "steer", queuedId = message.id) }) {
-                    Text(if (stopped) "Remove" else "Steer", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun Submit(remote: Remote) {
     val recording = remote.voice.recording
     val ready = if (recording) remote.voice.state == Mic.On && remote.canSend else remote.canSubmit
-    ComposerAction(Symbol.Send, ready, if (remote.activeTurn == null) "Send" else "Queue message") {
+    val label = when {
+        remote.settingGoal -> "Start goal"
+        remote.activeTurn != null -> "Queue message"
+        else -> "Send"
+    }
+    ComposerAction(if (remote.settingGoal) Symbol.Goal else Symbol.Send, ready, label) {
         if (recording) remote.finish() else remote.send()
     }
 }
@@ -183,7 +164,7 @@ private fun Writing(remote: Remote, modifier: Modifier, enabled: Boolean) {
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5), cursorBrush = SolidColor(colors.primary),
         decorator = { inner ->
             Box(Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                if (home && field.text.isEmpty()) Text("Message…", color = colors.onSurfaceVariant, fontSize = 17.sp, maxLines = 1)
+                if ((home || remote.settingGoal) && field.text.isEmpty()) Text(if (remote.settingGoal) "Objective…" else "Message…", color = colors.onSurfaceVariant, fontSize = 17.sp, maxLines = 1)
                 inner()
             }
         })

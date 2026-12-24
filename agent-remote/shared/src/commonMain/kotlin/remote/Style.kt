@@ -55,7 +55,7 @@ fun Theme(content: @Composable () -> Unit) {
 
 enum class Symbol(val label: String) {
     Back("Back"), Expand("Show all"), Collapse("Show fewer"), Work("Work"), Working("Working"),
-    Claude("Claude Code"),
+    Claude("Claude Code"), Goal("Goal"), Delete("Delete queued message"),
     Send("Send"), Mic("Dictate"), Stop("Stop"), Close("Cancel"),
     Settings("Connection settings"), Keyboard("Write"), New("New conversation or attachment"),
     Folder("Project"), Next("Open"), Camera("Camera"), Video("Video"), Audio("Audio"), Gallery("Gallery"), Files("Files")
@@ -79,6 +79,20 @@ fun Glyph(icon: Symbol, color: Color = colors.onSurface, size: Int = 22) {
             Symbol.Back -> { line(4,12,20,12); line(4,12,11,5); line(4,12,11,19) }
             Symbol.Expand -> { line(6,9,12,15); line(12,15,18,9) }
             Symbol.Collapse -> { line(6,15,12,9); line(12,9,18,15) }
+            Symbol.Goal -> {
+                drawCircle(color, 9*u, style = stroke)
+                drawCircle(color, 5*u, style = stroke)
+                drawCircle(color, 1.5f*u)
+            }
+            Symbol.Delete -> {
+                line(4,6,20,6)
+                line(9,3,15,3)
+                line(6,6,7,21)
+                line(18,6,17,21)
+                line(7,21,17,21)
+                line(10,10,10,17)
+                line(14,10,14,17)
+            }
             Symbol.Working -> {
                 drawCircle(color, 9*u, style = stroke)
                 line(12,6,12,12)

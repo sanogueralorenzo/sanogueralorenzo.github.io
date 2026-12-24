@@ -81,7 +81,17 @@ internal fun ComposerMenu(remote: Remote) {
                 }
             }
         }
-        if (remote.canAttach) {
+        if (remote.canSetGoal) {
+            TextButton(onClick = {
+                open = false
+                remote.settingGoal = true
+            }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                Glyph(Symbol.Goal, colors.primary, 18)
+                Spacer(Modifier.width(8.dp))
+                Text(if (remote.key.isEmpty()) "Set goal" else "Set goal here")
+            }
+        }
+        if (remote.codexTools) {
             HorizontalDivider(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 16.dp),
                 color = colors.outlineVariant)
             MenuHeading("Attach to message")

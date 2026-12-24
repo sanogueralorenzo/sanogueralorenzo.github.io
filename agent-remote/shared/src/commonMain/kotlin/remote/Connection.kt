@@ -52,7 +52,10 @@ data class Directory(
 )
 
 @Serializable
-data class QueuedMessage(val id: String, val preview: String)
+data class QueuedMessage(val id: String, val text: String, val editable: Boolean = false)
+
+@Serializable
+data class Goal(val objective: String, val status: String, val createdAt: Long)
 
 @Serializable
 data class Turn(
@@ -90,6 +93,7 @@ data class HostReply(
     val watching: Boolean = false,
     val append: Boolean = false,
     val text: String = "",
+    val goal: Goal? = null,
     val turn: Turn? = null
 )
 

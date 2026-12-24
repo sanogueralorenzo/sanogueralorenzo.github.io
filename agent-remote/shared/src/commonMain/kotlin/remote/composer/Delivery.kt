@@ -27,18 +27,24 @@ internal data class Outgoing(
     val focus: String,
     val choice: String,
     val shared: SharedContent?,
+    val startGoal: Boolean,
     val turn: String?
 ) {
     private val id = Uuid.random().toString()
 
     fun preview(active: Turn?): Turn {
+        if (startGoal && active != null) return active
         val prompt = if (shared == null) text else "$text\n\n${shared.name}"
         return if (active == null) Turn(id, question = prompt, busy = true)
         else active.copy(queue = active.queue + QueuedMessage("", prompt))
     }
 
     suspend fun deliver(connection: Connection): HostReply {
-        val action = if (turn == null) "send" else "queue"
+        val action = when {
+            startGoal -> "startGoal"
+            turn != null -> "queue"
+            else -> "send"
+        }
         try {
             return connection.call(action, key) {
                 put("request", id)

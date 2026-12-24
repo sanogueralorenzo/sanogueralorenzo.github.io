@@ -15,6 +15,7 @@ for (const [name, home] of homes) {
 export const dictate = providers.codex.dictate
 const sessions = new Map()
 const turns = new Map()
+const goals = new Map()
 const locks = new Set()
 const waiters = new Set()
 const requests = new Map()
@@ -28,6 +29,7 @@ const batchMs = 120
 
 for (const [name, api] of Object.entries(providers)) {
   if (!api.events) continue
+  api.events.on('goal', (id, goal) => updateGoal(name + ':' + id, goal))
   api.events.on('queue', id => {
     const run = turns.get(name + ':' + id)
     if (run) {
@@ -50,6 +52,16 @@ for (const [name, api] of Object.entries(providers)) {
     session.updated = Date.now()
     notify(null, true)
   })
+}
+
+function updateGoal(key, goal) {
+  if (!sessions.has(key)) return
+  const previous = goals.get(key)
+  if (previous?.createdAt === goal?.createdAt && previous?.status === goal?.status &&
+      previous?.objective === goal?.objective) return
+  if (goal) goals.set(key, goal)
+  else goals.delete(key)
+  notify(turns.get(key))
 }
 
 function notify(run, recents = false) {
@@ -96,6 +108,7 @@ async function refresh(name) {
     if (key.startsWith(name + ':') && !seen.has(key) && !turns.get(key)?.busy && Date.now() - session.updated > 30000) {
       changed = true
       sessions.delete(key)
+      goals.delete(key)
       turns.delete(key)
     }
   }
@@ -179,10 +192,11 @@ async function* changes(response, ready) {
 
 function queueHandoff(key, run, response) {
   if (!run?.local || run.stopped || response.destroyed) return
-  if (run.busy && run.question || !run.busy && run.queue?.length === 0) return
+  const activeGoal = goals.get(key)?.status === 'active'
+  if (run.busy && run.question || !run.busy && !activeGoal && run.queue?.length === 0) return
   if (!providers[key.split(':')[0]].queued) return
   const elapsed = Date.now() - sessions.get(key).updated
-  const limit = run.queue?.length ? 1000 : batchMs
+  const limit = !run.busy && (activeGoal || run.queue?.length) ? 1000 : batchMs
   if (elapsed < limit) return wait(response, limit - elapsed, () => turns.get(key) !== run || run.busy && run.question)
 }
 
@@ -210,7 +224,10 @@ export async function* updates({ action, key, force, homeVersion }, response) {
   const [name, id] = key.split(':')
   if (!providers[name]) throw Object.assign(Error('This agent is no longer configured.'), { status: 404 })
   if (force || !sessions.has(key)) await scan([name])
+  const api = providers[name]
+  if (api.goal && !attention && sessions.has(key)) updateGoal(key, await api.goal(id))
   let previous
+  let previousGoal
   let watcher
   let changed = false
   try {
@@ -223,6 +240,7 @@ export async function* updates({ action, key, force, homeVersion }, response) {
       force = false
       if (run !== turns.get(key)) continue
       const session = sessions.get(key)
+      const goal = goals.get(key)
       const version = run?.version
       const busy = run?.busy || session.busy
       if (busy && !run?.local && !watcher) {
@@ -238,16 +256,18 @@ export async function* updates({ action, key, force, homeVersion }, response) {
         }
       } else {
         const turn = run && snapshot(run)
-        const append = !!turn && previous?.id === turn.id && turn.answer.startsWith(previous.answer)
-        const data = append ? { ...turn, answer: turn.answer.slice(previous.answer.length) } : turn
+        const append = !!turn && previous?.id === turn.id && previous.queue === turn.queue &&
+          previousGoal === goal && turn.answer.startsWith(previous.answer)
+        const data = append ? { ...turn, queue: undefined, answer: turn.answer.slice(previous.answer.length) } : turn
         previous = turn
-        yield { ...info(), session, turn: data, append, watching: !!busy }
+        previousGoal = goal
+        yield { ...info(), session, goal: append ? undefined : goal, turn: data, append, watching: !!busy }
         if (!busy) return
       }
       function ready() {
         if (changed || run !== turns.get(key) || session !== sessions.get(key)) return true
         if (attention) return run ? !run.busy || run.approvals?.length : !session.busy
-        return version !== run?.version
+        return version !== run?.version || goal !== goals.get(key)
       }
       yield* changes(response, ready)
     }
@@ -262,6 +282,23 @@ function begin(session, question, request) {
   turns.set(key, run)
   sessions.set(key, session)
   return run
+}
+
+async function changeGoal(session, input, fresh = false) {
+  const { key } = session
+  const [name, id] = key.split(':')
+  const api = providers[name]
+  if (!api?.changeGoal || locks.has(key)) throw Error('This goal action is unavailable.')
+  locks.add(key)
+  try {
+    const starting = input.action === 'startGoal' || input.action === 'resumeGoal'
+    if (starting && !fresh && !session.busy && !await api.resume(id)) throw Error('Another client owns this thread.')
+    const goal = await api.changeGoal(id, input)
+    updateGoal(key, goal)
+    return { key, goal }
+  } finally {
+    locks.delete(key)
+  }
 }
 
 async function send(input, response) {
@@ -292,14 +329,19 @@ async function send(input, response) {
   const session = sessions.get(key)
   if (key) {
     if (!session) throw Error('That thread is unavailable. Describe the work again.')
+    if (action === 'startGoal') return changeGoal(session, input)
     if (await startTurn(session, question, request, false, content?.image)) return { key }
     if (!automatic) throw Error('Another Codex client owns this thread. Go back to send a separate request.')
   }
   const cwd = session?.cwd ?? folder ?? workspace
   checkFolder(cwd)
-  const newKey = provider + ':' + await api.create(cwd)
-  await startTurn({ key: newKey, cwd, title: question }, question, request, true, content?.image)
-  return { key: newKey, writerConflict: !!session }
+  const fresh = { key: provider + ':' + await api.create(cwd), cwd, title: question, updated: Date.now() }
+  if (action === 'startGoal') {
+    sessions.set(fresh.key, fresh)
+    return changeGoal(fresh, { action, text: question }, true)
+  }
+  await startTurn(fresh, question, request, true, content?.image)
+  return { key: fresh.key, writerConflict: !!session }
 }
 
 async function startTurn(session, question, request, fresh, image) {
@@ -329,7 +371,7 @@ export async function handle(input, response) {
     await scan()
     return home(input.homeVersion)
   }
-  if (action === 'send' || action === 'queue' || action === 'receipt') {
+  if (['send', 'queue', 'startGoal', 'receipt'].includes(action)) {
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(request)) throw Error('Missing message ID.')
     if (!requests.has(request)) {
       if (action === 'receipt') throw Error('Delivery unconfirmed. Your draft is still here.')
@@ -341,6 +383,7 @@ export async function handle(input, response) {
     return { ...result, session: sessions.get(thread), choices: choices?.map(({ key, title }) => ({ key, title })) }
   }
   if (!sessions.has(key)) throw Error('Session no longer available.')
+  if (['pauseGoal', 'resumeGoal', 'editGoal', 'clearGoal'].includes(action)) return changeGoal(sessions.get(key), input)
   const run = turns.get(key)
   if (action === 'stop' && run?.busy && run.stop && run.id === input.turn) {
     await run.stop()
@@ -348,16 +391,13 @@ export async function handle(input, response) {
       turns.delete(key)
       notify(run)
     }
-  } else if (action === 'removeQueued' && run?.stopped && run.id === input.turn && input.queuedId) {
-    const [name, id] = key.split(':')
-    await providers[name].removeQueued(id, input.queuedId)
-    run.queue = undefined
-    notify(run)
-  } else if (action === 'steer' && run?.busy && run.stop && run.id === input.turn && input.queuedId) {
+  } else if (['removeQueued', 'editQueued', 'steer'].includes(action) && input.queuedId && run && run.id === input.turn &&
+      (run.busy && run.stop || run.stopped && action !== 'steer')) {
     const [name, id] = key.split(':')
     try {
-      const text = await providers[name].steer(id, run.id, input.queuedId)
-      run.steers.push(text)
+      const hasPrompt = !!run.question
+      const text = await providers[name].changeQueue(id, input)
+      if (action === 'steer' && hasPrompt) run.steers.push(text)
     } finally {
       run.queue = undefined
       notify(run)
