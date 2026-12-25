@@ -93,12 +93,7 @@ impl Host {
             input.parent = store.feed.latest.get(&key).cloned().unwrap_or_default();
             let thread = store.threads.entry(key.clone()).or_default();
             if thread.session.key.is_empty() {
-                thread.session = crate::turn::Session {
-                    key: key.clone(),
-                    cwd: pin.cwd,
-                    title: pin.title,
-                    ..Default::default()
-                };
+                thread.session = pin;
             }
             input.key = key;
             return route(input, thread);

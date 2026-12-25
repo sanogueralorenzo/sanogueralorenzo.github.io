@@ -26,7 +26,7 @@ impl Host {
             let Ok(mut watcher) =
                 notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
                     let Ok(event) = event else { return };
-                    if event.kind.is_access() || event.kind.is_remove() {
+                    if event.kind.is_access() {
                         return;
                     }
                     for path in event.paths {
@@ -67,6 +67,16 @@ impl Host {
                 let mut keys = HashSet::from([first]);
                 while let Ok(key) = rx.try_recv() {
                     keys.insert(key);
+                }
+                if host.store.lock().has_clients() {
+                    let providers = keys
+                        .iter()
+                        .filter_map(|key| key.split_once(':').map(|(name, _)| name))
+                        .filter(|name| !host.codex.contains_key(*name))
+                        .collect::<HashSet<_>>();
+                    for provider in providers {
+                        host.refresh_pins(provider).await;
+                    }
                 }
                 {
                     let store = host.store.lock();

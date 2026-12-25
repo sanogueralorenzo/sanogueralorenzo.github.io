@@ -18,6 +18,7 @@ pub struct Host {
     pub config: Config,
     pub codex: HashMap<String, Arc<Codex>>,
     pub store: Mutex<Store>,
+    pub pin_sync: tokio::sync::Mutex<HashMap<String, u64>>,
     pub paging: tokio::sync::Mutex<History>,
     pub receipts: Mutex<Receipts>,
     pub locks: Mutex<HashSet<String>>,
@@ -63,7 +64,6 @@ impl Host {
     pub fn new(config: Config, socket: Option<PathBuf>) -> Result<Arc<Self>> {
         let access = Access::new(&config.home)?;
         let version = now();
-        let pins = access.read("pins.json")?;
         let alerts = crate::push::start(access.clone(), socket.is_some());
         let computer = hostname::get()?
             .to_string_lossy()
@@ -94,12 +94,13 @@ impl Host {
                 computer,
                 codex,
 
+                pin_sync: Default::default(),
                 paging: Default::default(),
                 store: Mutex::new(Store {
                     threads: HashMap::new(),
                     feed: Feed::default(),
                     alerts,
-                    pins,
+                    pins: Pins::new(),
                     pins_changed: version,
 
                     version,

@@ -5,12 +5,20 @@ use std::{
     collections::VecDeque,
     fs,
     io::{BufRead, BufReader},
-    path::Path,
+    path::{Path, PathBuf},
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
 pub async fn sessions(provider: &str, home: &Path) -> Result<Vec<Session>> {
+    Ok(transcripts(provider, home)
+        .await?
+        .into_iter()
+        .map(|(session, _)| session)
+        .collect())
+}
+
+pub(super) async fn transcripts(provider: &str, home: &Path) -> Result<Vec<(Session, PathBuf)>> {
     let projects = home.join("projects");
     let provider = provider.to_owned();
     tokio::task::spawn_blocking(move || {
@@ -35,16 +43,28 @@ pub async fn sessions(provider: &str, home: &Path) -> Result<Vec<Session>> {
                     continue;
                 };
                 let updated = modified.duration_since(std::time::UNIX_EPOCH)?.as_millis() as u64;
-                sessions.push(Session {
-                    key: format!("{provider}:{id}"),
-                    updated,
-                    ..Default::default()
-                });
+                sessions.push((
+                    Session {
+                        key: format!("{provider}:{id}"),
+                        updated,
+                        ..Default::default()
+                    },
+                    file.path(),
+                ));
             }
         }
         Ok(sessions)
     })
     .await?
+}
+
+pub(super) fn transcript(home: &Path, id: &str) -> Result<PathBuf> {
+    let file = format!("{}.jsonl", Uuid::parse_str(id)?);
+    fs::read_dir(home.join("projects"))?
+        .flatten()
+        .map(|p| p.path().join(&file))
+        .find(|p| p.is_file())
+        .context("Missing Claude transcript.")
 }
 
 async fn read(
@@ -54,16 +74,12 @@ async fn read(
     limit: usize,
     target: Option<&str>,
 ) -> Result<(Vec<Turn>, Option<String>, String, String)> {
-    let projects = home.join("projects");
-    let file = format!("{}.jsonl", Uuid::parse_str(id)?);
+    let home = home.to_owned();
+    let id = id.to_owned();
     let before = before.map(String::from);
     let target = target.map(String::from);
     tokio::task::spawn_blocking(move || {
-        let path = fs::read_dir(projects)?
-            .flatten()
-            .map(|p| p.path().join(&file))
-            .find(|p| p.is_file())
-            .context("Missing Claude transcript.")?;
+        let path = transcript(&home, &id)?;
         let mut turns = VecDeque::new();
         let mut cwd = String::new();
         let mut title = String::new();

@@ -1,6 +1,7 @@
 pub mod goals;
 mod history;
 pub mod messages;
+mod pins;
 mod rpc;
 pub use rpc::Rejected;
 
@@ -69,20 +70,30 @@ impl Codex {
             "thread/goal/updated" | "thread/goal/cleared" => {
                 return host.update_goal(&key, p.goal);
             }
+            "thread/section/changed" | "thread/archived" | "thread/unarchived" => {
+                if !host.store.lock().has_clients() {
+                    return;
+                }
+                let host = host.clone();
+                let provider = self.name.clone();
+                tokio::spawn(async move {
+                    host.refresh_pins(&provider).await;
+                });
+                return;
+            }
             "thread/queue/changed" => return host.refresh_queue(&key),
             _ => {}
         }
         let mut store = host.store.lock();
-        let Some(thread) = store.threads.get_mut(&key) else {
-            return;
-        };
         if method == "thread/name/updated"
             && let Some(name) = p.thread_name
         {
-            thread.session.title = crate::turn::title(&name);
-            store.renamed(&key, &host.access);
+            store.renamed(&key, &name);
             return;
         }
+        let Some(thread) = store.threads.get_mut(&key) else {
+            return;
+        };
         let turn_id = p.turn.as_ref().map_or("", |t| t.id.as_str());
         if !thread.owned() {
             match method {

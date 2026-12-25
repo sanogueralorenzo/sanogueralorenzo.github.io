@@ -147,6 +147,7 @@ impl Codex {
         self: &Arc<Self>,
         cursor: Option<&str>,
         limit: usize,
+        section: Option<&str>,
     ) -> Result<(Vec<Session>, Option<String>)> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
@@ -158,11 +159,17 @@ impl Codex {
             updated_at: u64,
             parent_thread_id: Option<String>,
         }
-        let page: Page<Listed> = self.request("thread/list", json!({
+        let mut query = json!({
             "cursor":cursor, "limit":limit, "sortKey":"updated_at", "sortDirection":"desc",
             "modelProviders":[], "sourceKinds":["cli","vscode","appServer","exec","unknown"],
             "useStateDbOnly":true
-        })).await?;
+        });
+        if let Some(section) = section {
+            query["sectionId"] = json!(section);
+            query["sortKey"] = json!("section_position");
+            query["sortDirection"] = json!("asc");
+        }
+        let page: Page<Listed> = self.request("thread/list", query).await?;
         let sessions = page
             .data
             .into_iter()

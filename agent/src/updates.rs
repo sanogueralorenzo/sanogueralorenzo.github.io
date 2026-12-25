@@ -9,6 +9,8 @@ impl Host {
     pub fn updates(self: Arc<Self>) -> impl Stream<Item = Result<String>> + Send + 'static {
         let mut changes = self.store.lock().subscribe();
         async_stream::try_stream! {
+            let host = self.clone();
+            tokio::spawn(async move { host.refresh_all_pins().await; });
             self.recent().await;
             let mut since = 0;
             loop {

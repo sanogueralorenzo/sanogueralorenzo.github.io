@@ -217,7 +217,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         }
         Action::History => host.history(&input.before).await?,
         Action::PinPreview => host.pin_preview(&input.key).await?,
-        Action::Pin => host.pin(&input.key, input.allow)?,
+        Action::Pin => host.pin(&input.key, input.allow).await?,
         _ => host.handle(input).await?,
     };
     Ok(if device.allowed() {

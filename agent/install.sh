@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 
+npm install --prefix "$HOME/.local/lib/agent" --no-save --omit=optional --legacy-peer-deps --ignore-scripts @anthropic-ai/claude-agent-sdk@0.3.358
 npm --prefix web ci
 npm --prefix web run build
 cargo build --release --locked
