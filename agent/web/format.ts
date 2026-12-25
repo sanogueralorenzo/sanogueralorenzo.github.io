@@ -1,6 +1,7 @@
 import { Copy, Image as Picture } from 'lucide'
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
+import { linkFiles } from './files'
 import { api } from './connection'
 import { button, el, toast } from './ui'
 
@@ -58,11 +59,14 @@ export function nativeImage(id: string, index: number, previous?: HTMLElement) {
   return holder
 }
 
-export function markdown(value: string) {
+export function markdown(value: string, key: string) {
   const answer = el('div', 'answer')
   if (!value) return answer
   const images: { href: string; text: string }[] = []
   const parser = new Marked({
+    walkTokens(token) {
+      if (token.type === 'link' && token.href.startsWith('file:///')) token.href = token.href.slice(7)
+    },
     renderer: {
       html: ({ text }) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
       image: ({ href, text }) => '<span>' + (images.push({ href, text }) - 1) + '</span>',
@@ -109,11 +113,6 @@ export function markdown(value: string) {
       ALLOWED_ATTR: ['href', 'start', 'class'],
     }) ?? el('p', '', value),
   )
-  for (const link of answer.querySelectorAll('a')) {
-    if (!/^https?:\/\//i.test(link.getAttribute('href') || '')) link.removeAttribute('href')
-    link.target = '_blank'
-    link.rel = 'noopener noreferrer'
-  }
   for (const slot of answer.querySelectorAll('span')) {
     const entry = images[Number(slot.textContent)]
     if (!entry) continue
@@ -132,6 +131,7 @@ export function markdown(value: string) {
       slot.replaceWith(load)
     } else slot.replaceWith(text || 'Image unavailable')
   }
+  linkFiles(answer, key)
   for (const code of answer.querySelectorAll<HTMLElement>('pre code')) {
     const text = code.textContent || ''
     const language = code.className.replace('language-', '')

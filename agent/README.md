@@ -19,6 +19,8 @@ The latest 10 exchanges load first. Final replies support Markdown, links, image
 
 Use **+** for a photo, video, recording or document. The mic dictates through ChatGPT with your Codex login. The square reviews a dictation and the arrow sends it. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
 
+Tap a video attachment or local video link to play it inline. File links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. Use **Open on Mac** in the local browser, or download and share on supported devices. Playback links expire after an hour. Reopen the file to renew one.
+
 Optional shortcuts in `~/.agent/config.json` start separate CLI work in the same list. For example, `claude mobile fix login` uses Claude Code in the mobile project. Restart Agent after changing this file.
 
 ```json

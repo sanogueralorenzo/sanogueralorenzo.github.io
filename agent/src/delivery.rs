@@ -222,6 +222,11 @@ impl Host {
             );
             let mut row = Row::new(request.into(), display);
             row.prefix = prefix;
+            if !file.is_empty()
+                && let Some((_, path)) = prompt.rsplit_once("\nShared file: ")
+            {
+                row.upload = path.into();
+            }
             row.file = file;
             row.quote = input.quote;
             row.parent.clone_from(&input.parent);

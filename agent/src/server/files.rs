@@ -1,0 +1,211 @@
+use super::{Action, Input};
+use crate::{Host, Missing, access::Device, feed::Row};
+use anyhow::{Context, Result, ensure};
+use axum::{
+    extract::Request,
+    http::{HeaderMap, HeaderValue, header},
+    response::{IntoResponse, Response},
+};
+use indexmap::IndexMap;
+use parking_lot::Mutex;
+use percent_encoding::percent_decode_str;
+use serde_json::{Value, json};
+use std::{
+    os::unix::fs::PermissionsExt,
+    path::{Component, Path, PathBuf},
+    time::{Duration, Instant},
+};
+use tokio::{fs, process::Command};
+use tower_http::services::ServeFile;
+use uuid::Uuid;
+
+const LIFE: Duration = Duration::from_secs(3600);
+
+struct Grant {
+    path: PathBuf,
+    device: Device,
+    created: Instant,
+}
+
+#[derive(Default)]
+pub(super) struct Files(Mutex<IndexMap<Uuid, Grant>>);
+
+pub(super) fn local(headers: &HeaderMap) -> bool {
+    let Some(host) = headers.get(header::HOST).and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    matches!(host.split(':').next(), Some("localhost" | "127.0.0.1"))
+        && headers
+            .get(header::ORIGIN)
+            .is_some_and(|v| v == format!("http://{host}").as_str())
+        && !headers.contains_key("x-forwarded-for")
+}
+
+fn linked(answer: &str, target: &str) -> bool {
+    !target.is_empty()
+        && target.len() <= 4096
+        && (answer.contains(&format!("]({target})"))
+            || answer.contains(&format!("](<{target}>)"))
+            || answer.contains(&format!("`{target}`"))
+            || answer.lines().any(|line| line.trim() == target))
+}
+
+async fn resolve(host: &Host, row: &Row, target: &str) -> Result<PathBuf> {
+    let home = &host.config.home;
+    let shared = host.access.0.join("shared");
+    let (root, relative) = if target.is_empty() {
+        let path = Path::new(&row.upload);
+        ensure!(
+            path.parent() == Some(&shared),
+            Missing("Attachment unavailable.")
+        );
+        (
+            shared,
+            PathBuf::from(path.file_name().context("Attachment unavailable.")?),
+        )
+    } else {
+        let decoded = percent_decode_str(target).decode_utf8()?;
+        ensure!(
+            linked(&row.answer, target)
+                || linked(&row.answer, &decoded)
+                || (decoded.starts_with('/') && linked(&row.answer, &format!("file://{decoded}"))),
+            Missing("File unavailable.")
+        );
+        let path = decoded.strip_prefix("file://").unwrap_or(&decoded);
+        let cwd = Path::new(&row.cwd);
+        let path = if let Some(name) = path.strip_prefix("~/") {
+            home.join(name)
+        } else {
+            cwd.join(path)
+        };
+        let mut roots = vec![home.join("Downloads"), home.join("Desktop")];
+        if cwd.is_absolute() && cwd != home && cwd.parent().is_some() {
+            roots.push(cwd.to_owned());
+        }
+        if let Some((name, _)) = row.key.split_once(':')
+            && let Some(provider) = host.config.providers.get(name)
+            && provider.codex
+        {
+            roots.push(provider.home.join("generated_images"));
+        }
+        roots
+            .into_iter()
+            .find_map(|root| {
+                let file = path.strip_prefix(&root).ok()?.to_owned();
+                Some((root, file))
+            })
+            .context(Missing("File outside shared folders."))?
+    };
+    ensure!(
+        relative
+            .components()
+            .all(|c| matches!(c,Component::Normal(n) if !n.as_encoded_bytes().starts_with(b"."))),
+        Missing("File unavailable.")
+    );
+    let ext = relative
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let allowed = [
+        "mp4", "m4v", "webm", "mov", "mkv", "3gp", "mp3", "wav", "m4a", "ogg", "aac", "flac",
+        "opus", "png", "jpg", "jpeg", "webp", "gif", "avif", "pdf", "txt", "docx", "xlsx", "pptx",
+        "csv", "md",
+    ];
+    ensure!(
+        allowed.contains(&ext.as_str()),
+        Missing("Unsupported file type.")
+    );
+    let path = fs::canonicalize(root)
+        .await
+        .context(Missing("Folder unavailable."))?
+        .join(relative);
+    ensure!(
+        fs::canonicalize(&path).await.as_ref().ok() == Some(&path)
+            && fs::metadata(&path).await?.is_file(),
+        Missing("File missing or expired.")
+    );
+    Ok(path)
+}
+
+impl Files {
+    pub async fn prepare(
+        &self,
+        host: &Host,
+        row: &Row,
+        input: &Input,
+        local: bool,
+        mut device: Device,
+    ) -> Result<Value> {
+        let path = resolve(host, row, &input.text).await?;
+        ensure!(device.allowed(), "Device disconnected.");
+        if input.action == Action::OpenFile {
+            ensure!(local, "Open this file from the host browser.");
+            ensure!(
+                fs::metadata(&path).await?.permissions().mode() & 0o111 == 0,
+                "Cannot open an executable."
+            );
+            let app = if cfg!(target_os = "macos") {
+                "open"
+            } else {
+                "xdg-open"
+            };
+            let status = Command::new(app).arg(&path).status().await?;
+            ensure!(status.success(), "No application could open this file.");
+            return Ok(json!({}));
+        }
+        let file = path.file_name().context("Missing file name.")?;
+        let name = Path::new(&row.file);
+        let name = if input.text.is_empty() && name.extension() == path.extension() {
+            name.file_name().unwrap_or(file)
+        } else {
+            file
+        };
+        let id = Uuid::new_v4();
+        let result = json!({"url":format!("/files/{id}"),"name":name.to_string_lossy(),"local":local,
+            "mac":cfg!(target_os="macos"),"size":fs::metadata(&path).await?.len()});
+        let mut grants = self.0.lock();
+        grants.retain(|_, g| g.created.elapsed() < LIFE);
+        if grants.len() >= 128 {
+            grants.shift_remove_index(0);
+        }
+        grants.insert(
+            id,
+            Grant {
+                path,
+                device,
+                created: Instant::now(),
+            },
+        );
+        Ok(result)
+    }
+
+    pub async fn serve(&self, req: Request) -> Result<Response> {
+        let id = Uuid::parse_str(&req.uri().path()["/files/".len()..])
+            .context(Missing("File unavailable."))?;
+        let path = {
+            let mut grants = self.0.lock();
+            let grant = grants.get_mut(&id).context(Missing("File unavailable."))?;
+            ensure!(
+                grant.created.elapsed() < LIFE && grant.device.allowed(),
+                Missing("File link expired.")
+            );
+            grant.path.clone()
+        };
+        ensure!(
+            fs::canonicalize(&path).await.as_ref().ok() == Some(&path),
+            Missing("File unavailable.")
+        );
+        let mut response = ServeFile::new(path).try_call(req).await?.into_response();
+        let headers = response.headers_mut();
+        headers.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("default-src 'none'; sandbox"),
+        );
+        headers.insert(
+            "cross-origin-resource-policy",
+            HeaderValue::from_static("same-origin"),
+        );
+        Ok(response)
+    }
+}

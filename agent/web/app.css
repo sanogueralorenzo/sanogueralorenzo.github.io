@@ -262,7 +262,7 @@ article:has(> .assistant:last-child) {
   --action-opacity: 0;
   --action-events: none;
 }
-[data-message] button:not(.reference, .load-image) {
+[data-message] button:not(.reference, .load-image, .attachment button) {
   opacity: var(--action-opacity);
   pointer-events: var(--action-events);
 }
@@ -280,7 +280,7 @@ article:has(> .assistant:last-child) {
   [data-message] {
     cursor: pointer;
   }
-  [data-message] button:not(.reference, .load-image) {
+  [data-message] button:not(.reference, .load-image, .attachment button) {
     min-width: 40px;
     min-height: 40px;
   }
@@ -366,6 +366,43 @@ article:has(> .assistant:last-child) {
   object-fit: contain;
   border-radius: 12px;
   margin-block: 8px;
+}
+.file-link {
+  color: var(--accent);
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  min-height: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.attachment svg {
+  width: 16px;
+  height: 16px;
+}
+.file-view {
+  display: block;
+  margin-block: 8px;
+  font: 14px/1.4 -apple-system, system-ui, sans-serif;
+  white-space: normal;
+}
+.file-view video,
+.file-view audio {
+  display: block;
+  width: min(100%, 560px);
+  max-height: 60vh;
+  border-radius: 12px;
+  background: #141414;
+}
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 4px -8px;
+}
+.file-actions button {
+  gap: 5px;
 }
 .load-image {
   color: var(--accent);

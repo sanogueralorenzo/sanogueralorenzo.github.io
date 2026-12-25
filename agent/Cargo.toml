@@ -13,6 +13,7 @@ futures-util = "0.3"
 hostname = "0.4"
 indexmap = { version = "2", features = ["serde"] }
 parking_lot = "0.12"
+percent-encoding = "2"
 qrcode = { version = "0.14", default-features = false }
 rand = "0.9"
 regex = "1"
@@ -24,6 +25,7 @@ tempfile = "3"
 time = { version = "0.3", default-features = false, features = ["parsing"] }
 tokio = { version = "1", features = ["full"] }
 tokio-tungstenite = "0.29"
+tower-http = { version = "0.6", features = ["fs"] }
 uuid = { version = "1", features = ["v4"] }
 
 [profile.release]

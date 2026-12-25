@@ -1,3 +1,4 @@
+mod files;
 mod input;
 use crate::{Host, Missing, dictation, mock::Panel, sharing::MEDIA_MB};
 use anyhow::{Context, Result};
@@ -18,12 +19,17 @@ use std::{sync::Arc, time::Duration};
 struct App {
     host: Arc<Host>,
     panel: Option<Panel>,
+    files: Arc<files::Files>,
 }
 
 pub fn router(host: Arc<Host>, panel: Option<Panel>) -> Router {
     Router::new()
         .fallback(handle)
-        .with_state(App { host, panel })
+        .with_state(App {
+            host,
+            panel,
+            files: Default::default(),
+        })
         .layer(middleware::from_fn(headers))
 }
 
@@ -76,6 +82,9 @@ fn content_type(headers: &HeaderMap) -> &str {
 async fn dispatch(app: App, req: Request) -> Result<Response> {
     let path = req.uri().path();
     let host = app.host;
+    if matches!(*req.method(), Method::GET | Method::HEAD) && path.starts_with("/files/") {
+        return app.files.serve(req).await;
+    }
     if req.method() == Method::GET {
         return Ok(asset(path));
     }
@@ -96,6 +105,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             return Ok(StatusCode::FORBIDDEN.into_response());
         }
     }
+    let local = files::local(headers);
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|s| s.to_str().ok()?.strip_prefix("Bearer "))
@@ -183,6 +193,12 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             .into_response());
     }
     let response = match input.action {
+        Action::File | Action::OpenFile => {
+            let row = host.reference(&input.key).await?;
+            app.files
+                .prepare(&host, &row, &input, local, host.access.device(&token))
+                .await?
+        }
         Action::Message => {
             let row = host.reference(&input.key).await?;
             json!({"text":row.text,"answer":row.answer})

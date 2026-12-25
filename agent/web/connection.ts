@@ -10,6 +10,7 @@ export type Row = {
   state: string
   error: string
   file: string
+  uploaded: boolean
   parent: string
   created: number
   canStop: boolean

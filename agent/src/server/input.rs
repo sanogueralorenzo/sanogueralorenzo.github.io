@@ -14,6 +14,8 @@ pub enum Action {
     History,
     Message,
     Image,
+    File,
+    OpenFile,
     Watch,
 
     Send,

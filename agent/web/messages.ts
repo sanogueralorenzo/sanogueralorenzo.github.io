@@ -2,9 +2,10 @@ import { ArrowUp, Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'l
 import { button, edit, el, sheet, previewText } from './ui'
 import { respond, deliver } from './composer'
 import { api, type Row } from './connection'
+import { fileLink } from './files'
 import { copy, markdown, nativeImage } from './format'
 
-export function message(row: Row, parent?: Row, previous?: HTMLElement) {
+export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnswer = false) {
   const { id, text, answer, goal, approval } = row
   const article = el('article')
   article.id = 'm-' + id
@@ -18,14 +19,15 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement) {
         const original = document.getElementById('m-' + row.parent)
         if (original) return original.scrollIntoView({ block: 'center' })
         const source = row.parent ? await api('message', { key: row.parent }) : { text: row.quote }
-        sheet('Earlier message', el('p', '', source.text), markdown(source.answer || ''))
+        sheet('Earlier message', el('p', '', source.text), markdown(source.answer || '', row.parent))
       },
     )
     reference.className = 'reference'
     reference.prepend(el('strong', '', row.quote === parent?.text ? 'You · ' : 'Agent · '))
     bubble.append(reference)
   }
-  if (row.file) bubble.append(el('small', '', row.file))
+  if (row.uploaded) bubble.append(previous?.querySelector('.bubble .attachment') || fileLink(id, '', row.file))
+  else if (row.file) bubble.append(el('small', '', row.file))
   row.images.forEach((kind, index) => {
     if (kind === 'upload') bubble.append(nativeImage(id, index, previous))
   })
@@ -72,7 +74,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement) {
   }
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
   if (answer || row.images.includes('generated')) {
-    const body = previous?.querySelector<HTMLElement>('.answer') || markdown(answer)
+    const body = (sameAnswer && previous?.querySelector<HTMLElement>('.answer')) || markdown(answer, id)
     row.images.forEach((kind, index) => {
       if (kind === 'generated' && !body.querySelector('[data-image="' + index + '"]'))
         body.append(nativeImage(id, index))

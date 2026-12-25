@@ -25,7 +25,7 @@ feed.addEventListener('click', (event) => {
   const target = event.target
   if (!(target instanceof Element)) return
   const message = target.closest('[data-message]')
-  if (target.closest('a, button')) message?.classList.remove('revealed')
+  if (target.closest('a, button, video, audio')) message?.classList.remove('revealed')
   else if (getSelection()?.isCollapsed) message?.classList.toggle('revealed')
 })
 function bottom() {
@@ -55,7 +55,8 @@ function render(data: Updates, prepend = false) {
     const node = message(
       row,
       rows.get(row.parent),
-      old?.answer === row.answer ? previous || undefined : undefined,
+      previous || undefined,
+      old?.answer === row.answer,
     )
     node.dataset.seq = String(row.seq)
     if (previous) {

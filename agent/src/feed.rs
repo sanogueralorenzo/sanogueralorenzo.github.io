@@ -22,6 +22,7 @@ pub struct Row {
     unloaded: bool,
     pub quote: String,
     pub file: String,
+    pub upload: String,
     pub state: String,
     pub key: String,
     pub cwd: String,
@@ -49,6 +50,9 @@ impl Row {
     }
     fn prompt(&mut self, question: &str) {
         let path = question.rsplit_once("\nShared file: ");
+        if let Some((_, file)) = path {
+            self.upload = file.into();
+        }
         let mut text = path.map_or(question, |(body, _)| body);
         if (path.is_some() || self.images.iter().any(|image| !image.generated))
             && let Some((body, file)) = text.rsplit_once("\n\n")
@@ -241,7 +245,7 @@ impl Store {
         } else {
             &row.state
         };
-        let mut data = json!({"id":row.id,"seq":row.seq,"text":row.text,"quote":row.quote,"file":row.file,"state":state,
+        let mut data = json!({"id":row.id,"seq":row.seq,"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
             "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
             "steers":row.steers,"turn":turn.map(|r|&r.id),
             "approval":turn.and_then(|r|r.approvals.front()).map(|a|json!({"id":a.id,"text":a.text})),
