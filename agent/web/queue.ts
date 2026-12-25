@@ -38,18 +38,10 @@ function group(row: Row, showTitle: boolean) {
   return list
 }
 
-export function renderQueues(rows: Row[]) {
+export function renderQueues(rows: Row[], current?: Row) {
   const queued = rows.filter((row) => row.queue?.length)
   if (!queued.length && !previous) return
-  if (queued.length > 1) {
-    const order = rows.map((row) => row.session)
-    queued.sort((a, b) => order.indexOf(a.session) - order.indexOf(b.session))
-  }
-  const showTitle =
-    queued.length > 1 ||
-    queued.some((task) =>
-      rows.some((r) => r.seq > task.seq || (r.id !== task.id && r.state === 'working')),
-    )
+  const showTitle = queued.length > 1 || queued[0]?.session !== current?.session
   const signature = queued.length
     ? JSON.stringify(queued.map((r) => [r.id, r.turn, r.canStop, showTitle && r.title, r.project, r.queue]))
     : ''

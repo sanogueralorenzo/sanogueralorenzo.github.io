@@ -79,7 +79,14 @@ impl Store {
                 .is_some_and(|s| s.starts_with("agent-"));
             let mut row = Row::from_turn(key, &session.cwd, turn);
             if !first {
-                self.feed.rows.entry(row.id.clone()).or_insert(row);
+                if !self
+                    .feed
+                    .rows
+                    .values()
+                    .any(|r| r.key == *key && r.turn == row.turn)
+                {
+                    self.feed.rows.insert(row.id.clone(), row);
+                }
                 continue;
             }
             if let Some(prev) = self.feed.latest.get(key).map(|id| &self.feed.rows[id])
@@ -232,6 +239,46 @@ impl Host {
             store.feed.failure = problem;
             store.notify();
         }
+    }
+
+    pub async fn chat(&self, key: &str) -> Result<Value> {
+        let mut history = self.paging.lock().await;
+        let cached = self.store.lock().feed.latest.contains_key(key);
+        if !cached || history.pending.contains_key(key) {
+            let mut session = if let Some(session) = history.pending.get(key) {
+                session.clone()
+            } else {
+                let (provider, _) = key.split_once(':').context("Missing provider.")?;
+                if !self.store.lock().pins.contains_key(key) {
+                    self.refresh_pins(provider).await;
+                }
+                self.store
+                    .lock()
+                    .pins
+                    .get(key)
+                    .context("Conversation unavailable. Select another chat.")?
+                    .clone()
+            };
+            let (turns, next, goal) = self.turns(&mut session, None).await?;
+            let mut store = self.store.lock();
+            store.import(session, turns, next, goal, true);
+            store.sort_rows();
+            history.pending.remove(key);
+        }
+        drop(history);
+        let id = self
+            .store
+            .lock()
+            .feed
+            .latest
+            .get(key)
+            .cloned()
+            .context("Conversation unavailable.")?;
+        let row = self.message(&id).await?;
+        let mut store = self.store.lock();
+        let data = store.view(&row, 0, &self.config);
+        store.feed.trim();
+        Ok(data)
     }
 
     pub async fn reference(&self, id: &str) -> Result<Row> {

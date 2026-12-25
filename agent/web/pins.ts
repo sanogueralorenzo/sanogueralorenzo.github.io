@@ -3,8 +3,8 @@ import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
 import gemini from '@lobehub/icons-static-svg/icons/gemini-color.svg'
 import { Pin, PinOff } from 'lucide'
 import { api, type Row, type Shortcut, type Thread } from './connection'
-import { $, button, dialog, el, icon, previewText, sheet } from './ui'
-import { shortcut } from './composer'
+import { $, button, dialog, el, icon, sheet } from './ui'
+import { selectChat } from './composer'
 
 const menu = $('#pins')
 let pins: Shortcut[] = []
@@ -75,10 +75,10 @@ function showPins() {
     const row = el('div')
     row.append(
       threadButton(pin.key, pin, async () => {
-        const { text } = await api('pinPreview', { key: pin.key })
+        const chat = await api('chat', { key: pin.key })
         if (!dialog.open || !list.isConnected) return
         dialog.close()
-        shortcut(pin.key, previewText(text) || pin.title)
+        selectChat(chat)
       }),
       button('Unpin conversation', () => change(pin.key, false), PinOff),
     )

@@ -14,7 +14,7 @@ pub enum Action {
     Subscribe,
     Draft,
     History,
-    PinPreview,
+    Chat,
     Pin,
     Message,
     Image,
@@ -48,7 +48,6 @@ pub struct Input {
     pub action: Action,
     #[serde(default)]
     pub key: String,
-    pub anchor: Option<String>,
     pub subscription: Option<web_push::SubscriptionInfo>,
     #[serde(default)]
     pub code: String,
@@ -83,21 +82,16 @@ const GO_AHEAD: &str = "Yes, go ahead.";
 
 impl Host {
     pub async fn conversation(&self, input: &mut Input) -> Result<()> {
+        if self.config.shortcut(&input.text).is_some() {
+            input.key.clear();
+            return Ok(());
+        }
         if let Some(key) = input.session.take() {
-            let (_, _, message) = self.config.destination("", &input.text)?;
-            if message != input.text.trim() && self.config.project(message).is_some() {
-                return Ok(());
-            }
-            let mut store = self.store.lock();
-            if !store.threads.contains_key(&key) {
-                let session = store
-                    .pins
-                    .get(&key)
-                    .context("Conversation unavailable.")?
-                    .clone();
-                store.threads.entry(key.clone()).or_default().session = session;
-            }
-            let thread = &store.threads[&key];
+            let store = self.store.lock();
+            let thread = store
+                .threads
+                .get(&key)
+                .context("Conversation unavailable. Select it again before sending.")?;
             input.key = key;
             return route(input, thread);
         }
@@ -114,25 +108,9 @@ impl Host {
         let row = if let Some(row) = &resolved {
             row
         } else {
-            let (_, _, message) = self.config.destination("", &input.text)?;
-            if message != input.text.trim() {
+            let Some(row) = store.feed.recent().next() else {
                 return Ok(());
-            }
-            let row = match input.anchor.as_deref() {
-                Some("") => return Ok(()),
-                Some(id) => store.feed.row(id)?,
-                None => match store.feed.rows.values().last() {
-                    Some(row) => row,
-                    None => return Ok(()),
-                },
             };
-            if self
-                .config
-                .project(message)
-                .is_some_and(|folder| folder.to_string_lossy() != row.cwd)
-            {
-                return Ok(());
-            }
             row
         };
         input.key = row.key.clone();

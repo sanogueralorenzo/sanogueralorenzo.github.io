@@ -1,12 +1,10 @@
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use indexmap::IndexMap;
-use regex::Regex;
 use serde::Deserialize;
 use std::{
     collections::HashSet,
     env, fs,
     path::{Path, PathBuf},
-    sync::LazyLock,
 };
 
 #[derive(Default, Deserialize)]
@@ -31,7 +29,6 @@ pub struct Config {
     pub folder: PathBuf,
     projects: IndexMap<String, PathBuf>,
     commands: IndexMap<String, String>,
-    instances: IndexMap<String, String>,
 }
 
 fn path(home: &Path, value: &str) -> Result<PathBuf> {
@@ -139,24 +136,10 @@ impl Config {
                 },
             );
         }
-        let mut instances = IndexMap::new();
+        let base_commands = commands.clone();
         for (label, mut homes) in cfg.instances {
             let name = alias(&label)?;
-            let primary = homes
-                .shift_remove("defaultCommand")
-                .as_deref()
-                .map(resolve)
-                .transpose()?
-                .unwrap_or_else(|| default.clone());
-            ensure!(
-                !commands.contains_key(&name)
-                    && instances.insert(name.clone(), primary.clone()).is_none(),
-                "Ambiguous instance: {label}"
-            );
-            ensure!(
-                homes.contains_key(&primary),
-                "Missing {primary} home for {label}"
-            );
+            homes.shift_remove("defaultCommand");
             for (agent, value) in homes {
                 ensure!(
                     matches!(agent.as_str(), "codex" | "claude"),
@@ -171,8 +154,19 @@ impl Config {
                     known.insert(folder.clone()),
                     "Duplicate CLI home for {label}"
                 );
+                let provider = format!("{agent}-{name}");
+                for (command, base) in &base_commands {
+                    if base != &agent {
+                        continue;
+                    }
+                    let label = format!("{command}-{name}");
+                    ensure!(
+                        commands.insert(label.clone(), provider.clone()).is_none(),
+                        "Duplicate command: {label}"
+                    );
+                }
                 providers.insert(
-                    format!("{agent}-{name}"),
+                    provider,
                     Provider {
                         home: folder,
                         codex: agent == "codex",
@@ -187,7 +181,6 @@ impl Config {
             folder,
             projects,
             commands,
-            instances,
         })
     }
 
@@ -204,17 +197,21 @@ impl Config {
         if !key.is_empty() {
             return Ok((key.split(':').next().unwrap().to_owned(), &self.home, text));
         }
-        let (command, text) = prefix(text, &self.commands);
-        let (instance, text) = prefix(text, &self.instances);
-        let agent = match (command, instance) {
-            (cmd, Some((name, default))) => format!("{}-{name}", cmd.map_or(default, |(_, v)| v)),
-            (Some((_, agent)), None) => agent.clone(),
-            _ => self.default.clone(),
-        };
-        if text.is_empty() {
-            bail!("Enter a request after the command.")
+        if let Some((provider, folder, prompt)) = self.shortcut(text) {
+            return Ok((provider.into(), folder, prompt));
         }
-        Ok((agent, self.project(text).unwrap_or(&self.folder), text))
+        Ok((self.default.clone(), &self.folder, text))
+    }
+
+    pub fn shortcut<'a>(&'a self, text: &'a str) -> Option<(&'a str, &'a Path, &'a str)> {
+        let text = text.trim();
+        let mut words = text.split_whitespace();
+        let command = words.next()?;
+        let provider = self.commands.get(&command.to_ascii_lowercase())?;
+        let project = words.next()?;
+        let folder = self.projects.get(&project.to_ascii_lowercase())?;
+        let prompt = text[command.len()..].trim_start();
+        Some((provider, folder, prompt))
     }
 
     pub fn project_name<'a>(&'a self, cwd: &'a str) -> &'a str {
@@ -231,31 +228,5 @@ impl Config {
             return "~";
         }
         path.file_name().and_then(|s| s.to_str()).unwrap_or(cwd)
-    }
-
-    pub fn project(&self, text: &str) -> Option<&Path> {
-        static WORD: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"https?://\S+|[\p{L}\p{M}\p{N}_-]+").unwrap());
-        WORD.find_iter(&text.to_lowercase())
-            .find_map(|word| self.projects.get(word.as_str()))
-            .map(PathBuf::as_path)
-    }
-}
-
-fn prefix<'a, 'b>(
-    text: &'a str,
-    names: &'b IndexMap<String, String>,
-) -> (Option<(&'b String, &'b String)>, &'a str) {
-    let token = text.split_whitespace().next().unwrap_or_default();
-    let lower = token.to_ascii_lowercase();
-    let key = if names.contains_key(&lower) {
-        &lower
-    } else {
-        lower.strip_suffix([',', ':']).unwrap_or(&lower)
-    };
-    if let Some(i) = names.get_index_of(key) {
-        (names.get_index(i), text[token.len()..].trim_start())
-    } else {
-        (None, text)
     }
 }

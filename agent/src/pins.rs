@@ -81,38 +81,6 @@ impl Host {
         Ok(())
     }
 
-    pub async fn pin_preview(&self, key: &str) -> Result<Value> {
-        {
-            let store = self.store.lock();
-            store
-                .pins
-                .get(key)
-                .context("This conversation is no longer pinned.")?;
-            if let Some(id) = store.feed.latest.get(key) {
-                let row = store.feed.row(id)?;
-                if !row.answer.is_empty() || !row.text.is_empty() {
-                    return Ok(preview(&row.answer, &row.text));
-                }
-            }
-        }
-        let (provider, id) = key.split_once(':').context("Missing provider.")?;
-        let turn = if let Some(api) = self.codex.get(provider) {
-            api.read(id).await?
-        } else {
-            let config = self
-                .config
-                .providers
-                .get(provider)
-                .context("Provider unavailable.")?;
-            crate::claude::turns(&config.home, id, None, 1)
-                .await?
-                .0
-                .pop()
-        }
-        .context("Conversation unavailable.")?;
-        Ok(preview(&turn.answer, &turn.question))
-    }
-
     pub async fn pin(&self, id: &str, add: bool) -> Result<Value> {
         let key = {
             let store = self.store.lock();
@@ -135,9 +103,4 @@ impl Host {
         );
         Ok(json!({"pins":store.shortcuts(&self.config)}))
     }
-}
-
-fn preview(answer: &str, question: &str) -> Value {
-    let text = if answer.is_empty() { question } else { answer };
-    json!({"text":text.chars().take(400).collect::<String>()})
 }

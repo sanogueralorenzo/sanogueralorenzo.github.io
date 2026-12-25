@@ -21,6 +21,7 @@ const main = $('main'),
   active = $('#active')
 let rows: Row[] = []
 let focused: Row | undefined
+let restoring: string | undefined
 const share = new URL(location.href).searchParams.get('share')
 let computer = '',
   loaded = false,
@@ -80,24 +81,39 @@ function collapse() {
   past.replaceChildren()
   toggleLabel(false)
 }
-function focusChat(force = false) {
-  const target = replyTarget()
-  const selected = rows.find((r) => r.session === target || r.id === target) || rows[0]
+function focusChat(force = false, extra?: Row) {
+  const target = replyTarget() || (!force && older.length ? focused?.session : undefined)
+  const selected = target
+    ? rows.find((r) => r.session === target) || extra || (focused?.session === target ? focused : undefined)
+    : rows[0]
+  if (target && !selected && loaded && restoring !== target) {
+    restoring = target
+    api('chat', { key: target })
+      .then((row: Row) => {
+        if (replyTarget() === target) focusChat(true, row)
+      })
+      .catch(toast)
+  }
+  if (selected || !target) restoring = undefined
   const changed = focused?.id !== selected?.id
-  const follow = nearBottom() || !loaded || force
+  const follow = nearBottom() || force
   const offset = conversation.getBoundingClientRect().top
   const previous = focused
   focused = selected
-  feed.hidden = !selected
-  $('#empty').hidden = !!selected
+  renderQueues(rows, selected)
+  feed.hidden = !selected && !rows.length
+  $('#empty').hidden = !feed.hidden
+  renderRecent()
   if (!selected) {
     collapse()
+    delete current.dataset.session
     current.replaceChildren()
+    historyToggle.hidden = true
     return
   }
   if (changed) collapse()
   historyToggle.hidden = !selected.earlier
-  renderRecent()
+  current.dataset.session = selected.session
   if (previous !== selected) {
     const old = changed ? undefined : current.querySelector('article') || undefined
     const open = old?.querySelector<HTMLElement>('.revealed')?.dataset.message
@@ -129,7 +145,6 @@ function render(data: Updates) {
     updated.set(row.id, row)
   }
   rows = data.recent.flatMap((id) => updated.get(id) || [])
-  renderQueues(rows)
   const working = rows.filter((r) => r.state === 'working')
   active.hidden = !working.length
   active.textContent = working.some((r) => r.approval)
@@ -155,8 +170,9 @@ function render(data: Updates) {
       ),
     )
   }
-  focusChat()
+  const first = !loaded
   loaded = true
+  focusChat(first)
   locate()
 }
 icon(browse, 'Recent chats', ChevronUp)
@@ -245,7 +261,7 @@ function start() {
     status.textContent = value
     status.hidden = !value
   })
-  initComposer(share, () => focusChat(true)).catch(toast)
+  initComposer(share, (row) => focusChat(true, row)).catch(toast)
 }
 async function pair(code: string) {
   try {

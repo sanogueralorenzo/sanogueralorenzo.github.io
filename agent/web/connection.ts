@@ -5,7 +5,6 @@ export type Row = Thread & {
   session: string
   progress?: string
   earlier: boolean
-  seq: number
   id: string
   text: string
   answer: string
