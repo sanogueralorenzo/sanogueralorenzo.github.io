@@ -366,7 +366,7 @@ impl Host {
         let mut store = self.store.lock();
         let items = loaded
             .into_iter()
-            .map(|row| Ok(store.view(&row?, 0)))
+            .map(|row| Ok(store.view(&row?, 0, &self.config)))
             .collect::<Result<Vec<_>>>()?;
         store.feed.trim();
         Ok(json!({"items":items,"more":more}))

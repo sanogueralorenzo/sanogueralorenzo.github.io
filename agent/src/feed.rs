@@ -259,7 +259,7 @@ impl Feed {
 }
 
 impl Store {
-    pub fn view(&self, row: &Row, since: u64) -> Value {
+    pub fn view(&self, row: &Row, since: u64, config: &crate::Config) -> Value {
         let current = self.feed.latest.get(&row.key) == Some(&row.id);
         let session = self.threads.get(&row.key);
         let thread = session.filter(|_| current);
@@ -269,7 +269,7 @@ impl Store {
         } else {
             &row.state
         };
-        let mut data = json!({"id":row.id,"session":row.key,"title":session.map(|t|&t.session.title),
+        let mut data = json!({"id":row.id,"session":row.key,"project":config.project_name(&row.cwd),"title":session.map(|t|&t.session.title),
             "progress":turn.filter(|t|t.busy).map(|t|&t.progress),"seq":row.seq,"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
             "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
             "steers":row.steers,"turn":turn.map(|r|&r.id),

@@ -25,7 +25,7 @@ impl Host {
                                 row.revision > since
                             }
                         })
-                        .map(|(_, row)| store.view(row, since))
+                        .map(|(_, row)| store.view(row, since, &self.config))
                         .collect::<Vec<_>>();
                     let active = store.threads.values().any(|t| t.watching());
                     let mut data = json!({
@@ -38,7 +38,7 @@ impl Host {
                         data["computer"] = json!(self.computer);
                     }
                     if since < store.pins_changed {
-                        data["pins"] = json!(store.shortcuts());
+                        data["pins"] = json!(store.shortcuts(&self.config));
                     }
                     since = store.version;
                     (data.to_string() + "\n", active)

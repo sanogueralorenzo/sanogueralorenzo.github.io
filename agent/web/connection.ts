@@ -1,8 +1,8 @@
 export type Goal = { status: string; objective: string; createdAt: number }
-export type Shortcut = { key: string; title: string }
-export type Row = {
+export type Thread = { title: string; project: string }
+export type Shortcut = Thread & { key: string }
+export type Row = Thread & {
   session: string
-  title: string
   progress?: string
   seq: number
   id: string

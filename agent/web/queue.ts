@@ -9,7 +9,7 @@ let previous = ''
 function group(row: Row, showTitle: boolean) {
   const list = el('div', 'queue')
   if (showTitle) {
-    const title = threadButton(row.session, row.title, () =>
+    const title = threadButton(row.session, row, () =>
       document.getElementById('m-' + row.id)?.scrollIntoView({ block: 'center' }),
     )
     title.className = 'queue-title'
@@ -52,7 +52,7 @@ export function renderQueues(rows: Row[]) {
       rows.some((r) => r.seq > task.seq || (r.id !== task.id && r.state === 'working')),
     )
   const signature = queued.length
-    ? JSON.stringify(queued.map((r) => [r.id, r.turn, r.canStop, showTitle && r.title, r.queue]))
+    ? JSON.stringify(queued.map((r) => [r.id, r.turn, r.canStop, showTitle && r.title, r.project, r.queue]))
     : ''
   if (signature === previous) return
   const follow = panel.scrollHeight - panel.scrollTop <= panel.clientHeight + 1

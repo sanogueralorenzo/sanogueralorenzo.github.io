@@ -2,7 +2,7 @@ import claude from '@lobehub/icons-static-svg/icons/claude-color.svg'
 import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
 import gemini from '@lobehub/icons-static-svg/icons/gemini-color.svg'
 import { Pin, PinOff } from 'lucide'
-import { api, type Row, type Shortcut } from './connection'
+import { api, type Row, type Shortcut, type Thread } from './connection'
 import { $, button, dialog, el, icon, previewText, sheet } from './ui'
 import { shortcut } from './composer'
 
@@ -19,9 +19,21 @@ function providerIcon(key: string) {
   return img
 }
 
-export function threadButton(key: string, title: string, action: () => unknown) {
+function threadLabel(key: string, { title, project }: Thread) {
+  const name = el('span', '', title || 'Untitled conversation')
+  name.title = title
+  const label = [providerIcon(key), name]
+  if (project) {
+    const folder = el('span', 'project', '· ' + project)
+    folder.title = project
+    label.push(folder)
+  }
+  return label
+}
+
+export function threadButton(key: string, thread: Thread, action: () => unknown) {
   const b = button('', action)
-  b.append(providerIcon(key), el('span', '', title || 'Untitled conversation'))
+  b.append(...threadLabel(key, thread))
   return b
 }
 
@@ -38,15 +50,12 @@ async function change(key: string, allow: boolean) {
 
 export function context(row: Row) {
   const line = el('div', 'context')
-  const name = row.title || 'Untitled conversation'
-  const title = el('span', '', name)
-  title.title = name
   const pin = button('Pin conversation', () =>
     pin.getAttribute('aria-pressed') === 'true' ? change(row.session, false) : change(row.id, true),
   )
   pin.dataset.pin = row.session
   mark(pin)
-  line.append(providerIcon(row.session), title, pin)
+  line.append(...threadLabel(row.session, row), pin)
   return line
 }
 
@@ -65,7 +74,7 @@ function showPins() {
   for (const pin of pins) {
     const row = el('div')
     row.append(
-      threadButton(pin.key, pin.title, async () => {
+      threadButton(pin.key, pin, async () => {
         const { text } = await api('pinPreview', { key: pin.key })
         if (!dialog.open || !list.isConnected) return
         dialog.close()

@@ -135,7 +135,11 @@ function render(data: Updates, prepend = false) {
     sheet(
       'In progress',
       ...working.map((r) =>
-        threadButton(r.session, (r.approval ? 'Approval · ' : '') + r.title, () => jumpTo(r)),
+        threadButton(
+          r.session,
+          r.approval ? { title: 'Approval · ' + r.title, project: r.project } : r,
+          () => jumpTo(r),
+        ),
       ),
     )
   }

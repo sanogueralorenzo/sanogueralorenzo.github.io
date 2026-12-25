@@ -208,10 +208,16 @@ h3 {
 #sheet button img {
   flex-shrink: 0;
 }
-.context span {
+.context span,
+.project {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.project {
+  flex-shrink: 0;
+  max-width: 38%;
+  color: var(--sub);
 }
 .context button {
   padding: 6px;
@@ -233,6 +239,7 @@ h3 {
   align-items: center;
 }
 .shortcuts button:first-child {
+  min-width: 0;
   text-align: left;
   justify-content: start;
   flex: 1;

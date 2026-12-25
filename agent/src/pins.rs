@@ -25,7 +25,7 @@ impl Store {
         }
     }
 
-    pub fn shortcuts(&self) -> Vec<Value> {
+    pub fn shortcuts(&self, config: &crate::Config) -> Vec<Value> {
         self.pins
             .iter()
             .rev()
@@ -34,7 +34,7 @@ impl Store {
                     .threads
                     .get(key)
                     .map_or(&pin.title, |t| &t.session.title);
-                json!({"key":key,"title":title})
+                json!({"key":key,"title":title,"project":config.project_name(&pin.cwd)})
             })
             .collect()
     }
@@ -96,7 +96,7 @@ impl Host {
         self.access.write("pins.json", &pins)?;
         store.pins = pins;
         store.pins_changed = store.notify();
-        Ok(json!({"pins":store.shortcuts()}))
+        Ok(json!({"pins":store.shortcuts(&self.config)}))
     }
 }
 

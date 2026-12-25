@@ -217,6 +217,22 @@ impl Config {
         Ok((agent, self.project(text).unwrap_or(&self.folder), text))
     }
 
+    pub fn project_name<'a>(&'a self, cwd: &'a str) -> &'a str {
+        let path = Path::new(cwd);
+        if let Some((name, _)) = self
+            .projects
+            .iter()
+            .filter(|(_, folder)| path.starts_with(folder))
+            .max_by_key(|(_, folder)| folder.components().count())
+        {
+            return name;
+        }
+        if path == self.home {
+            return "~";
+        }
+        path.file_name().and_then(|s| s.to_str()).unwrap_or(cwd)
+    }
+
     pub fn project(&self, text: &str) -> Option<&Path> {
         static WORD: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"https?://\S+|[\p{L}\p{M}\p{N}_-]+").unwrap());
