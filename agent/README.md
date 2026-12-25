@@ -17,7 +17,7 @@ For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS en
 
 The latest 10 exchanges load first. Final replies support Markdown, links, images and highlighted code. Tap to load images from external sites. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” While Codex works, edit, remove or steer queued follow-ups. Type `/goal` followed by an objective to set a Codex goal.
 
-Hover over a reply or tap it to see the provider icon and thread title. Pin a conversation to keep it in a separate list. Choose its title to preview the latest message and reply. While work runs, select the activity indicator to jump to a task.
+Hover over a reply or tap it to see the provider icon and thread title. Pin a conversation to keep it in a separate list. Choose its title to preview the latest message and reply. Select the activity indicator to jump to a task. Tap a progress preview to read the full update.
 
 Enable result and approval notifications in Settings on each device. On iPhone or iPad, open Agent from the Home Screen first.
 

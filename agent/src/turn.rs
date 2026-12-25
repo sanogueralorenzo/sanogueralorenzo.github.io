@@ -123,6 +123,7 @@ impl Thread {
     pub fn finish(&mut self, error: &str, stopped: bool) {
         if let Some(t) = self.turn.as_mut().filter(|t| t.busy) {
             t.busy = false;
+            t.progress = String::new();
             t.stopped = stopped;
             t.error = error.into();
             if stopped {

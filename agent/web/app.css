@@ -269,7 +269,7 @@ article {
   width: fit-content;
   max-width: 100%;
 }
-article:has(> .assistant:last-child) {
+article:has(> :is(.assistant, .state):last-child) {
   padding-bottom: 0;
 }
 .bubble {
@@ -322,11 +322,11 @@ article:has(> .assistant:last-child) {
   --action-opacity: 0;
   --action-events: none;
 }
-[data-message] button:not(.reference, .load-image, .attachment button) {
+[data-message] button:not(.working, .reference, .load-image, .attachment button) {
   opacity: var(--action-opacity);
   pointer-events: var(--action-events);
 }
-[data-message]:is(.revealed, :has(button:focus-visible)) {
+[data-message]:is(.revealed, :has(button:focus-visible, .working[aria-expanded='true'])) {
   --action-opacity: 1;
   --action-events: auto;
 }
@@ -340,7 +340,7 @@ article:has(> .assistant:last-child) {
   [data-message] {
     cursor: pointer;
   }
-  [data-message] button:not(.reference, .load-image, .attachment button) {
+  [data-message] button:not(.working, .reference, .load-image, .attachment button) {
     min-width: 40px;
     min-height: 40px;
   }
@@ -388,9 +388,27 @@ article:has(> .assistant:last-child) {
   width: fit-content;
   max-width: 100%;
   flex-wrap: wrap;
+  row-gap: 0;
+  margin: 0;
 }
 .state .context {
   max-width: 100%;
+}
+.state > button.working {
+  flex: 0 0 100%;
+  display: block;
+  min-width: 0;
+  text-align: left;
+  padding: 6px 0;
+  background: none;
+  color: var(--sub);
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.state > button.working[aria-expanded='true'] {
+  white-space: pre-wrap;
 }
 .state > button,
 .queue button {

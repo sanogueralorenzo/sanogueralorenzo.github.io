@@ -140,48 +140,15 @@ impl Codex {
             match (method, p.item) {
                 ("turn/started", _) => {}
                 ("item/started", Some(item @ Item::UserMessage { .. })) => run.append(item),
-                ("item/started", Some(item)) => {
-                    let progress = match item {
-                        Item::CommandExecution => "Running a command",
-                        Item::FileChange => "Editing files",
-                        Item::WebSearch => "Searching the web",
-                        Item::ImageGeneration { .. } => "Generating an image",
-                        Item::McpToolCall | Item::DynamicToolCall => "Using a tool",
-                        Item::Plan => "Planning",
-                        Item::AgentMessage { phase, .. }
-                            if phase.as_deref() != Some("commentary") =>
-                        {
-                            "Writing the answer"
-                        }
-                        _ => return,
-                    };
-                    if run.progress == progress {
-                        return;
-                    }
-                    run.progress = progress.into();
-                }
-                (
-                    "item/completed",
-                    Some(Item::AgentMessage {
-                        text,
-                        phase: Some(phase),
-                    }),
-                ) if phase == "commentary" => {
-                    run.progress = text
-                        .split_whitespace()
-                        .take(40)
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                        .chars()
-                        .take(240)
-                        .collect();
-                }
                 (
                     "item/completed",
                     Some(item @ (Item::ImageGeneration { .. } | Item::AgentMessage { .. })),
                 ) => {
+                    let commentary = matches!(&item, Item::AgentMessage { phase: Some(phase), .. } if phase == "commentary");
                     run.append(item);
-                    return;
+                    if !commentary {
+                        return;
+                    }
                 }
                 ("turn/completed", _) if run.id == turn_id => {
                     let Some(turn) = p.turn else { return };

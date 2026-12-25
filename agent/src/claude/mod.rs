@@ -97,6 +97,7 @@ pub async fn send(
         drop(stdin);
         let mut uuid = String::new();
         let mut answer = String::new();
+        let mut pending = String::new();
         let (mut stopped, mut error) = (
             false,
             "Claude disconnected. Check the host login.".to_owned(),
@@ -126,23 +127,21 @@ pub async fn send(
             } = v
             {
                 uuid = value;
-                if let Some(name) = message["content"]
-                    .as_array()
-                    .and_then(|items| items.iter().find(|v| v["type"] == "tool_use"))
-                    .and_then(|v| v["name"].as_str())
-                {
-                    let progress = match name {
-                        "Read" | "Glob" | "Grep" => "Reading files",
-                        "Write" | "Edit" | "MultiEdit" => "Editing files",
-                        "Bash" => "Running a command",
-                        "WebSearch" | "WebFetch" => "Searching the web",
-                        _ => "Using a tool",
-                    };
-                    let mut store = host.store.lock();
-                    if let Some(turn) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut())
-                        && turn.progress != progress
+                let Some(items) = message["content"].as_array() else {
+                    continue;
+                };
+                for item in items {
+                    if item["type"] == "text"
+                        && let Some(text) = item["text"].as_str()
                     {
-                        turn.progress = progress.into();
+                        pending = text.to_owned();
+                    }
+                }
+                if items.iter().any(|item| item["type"] == "tool_use") && !pending.trim().is_empty()
+                {
+                    let mut store = host.store.lock();
+                    if let Some(turn) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut()) {
+                        turn.progress = std::mem::take(&mut pending);
                         store.changed(&key, false);
                     }
                 }

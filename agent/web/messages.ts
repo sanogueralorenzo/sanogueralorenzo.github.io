@@ -124,12 +124,24 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     state.dataset.message = 'state'
     state.setAttribute('role', 'status')
     const labels: Record<string, string> = {
-      working: row.progress || 'Working',
+      working: 'Working',
       stopped: 'Stopped',
       reconnecting: 'Reconnecting',
       failed: 'Couldn’t finish',
     }
-    state.append(el('span', row.state, approval ? 'Waiting for approval' : labels[row.state]))
+    const progress = row.state === 'working' && !approval && row.progress?.trim()
+    if (progress) {
+      const line = el('button', 'working', 'Working · ' + progress)
+      line.type = 'button'
+      line.ariaExpanded = previous?.querySelector('.working')?.ariaExpanded || 'false'
+      line.onclick = () => {
+        line.ariaExpanded = String(line.ariaExpanded !== 'true')
+        if (line.ariaExpanded === 'true') state.scrollIntoView({ block: 'nearest' })
+      }
+      state.append(line)
+    } else {
+      state.append(el('span', row.state, approval ? 'Waiting for approval' : labels[row.state]))
+    }
     if (row.canStop) state.append(button('Stop', () => call('stop'), Square, true))
     if (row.state === 'stopped' && row.turn)
       state.append(

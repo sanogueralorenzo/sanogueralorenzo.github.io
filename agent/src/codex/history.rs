@@ -58,12 +58,6 @@ pub(super) enum Item {
         text: String,
         phase: Option<String>,
     },
-    CommandExecution,
-    FileChange,
-    WebSearch,
-    McpToolCall,
-    DynamicToolCall,
-    Plan,
     #[serde(other)]
     Other,
 }
@@ -111,8 +105,12 @@ impl Turn {
                     }
                 }
             }
-            Item::AgentMessage { text, phase } if phase.as_deref() != Some("commentary") => {
-                self.answer = text
+            Item::AgentMessage { text, phase } => {
+                if phase.as_deref() != Some("commentary") {
+                    self.answer = text;
+                } else if self.busy && !text.trim().is_empty() {
+                    self.progress = text;
+                }
             }
             Item::ImageGeneration { id, status } if status == "completed" => {
                 self.images.push(Image {
