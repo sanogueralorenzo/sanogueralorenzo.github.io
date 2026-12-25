@@ -603,6 +603,8 @@ footer {
 }
 #dock {
   grid-area: 2 / 1;
+  justify-self: center;
+  width: 100%;
   display: flex;
   flex-direction: column-reverse;
   overflow-y: auto;
@@ -610,6 +612,24 @@ footer {
   background: var(--muted);
   border-radius: 27px;
   box-shadow: 0 3px 14px var(--lift);
+}
+#dock:has(#queues:empty + .compact) {
+  width: min(100%, 224px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #dock {
+    transition: width 180ms ease-out;
+  }
+}
+@media (max-width: 799px) {
+  footer:has(#queues:empty + .compact) #jump {
+    position: absolute;
+    grid-area: 2 / 1;
+    right: 0;
+  }
+  footer:has(#jump:not([hidden])) #dock:has(#queues:empty + .compact) {
+    width: min(100% - 88px, 224px);
+  }
 }
 #queues:empty {
   display: none;
@@ -694,7 +714,29 @@ footer {
 #compose {
   align-items: flex-end;
 }
-#compose:has(textarea:not(:placeholder-shown), #send:not([hidden])) #switch-chat {
+#composer.compact {
+  padding: 2px 4px;
+  background: var(--muted);
+  border-color: transparent;
+}
+.compact #compose {
+  justify-content: center;
+  gap: 0;
+}
+.compact #compose button {
+  flex: 0 1 53px;
+  height: 48px;
+  border-radius: 24px;
+  color: var(--ink);
+}
+.compact #compose #mic {
+  color: var(--accent);
+}
+.compact #compose button:is(:hover, :focus-visible) {
+  background: var(--edge);
+}
+.compact #compose textarea,
+#composer:not(.compact) :is(#keyboard, #switch-chat) {
   display: none;
 }
 #compose textarea {
@@ -716,9 +758,18 @@ input::placeholder {
 #record button {
   padding: 8px;
 }
-#attach {
-  background: var(--muted);
-  color: var(--ink);
+#record {
+  min-height: 36px;
+}
+#record canvas {
+  flex: 1;
+  width: 0;
+  height: 26px;
+  color: var(--accent);
+}
+#record time {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 #record span,
 #file span,

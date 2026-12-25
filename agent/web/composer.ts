@@ -5,6 +5,7 @@ import {
   createElement,
   FileText,
   Images,
+  Keyboard,
   Mic,
   Plus,
   Reply,
@@ -13,10 +14,13 @@ import {
   X,
 } from 'lucide'
 import { api, type Row } from './connection'
+import { waveform } from './waveform'
 import { $, button, el, icon, toast, dialog, sheet, previewText } from './ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
+const compose = $('#compose')
+const mic = $<HTMLButtonElement>('#mic')
 const fileBox = $('#file'),
   target = $('#target'),
   send = $<HTMLButtonElement>('#send')
@@ -34,11 +38,22 @@ let preview = ''
 let recorder: MediaRecorder | undefined
 let disposition = 'cancel'
 text.value = draft.text || ''
-function refresh() {
+function layout() {
+  const compact = !compose.hidden && !text.value && !attachment && !reply?.id && document.activeElement !== text
+  composer.classList.toggle('compact', compact)
+  if (compact || compose.hidden) return
   text.style.height = 'auto'
-  text.style.height = text.scrollHeight + 'px'
+  if (text.value) text.style.height = text.scrollHeight + 'px'
+}
+function write() {
+  composer.classList.remove('compact')
+  text.focus({ preventScroll: true })
+  layout()
+}
+function refresh() {
   send.hidden = !text.value.trim() && !attachment
   send.disabled = submitting
+  layout()
   localStorage.draft = JSON.stringify({ text: text.value, reply, request, session: anchor })
 }
 function currentSession() {
@@ -83,7 +98,7 @@ function focusReply(row?: Row) {
   renderTarget()
   targetChanged(row)
   changed()
-  text.focus()
+  if (reply?.id) write()
 }
 async function encode(file: File) {
   const reader = new FileReader()
@@ -162,6 +177,7 @@ async function submit() {
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
     if (request === sending) {
       text.value = ''
+      text.blur()
       clearTarget()
       if (file) await attach()
     }
@@ -201,16 +217,22 @@ async function record(dictate: boolean) {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
     throw Error('Recording requires HTTPS and microphone access.')
   const destination = replyTarget() || currentSession()
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-  const bar = $('#record'),
-    compose = $('#compose')
+  if (mic.disabled || recorder) return
+  mic.disabled = true
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).finally(() => {
+    mic.disabled = false
+  })
+  const bar = $('#record')
   let timer = 0
+  let stopWaveform: (() => void) | undefined
   const reset = () => {
     clearInterval(timer)
+    stopWaveform?.()
     stream.getTracks().forEach((t) => t.stop())
     recorder = undefined
     compose.hidden = false
     bar.hidden = true
+    layout()
   }
   try {
     const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) =>
@@ -225,16 +247,13 @@ async function record(dictate: boolean) {
       disposition = action
       rec.stop()
     }
-    const meter = el('span')
+    const meter = el('time')
+    const wave = el('canvas')
+    wave.setAttribute('aria-hidden', 'true')
     const start = Date.now()
     function tick() {
       const seconds = Math.floor((Date.now() - start) / 1000)
-      meter.textContent =
-        (dictate ? 'Dictating' : 'Recording') +
-        ' · ' +
-        Math.floor(seconds / 60) +
-        ':' +
-        String(seconds % 60).padStart(2, '0')
+      meter.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
       if (seconds >= 120) stop('review')
     }
     rec.ondataavailable = (e) => parts.push(e.data)
@@ -258,6 +277,7 @@ async function record(dictate: boolean) {
           return
         }
         compose.hidden = true
+        layout()
         bar.hidden = false
         bar.replaceChildren(el('span', '', 'Transcribing…'))
         const res = await api('dictate', blob)
@@ -265,7 +285,7 @@ async function record(dictate: boolean) {
         text.value = [text.value.trimEnd(), res.text.trim()].filter(Boolean).join(' ')
         changed()
         if (action === 'send') {
-          if (destination === replyTarget()) await submit()
+          if (destination === (replyTarget() || currentSession())) await submit()
           else toast('The chat changed. Review your dictation before sending.')
         }
       } catch (e) {
@@ -278,6 +298,7 @@ async function record(dictate: boolean) {
     }
     bar.replaceChildren(
       button('Cancel recording', () => stop('cancel'), X),
+      wave,
       meter,
       button(dictate ? 'Review dictation' : 'Attach recording', () => stop('review'), Square),
     )
@@ -288,9 +309,11 @@ async function record(dictate: boolean) {
     }
     rec.start()
     tick()
-    timer = window.setInterval(tick, 250)
+    timer = window.setInterval(tick, 1000)
     compose.hidden = true
     bar.hidden = false
+    layout()
+    stopWaveform = waveform(stream, wave)
   } catch (e) {
     reset()
     throw e
@@ -299,11 +322,13 @@ async function record(dictate: boolean) {
 export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
   targetChanged = onTarget
   icon($('#attach'), 'Add attachment', Plus)
-  icon($('#mic'), 'Dictate', Mic)
+  icon($('#keyboard'), 'Type a message', Keyboard)
+  icon(mic, 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
   renderTarget()
   refresh()
-  $('#mic').onclick = () => record(true).catch(toast)
+  $('#keyboard').onclick = write
+  mic.onclick = () => record(true).catch(toast)
   $('#attach').onclick = () =>
     sheet(
       'Add attachment',
@@ -318,8 +343,33 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
     void submit()
   }
   text.oninput = changed
+  text.onblur = layout
+  document.addEventListener('pointerdown', (e) => {
+    if (document.activeElement === text && e.target instanceof Node && !composer.contains(e.target))
+      text.blur()
+  })
+  compose.onmousedown = (e) => {
+    if (document.activeElement === text && e.target !== text) e.preventDefault()
+  }
+  let width = 0
+  new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width === width) return
+    width = entry.contentRect.width
+    if (width && text.value) layout()
+  }).observe(text)
+  const viewport = window.visualViewport
+  if (viewport && matchMedia('(pointer: coarse)').matches) {
+    let height = viewport.height
+    viewport.addEventListener('resize', () => {
+      if (viewport.height > height + 100 && !text.value && !attachment && !reply?.id) text.blur()
+      height = viewport.height
+    })
+  }
   text.onkeydown = (e) => {
-    if (e.key === 'Escape') clearTarget()
+    if (e.key === 'Escape') {
+      clearTarget()
+      text.blur()
+    }
     if (
       e.key === 'Enter' &&
       !e.isComposing &&

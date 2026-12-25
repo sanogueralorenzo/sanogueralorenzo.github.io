@@ -60,7 +60,7 @@
       <div id="status" role="status" hidden></div>
       <div id="dock">
         <div id="queues" role="region" aria-label="Queued messages"></div>
-        <form id="composer">
+        <form id="composer" class="compact">
           <div id="target" hidden></div>
           <div id="file" hidden></div>
           <div id="compose">
@@ -72,6 +72,7 @@
               maxlength="32000"
             ></textarea>
             <button type="button" id="switch-chat" aria-haspopup="dialog"></button>
+            <button type="button" id="keyboard"></button>
             <button type="button" id="mic" aria-label="Dictate"></button>
             <button class="primary" id="send" aria-label="Send" hidden></button>
           </div>
