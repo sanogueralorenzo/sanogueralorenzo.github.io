@@ -3,6 +3,7 @@ use crate::{
     Access,
     codex::goals::Goal,
     now,
+    server::GO_AHEAD,
     sessions::Store,
     turn::{Image, Session, Thread, Turn},
 };
@@ -200,6 +201,18 @@ impl Feed {
             "CREATE TABLE IF NOT EXISTS feed(id TEXT PRIMARY KEY, record TEXT NOT NULL)",
         )?;
         import(&mut db, access)?;
+        if db.query_row("PRAGMA user_version", [], |r| r.get::<_, i32>(0))? == 1 {
+            let tx = db.transaction()?;
+            tx.execute(
+                "UPDATE feed SET record=json_set(record,'$.text',?1)
+                 WHERE json_extract(record,'$.key')=''
+                 AND json_extract(record,'$.text') GLOB ?2
+                 AND substr(json_extract(record,'$.text'),instr(json_extract(record,'$.text'),char(10)||char(10))+2)=?1",
+                params![GO_AHEAD, "In reply to this earlier assistant message:\n> *"],
+            )?;
+            tx.pragma_update(None, "user_version", 2)?;
+            tx.commit()?;
+        }
         db.execute_batch(
             "CREATE INDEX IF NOT EXISTS feed_thread ON feed(json_extract(record,'$.key'));
              CREATE INDEX IF NOT EXISTS feed_pending ON feed(id)
@@ -342,7 +355,7 @@ impl Feed {
 }
 
 impl Store {
-    fn message(&self, id: &str) -> Result<Row> {
+    pub fn message(&self, id: &str) -> Result<Row> {
         if let Some(row) = self.feed.rows.get(id) {
             return Ok(row.clone());
         }

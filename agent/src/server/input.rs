@@ -70,10 +70,15 @@ pub struct Input {
     pub allow: bool,
 }
 
+pub const GO_AHEAD: &str = "Yes, go ahead.";
+
 impl Host {
     pub async fn conversation(&self, input: &mut Input) -> Result<()> {
         let explicit = !input.key.is_empty();
-        let resolved = if explicit {
+        let reaction = explicit && input.text.trim() == GO_AHEAD && input.shared.is_none();
+        let resolved = if reaction {
+            Some(self.store.lock().message(&input.key)?)
+        } else if explicit {
             Some(self.message(&input.key).await?)
         } else {
             None
@@ -97,6 +102,8 @@ impl Host {
         input.key = row.key.clone();
         if explicit {
             input.parent = row.id.clone();
+        }
+        if explicit && !reaction {
             if input.reply_to_user {
                 input.quote.clone_from(&row.text);
             } else if store.feed.latest.get(&row.key) != Some(&row.id) {

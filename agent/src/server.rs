@@ -10,7 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use futures_util::StreamExt;
-pub use input::{Action, Input};
+pub use input::{Action, GO_AHEAD, Input};
 use serde_json::json;
 use std::{sync::Arc, time::Duration};
 
