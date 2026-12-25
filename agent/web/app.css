@@ -197,12 +197,7 @@ h3 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-#current {
-  margin-block: auto;
-}
-#past:not(:empty) ~ #current {
-  margin-block: 0;
+  margin-bottom: auto;
 }
 #conversation nav button {
   gap: 5px;
