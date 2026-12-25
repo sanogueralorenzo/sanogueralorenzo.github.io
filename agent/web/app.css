@@ -126,9 +126,16 @@ header {
   width: 23px;
   height: 23px;
 }
+#active,
+#browse {
+  gap: 5px;
+  font-size: 13px;
+}
 #active {
   color: var(--accent);
-  font-size: 13px;
+}
+#active small {
+  display: none;
 }
 main {
   overflow-y: auto;
@@ -192,23 +199,16 @@ h3 {
   min-height: 100%;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
 }
-#conversation nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: auto;
-}
-#conversation nav button {
+#history {
+  align-self: center;
   gap: 5px;
   font-size: 13px;
 }
-#conversation nav svg {
+#history svg {
   width: 16px;
   height: 16px;
-}
-#history {
-  margin-left: auto;
 }
 #recent {
   padding-bottom: 12px;
@@ -241,13 +241,13 @@ h3 {
   gap: 6px;
   color: var(--sub);
   font-size: 12px;
-  min-height: 32px;
   min-width: 0;
   opacity: var(--action-opacity);
   pointer-events: var(--action-events);
 }
 #recent img,
 .context img,
+#target img,
 #sheet button img {
   flex-shrink: 0;
 }
@@ -264,8 +264,8 @@ h3 {
   color: var(--sub);
 }
 .context button {
-  padding: 6px;
-  min-height: 28px;
+  padding: 4px 6px;
+  min-height: 24px;
 }
 .context svg,
 #pins svg {
@@ -353,8 +353,8 @@ article:has(> :is(.assistant, .state):last-child) {
 }
 .user > button,
 .actions button {
-  min-height: 32px;
-  padding: 7px;
+  min-height: 26px;
+  padding: 4px 7px;
 }
 .actions svg,
 .user svg,
@@ -383,6 +383,20 @@ article:has(> :is(.assistant, .state):last-child) {
 @media (hover: none) {
   [data-message] {
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  [data-message]:not(.revealed, :has(button:focus-visible, .working[aria-expanded='true'])) {
+    .context,
+    .actions {
+      height: 16px;
+      overflow: clip;
+    }
+    .actions {
+      height: 10px;
+    }
+    &.state > button:not(.working) {
+      position: absolute;
+    }
   }
   [data-message] button:not(.working, .reference, .load-image, .attachment button) {
     min-width: 40px;
@@ -398,7 +412,7 @@ article:has(> :is(.assistant, .state):last-child) {
   font-size: 14px;
 }
 .actions {
-  margin: 5px 0 0 -6px;
+  margin: 1px 0 0 -6px;
 }
 .working:before,
 #record span:before {
@@ -432,7 +446,7 @@ article:has(> :is(.assistant, .state):last-child) {
   flex: 0 0 100%;
 }
 .state > button.working {
-  flex: 0 0 100%;
+  flex: 1;
   display: block;
   min-width: 0;
   text-align: left;
@@ -621,17 +635,28 @@ pre code {
 }
 footer {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   padding-block: 7px calc(21px + env(safe-area-inset-bottom));
 }
 #jump {
-  position: absolute;
-  top: -40px;
-  left: calc(50% - 18px);
+  grid-area: 2 / 2;
+  align-self: end;
+  margin: 0 0 8px 8px;
   background: var(--paper);
   border: 1px solid var(--edge);
   box-shadow: 0 2px 12px var(--lift);
 }
+@media (min-width: 800px) {
+  #jump {
+    position: absolute;
+    grid-area: 2 / 1 / 3 / 2;
+    left: 100%;
+    bottom: 0;
+  }
+}
 #dock {
+  grid-area: 2 / 1;
   background: var(--muted);
   border-radius: 27px;
 }
@@ -742,13 +767,22 @@ input::placeholder {
 }
 #record span,
 #file span,
-#target span {
-  flex: 1;
+#target span:not(.project) {
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 14px;
+}
+#record span,
+#file span {
+  flex: 1;
+}
+#target button {
+  margin-left: auto;
+}
+#target .project {
+  font-size: 13px;
 }
 #target,
 #file {
@@ -774,6 +808,7 @@ input::placeholder {
   height: 40px;
 }
 #status {
+  grid-column: 1 / -1;
   font-size: 13px;
   text-align: center;
   color: var(--sub);
@@ -845,8 +880,17 @@ dialog textarea {
     padding-inline: 12px;
   }
   header {
+    gap: 2px;
     padding-block: calc(9px + env(safe-area-inset-top)) 7px;
     padding-left: 18px;
+  }
+  #browse span,
+  #active span {
+    display: none;
+  }
+  #active small {
+    display: inline;
+    font-size: 13px;
   }
   #home {
     font-size: 24px;

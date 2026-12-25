@@ -1,35 +1,10 @@
-import claude from '@lobehub/icons-static-svg/icons/claude-color.svg'
-import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
-import gemini from '@lobehub/icons-static-svg/icons/gemini-color.svg'
 import { Pin, PinOff } from 'lucide'
 import { api, type Row, type Shortcut, type Thread } from './connection'
-import { $, button, dialog, el, icon, sheet } from './ui'
+import { $, button, dialog, el, icon, sheet, threadLabel } from './ui'
 import { selectChat } from './composer'
 
 const menu = $('#pins')
 let pins: Shortcut[] = []
-
-function providerIcon(key: string) {
-  const [provider, ...instance] = key.split(':')[0].split('-')
-  const img = el('img')
-  img.src = provider === 'claude' ? claude : provider === 'gemini' ? gemini : codex
-  img.alt = [provider.charAt(0).toUpperCase() + provider.slice(1), ...instance].join(' ')
-  img.title = img.alt
-  img.width = img.height = 16
-  return img
-}
-
-function threadLabel(key: string, { title, project }: Thread) {
-  const name = el('span', '', title || 'Untitled conversation')
-  name.title = title
-  const label = [providerIcon(key), name]
-  if (project) {
-    const folder = el('span', 'project', '· ' + project)
-    folder.title = project
-    label.push(folder)
-  }
-  return label
-}
 
 export function threadButton(key: string, thread: Thread, action: () => unknown) {
   const b = button('', action)

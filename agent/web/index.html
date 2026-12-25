@@ -27,6 +27,7 @@
         >Agent</a
       >
       <button id="active" hidden></button>
+      <button id="browse" aria-controls="recent" hidden></button>
       <button id="pins" hidden></button>
       <button id="settings" hidden aria-label="Settings"></button>
     </header>
@@ -51,10 +52,7 @@
       <div id="feed" hidden>
         <section id="recent" aria-label="Recent chats"></section>
         <section id="conversation" aria-label="Current chat">
-          <nav>
-            <button id="browse" hidden>Recent chats</button>
-            <button id="history" hidden>Show history</button>
-          </nav>
+          <button id="history" aria-controls="past" hidden></button>
           <button id="earlier" hidden>Load earlier messages</button>
           <div id="past"></div>
           <div id="current"></div>

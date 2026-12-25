@@ -2,6 +2,7 @@ import {
   ArrowUp,
   AudioLines,
   Camera,
+  createElement,
   FileText,
   Images,
   Mic,
@@ -12,7 +13,7 @@ import {
   X,
 } from 'lucide'
 import { api, type Row } from './connection'
-import { $, button, el, icon, toast, dialog, sheet, previewText } from './ui'
+import { $, button, el, icon, toast, dialog, sheet, previewText, threadLabel } from './ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
@@ -20,7 +21,7 @@ const fileBox = $('#file'),
   target = $('#target'),
   send = $<HTMLButtonElement>('#send')
 const draft = JSON.parse(localStorage.draft || '{}')
-let reply: { id?: string; session: string; text: string; user: boolean } | undefined = draft.reply
+let reply: { id?: string; session: string; text?: string; user?: boolean } | undefined = draft.reply
 let request: string | undefined = draft.request
 let anchor: string | undefined = draft.session
 let targetChanged: (row?: Row) => void
@@ -52,20 +53,23 @@ function changed() {
 function clearTarget() {
   reply = undefined
   anchor = undefined
-  target.hidden = true
   targetChanged()
   changed()
 }
-function showTarget(row?: Row) {
+export function renderTarget(row?: Row) {
+  target.hidden = !reply
   if (!reply) return
-  target.hidden = false
-  const title = el('span', '', 'Reply · ' + reply.text)
-  icon(target, 'Reply', Reply)
-  target.append(title, button('Cancel reply', clearTarget, X))
-  targetChanged(row)
+  if (reply.id) {
+    target.replaceChildren(createElement(Reply), el('span', '', 'Reply · ' + reply.text))
+  } else if (row) {
+    target.replaceChildren(...threadLabel(row.session, row))
+  } else {
+    target.textContent = 'Loading chat…'
+  }
+  target.append(button('Cancel reply', clearTarget, X))
 }
 export function selectChat(row: Row) {
-  reply = { session: row.session, text: previewText(row.answer || row.text) || row.title, user: false }
+  reply = { session: row.session }
   focusReply(row)
 }
 export function respond(row: Row, user = false) {
@@ -78,7 +82,7 @@ export function respond(row: Row, user = false) {
   focusReply()
 }
 function focusReply(row?: Row) {
-  showTarget(row)
+  targetChanged(row)
   changed()
   text.focus()
 }
@@ -298,7 +302,7 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   icon($('#attach'), 'Add attachment', Plus)
   icon($('#mic'), 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
-  showTarget()
+  renderTarget()
   refresh()
   $('#mic').onclick = () => record(true).catch(toast)
   $('#attach').onclick = () =>

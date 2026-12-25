@@ -1,3 +1,7 @@
+import claude from '@lobehub/icons-static-svg/icons/claude-color.svg'
+import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
+import gemini from '@lobehub/icons-static-svg/icons/gemini-color.svg'
+import type { Thread } from './connection'
 import { createElement, X, type IconNode } from 'lucide'
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
@@ -73,4 +77,26 @@ export function previewText(text: string) {
     .replace(/\s+/g, ' ')
     .trim()
   return plain.length > 100 ? plain.slice(0, 100).trimEnd() + '…' : plain
+}
+
+function providerIcon(key: string) {
+  const [provider, ...instance] = key.split(':')[0].split('-')
+  const img = el('img')
+  img.src = provider === 'claude' ? claude : provider === 'gemini' ? gemini : codex
+  img.alt = [provider.charAt(0).toUpperCase() + provider.slice(1), ...instance].join(' ')
+  img.title = img.alt
+  img.width = img.height = 16
+  return img
+}
+
+export function threadLabel(key: string, { title, project }: Thread) {
+  const name = el('span', '', title || 'Untitled conversation')
+  name.title = title
+  const label = [providerIcon(key), name]
+  if (project) {
+    const folder = el('span', 'project', '· ' + project)
+    folder.title = project
+    label.push(folder)
+  }
+  return label
 }

@@ -1,6 +1,6 @@
-import { ArrowDown, ChevronUp, Ellipsis, History, LogOut } from 'lucide'
+import { Activity, ArrowDown, CircleAlert, Ellipsis, History, LogOut, MessagesSquare } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
-import { initComposer, replyTarget, selectChat } from './composer'
+import { initComposer, renderTarget, replyTarget, selectChat } from './composer'
 import { renderQueues } from './queue'
 import { setPins, threadButton } from './pins'
 import { notifications } from './notifications'
@@ -38,10 +38,14 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
   attention = e.data.message
   locate()
 })
-document.addEventListener('pointerdown', ({ target }) => {
-  const open = feed.querySelector('.revealed')
-  if (open && target instanceof Node && !open.contains(target)) open.classList.remove('revealed')
-})
+document.addEventListener(
+  'click',
+  ({ target }) => {
+    const open = feed.querySelector('.revealed')
+    if (open && target instanceof Node && !open.contains(target)) open.classList.remove('revealed')
+  },
+  true,
+)
 feed.addEventListener('click', (event) => {
   if (event.pointerType !== 'touch' && matchMedia('(hover: hover)').matches) return
   const target = event.target
@@ -91,7 +95,9 @@ function focusChat(force = false, extra?: Row) {
   const offset = conversation.getBoundingClientRect().top
   const previous = focused
   focused = selected
+  if (force || previous !== selected) renderTarget(selected)
   renderQueues(rows, selected)
+  renderActivity()
   feed.hidden = !selected && !rows.length
   $('#empty').hidden = !feed.hidden
   renderRecent()
@@ -136,40 +142,45 @@ function render(data: Updates) {
     updated.set(row.id, row)
   }
   rows = data.recent.flatMap((id) => updated.get(id) || [])
-  const working = rows.filter((r) => r.state === 'working')
+  const first = !loaded
+  loaded = true
+  focusChat(first)
+  locate()
+}
+function renderActivity() {
+  const working = rows.filter((r) => r.state === 'working' && r.session !== focused?.session)
   active.hidden = !working.length
-  active.textContent = working.some((r) => r.approval)
-    ? 'Approval needed'
-    : working.length > 1
-      ? working.length + ' working'
-      : 'Working'
+  if (!working.length) {
+    active.onclick = null
+    return
+  }
+  const approval = working.some((r) => r.approval)
+  const label = approval ? 'Approval needed' : working.length + ' working'
+  icon(active, label, approval ? CircleAlert : Activity)
+  active.append(el('span', '', label), el('small', '', String(working.length)))
   active.onclick = () => {
-    const jumpTo = (row: Row) => {
-      dialog.close()
-      if (row === focused) bottom()
-      else selectChat(row)
-    }
-    if (working.length === 1) return jumpTo(working[0])
+    if (working.length === 1) return selectChat(working[0])
     sheet(
       'In progress',
       ...working.map((r) =>
         threadButton(
           r.session,
           r.approval ? { title: 'Approval · ' + r.title, project: r.project } : r,
-          () => jumpTo(r),
+          () => {
+            dialog.close()
+            selectChat(r)
+          },
         ),
       ),
     )
   }
-  const first = !loaded
-  loaded = true
-  focusChat(first)
-  locate()
 }
-icon(browse, 'Recent chats', ChevronUp)
-browse.append('Recent chats')
+icon(browse, 'Recent chats', MessagesSquare)
+browse.append(el('span', '', 'Recent chats'))
 browse.onclick = () => {
-  main.scrollTop = Math.max(0, recent.offsetHeight - main.clientHeight + browse.offsetHeight)
+  const top = Math.max(0, recent.offsetHeight - main.clientHeight)
+  if (Math.abs(main.scrollTop - top) < 1) bottom()
+  else main.scrollTop = top
 }
 function toggleLabel(open: boolean) {
   const label = open ? 'Hide history' : 'Show history'
@@ -177,7 +188,6 @@ function toggleLabel(open: boolean) {
   icon(historyToggle, label, History)
   historyToggle.append(label)
 }
-historyToggle.setAttribute('aria-controls', 'past')
 historyToggle.onclick = () => {
   if (!older.length) return loadHistory()
   collapse()
