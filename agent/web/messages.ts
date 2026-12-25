@@ -53,7 +53,6 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   user.append(bubble)
   if (text === 'Yes, go ahead.' && row.parent) article.dataset.reaction = row.parent
   else if (text || row.file) article.append(user)
-  article.append(context(row))
   if (goal) {
     const bar = el('div', 'panel')
     const controls = el('div', 'actions')
@@ -78,7 +77,8 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     article.append(bar)
   }
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
-  if (answer || row.images.includes('generated')) {
+  const hasAnswer = answer || row.images.includes('generated')
+  if (hasAnswer) {
     const body =
       (sameAnswer && previous?.querySelector<HTMLElement>('.answer')) || markdown(answer, id)
     row.images.forEach((kind, index) => {
@@ -100,6 +100,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       like.className = 'like'
       actions.append(like)
     }
+    actions.append(context(row))
     const assistant = el('div', 'assistant')
     assistant.dataset.message = 'answer'
     assistant.append(body, actions)
@@ -134,6 +135,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       state.append(
         button('Continue', () => deliver('send', { key: id, text: 'Continue.' }), Play, true),
       )
+    if (!hasAnswer) state.append(context(row))
     article.append(state)
   }
   for (const item of row.queue || []) {

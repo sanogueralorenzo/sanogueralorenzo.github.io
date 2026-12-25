@@ -1,3 +1,6 @@
+import claude from '@lobehub/icons-static-svg/icons/claude-color.svg'
+import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
+import gemini from '@lobehub/icons-static-svg/icons/gemini-color.svg'
 import { Pin, PinOff } from 'lucide'
 import { api, type Row, type Shortcut } from './connection'
 import { $, button, dialog, el, icon, previewText, sheet } from './ui'
@@ -6,10 +9,20 @@ import { shortcut } from './composer'
 const menu = $('#pins')
 let pins: Shortcut[] = []
 
-export function label(key: string, title: string) {
-  const [agent, ...instance] = key.split(':')[0].split('-')
-  const provider = agent === 'claude' ? 'Claude' : 'Codex'
-  return [provider, ...instance].join(' ') + ' · ' + (title || 'Untitled conversation')
+function providerIcon(key: string) {
+  const [provider, ...instance] = key.split(':')[0].split('-')
+  const img = el('img')
+  img.src = provider === 'claude' ? claude : provider === 'gemini' ? gemini : codex
+  img.alt = [provider.charAt(0).toUpperCase() + provider.slice(1), ...instance].join(' ')
+  img.title = img.alt
+  img.width = img.height = 16
+  return img
+}
+
+export function threadButton(key: string, title: string, action: () => unknown) {
+  const b = button(title || 'Untitled conversation', action)
+  b.prepend(providerIcon(key))
+  return b
 }
 
 function mark(b: HTMLButtonElement) {
@@ -25,7 +38,7 @@ async function change(key: string, allow: boolean) {
 
 export function context(row: Row) {
   const line = el('div', 'context')
-  const name = label(row.session, row.title)
+  const name = row.title || 'Untitled conversation'
   const title = el('span', '', name)
   title.title = name
   const pin = button('Pin conversation', () =>
@@ -33,7 +46,7 @@ export function context(row: Row) {
   )
   pin.dataset.pin = row.session
   mark(pin)
-  line.append(title, pin)
+  line.append(providerIcon(row.session), title, pin)
   return line
 }
 
@@ -51,13 +64,12 @@ function showPins() {
   const list = el('div', 'shortcuts')
   for (const pin of pins) {
     const row = el('div')
-    const name = label(pin.key, pin.title)
     row.append(
-      button(name, async () => {
+      threadButton(pin.key, pin.title, async () => {
         const { text } = await api('pinPreview', { key: pin.key })
         if (!dialog.open || !list.isConnected) return
         dialog.close()
-        shortcut(pin.key, previewText(text) || name)
+        shortcut(pin.key, previewText(text) || pin.title)
       }),
       button('Unpin conversation', () => change(pin.key, false), PinOff),
     )

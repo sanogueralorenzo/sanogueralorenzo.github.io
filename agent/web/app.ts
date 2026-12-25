@@ -1,7 +1,7 @@
 import { ArrowDown, Ellipsis, LogOut } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { initComposer } from './composer'
-import { label, setPins } from './pins'
+import { setPins, threadButton } from './pins'
 import { notifications } from './notifications'
 import { message, showReference } from './messages'
 import { $, icon, el, button, sheet, toast, dialog } from './ui'
@@ -30,13 +30,7 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
 })
 document.addEventListener('pointerdown', ({ target }) => {
   const open = feed.querySelector('.revealed')
-  if (
-    open &&
-    target instanceof Node &&
-    !open.contains(target) &&
-    !(target instanceof Element && target.closest('.context'))
-  )
-    open.classList.remove('revealed')
+  if (open && target instanceof Node && !open.contains(target)) open.classList.remove('revealed')
 })
 feed.addEventListener('click', (event) => {
   if (event.pointerType !== 'touch' && matchMedia('(hover: hover)').matches) return
@@ -130,7 +124,7 @@ function render(data: Updates, prepend = false) {
     sheet(
       'In progress',
       ...working.map((r) =>
-        button((r.approval ? 'Approval · ' : '') + label(r.session, r.title), () => jumpTo(r)),
+        threadButton(r.session, (r.approval ? 'Approval · ' : '') + r.title, () => jumpTo(r)),
       ),
     )
   }

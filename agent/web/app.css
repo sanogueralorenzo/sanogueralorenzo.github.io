@@ -199,9 +199,20 @@ h3 {
   gap: 5px;
   color: var(--sub);
   font-size: 12px;
-  height: 29px;
-  opacity: 0;
-  pointer-events: none;
+  min-width: 0;
+  margin-left: 5px;
+  opacity: var(--action-opacity);
+  pointer-events: var(--action-events);
+}
+.context::before {
+  content: '';
+  height: 14px;
+  border-left: 1px solid var(--edge);
+  margin-right: 6px;
+}
+.context img,
+#sheet button img {
+  flex-shrink: 0;
 }
 .context span {
   white-space: nowrap;
@@ -221,16 +232,6 @@ h3 {
 #pins svg {
   color: var(--accent);
   fill: currentColor;
-}
-article:has(.revealed, :focus-visible) .context {
-  opacity: 1;
-  pointer-events: auto;
-}
-@media (hover: hover) {
-  article:hover .context {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 .shortcuts > div {
   display: flex;
@@ -256,7 +257,7 @@ article {
   justify-content: flex-end;
   align-items: center;
   gap: 2px;
-  margin: 0 0 0 auto;
+  margin: 0 0 19px auto;
   width: fit-content;
   max-width: calc(80% + 36px);
 }
@@ -382,7 +383,15 @@ article:has(> .assistant:last-child) {
     opacity: 0.35;
   }
 }
-.state button,
+.state {
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.state .context {
+  max-width: 100%;
+}
+.state > button,
 .queue button {
   color: var(--ink);
 }
