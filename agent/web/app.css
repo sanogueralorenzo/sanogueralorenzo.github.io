@@ -230,8 +230,8 @@ h3 {
 }
 .context [aria-pressed='true'] svg,
 #pins svg {
-  color: var(--ink);
-  fill: #fff;
+  color: light-dark(var(--ink), #fff);
+  fill: currentColor;
   stroke-width: 2.25;
 }
 .shortcuts > div {

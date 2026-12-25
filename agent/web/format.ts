@@ -1,7 +1,7 @@
 import { Copy, Image as Picture } from 'lucide'
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
-import { linkFiles } from './files'
+import { linkFiles, localPicture } from './files'
 import { api } from './connection'
 import { button, el, toast } from './ui'
 
@@ -38,24 +38,33 @@ const visible = new IntersectionObserver(
   { rootMargin: '200px' },
 )
 
-export function nativeImage(id: string, index: number, previous?: HTMLElement) {
-  const existing = previous?.querySelector('[data-image="' + index + '"]')
-  if (existing) return existing
-  const holder = el('div')
-  holder.dataset.image = String(index)
+function lazyImage(alt: string, source: () => Promise<string | undefined>) {
   const load = button(
     'Load image',
     async () => {
-      const { url } = await api('image', { key: id, index })
-      if (!raster.test(url)) throw Error('Image unavailable.')
-      holder.replaceChildren(image(url, 'Image'))
+      const url = await source()
+      load.replaceWith(url ? image(url, alt) : alt || 'Image unavailable')
     },
     Picture,
     true,
   )
   load.className = 'load-image'
-  holder.append(load)
   visible.observe(load)
+  return load
+}
+
+export function nativeImage(id: string, index: number, previous?: HTMLElement) {
+  const existing = previous?.querySelector('[data-image="' + index + '"]')
+  if (existing) return existing
+  const holder = el('div')
+  holder.dataset.image = String(index)
+  holder.append(
+    lazyImage('Image', async () => {
+      const { url } = await api('image', { key: id, index })
+      if (!raster.test(url)) throw Error('Image unavailable.')
+      return url
+    }),
+  )
   return holder
 }
 
@@ -118,7 +127,11 @@ export function markdown(value: string, key: string) {
     if (!entry) continue
     const { href, text } = entry
     if (raster.test(href)) slot.replaceWith(image(href, text))
-    else if (/^https:\/\//i.test(href) && URL.canParse(href)) {
+    else if (key && localPicture(href)) {
+      slot.replaceWith(
+        lazyImage(text, () => api('file', { key, text: href }).then((file) => file.url, () => undefined)),
+      )
+    } else if (/^https:\/\//i.test(href) && URL.canParse(href)) {
       const load = button(
         'Load image from ' + new URL(href).hostname,
         () => {

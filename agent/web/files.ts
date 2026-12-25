@@ -13,6 +13,10 @@ function local(path: string) {
   )
 }
 
+export function localPicture(path: string) {
+  return picture.test(path) && local(path.replace(/^file:\/\//, ''))
+}
+
 type FileInfo = { url: string; name: string; size: number; local: boolean; mac: boolean }
 
 function actions(file: FileInfo, target: object) {
