@@ -1,61 +1,90 @@
 package remote.conversation
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
-import remote.*
-
-private val inline = Regex("""\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)]\((https?://[^\s)]+)\)|(https?://[^\s<>]+)""")
+import com.mikepenz.markdown.compose.MarkdownSuccess
+import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.m3.markdownColor
+import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.ReferenceLinkHandlerImpl
+import com.mikepenz.markdown.model.State
+import com.mikepenz.markdown.model.markdownAnnotator
+import com.mikepenz.markdown.model.markdownAnnotatorConfig
+import com.mikepenz.markdown.model.rememberMarkdownState
+import com.mikepenz.markdown.utils.resolveImageAlt
+import com.mikepenz.markdown.utils.resolveImageLink
+import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.ast.getTextInNode
+import remote.Heading
+import remote.colors
 
 @Composable
-fun Answer(value: String) {
-    val tint = colors.surfaceVariant
-    val link = colors.primary
-    val text = remember(value, tint, link) {
-        buildAnnotatedString {
-            var code = false
-            val mono = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, background = tint)
-            for (line in value.lineSequence()) {
-                if (line.startsWith("```")) {
-                    code = !code
-                    continue
-                }
-                if (length > 0) append('\n')
-                if (code) withStyle(mono) { append(line) }
-                else if (line.startsWith("#")) {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 19.sp)) { append(line.trimStart('#', ' ')) }
-                } else {
-                    val body = if (line.startsWith("- ")) "•  " + line.drop(2) else line
-                    var from = 0
-                    for (match in inline.findAll(body)) {
-                        append(body.substring(from, match.range.first))
-                        val bold = match.groups[1]?.value
-                        val url = match.groups[4]?.value ?: match.groups[5]?.value?.trimEnd('.', ',', ')')
-                        when {
-                            url != null -> {
-                                withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = link)))) {
-                                    append(match.groups[3]?.value ?: url)
-                                }
-                                if (match.groups[5] != null) append(match.value.drop(url.length))
-                            }
-                            bold != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }
-                            else -> withStyle(mono) { append(match.groupValues[2]) }
-                        }
-                        from = match.range.last + 1
-                    }
-                    append(body.substring(from))
-                }
+internal fun Answer(value: String, busy: Boolean, wide: Boolean) {
+    val body = TextStyle(fontSize = 17.sp, lineHeight = 27.sp, letterSpacing = (-.12).sp)
+    val heading = body.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold)
+    val code = body.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 21.sp)
+    val link = TextLinkStyles(SpanStyle(color = colors.primary))
+    val references = remember { ReferenceLinkHandlerImpl() }
+    val handler = LocalUriHandler.current
+    val webLinks = remember(handler) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                if (uri.isWebLink()) handler.openUri(uri)
             }
         }
     }
-    Text(text, color = colors.onSurface, fontSize = 17.sp, lineHeight = 27.sp, letterSpacing = (-.12).sp)
+    CompositionLocalProvider(LocalUriHandler provides webLinks) {
+        Markdown(
+            markdownState = rememberMarkdownState(value, retainState = true, referenceLinkHandler = references),
+            annotator = markdownAnnotator(markdownAnnotatorConfig(eolAsNewLine = true)) { content, node ->
+                when {
+                    node.parent?.type == MarkdownElementTypes.CODE_SPAN -> append(node.getTextInNode(content))
+                    node.type == MarkdownElementTypes.IMAGE -> {
+                        val url = node.resolveImageLink(content, references)
+                        val label = node.resolveImageAlt(content) ?: url ?: "Image"
+                        if (url != null && url.isWebLink()) withLink(LinkAnnotation.Url(url, link)) { append(label) }
+                        else append(label)
+                    }
+                    else -> return@markdownAnnotator false
+                }
+                true
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = markdownColor(text = colors.onSurface, codeBackground = colors.surfaceVariant),
+            typography = markdownTypography(
+                h1 = heading.copy(fontSize = 23.sp, lineHeight = 30.sp), h2 = heading, h3 = heading,
+                h4 = heading, h5 = heading, h6 = heading,
+                text = body, paragraph = body, list = body, ordered = body, bullet = body,
+                code = code, inlineCode = code, table = body.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                textLink = link
+            ),
+            success = { state, components, modifier ->
+                if (!busy && state.isShortReply()) Heading(state.content, wide)
+                else MarkdownSuccess(state, components, modifier)
+            },
+            error = { Text(value, color = colors.onSurface, style = body) }
+        )
+    }
+}
+
+private fun String.isWebLink() = startsWith("https://", true) || startsWith("http://", true)
+
+private fun State.Success.isShortReply(): Boolean {
+    if (content.length >= 120 || content.any { it in "/#\n" }) return false
+    val paragraph = node.children.singleOrNull() ?: return false
+    return paragraph.type == MarkdownElementTypes.PARAGRAPH && paragraph.children.all { it.children.isEmpty() }
 }

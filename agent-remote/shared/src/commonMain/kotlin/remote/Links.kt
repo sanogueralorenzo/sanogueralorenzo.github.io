@@ -14,7 +14,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val token = Regex("""```[\s\S]*?(?:```|$)|`[^`\n]*`|\[[^\]\n]+\]\([^)\n]+\)|\bhttps?://[^\s<>`"]+""", RegexOption.IGNORE_CASE)
+private val token = Regex("""(```|~~~)[\s\S]*?(?:\1|$)|`[^`\n]*`|\[[^\]\n]+\](?:\([^)\n]+\)|:[^\n]*)|<https?://[^>\s]+>|\bhttps?://[^\s<>`"]+""", RegexOption.IGNORE_CASE)
 
 private fun String.webAddress(): String? {
     if (!startsWith("http", ignoreCase = true)) return null

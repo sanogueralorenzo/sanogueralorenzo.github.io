@@ -30,6 +30,7 @@ kotlin {
         androidMain { kotlin.srcDir("src/jvmCommon/kotlin") }
         getByName("desktopMain").kotlin.srcDir("src/jvmCommon/kotlin")
         commonMain.dependencies {
+            implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.46.0")
             implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
             implementation("org.jetbrains.compose.components:components-resources:1.13.0")
             api("org.jetbrains.compose.material3:material3:1.13.0")

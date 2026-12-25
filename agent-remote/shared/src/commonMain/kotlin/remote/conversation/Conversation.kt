@@ -76,10 +76,7 @@ fun Conversation(remote: Remote, wide: Boolean) {
                     }
                     Spacer(Modifier.height(12.dp))
                     if (turn.answer.isNotEmpty()) SelectionContainer {
-                        Message(turn.answer) { body ->
-                            if (!turn.busy && body.length < 120 && body.none { it in "*/#`\n" }) Heading(body, wide)
-                            else Answer(body)
-                        }
+                        Message(turn.answer) { Answer(it, turn.busy, wide) }
                     }
                     if (turn.error.isNotEmpty()) Text(turn.error, color = colors.error)
                     if (!turn.busy && turn.answer.isEmpty() && turn.error.isBlank() && !turn.stopped) {
