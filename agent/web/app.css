@@ -113,15 +113,13 @@ header {
 }
 #settings {
   margin-left: auto;
+  margin-right: -8px;
+  padding: 10px;
 }
 #home svg {
   width: 29px;
   height: 29px;
   color: var(--accent);
-}
-#settings svg {
-  width: 23px;
-  height: 23px;
 }
 #active {
   gap: 5px;
@@ -235,18 +233,9 @@ h3 {
   max-width: 38%;
   color: var(--sub);
 }
-#pin {
-  flex-shrink: 0;
-}
-#pin svg,
 .pinned svg {
   width: 17px;
   height: 17px;
-}
-#pin[aria-pressed='true'] svg {
-  color: light-dark(var(--ink), #fff);
-  fill: currentColor;
-  stroke-width: 2.25;
 }
 article {
   padding-block: 15px;

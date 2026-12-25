@@ -1,7 +1,7 @@
 import { FileText, Pin, PinOff } from 'lucide'
 import { api, type Row, type Shortcut } from './connection'
 import { selectChat } from './composer'
-import { $, button, dialog, el, icon, sheet, threadButton, threadLabel } from './ui'
+import { $, button, dialog, el, icon, sheet, threadButton, threadLabel, toast } from './ui'
 
 const thread = $('#thread')
 const switchChat = $('#switch-chat')
@@ -9,30 +9,32 @@ let pins: Shortcut[] = []
 let rows: Row[] = []
 let current: Row | undefined
 
-const pin = button('Pin conversation', () => {
-  if (!current) return
-  return pin.ariaPressed === 'true' ? change(current.session, false) : change(current.id, true)
-})
-pin.id = 'pin'
-pin.hidden = true
-thread.after(pin)
+export function pinAction({ session, id }: Row) {
+  const pinned = pins.some((p) => p.key === session)
+  return button(
+    pinned ? 'Unpin conversation' : 'Pin conversation',
+    async () => {
+      dialog.close()
+      await change(pinned ? session : id, !pinned)
+      toast(pinned ? 'Conversation unpinned' : 'Conversation pinned')
+    },
+    pinned ? PinOff : Pin,
+    true,
+  )
+}
 
 async function change(key: string, allow: boolean) {
   const data = await api('pin', { key, allow })
   setPins(data.pins)
 }
 
-function updateControls() {
+function updateSwitcher() {
   switchChat.hidden = !pins.length && !rows.some((row) => row !== current)
-  const pinned = pins.some((p) => p.key === current?.session)
-  if (pin.ariaPressed === String(pinned)) return
-  pin.ariaPressed = String(pinned)
-  icon(pin, pinned ? 'Unpin conversation' : 'Pin conversation', Pin)
 }
 
 export function setPins(items: Shortcut[]) {
   pins = items
-  updateControls()
+  updateSwitcher()
   const list = dialog.querySelector<HTMLElement>('.chat-list')
   if (dialog.open && list) fillList(list)
 }
@@ -48,8 +50,8 @@ export function renderChats(items: Row[], selected?: Row) {
     thread.replaceChildren(...threadLabel(selected.session, selected))
   }
   current = selected
-  thread.hidden = pin.hidden = !selected
-  updateControls()
+  thread.hidden = !selected
+  updateSwitcher()
 }
 
 function fillList(list: HTMLElement) {

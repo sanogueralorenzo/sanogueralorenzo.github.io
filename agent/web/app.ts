@@ -1,8 +1,8 @@
-import { Activity, ArrowDown, CircleAlert, Ellipsis, History, LogOut, RefreshCw } from 'lucide'
+import { Activity, ArrowDown, CircleAlert, EllipsisVertical, History, LogOut, RefreshCw } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { initComposer, replyTarget, selectChat } from './composer'
 import { renderQueues } from './queue'
-import { renderChats, setPins } from './chats'
+import { pinAction, renderChats, setPins } from './chats'
 import { notifications } from './notifications'
 import { message, showReference } from './messages'
 import { $, icon, el, button, sheet, toast, dialog, threadButton } from './ui'
@@ -213,7 +213,7 @@ main.onscroll = () => {
 }
 icon(jump, 'Latest messages', ArrowDown)
 jump.onclick = bottom
-icon(settings, 'Settings', Ellipsis)
+icon(settings, 'Settings', EllipsisVertical)
 settings.onclick = () => {
   const disconnect = button(
     'Disconnect this device',
@@ -227,6 +227,7 @@ settings.onclick = () => {
   sheet(
     'Agent',
     el('p', '', computer ? 'Connected to ' + computer : location.host),
+    ...(focused ? [pinAction(focused)] : []),
     button('Refresh', () => location.reload(), RefreshCw, true),
     notifications(),
     disconnect,
