@@ -45,6 +45,8 @@ pub struct Input {
     #[serde(default)]
     pub before: String,
     #[serde(default)]
+    pub reply_to_user: bool,
+    #[serde(skip)]
     pub quote: String,
     #[serde(default)]
     pub text: String,
@@ -66,10 +68,6 @@ pub struct Input {
 
 impl Host {
     pub fn conversation(&self, input: &mut Input) -> Result<()> {
-        ensure!(
-            input.quote.encode_utf16().count() <= 32000,
-            "Select a shorter quote."
-        );
         let store = self.store.lock();
         let feed = &store.feed;
         let explicit = !input.key.is_empty();
@@ -92,7 +90,9 @@ impl Host {
         input.key = row.key.clone();
         if explicit {
             input.parent = row.id.clone();
-            if feed.latest.get(&row.key) != Some(&row.id) && input.quote.is_empty() {
+            if input.reply_to_user {
+                input.quote.clone_from(&row.text);
+            } else if feed.latest.get(&row.key) != Some(&row.id) {
                 let source = if row.answer.is_empty() {
                     &row.text
                 } else {

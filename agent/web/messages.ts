@@ -77,23 +77,6 @@ function markdown(value: string) {
   }
   return answer
 }
-function replyButton(row: Row, node: HTMLElement, user = false) {
-  const b = button(
-    user ? 'Reply to message' : 'Reply',
-    () => {
-      const selection = getSelection()
-      const passage =
-        selection?.anchorNode && node.contains(selection.anchorNode) && node.contains(selection.focusNode)
-          ? selection.toString().trim()
-          : ''
-      respond(user ? row : { ...row, text: previewText(row.answer) }, passage || (user ? row.text : ''))
-      selection?.removeAllRanges()
-    },
-    Reply,
-  )
-  b.onmousedown = (e) => e.preventDefault()
-  return b
-}
 export function message(row: Row, parent?: Row) {
   const { id, text, answer, goal, approval } = row
   const article = el('article')
@@ -106,12 +89,11 @@ export function message(row: Row, parent?: Row) {
       () => document.getElementById('m-' + row.parent)?.scrollIntoView({ block: 'center' }),
     )
     reference.className = 'reference'
-    reference.prepend(el('strong', '', row.quote && parent?.text.includes(row.quote) ? 'You · ' : 'Agent · '))
+    reference.prepend(el('strong', '', row.quote === parent?.text ? 'You · ' : 'Agent · '))
     bubble.append(reference)
   }
   if (row.file) bubble.append(el('small', '', row.file))
-  const prompt = el('div', 'prompt', text)
-  bubble.append(prompt)
+  bubble.append(el('div', 'prompt', text))
   const user = el('div', 'user')
   if (row.canStop && row.codex)
     user.append(
@@ -124,7 +106,7 @@ export function message(row: Row, parent?: Row) {
         Pencil,
       ),
     )
-  else user.append(replyButton(row, prompt, true))
+  else user.append(button('Reply to message', () => respond(row, true), Reply))
   user.append(bubble)
   if (text === 'Yes, go ahead.' && row.parent) article.dataset.reaction = row.parent
   else if (text || row.file) article.append(user)
@@ -151,7 +133,7 @@ export function message(row: Row, parent?: Row) {
   if (answer) {
     const body = markdown(answer)
     const actions = el('div', 'actions')
-    actions.append(replyButton(row, body), copy(answer))
+    actions.append(button('Reply', () => respond(row), Reply), copy(answer))
     if (row.state === 'ready') {
       const like = button(
         'Yes, go ahead.',

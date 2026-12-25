@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide'
 import { api, type Row } from './connection'
-import { $, button, el, icon, toast, dialog, sheet } from './ui'
+import { $, button, el, icon, toast, dialog, sheet, previewText } from './ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
@@ -20,8 +20,7 @@ const fileBox = $('#file'),
   target = $('#target'),
   send = $<HTMLButtonElement>('#send')
 const draft = JSON.parse(localStorage.draft || '{}')
-let reply: Pick<Row, 'id' | 'text' | 'turn'> | undefined = draft.reply
-let quote: string = draft.quote || ''
+let reply: { id: string; text: string; user: boolean } | undefined = draft.reply
 let request: string | undefined = draft.request
 let attachment: File | undefined
 let submitting = false
@@ -34,14 +33,13 @@ function refresh() {
   text.style.height = text.scrollHeight + 'px'
   send.hidden = !text.value.trim() && !attachment
   send.disabled = submitting
-  localStorage.draft = JSON.stringify({ text: text.value, reply, quote, request })
+  localStorage.draft = JSON.stringify({ text: text.value, reply, request })
 }
 function changed() {
   request = undefined
   refresh()
 }
 function clearTarget() {
-  quote = ''
   reply = undefined
   target.hidden = true
   changed()
@@ -49,13 +47,12 @@ function clearTarget() {
 function showTarget() {
   if (!reply) return
   target.hidden = false
-  const title = el('span', '', 'Reply · ' + (quote || reply.text))
+  const title = el('span', '', 'Reply · ' + reply.text)
   icon(target, 'Reply', Reply)
   target.append(title, button('Cancel reply', clearTarget, X))
 }
-export function respond(row: Row, passage = '') {
-  reply = { id: row.id, text: row.text, turn: row.turn }
-  quote = passage
+export function respond(row: Row, user = false) {
+  reply = { id: row.id, text: previewText(user ? row.text : row.answer), user }
   showTarget()
   changed()
   text.focus()
@@ -123,8 +120,7 @@ async function submit() {
   const fields = {
     text: text.value.trim() || 'Review this attachment.',
     key: reply?.id,
-    quote,
-    turn: reply?.turn,
+    replyToUser: reply?.user,
   }
   try {
     const shared = file
