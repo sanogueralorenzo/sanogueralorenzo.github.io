@@ -5,7 +5,7 @@ mod rpc;
 pub use rpc::Rejected;
 
 use crate::{Host, now, turn::Approval};
-use history::{Failure, Item, message};
+use history::{Failure, Item};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -131,15 +131,12 @@ impl Codex {
         } else {
             match (method, p.item) {
                 ("turn/started", _) => {}
-                ("item/started", Some(Item::UserMessage { content }))
-                    if run.question.is_empty() =>
-                {
-                    run.question = message(&content)
-                }
-                ("item/completed", Some(Item::AgentMessage { text, phase })) => {
-                    if phase.as_deref() != Some("commentary") {
-                        run.answer = text;
-                    }
+                ("item/started", Some(item @ Item::UserMessage { .. })) => run.append(item),
+                (
+                    "item/completed",
+                    Some(item @ (Item::ImageGeneration { .. } | Item::AgentMessage { .. })),
+                ) => {
+                    run.append(item);
                     return;
                 }
                 ("turn/completed", _) if run.id == turn_id => {

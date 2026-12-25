@@ -24,6 +24,13 @@ pub struct Session {
     pub pinned: bool,
 }
 
+#[derive(Clone)]
+pub struct Image {
+    pub item: String,
+    pub index: usize,
+    pub generated: bool,
+}
+
 pub struct Approval {
     pub id: String,
     pub text: String,
@@ -36,6 +43,7 @@ pub struct Turn {
     pub question: String,
     pub steers: Vec<String>,
     pub answer: String,
+    pub images: Vec<Image>,
     pub busy: bool,
     pub stopped: bool,
     pub error: String,

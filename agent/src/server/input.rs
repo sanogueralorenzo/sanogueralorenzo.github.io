@@ -13,6 +13,7 @@ pub enum Action {
     Draft,
     History,
     Message,
+    Image,
     Watch,
 
     Send,
@@ -46,6 +47,8 @@ pub struct Input {
     #[serde(default)]
     pub before: String,
     #[serde(default)]
+    pub index: usize,
+    #[serde(default)]
     pub reply_to_user: bool,
     #[serde(skip)]
     pub quote: String,
@@ -68,13 +71,17 @@ pub struct Input {
 }
 
 impl Host {
-    pub fn conversation(&self, input: &mut Input) -> Result<()> {
-        let mut store = self.store.lock();
+    pub async fn conversation(&self, input: &mut Input) -> Result<()> {
         let explicit = !input.key.is_empty();
-        let resolved;
-        let row = if explicit {
-            resolved = store.resolve(&input.key)?;
-            &resolved
+        let resolved = if explicit {
+            Some(self.message(&input.key).await?)
+        } else {
+            None
+        };
+        let mut store = self.store.lock();
+        let row = if let Some(row) = &resolved {
+            store.resolve(row)?;
+            row
         } else {
             let Some(row) = store.feed.rows.values().last() else {
                 return Ok(());

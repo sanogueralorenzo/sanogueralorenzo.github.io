@@ -1,9 +1,10 @@
+mod history;
 use crate::{
     Access,
     codex::goals::Goal,
     now,
     sessions::Store,
-    turn::{Session, Thread, Turn},
+    turn::{Image, Session, Thread, Turn},
 };
 use anyhow::{Context, Result};
 use indexmap::IndexMap;
@@ -20,6 +21,11 @@ pub const PAGE: usize = 10;
 pub struct Row {
     pub id: String,
     pub text: String,
+    pub prefix: String,
+    #[serde(skip)]
+    pub images: Vec<Image>,
+    pending: bool,
+    quote_len: usize,
     pub quote: String,
     pub file: String,
     pub state: String,
@@ -51,6 +57,46 @@ impl Row {
             ..Self::default()
         }
     }
+    fn record(&self) -> Result<String> {
+        if self.state == "ready"
+            && !self.key.is_empty()
+            && !self.turn.is_empty()
+            && self.turn != self.id
+        {
+            return Ok(serde_json::to_string(&json!({
+                "id":self.id, "key":self.key, "turn":self.turn,"created":self.created,
+                "cwd":self.cwd, "state":self.state,"parent":self.parent,"goal":self.goal,
+                "prefix":self.prefix,"file":self.file,"pending":true,
+                "quote_len":self.quote_len.max(self.quote.len()),
+                "text":if self.text.split_whitespace().next()==Some("/goal") {self.text.as_str()} else {""}
+            }))?);
+        }
+        Ok(serde_json::to_string(self)?)
+    }
+
+    fn prompt(&mut self, question: &str) {
+        let mut text = question;
+        if (!self.pending || self.quote_len > 0)
+            && let Some(rest) = text.strip_prefix("Quoted passage:\n")
+            && let Some((quote, body)) = rest
+                .split_at_checked(self.quote_len)
+                .and_then(|(q, t)| t.strip_prefix("\n\n").map(|v| (q, v)))
+                .or_else(|| rest.rsplit_once("\n\n"))
+        {
+            self.quote = quote.into();
+            text = body;
+        }
+        if self.text.is_empty() {
+            if !self.file.is_empty() {
+                text = text.rsplit_once("\nShared file: ").map_or(text, |(t, _)| t);
+                text = text
+                    .strip_suffix(&format!("\n\n{}", self.file))
+                    .unwrap_or(text);
+            }
+            self.text = format!("{}{}", self.prefix, text);
+        }
+    }
+
     fn thread(&self) -> Thread {
         let codex = self.key.starts_with("codex");
         let busy = self.active();
@@ -205,7 +251,7 @@ impl Feed {
         let row = &self.rows[id];
         self.db.execute(
             "INSERT INTO feed VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET record=excluded.record",
-            params![row.id, serde_json::to_string(row)?],
+            params![row.id, row.record()?],
         )?;
         Ok(())
     }
@@ -274,24 +320,16 @@ impl Feed {
         row.revision = revision;
         row.state = state.into();
         if row.text.is_empty() {
-            row.text = turn
-                .question
-                .split("\nShared file: ")
-                .next()
-                .unwrap_or_default()
-                .to_owned();
-            if let Some((quote, text)) = row
-                .text
-                .strip_prefix("Quoted passage:\n")
-                .and_then(|q| q.rsplit_once("\n\n"))
-            {
-                row.quote = quote.into();
-                row.text = text.into();
-            }
+            row.prompt(&turn.question);
+        }
+        if state == "ready" && !turn.images.is_empty() {
+            row.images = std::mem::take(&mut turn.images);
         }
         if persist {
             row.turn.clone_from(&turn.id);
-            row.steers.clone_from(&turn.steers);
+            if turn.busy || !turn.steers.is_empty() {
+                row.steers.clone_from(&turn.steers);
+            }
             row.error.clone_from(&turn.error);
             row.goal.clone_from(&thread.goal);
             if state == "ready" && !turn.answer.is_empty() {
@@ -304,7 +342,7 @@ impl Feed {
 }
 
 impl Store {
-    pub fn message(&self, id: &str) -> Result<Row> {
+    fn message(&self, id: &str) -> Result<Row> {
         if let Some(row) = self.feed.rows.get(id) {
             return Ok(row.clone());
         }
@@ -314,8 +352,7 @@ impl Store {
             .context("Original message unavailable.")
     }
 
-    pub fn resolve(&mut self, id: &str) -> Result<Row> {
-        let row = self.message(id)?;
+    pub fn resolve(&mut self, row: &Row) -> Result<()> {
         if !row.key.is_empty() && !self.feed.latest.contains_key(&row.key) {
             let last = self.feed.db.query_row(
                 "SELECT rowid, record FROM feed
@@ -328,7 +365,7 @@ impl Store {
             let index = self.feed.rows.partition_point(|_, r| r.seq < last.seq);
             self.feed.rows.shift_insert(index, last.id.clone(), last);
         }
-        Ok(row)
+        Ok(())
     }
 
     pub fn prune(&mut self) {
@@ -367,8 +404,8 @@ impl Store {
             &row.state
         };
         let mut data = json!({"id":row.id,"seq":row.seq,"text":row.text,"quote":row.quote,"file":row.file,"state":state,
-            "error":row.error,
-            "steers":turn.map_or(&row.steers,|r|&r.steers),"turn":turn.map(|r|&r.id),
+            "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
+            "steers":row.steers,"turn":turn.map(|r|&r.id),
             "approval":turn.and_then(|r|r.approvals.front()).map(|a|json!({"id":a.id,"text":a.text})),
             "queue":turn.and_then(|r|r.queue.as_ref()),"recovery":thread.and_then(|t|t.recovery.as_ref()),
             "codex":row.key.starts_with("codex"),"goal":thread.and_then(|t|t.goal.as_ref()),
@@ -379,7 +416,7 @@ impl Store {
         data
     }
 
-    pub fn history(&self, before: &str) -> Result<Value> {
+    fn page(&self, before: &str) -> Result<(Vec<Row>, bool)> {
         let db = &self.feed.db;
         let end: i64 = db
             .query_row("SELECT rowid FROM feed WHERE id=?1", [before], |r| r.get(0))
@@ -391,11 +428,7 @@ impl Store {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let more = page.len() > PAGE;
         page.truncate(PAGE);
-        let items = page
-            .iter()
-            .rev()
-            .map(|r| self.view(self.feed.rows.get(&r.id).unwrap_or(r), 0))
-            .collect::<Vec<_>>();
-        Ok(json!({"items":items,"more":more}))
+        page.reverse();
+        Ok((page, more))
     }
 }

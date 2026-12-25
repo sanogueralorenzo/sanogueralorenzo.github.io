@@ -4,6 +4,7 @@ export type Row = {
   id: string
   text: string
   answer: string
+  images: ('upload' | 'generated')[]
   quote: string
   steers: string[]
   state: string
@@ -19,7 +20,14 @@ export type Row = {
   queue?: { id: string; text: string; editable: boolean }[]
   recovery?: { id: string; text: string }
 }
-export type Updates = { items: Row[]; before?: string; reset?: boolean; more?: boolean; computer?: string; problem?: string }
+export type Updates = {
+  items: Row[]
+  before?: string
+  reset?: boolean
+  more?: boolean
+  computer?: string
+  problem?: string
+}
 export function forget() {
   localStorage.removeItem('device')
   localStorage.removeItem('draft')

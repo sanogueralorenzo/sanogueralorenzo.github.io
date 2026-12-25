@@ -83,7 +83,7 @@ impl Host {
         request: &str,
     ) -> Result<(String, Option<Goal>)> {
         if input.action == Action::Send {
-            self.conversation(&mut input)?;
+            self.conversation(&mut input).await?;
         }
         let Some(id) = input.recovery_id.take() else {
             return self.send_message(input, request, None).await;
@@ -153,6 +153,10 @@ impl Host {
             None
         };
         let display = input.text.clone();
+        let prefix = display
+            .strip_suffix(question)
+            .unwrap_or_default()
+            .to_owned();
         let question = if input.quote.is_empty() {
             question.to_owned()
         } else {
@@ -216,6 +220,7 @@ impl Host {
                 "This request is already running."
             );
             let mut row = Row::new(request.into(), display);
+            row.prefix = prefix;
             row.file = file;
             row.quote = input.quote;
             row.parent = input.parent;

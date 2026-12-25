@@ -1,5 +1,7 @@
+mod history;
 use crate::Host;
 use anyhow::{Context, Result, ensure};
+pub use history::exchange;
 
 use serde::Deserialize;
 use std::{path::Path, process::Stdio, sync::Arc, time::Duration};
@@ -19,6 +21,9 @@ struct Agent {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Output {
+    Assistant {
+        uuid: String,
+    },
     Result {
         is_error: Option<bool>,
         result: Option<String>,
@@ -85,10 +90,13 @@ pub async fn send(
         run.interrupt = Some(stop);
         store.changed(key, false);
     }
+    let home = home.to_path_buf();
+    let id = id.to_owned();
     let key = key.to_owned();
     tokio::spawn(async move {
         let _ = stdin.write_all(prompt.as_bytes()).await;
         drop(stdin);
+        let mut uuid = String::new();
         let mut answer = String::new();
         let (mut stopped, mut error) = (
             false,
@@ -113,7 +121,9 @@ pub async fn send(
             let Ok(v) = serde_json::from_str::<Output>(&line) else {
                 continue;
             };
-            if let Output::Result { is_error, result } = v {
+            if let Output::Assistant { uuid: value } = v {
+                uuid = value;
+            } else if let Output::Result { is_error, result } = v {
                 if is_error == Some(true) {
                     error = result.unwrap_or_else(|| "Claude could not finish.".into());
                 } else {
@@ -123,10 +133,18 @@ pub async fn send(
                 break;
             }
         }
+        let saved = !uuid.is_empty()
+            && !answer.is_empty()
+            && exchange(&home, &id, &uuid)
+                .await
+                .is_ok_and(|turn| turn.answer == answer && turn.question == prompt);
         {
             let mut store = host.store.lock();
             if let Some(t) = store.threads.get_mut(&key) {
                 if let Some(run) = &mut t.turn {
+                    if saved {
+                        run.id = uuid;
+                    }
                     run.answer = answer;
                 }
                 t.finish(&error, stopped);

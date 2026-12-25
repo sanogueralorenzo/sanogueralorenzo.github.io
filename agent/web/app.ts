@@ -52,7 +52,11 @@ function render(data: Updates, prepend = false) {
     }
     rows.set(row.id, row)
     const previous = document.getElementById('m-' + row.id)
-    const node = message(row, rows.get(row.parent))
+    const node = message(
+      row,
+      rows.get(row.parent),
+      old?.answer === row.answer ? previous || undefined : undefined,
+    )
     node.dataset.seq = String(row.seq)
     if (previous) {
       const open = previous.querySelector<HTMLElement>('.revealed')?.dataset.message

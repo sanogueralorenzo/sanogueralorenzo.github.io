@@ -1,22 +1,15 @@
-import { ArrowUp, Copy, Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'lucide'
-import { button, edit, el, sheet, toast, previewText } from './ui'
+import { ArrowUp, Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'lucide'
+import { button, edit, el, sheet, previewText } from './ui'
 import { respond, deliver } from './composer'
 import { api, type Row } from './connection'
-function copy(value: string) {
-  return button(
-    'Copy',
-    async () => {
-      await navigator.clipboard.writeText(value)
-      toast('Copied')
-    },
-    Copy,
-  )
-}
-export function message(row: Row, parent?: Row) {
+import { copy, markdown, nativeImage } from './format'
+
+export function message(row: Row, parent?: Row, previous?: HTMLElement) {
   const { id, text, answer, goal, approval } = row
   const article = el('article')
   article.id = 'm-' + id
-  const call = (action: string, fields: object = {}) => api(action, { key: id, turn: row.turn, ...fields })
+  const call = (action: string, fields: object = {}) =>
+    api(action, { key: id, turn: row.turn, ...fields })
   const bubble = el('div', 'bubble')
   if (row.quote || row.parent) {
     const reference = button(
@@ -25,7 +18,7 @@ export function message(row: Row, parent?: Row) {
         const original = document.getElementById('m-' + row.parent)
         if (original) return original.scrollIntoView({ block: 'center' })
         const source = row.parent ? await api('message', { key: row.parent }) : { text: row.quote }
-        sheet('Earlier message', el('p', 'answer', source.text), el('p', 'answer', source.answer))
+        sheet('Earlier message', el('p', '', source.text), markdown(source.answer || ''))
       },
     )
     reference.className = 'reference'
@@ -33,6 +26,9 @@ export function message(row: Row, parent?: Row) {
     bubble.append(reference)
   }
   if (row.file) bubble.append(el('small', '', row.file))
+  row.images.forEach((kind, index) => {
+    if (kind === 'upload') bubble.append(nativeImage(id, index, previous))
+  })
   bubble.append(el('div', 'prompt', text))
   const user = el('div', 'user')
   user.dataset.message = 'user'
@@ -63,7 +59,11 @@ export function message(row: Row, parent?: Row) {
           () => change(active ? 'pauseGoal' : 'resumeGoal'),
           active ? Pause : Play,
         ),
-        button('Edit goal', () => edit('Edit goal', goal.objective, (v) => change('editGoal', v)), Pencil),
+        button(
+          'Edit goal',
+          () => edit('Edit goal', goal.objective, (v) => change('editGoal', v)),
+          Pencil,
+        ),
       )
     }
     controls.append(button('Clear goal', () => change('clearGoal'), Trash2))
@@ -71,10 +71,15 @@ export function message(row: Row, parent?: Row) {
     article.append(bar)
   }
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
-  if (answer) {
-    const body = el('div', 'answer', answer)
+  if (answer || row.images.includes('generated')) {
+    const body = previous?.querySelector<HTMLElement>('.answer') || markdown(answer)
+    row.images.forEach((kind, index) => {
+      if (kind === 'generated' && !body.querySelector('[data-image="' + index + '"]'))
+        body.append(nativeImage(id, index))
+    })
     const actions = el('div', 'actions')
-    actions.append(button('Reply', () => respond(row), Reply), copy(answer))
+    actions.append(button('Reply', () => respond(row), Reply))
+    if (answer) actions.append(copy(answer))
     if (row.state === 'ready') {
       const like = button(
         'Yes, go ahead.',
@@ -130,7 +135,9 @@ export function message(row: Row, parent?: Row) {
         button(
           'Edit queued message',
           () =>
-            edit('Edit queued message', item.text, (value) => call('editQueued', { ...data, text: value })),
+            edit('Edit queued message', item.text, (value) =>
+              call('editQueued', { ...data, text: value }),
+            ),
           Pencil,
         ),
       )

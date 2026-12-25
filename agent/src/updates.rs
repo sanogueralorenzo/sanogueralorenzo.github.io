@@ -9,6 +9,7 @@ impl Host {
     pub fn updates(self: Arc<Self>) -> impl Stream<Item = Result<String>> + Send + 'static {
         let mut changes = self.store.lock().subscribe();
         async_stream::try_stream! {
+            self.recent().await;
             let mut since = 0;
             loop {
                 changes.borrow_and_update();

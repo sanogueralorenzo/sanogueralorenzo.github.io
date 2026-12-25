@@ -184,10 +184,17 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
     }
     let response = match input.action {
         Action::Message => {
-            let row = host.store.lock().message(&input.key)?;
+            let row = host.message(&input.key).await?;
             json!({"text":row.text,"answer":row.answer})
         }
-        Action::History => host.store.lock().history(&input.before)?,
+        Action::Image => {
+            let row = host.message(&input.key).await?;
+            let image = row.images.get(input.index).context("Image unavailable.")?;
+            let (provider, id) = row.key.split_once(':').context("Missing provider.")?;
+            let api = host.codex.get(provider).context("Provider unavailable.")?;
+            json!({"url":api.image(id,&row.turn,image).await?})
+        }
+        Action::History => host.history(&input.before).await?,
         _ => host.handle(input).await?,
     };
     Ok(if device.allowed() {
@@ -206,7 +213,7 @@ fn asset(path: &str) -> Response {
     let (mime, data) = match path {
         "/" => file!("index.html", "text/html; charset=utf-8"),
         "/app.js" => file!("dist/app.js", "text/javascript"),
-        "/app.js.LEGAL.txt" => file!("dist/app.js.LEGAL.txt", "text/plain"),
+        "/highlight.js" => file!("dist/highlight.js", "text/javascript"),
         "/app.css" => file!("app.css", "text/css"),
         "/sw.js" => file!("sw.js", "text/javascript"),
         "/manifest.webmanifest" => file!("manifest.webmanifest", "application/manifest+json"),
@@ -217,5 +224,5 @@ fn asset(path: &str) -> Response {
         "/512.png" => file!("512.png", "image/png"),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
-    ([(header::CONTENT_TYPE,mime),(header::CACHE_CONTROL,"no-cache"),(header::CONTENT_SECURITY_POLICY,"default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")],data).into_response()
+    ([(header::CONTENT_TYPE,mime),(header::CACHE_CONTROL,"no-cache"),(header::CONTENT_SECURITY_POLICY,"default-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")],data).into_response()
 }
