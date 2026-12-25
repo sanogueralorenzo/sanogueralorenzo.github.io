@@ -1,0 +1,245 @@
+use crate::{Host, Missing, dictation, mock::Panel, sharing::MEDIA_MB, web};
+use anyhow::{Context, Result};
+use axum::{
+    Json, Router,
+    body::{Body, to_bytes},
+    extract::{Request, State},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+};
+use futures_util::StreamExt;
+use serde_json::{Value, json};
+use std::{path::PathBuf, sync::Arc, time::Duration};
+
+#[derive(Clone)]
+struct App {
+    host: Arc<Host>,
+    web: PathBuf,
+    panel: Option<Panel>,
+}
+
+pub fn router(host: Arc<Host>, panel: Option<Panel>) -> Router {
+    Router::new()
+        .fallback(handle)
+        .with_state(App {
+            host,
+            web: web(),
+            panel,
+        })
+        .layer(middleware::from_fn(headers))
+}
+
+pub async fn headers(req: Request, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    let headers = res.headers_mut();
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    headers
+        .entry(header::CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static("no-store"));
+    res
+}
+
+async fn handle(State(app): State<App>, req: Request) -> Response {
+    match dispatch(app, req).await {
+        Ok(res) => res,
+        Err(e) => {
+            let status = if e.is::<Missing>() {
+                StatusCode::NOT_FOUND
+            } else {
+                StatusCode::BAD_REQUEST
+            };
+            (
+                status,
+                Json(json!({"error":e.to_string().chars().take(350).collect::<String>()})),
+            )
+                .into_response()
+        }
+    }
+}
+
+fn content_type(headers: &HeaderMap) -> &str {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|s| s.to_str().ok())
+        .unwrap_or_default()
+        .split(';')
+        .next()
+        .unwrap_or_default()
+}
+
+async fn dispatch(app: App, req: Request) -> Result<Response> {
+    let path = req.uri().path();
+    let host = app.host;
+    if req.method() == Method::GET {
+        return Ok(asset(&app.web, path).await);
+    }
+    if req.method() != Method::POST || !matches!(path, "/api" | "/dictate") {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+    let headers = req.headers();
+    if let Some(origin) = headers.get(header::ORIGIN) {
+        let name = headers
+            .get(header::HOST)
+            .and_then(|s| s.to_str().ok())
+            .unwrap_or_default();
+        let origin = origin.to_str().unwrap_or_default();
+        let addr = name.split(':').next().unwrap_or_default();
+        if !(origin == format!("https://{name}")
+            || matches!(addr, "localhost" | "127.0.0.1") && origin == format!("http://{name}"))
+        {
+            return Ok(StatusCode::FORBIDDEN.into_response());
+        }
+    }
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|s| s.to_str().ok()?.strip_prefix("Bearer "))
+        .unwrap_or_default()
+        .to_owned();
+    let paired = host.access.allowed(&token);
+    let mime = content_type(headers);
+    if path == "/dictate" {
+        if app.panel.is_some() {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"error":"Dictation is offline in the mock host."})),
+            )
+                .into_response());
+        }
+        if !paired {
+            return Ok(StatusCode::UNAUTHORIZED.into_response());
+        }
+        let mime = mime.to_owned();
+        let audio = to_bytes(req.into_body(), 12 * 1024 * 1024)
+            .await
+            .context("Recording too large.")?;
+        return Ok(
+            Json(dictation::transcribe(&host.codex["codex"], &mime, audio).await?).into_response(),
+        );
+    }
+    if mime != "application/json" {
+        return Ok(StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response());
+    }
+    let limit = if paired {
+        (MEDIA_MB * 4 / 3 + 1) * 1024 * 1024
+    } else {
+        16384
+    };
+    let bytes = tokio::time::timeout(Duration::from_secs(90), to_bytes(req.into_body(), limit))
+        .await?
+        .context("Request too large.")?;
+    let input: Value = serde_json::from_slice(&bytes)?;
+    drop(bytes);
+    if input["action"] == "pair" {
+        return Ok(
+            match host
+                .access
+                .pair(input["code"].as_str().unwrap_or_default())?
+            {
+                Some(token) => Json(json!({"token":token})).into_response(),
+                None => (
+                    StatusCode::UNAUTHORIZED,
+                    Json(json!({"error":"Link expired or already used. Create a new link."})),
+                )
+                    .into_response(),
+            },
+        );
+    }
+    let unauthorized = || {
+        (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"error":"Pair this device again."})),
+        )
+            .into_response()
+    };
+    if !paired || !host.access.allowed(&token) {
+        return Ok(unauthorized());
+    }
+    if input["action"] == "disconnect" {
+        host.access.revoke(Some(&token))?;
+        return Ok(Json(json!({})).into_response());
+    }
+    if input["action"] == "watch" || input["action"] == "attention" {
+        let updates = host.clone().updates(input).await?;
+        let mut connection = app.panel.map(|p| p.connect());
+        let body = async_stream::stream! {
+            tokio::pin!(updates);
+            loop {
+                let next = if let Some(c) = &mut connection {
+                    tokio::select! {
+                        item = updates.next() => item,
+                        _ = c.disconnect.changed() => break,
+                    }
+                } else {
+                    updates.next().await
+                };
+                let Some(line) = next else { break };
+                if !host.access.allowed(&token) { break }
+                yield line.map_err(std::io::Error::other);
+            }
+        };
+        return Ok((
+            [(header::CONTENT_TYPE, "application/x-ndjson")],
+            Body::from_stream(body),
+        )
+            .into_response());
+    }
+    let data = host.handle(input).await?;
+    Ok(if host.access.allowed(&token) {
+        Json(data).into_response()
+    } else {
+        unauthorized()
+    })
+}
+
+async fn asset(root: &std::path::Path, path: &str) -> Response {
+    let path = if path == "/" {
+        "index.html"
+    } else {
+        path.strip_prefix('/').unwrap_or_default()
+    };
+    let file = path
+        .strip_prefix("composeResources/remote.resources/font/")
+        .or_else(|| path.strip_prefix("composeResources/remote.resources/drawable/"))
+        .unwrap_or(path);
+    if file.is_empty()
+        || !file
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+    {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let mime = match file.rsplit_once('.').map(|p| p.1) {
+        Some("html") => "text/html; charset=utf-8",
+        Some("js" | "mjs") => "text/javascript",
+        Some("wasm") => "application/wasm",
+        Some("woff2") => "font/woff2",
+        Some("ttf") => "font/ttf",
+        Some("svg") => "image/svg+xml",
+        Some("xml") => "application/xml",
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    match tokio::fs::File::open(root.join(path)).await {
+        Ok(file) => (
+            [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, "no-cache"),
+            ],
+            Body::from_stream(tokio_util::io::ReaderStream::with_capacity(file, 65536)),
+        )
+            .into_response(),
+        Err(_) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"error":"Build the web app first."})),
+        )
+            .into_response(),
+    }
+}

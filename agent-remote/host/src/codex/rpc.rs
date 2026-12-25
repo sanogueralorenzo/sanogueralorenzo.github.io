@@ -1,0 +1,176 @@
+use super::Codex;
+use anyhow::{Context, Result, anyhow, bail, ensure};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
+use std::{collections::HashMap, env, path::PathBuf, sync::Arc, time::Duration};
+use tokio::{
+    net::UnixStream,
+    process::Command,
+    sync::{mpsc, oneshot},
+    time::timeout,
+};
+use tokio_tungstenite::{WebSocketStream, client_async, tungstenite::Message};
+
+type Socket = WebSocketStream<UnixStream>;
+type Reply = oneshot::Sender<Result<Value>>;
+pub struct Call {
+    message: Value,
+    reply: Option<Reply>,
+}
+pub type Channel = mpsc::Sender<Call>;
+
+#[derive(Debug)]
+pub struct Rejected(pub i64, pub String);
+impl std::fmt::Display for Rejected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.1)
+    }
+}
+impl std::error::Error for Rejected {}
+
+fn result(mut response: Value) -> Result<Value> {
+    if let Some(error) = response.get("error") {
+        return Err(Rejected(
+            error["code"].as_i64().unwrap_or_default(),
+            error["message"]
+                .as_str()
+                .unwrap_or("Codex request failed.")
+                .into(),
+        )
+        .into());
+    }
+    Ok(response["result"].take())
+}
+
+impl Codex {
+    async fn open(&self) -> Result<Socket> {
+        let path = if let Some(path) = &self.socket {
+            path.clone()
+        } else if let Some(path) = env::var_os("AGENT_REMOTE_CODEX_SOCKET") {
+            PathBuf::from(path)
+        } else {
+            let output = Command::new("codex")
+                .args(["app-server", "daemon", "version"])
+                .env("CODEX_HOME", &self.home)
+                .kill_on_drop(true)
+                .output()
+                .await?;
+            let data: Value = serde_json::from_slice(&output.stdout)?;
+            ensure!(
+                data["status"] == "running",
+                "Start the Codex daemon on your Mac."
+            );
+            data["socketPath"]
+                .as_str()
+                .context("Missing daemon socket.")?
+                .into()
+        };
+        let (mut ws, _) = client_async("ws://localhost/", UnixStream::connect(path).await?).await?;
+        let init = json!({"id":0,"method":"initialize","params":{"clientInfo":{"name":"agent_remote","title":"Agent Remote","version":"1.0"},"capabilities":{"experimentalApi":true}}});
+        ws.send(Message::text(init.to_string())).await?;
+        while let Some(frame) = ws.next().await {
+            let frame = frame?;
+            if !frame.is_text() {
+                continue;
+            }
+            let message: Value = serde_json::from_slice(&frame.into_data())?;
+            if message["id"] == 0 && message["method"].is_null() {
+                result(message)?;
+                ws.send(Message::text(r#"{"method":"initialized"}"#))
+                    .await?;
+                return Ok(ws);
+            }
+        }
+        bail!("Codex disconnected.")
+    }
+
+    pub async fn request(self: &Arc<Self>, method: &str, params: Value) -> Result<Value> {
+        let tx = {
+            let mut channel = self.channel.lock().await;
+            if let Some(tx) = channel.as_ref().filter(|c| !c.is_closed()) {
+                tx.clone()
+            } else {
+                let ws = timeout(Duration::from_secs(12), self.open())
+                    .await
+                    .context("Codex connection timed out.")??;
+                let (tx, rx) = mpsc::channel(128);
+                *channel = Some(tx.clone());
+                let api = self.clone();
+                let sender = tx.clone();
+                tokio::spawn(async move {
+                    api.drive(ws, rx, sender).await;
+                });
+                tx
+            }
+        };
+        let (reply, response) = oneshot::channel();
+        let call = Call {
+            message: json!({"method":method,"params":params}),
+            reply: Some(reply),
+        };
+        timeout(Duration::from_secs(30), async {
+            tx.send(call)
+                .await
+                .map_err(|_| anyhow!("Codex disconnected."))?;
+            response.await.context("Codex disconnected.")?
+        })
+        .await
+        .context("Codex did not respond. Refresh before retrying.")?
+    }
+
+    async fn drive(self: Arc<Self>, mut ws: Socket, mut rx: mpsc::Receiver<Call>, tx: Channel) {
+        let mut next = 0u64;
+        let mut pending = HashMap::<u64, Reply>::new();
+        loop {
+            tokio::select! {
+                call = rx.recv() => {
+                    let Some(mut call) = call else { break };
+                    if let Some(reply) = call.reply {
+                        if reply.is_closed() { continue }
+                        next += 1;
+                        call.message["id"] = json!(next);
+                        pending.retain(|_, r| !r.is_closed());
+                        pending.insert(next, reply);
+                    }
+                    let send = ws.send(Message::text(call.message.to_string()));
+                    if !matches!(timeout(Duration::from_secs(10), send).await, Ok(Ok(()))) {
+                        break
+                    }
+                }
+                frame = ws.next() => {
+                    let Some(Ok(frame)) = frame else { break };
+                    if frame.is_close() { break }
+                    if !frame.is_text() && !frame.is_binary() { continue }
+                    let Ok(message) = serde_json::from_slice::<Value>(&frame.into_data()) else { break };
+                    if let Some(method) = message["method"].as_str() {
+                        let Some(host) = self.host.upgrade() else { break };
+                        self.event(&host, method, &message["params"], &message["id"], tx.clone());
+                    } else if let Some(reply) = message["id"].as_u64().and_then(|id| pending.remove(&id)) {
+                        let _ = reply.send(result(message));
+                    }
+                }
+            }
+        }
+        if let Some(host) = self.host.upgrade() {
+            host.disconnected(&self.name);
+        }
+        rx.close();
+    }
+}
+
+pub fn respond(tx: Channel, id: Value, answer: Option<oneshot::Receiver<bool>>) {
+    tokio::spawn(async move {
+        let message = if let Some(answer) = answer {
+            let Ok(allow) = answer.await else { return };
+            json!({"id":id,"result":{"decision":if allow{"accept"}else{"decline"}}})
+        } else {
+            json!({"id":id,"error":{"code":-32601,"message":"Unsupported request in Agent Remote"}})
+        };
+        let _ = tx
+            .send(Call {
+                message,
+                reply: None,
+            })
+            .await;
+    });
+}

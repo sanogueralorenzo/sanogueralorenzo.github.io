@@ -4,15 +4,15 @@ Delegate to Codex or Claude Code from Android, iOS, desktop or the web. Agent Re
 
 ## Host
 
-Use Node 24+, a recent Codex CLI signed in with ChatGPT, and a running local Codex daemon on macOS or Linux. Run from this folder.
+Use stable Rust, OpenSSL 3 for Tailscale, and a recent Codex CLI signed in with ChatGPT on macOS or Linux. Run from this folder.
 
 ```sh
 codex app-server daemon start
-npm ci --prefix host --omit=optional --ignore-scripts
-node host/server.mjs --tailscale
+cargo build --release --locked --manifest-path host/Cargo.toml
+host/target/release/agent-remote --tailscale
 ```
 
-For a Mac background process until logout, use `node host/mac.mjs start --tailscale` instead of the last command. Use `node host/mac.mjs status` or `node host/mac.mjs stop`.
+For a Mac background process until logout, use `host/target/release/agent-remote mac start --tailscale` instead of the last command. Use `host/target/release/agent-remote mac status` or `host/target/release/agent-remote mac stop`.
 
 ## Commands, instances and projects
 
@@ -39,14 +39,14 @@ Prefixes ignore case and override Settings. Without a prefix, the app uses your 
 
 The first whole project keyword outside links selects the working directory. Without a match, the host uses its home directory. Explicit folder selections and replies keep their provider and directory.
 
-Mapping a command to Claude enables the installed Claude CLI. Sign in separately with `CODEX_HOME` or `CLAUDE_CONFIG_DIR` set to each instance folder. Start each Codex daemon, for example `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start`. Restart the host after adding a home. Unavailable instances return an error.
+Mapping a command to Claude enables the installed Claude CLI and its local project transcripts. Sign in separately with `CODEX_HOME` or `CLAUDE_CONFIG_DIR` set to each instance folder. Start each Codex daemon, for example `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start`. Restart the host after adding a home. Unavailable instances return an error.
 
 ## Pair
 
-- **Phone or desktop** — Connect both devices to Tailscale. Run `node host/pair.mjs --tailscale` and paste the entire link in the app. The host binds HTTPS to its Tailscale IPv4 address on port 4189. The link includes its certificate, generated with OpenSSL 3.
-- **Web** — Build the web client below. Run `node host/pair.mjs` and open the link in a current browser on the host. For another computer, forward port 4188 over SSH. A local-only host can omit `--tailscale`.
+- **Phone or desktop** — Connect both devices to Tailscale. Run `host/target/release/agent-remote pair --tailscale` and paste the entire link in the app. The host binds HTTPS to its Tailscale IPv4 address on port 4189. The link includes its certificate, generated with OpenSSL 3.
+- **Web** — Build the web client below. Run `host/target/release/agent-remote pair` and open the link in a current browser on the host. For another computer, forward port 4188 over SSH. A local-only host can omit `--tailscale`.
 
-Pairing links expire after five minutes and work once. A paired device can run requests with your CLI’s permissions. Keep links private. Disconnect from the menu in the app or use `node host/pair.mjs revoke` to revoke all devices. Host credentials live in `~/.agent-remote`.
+Pairing links expire after five minutes and work once. A paired device can run requests with your CLI’s permissions. Keep links private. Disconnect from the menu in the app or use `host/target/release/agent-remote pair revoke` to revoke all devices. Host credentials live in `~/.agent-remote`.
 
 With `--tailscale`, the host tries to reconnect a stopped Tailscale client at startup and resumes HTTPS when the address returns. Paired Android devices request a connection on open if no VPN is active. On iOS, create a Shortcuts **App** automation for opening Agent Remote, choose **Run Immediately**, and add Tailscale’s **Connect** action.
 
@@ -67,18 +67,18 @@ With `--tailscale`, the host tries to reconnect a stopped Tailscale client at st
 
 ## Mock model
 
-Install the host dependencies above and run these commands from `agent-remote`.
+Build the host above, then run these commands from `agent-remote`.
 
 ```sh
 ./gradlew :shared:wasmJsBrowserDistribution
-npm --prefix host run mock
+host/target/release/agent-remote mock
 ```
 
 Open the printed controls URL and click **Open Agent Remote**. Send a message in the new tab. The real Codex app server waits for your local reply. Set the delay and pace, then press **Stream**. Use **Finish** to release the rest or **Fail** to interrupt. **Drop connections** cuts client streams while Codex keeps working.
 
-**Request approval** asks to run `node --version`. **Goal tools** lets you create or complete a goal. After a tool runs, stream or finish the next reply in the panel.
+**Request approval** asks to run `uname -s`. **Goal tools** lets you create or complete a goal. After a tool runs, stream or finish the next reply in the panel.
 
-For a separate test device, use `npm --prefix host run mock -- --tailscale` and **Copy device link**. Only the app endpoint is shared. Keep your everyday client paired to its normal host. Dictation is disabled. Ctrl+C removes the isolated workspace, sessions and pairing.
+For a separate test device, use `host/target/release/agent-remote mock --tailscale` and **Copy device link**. Only the app endpoint is shared. Keep your everyday client paired to its normal host. Dictation is disabled. Ctrl+C removes the isolated workspace, sessions and pairing.
 
 ## Build
 
