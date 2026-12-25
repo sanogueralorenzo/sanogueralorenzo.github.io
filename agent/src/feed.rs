@@ -157,7 +157,7 @@ fn state(turn: &Turn) -> &'static str {
 pub struct Feed {
     pub rows: IndexMap<String, Row>,
     pub latest: HashMap<String, String>,
-    cursors: HashMap<String, (u64, String)>,
+    cursors: HashMap<String, String>,
     pub failure: Option<String>,
 }
 
@@ -166,20 +166,15 @@ impl Feed {
         self.rows.get(id).context("Original message unavailable.")
     }
 
-    pub fn track(&mut self, mut row: Row, key: &str, cwd: &str, revision: u64) {
+    pub fn track(&mut self, mut row: Row, key: &str, cwd: &str) {
         row.key = key.into();
         row.cwd = cwd.into();
         row.state = "working".into();
         row.seq = (row.created * 1000).max(self.rows.values().last().map_or(0, |r| r.seq + 1));
         let id = row.id.clone();
         self.rows.insert(id.clone(), row);
+        self.latest.insert(key.into(), id);
         self.trim();
-        if let Some(previous) = self.latest.insert(key.into(), id) {
-            let old = &mut self.rows[&previous];
-            if old.goal.is_some() || old.state == "stopped" || old.active() || old.queued {
-                old.revision = revision;
-            }
-        }
     }
 
     pub fn sync(
@@ -200,7 +195,6 @@ impl Feed {
                 Row::new(id.clone(), turn.question.clone()),
                 key,
                 &thread.session.cwd,
-                revision,
             );
         }
         let row = &mut self.rows[&id];
@@ -242,9 +236,21 @@ impl Feed {
             }
         }
     }
+
+    pub fn recent(&self) -> impl Iterator<Item = &Row> {
+        self.rows
+            .values()
+            .rev()
+            .filter(|row| self.latest.get(&row.key) == Some(&row.id))
+    }
+
     fn trim(&mut self) {
-        let end = self.rows.len().saturating_sub(PAGE);
-        for row in self.rows[..end].values_mut() {
+        let mut remaining = PAGE;
+        for row in self.rows.values_mut().rev() {
+            if remaining > 0 && self.latest.get(&row.key) == Some(&row.id) {
+                remaining -= 1;
+                continue;
+            }
             if row.state != "ready" || row.unloaded || row.goal.is_some() || row.queued {
                 continue;
             }
@@ -269,7 +275,15 @@ impl Store {
         } else {
             &row.state
         };
-        let mut data = json!({"id":row.id,"session":row.key,"project":config.project_name(&row.cwd),"title":session.map(|t|&t.session.title),
+        let earlier = current
+            && (self.feed.cursors.contains_key(&row.key)
+                || self
+                    .feed
+                    .rows
+                    .values()
+                    .rev()
+                    .any(|r| r.key == row.key && r.id != row.id));
+        let mut data = json!({"id":row.id,"earlier":earlier,"session":row.key,"project":config.project_name(&row.cwd),"title":session.map(|t|&t.session.title),
             "progress":turn.filter(|t|t.busy).map(|t|&t.progress),"seq":row.seq,"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
             "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
             "steers":row.steers,"turn":turn.map(|r|&r.id),

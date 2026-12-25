@@ -52,7 +52,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   else user.append(button('Reply to message', () => respond(row, true), Reply))
   user.append(bubble)
   if (text === 'Yes, go ahead.' && row.parent) article.dataset.reaction = row.parent
-  else if (text || row.file) article.append(user)
+  if (text || row.file) article.append(user)
   if (goal) {
     const bar = el('div', 'panel')
     const controls = el('div', 'actions')

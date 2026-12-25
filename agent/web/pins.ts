@@ -19,7 +19,7 @@ function providerIcon(key: string) {
   return img
 }
 
-function threadLabel(key: string, { title, project }: Thread) {
+export function threadLabel(key: string, { title, project }: Thread) {
   const name = el('span', '', title || 'Untitled conversation')
   name.title = title
   const label = [providerIcon(key), name]

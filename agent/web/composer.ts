@@ -20,9 +20,13 @@ const fileBox = $('#file'),
   target = $('#target'),
   send = $<HTMLButtonElement>('#send')
 const draft = JSON.parse(localStorage.draft || '{}')
-let reply: { id?: string; pinned?: string; text: string; user: boolean } | undefined = draft.reply
+let reply: { id?: string; session: string; text: string; user: boolean } | undefined = draft.reply
 let request: string | undefined = draft.request
-let anchor: string | undefined
+let anchor: string | undefined = draft.anchor
+let targetChanged: () => void
+export function replyTarget() {
+  return reply?.session || anchor
+}
 let attachment: File | undefined
 let submitting = false
 let preview = ''
@@ -34,17 +38,19 @@ function refresh() {
   text.style.height = text.scrollHeight + 'px'
   send.hidden = !text.value.trim() && !attachment
   send.disabled = submitting
-  localStorage.draft = JSON.stringify({ text: text.value, reply, request })
+  localStorage.draft = JSON.stringify({ text: text.value, reply, request, anchor })
 }
 function changed() {
   request = undefined
   if (reply || (!text.value.trim() && !attachment)) anchor = undefined
-  else anchor ??= document.querySelector('#feed article:last-child')?.id.slice(2) ?? ''
+  else anchor ??= document.querySelector('#current article')?.id.slice(2) ?? ''
   refresh()
 }
 function clearTarget() {
   reply = undefined
+  anchor = undefined
   target.hidden = true
+  targetChanged()
   changed()
 }
 function showTarget() {
@@ -53,15 +59,25 @@ function showTarget() {
   const title = el('span', '', 'Reply · ' + reply.text)
   icon(target, 'Reply', Reply)
   target.append(title, button('Cancel reply', clearTarget, X))
+  targetChanged()
 }
-export function shortcut(pinned: string, name: string) {
-  reply = { pinned, text: name, user: false }
-  showTarget()
-  changed()
-  text.focus()
+export function shortcut(session: string, text: string) {
+  reply = { session, text, user: false }
+  focusReply()
+}
+export function selectChat(row: Row) {
+  shortcut(row.session, previewText(row.answer || row.text) || row.title)
 }
 export function respond(row: Row, user = false) {
-  reply = { id: row.id, text: previewText(user ? row.text : row.answer), user }
+  reply = {
+    id: row.id,
+    session: row.session,
+    text: previewText(user ? row.text : row.answer),
+    user,
+  }
+  focusReply()
+}
+function focusReply() {
   showTarget()
   changed()
   text.focus()
@@ -132,7 +148,7 @@ async function submit() {
   const fields = {
     text: text.value.trim() || 'Review this attachment.',
     key: reply?.id,
-    pinned: reply?.pinned,
+    session: reply?.id ? undefined : reply?.session,
     anchor,
     replyToUser: reply?.user,
   }
@@ -274,7 +290,8 @@ async function record(dictate: boolean) {
     throw e
   }
 }
-export async function initComposer(share: string | null) {
+export async function initComposer(share: string | null, onTarget: () => void) {
+  targetChanged = onTarget
   icon($('#attach'), 'Add attachment', Plus)
   icon($('#mic'), 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)

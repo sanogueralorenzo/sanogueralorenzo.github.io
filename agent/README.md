@@ -1,6 +1,6 @@
 # Agent
 
-One conversation with your local Codex or Claude Code CLI, in a desktop or mobile browser. Agent Bridge stays independent.
+Chat with your local Codex or Claude Code CLI in a desktop or mobile browser. Agent Bridge stays independent.
 
 On macOS or Linux, install stable Rust, OpenSSL development files, pkg-config, Node.js 22+ with npm, and a signed-in Codex CLI. From this directory run the following with `~/.local/bin` on your PATH.
 
@@ -15,7 +15,7 @@ Open the single-use link within five minutes. A paired device has access to your
 
 For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
-The latest 10 exchanges load first. Final replies support Markdown, links, images and highlighted code. Tap to load images from external sites. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” Queued follow-ups appear above the composer. Edit or remove a message there, or use its up arrow to steer the running Codex task. Type `/goal` followed by an objective to set a Codex goal.
+Agent opens on the latest exchange. Scroll up for recent chats and tap one to reply, or choose **Show history** to see earlier turns in the current chat. Final replies support Markdown, links, images and highlighted code. Tap to load images from external sites. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” Queued follow-ups appear above the composer. Edit or remove a message there, or use its up arrow to steer the running Codex task. Type `/goal` followed by an objective to set a Codex goal.
 
 Hover over a reply or tap it to see the provider icon, thread title and project. Agent shows the configured project name or the working folder name. Choose a pinned title to preview the latest message and reply. Select the activity indicator to jump to a task. Tap a progress preview to read the full update.
 
@@ -27,7 +27,7 @@ Use **+** for a photo, video, recording or document. The mic dictates through Ch
 
 Tap a video attachment or local video link to play it inline. File links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. Use **Open on Mac** in the local browser, or download and share on supported devices. Playback links expire after an hour. Reopen the file to renew one.
 
-Optional shortcuts in `~/.agent/config.json` start separate CLI work in the same list. Start with a provider command. The first project word outside a URL selects the folder, so `claude fix login on mobile` uses Claude Code in the mobile project. New work uses the configured defaults when a command or project is omitted. Restart Agent after changing this file.
+Shortcuts in `~/.agent/config.json` start fresh chats. With the example below, `chat mobile` starts a new Codex session in `~/Projects/mobile`. Start with a provider command. The first project word outside a URL selects the folder, so `claude fix login on mobile` uses Claude Code in the mobile project. New work uses the configured defaults when a command or project is omitted. Restart Agent after changing this file.
 
 ```json
 {

@@ -185,9 +185,72 @@ h3 {
   letter-spacing: -1px;
   margin: 0;
 }
+#feed {
+  height: 100%;
+}
+#conversation {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#conversation nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#current {
+  margin-block: auto;
+}
+#past:not(:empty) ~ #current {
+  margin-block: 0;
+}
+#conversation nav button {
+  gap: 5px;
+  font-size: 13px;
+}
+#conversation nav svg {
+  width: 16px;
+  height: 16px;
+}
+#history {
+  margin-left: auto;
+}
+#recent {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--edge);
+}
+#recent button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  text-align: left;
+  padding: 14px 12px;
+  gap: 3px;
+}
+#recent .thread {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.thread span,
+.question,
+.summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.question {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.summary {
+  font: 16px/1.45 var(--serif);
+}
 #earlier {
   display: flex;
-  margin: auto;
+  margin-inline: auto;
 }
 #pins {
   gap: 4px;
@@ -827,6 +890,6 @@ dialog textarea {
 .like:disabled svg {
   fill: currentColor;
 }
-[data-reaction] {
-  padding-top: 0;
+#past [data-reaction] > .user {
+  display: none;
 }

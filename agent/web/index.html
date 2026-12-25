@@ -48,7 +48,18 @@
     </section>
     <main hidden tabindex="-1">
       <section id="empty" hidden><h1>What can I do for you?</h1></section>
-      <div id="feed"><button id="earlier" hidden>Load earlier messages</button></div>
+      <div id="feed" hidden>
+        <section id="recent" aria-label="Recent chats"></section>
+        <section id="conversation" aria-label="Current chat">
+          <nav>
+            <button id="browse" hidden>Recent chats</button>
+            <button id="history" hidden>Show history</button>
+          </nav>
+          <button id="earlier" hidden>Load earlier messages</button>
+          <div id="past"></div>
+          <div id="current"></div>
+        </section>
+      </div>
     </main>
     <footer hidden>
       <button id="jump" aria-label="Latest messages" hidden></button>

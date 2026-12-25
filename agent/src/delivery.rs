@@ -231,8 +231,7 @@ impl Host {
             row.file = file;
             row.quote = input.quote;
             row.parent.clone_from(&input.parent);
-            let revision = store.version + 1;
-            store.feed.track(row, &key, &session.cwd, revision);
+            store.feed.track(row, &key, &session.cwd);
             let thread = store.threads.entry(key.clone()).or_default();
 
             thread.session = session;

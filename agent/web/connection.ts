@@ -4,6 +4,7 @@ export type Shortcut = Thread & { key: string }
 export type Row = Thread & {
   session: string
   progress?: string
+  earlier: boolean
   seq: number
   id: string
   text: string
@@ -27,12 +28,10 @@ export type Row = Thread & {
 }
 export type Updates = {
   items: Row[]
-  before?: string
-  more?: boolean
+  recent: string[]
   problem?: string
   pins?: Shortcut[]
   active: boolean
-  reset?: boolean
   computer?: string
 }
 export function forget() {

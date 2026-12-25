@@ -17,26 +17,19 @@ impl Host {
                 changes.borrow_and_update();
                 let (message, active) = {
                     let store = self.store.lock();
-                    let rows = &store.feed.rows;
-                    let start = rows.len().saturating_sub(PAGE);
-                    let items = rows.values().enumerate()
-                        .filter(|(index, row)| {
-                            if since == 0 {
-                                *index >= start || row.active()
-                            } else {
-                                row.revision > since
-                            }
-                        })
-                        .map(|(_, row)| store.view(row, since, &self.config))
+                    let rows = store.feed.recent().enumerate()
+                        .filter(|(index, row)| *index < PAGE || row.active() || store.threads[&row.key].watching())
+                        .map(|(_, row)| row).collect::<Vec<_>>();
+                    let items = rows.iter().filter(|row| since == 0 || row.revision > since)
+                        .map(|row| store.view(row, since, &self.config))
                         .collect::<Vec<_>>();
                     let active = store.threads.values().any(|t| t.watching());
                     let mut data = json!({
                         "active":active,
                         "items": items, "problem": store.feed.failure,
-                        "before": rows.get_index(start).map(|(id, _)| id), "more": start > 0
+                        "recent": rows.iter().map(|row| &row.id).collect::<Vec<_>>()
                     });
                     if since == 0 {
-                        data["reset"] = true.into();
                         data["computer"] = json!(self.computer);
                     }
                     if since < store.pins_changed {

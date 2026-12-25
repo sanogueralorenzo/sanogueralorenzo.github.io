@@ -20,46 +20,7 @@ pub struct History {
     more: HashMap<String, (u64, String)>,
 }
 
-struct Source {
-    session: Session,
-    cursor: Option<String>,
-}
-
 impl History {
-    fn sources(&self, store: &Store, before: Option<&str>) -> Result<(u64, Vec<Source>)> {
-        let feed = &store.feed;
-        let end = match before {
-            Some(id) => feed.rows.get_index_of(id).context("Message unavailable.")?,
-            None => feed.rows.len(),
-        };
-        let cutoff = feed.rows[..end]
-            .values()
-            .rev()
-            .nth(PAGE)
-            .map_or(0, |r| r.created);
-        let mut sources = self
-            .pending
-            .values()
-            .filter(|s| s.updated >= cutoff)
-            .map(|s| Source {
-                session: s.clone(),
-                cursor: None,
-            })
-            .collect::<Vec<_>>();
-        for (key, (time, cursor)) in &feed.cursors {
-            if *time >= cutoff && !self.pending.contains_key(key) {
-                let mut session = store.threads[key].session.clone();
-                session.updated = *time;
-                sources.push(Source {
-                    session,
-                    cursor: Some(cursor.clone()),
-                });
-            }
-        }
-        sources.sort_unstable_by_key(|s| std::cmp::Reverse(s.session.updated));
-        Ok((cutoff, sources))
-    }
-
     fn discover(
         &mut self,
         provider: &str,
@@ -87,6 +48,17 @@ impl History {
 }
 
 impl Store {
+    fn sort_rows(&mut self) {
+        self.feed
+            .rows
+            .sort_by(|a, r, b, s| r.seq.cmp(&s.seq).then_with(|| a.cmp(b)));
+        let mut previous = 0;
+        for row in self.feed.rows.values_mut() {
+            row.seq = row.seq.max(previous + 1);
+            previous = row.seq;
+        }
+    }
+
     fn import(
         &mut self,
         session: Session,
@@ -94,60 +66,41 @@ impl Store {
         next: Option<String>,
         goal: Option<Goal>,
         first: bool,
-        recent: bool,
     ) {
         let key = &session.key;
         if first && self.threads.get(key).is_some_and(|t| t.owned()) {
             return;
         }
-        let previous = self.feed.latest.get(key).cloned();
-        let mut head = first;
-        let cursor = next
-            .filter(|s| !s.is_empty())
-            .zip(turns.last())
-            .map(|(n, t)| (t.created, n));
+        let cursor = next.filter(|s| !s.is_empty());
         for turn in turns {
             let local = turn
                 .client_id
                 .as_deref()
                 .is_some_and(|s| s.starts_with("agent-"));
             let mut row = Row::from_turn(key, &session.cwd, turn);
-            if first
-                && let Some(prev) = previous.as_ref().map(|id| &self.feed.rows[id])
+            if !first {
+                self.feed.rows.entry(row.id.clone()).or_insert(row);
+                continue;
+            }
+            if let Some(prev) = self.feed.latest.get(key).map(|id| &self.feed.rows[id])
                 && prev.turn == row.turn
             {
-                if !head || !prev.active() || row.active() {
+                if !prev.active() || row.active() {
                     return;
                 }
                 row.id.clone_from(&prev.id);
                 row.seq = prev.seq;
             }
-            if self.feed.rows.contains_key(&row.id) && !head {
-                if first {
-                    return;
-                }
-                continue;
-            }
-            if head {
-                row.goal = goal.clone();
-                self.threads.insert(
-                    key.clone(),
-                    row.thread(
-                        local,
-                        if session.title.is_empty() {
-                            crate::turn::title(&row.text)
-                        } else {
-                            session.title.clone()
-                        },
-                    ),
-                );
-                self.feed.latest.insert(key.clone(), row.id.clone());
-                head = false;
-            }
-            if first && recent {
-                row.revision = self.notify();
-                row.answered = row.revision;
-            }
+            row.goal = goal.clone();
+            let title = if session.title.is_empty() {
+                crate::turn::title(&row.text)
+            } else {
+                session.title.clone()
+            };
+            self.threads.insert(key.clone(), row.thread(local, title));
+            self.feed.latest.insert(key.clone(), row.id.clone());
+            row.revision = self.notify();
+            row.answered = row.revision;
             self.feed.rows.insert(row.id.clone(), row);
         }
         if let Some(cursor) = cursor {
@@ -176,9 +129,10 @@ impl Host {
         session: &mut Session,
         cursor: Option<&str>,
     ) -> Result<(Vec<Turn>, Option<String>, Option<Goal>)> {
+        let limit = if cursor.is_some() { PAGE } else { 1 };
         let (provider, id) = session.key.split_once(':').context("Missing provider.")?;
         if let Some(api) = self.codex.get(provider) {
-            let (turns, next) = api.turns(id, cursor, PAGE + 1).await?;
+            let (turns, next) = api.turns(id, cursor, limit).await?;
             let goal = if cursor.is_none() && !turns.is_empty() {
                 api.goal(id).await.unwrap_or_default()
             } else {
@@ -187,8 +141,7 @@ impl Host {
             Ok((turns, next, goal))
         } else {
             let config = &self.config.providers[provider];
-            let (turns, next, cwd, title) =
-                claude::turns(&config.home, id, cursor, PAGE + 1).await?;
+            let (turns, next, cwd, title) = claude::turns(&config.home, id, cursor, limit).await?;
             session.title = title;
             if !cwd.is_empty() {
                 session.cwd = cwd;
@@ -197,34 +150,45 @@ impl Host {
         }
     }
 
-    async fn fetch(&self, before: Option<&str>) -> Result<()> {
+    pub async fn recent(&self) {
         let mut history = self.paging.lock().await;
         let checked = now();
         let mut failed = false;
-        if before.is_none() {
-            if history.dirty.is_empty() && checked.saturating_sub(history.checked) < 2000 {
-                return Ok(());
-            }
-            let changed = std::mem::take(&mut history.dirty);
-            let lists = join_all(
-                self.config
-                    .providers
-                    .keys()
-                    .filter(|name| changed.is_empty() || changed.contains(*name))
-                    .map(|name| async move { (name, self.list(name, None).await) }),
-            )
-            .await;
-            for (name, page) in lists {
-                match page {
-                    Ok((sessions, next)) => history.discover(name, true, sessions, next),
-                    Err(_) => failed = true,
-                }
-            }
-            history.checked = checked;
+        if history.dirty.is_empty() && checked.saturating_sub(history.checked) < 2000 {
+            return;
         }
+        let changed = std::mem::take(&mut history.dirty);
+        let lists = join_all(
+            self.config
+                .providers
+                .keys()
+                .filter(|name| changed.is_empty() || changed.contains(*name))
+                .map(|name| async move { (name, self.list(name, None).await) }),
+        )
+        .await;
+        for (name, page) in lists {
+            match page {
+                Ok((sessions, next)) => history.discover(name, true, sessions, next),
+                Err(_) => failed = true,
+            }
+        }
+        history.checked = checked;
         loop {
-            let (cutoff, sources) = history.sources(&self.store.lock(), before)?;
-            let bound = sources.first().map_or(cutoff, |s| s.session.updated);
+            let cutoff = self
+                .store
+                .lock()
+                .feed
+                .recent()
+                .nth(PAGE - 1)
+                .map_or(0, |r| r.created);
+            let mut sources = history
+                .pending
+                .values()
+                .filter(|s| s.updated >= cutoff)
+                .cloned()
+                .collect::<Vec<_>>();
+            sources.sort_unstable_by_key(|s| std::cmp::Reverse(s.updated));
+            let bound = sources.first().map_or(cutoff, |s| s.updated);
             if let Some((provider, (_, cursor))) = history
                 .more
                 .iter()
@@ -243,42 +207,24 @@ impl Host {
             if sources.is_empty() {
                 break;
             }
-            let pages = join_all(sources.into_iter().take(4).map(
-                |Source {
-                     mut session,
-                     cursor,
-                 }| async move {
-                    let page = self.turns(&mut session, cursor.as_deref()).await;
-                    (session, cursor.is_none(), page)
-                },
-            ))
+            let pages = join_all(sources.into_iter().take(4).map(|mut session| async move {
+                let page = self.turns(&mut session, None).await;
+                (session, page)
+            }))
             .await;
             let mut store = self.store.lock();
-            for (session, first, page) in pages {
+            for (session, page) in pages {
                 history.pending.remove(&session.key);
                 match page {
-                    Ok((turns, next, goal)) => {
-                        store.import(session, turns, next, goal, first, before.is_none())
-                    }
+                    Ok((turns, next, goal)) => store.import(session, turns, next, goal, true),
                     Err(_) => {
                         failed = true;
                         history.seen.remove(&session.key);
-                        store.feed.cursors.remove(&session.key);
                     }
                 }
             }
-            store
-                .feed
-                .rows
-                .sort_by(|a, r, b, s| r.seq.cmp(&s.seq).then_with(|| a.cmp(b)));
-            let mut previous = 0;
-            for row in store.feed.rows.values_mut() {
-                row.seq = row.seq.max(previous + 1);
-                previous = row.seq;
-            }
-            if before.is_none() {
-                store.feed.trim();
-            }
+            store.sort_rows();
+            store.feed.trim();
         }
         let mut store = self.store.lock();
         let problem = failed.then(|| "Some CLI history is unavailable.".into());
@@ -286,11 +232,6 @@ impl Host {
             store.feed.failure = problem;
             store.notify();
         }
-        Ok(())
-    }
-
-    pub async fn recent(&self) {
-        let _ = self.fetch(None).await;
     }
 
     pub async fn reference(&self, id: &str) -> Result<Row> {
@@ -305,7 +246,7 @@ impl Host {
                     .values()
                     .find(|r| r.parent == id)
                     .context("Original message unavailable.")?;
-                let (_, cursor) = feed
+                let cursor = feed
                     .cursors
                     .get(&child.key)
                     .context("Original message unavailable.")?;
@@ -351,17 +292,36 @@ impl Host {
     }
 
     pub async fn history(&self, before: &str) -> Result<Value> {
-        self.fetch(Some(before)).await?;
-        let (ids, more) = {
-            let store = self.store.lock();
-            let rows = &store.feed.rows;
-            let end = rows.get_index_of(before).context("Message unavailable.")?;
-            let start = end.saturating_sub(PAGE);
-            (
-                rows[start..end].keys().cloned().collect::<Vec<_>>(),
-                start > 0,
-            )
+        let paging = self.paging.lock().await;
+        let (ids, more) = loop {
+            let (mut session, cursor) = {
+                let store = self.store.lock();
+                let feed = &store.feed;
+                let key = &feed.row(before)?.key;
+                let end = feed.rows.get_index_of(before).unwrap();
+                let mut ids = feed.rows[..end]
+                    .values()
+                    .rev()
+                    .filter(|row| &row.key == key)
+                    .take(PAGE + 1)
+                    .map(|row| row.id.clone())
+                    .collect::<Vec<_>>();
+                let cursor = feed.cursors.get(key);
+                if ids.len() >= PAGE || cursor.is_none() {
+                    let more = ids.len() > PAGE || cursor.is_some();
+                    ids.truncate(PAGE);
+                    ids.reverse();
+                    break (ids, more);
+                }
+                (store.threads[key].session.clone(), cursor.cloned())
+            };
+            let (turns, next, _) = self.turns(&mut session, cursor.as_deref()).await?;
+            anyhow::ensure!(next != cursor, "Earlier messages unavailable.");
+            let mut store = self.store.lock();
+            store.import(session, turns, next, None, false);
+            store.sort_rows();
         };
+        drop(paging);
         let loaded = join_all(ids.iter().map(|id| self.message(id))).await;
         let mut store = self.store.lock();
         let items = loaded

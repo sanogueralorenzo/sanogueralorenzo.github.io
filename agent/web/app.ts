@@ -1,28 +1,36 @@
-import { ArrowDown, Ellipsis, LogOut } from 'lucide'
+import { ArrowDown, ChevronUp, Ellipsis, History, LogOut } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
-import { initComposer } from './composer'
+import { initComposer, replyTarget, selectChat } from './composer'
 import { renderQueues } from './queue'
-import { setPins, threadButton } from './pins'
+import { setPins, threadButton, threadLabel } from './pins'
 import { notifications } from './notifications'
 import { message, showReference } from './messages'
-import { $, icon, el, button, sheet, toast, dialog } from './ui'
+import { $, icon, el, button, sheet, toast, dialog, previewText } from './ui'
 
 const main = $('main'),
   feed = $('#feed'),
+  conversation = $('#conversation'),
+  recent = $('#recent'),
+  browse = $('#browse'),
+  historyToggle = $<HTMLButtonElement>('#history'),
+  past = $('#past'),
+  current = $('#current'),
   earlier = $<HTMLButtonElement>('#earlier'),
   jump = $('#jump'),
   settings = $('#settings'),
   active = $('#active')
-const rows = new Map<string, Row>()
+let rows: Row[] = []
+let focused: Row | undefined
 const share = new URL(location.href).searchParams.get('share')
 let computer = '',
   loaded = false,
-  expanded = false,
-  cursor = '',
+  older: Row[] = [],
   attention = new URL(location.href).searchParams.get('message')
 function locate() {
   if (!loaded || !attention || document.hidden) return
-  void showReference(attention).catch(toast)
+  const row = rows.find((r) => r.id === attention)
+  if (row && row !== focused && !replyTarget()) selectChat(row)
+  else void showReference(attention).catch(toast)
   attention = null
 }
 navigator.serviceWorker?.addEventListener('message', (e) => {
@@ -47,79 +55,82 @@ function bottom() {
 function nearBottom() {
   return main.scrollHeight - main.scrollTop - main.clientHeight < 90
 }
-function render(data: Updates, prepend = false) {
-  const follow = nearBottom() || !loaded
-  const before = main.scrollHeight - main.scrollTop
+function recentChat(row: Row) {
+  const item = button('', () => selectChat(row))
+  const label = el('span', 'thread')
+  label.append(...threadLabel(row.session, row))
+  const question = previewText(row.text || row.file)
+  const answer = row.approval
+    ? 'Approval needed'
+    : row.state === 'working'
+      ? row.progress || 'Working…'
+      : row.answer || row.error || (row.state === 'ready' ? 'Attachment' : row.state)
+  item.append(label, el('span', 'question', question), el('span', 'summary', previewText(answer)))
+  return item
+}
+function renderRecent() {
+  const others = rows.filter((r) => r !== focused)
+  browse.hidden = !others.length
+  recent.hidden = !others.length
+  recent.replaceChildren(...others.reverse().map(recentChat))
+}
+function collapse() {
+  older = []
+  earlier.hidden = true
+  past.replaceChildren()
+  toggleLabel(false)
+}
+function focusChat(force = false) {
+  const target = replyTarget()
+  const selected = rows.find((r) => r.session === target || r.id === target) || rows[0]
+  const changed = focused?.id !== selected?.id
+  const follow = nearBottom() || !loaded || force
+  const offset = conversation.getBoundingClientRect().top
+  const previous = focused
+  focused = selected
+  feed.hidden = !selected
+  $('#empty').hidden = !!selected
+  if (!selected) {
+    collapse()
+    current.replaceChildren()
+    return
+  }
+  if (changed) collapse()
+  historyToggle.hidden = !selected.earlier
+  renderRecent()
+  if (previous !== selected) {
+    const old = changed ? undefined : current.querySelector('article') || undefined
+    const open = old?.querySelector<HTMLElement>('.revealed')?.dataset.message
+    const node = message(
+      selected,
+      older.find((row) => row.id === selected.parent),
+      old,
+      previous?.answer === selected.answer,
+    )
+    if (open) node.querySelector(`[data-message="${CSS.escape(open)}"]`)?.classList.add('revealed')
+    current.replaceChildren(node)
+  }
+  if (follow && (previous !== selected || force)) {
+    bottom()
+    const answer = current.querySelector('.answer')
+    if (answer && answer.getBoundingClientRect().top < main.getBoundingClientRect().top)
+      answer.scrollIntoView({ block: 'start' })
+  } else if (!changed) {
+    main.scrollTop += conversation.getBoundingClientRect().top - offset
+  }
+  jump.hidden = nearBottom()
+}
+function render(data: Updates) {
   if (data.pins) setPins(data.pins)
   if (data.computer) computer = data.computer
-  if (data.reset && loaded && (!data.before || !rows.has(data.before))) {
-    feed.replaceChildren(earlier)
-    rows.clear()
-    expanded = false
-  }
-  if (data.reset) {
-    for (const row of rows.values()) row.queue = undefined
-  }
+  const updated = new Map(rows.map((row) => [row.id, row]))
   for (const row of data.items) {
-    const old = rows.get(row.id)
-    if (prepend && old) continue
-    if (row.answer === undefined) {
-      if (!old) continue
-      row.answer = old.answer
-    }
-    rows.set(row.id, row)
-    const previous = document.getElementById('m-' + row.id)
-    const node = message(
-      row,
-      rows.get(row.parent),
-      previous || undefined,
-      old?.answer === row.answer,
-    )
-    node.dataset.seq = String(row.seq)
-    if (previous) {
-      const open = previous.querySelector<HTMLElement>('.revealed')?.dataset.message
-      if (open)
-        node.querySelector(`[data-message="${CSS.escape(open)}"]`)?.classList.add('revealed')
-      previous.replaceWith(node)
-    } else {
-      let next = earlier.nextElementSibling
-      while (next && Number(next.getAttribute('data-seq')) < row.seq) next = next.nextElementSibling
-      feed.insertBefore(node, next)
-    }
+    row.answer ??= updated.get(row.id)?.answer || ''
+    updated.set(row.id, row)
   }
-  if (prepend) expanded = true
-  if (prepend || (!expanded && (data.reset || (follow && cursor !== data.before)))) {
-    earlier.hidden = !data.more
-    cursor = data.before || data.items[0]?.id
-    const first = rows.get(cursor)
-    if (!expanded && first) {
-      for (const [id, row] of rows) {
-        if (
-          row.seq >= first.seq ||
-          row.state === 'working' ||
-          row.state === 'reconnecting' ||
-          row.queue?.length
-        )
-          continue
-        rows.delete(id)
-        document.getElementById('m-' + id)?.remove()
-      }
-    }
-  }
-  for (const reaction of feed.querySelectorAll<HTMLElement>('[data-reaction]')) {
-    const like = document
-      .getElementById('m-' + reaction.dataset.reaction)
-      ?.querySelector<HTMLButtonElement>('.like')
-    if (like) {
-      like.disabled = true
-      like.hidden = false
-      like.title = 'Go ahead sent'
-      like.setAttribute('aria-label', like.title)
-    }
-  }
-  const messages = [...rows.values()]
-  renderQueues(messages)
-  const working = messages.filter((r) => r.state === 'working')
+  rows = data.recent.flatMap((id) => updated.get(id) || [])
+  renderQueues(rows)
+  const working = rows.filter((r) => r.state === 'working')
   active.hidden = !working.length
   active.textContent = working.some((r) => r.approval)
     ? 'Approval needed'
@@ -129,7 +140,8 @@ function render(data: Updates, prepend = false) {
   active.onclick = () => {
     const jumpTo = (row: Row) => {
       dialog.close()
-      document.getElementById('m-' + row.id)?.scrollIntoView({ block: 'center' })
+      if (row === focused) bottom()
+      else selectChat(row)
     }
     if (working.length === 1) return jumpTo(working[0])
     sheet(
@@ -143,28 +155,63 @@ function render(data: Updates, prepend = false) {
       ),
     )
   }
-  $('#empty').hidden = !!rows.size
-  if (prepend) main.scrollTop = main.scrollHeight - before
-  else if (follow) {
-    bottom()
-    const last = data.items.at(-1)
-    if (!data.reset && last?.answer && feed.lastElementChild?.id === 'm-' + last.id) {
-      const answer = feed.lastElementChild.querySelector('.answer')
-      if (answer && answer.getBoundingClientRect().top < main.getBoundingClientRect().top)
-        answer.scrollIntoView({ block: 'start' })
-    }
-  }
+  focusChat()
   loaded = true
   locate()
 }
-earlier.onclick = async () => {
+icon(browse, 'Recent chats', ChevronUp)
+browse.append('Recent chats')
+browse.onclick = () => {
+  main.scrollTop = Math.max(0, recent.offsetHeight - main.clientHeight + browse.offsetHeight)
+}
+function toggleLabel(open: boolean) {
+  const label = open ? 'Hide history' : 'Show history'
+  historyToggle.ariaExpanded = String(open)
+  icon(historyToggle, label, History)
+  historyToggle.append(label)
+}
+historyToggle.setAttribute('aria-controls', 'past')
+historyToggle.onclick = () => {
+  if (!older.length) return loadHistory()
+  collapse()
+  bottom()
+}
+earlier.onclick = loadHistory
+async function loadHistory() {
+  if (!focused) return
+  const id = focused.id
+  const before = older[0]?.id || id
   try {
-    earlier.disabled = true
-    render(await api('history', { before: cursor }), true)
+    earlier.disabled = historyToggle.disabled = true
+    const page: { items: Row[]; more: boolean } = await api('history', { before })
+    if (focused?.id !== id || (older[0]?.id || id) !== before) return
+    const first = past.firstElementChild
+    const offset = first?.getBoundingClientRect().top || 0
+    older = [...page.items, ...older]
+    if (!older.length) {
+      historyToggle.hidden = true
+      return
+    }
+    const parents = new Map(page.items.map((row) => [row.id, row]))
+    past.prepend(...page.items.map((row) => message(row, parents.get(row.parent))))
+    earlier.hidden = !page.more
+    toggleLabel(true)
+    for (const reaction of feed.querySelectorAll<HTMLElement>('[data-reaction]')) {
+      const like = document
+        .getElementById('m-' + reaction.dataset.reaction)
+        ?.querySelector<HTMLButtonElement>('.like')
+      if (like) {
+        like.disabled = true
+        like.title = 'Go ahead sent'
+        like.setAttribute('aria-label', like.title)
+      }
+    }
+    if (first) main.scrollTop += first.getBoundingClientRect().top - offset
+    else conversation.scrollIntoView({ block: 'start' })
   } catch (e) {
     toast(e)
   } finally {
-    earlier.disabled = false
+    earlier.disabled = historyToggle.disabled = false
   }
 }
 main.onscroll = () => {
@@ -198,7 +245,7 @@ function start() {
     status.textContent = value
     status.hidden = !value
   })
-  initComposer(share).catch(toast)
+  initComposer(share, () => focusChat(true)).catch(toast)
 }
 async function pair(code: string) {
   try {

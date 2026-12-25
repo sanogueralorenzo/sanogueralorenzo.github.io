@@ -54,7 +54,7 @@ pub struct Input {
     pub code: String,
     #[serde(default)]
     pub before: String,
-    pub pinned: Option<String>,
+    pub session: Option<String>,
     #[serde(default)]
     pub index: usize,
     #[serde(default)]
@@ -83,18 +83,21 @@ const GO_AHEAD: &str = "Yes, go ahead.";
 
 impl Host {
     pub async fn conversation(&self, input: &mut Input) -> Result<()> {
-        if let Some(key) = input.pinned.take() {
-            let mut store = self.store.lock();
-            let pin = store
-                .pins
-                .get(&key)
-                .context("This conversation is no longer pinned.")?
-                .clone();
-            input.parent = store.feed.latest.get(&key).cloned().unwrap_or_default();
-            let thread = store.threads.entry(key.clone()).or_default();
-            if thread.session.key.is_empty() {
-                thread.session = pin;
+        if let Some(key) = input.session.take() {
+            let (_, _, message) = self.config.destination("", &input.text)?;
+            if message != input.text.trim() && self.config.project(message).is_some() {
+                return Ok(());
             }
+            let mut store = self.store.lock();
+            if !store.threads.contains_key(&key) {
+                let session = store
+                    .pins
+                    .get(&key)
+                    .context("Conversation unavailable.")?
+                    .clone();
+                store.threads.entry(key.clone()).or_default().session = session;
+            }
+            let thread = &store.threads[&key];
             input.key = key;
             return route(input, thread);
         }

@@ -1,5 +1,6 @@
 import { ArrowUp, Pencil, X } from 'lucide'
 import { api, type Row } from './connection'
+import { selectChat } from './composer'
 import { threadButton } from './pins'
 import { $, button, edit, el } from './ui'
 
@@ -9,9 +10,7 @@ let previous = ''
 function group(row: Row, showTitle: boolean) {
   const list = el('div', 'queue')
   if (showTitle) {
-    const title = threadButton(row.session, row, () =>
-      document.getElementById('m-' + row.id)?.scrollIntoView({ block: 'center' }),
-    )
+    const title = threadButton(row.session, row, () => selectChat(row))
     title.className = 'queue-title'
     list.append(title)
   }
