@@ -10,7 +10,6 @@ import {
   Square,
   Video,
   X,
-  Quote,
 } from 'lucide'
 import { api, type Row } from './connection'
 import { $, button, el, icon, toast, dialog, sheet } from './ui'
@@ -50,9 +49,8 @@ function clearTarget() {
 function showTarget() {
   if (!reply) return
   target.hidden = false
-  const label = quote ? 'Quote' : 'Reply'
-  const title = el('span', '', label + ' · ' + (quote || reply.text))
-  icon(target, label, quote ? Quote : Reply)
+  const title = el('span', '', 'Reply · ' + (quote || reply.text))
+  icon(target, 'Reply', Reply)
   target.append(title, button('Cancel reply', clearTarget, X))
 }
 export function respond(row: Row, passage = '') {

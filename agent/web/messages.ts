@@ -1,4 +1,4 @@
-import { ArrowUp, Copy, Pause, Play, Quote, Reply, Square, ThumbsUp, Trash2, Pencil } from 'lucide'
+import { ArrowUp, Copy, Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'lucide'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import hljs from 'highlight.js/lib/core'
@@ -77,19 +77,19 @@ function markdown(value: string) {
   }
   return answer
 }
-function quote(row: Row, node: HTMLElement, value: string) {
+function replyButton(row: Row, node: HTMLElement, user = false) {
   const b = button(
-    'Quote',
+    user ? 'Reply to message' : 'Reply',
     () => {
       const selection = getSelection()
       const passage =
         selection?.anchorNode && node.contains(selection.anchorNode) && node.contains(selection.focusNode)
           ? selection.toString().trim()
           : ''
-      respond(row, passage || value)
+      respond(user ? row : { ...row, text: previewText(row.answer) }, passage || (user ? row.text : ''))
       selection?.removeAllRanges()
     },
-    Quote,
+    Reply,
   )
   b.onmousedown = (e) => e.preventDefault()
   return b
@@ -106,7 +106,7 @@ export function message(row: Row, parent?: Row) {
       () => document.getElementById('m-' + row.parent)?.scrollIntoView({ block: 'center' }),
     )
     reference.className = 'reference'
-    reference.prepend(el('strong', '', row.quote === parent?.text ? 'You · ' : 'Agent · '))
+    reference.prepend(el('strong', '', row.quote && parent?.text.includes(row.quote) ? 'You · ' : 'Agent · '))
     bubble.append(reference)
   }
   if (row.file) bubble.append(el('small', '', row.file))
@@ -124,11 +124,7 @@ export function message(row: Row, parent?: Row) {
         Pencil,
       ),
     )
-  else
-    user.append(
-      quote(row, prompt, text),
-      button('Reply to message', () => respond(row, text), Reply),
-    )
+  else user.append(replyButton(row, prompt, true))
   user.append(bubble)
   if (text === 'Yes, go ahead.' && row.parent) article.dataset.reaction = row.parent
   else if (text || row.file) article.append(user)
@@ -155,11 +151,7 @@ export function message(row: Row, parent?: Row) {
   if (answer) {
     const body = markdown(answer)
     const actions = el('div', 'actions')
-    actions.append(
-      button('Reply', () => respond({ ...row, text: previewText(answer) }), Reply),
-      quote(row, body, answer),
-      copy(answer),
-    )
+    actions.append(replyButton(row, body), copy(answer))
     if (row.state === 'ready') {
       const like = button(
         'Yes, go ahead.',
