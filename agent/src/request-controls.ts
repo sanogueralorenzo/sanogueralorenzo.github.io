@@ -64,19 +64,18 @@ export class RequestControls {
         const receipt = await requestReceipt(tx, record.conversationId, source);
         if (receipt?.status !== "unanswered" || receipt.reason !== "aborted") throw new Error("This task is not interrupted");
 
-        const queued = await Promise.all(messages.filter(message =>
-          message.id !== source.id && (record.paused || message.dependsOn?.includes(source.id)) && !message.stopped && message.status === "routed" && !message.withdrawn && !message.replacedBy).map(async message => {
+        const queued = record.paused ? await Promise.all(messages.filter(message =>
+          message.id !== source.id && message.status === "routed" && !message.withdrawn && !message.replacedBy).map(async message => {
           const receipt = await requestReceipt(tx, record.conversationId, message);
           if (message.submissionId !== undefined && receipt?.status !== "queued") return;
           const taskId = receipt ? message.workTaskId : message.taskId;
           const task = taskId === undefined ? undefined : await tx.task(taskId as TaskId);
           if (task && task.state.status !== "terminal") return;
           return { message, dispatch: !receipt };
-        }));
+        })) : [];
 
         record.paused = false;
         source.requestId = `${source.id}:resume:${randomUUID()}`;
-        delete source.stopped;
         delete source.executionId;
         delete source.error;
         if (source.dependsOn === undefined) {

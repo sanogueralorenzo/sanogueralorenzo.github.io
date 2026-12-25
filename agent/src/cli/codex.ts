@@ -119,7 +119,7 @@ export class CodexTurns {
     const key = turn.sessionId && !this.running.has(turn.sessionId) ? turn.sessionId : randomUUID();
     this.running.add(key);
     try {
-      const settings = JSON.stringify([turn.env, turn.model, turn.effort, turn.fast, turn.search, turn.instructions, turn.tools]);
+      const settings = JSON.stringify([turn.model, turn.effort, turn.fast, turn.search, turn.instructions, turn.tools]);
       const existing = this.processes.get(key);
       const results = existing?.settings === settings ? continuation(turn.messages, existing.calls) : undefined;
       if (existing) {
@@ -161,7 +161,7 @@ export class CodexTurns {
   private async start(turn: Request, settings: string): Promise<Process> {
     const directory = await mkdtemp(join(tmpdir(), "agent-codex-"));
     try {
-      const cli = startCli("codex", cliArguments(turn.search), directory, AbortSignal.timeout(30 * 60_000), turn.env);
+      const cli = startCli("codex", cliArguments(turn.search), directory, AbortSignal.timeout(30 * 60_000));
       cli.send({ id: 1, method: "initialize", params: {
         clientInfo: { name: "sanogueralorenzo_agent", title: "Agent", version: "0.1.0" }, capabilities: { experimentalApi: true },
       } });

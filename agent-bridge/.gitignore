@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+config.json
+*.sqlite3*
+pairing.json
+bridge-pairing.json
+pair-code

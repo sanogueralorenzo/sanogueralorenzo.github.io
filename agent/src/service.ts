@@ -2,8 +2,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { closeSync, existsSync, mkdtempSync, rmSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -12,10 +12,8 @@ const dataDir = join(homedir(), ".agent");
 const pidFile = join(dataDir, "service.pid");
 const logFile = join(dataDir, "service.log");
 const host = "127.0.0.1";
-const port = Number(process.env.AGENT_PORT || 4188);
+const port = 4180;
 const address = `http://${host}:${port}`;
-const integrations = join(import.meta.dirname, "../integrations/cli.py");
-const installed = join(process.env.AGENT_BRIDGE_HOME || join(homedir(), ".local/share/agent-bridge"), "config.json");
 const serveFlag = "--serve-agent";
 const instancePattern = /^[a-f0-9]{32}$/;
 const [command, instance] = process.argv.slice(2);
@@ -42,7 +40,7 @@ function running() {
 
 async function ready() {
   try {
-    const response = await fetch(address + "/health", { signal: AbortSignal.timeout(500), redirect: "error" });
+    const response = await fetch(address, { signal: AbortSignal.timeout(500), redirect: "error" });
     await response.body?.cancel();
     return response.ok;
   } catch {
@@ -65,7 +63,7 @@ async function launch() {
   try {
     const entry = fileURLToPath(import.meta.url);
     const child = spawn(process.execPath, [entry, serveFlag, randomBytes(16).toString("hex")], {
-      env: { ...process.env, AGENT_TAILSCALE: instance === "--tailscale" ? "1" : "" }, detached: true, stdio: ["ignore", log, log],
+      detached: true, stdio: ["ignore", log, log],
     });
     await once(child, "spawn");
     child.unref();
@@ -75,20 +73,10 @@ async function launch() {
   }
 }
 
-async function start(service?: Service) {
-  const child = service ? undefined : await launch();
-  const started = await waitFor(async () => {
-    if (running()) return ready();
-    if (child && (child.exitCode !== null || child.signalCode !== null)) throw new Error(`Agent could not start. Check ${logFile}`);
-    return false;
-  });
-  if (!started) throw new Error(`Agent did not become ready. Check ${logFile}`);
-}
-
 if (command === serveFlag) {
   if (!instancePattern.test(instance)) throw new Error("Start Agent with agent start.");
   const { serve } = await import("./server.ts");
-  await serve(false, () => {
+  await serve(dataDir, host, port, () => {
     writeFileSync(`${pidFile}.tmp`, `${process.pid} ${instance}\n`, { mode: 0o600 });
     renameSync(`${pidFile}.tmp`, pidFile);
   });
@@ -97,44 +85,16 @@ if (command === serveFlag) {
 
 try {
   const service = running();
-  if (command === "mock") {
-    const home = mkdtempSync(join(tmpdir(), "agent-"));
-    try {
-      process.env.HOME = home;
-      process.env.AGENT_PORT ||= "4190";
-      console.log("Mock workspace " + home);
-      await (await import("./server.ts")).serve(true, () => {});
-    } finally { rmSync(home, { recursive: true, force: true }); }
-  } else if (command === "integrations" || command === "voice") {
-    const root = join(import.meta.dirname, "..");
-    if (instance !== "stop" && instance !== "status" && instance !== "setup" && !service)
-      throw new Error("Run agent start first.");
-    const args = command === "integrations"
-      ? ["python3", integrations, ...process.argv.slice(3)]
-      : instance === "setup" ? [join(root, "voice/install.sh")]
-      : [join(root, "voice", process.platform === "darwin" ? "macos" : "linux", "agent-voice"), ...process.argv.slice(3)];
-    const result = spawnSync(args[0], args.slice(1), { stdio: "inherit" });
-    if (result.error) throw result.error;
-    process.exitCode = result.status ?? 1;
-  } else if (command === "pair") {
-    const { call } = await import("./local.ts");
-    const result = await call({ action: instance === "revoke" ? "revoke" : "invite", tailscale: instance === "--tailscale" });
-    console.log(result.link || "Devices disconnected.");
-  } else if (command === "terminal" || (!command && process.stdin.isTTY)) {
-    if (process.stdin.isTTY && process.stdout.isTTY && !service) {
-      const { socket } = await import("./local.ts");
-      if (!existsSync(socket)) await start();
-    }
-    await import("../terminal/index.ts");
-  } else if (command === "start") {
-    await start(service);
+  if (command === "start") {
+    const child = service ? undefined : await launch();
+    const started = await waitFor(async () => {
+      if (running()) return ready();
+      if (child && (child.exitCode !== null || child.signalCode !== null)) throw new Error(`Agent could not start. Check ${logFile}`);
+      return false;
+    });
+    if (!started) throw new Error(`Agent did not become ready. Check ${logFile}`);
     console.log(`Agent is running at ${address}`);
-    if (instance === "--tailscale" && service) console.log("Restart Agent to change its Tailscale setting.");
   } else if (command === "stop") {
-    if (existsSync(installed)) {
-      const stop = spawnSync("python3", [integrations, "stop"], { stdio: "inherit" });
-      if (stop.status !== 0) throw new Error("Could not stop integrations.");
-    }
     if (service) {
       try {
         process.kill(service.pid, "SIGTERM");
@@ -153,11 +113,10 @@ try {
       process.exitCode = 1;
     }
   } else {
-    console.log("Usage: agent start [--tailscale] | stop | status | pair [--tailscale|revoke] | terminal | mock | integrations setup|start|stop|status | voice [setup|stop]");
+    console.log("Usage: agent start | stop | status");
     if (command !== "--help") process.exitCode = 1;
   }
 } catch (error) {
-  const offline = command === "pair" && ["ECONNREFUSED", "ENOENT"].includes((error as NodeJS.ErrnoException).code || "");
-  console.error(offline ? "Run agent start first." : error instanceof Error ? error.message : error);
+  console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 }

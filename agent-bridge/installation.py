@@ -1,0 +1,43 @@
+"""Prepare the shared extension and command launcher."""
+
+from pathlib import Path
+import shlex
+import sys
+
+from extension import prepare
+from build import build
+from service import stop
+from configuration import configure
+
+
+def launcher(home, checkout):
+    target = Path.home() / ".local/bin/agent-bridge"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    command = " ".join(
+        shlex.quote(str(arg)) for arg in [sys.executable, checkout / "cli.py"]
+    )
+    target.write_text(
+        "#!/bin/sh\nexport AGENT_BRIDGE_HOME="
+        + shlex.quote(str(home))
+        + "\nexec "
+        + command
+        + ' "$@"\n'
+    )
+    target.chmod(0o700)
+    return target
+
+
+def setup(home, checkout, workspace):
+    stop(home)
+    binary = build(home, checkout)
+    keywords = configure(home, checkout, workspace, binary)
+    extension = prepare(checkout, home)
+    executable = launcher(home, checkout)
+    print("Agent Bridge is set up and stopped. Keywords: " + " / ".join(keywords))
+    print(f"Configuration: {home / 'config.json'}")
+    print(f"Extension folder: {extension}")
+    print("Load this folder unpacked in Chrome or Edge (Developer mode → Load unpacked).")
+    print("Open the extension popup within ten minutes of starting to pair automatically.")
+    print("Keep Developer mode enabled. Future updates reload automatically.")
+    print(f"Start when ready: {executable} start")
+    print(f"Check integration status: {executable} status")

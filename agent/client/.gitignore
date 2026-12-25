@@ -1,9 +1,0 @@
-.gradle/
-.kotlin/
-build/
-local.properties
-node_modules/
-*.xcodeproj/
-kotlin-js-store/
-.DS_Store
-ios/Info.plist

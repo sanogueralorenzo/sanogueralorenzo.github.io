@@ -4,13 +4,12 @@ import { defineDoc, watchEvents, type AgentEventStream, type ConversationId, typ
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 
 export type EntryStatus = "routing" | "queued" | "working" | "ready" | "failed" | "interrupted" | "cancelled";
-export type Source = { directory?: string; provider?: string; scope?: string; origin?: string; file?: string; goal?: boolean; prompt?: string };
-export type HomeMessage = Source & { id: string; text: string; createdAt: string; entryId: string | null; replyToId?: string; editOfId?: string; reaction?: "thumbs-up";
-  status: "routing" | "routed" | "failed"; submissionId?: number; taskId?: number; requestId?: string; mode?: "followUp" | "steer"; error?: string; stopped?: boolean; withdrawn?: boolean; replacedBy?: string; workTaskId?: number; waitForRunId?: number; executionId?: number; dependsOn?: string[] };
+export type HomeMessage = { id: string; text: string; createdAt: string; entryId: string | null; replyToId?: string; editOfId?: string; reaction?: "thumbs-up";
+  status: "routing" | "routed" | "failed"; submissionId?: number; taskId?: number; requestId?: string; mode?: "followUp" | "steer"; prompt?: string; error?: string; withdrawn?: boolean; replacedBy?: string; workTaskId?: number; waitForRunId?: number; executionId?: number; dependsOn?: string[] };
 export type Update = { id: string; text: string; kind: "progress" | "result" | "error"; sourceId?: string; quoteSource?: boolean; createdAt: string };
 type SavedEntry = { id: string; sourceId: string; title: string; sessionId: string | null; createdAt: string; updatedAt: string };
 export type HomeEntry = SavedEntry & { status: EntryStatus; interruptedText?: string; interruptedSourceId?: string; updates: Update[] };
-type SavedSession = { scope?: string; provider?: string; id: string; conversationId: number; title: string; cwd: string; paused: boolean; createdAt: string; lastDispatchTaskId?: number };
+type SavedSession = { id: string; conversationId: number; title: string; cwd: string; paused: boolean; createdAt: string; lastDispatchTaskId?: number };
 export type SessionRecord = SavedSession & { status: "idle" | "running" | "interrupted" };
 export type Turn = { id: string; sessionId: string; entryId: string | null; sourceId?: string; replyToId?: string; text: string; status: "queued" | "running"; createdAt: string; dependsOn?: string[] };
 export type Data = { messages: HomeMessage[]; entries: HomeEntry[]; sessions: SessionRecord[]; turns: Turn[] };
@@ -136,29 +135,26 @@ export class State {
     return this.harness.commit(async (tx) => change(await tx.doc(HomeDoc), tx), BACKGROUND_CONTEXT);
   }
   private submissionFor(message: HomeMessage) {
-    return message.submissionId === undefined ? undefined : this.submissions.get(message.submissionId);
+    const sessionId = this.home.entries.find((entry) => entry.id === message.entryId)?.sessionId;
+    const conversationId = this.home.sessions.find((session) => session.id === sessionId)?.conversationId;
+    return (message.submissionId !== undefined ? this.submissions.get(message.submissionId) : undefined) ||
+      [...this.submissions.values()].find((item) => item.conversationId === conversationId && item.requestId === (message.requestId || message.id));
   }
   get data(): Data {
     if (this.projection) return this.projection;
-    const grouped = new Map<string | null, HomeMessage[]>();
-    for (const message of this.home.messages) {
-      const group = grouped.get(message.entryId);
-      if (group) group.push(message);
-      else grouped.set(message.entryId, [message]);
-    }
+    const sessions = this.home.sessions.map((session): SessionRecord => ({ ...session,
+      status: session.paused ? "interrupted" : this.live(session.conversationId)?.run || this.home.messages.some(message =>
+        this.home.entries.find(entry => entry.id === message.entryId)?.sessionId === session.id && ["queued", "placed"].includes(this.submissionFor(message)?.status || "")) ? "running" : "idle" }));
     const turns: Turn[] = [];
     const entries = this.home.entries.map((entry): HomeEntry => {
-      const messages = grouped.get(entry.id) || [];
+      const messages = this.home.messages.filter((message) => message.entryId === entry.id);
       const updates = new Map<string, Update>();
       let status: EntryStatus = "routing";
       let interrupted: HomeMessage | undefined;
       for (const message of messages) {
         const submission = this.submissionFor(message);
         const error = message.error || (message.workTaskId !== undefined ? this.failures.get(message.workTaskId) : undefined) || (message.taskId !== undefined ? this.failures.get(message.taskId) : undefined);
-        if (message.stopped && submission?.status !== "done") {
-          status = "interrupted";
-          interrupted = message;
-        } else if (message.replacedBy && !submission) {
+        if (message.replacedBy && !submission) {
           status = "cancelled";
         } else if (submission?.status === "queued" || submission?.status === "placed") {
           status = submission.status === "queued" ? "queued" : "working";
@@ -179,7 +175,7 @@ export class State {
         } else if (submission?.status === "unanswered" || error) {
           interrupted = submission?.status === "unanswered" && submission.reason === "aborted" ? message : undefined;
           status = interrupted ? "interrupted" : "failed";
-          updates.set(`error-${message.id}`, { id: `error-${message.id}`, text: interrupted ? "Stopped." : error || (submission?.status === "unanswered" ? typeof submission.detail === "string" ? submission.detail : submission.reason : "Request failed"),
+          updates.set(`error-${message.id}`, { id: `error-${message.id}`, text: interrupted ? "Stopped. You can continue this conversation." : error || (submission?.status === "unanswered" ? typeof submission.detail === "string" ? submission.detail : submission.reason : "Request failed"),
             kind: "error", sourceId: message.id, createdAt: message.createdAt });
         } else if (message.status === "routed") {
           status = "queued";
@@ -188,12 +184,10 @@ export class State {
         }
       }
       const values = [...updates.values()];
+      if (interrupted && sessions.find((session) => session.id === entry.sessionId)?.status === "interrupted") status = "interrupted";
       return { ...entry, status, updates: values, updatedAt: values.at(-1)?.createdAt || entry.updatedAt,
         ...(interrupted && { interruptedText: interrupted.text, interruptedSourceId: interrupted.id }) };
     });
-    const active = new Set(turns.map(turn => turn.sessionId));
-    const sessions = this.home.sessions.map((session): SessionRecord => ({ ...session,
-      status: session.paused ? "interrupted" : this.live(session.conversationId)?.run || active.has(session.id) ? "running" : "idle" }));
     return this.projection = { messages: this.home.messages.map((message) => ({ ...message })), entries, sessions, turns };
   }
   transcript(sessionId: string, view?: ConversationView) {

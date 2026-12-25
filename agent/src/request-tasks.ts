@@ -31,12 +31,12 @@ export async function requestReceipt(tx: Tx, conversationId: number, source: Hom
 export async function dispatchMessage(app: Agent, source: HomeMessage, sessionId: string, context: Context): Promise<DispatchDecision> {
   const earlier = new Set(app.state.home.messages.slice(0, app.state.home.messages.findIndex(message => message.id === source.id)).map(message => message.id));
   const active = app.snapshot().turns.filter(turn => turn.sessionId === sessionId && earlier.has(turn.sourceId!));
+  if (!active.length) return { action: "start", dependsOn: [] };
   if (source.mode === "steer") {
-    const target = active.find(turn => turn.sourceId === source.editOfId);
+    const target = active.find(turn => turn.sourceId === source.editOfId) || active.filter(turn => turn.status === "running").at(-1);
     if (!target) throw new Error("There is no active task to revise");
     return { action: "revise", targetId: target.sourceId! };
   }
-  if (!active.length) return { action: "start", dependsOn: [] };
   let accepted: DispatchDecision | undefined;
   const choose = defineTool({ name: "dispatch_message", description: "Choose how this message relates to the listed unfinished tasks. Reference only their exact task IDs.",
     parameters: Type.Object({ action: Type.Union([Type.Literal("start"), Type.Literal("revise"), Type.Literal("cancel")]),
@@ -63,7 +63,7 @@ export async function dispatchMessage(app: Agent, source: HomeMessage, sessionId
     tasks: active.map(turn => ({ taskId: turn.sourceId, text: turn.text, status: turn.status,
       dependsOn: app.state.home.messages.find(item => item.id === turn.sourceId)?.dependsOn || [] })),
     message: source.prompt || source.text,
-  }), record.cwd, [choose], () => accepted ? JSON.stringify(accepted) : undefined, context, record.provider);
+  }), record.cwd, [choose], () => accepted ? JSON.stringify(accepted) : undefined, context);
   if (!accepted) throw new Error("Dispatcher did not choose a task relationship");
   return accepted;
 }
@@ -94,7 +94,7 @@ export function requestTask(getApp: () => Agent) {
           const active = await attempt(tx, task.input, runtime.taskId);
           if (active?.receipt.status !== "queued") return done();
           const { home, source: current, session, receipt } = active;
-          if (session.paused || current.stopped || current.withdrawn || current.replacedBy) return done();
+          if (session.paused || current.withdrawn || current.replacedBy) return done();
           const waiting: TaskId[] = [];
           if (current.waitForRunId !== undefined) {
             const replaced = await tx.task(current.waitForRunId as TaskId);
@@ -105,7 +105,6 @@ export function requestTask(getApp: () => Agent) {
           for (const id of current.dependsOn || []) {
             const dependency = home.messages.find(item => item.id === id);
             if (!dependency) throw new Error(`Prerequisite task ${id} was removed`);
-            if (dependency.stopped) return done();
             const receipt = await tx.submissionByRequest(session.conversationId as ConversationId, dependency.requestId || dependency.id);
             if (receipt?.status === "done") continue;
             if (receipt?.status === "unanswered") throw new Error(`Prerequisite task ${id} did not complete: ${receipt.detail || receipt.reason}`);
@@ -131,7 +130,7 @@ export function requestTask(getApp: () => Agent) {
           const active = await attempt(tx, task.input, runtime.taskId);
           if (active?.receipt.status !== "placed") return done();
           const { source, session: record, receipt } = active;
-          if (source.replacedBy || source.withdrawn || source.stopped || record.paused) {
+          if (source.replacedBy || source.withdrawn || record.paused) {
             tx.settleSubmission(receipt.id, { status: "unanswered", reason: source.replacedBy ? "superseded" : "aborted" });
             return done();
           }
@@ -151,10 +150,7 @@ export function requestTask(getApp: () => Agent) {
           const active = await attempt(tx, task.input, runtime.taskId);
           if (active?.receipt.status !== "placed") return;
           const { source } = active;
-          const objective = source.goal
-            ? "This is a persistent goal. Continue until verified or blocked on user input. Keep working_notes current and report any remaining gaps.\n\n"
-            : "";
-          return { requestId: source.requestId || source.id, prompt: objective + (source.prompt || source.text) };
+          return { requestId: source.requestId || source.id, prompt: source.prompt || source.text };
         }, context);
         if (!source) { await runtime.commit(done, context); return; }
         const execution = (await runtime.conversation(task.state.checkpoint.conversationId as ConversationId, context))!;
@@ -175,7 +171,7 @@ export function requestTask(getApp: () => Agent) {
           const active = await attempt(tx, task.input, runtime.taskId);
           if (active?.receipt.status !== "placed") return done();
           const { source: current, session: record, receipt } = active;
-          if (current.replacedBy || current.stopped || record.paused) {
+          if (current.replacedBy || record.paused) {
             tx.settleSubmission(receipt.id, { status: "unanswered", reason: current.replacedBy ? "superseded" : "aborted", detail: current.replacedBy ? "Replaced by a newer request" : "Stopped" });
             return done();
           }
@@ -195,7 +191,7 @@ export function requestTask(getApp: () => Agent) {
     await runtime.commit(async tx => {
       const current = await attempt(tx, task.input, runtime.taskId);
       // Stop preserves tasks that have not started; Continue recreates their execution attempts together.
-      if (current && !current.source.stopped) {
+      if (current) {
         const { source, session, receipt } = current;
         if (receipt.status !== "queued" || !session.paused) tx.settleSubmission(receipt.id, { status: "unanswered", reason: source.replacedBy ? "superseded" : "aborted", ...(source.replacedBy && { detail: "Replaced by a newer request" }) });
       }

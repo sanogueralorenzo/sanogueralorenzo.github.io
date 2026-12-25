@@ -1,171 +1,359 @@
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
-import { isKeyRelease, isKeyRepeat, matchesKey, ProcessTerminal, TuiAltScreen } from "@earendil-works/pi-tui";
-import { dataDir } from "../src/config.ts";
-import type { Exchange } from "../src/conversation.ts";
-import { call, stream } from "../src/local.ts";
-import { bold, clean, compact, dim, quotePreview, terminalView, yellow } from "./view.ts";
+import { decodeKittyPrintable, isKeyRelease, isKeyRepeat, matchesKey, ProcessTerminal, TuiAltScreen } from "@earendil-works/pi-tui";
+import type { Data } from "../src/state.ts";
+import { agentClient, type Conversation } from "./api.ts";
+import { conversationRows, queuedRows, type Row, type Target } from "./conversation.ts";
+import { savedDrafts, type Draft } from "./drafts.ts";
+import { bold, clean, compact, dim, quotePreview, terminalView, yellow, type Button } from "./view.ts";
 
-const active = (item: Exchange) => ["working", "queued", "routing"].includes(item.status);
-
-export function runTerminal() {
-  const tui = new TuiAltScreen(new ProcessTerminal(), true, undefined, { mouse: true, wheelScrollLines: 3 });
-  const { top, footer, transcript, scroll, editor } = terminalView(tui, () => focus());
-  const feed = new Map<string, Exchange>();
+export function runTerminal(url: URL) {
   const abort = new AbortController();
-  const path = join(dataDir, "draft.txt");
-  let selected = "", target = "", error = "", pending = false, online = false;
-  let retry: { text: string; key: string; request: string; steer: boolean } | undefined;
-  let timer: NodeJS.Timeout | undefined;
+  const api = agentClient(url, abort.signal);
+  const drafts = savedDrafts(url, message => {
+    if (abort.signal.aborted) console.error(message);
+    else { error = message; draw(); }
+  });
+  let view = drafts.view;
+  let data: Data = { messages: [], entries: [], sessions: [], turns: [] };
+  let online = false;
+  let connectionNotice = false;
+  let offlineTimer: ReturnType<typeof setTimeout> | undefined;
+  let loaded = false;
+  let error = "";
+  const conversations = new Map<string, Conversation>();
+  const progress = new Map<string, string>();
+  const scrolls = new Map<string, number>();
+  const unseen = new Set<string>();
+  const reactions = new Set<string>();
+  const sending = new Set<string>();
+  const changingRun = new Set<string>();
+  const buttons = new Map<string, Button>();
+  let rows = new Map<string, Row>();
+  let stops: string[] = [];
+  let focus = "composer";
+  let clickedRow = false;
+  let changingEditor = false;
 
-  function save() {
-    clearTimeout(timer);
-    try { writeFileSync(path, editor.getExpandedText(), { mode: 0o600 }); }
-    catch { error = "Couldn’t save draft"; }
+  const tui = new TuiAltScreen(new ProcessTerminal(), true, undefined, {
+    mouse: true, wheelScrollLines: 3,
+    openUrl(href) {
+      const target = new URL(href, url);
+      if (!["https:", "http:", "mailto:"].includes(target.protocol)) return;
+      const command = process.platform === "darwin" ? "open" : "xdg-open";
+      const child = spawn(command, [target.href], { stdio: "ignore" });
+      child.on("error", failure => { error = failure.message; draw(); });
+    },
+  });
+  const { top, footer, transcript, scroll, editor } = terminalView(tui, () => focusComposer(rows.get(focus)));
+
+  function button(id: string, label: string, run: () => void) {
+    const item = { id, label, run, focused: focus === id };
+    buttons.set(id, item);
+    return item;
   }
 
-  function draw() {
-    const items = [...feed.values()];
-    const count = items.filter(active).length;
-    top.lines = ["  " + bold("Agent") + (count ? dim("  " + count + " active") : "")];
-    transcript.blocks = items.flatMap(item => [
-      { id: item.id, header: bold(item.origin || "You"), quote: item.quote, user: true, text: item.text,
-        focused: selected === item.id, select: () => focus(item.id) },
-      { id: item.id + "-answer", text: item.answer, markdown: true, select: () => focus(item.id),
-        detail: item.status === "ready" ? "" : item.waiting || item.status },
-    ]);
-    if (!items.length) transcript.blocks.push({ text: "What can I do for you?" });
-    footer.lines = [];
-    if (!online) footer.lines.push(yellow("Connecting to Agent…"));
-    if (error) footer.lines.push(yellow(compact(error)));
-    const row = feed.get(selected);
-    const quote = feed.get(target);
-    if (quote) footer.lines.push(quotePreview(quote.answer || quote.text));
-    const help = !row ? "Enter sends · Tab selects a request" :
-      row.status === "approval" ? "Y allows · N declines" : active(row) ? "Enter steers · S stops" :
-      row.status === "interrupted" ? "Enter continues" :
-      row.status === "failed" ? "Enter retries" : "Enter replies · Y approves · G suggests a reply";
-    footer.lines.push(dim(help + (selected || target ? " · Esc clears" : "")));
-    tui.requestRender();
+  function setFocus(next: string) {
+    focus = next;
+    clickedRow = false;
+    tui.setFocus(next === "composer" ? editor : null);
   }
 
-  function focus(id = "") {
-    selected = id;
-    tui.setFocus(id ? null : editor);
-    const position = transcript.positions.get(id);
-    if (position !== undefined) scroll.scrollTo(position);
+  function moveFocus(next: string) {
+    setFocus(next);
+    const position = transcript.positions.get(next);
+    if (position !== undefined && (position < scroll.scrollTop || position >= scroll.scrollTop + scroll.viewportHeight)) {
+      scroll.scrollTo(position);
+    }
     draw();
   }
 
-  async function act(operation: () => Promise<void>) {
-    if (pending || !online) return;
-    pending = true;
-    error = "";
-    try { await operation(); }
-    catch (e) { error = (e as Error).message; }
-    finally { pending = false; draw(); }
+  function changeDraft(draft: Draft, id = view) {
+    drafts.set(id, draft);
+    if (id !== view || draft.text === editor.getExpandedText()) return;
+    changingEditor = true;
+    editor.setText(clean(draft.text));
+    changingEditor = false;
   }
 
-  function send(text = editor.getExpandedText().trim(), key = target) {
-    if (!text) return;
-    void act(async () => {
-      const item = feed.get(key);
-      if (!retry || retry.text !== text || retry.key !== key)
-        retry = { text, key, request: randomUUID(), steer: !!item && active(item) };
-      await call({ action: "send", ...retry });
-      retry = undefined;
-      target = "";
-      editor.setText("");
-      save();
-      focus();
-      scroll.scrollToEnd();
+  function focusComposer(row?: Row) {
+    if (row?.replyable && row.sessionId) {
+      const { id, text, sessionId } = row;
+      const reply: Target = { id, text, sessionId };
+      changeDraft({ text: drafts.get(view).text, reply });
+    }
+    moveFocus("composer");
+  }
+
+  function navigate(next: string) {
+    if (next === view) return;
+    if (scroll.isFollowingEnd) scrolls.delete(view);
+    else scrolls.set(view, scroll.scrollTop);
+
+    view = next;
+    error = "";
+    drafts.select(view);
+    changeDraft(drafts.get(view));
+    setFocus("composer");
+    tui.resetTextSelection();
+    const first = next === "home" ? conversationRows({ data, progress, view }).find(row => unseen.has(row.id)) : undefined;
+    if (next === "home") unseen.clear();
+    scroll.scrollToEnd();
+    draw();
+    if (first || scrolls.has(next)) {
+      tui.renderNow();
+      const position = first ? transcript.positions.get(`row:${first.id}`) : scrolls.get(next);
+      if (position !== undefined) scroll.scrollTo(position, { disableFollow: true });
+    }
+  }
+
+  async function action(run: () => Promise<unknown>) {
+    error = "";
+    try { await run(); }
+    catch (failure) { if (!abort.signal.aborted) error = (failure as Error).message; }
+    draw();
+  }
+
+  function runControl(sessionId: string, path: "stop" | "resume", body: object) {
+    if (!online || changingRun.has(sessionId)) return;
+    changingRun.add(sessionId);
+    void action(async () => {
+      try { await api.request(path, body); }
+      finally { changingRun.delete(sessionId); }
     });
+  }
+
+  function approve(row: Row) {
+    if (!online || !row.sessionId || reacted(row.id)) return;
+    const sessionId = row.sessionId;
+    reactions.add(row.id);
+    draw();
+    void action(async () => {
+      try {
+        await api.request("turns", { id: randomUUID(), sessionId, text: "Yes, go ahead.", mode: "followUp",
+          replyToId: row.id, reaction: "thumbs-up" });
+      } finally { reactions.delete(row.id); }
+    });
+  }
+
+  function reacted(id: string) {
+    return reactions.has(id) || data.messages.some(message => message.replyToId === id && message.reaction === "thumbs-up");
+  }
+
+  function send() {
+    const origin = view;
+    const draft = drafts.get(origin);
+    const text = draft.text.trim();
+    if (!online || !text || sending.has(origin)) return;
+    const sessionId = draft.reply?.sessionId || (origin === "home" ? undefined : origin);
+    const id = randomUUID();
+    sending.add(origin);
+    changeDraft({ text: "" });
+    if (origin === "home") data.messages.push({
+      id, text, createdAt: new Date().toISOString(), entryId: null, replyToId: draft.reply?.id,
+      status: sessionId ? "routed" : "routing",
+    });
+    scroll.scrollToEnd();
+    draw();
+    void action(async () => {
+      try {
+        if (sessionId) await api.request("turns", { id, text, sessionId, mode: "followUp", replyToId: draft.reply?.id });
+        else await api.request("home", { id, text });
+      } catch (failure) {
+        const current = drafts.get(origin);
+        if (!abort.signal.aborted && !current.text && !current.reply) changeDraft(draft, origin);
+        data.messages = data.messages.filter(message => message.id !== id);
+        throw failure;
+      } finally { sending.delete(origin); }
+    });
+  }
+
+  function enterRow(row: Row) {
+    if (view === "home" && row.sessionId) navigate(row.sessionId);
+    else if (row.replyable) focusComposer(row);
+  }
+
+  function escape() {
+    const draft = drafts.get(view);
+    if (rows.has(focus) || draft.reply) {
+      if (draft.reply) changeDraft({ text: draft.text });
+      focusComposer();
+    } else if (view !== "home") {
+      navigate("home");
+    } else {
+      error = "";
+      focusComposer();
+    }
+  }
+
+  function selectRow(id: string, row: Row) {
+    if (view === "home" && row.sessionId) {
+      if (focus === id) {
+        navigate(row.sessionId);
+        return;
+      }
+      tui.resetTextSelection();
+    }
+    setFocus(id);
+    clickedRow = true;
+    draw();
+  }
+
+  function rowBlock(id: string, row: Row) {
+    return {
+      id, header: row.title ? bold(compact(row.title)) : undefined,
+      text: row.text, user: row.role === "You", markdown: row.role === "Agent", focused: focus === id,
+      quote: row.quote, detail: [reacted(row.id) ? "👍" : "", row.detail].filter(Boolean).join(" · "),
+      select: rows.has(id) ? () => selectRow(id, row) : undefined,
+    };
+  }
+
+  function draw() {
+    if (abort.signal.aborted) return;
+    buttons.clear();
+    const feed = { data, conversation: conversations.get(view), progress, view };
+    const session = data.sessions.find(item => item.id === view);
+    const messages = conversationRows(feed);
+    rows = new Map(messages.filter(row => row.replyable || (view === "home" && row.sessionId)).map(row => [`row:${row.id}`, row]));
+
+    const home = view === "home" ? [] : [button("home", unseen.size ? "← Home · new replies" : "← Home", () => navigate("home"))];
+    top.lines = [`  ${bold(compact(session?.title || "Agent"))}`];
+    if (home.length) top.lines.push(home);
+
+    transcript.blocks = messages.map(row => rowBlock(`row:${row.id}`, row));
+    if (!messages.length) transcript.blocks.push({ text: view === "home" ? "How can I help?" : "No messages yet." });
+    const queue = queuedRows(feed);
+    if (queue.length) transcript.blocks.push({ header: bold("Queued follow-ups") }, ...queue.map(item => ({
+      text: item.text, detail: item.detail, user: true,
+    })));
+
+    const running = session?.status === "running";
+    const interrupted = session?.status === "interrupted";
+    const runButtons: Button[] = [];
+    if (online && running) {
+      runButtons.push(button("stop", "Stop", () => runControl(session.id, "stop", { sessionId: session.id })));
+    } else if (online && interrupted) {
+      const entry = data.entries.find(item => item.sessionId === view && item.status === "interrupted");
+      if (entry) runButtons.push(button("continue", "Continue", () => runControl(session.id, "resume", { entryId: entry.id })));
+    }
+    stops = ["composer", ...runButtons.map(item => item.id), ...home.map(item => item.id), ...[...rows.keys()].reverse()];
+    if (!stops.includes(focus)) {
+      setFocus("composer");
+      draw();
+      return;
+    }
+
+    const reply = drafts.get(view).reply;
+    const row = rows.get(focus);
+    footer.lines = [];
+    if (connectionNotice) footer.lines.push(yellow(`${loaded ? "Reconnecting" : "Connecting"} to ${url.origin}…`));
+    if (error) footer.lines.push(yellow(compact(error)));
+    if (running) footer.lines.push(dim("Working…"));
+    if (interrupted) footer.lines.push(dim("Paused"));
+    if (runButtons.length) footer.lines.push(runButtons);
+    if (reply) footer.lines.push(quotePreview(reply.text));
+    if (row) footer.lines.push(dim(view === "home" ? "Click or Enter to open · Type to reply" : "Type to reply · Esc clears selection"));
+    else if (focus === "composer") {
+      footer.lines.push(dim(`Enter sends · ${reply ? "Esc clears quote" : view === "home" ? "Tab moves focus" : "Esc goes Home"}`));
+    }
+    tui.requestRender();
   }
 
   function quit() {
     if (abort.signal.aborted) return;
     abort.abort();
-    save();
+    clearTimeout(offlineTimer);
     tui.stop();
+    drafts.flush();
     process.stdout.write("", () => process.exit());
+  }
+
+  function setConnection(connected: boolean) {
+    online = connected;
+    if (connected) {
+      clearTimeout(offlineTimer);
+      offlineTimer = undefined;
+      connectionNotice = false;
+    } else if (!offlineTimer) {
+      offlineTimer = setTimeout(() => {
+        connectionNotice = true;
+        draw();
+      }, 2000);
+      offlineTimer.unref();
+    }
+    draw();
   }
 
   const consume = { consume: true } as const;
   tui.addInputListener(input => {
     if (isKeyRelease(input)) return;
-    const key = (name: string) => matchesKey(input, name as Parameters<typeof matchesKey>[1]);
-    if (key("ctrl+c")) {
+    if (matchesKey(input, "ctrl+c")) {
       if (tui.hasActiveSelection()) void tui.copyActiveSelectionToClipboard();
       else quit();
       return consume;
     }
-    if (pending) return consume;
-    if (key("escape")) {
-      target = "";
-      error = "";
-      focus();
+    if (matchesKey(input, "escape")) {
+      if (!isKeyRepeat(input)) escape();
       return consume;
     }
-    if (key("tab") || key("shift+tab")) {
-      const stops = ["", ...[...feed.keys()].reverse()];
-      focus(stops[(stops.indexOf(selected) + stops.length + (key("tab") ? 1 : -1)) % stops.length]);
+    const row = rows.get(focus);
+    const tab = matchesKey(input, "tab");
+    if (tab || matchesKey(input, "shift+tab")) {
+      if (tab && clickedRow && row?.replyable) focusComposer(row);
+      else {
+        const delta = tab ? 1 : -1;
+        moveFocus(stops[(stops.indexOf(focus) + stops.length + delta) % stops.length]);
+      }
       return consume;
     }
-    const row = feed.get(selected);
-    const enter = key("enter") && input !== "\n" && !key("shift+enter") && !key("ctrl+j");
-    if (enter && !row) {
-      if (!isKeyRepeat(input)) send();
+    if (matchesKey(input, "enter") && input !== "\n" && !matchesKey(input, "shift+enter") && !matchesKey(input, "ctrl+j")) {
+      if (isKeyRepeat(input)) return consume;
+      if (focus === "composer") send();
+      else if (row) enterRow(row);
+      else buttons.get(focus)?.run();
       return consume;
     }
-    if (!row || isKeyRepeat(input)) return;
-    const control = row.status === "approval" ? (key("y") ? "allow" : key("n") ? "decline" : "") : active(row) && key("s") ? "stop" : enter && row.status === "interrupted" ? "resume" :
-      enter && row.status === "failed" ? "retry" : key("g") && row.status === "ready" ? "suggest" : "";
-    if (control) {
-      void act(async () => {
-        const result = await call({ action: control, key: row.id });
-        if (control === "suggest" && result.text && !editor.getExpandedText()) {
-          target = row.id;
-          editor.setText(clean(result.text));
-        }
-        focus();
-      });
-    } else if (row.status === "ready" && key("y") && !editor.getExpandedText()) send("Yes, go ahead.", row.id);
-    else if (enter && ["ready", "queued", "working"].includes(row.status)) {
-      target = row.id;
-      focus();
+    if (row?.role === "Agent" && row.replyable && matchesKey(input, "y")) {
+      approve(row);
+      return consume;
     }
-    return consume;
+    if (focus !== "composer" && (decodeKittyPrintable(input) || /^[^\x00-\x1f\x7f]/.test(input) || input.startsWith("\x1b[200~"))) {
+      focusComposer(row);
+    }
+    if (input.startsWith("\x1b[200~") && input.endsWith("\x1b[201~")) {
+      return { data: `\x1b[200~${clean(input.slice(6, -6))}\x1b[201~` };
+    }
   });
-
-  try { editor.setText(clean(readFileSync(path, "utf8"))); } catch {}
-  editor.onChange = () => { clearTimeout(timer); timer = setTimeout(save, 180); };
+  editor.onChange = () => {
+    if (changingEditor) return;
+    const { reply } = drafts.get(view);
+    drafts.set(view, { text: editor.getExpandedText(), reply });
+    draw();
+  };
+  editor.setText(clean(drafts.get(view).text));
+  setFocus("composer");
   process.once("SIGINT", quit);
   process.once("SIGTERM", quit);
+  setConnection(false);
   tui.start();
-  focus();
 
-  void (async () => {
-    while (!abort.signal.aborted) {
-      try {
-        for await (const change of stream({ action: "watch" }, abort.signal)) {
-          online = true;
-          const wasActive = feed.has(target) && active(feed.get(target)!);
-          if (change.reset) feed.clear();
-          for (const id of change.removed) feed.delete(id);
-          for (const item of change.items) feed.set(item.id, item);
-          if (wasActive && (!feed.has(target) || !active(feed.get(target)!))) {
-            target = "";
-            error = "Task ended. Review your draft before sending.";
-          }
-          draw();
-        }
-      } catch {}
-      if (abort.signal.aborted) return;
-      online = false;
-      draw();
-      await delay(1000);
-    }
-  })();
+  void api.follow(event => {
+    if (event.type === "snapshot") {
+      const known = new Set(data.entries.flatMap(entry => entry.updates.map(update => update.id)));
+      data = event.data;
+      const active = new Set(data.turns.map(turn => turn.sourceId));
+      for (const source of progress.keys()) if (!active.has(source)) progress.delete(source);
+      if (view !== "home" && !data.sessions.some(session => session.id === view)) navigate("home");
+      if (loaded && view !== "home") for (const entry of data.entries) {
+        if (entry.sessionId === view) continue;
+        for (const update of entry.updates) if (update.kind !== "progress" && !known.has(update.id)) unseen.add(update.id);
+      }
+      loaded = true;
+    } else if (event.type === "progress") progress.set(event.sourceId, event.text);
+    else if (event.type === "conversation") {
+      conversations.set(event.sessionId, event);
+      if (event.sessionId !== view) return;
+    } else return;
+    draw();
+  }, setConnection);
 }
