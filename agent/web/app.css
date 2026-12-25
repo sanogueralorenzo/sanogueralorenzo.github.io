@@ -196,19 +196,13 @@ h3 {
 .context {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   color: var(--sub);
   font-size: 12px;
+  min-height: 32px;
   min-width: 0;
-  margin-left: 5px;
   opacity: var(--action-opacity);
   pointer-events: var(--action-events);
-}
-.context::before {
-  content: '';
-  height: 14px;
-  border-left: 1px solid var(--edge);
-  margin-right: 6px;
 }
 .context img,
 #sheet button img {
@@ -258,7 +252,7 @@ article {
   justify-content: flex-end;
   align-items: center;
   gap: 2px;
-  margin: 0 0 19px auto;
+  margin-left: auto;
   width: fit-content;
   max-width: calc(80% + 36px);
 }
@@ -392,7 +386,7 @@ article:has(> :is(.assistant, .state):last-child) {
   margin: 0;
 }
 .state .context {
-  max-width: 100%;
+  flex: 0 0 100%;
 }
 .state > button.working {
   flex: 0 0 100%;

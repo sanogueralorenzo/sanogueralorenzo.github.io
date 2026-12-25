@@ -100,10 +100,9 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       like.className = 'like'
       actions.append(like)
     }
-    actions.append(context(row))
     const assistant = el('div', 'assistant')
     assistant.dataset.message = 'answer'
-    assistant.append(body, actions)
+    assistant.append(context(row), body, actions)
     article.append(assistant)
   }
   if (row.error) article.append(el('p', 'error', row.error))
@@ -147,7 +146,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       state.append(
         button('Continue', () => deliver('send', { key: id, text: 'Continue.' }), Play, true),
       )
-    if (!hasAnswer) state.append(context(row))
+    if (!hasAnswer) state.prepend(context(row))
     article.append(state)
   }
   for (const item of row.queue || []) {
