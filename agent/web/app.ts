@@ -5,6 +5,7 @@ import {
   CircleAlert,
   createElement,
   Ellipsis,
+  FileText,
   History,
   LogOut,
   RefreshCw,
@@ -21,6 +22,7 @@ const main = $('main'),
   chats = $('#chats'),
   conversation = $('#conversation'),
   recent = $('#recent'),
+  switchChat = $('#switch-chat'),
   browse = $<HTMLButtonElement>('#browse'),
   historyToggle = $<HTMLButtonElement>('#history'),
   past = $('#past'),
@@ -72,20 +74,31 @@ function bottom() {
 function nearBottom() {
   return main.scrollHeight - main.scrollTop - main.clientHeight < 90
 }
-function recentChat(row: Row) {
-  const thread = row.configuredProject ? row : { title: row.title, project: 'Other' }
-  return threadButton(row.session, thread, () => selectChat(row))
+function recentButtons() {
+  return rows.filter((row) => row !== focused).map((row) => {
+    const thread = row.configuredProject ? row : { title: row.title, project: 'Other' }
+    return threadButton(row.session, thread, () => {
+      dialog.close()
+      selectChat(row)
+    })
+  })
 }
 function showRecent(open: boolean) {
   const follow = main.scrollHeight - main.scrollTop - main.clientHeight < 1
   browse.ariaExpanded = String(open)
   recent.hidden = !open
-  recent.replaceChildren(...(open ? rows.filter((r) => r !== focused).map(recentChat) : []))
+  recent.replaceChildren(...(open ? recentButtons() : []))
   recent.scrollTop = 0
   if (follow) bottom()
   jump.hidden = nearBottom()
 }
 browse.onclick = () => showRecent(!!recent.hidden)
+icon(switchChat, 'Recent chats', FileText)
+switchChat.onclick = () => {
+  const list = el('div', 'recent-list')
+  list.append(...recentButtons())
+  sheet('Recent chats', list)
+}
 chats.onkeydown = (event) => {
   if (event.key === 'Escape' && !recent.hidden) {
     showRecent(false)
@@ -105,7 +118,7 @@ function renderChats(previous?: Row) {
     const label = focused ? threadLabel(focused.session, focused) : ['Recent chats']
     browse.replaceChildren(...label, createElement(ChevronDown))
   }
-  browse.disabled = !rows.some((r) => r !== focused)
+  switchChat.hidden = browse.disabled = !rows.some((r) => r !== focused)
   if (!recent.hidden && (browse.disabled || switched)) showRecent(false)
 }
 function collapse() {

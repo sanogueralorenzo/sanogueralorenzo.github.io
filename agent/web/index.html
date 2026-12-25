@@ -50,7 +50,7 @@
       <div id="thread">
         <button id="browse" aria-controls="recent" aria-expanded="false" title="Recent chats"></button>
       </div>
-      <section id="recent" aria-label="Recent chats" hidden></section>
+      <section id="recent" class="recent-list" aria-label="Recent chats" hidden></section>
     </nav>
     <main hidden tabindex="-1">
       <section id="empty" hidden><h1>What can I do for you?</h1></section>
@@ -77,6 +77,7 @@
               aria-label="Message Agent"
               maxlength="32000"
             ></textarea>
+            <button type="button" id="switch-chat" aria-haspopup="dialog" hidden></button>
             <button type="button" id="mic" aria-label="Dictate"></button>
             <button class="primary" id="send" aria-label="Send" hidden></button>
           </div>

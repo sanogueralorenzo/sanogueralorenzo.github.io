@@ -216,12 +216,12 @@ h3 {
   border-bottom: 1px solid var(--edge);
 }
 #thread button,
-#recent button {
+.recent-list button {
   min-height: 44px;
   -webkit-tap-highlight-color: transparent;
 }
 #browse,
-#recent button {
+.recent-list button {
   justify-content: flex-start;
   text-align: left;
   color: var(--ink);
@@ -256,11 +256,12 @@ h3 {
   padding-block: 4px;
   border-bottom: 1px solid var(--edge);
 }
-#recent button {
+.recent-list button {
   display: flex;
   width: 100%;
 }
-#chats .project {
+#thread .project,
+.recent-list .project {
   font-size: 13px;
   font-weight: 400;
 }
@@ -276,7 +277,8 @@ h3 {
 #sheet button img {
   flex-shrink: 0;
 }
-#chats span,
+#thread span,
+.recent-list span,
 .project {
   white-space: nowrap;
   overflow: hidden;
@@ -761,6 +763,9 @@ footer {
 #compose {
   align-items: flex-end;
 }
+#compose:has(textarea:not(:placeholder-shown), #send:not([hidden])) #switch-chat {
+  display: none;
+}
 #compose textarea {
   flex: 1;
   width: 0;
@@ -835,6 +840,14 @@ dialog {
 dialog::backdrop {
   background: #14140f44;
   backdrop-filter: blur(2px);
+}
+dialog:has(.recent-list) {
+  margin: auto auto max(14px, env(safe-area-inset-bottom));
+}
+#sheet .recent-list {
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 #sheet {
   padding: 14px;
