@@ -112,8 +112,10 @@ function focusChat(force = false, extra?: Row) {
   if (follow && (previous !== selected || force)) {
     bottom()
     const answer = current.querySelector('.answer')
-    if (answer && answer.getBoundingClientRect().top < main.getBoundingClientRect().top)
-      answer.scrollIntoView({ block: 'start' })
+    if (answer) {
+      const offset = answer.getBoundingClientRect().top - main.getBoundingClientRect().top
+      if (offset < 0) main.scrollTop += offset
+    }
   }
   jump.hidden = nearBottom()
 }
@@ -236,6 +238,19 @@ settings.onclick = () => {
 function start() {
   main.hidden = $('footer').hidden = settings.hidden = false
   $('#pair').hidden = true
+  const viewport = window.visualViewport
+  if (viewport) {
+    const fit = () => {
+      if (document.hidden || !viewport.height || viewport.scale !== 1) return
+      document.body.style.setProperty('--screen', viewport.height + 'px')
+      document.body.style.top = viewport.offsetTop + 'px'
+    }
+    fit()
+    viewport.addEventListener('resize', fit)
+    viewport.addEventListener('scroll', fit)
+    window.addEventListener('pageshow', fit)
+    document.addEventListener('visibilitychange', fit)
+  }
   watch(render, (value) => {
     const status = $('#status')
     status.textContent = value

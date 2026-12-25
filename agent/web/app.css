@@ -33,7 +33,8 @@
   display: none !important;
 }
 body {
-  height: 100dvh;
+  --screen: 100dvh;
+  height: var(--screen);
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -45,6 +46,10 @@ body {
     'Segoe UI',
     sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+body:has(> main:not([hidden])) {
+  position: fixed;
+  inset-inline: 0;
 }
 button,
 input,
@@ -575,7 +580,9 @@ pre code {
 footer {
   position: relative;
   display: grid;
+  min-height: 0;
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   padding-block: 7px calc(21px + env(safe-area-inset-bottom));
 }
 #jump {
@@ -596,14 +603,20 @@ footer {
 }
 #dock {
   grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column-reverse;
+  overflow-y: auto;
+  scrollbar-width: thin;
   background: var(--muted);
   border-radius: 27px;
+  box-shadow: 0 3px 14px var(--lift);
 }
 #queues:empty {
   display: none;
 }
 #queues {
-  max-height: min(26dvh, 220px);
+  flex-shrink: 0;
+  max-height: min(calc(var(--screen) * 0.26), 220px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 6px 10px 5px 18px;
@@ -661,10 +674,10 @@ footer {
   }
 }
 #composer {
+  order: -1;
   border: 1px solid var(--edge);
   border-radius: 27px;
   padding: 8px;
-  box-shadow: 0 3px 14px var(--lift);
   background: var(--paper);
 }
 #composer:focus-within {
@@ -688,7 +701,7 @@ footer {
   flex: 1;
   width: 0;
   resize: none;
-  max-height: min(30dvh, 240px);
+  max-height: clamp(36px, calc(var(--screen) * 0.3), 240px);
   border: 0;
   padding: 6px 0;
   background: none;
@@ -923,6 +936,14 @@ dialog textarea {
   }
 }
 
+@media (max-height: 240px) {
+  header {
+    padding-block: env(safe-area-inset-top) 0;
+  }
+  footer {
+    padding-block: 4px max(4px, env(safe-area-inset-bottom));
+  }
+}
 .like:disabled {
   color: var(--accent);
 }
