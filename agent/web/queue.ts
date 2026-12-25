@@ -1,8 +1,7 @@
 import { ArrowUp, Pencil, X } from 'lucide'
 import { api, type Row } from './connection'
 import { selectChat } from './composer'
-import { threadButton } from './pins'
-import { $, button, edit, el } from './ui'
+import { $, button, edit, el, threadButton } from './ui'
 
 const panel = $('#queues')
 let previous = ''

@@ -1,17 +1,27 @@
-import { Activity, ArrowDown, CircleAlert, Ellipsis, History, LogOut, MessagesSquare, RefreshCw } from 'lucide'
+import {
+  Activity,
+  ArrowDown,
+  ChevronDown,
+  CircleAlert,
+  createElement,
+  Ellipsis,
+  History,
+  LogOut,
+  RefreshCw,
+} from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
-import { initComposer, renderTarget, replyTarget, selectChat } from './composer'
+import { initComposer, replyTarget, selectChat } from './composer'
 import { renderQueues } from './queue'
-import { setPins, threadButton } from './pins'
+import { setPins, setPinTarget } from './pins'
 import { notifications } from './notifications'
 import { message, showReference } from './messages'
-import { $, icon, el, button, sheet, toast, dialog } from './ui'
+import { $, icon, el, button, sheet, toast, dialog, threadButton, threadLabel } from './ui'
 
 const main = $('main'),
-  feed = $('#feed'),
+  chats = $('#chats'),
   conversation = $('#conversation'),
   recent = $('#recent'),
-  browse = $('#browse'),
+  browse = $<HTMLButtonElement>('#browse'),
   historyToggle = $<HTMLButtonElement>('#history'),
   past = $('#past'),
   current = $('#current'),
@@ -41,12 +51,14 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
 document.addEventListener(
   'click',
   ({ target }) => {
-    const open = feed.querySelector('.revealed')
-    if (open && target instanceof Node && !open.contains(target)) open.classList.remove('revealed')
+    if (!(target instanceof Node)) return
+    if (!recent.hidden && !chats.contains(target)) showRecent(false)
+    const open = conversation.querySelector('.revealed')
+    if (open && !open.contains(target)) open.classList.remove('revealed')
   },
   true,
 )
-feed.addEventListener('click', (event) => {
+conversation.addEventListener('click', (event) => {
   if (event.pointerType !== 'touch' && matchMedia('(hover: hover)').matches) return
   const target = event.target
   if (!(target instanceof Element)) return
@@ -64,11 +76,37 @@ function recentChat(row: Row) {
   const thread = row.configuredProject ? row : { title: row.title, project: 'Other' }
   return threadButton(row.session, thread, () => selectChat(row))
 }
-function renderRecent() {
-  const others = rows.filter((r) => r !== focused)
-  browse.hidden = !others.length
-  recent.hidden = !others.length
-  recent.replaceChildren(...others.reverse().map(recentChat))
+function showRecent(open: boolean) {
+  const follow = main.scrollHeight - main.scrollTop - main.clientHeight < 1
+  browse.ariaExpanded = String(open)
+  recent.hidden = !open
+  recent.replaceChildren(...(open ? rows.filter((r) => r !== focused).map(recentChat) : []))
+  recent.scrollTop = 0
+  if (follow) bottom()
+  jump.hidden = nearBottom()
+}
+browse.onclick = () => showRecent(!!recent.hidden)
+chats.onkeydown = (event) => {
+  if (event.key === 'Escape' && !recent.hidden) {
+    showRecent(false)
+    browse.focus()
+  }
+}
+function renderChats(previous?: Row) {
+  chats.hidden = !focused && !rows.length
+  if (focused?.id !== previous?.id) setPinTarget(focused)
+  const switched = previous?.session !== focused?.session
+  if (
+    switched ||
+    !focused ||
+    previous?.title !== focused.title ||
+    previous?.project !== focused.project
+  ) {
+    const label = focused ? threadLabel(focused.session, focused) : ['Recent chats']
+    browse.replaceChildren(...label, createElement(ChevronDown))
+  }
+  browse.disabled = !rows.some((r) => r !== focused)
+  if (!recent.hidden && (browse.disabled || switched)) showRecent(false)
 }
 function collapse() {
   older = []
@@ -92,15 +130,13 @@ function focusChat(force = false, extra?: Row) {
   if (selected || !target) restoring = undefined
   const changed = focused?.id !== selected?.id
   const follow = nearBottom() || force
-  const offset = conversation.getBoundingClientRect().top
   const previous = focused
   focused = selected
-  if (force || previous !== selected) renderTarget(selected)
+  renderChats(previous)
   renderQueues(rows, selected)
   renderActivity()
-  feed.hidden = !selected && !rows.length
-  $('#empty').hidden = !feed.hidden
-  renderRecent()
+  conversation.hidden = !selected
+  $('#empty').hidden = !!selected || !!target
   if (!selected) {
     collapse()
     delete current.dataset.session
@@ -128,8 +164,6 @@ function focusChat(force = false, extra?: Row) {
     const answer = current.querySelector('.answer')
     if (answer && answer.getBoundingClientRect().top < main.getBoundingClientRect().top)
       answer.scrollIntoView({ block: 'start' })
-  } else if (!changed) {
-    main.scrollTop += conversation.getBoundingClientRect().top - offset
   }
   jump.hidden = nearBottom()
 }
@@ -175,13 +209,6 @@ function renderActivity() {
     )
   }
 }
-icon(browse, 'Recent chats', MessagesSquare)
-browse.append(el('span', '', 'Recent chats'))
-browse.onclick = () => {
-  const top = Math.max(0, recent.offsetHeight - main.clientHeight)
-  if (Math.abs(main.scrollTop - top) < 1) bottom()
-  else main.scrollTop = top
-}
 function toggleLabel(open: boolean) {
   const label = open ? 'Hide history' : 'Show history'
   historyToggle.ariaExpanded = String(open)
@@ -213,7 +240,7 @@ async function loadHistory() {
     past.prepend(...page.items.map((row) => message(row, parents.get(row.parent))))
     earlier.hidden = !page.more
     toggleLabel(true)
-    for (const reaction of feed.querySelectorAll<HTMLElement>('[data-reaction]')) {
+    for (const reaction of conversation.querySelectorAll<HTMLElement>('[data-reaction]')) {
       const like = document
         .getElementById('m-' + reaction.dataset.reaction)
         ?.querySelector<HTMLButtonElement>('.like')
@@ -224,7 +251,7 @@ async function loadHistory() {
       }
     }
     if (first) main.scrollTop += first.getBoundingClientRect().top - offset
-    else conversation.scrollIntoView({ block: 'start' })
+    else main.scrollTop = 0
   } catch (e) {
     toast(e)
   } finally {

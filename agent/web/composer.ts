@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide'
 import { api, type Row } from './connection'
-import { $, button, el, icon, toast, dialog, sheet, previewText, threadLabel } from './ui'
+import { $, button, el, icon, toast, dialog, sheet, previewText } from './ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
@@ -53,20 +53,18 @@ function changed() {
 function clearTarget() {
   reply = undefined
   anchor = undefined
+  renderTarget()
   targetChanged()
   changed()
 }
-export function renderTarget(row?: Row) {
-  target.hidden = !reply
-  if (!reply) return
-  if (reply.id) {
-    target.replaceChildren(createElement(Reply), el('span', '', 'Reply · ' + reply.text))
-  } else if (row) {
-    target.replaceChildren(...threadLabel(row.session, row))
-  } else {
-    target.textContent = 'Loading chat…'
-  }
-  target.append(button('Cancel reply', clearTarget, X))
+function renderTarget() {
+  target.hidden = !reply?.id
+  if (!reply?.id) return
+  target.replaceChildren(
+    createElement(Reply),
+    el('span', '', 'Reply · ' + reply.text),
+    button('Cancel reply', clearTarget, X),
+  )
 }
 export function selectChat(row: Row) {
   reply = { session: row.session }
@@ -82,6 +80,7 @@ export function respond(row: Row, user = false) {
   focusReply()
 }
 function focusReply(row?: Row) {
+  renderTarget()
   targetChanged(row)
   changed()
   text.focus()

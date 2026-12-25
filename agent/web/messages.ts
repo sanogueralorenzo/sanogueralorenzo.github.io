@@ -2,7 +2,6 @@ import { Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'lucide'
 import { button, edit, el, sheet, previewText } from './ui'
 import { respond, deliver } from './composer'
 import { api, type Row } from './connection'
-import { context } from './pins'
 import { fileLink } from './files'
 import { copy, markdown, nativeImage } from './format'
 
@@ -102,7 +101,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     }
     const assistant = el('div', 'assistant')
     assistant.dataset.message = 'answer'
-    assistant.append(context(row), body, actions)
+    assistant.append(body, actions)
     article.append(assistant)
   }
   if (row.error) article.append(el('p', 'error', row.error))
@@ -146,7 +145,6 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       state.append(
         button('Continue', () => deliver('send', { key: id, text: 'Continue.' }), Play, true),
       )
-    if (!hasAnswer) state.prepend(context(row))
     article.append(state)
   }
   if (row.recovery) {

@@ -100,3 +100,9 @@ export function threadLabel(key: string, { title, project }: Thread) {
   }
   return label
 }
+
+export function threadButton(key: string, thread: Thread, action: () => unknown) {
+  const b = button('', action)
+  b.append(...threadLabel(key, thread))
+  return b
+}

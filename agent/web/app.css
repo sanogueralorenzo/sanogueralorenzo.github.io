@@ -94,7 +94,8 @@ button.primary {
 }
 header,
 footer,
-#feed,
+#chats,
+#conversation,
 #empty,
 #pair {
   width: min(100%, var(--width));
@@ -126,12 +127,9 @@ header {
   width: 23px;
   height: 23px;
 }
-#active,
-#browse {
+#active {
   gap: 5px;
   font-size: 13px;
-}
-#active {
   color: var(--accent);
 }
 #active small {
@@ -192,9 +190,6 @@ h3 {
   letter-spacing: -1px;
   margin: 0;
 }
-#feed {
-  height: 100%;
-}
 #conversation {
   min-height: 100%;
   display: flex;
@@ -210,22 +205,64 @@ h3 {
   width: 16px;
   height: 16px;
 }
-#recent {
-  padding-bottom: 12px;
+#chats {
+  display: flex;
+  flex-direction: column;
+  min-height: 44px;
+}
+#thread {
+  display: flex;
+  gap: 4px;
   border-bottom: 1px solid var(--edge);
 }
+#thread button,
 #recent button {
-  display: flex;
-  justify-content: flex-start;
-  width: 100%;
   min-height: 44px;
-  padding: 10px 8px;
+  -webkit-tap-highlight-color: transparent;
+}
+#browse,
+#recent button {
+  justify-content: flex-start;
   text-align: left;
   color: var(--ink);
   font-size: 15px;
 }
-#recent .project {
+#browse {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+#browse svg {
+  margin-left: auto;
+  color: var(--sub);
+  width: 17px;
+}
+#browse[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+#browse:disabled {
+  opacity: 1;
+  cursor: default;
+  background: none;
+}
+#browse:disabled svg {
+  display: none;
+}
+#recent {
+  max-height: clamp(33dvh, 100dvh - 24rem, 52dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--edge);
+}
+#recent button {
+  display: flex;
+  width: 100%;
+}
+#chats .project {
   font-size: 13px;
+  font-weight: 400;
 }
 #earlier {
   display: flex;
@@ -235,24 +272,11 @@ h3 {
   gap: 4px;
   font-weight: 550;
 }
-.context {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--sub);
-  font-size: 12px;
-  min-width: 0;
-  opacity: var(--action-opacity);
-  pointer-events: var(--action-events);
-}
-#recent img,
-.context img,
-#target img,
+#chats img,
 #sheet button img {
   flex-shrink: 0;
 }
-#recent span,
-.context span,
+#chats span,
 .project {
   white-space: nowrap;
   overflow: hidden;
@@ -263,16 +287,15 @@ h3 {
   max-width: 38%;
   color: var(--sub);
 }
-.context button {
-  padding: 4px 6px;
-  min-height: 24px;
+#pin {
+  width: 44px;
 }
-.context svg,
+#pin svg,
 #pins svg {
   width: 16px;
   height: 16px;
 }
-.context [aria-pressed='true'] svg,
+#pin[aria-pressed='true'] svg,
 #pins svg {
   color: light-dark(var(--ink), #fff);
   fill: currentColor;
@@ -386,12 +409,8 @@ article:has(> :is(.assistant, .state):last-child) {
     -webkit-tap-highlight-color: transparent;
   }
   [data-message]:not(.revealed, :has(button:focus-visible, .working[aria-expanded='true'])) {
-    .context,
     .actions {
-      height: 16px;
       overflow: clip;
-    }
-    .actions {
       height: 10px;
     }
     &.state > button:not(.working) {
@@ -442,8 +461,8 @@ article:has(> :is(.assistant, .state):last-child) {
   flex-wrap: wrap;
   gap: 0 8px;
 }
-.state .context {
-  flex: 0 0 100%;
+article > :is(.user, .steer) + :is(.assistant, .state) {
+  margin-top: 16px;
 }
 .state > button.working {
   flex: 1;
@@ -767,22 +786,13 @@ input::placeholder {
 }
 #record span,
 #file span,
-#target span:not(.project) {
+#target span {
+  flex: 1;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 14px;
-}
-#record span,
-#file span {
-  flex: 1;
-}
-#target button {
-  margin-left: auto;
-}
-#target .project {
-  font-size: 13px;
 }
 #target,
 #file {
@@ -884,7 +894,6 @@ dialog textarea {
     padding-block: calc(9px + env(safe-area-inset-top)) 7px;
     padding-left: 18px;
   }
-  #browse span,
   #active span {
     display: none;
   }
@@ -898,7 +907,8 @@ dialog textarea {
   #home svg {
     width: 26px;
   }
-  #feed {
+  #chats,
+  #conversation {
     padding-inline: 17px;
   }
   footer {
