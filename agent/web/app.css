@@ -94,7 +94,6 @@ button.primary {
 }
 header,
 footer,
-#chats,
 #conversation,
 #empty,
 #pair {
@@ -109,14 +108,11 @@ header {
   padding-block: calc(14px + env(safe-area-inset-top)) 12px;
 }
 #home {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  text-decoration: none;
-  color: inherit;
-  font: 600 26px var(--serif);
-  letter-spacing: -0.8px;
-  margin-right: auto;
+  display: flex;
+  margin-right: 8px;
+}
+#settings {
+  margin-left: auto;
 }
 #home svg {
   width: 29px;
@@ -205,63 +201,17 @@ h3 {
   width: 16px;
   height: 16px;
 }
-#chats {
-  display: flex;
-  flex-direction: column;
-  min-height: 44px;
-}
 #thread {
   display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--edge);
-}
-#thread button,
-.recent-list button {
-  min-height: 44px;
-  -webkit-tap-highlight-color: transparent;
-}
-#browse,
-.recent-list button {
-  justify-content: flex-start;
-  text-align: left;
-  color: var(--ink);
-  font-size: 15px;
-}
-#browse {
-  flex: 1;
+  align-items: center;
   min-width: 0;
+  gap: 7px;
+  flex: 1;
+  font-size: 15px;
   font-weight: 500;
 }
-#browse svg {
-  margin-left: auto;
-  color: var(--sub);
-  width: 17px;
-}
-#browse[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
-#browse:disabled {
-  opacity: 1;
-  cursor: default;
-  background: none;
-}
-#browse:disabled svg {
-  display: none;
-}
-#recent {
-  max-height: clamp(33dvh, 100dvh - 24rem, 52dvh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding-block: 4px;
-  border-bottom: 1px solid var(--edge);
-}
-.recent-list button {
-  display: flex;
-  width: 100%;
-}
 #thread .project,
-.recent-list .project {
+.chat-list .project {
   font-size: 13px;
   font-weight: 400;
 }
@@ -269,16 +219,12 @@ h3 {
   display: flex;
   margin-inline: auto;
 }
-#pins {
-  gap: 4px;
-  font-weight: 550;
-}
-#chats img,
+#thread img,
 #sheet button img {
   flex-shrink: 0;
 }
 #thread span,
-.recent-list span,
+.chat-list span,
 .project {
   white-space: nowrap;
   overflow: hidden;
@@ -290,34 +236,17 @@ h3 {
   color: var(--sub);
 }
 #pin {
-  width: 44px;
+  flex-shrink: 0;
 }
 #pin svg,
-#pins svg {
-  width: 16px;
-  height: 16px;
+.pinned svg {
+  width: 17px;
+  height: 17px;
 }
-#pin[aria-pressed='true'] svg,
-#pins svg {
+#pin[aria-pressed='true'] svg {
   color: light-dark(var(--ink), #fff);
   fill: currentColor;
   stroke-width: 2.25;
-}
-.shortcuts > div {
-  display: flex;
-  align-items: center;
-}
-.shortcuts button:first-child {
-  min-width: 0;
-  text-align: left;
-  justify-content: start;
-  flex: 1;
-  padding-block: 12px;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-.shortcuts button:last-child {
-  padding: 12px;
 }
 article {
   padding-block: 15px;
@@ -841,13 +770,45 @@ dialog::backdrop {
   background: #14140f44;
   backdrop-filter: blur(2px);
 }
-dialog:has(.recent-list) {
+dialog:has(.chat-list) {
   margin: auto auto max(14px, env(safe-area-inset-bottom));
 }
-#sheet .recent-list {
+.chat-list {
   max-height: 60dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.chat-list h3 {
+  margin: 16px 8px 4px;
+  font: 600 13px/1.5 system-ui;
+  color: var(--sub);
+}
+.chat-list h3:first-child {
+  margin-top: 8px;
+}
+.chat-list button {
+  display: flex;
+  min-height: 44px;
+  -webkit-tap-highlight-color: transparent;
+}
+.chat-list > button,
+.pinned button:first-child {
+  justify-content: flex-start;
+  text-align: left;
+  min-width: 0;
+  width: 100%;
+  font-size: 15px;
+  color: var(--ink);
+}
+.pinned {
+  display: flex;
+  align-items: center;
+}
+.pinned button:last-child {
+  flex: 0 0 44px;
+}
+.pinned [aria-current] {
+  background: var(--muted);
 }
 #sheet {
   padding: 14px;
@@ -914,13 +875,9 @@ dialog textarea {
     display: inline;
     font-size: 13px;
   }
-  #home {
-    font-size: 24px;
-  }
   #home svg {
     width: 26px;
   }
-  #chats,
   #conversation {
     padding-inline: 17px;
   }

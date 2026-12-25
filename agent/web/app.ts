@@ -1,29 +1,14 @@
-import {
-  Activity,
-  ArrowDown,
-  ChevronDown,
-  CircleAlert,
-  createElement,
-  Ellipsis,
-  FileText,
-  History,
-  LogOut,
-  RefreshCw,
-} from 'lucide'
+import { Activity, ArrowDown, CircleAlert, Ellipsis, History, LogOut, RefreshCw } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { initComposer, replyTarget, selectChat } from './composer'
 import { renderQueues } from './queue'
-import { setPins, setPinTarget } from './pins'
+import { renderChats, setPins } from './chats'
 import { notifications } from './notifications'
 import { message, showReference } from './messages'
-import { $, icon, el, button, sheet, toast, dialog, threadButton, threadLabel } from './ui'
+import { $, icon, el, button, sheet, toast, dialog, threadButton } from './ui'
 
 const main = $('main'),
-  chats = $('#chats'),
   conversation = $('#conversation'),
-  recent = $('#recent'),
-  switchChat = $('#switch-chat'),
-  browse = $<HTMLButtonElement>('#browse'),
   historyToggle = $<HTMLButtonElement>('#history'),
   past = $('#past'),
   current = $('#current'),
@@ -54,7 +39,6 @@ document.addEventListener(
   'click',
   ({ target }) => {
     if (!(target instanceof Node)) return
-    if (!recent.hidden && !chats.contains(target)) showRecent(false)
     const open = conversation.querySelector('.revealed')
     if (open && !open.contains(target)) open.classList.remove('revealed')
   },
@@ -73,53 +57,6 @@ function bottom() {
 }
 function nearBottom() {
   return main.scrollHeight - main.scrollTop - main.clientHeight < 90
-}
-function recentButtons() {
-  return rows.filter((row) => row !== focused).map((row) => {
-    const thread = row.configuredProject ? row : { title: row.title, project: 'Other' }
-    return threadButton(row.session, thread, () => {
-      dialog.close()
-      selectChat(row)
-    })
-  })
-}
-function showRecent(open: boolean) {
-  const follow = main.scrollHeight - main.scrollTop - main.clientHeight < 1
-  browse.ariaExpanded = String(open)
-  recent.hidden = !open
-  recent.replaceChildren(...(open ? recentButtons() : []))
-  recent.scrollTop = 0
-  if (follow) bottom()
-  jump.hidden = nearBottom()
-}
-browse.onclick = () => showRecent(!!recent.hidden)
-icon(switchChat, 'Recent chats', FileText)
-switchChat.onclick = () => {
-  const list = el('div', 'recent-list')
-  list.append(...recentButtons())
-  sheet('Recent chats', list)
-}
-chats.onkeydown = (event) => {
-  if (event.key === 'Escape' && !recent.hidden) {
-    showRecent(false)
-    browse.focus()
-  }
-}
-function renderChats(previous?: Row) {
-  chats.hidden = !focused && !rows.length
-  if (focused?.id !== previous?.id) setPinTarget(focused)
-  const switched = previous?.session !== focused?.session
-  if (
-    switched ||
-    !focused ||
-    previous?.title !== focused.title ||
-    previous?.project !== focused.project
-  ) {
-    const label = focused ? threadLabel(focused.session, focused) : ['Recent chats']
-    browse.replaceChildren(...label, createElement(ChevronDown))
-  }
-  switchChat.hidden = browse.disabled = !rows.some((r) => r !== focused)
-  if (!recent.hidden && (browse.disabled || switched)) showRecent(false)
 }
 function collapse() {
   older = []
@@ -145,7 +82,7 @@ function focusChat(force = false, extra?: Row) {
   const follow = nearBottom() || force
   const previous = focused
   focused = selected
-  renderChats(previous)
+  renderChats(rows, selected)
   renderQueues(rows, selected)
   renderActivity()
   conversation.hidden = !selected
