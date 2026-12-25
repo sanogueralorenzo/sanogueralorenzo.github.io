@@ -1,6 +1,9 @@
+use crate::{Host, sessions::Info};
 use crate::{config::Config, turn::Session};
+use anyhow::Result;
 use indexmap::IndexMap;
 use serde::Serialize;
+use std::sync::Arc;
 use std::{
     collections::HashMap,
     fs,
@@ -8,7 +11,7 @@ use std::{
 };
 
 #[derive(Serialize)]
-pub struct Directory<'a> {
+struct Directory<'a> {
     latest: Vec<Row<'a>>,
     pinned: Vec<Row<'a>>,
     projects: Vec<Project<'a>>,
@@ -95,7 +98,7 @@ fn name(cfg: &Config, id: &Path, groups: &IndexMap<PathBuf, Vec<Row<'_>>>) -> St
     }
 }
 
-pub fn directory<'a>(cfg: &Config, mut sessions: Vec<&'a Session>) -> Directory<'a> {
+fn directory<'a>(cfg: &Config, mut sessions: Vec<&'a Session>) -> Directory<'a> {
     sessions.sort_unstable_by(|a, b| (b.updated, &b.key).cmp(&(a.updated, &a.key)));
     let (mut latest, mut pinned, mut other) = (vec![], vec![], vec![]);
     let mut groups = IndexMap::<PathBuf, Vec<Row<'_>>>::new();
@@ -160,5 +163,56 @@ pub fn directory<'a>(cfg: &Config, mut sessions: Vec<&'a Session>) -> Directory<
         pinned,
         projects,
         other,
+    }
+}
+
+#[derive(Serialize)]
+struct Home<'a> {
+    #[serde(flatten)]
+    info: Info<'a>,
+    version: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    home: Option<Directory<'a>>,
+    watching: bool,
+}
+
+impl Host {
+    pub async fn home(self: &Arc<Self>, previous: u64) -> Result<(String, u64, bool)> {
+        let host = self.clone();
+        tokio::task::spawn_blocking(move || {
+            let (info, version, watching, sessions) = {
+                let store = host.store.lock();
+                let sessions = (store.version != previous).then(|| {
+                    store
+                        .threads
+                        .values()
+                        .map(|t| &t.session)
+                        .filter(|s| store.online(s))
+                        .cloned()
+                        .collect::<Vec<_>>()
+                });
+                let mut watching = false;
+                for t in store
+                    .threads
+                    .values()
+                    .filter(|t| t.managed() && store.online(&t.session))
+                {
+                    anyhow::ensure!(!t.needs_sync(), "Reconnecting to Codex.");
+                    watching = true;
+                }
+                (host.info(&store), store.version, watching, sessions)
+            };
+            let home = sessions
+                .as_ref()
+                .map(|sessions| directory(&host.config, sessions.iter().collect()));
+            let json = serde_json::to_string(&Home {
+                info,
+                version,
+                home,
+                watching,
+            })?;
+            Ok((json, version, watching))
+        })
+        .await?
     }
 }

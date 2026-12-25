@@ -23,23 +23,60 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import remote.*
+import kotlin.uuid.Uuid
 
 @Composable
 internal fun ComposerRows(remote: Remote) {
     val turn = remote.displayedTurn
     val queue = turn?.queue.orEmpty()
     val goal = remote.goal
-    if (goal == null && queue.isEmpty()) return
+    val recovery = remote.recovery
+    if (goal == null && queue.isEmpty() && recovery == null) return
     Column(Modifier.fillMaxWidth()) {
         if (goal != null) GoalRow(remote, goal)
+        if (recovery != null) RecoveryRow(remote, recovery)
         if (queue.isNotEmpty()) {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 144.dp)) {
                 items(queue, key = { it.id }) { message ->
-                    QueueRow(remote, message, turn?.canStop == true)
+                    QueueRow(remote, message, turn?.canStop == true && recovery == null)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RecoveryRow(remote: Remote, message: QueuedMessage) {
+    var reviewing by remember(message.id) { mutableStateOf(false) }
+    ComposerRow(Symbol.Send, message.text, remote.canSubmit, "Review", { reviewing = true })
+    if (!reviewing) return
+    val turn = remote.activeTurn
+    AlertDialog(
+        onDismissRequest = { reviewing = false },
+        containerColor = colors.surface,
+        title = { Text("Delivery unconfirmed") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Check the conversation and queue before sending again. Dismiss removes only this copy.")
+                Text(message.text, maxLines = 6, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = remote.canSubmit, onClick = {
+                remote.turnAction("dismissSteer") { put("recoveryId", message.id) }
+                reviewing = false
+            }) { Text("Dismiss") }
+        },
+        confirmButton = {
+            TextButton(enabled = remote.canSubmit, onClick = {
+                remote.turnAction(if (turn == null) "send" else "queue") {
+                    put("recoveryId", message.id)
+                    put("request", Uuid.random().toString())
+                    if (turn != null) put("turn", turn.id)
+                }
+                reviewing = false
+            }) { Text(if (turn == null) "Send again" else "Queue again") }
+        })
 }
 
 @Composable

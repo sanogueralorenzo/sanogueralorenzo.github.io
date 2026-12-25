@@ -2,6 +2,7 @@ pub mod goals;
 mod history;
 pub mod messages;
 mod rpc;
+pub use rpc::Rejected;
 
 use crate::{Host, now, turn::Approval};
 use history::{Failure, Item, message};
@@ -42,6 +43,7 @@ pub struct Codex {
     socket: Option<PathBuf>,
     host: Weak<Host>,
     channel: Mutex<Option<rpc::Channel>>,
+    pub reconnecting: Mutex<()>,
 }
 
 impl Codex {
@@ -52,6 +54,7 @@ impl Codex {
             socket,
             host,
             channel: Mutex::new(None),
+            reconnecting: Mutex::new(()),
         }
     }
     fn event(

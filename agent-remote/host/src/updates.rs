@@ -1,7 +1,7 @@
 use crate::{
     Host,
     codex::{goals::Goal, messages::Queued},
-    delivery::{Action, Input},
+    server::{Action, Input},
     sessions::Info,
     turn::{Session, Thread, TurnView},
 };
@@ -24,6 +24,7 @@ struct Previous {
     answer: String,
     queue: Option<Vec<Queued>>,
     goal: Option<Goal>,
+    recovery_id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -31,6 +32,8 @@ struct Update<'a> {
     #[serde(flatten)]
     info: Info<'a>,
     session: &'a Session,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recovery: Option<&'a crate::queue::Recovery>,
     watching: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     append: bool,
@@ -45,6 +48,7 @@ impl Previous {
         let mut reply = Update {
             info,
             session: &thread.session,
+            recovery: thread.recovery.as_ref(),
             watching: thread.watching(),
             append: false,
             turn: None,
@@ -54,10 +58,12 @@ impl Previous {
             if self.id == run.id
                 && self.queue == run.queue
                 && self.goal == thread.goal
+                && self.recovery_id.as_ref() == thread.recovery.as_ref().map(|r| &r.id)
                 && let Some(delta) = run.answer.strip_prefix(&self.answer)
             {
                 reply.append = true;
                 reply.goal = None;
+                reply.recovery = None;
                 reply.turn = Some(run.view(Some(delta)));
                 self.answer.push_str(delta);
                 return reply;
@@ -70,6 +76,7 @@ impl Previous {
             *self = Self::default();
         }
         self.goal.clone_from(&thread.goal);
+        self.recovery_id = thread.recovery.as_ref().map(|r| r.id.clone());
         reply
     }
 }
@@ -90,10 +97,9 @@ impl Host {
         if key.is_empty() {
             return store.version != version;
         }
-        store
-            .threads
-            .get(key)
-            .is_none_or(|t| t.version != version && (!alert || attention(t).is_some()))
+        store.threads.get(key).is_none_or(|t| {
+            t.version != version && (!alert || t.needs_sync() || attention(t).is_some())
+        })
     }
 
     pub async fn updates(
@@ -105,11 +111,9 @@ impl Host {
         let mut version = input.home_version;
         if key.is_empty() {
             anyhow::ensure!(!alert, "Missing thread.");
-            self.scan_all().await;
+            self.scan_all().await?;
         } else {
-            let force = input.force;
-            self.prepare(&key, force, alert).await?;
-            self.read(&key, force).await?;
+            self.prepare(&key, input.force, alert).await?;
         }
         let mut changes = self.store.lock().subscribe();
         Ok(async_stream::try_stream! {
@@ -119,13 +123,13 @@ impl Host {
             loop {
                 changes.borrow_and_update();
                 let reply = if key.is_empty() {
-                    let store = self.store.lock();
-                    let home = self.home(&store, version);
-                    version = home.version;
-                    Some((serde_json::to_string(&home), home.watching))
+                    let (line,current,watching) = self.home(version).await?;
+                    version = current;
+                    Some((Ok(line),watching))
                 } else {
                     let store = self.store.lock();
                     let Some(thread) = store.threads.get(&key) else { break };
+                    if thread.needs_sync(){break;}
                     version = thread.version;
                     if thread.session.busy && !thread.owned() && watcher.is_none()
                         && let Some((name, id)) = key.split_once(':')

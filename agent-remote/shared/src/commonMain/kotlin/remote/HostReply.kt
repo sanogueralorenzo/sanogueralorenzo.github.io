@@ -73,6 +73,7 @@ data class HostReply(
     val append: Boolean = false,
     val text: String = "",
     val goal: Goal? = null,
+    val recovery: QueuedMessage? = null,
     val turn: Turn? = null
 ) {
     internal val host get() = HostInfo(computer, workspace, available, defaultProvider)
@@ -84,6 +85,6 @@ data class HostReply(
             answer = last?.answer.orEmpty() + turn.answer,
             queue = last?.queue.orEmpty()
         )
-        return copy(append = false, goal = previous?.goal, turn = updated)
+        return copy(append = false, goal = previous?.goal, recovery = previous?.recovery, turn = updated)
     }
 }

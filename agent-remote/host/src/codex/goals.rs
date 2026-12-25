@@ -1,6 +1,6 @@
 use super::Codex;
-use crate::delivery::Action;
-use anyhow::{Result, bail, ensure};
+use crate::{Host, server::Action};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
@@ -98,5 +98,47 @@ impl Codex {
             _ => bail!("This goal action is unavailable."),
         }
         Ok(self.request::<Reply>("thread/goal/set", params).await?.goal)
+    }
+}
+
+impl Host {
+    pub async fn change_goal(
+        &self,
+        key: &str,
+        action: Action,
+        text: &str,
+        expected: Option<&Goal>,
+    ) -> Result<Option<Goal>> {
+        let _guard = self.lock(key.into())?;
+        let (provider, id) = key.split_once(':').context("Missing thread.")?;
+        let api = self
+            .codex
+            .get(provider)
+            .context("This goal action is unavailable.")?;
+        let busy = self
+            .store
+            .lock()
+            .threads
+            .get(key)
+            .context("Session no longer available.")?
+            .session
+            .busy;
+        if action == Action::ResumeGoal && !busy {
+            api.resume(id).await?;
+        }
+        let goal = api.change_goal(id, action, text, expected).await?;
+        self.update_goal(key, goal.clone());
+        Ok(goal)
+    }
+
+    pub fn update_goal(&self, key: &str, goal: Option<Goal>) {
+        let mut store = self.store.lock();
+        if let Some(t) = store.threads.get_mut(key)
+            && t.goal != goal
+        {
+            t.goal = goal;
+            let home = !t.session.busy;
+            store.changed(key, home);
+        }
     }
 }

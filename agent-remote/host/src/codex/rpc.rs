@@ -199,10 +199,10 @@ impl Codex {
                 }
             }
         }
+        rx.close();
         if let Some(host) = self.host.upgrade() {
             host.disconnected(&self.name);
         }
-        rx.close();
     }
 }
 

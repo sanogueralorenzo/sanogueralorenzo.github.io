@@ -1,11 +1,5 @@
-use crate::{
-    Host, Missing,
-    delivery::{Action, Input},
-    dictation,
-    mock::Panel,
-    sharing::MEDIA_MB,
-    web,
-};
+mod input;
+use crate::{Host, Missing, dictation, mock::Panel, sharing::MEDIA_MB, web};
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -16,6 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use futures_util::StreamExt;
+pub use input::{Action, Input};
 use serde_json::json;
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
@@ -111,7 +106,8 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         .and_then(|s| s.to_str().ok()?.strip_prefix("Bearer "))
         .unwrap_or_default()
         .to_owned();
-    let paired = host.access.allowed(&token);
+    let mut device = host.access.device(&token);
+    let paired = device.allowed();
     let mime = content_type(headers);
     if path == "/dictate" {
         if app.panel.is_some() {
@@ -162,7 +158,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         )
             .into_response()
     };
-    if !paired || !host.access.allowed(&token) {
+    if !paired || !device.allowed() {
         return Ok(unauthorized());
     }
     if input.action == Action::Disconnect {
@@ -184,7 +180,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
                     updates.next().await
                 };
                 let Some(line) = next else { break };
-                if !host.access.allowed(&token) { break }
+                if !device.allowed() { break }
                 yield line.map_err(std::io::Error::other);
             }
         };
@@ -195,12 +191,16 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             .into_response());
     }
     let response = if input.action == Action::Home {
-        host.scan_all().await;
-        Json(host.home(&host.store.lock(), input.home_version)).into_response()
+        host.scan_all().await?;
+        (
+            [(header::CONTENT_TYPE, "application/json")],
+            host.home(input.home_version).await?.0,
+        )
+            .into_response()
     } else {
         Json(host.handle(input).await?).into_response()
     };
-    Ok(if host.access.allowed(&token) {
+    Ok(if device.allowed() {
         response
     } else {
         unauthorized()

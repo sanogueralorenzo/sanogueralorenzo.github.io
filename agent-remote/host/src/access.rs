@@ -7,8 +7,8 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
     fs::{self, File},
-    io::ErrorKind,
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    io::{ErrorKind, Read},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
 };
 
@@ -21,6 +21,45 @@ struct Invitation {
 type Devices = HashMap<String, u64>;
 
 pub struct Access(pub PathBuf);
+
+pub struct Device {
+    path: PathBuf,
+    id: String,
+    verified: Option<fs::Metadata>,
+}
+
+impl Device {
+    pub fn allowed(&mut self) -> bool {
+        if self.id.is_empty() {
+            return false;
+        }
+        if let Some(previous) = &self.verified
+            && let Ok(current) = fs::metadata(&self.path)
+            && current.dev() == previous.dev()
+            && current.ino() == previous.ino()
+            && current.ctime() == previous.ctime()
+            && current.ctime_nsec() == previous.ctime_nsec()
+            && current.len() == previous.len()
+        {
+            return true;
+        }
+        self.verified = self.verify().ok();
+        self.verified.is_some()
+    }
+
+    fn verify(&self) -> Result<fs::Metadata> {
+        let mut file = File::open(&self.path)?;
+        let metadata = file.metadata()?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        let devices: HashMap<&str, u64> = serde_json::from_slice(&bytes)?;
+        ensure!(
+            devices.contains_key(self.id.as_str()),
+            "Device unavailable."
+        );
+        Ok(metadata)
+    }
+}
 
 fn digest(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
@@ -82,11 +121,16 @@ impl Access {
         self.write("devices", known)?;
         Ok(Some(token))
     }
-    pub fn allowed(&self, token: &str) -> bool {
-        !token.is_empty()
-            && self
-                .read::<Devices>("devices")
-                .is_ok_and(|devices| devices.contains_key(&digest(token)))
+    pub fn device(&self, token: &str) -> Device {
+        Device {
+            path: self.0.join("devices"),
+            id: if token.is_empty() {
+                String::new()
+            } else {
+                digest(token)
+            },
+            verified: None,
+        }
     }
     pub fn revoke(&self, token: Option<&str>) -> Result<()> {
         let _lock = self.lock()?;

@@ -6,6 +6,7 @@ mod delivery;
 mod dictation;
 mod home;
 mod mock;
+mod queue;
 mod server;
 mod sessions;
 mod sharing;

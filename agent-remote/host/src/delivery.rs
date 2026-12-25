@@ -1,12 +1,12 @@
+use crate::server::{Action, Input};
 use crate::{
     Host, claude,
     codex::{goals, messages},
     sharing,
     turn::Session,
 };
-use anyhow::{Context, Result, anyhow, bail, ensure};
+use anyhow::{Context, Result, anyhow, ensure};
 use goals::Goal;
-use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -16,62 +16,9 @@ use std::{
 use tokio::sync::watch;
 use uuid::Uuid;
 
-#[derive(Clone, Copy, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub enum Action {
-    Pair,
-    Disconnect,
-    Home,
-    Watch,
-    Attention,
-    Send,
-    Queue,
-    Receipt,
-    Approve,
-    Stop,
-    EditQueued,
-    RemoveQueued,
-    Steer,
-    EditGoal,
-    PauseGoal,
-    ResumeGoal,
-    ClearGoal,
-    #[serde(skip)]
-    ShowGoal,
-    #[serde(skip)]
-    SetGoal,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Input {
-    pub action: Action,
-    #[serde(default)]
-    pub key: String,
-    #[serde(default)]
-    pub code: String,
-    #[serde(default)]
-    pub home_version: u64,
-    #[serde(default)]
-    pub force: bool,
-    #[serde(default)]
-    pub text: String,
-    pub turn: Option<String>,
-    pub queued_id: Option<String>,
-    pub expected_text: Option<String>,
-    request: Option<String>,
-    expected_goal: Option<Goal>,
-    shared: Option<sharing::Shared>,
-    project: Option<String>,
-    provider: Option<String>,
-    approval_id: Option<String>,
-    #[serde(default)]
-    allow: bool,
-}
-
 type Receipt = std::result::Result<(String, Option<Goal>), String>;
 pub type Receipts = HashMap<String, (Instant, watch::Receiver<Option<Receipt>>)>;
-struct Lock<'a>(&'a Host, String);
+pub(crate) struct Lock<'a>(&'a Host, String);
 impl Drop for Lock<'_> {
     fn drop(&mut self) {
         self.0.locks.lock().remove(&self.1);
@@ -79,14 +26,14 @@ impl Drop for Lock<'_> {
 }
 
 impl Host {
-    fn lock(&self, key: String) -> Result<Lock<'_>> {
+    pub(crate) fn lock(&self, key: String) -> Result<Lock<'_>> {
         ensure!(
             self.locks.lock().insert(key.clone()),
             "Another change is in progress. Review and try again."
         );
         Ok(Lock(self, key))
     }
-    async fn deliver(self: &Arc<Self>, mut input: Input) -> Result<Value> {
+    pub async fn deliver(self: &Arc<Self>, mut input: Input) -> Result<Value> {
         let request = input.request.take().context("Missing message ID.")?;
         ensure!(
             (16..=64).contains(&request.len())
@@ -126,39 +73,33 @@ impl Host {
         Ok(json!({"session":store.threads.get(&key).map(|t|&t.session),"goal":goal}))
     }
 
-    async fn change_goal(
-        &self,
-        key: &str,
-        action: Action,
-        text: &str,
-        expected: Option<&Goal>,
-    ) -> Result<Option<Goal>> {
-        let _guard = self.lock(key.into())?;
-        let (provider, id) = key.split_once(':').context("Missing thread.")?;
-        let api = self
-            .codex
-            .get(provider)
-            .context("This goal action is unavailable.")?;
-        let busy = self
-            .store
-            .lock()
-            .threads
-            .get(key)
-            .context("Session no longer available.")?
-            .session
-            .busy;
-        if action == Action::ResumeGoal && !busy {
-            api.resume(id).await?;
-        }
-        let goal = api.change_goal(id, action, text, expected).await?;
-        self.update_goal(key, goal.clone());
-        Ok(goal)
+    async fn send(
+        self: &Arc<Self>,
+        mut input: Input,
+        request: &str,
+    ) -> Result<(String, Option<Goal>)> {
+        let Some(id) = input.recovery_id.take() else {
+            return self.send_message(input, request, None).await;
+        };
+        let key = input.key.clone();
+        let _guard = self.lock(format!("queue:{key}"))?;
+        let (text, params) = self.recover(&key, &id).await?;
+        input.text = text;
+        input.shared = None;
+        let result = self.send_message(input, request, Some(params)).await?;
+        self.discard(&key, &id)?;
+        Ok(result)
     }
 
-    async fn send(self: &Arc<Self>, input: Input, request: &str) -> Result<(String, Option<Goal>)> {
+    async fn send_message(
+        self: &Arc<Self>,
+        input: Input,
+        request: &str,
+        recovery: Option<Value>,
+    ) -> Result<(String, Option<Goal>)> {
+        let key = input.key.as_str();
         let shared = input.shared;
         let expected = input.expected_goal.as_ref();
-        let key = input.key.as_str();
         let fresh = key.is_empty();
         let queue = input.action == Action::Queue;
         ensure!(!queue || !fresh, "Choose a thread to queue a message.");
@@ -185,7 +126,8 @@ impl Host {
             "That thread is unavailable. Describe the work again."
         );
         ensure!(shared.is_none() || api.is_some(), "Sharing requires Codex.");
-        let goal = if let Some(api) = api
+        let goal = if recovery.is_none()
+            && let Some(api) = api
             && let Some((action, text)) = goals::command(question, key)?
         {
             ensure!(
@@ -222,8 +164,9 @@ impl Host {
             );
             let api = api.context("Sharing requires Codex.")?;
             let id = key.split_once(':').context("Missing thread.")?.1;
-            let params =
-                messages::submission(id, format!("remote-queue-{request}"), &prompt, image);
+            let params = recovery.unwrap_or_else(|| {
+                messages::submission(id, format!("remote-queue-{request}"), &prompt, image)
+            });
             api.execute("thread/queue/add", params).await?;
             return Ok((key.into(), None));
         }
@@ -266,7 +209,9 @@ impl Host {
                     .await
                     .map(|v| self.update_goal(&key, v))
             } else {
-                let params = messages::submission(id, format!("remote-{request}"), &prompt, image);
+                let params = recovery.unwrap_or_else(|| {
+                    messages::submission(id, format!("remote-{request}"), &prompt, image)
+                });
                 api.start_turn(params).await.map(|turn_id| {
                     let mut store = self.store.lock();
                     if let Some(run) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut())
@@ -297,101 +242,5 @@ impl Host {
             return Err(error);
         }
         Ok((key, None))
-    }
-
-    pub async fn handle(self: &Arc<Self>, input: Input) -> Result<Value> {
-        let action = input.action;
-        if matches!(action, Action::Send | Action::Queue | Action::Receipt) {
-            return self.deliver(input).await;
-        }
-        let key = input.key.as_str();
-        if matches!(
-            action,
-            Action::PauseGoal | Action::ResumeGoal | Action::EditGoal | Action::ClearGoal
-        ) {
-            return Ok(
-                json!({"goal":self.change_goal(key,action,&input.text,input.expected_goal.as_ref()).await?}),
-            );
-        }
-        let (name, id) = key.split_once(':').context("Missing thread.")?;
-        let local = {
-            let mut store = self.store.lock();
-            let thread = store
-                .threads
-                .get_mut(key)
-                .context("Session no longer available.")?;
-            let run = thread
-                .turn
-                .as_mut()
-                .context("This action is no longer available.")?;
-            if action == Action::Approve {
-                ensure!(
-                    run.approvals
-                        .front()
-                        .is_some_and(|a| input.approval_id.as_deref() == Some(&a.id)),
-                    "This approval is no longer available."
-                );
-                let approval = run.approvals.pop_front().unwrap();
-                thread.session.waiting = !run.approvals.is_empty();
-                let _ = approval.reply.send(input.allow);
-                store.changed(key, true);
-                return Ok(json!({}));
-            }
-            ensure!(
-                input.turn.as_deref() == Some(&run.id),
-                "This action is no longer available."
-            );
-            if action == Action::Stop
-                && let Some(stop) = run.interrupt.take()
-            {
-                let _ = stop.send(());
-                store.changed(key, false);
-                return Ok(json!({}));
-            }
-            ensure!(
-                run.can_stop()
-                    || run.stopped && matches!(action, Action::EditQueued | Action::RemoveQueued),
-                "This action is no longer available."
-            );
-            run.local
-        };
-        let api = self
-            .codex
-            .get(name)
-            .context("This action is no longer available.")?;
-        if action == Action::Stop {
-            api.execute("turn/interrupt", json!({"threadId":id,"turnId":input.turn}))
-                .await?;
-            if !local {
-                let mut store = self.store.lock();
-                if let Some(t) = store.threads.get_mut(key)
-                    && t.turn
-                        .as_ref()
-                        .is_some_and(|r| input.turn.as_deref() == Some(&r.id) && !r.local)
-                {
-                    t.turn = None;
-                    store.changed(key, false);
-                }
-            }
-        } else if matches!(
-            action,
-            Action::EditQueued | Action::RemoveQueued | Action::Steer
-        ) && let Some(queued_id) = &input.queued_id
-        {
-            let _guard = self.lock(format!("{key}:{queued_id}"))?;
-            if let Some(text) = api.change_queue(id, &input).await? {
-                let mut store = self.store.lock();
-                if let Some(run) = store.threads.get_mut(key).and_then(|t| t.turn.as_mut())
-                    && input.turn.as_deref() == Some(&run.id)
-                    && !run.question.is_empty()
-                {
-                    run.steers.push(text);
-                    store.changed(key, false);
-                }
-            }
-        } else {
-            bail!("This action is no longer available.")
-        }
-        Ok(json!({}))
     }
 }

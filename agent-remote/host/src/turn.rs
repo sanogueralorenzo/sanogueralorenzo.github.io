@@ -1,7 +1,13 @@
 use crate::{
+    Host,
+    server::{Action, Input},
+};
+use crate::{
     codex::{goals::Goal, messages::Queued},
     now,
+    queue::{Queue, Recovery},
 };
+use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -119,21 +125,35 @@ pub struct Thread {
     pub turn: Option<Turn>,
     pub goal: Option<Goal>,
     pub version: u64,
-    pub queue_revision: u64,
-    pub queue_pending: bool,
+    pub queue: Queue,
+    pub recovery: Option<Recovery>,
+    pub disconnected: bool,
 }
 
 impl Thread {
+    pub fn removable(&self) -> bool {
+        !self.watching()
+            && self.recovery.is_none()
+            && now().saturating_sub(self.session.updated) > 30000
+    }
+
+    pub fn managed(&self) -> bool {
+        self.turn.as_ref().is_some_and(|t| t.local) && self.watching()
+    }
+    pub fn needs_sync(&self) -> bool {
+        self.disconnected || self.queue.retry
+    }
     pub fn owned(&self) -> bool {
         self.turn.as_ref().is_some_and(|t| t.local && t.busy)
     }
     pub fn watching(&self) -> bool {
-        self.session.busy
+        self.needs_sync()
+            || self.session.busy
             || self.turn.as_ref().is_some_and(|t| {
                 t.busy
                     || t.local
                         && !t.stopped
-                        && (self.queue_pending
+                        && (self.queue.pending
                             || t.queue.as_ref().is_some_and(|q| !q.is_empty())
                             || t.error.is_empty()
                                 && self.goal.as_ref().is_some_and(|g| g.status == "active"))
@@ -143,8 +163,8 @@ impl Thread {
         self.session.busy = true;
         self.session.waiting = false;
         self.session.updated = now();
-        self.queue_revision += 1;
-        self.queue_pending = false;
+        self.queue.invalidate();
+        self.disconnected = false;
         self.turn.replace(Turn {
             id: id.into(),
             question: question.into(),
@@ -167,5 +187,66 @@ impl Thread {
             self.session.waiting = false;
             self.session.updated = now();
         }
+    }
+}
+
+impl Host {
+    pub async fn control(&self, input: Input) -> Result<()> {
+        let key = &input.key;
+        let action = input.action;
+        let (name, id) = key.split_once(':').context("Missing thread.")?;
+        let local = {
+            let mut store = self.store.lock();
+            let thread = store
+                .threads
+                .get_mut(key)
+                .context("Session no longer available.")?;
+            let run = thread
+                .turn
+                .as_mut()
+                .context("This action is no longer available.")?;
+            if action == Action::Approve {
+                ensure!(
+                    run.approvals
+                        .front()
+                        .is_some_and(|a| input.approval_id.as_deref() == Some(&a.id)),
+                    "This approval is no longer available."
+                );
+                let approval = run.approvals.pop_front().unwrap();
+                thread.session.waiting = !run.approvals.is_empty();
+                let _ = approval.reply.send(input.allow);
+                store.changed(key, true);
+                return Ok(());
+            }
+            ensure!(
+                input.turn.as_deref() == Some(&run.id),
+                "This action is no longer available."
+            );
+            if let Some(stop) = run.interrupt.take() {
+                let _ = stop.send(());
+                store.changed(key, false);
+                return Ok(());
+            }
+            ensure!(run.can_stop(), "This action is no longer available.");
+            run.local
+        };
+        let api = self
+            .codex
+            .get(name)
+            .context("This action is no longer available.")?;
+        api.execute("turn/interrupt", json!({"threadId":id,"turnId":input.turn}))
+            .await?;
+        if !local {
+            let mut store = self.store.lock();
+            if let Some(t) = store.threads.get_mut(key)
+                && t.turn
+                    .as_ref()
+                    .is_some_and(|r| input.turn.as_deref() == Some(&r.id) && !r.local)
+            {
+                t.turn = None;
+                store.changed(key, false);
+            }
+        }
+        Ok(())
     }
 }

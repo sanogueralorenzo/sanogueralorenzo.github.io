@@ -141,12 +141,12 @@ impl Codex {
         });
         let question = prompts.next().unwrap_or_default();
         let steers = prompts.collect();
-        let answer = t
+        let (part, answer) = t
             .items
             .into_iter()
             .rev()
             .find_map(|item| match item {
-                Item::AgentMessage { text, .. } => Some(text),
+                Item::AgentMessage { id, text } => Some((id, text)),
                 _ => None,
             })
             .unwrap_or_default();
@@ -154,6 +154,7 @@ impl Codex {
             id: t.id,
             question,
             steers,
+            part,
             answer,
             busy: t.status == "inProgress",
             stopped: t.status == "interrupted",
@@ -171,14 +172,19 @@ impl Codex {
     }
 
     pub async fn resume(self: &Arc<Self>, id: &str) -> Result<()> {
+        ensure!(
+            !self.reattach(id).await?,
+            "This session is working in another window."
+        );
+        Ok(())
+    }
+
+    pub async fn reattach(self: &Arc<Self>, id: &str) -> Result<bool> {
         match self
             .request::<ThreadReply>("thread/resume", json!({"threadId":id,"excludeTurns":true}))
             .await
         {
-            Ok(r) => ensure!(
-                r.thread.status.is_none_or(|s| s.kind != "active"),
-                "This session is working in another window."
-            ),
+            Ok(r) => Ok(r.thread.status.is_some_and(|s| s.kind == "active")),
             Err(e)
                 if e.downcast_ref::<Rejected>().is_some_and(|r| {
                     r.code == -32600 && r.message.contains("already has an active writer")
@@ -188,9 +194,8 @@ impl Codex {
                     "Another Codex client owns this thread. Go back to send a separate request."
                 )
             }
-            Err(e) => return Err(e),
+            Err(e) => Err(e),
         }
-        Ok(())
     }
 }
 

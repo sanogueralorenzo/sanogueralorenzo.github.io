@@ -1,10 +1,9 @@
 use crate::{
     access::Access,
     claude,
-    codex::{Codex, goals::Goal},
+    codex::Codex,
     config::Config,
     delivery::Receipts,
-    home::{Directory, directory},
     now,
     turn::{Session, Thread},
 };
@@ -17,6 +16,7 @@ use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
     sync::Arc,
+    time::Instant,
 };
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
@@ -29,16 +29,6 @@ pub struct Info<'a> {
     available: IndexMap<&'a str, &'a str>,
 }
 
-#[derive(Serialize)]
-pub struct Home<'a> {
-    #[serde(flatten)]
-    info: Info<'a>,
-    pub version: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    home: Option<Directory<'a>>,
-    pub watching: bool,
-}
-
 pub struct Host {
     pub access: Access,
     pub config: Config,
@@ -46,7 +36,7 @@ pub struct Host {
     pub store: Mutex<Store>,
     pub receipts: Mutex<Receipts>,
     pub locks: Mutex<HashSet<String>>,
-    scans: HashMap<String, AsyncMutex<()>>,
+    scans: HashMap<String, AsyncMutex<Option<Instant>>>,
     computer: String,
 }
 
@@ -58,6 +48,12 @@ pub struct Store {
 }
 
 impl Store {
+    pub fn online(&self, session: &Session) -> bool {
+        session
+            .key
+            .split_once(':')
+            .is_some_and(|(p, _)| self.online.contains(p))
+    }
     pub fn changed(&mut self, key: &str, home: bool) {
         let mut revision = 0;
         self.revision.send_modify(|v| {
@@ -74,6 +70,32 @@ impl Store {
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.revision.subscribe()
     }
+    fn merge_one(&mut self, mut session: Session) {
+        let key = session.key.clone();
+        let thread = self.threads.entry(key.clone()).or_default();
+        let old = &thread.session;
+        if thread.turn.as_ref().is_some_and(|r| r.local && r.stopped) && !session.busy {
+            session.updated = session.updated.max(old.updated)
+        }
+        if thread.managed()
+            || old.updated > session.updated && now().saturating_sub(old.updated) < 5000
+        {
+            if old.title == session.title && old.pinned == session.pinned {
+                return;
+            }
+            thread.session.title = session.title;
+            thread.session.pinned = session.pinned;
+        } else {
+            if old == &session {
+                return;
+            }
+            if old.updated != session.updated || old.busy != session.busy {
+                thread.turn = None;
+            }
+            thread.session = session;
+        }
+        self.changed(&key, true);
+    }
     fn merge(&mut self, name: &str, history: Result<Vec<Session>>) {
         let Ok(history) = history else {
             if self.online.remove(name) {
@@ -83,38 +105,14 @@ impl Store {
         };
         let mut changed = self.online.insert(name.to_owned());
         let mut seen = HashSet::new();
-        for mut session in history {
-            let key = session.key.clone();
-            seen.insert(key.clone());
-            let thread = self.threads.entry(key.clone()).or_default();
-            let old = &thread.session;
-            if thread.turn.as_ref().is_some_and(|r| r.local && r.stopped) && !session.busy {
-                session.updated = session.updated.max(old.updated)
-            }
-            if thread.owned()
-                || old.updated > session.updated && now().saturating_sub(old.updated) < 5000
-            {
-                if old.title == session.title && old.pinned == session.pinned {
-                    continue;
-                }
-                thread.session.title = session.title;
-                thread.session.pinned = session.pinned;
-            } else {
-                if old == &session {
-                    continue;
-                }
-                if old.updated != session.updated || old.busy != session.busy {
-                    thread.turn = None;
-                }
-                thread.session = session;
-            }
-            self.changed(&key, true);
+        for session in history {
+            seen.insert(session.key.clone());
+            self.merge_one(session);
         }
         self.threads.retain(|key, t| {
             let remove = key.split_once(':').is_some_and(|(id, _)| id == name)
                 && !seen.contains(key)
-                && !t.session.busy
-                && now().saturating_sub(t.session.updated) > 30000;
+                && t.removable();
             changed |= remove;
             !remove
         });
@@ -131,7 +129,7 @@ impl Host {
         let scans = config
             .providers
             .keys()
-            .map(|k| (k.clone(), AsyncMutex::new(())))
+            .map(|k| (k.clone(), AsyncMutex::new(None)))
             .collect();
         let computer = hostname::get()?
             .to_string_lossy()
@@ -190,57 +188,36 @@ impl Host {
         }
     }
 
-    pub fn home<'a>(&'a self, store: &'a Store, version: u64) -> Home<'a> {
-        let home = (store.version != version).then(|| {
-            let sessions = store
-                .threads
-                .values()
-                .map(|t| &t.session)
-                .filter(|s| {
-                    s.key
-                        .split_once(':')
-                        .is_some_and(|(p, _)| store.online.contains(p))
-                })
-                .collect();
-            directory(&self.config, sessions)
-        });
-        let watching = store
-            .threads
-            .values()
-            .any(|t| t.turn.as_ref().is_some_and(|r| r.local) && t.watching());
-        Home {
-            info: self.info(store),
-            version: store.version,
-            home,
-            watching,
+    async fn history(&self, name: &str, only: Option<&str>) -> Result<Vec<Session>> {
+        if let Some(api) = self.codex.get(name) {
+            api.list(only).await
+        } else {
+            claude::list(&self.config.providers[name].home, name, only).await
         }
     }
 
     async fn scan(&self, name: &str) {
-        let lock = &self.scans[name];
-        let Ok(_guard) = lock.try_lock() else {
-            drop(lock.lock().await);
+        let started = Instant::now();
+        let mut published = self.scans[name].lock().await;
+        if published.is_some_and(|time| time >= started) {
             return;
-        };
-        let history = if let Some(api) = self.codex.get(name) {
-            api.list(None).await
-        } else {
-            claude::list(&self.config.providers[name].home, name).await
-        };
+        }
+        let history = self.history(name, None).await;
         self.store.lock().merge(name, history);
-    }
-
-    pub async fn scan_all(&self) {
-        join_all(self.config.providers.keys().map(|name| self.scan(name))).await;
+        *published = Some(Instant::now());
     }
 
     pub fn disconnected(&self, name: &str) {
         let mut store = self.store.lock();
         let mut lost = vec![];
         for (key, thread) in &mut store.threads {
-            if key.split_once(':').is_some_and(|(n, _)| n == name) && thread.owned() {
-                thread.finish("Codex disconnected.", false);
-                thread.turn = None;
+            if key.split_once(':').is_some_and(|(n, _)| n == name) && thread.managed() {
+                thread.disconnected = true;
+                thread.queue.invalidate();
+                thread.session.waiting = false;
+                if let Some(run) = &mut thread.turn {
+                    run.approvals.clear();
+                }
                 lost.push(key.clone());
             }
         }
@@ -249,74 +226,28 @@ impl Host {
         }
     }
 
-    pub fn update_goal(&self, key: &str, goal: Option<Goal>) {
-        let mut store = self.store.lock();
-        if let Some(t) = store.threads.get_mut(key)
-            && t.goal != goal
-        {
-            t.goal = goal;
-            let home = !t.session.busy;
-            store.changed(key, home);
-        }
-    }
-    pub fn refresh_queue(self: &Arc<Self>, key: &str) {
-        let Some((name, id)) = key.split_once(':') else {
-            return;
-        };
-        let Some(api) = self.codex.get(name).cloned() else {
-            return;
-        };
-        let revision = {
-            let mut store = self.store.lock();
-            let Some(t) = store.threads.get_mut(key) else {
-                return;
-            };
-            if !t.turn.as_ref().is_some_and(|r| r.busy || r.stopped) {
-                return;
-            }
-            t.queue_revision += 1;
-            t.queue_pending = true;
-            t.queue_revision
-        };
-        let host = self.clone();
-        let (key, id) = (key.to_owned(), id.to_owned());
-        tokio::spawn(async move {
-            let queue = api.queue(&id).await.ok();
-            let mut store = host.store.lock();
-            if let Some(t) = store.threads.get_mut(&key)
-                && t.queue_revision == revision
-            {
-                t.queue_pending = false;
-                if let Some(run) = &mut t.turn {
-                    run.queue = queue;
-                    let home = !run.busy;
-                    store.changed(&key, home);
-                }
-            }
-        });
-    }
-
     pub async fn prepare(&self, key: &str, force: bool, attention: bool) -> Result<()> {
         let (name, id) = key.split_once(':').context("Missing thread.")?;
         if !self.config.providers.contains_key(name) {
             bail!(crate::Missing("This agent is no longer configured."))
         }
-        if force || !self.store.lock().threads.contains_key(key) {
-            self.scan(name).await;
-        }
         let api = self.codex.get(name);
-        if !self.store.lock().threads.contains_key(key)
-            && let Some(api) = api
-            && let Some(session) = api.list(Some(id)).await?.into_iter().find(|s| s.key == key)
-        {
-            self.store
-                .lock()
-                .threads
-                .entry(key.into())
-                .or_insert_with(|| Thread {
-                    session,
-                    ..Default::default()
-                });
+        if force || !self.store.lock().threads.contains_key(key) {
+            let session = self
+                .history(name, Some(id))
+                .await?
+                .into_iter()
+                .find(|s| s.key == key);
+            let mut store = self.store.lock();
+            if store.online.insert(name.into()) {
+                store.changed("", true)
+            }
+            if let Some(session) = session {
+                store.merge_one(session);
+            } else if store.threads.get(key).is_some_and(Thread::removable) {
+                store.threads.remove(key);
+                store.changed(key, true);
+            }
         }
         {
             let store = self.store.lock();
@@ -329,10 +260,111 @@ impl Host {
                 ))
             }
         }
+        if self.reconcile(key).await? {
+            return Ok(());
+        }
         if !attention && let Some(api) = api {
             self.update_goal(key, api.goal(id).await?);
         }
+        self.read(key, force).await
+    }
+
+    pub async fn scan_all(&self) -> Result<()> {
+        join_all(self.config.providers.keys().map(|name| self.scan(name))).await;
+        let keys: Vec<_> = {
+            let store = self.store.lock();
+            store
+                .threads
+                .iter()
+                .filter(|(_, t)| t.managed() && t.needs_sync() && store.online(&t.session))
+                .map(|(key, _)| key.clone())
+                .collect()
+        };
+        for key in keys {
+            self.reconcile(&key).await?;
+        }
         Ok(())
+    }
+
+    async fn reconcile(&self, key: &str) -> Result<bool> {
+        if !self
+            .store
+            .lock()
+            .threads
+            .get(key)
+            .is_some_and(Thread::needs_sync)
+        {
+            return Ok(false);
+        }
+        let (provider, id) = key.split_once(':').context("Missing thread.")?;
+        let api = self
+            .codex
+            .get(provider)
+            .context("Agent unavailable on host.")?;
+        let _guard = api.reconnecting.lock().await;
+        let (disconnected, revision) = {
+            let store = self.store.lock();
+            let Some(t) = store.threads.get(key).filter(|t| t.needs_sync()) else {
+                return Ok(false);
+            };
+            (t.disconnected, t.queue.revision)
+        };
+        if !disconnected {
+            self.load_queue(api, key, id, revision).await?;
+            return Ok(false);
+        }
+        let active = api.reattach(id).await?;
+        let version = self
+            .store
+            .lock()
+            .threads
+            .get(key)
+            .context("Session no longer available.")?
+            .version;
+        let (goal, latest, queue) = tokio::try_join!(api.goal(id), api.read(id), api.queue(id))?;
+        let mut store = self.store.lock();
+        let Some(t) = store.threads.get_mut(key) else {
+            return Ok(false);
+        };
+        if !t.disconnected || t.queue.revision != revision {
+            return Ok(true);
+        }
+        if t.version != version {
+            t.disconnected = false;
+            if let Some(run) = &mut t.turn {
+                run.queue = Some(queue);
+            }
+            store.changed(key, true);
+            return Ok(false);
+        }
+        if let Some(mut run) = latest {
+            run.local = true;
+            if let Some(old) = &mut t.turn
+                && old.id == run.id
+            {
+                if run.question.is_empty() {
+                    run.question = std::mem::take(&mut old.question);
+                }
+                if run.answer.is_empty() {
+                    run.answer = std::mem::take(&mut old.answer);
+                    run.part = std::mem::take(&mut old.part);
+                }
+                run.approvals = std::mem::take(&mut old.approvals);
+            }
+            t.session.busy = run.busy;
+            t.session.waiting = !run.approvals.is_empty();
+            t.turn = Some(run);
+        } else if !active {
+            t.finish("", false);
+        }
+        t.disconnected = false;
+        t.goal = goal;
+        t.queue.invalidate();
+        if let Some(run) = &mut t.turn {
+            run.queue = Some(queue);
+        }
+        store.changed(key, true);
+        Ok(true)
     }
 
     pub async fn read(&self, key: &str, force: bool) -> Result<()> {
@@ -344,12 +376,15 @@ impl Host {
                 .threads
                 .get(key)
                 .context("Session no longer available.")?;
+            if t.needs_sync() {
+                return Ok(());
+            }
             let reload = t
                 .turn
                 .as_ref()
                 .is_none_or(|r| !r.local && (force || t.session.busy));
             let queue = api.is_some()
-                && !t.queue_pending
+                && !t.queue.pending
                 && t.turn
                     .as_ref()
                     .is_some_and(|r| (r.busy || r.stopped) && (force || r.queue.is_none()));
@@ -384,7 +419,7 @@ impl Host {
             r.queue = pending;
         } else if let Some(r) = &mut t.turn
             && let Some(q) = pending
-            && !t.queue_pending
+            && !t.queue.pending
             && r.queue.as_ref() != Some(&q)
         {
             r.queue = Some(q);

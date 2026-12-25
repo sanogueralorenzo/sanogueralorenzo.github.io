@@ -63,6 +63,8 @@ class Remote(
         private set
     internal var goal by mutableStateOf<Goal?>(null)
         private set
+    internal var recovery by mutableStateOf<QueuedMessage?>(null)
+        private set
     internal var goalDetails by mutableStateOf<Goal?>(null)
     private var picking by mutableStateOf(false)
     internal val cameraAvailable get() = device.cameraAvailable
@@ -258,12 +260,14 @@ class Remote(
         }
 
         watcher = scope.launch {
+            var watching = false
             try {
                 connection.updates(viewing, homeVersion, force,
-                    keepTrying = { viewing.isNotEmpty() && (working || pending) },
+                    keepTrying = { watching || viewing.isNotEmpty() && (working || pending) },
                     onRetry = ::disconnected
                 ).collect { result ->
                     if (!isActive) return@collect
+                    watching = result.watching
                     applySync(result)
                     if (viewing.isEmpty()) homeVersion = result.version
                 }
@@ -290,6 +294,7 @@ class Remote(
         host = result.host
         linkState = LinkState.Online
         if (goalDetails != result.goal) goalDetails = null
+        recovery = result.recovery
         goal = result.goal
         turn = result.turn
     }
@@ -328,7 +333,10 @@ class Remote(
 
     private fun select(session: Session?) {
         goalDetails = null
-        if (session?.key != key) goal = null
+        if (session?.key != key) {
+            goal = null
+            recovery = null
+        }
         selected = session
         screen = if (session == null) Screen.Home else Screen.Turn
         if (device.openThread != key) device.openThread = key
