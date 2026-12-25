@@ -8,7 +8,7 @@ import { cliConnection, cliProvider, cliProviders, defaultModel, fastSupported, 
 export function utilityAgent(selected: ModelRef): { model: ModelRef; thinkingLevel: ModelThinkingLevel } {
   const provider = cliProvider(selected.provider);
   return { model: provider ? { provider: provider.id, modelId: provider.utilityModel } : selected,
-    thinkingLevel: selected.provider === "openai" ? "off" : "low" };
+    thinkingLevel: provider?.kind === "openai" ? "off" : "low" };
 }
 
 function readSettings<T>(path: string, fallback: T): T {
@@ -35,10 +35,8 @@ export class Providers {
   private fast: Record<string, boolean>;
   private readonly probe: typeof cliConnection;
   private readonly controller = new AbortController();
-  private readonly listeners = new Set<() => void>();
   private readonly statuses = new Map<string, { status: CliStatus; checkedAt: number }>();
   private readonly checking = new Map<string, Promise<void>>();
-  private timer?: NodeJS.Timeout;
 
   constructor(dataDir: string, probe = cliConnection) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
@@ -50,13 +48,12 @@ export class Providers {
   }
 
   get model(): ModelRef {
-    return this.connectedModel() ?? { ...defaultModel };
+    return this.connectedModel() ?? { ...this.selected };
   }
 
-  connectedModel(preferred?: ModelRef): ModelRef | undefined {
-    if (preferred && this.usable(preferred)) return preferred;
+  private connectedModel(): ModelRef | undefined {
     if (this.usable(this.selected)) return { ...this.selected };
-    const provider = cliProviders.find(item => this.statuses.get(item.id)?.status.connected);
+    const provider = cliProviders.find(item => !item.env && this.statuses.get(item.id)?.status.connected);
     if (provider) return { provider: provider.id, modelId: provider.defaultModel };
   }
 
@@ -67,17 +64,14 @@ export class Providers {
 
   fastEnabled(provider: string) { return this.fast[provider] === true; }
 
-  private changed() { for (const listener of this.listeners) listener(); }
-
   private refreshProvider(provider: CliProvider, force = false) {
     const pending = this.checking.get(provider.id);
     if (pending) return pending;
     const previous = this.statuses.get(provider.id);
     if (this.controller.signal.aborted || (!force && previous && Date.now() - previous.checkedAt < 5000)) return Promise.resolve();
-    const checking = this.probe(provider, this.controller.signal).then(status => {
+    const checking = this.probe(provider, this.controller.signal).catch(() => offline).then(status => {
       if (this.controller.signal.aborted) return;
       this.statuses.set(provider.id, { status, checkedAt: Date.now() });
-      if (previous?.status.connected !== status.connected || previous?.status.installed !== status.installed) this.changed();
     }).finally(() => { this.checking.delete(provider.id); });
     this.checking.set(provider.id, checking);
     return checking;
@@ -91,13 +85,15 @@ export class Providers {
     void this.refreshProvider(provider, true).catch(() => {});
   }
 
-  startPolling() {
-    this.timer ||= setInterval(() => { void this.refresh().catch(() => {}); }, 15_000).unref();
-  }
-
-  subscribe(listener: () => void) {
-    this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
+  async resolve(preferred = this.selected) {
+    const provider = cliProvider(preferred.provider);
+    if (provider) await this.refreshProvider(provider);
+    if (this.usable(preferred)) return preferred;
+    if (preferred.provider.includes(":")) throw new Error("Sign in to the configured account on the Agent host");
+    await Promise.all(cliProviders.filter(item => !item.env).map(item => this.refreshProvider(item)));
+    const model = this.connectedModel();
+    if (!model) throw new Error("Sign in to Codex, Claude Code, or Google Antigravity on the Agent host");
+    return model;
   }
 
   async snapshot() {
@@ -120,7 +116,6 @@ export class Providers {
     if (!this.usable(model)) throw new Error(`Sign in to ${provider.name} on the Agent host`);
     writeSettings(this.path, model);
     this.selected = model;
-    this.changed();
   }
 
   async setFastMode(providerId: string, enabled: boolean) {
@@ -131,12 +126,10 @@ export class Providers {
     const fast = { ...this.fast, [providerId]: enabled };
     writeSettings(this.fastPath, fast);
     this.fast = fast;
-    this.changed();
   }
 
   async close() {
     this.controller.abort();
-    clearInterval(this.timer);
     await Promise.allSettled(this.checking.values());
   }
 }

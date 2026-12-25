@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+base="$HOME/.agent/voice"
+export PATH="$(cat "$base/paths"):/usr/bin:/bin"
+case "${1:-toggle}" in
+    stop) exec systemctl --user stop agent-voice.service ;;
+    toggle)
+        if systemctl --user is-active --quiet agent-voice.service; then
+            exec systemctl --user stop agent-voice.service
+        fi
+        exec systemd-run --user --quiet --collect --unit=agent-voice --property=KillMode=mixed \
+            --property=TimeoutStopSec=4 --setenv=PATH="$PATH" "$(command -v node)" "$base/linux/call.mjs"
+        ;;
+    *) echo 'Usage: agent voice [toggle|stop]' >&2; exit 1 ;;
+esac

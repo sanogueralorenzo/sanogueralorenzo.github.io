@@ -7,10 +7,11 @@ import { createCodingTools, createReadOnlyTools, formatSkillsForPrompt } from "@
 import { AssistantEntry, createRegistry, defineExtension, defineTool, Harness, MemoryStorage, section,
   LiveDoc, ProviderDoc, type AnyTask, type ConversationId, type Extension, type ModelRef, type Storage, type ToolRegistration } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
+import { cliProvider } from "./cli/catalog.ts";
 import { Providers, utilityAgent } from "./providers.ts";
 import { cliModels } from "./cli/models.ts";
 import { CodexTurns } from "./cli/codex.ts";
-import { ComputerUseClient } from "./computer-use.ts";
+import { Approvals, ComputerUseClient } from "./computer-use.ts";
 import { agentResources, type AgentRole } from "./agent-resources.ts";
 import { agentText } from "./state.ts";
 import { createDelegation, delegationHooks } from "./delegation.ts";
@@ -95,6 +96,7 @@ export function providerModels(runtime: Models): Models {
 
 export type PiOptions = { models?: Models; model?: ModelRef; extensions?: Extension[]; tasks?: AnyTask[]; storage?: Storage };
 export class PiService {
+  readonly approvals = new Approvals();
   readonly harness: Harness;
   readonly models: Models;
   readonly providers: Providers;
@@ -119,7 +121,6 @@ export class PiService {
   static async open(dataDir: string, options: PiOptions = {}) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     const providers = new Providers(dataDir);
-    if (!options.models) await providers.refresh();
     let service: PiService | undefined;
     const codex = options.models ? undefined : new CodexTurns();
     const models = providerModels(options.models || cliModels(provider => providers.fastEnabled(provider), codex, provider => providers.recheck(provider)));
@@ -127,8 +128,12 @@ export class PiService {
     const computer = new ComputerUseClient().tool();
     const computerTool = defineTool({ ...computer,
       execute: async (args, api, context) => {
+        if (options.models) {
+          const allow = await service!.approvals.ask(args.title || "Allow mock computer access?", context.abortSignal);
+          return { output: [{ type: "text" as const, text: allow ? "Allowed" : "Declined" }] };
+        }
         let client = computers.get(api.conversationId);
-        if (!client) { client = new ComputerUseClient(); computers.set(api.conversationId, client); }
+        if (!client) { client = new ComputerUseClient(service!.approvals); computers.set(api.conversationId, client); }
         return client.call(args.code, args.title, args.timeout_ms, context.abortSignal);
       } });
     let roles: Record<AgentRole, Extension>;
@@ -142,26 +147,25 @@ export class PiService {
       models, registry, settings: { extensions: [], steeringMode: "one-at-a-time", followUpMode: "one-at-a-time", toolExecution: "parallel", progress: { partialIntervalMs: 16, outputIntervalMs: 16 } },
     }, BACKGROUND_CONTEXT);
     service = new PiService(harness, models, providers, options.model, roles, computers, codex);
-    if (!options.models) providers.startPolling();
     return service;
   }
   get model(): ModelRef { return this.fixedModel || this.providers.model; }
   async availableModel(preferred?: ModelRef) {
     if (this.fixedModel) return preferred || this.fixedModel;
-    let model = this.providers.connectedModel(preferred);
-    if (!model) {
-      await this.providers.refresh();
-      model = this.providers.connectedModel(preferred);
-    }
-    if (!model) throw new Error("Sign in to Codex, Claude Code, or Google Antigravity on the Agent host");
-    return model;
+    return this.providers.resolve(preferred);
   }
-  agent(role: AgentRole, cwd: string) {
+  preference(id?: string) {
+    if (!id || this.fixedModel) return this.model;
+    const provider = cliProvider(id);
+    if (!provider) throw new Error("Unknown account");
+    return provider.id === this.model.provider ? this.model : { provider: id, modelId: provider.defaultModel };
+  }
+  agent(role: AgentRole, cwd: string, provider?: string) {
     const utility = ["router", "dispatcher"].includes(role);
-    return { ...(utility ? utilityAgent(this.model) : { model: this.model, thinkingLevel: "high" as const }), cwd, extensions: [this.roles[role]] };
+    return { ...(utility ? utilityAgent(this.model) : { model: this.preference(provider), thinkingLevel: "high" as const }), cwd, extensions: [this.roles[role]] };
   }
-  async utility(role: "router" | "dispatcher", input: string, cwd: string, customTools: ToolRegistration[] = [], acceptedResult?: () => string | undefined, context: TaskContext = BACKGROUND_CONTEXT) {
-    const model = await this.availableModel();
+  async utility(role: "router" | "dispatcher", input: string, cwd: string, customTools: ToolRegistration[] = [], acceptedResult?: () => string | undefined, context: TaskContext = BACKGROUND_CONTEXT, provider?: string) {
+    const model = await this.availableModel(this.preference(provider));
     const tools = customTools.map((tool) => defineTool({ name: tool.name, description: tool.description, parameters: tool.parameters,
       execute: async (args, api, context) => {
         const result = await tool.execute(args, api, context);
@@ -202,6 +206,7 @@ export class PiService {
     void closing.then(() => this.computerClosures.delete(closing), () => {});
   }
   async close() {
+    for (const request of this.approvals.pending.values()) request.answer(false);
     await this.providers.close();
     await this.harness.close(BACKGROUND_CONTEXT);
     this.unsubscribe();

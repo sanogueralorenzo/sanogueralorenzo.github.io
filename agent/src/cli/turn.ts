@@ -19,6 +19,7 @@ export const turnSchema = {
 };
 
 export type Turn = {
+  env?: Record<string, string>;
   cwd: string;
   instructions: string;
   transcript: string;
@@ -66,7 +67,7 @@ export async function claudeTurn(turn: Turn): Promise<TurnResult> {
     "--include-partial-messages", "--permission-mode", "dontAsk", "--tools", tools,
     ...(tools ? ["--allowed-tools", tools] : []), "--json-schema", JSON.stringify(turnSchema),
     ...(turn.effort && turn.effort !== "none" ? ["--effort", turn.effort] : ["--effort", "low"])];
-  const cli = startCli("claude", args, turn.cwd, turn.signal);
+  const cli = startCli("claude", args, turn.cwd, turn.signal, turn.env);
   const events = cli.events();
   try {
     cli.send({ type: "user", message: { role: "user", content: [{ type: "text", text: turn.transcript },

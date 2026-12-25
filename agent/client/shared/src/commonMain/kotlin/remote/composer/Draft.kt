@@ -1,0 +1,61 @@
+package remote.composer
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.*
+import remote.*
+
+internal class Draft {
+    private var retry: Outgoing? = null
+    val input = TextFieldState()
+    var shared by mutableStateOf<SharedContent?>(null)
+        private set
+    val empty get() = shared == null && text.isEmpty()
+    var link by mutableStateOf<String?>(null)
+    val text: String
+        get() {
+            val url = link ?: return input.text.toString()
+            val body = input.text.toString()
+            if (body.isBlank()) return url
+            return body.trimEnd() + " " + url
+        }
+
+    fun attach(content: SharedContent?) {
+        shared = content
+        retry = null
+    }
+
+    fun clear() {
+        link = null
+        input.setTextAndPlaceCursorAtEnd("")
+        attach(null)
+    }
+
+    fun prepare(target: Exchange?, steer: Boolean): Outgoing? {
+        val prompt = text.trim()
+        if (prompt.isEmpty()) return null
+        val message = DraftMessage(prompt, target?.id, steer, shared)
+        return retry?.takeIf { it.message == message } ?: Outgoing(message).also { retry = it }
+    }
+
+    fun appendSpeech(text: String) {
+        val body = input.text.toString().trimEnd()
+        val combined = if (body.isEmpty()) text else "$body $text"
+        input.setTextAndPlaceCursorAtEnd("$combined ")
+    }
+
+    suspend fun detectPaste() {
+        var previous = input.text.length
+        snapshotFlow { input.text.toString() }.collect { value ->
+            val pasted = value.length - previous >= 8
+            previous = value.length
+            if (!pasted || link != null) return@collect
+            val raw = value.trim()
+            val url = raw.pastedLink() ?: return@collect
+            val first = raw == url || raw.startsWith("$url ") || raw.startsWith("$url\n")
+            if (!first && !raw.endsWith(" $url") && !raw.endsWith("\n$url")) return@collect
+            link = url
+            input.setTextAndPlaceCursorAtEnd(if (first) raw.removePrefix(url).trimStart() else raw.removeSuffix(url))
+        }
+    }
+}

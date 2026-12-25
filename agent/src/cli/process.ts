@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-export function startCli(command: string, args: string[], cwd: string, signal: AbortSignal) {
+export function startCli(command: string, args: string[], cwd: string, signal: AbortSignal, overrides?: Record<string, string>) {
   signal.throwIfAborted();
-  const env = { ...process.env };
+  const env: NodeJS.ProcessEnv = { ...process.env, ...overrides };
   delete env.CLAUDECODE;
   delete env.CLAUDE_CODE_ENTRYPOINT;
   delete env.ANTIGRAVITY_CLI_SESSION_ID;
@@ -55,9 +55,9 @@ export function startCli(command: string, args: string[], cwd: string, signal: A
   };
 }
 
-export async function cliStatus(command: string, args: string[], cwd: string, signal: AbortSignal) {
+export async function cliStatus(command: string, args: string[], cwd: string, signal: AbortSignal, overrides?: Record<string, string>) {
   return await new Promise<string | undefined>(resolve => {
-    const child = spawn(command, args, { cwd, signal, stdio: ["ignore", "pipe", "ignore"] });
+    const child = spawn(command, args, { cwd, signal, env: { ...process.env, ...overrides }, stdio: ["ignore", "pipe", "ignore"] });
     let stdout = "";
     child.stdout.setEncoding("utf8").on("data", chunk => { stdout = (stdout + chunk).slice(-16384); });
     child.once("error", () => resolve(undefined));

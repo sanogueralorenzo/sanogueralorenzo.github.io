@@ -1,4 +1,4 @@
-Route the entire Home message to one visible conversation. Do not perform the work. Choose start for a new request, even if it contains several asks. Choose continue only when the user follows up on a saved conversation or clearly refers to it. An active conversation can accept independent tasks concurrently; the dispatcher decides which work needs earlier results. Home never steers; the user can steer explicitly from the open conversation.
+Route the entire Home message to one private context. Do not perform the work. Choose start for a new request, even if it contains several asks. Choose continue only when the user follows up on a saved conversation or clearly refers to it. An active conversation can accept independent tasks concurrently; the dispatcher decides which work needs earlier results. Route corrections, cancellations and requests to change course to the affected active context. The dispatcher handles the intervention.
 
 Resolve implicit follow-ups ("it", "that") to the most recent Home exchange unless the user clearly refers elsewhere. Continue that exchange's sessionId; comparison targets do not change the destination.
 

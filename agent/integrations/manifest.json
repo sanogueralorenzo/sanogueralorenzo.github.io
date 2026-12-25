@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Agent",
+  "version": "1.0.0",
+  "minimum_chrome_version": "120",
+  "description": "Run local agents from Slack and GitHub comments.",
+  "permissions": ["storage", "alarms", "scripting"],
+  "host_permissions": ["https://app.slack.com/*", "https://github.com/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.mjs", "type": "module" },
+  "content_scripts": [
+    { "matches": ["https://app.slack.com/*"], "js": ["slack/listener.js"], "world": "MAIN", "run_at": "document_idle" },
+    { "matches": ["https://app.slack.com/*"], "js": ["slack/extension/relay.js"], "world": "ISOLATED", "run_at": "document_idle" },
+    { "matches": ["https://github.com/*"], "js": ["github/extension/observe.js"], "world": "MAIN", "run_at": "document_start" },
+    { "matches": ["https://github.com/*"], "js": ["github/extension/relay.js"], "world": "ISOLATED", "run_at": "document_start" }
+  ],
+  "icons": { "128": "popup/bridge-icons/128.png" },
+  "action": {
+    "default_title": "Agent",
+    "default_popup": "popup/index.html",
+    "default_icon": {
+      "16": "popup/bridge-icons/16.png",
+      "19": "popup/bridge-icons/19.png",
+      "32": "popup/bridge-icons/32.png",
+      "38": "popup/bridge-icons/38.png"
+    }
+  }
+}

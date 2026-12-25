@@ -69,7 +69,7 @@ function cliStream(codex: CodexTurns, provider: CliProvider, model: Model<Api>, 
   const message: AssistantMessage = { role: "assistant", content: [], api: model.api, provider: model.provider, model: model.id,
     usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { ...cost } },
     stopReason: "pending", timestamp: Date.now() };
-  const native = provider.id === "openai";
+  const native = provider.kind === "openai";
   const current = { key: "", json: "", text: "", next: 0 };
   const publish = (text: string) => {
     if (text === current.text || !text.startsWith(current.text)) return;
@@ -101,24 +101,24 @@ function cliStream(codex: CodexTurns, provider: CliProvider, model: Model<Api>, 
       const systemPrompt = getCurrentSystemPrompt(context.messages);
       const reasoning = options?.reasoning === "minimal" ? "low" : options?.reasoning;
       const effort = reasoning ?? (native && model.id === provider.utilityModel ? "none" : "low");
-      const turn = { model: model.id, effort, search, fast, signal, progress, source: (source: unknown) => sources.observe(source) };
+      const turn = { env: provider.env, model: model.id, effort, search, fast, signal, progress, source: (source: unknown) => sources.observe(source) };
       stream.push({ type: "start", partial: message });
       let reply: Reply;
-      if (provider.id === "openai") {
+      if (provider.kind === "openai") {
         reply = await codex.run({ ...turn, sessionId: options?.sessionId, instructions: systemPrompt, messages: context.messages, tools });
       } else {
         cwd = await mkdtemp(join(tmpdir(), "agent-turn-"));
         const instructions = [bridgeInstructions, systemPrompt,
           tools.length ? `Available Agent tools:\n${JSON.stringify(tools)}` : "No Agent tools are available.",
           ...(search ? ["Use your CLI's web search only for public lookups and cite the retrieved URLs as Markdown links."] : [])].filter(Boolean).join("\n\n");
-        reply = structuredReply(await runners[provider.id]({ ...turn, cwd, instructions, ...conversation(context) }), provider.name);
+        reply = structuredReply(await runners[provider.kind]({ ...turn, cwd, instructions, ...conversation(context) }), provider.name);
       }
       signal.throwIfAborted();
       const { text, calls, usage } = reply;
       if (!calls.length && !text.trim()) throw new Error(`${provider.name} returned an empty response`);
       const cacheRead = usage?.cache_read_input_tokens ?? usage?.cached_input_tokens ?? usage?.cache_read_tokens ?? 0;
       const cacheWrite = usage?.cache_creation_input_tokens ?? 0;
-      const input = Math.max(0, (usage?.input_tokens ?? 0) - (provider.id === "anthropic" ? 0 : cacheRead));
+      const input = Math.max(0, (usage?.input_tokens ?? 0) - (provider.kind === "anthropic" ? 0 : cacheRead));
       const output = usage?.output_tokens ?? 0;
       message.usage = { input, output, cacheRead, cacheWrite,
         ...(usage?.thinking_tokens !== undefined && { reasoning: usage.thinking_tokens }),

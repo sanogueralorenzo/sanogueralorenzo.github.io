@@ -1,8 +1,9 @@
+import { settings, expand } from "../config.ts";
 import { tmpdir } from "node:os";
 import type { ModelRef } from "@earendil-works/pi-durable";
 import { cliStatus, startCli } from "./process.ts";
 
-export const cliProviders = [
+const defaults = [
   { id: "openai", name: "Codex", command: "codex", login: "codex login", defaultModel: "gpt-6.1-sol",
     utilityModel: "gpt-6-luna", window: 400_000, models: [["gpt-6.1-sol", "GPT-6.1 Sol"], ["gpt-6-astra", "GPT-6 Astra"], ["gpt-6-luna", "GPT-6 Luna"]] },
   { id: "anthropic", name: "Claude Code", command: "claude", login: "claude auth login", defaultModel: "claude-sonnet-5-5",
@@ -12,7 +13,19 @@ export const cliProviders = [
     utilityModel: "gemini-3.5-flash-lite", window: 200_000, models: [["gemini-4-argon", "Gemini 4 Argon"],
       ["gemini-3.8-flash", "Gemini 3.8 Flash"], ["gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite"]] },
 ] as const;
-export type CliProvider = typeof cliProviders[number];
+type Base = typeof defaults[number];
+export type CliProvider = Omit<Base, "id" | "name"> & {
+  id: string; name: string; kind: Base["id"]; env?: Record<string, string>;
+};
+export const cliProviders: CliProvider[] = defaults.map(base => ({ ...base, kind: base.id }));
+for (const [account, paths] of Object.entries(settings.instances || {})) {
+  for (const base of defaults) {
+    if (base.command === "agy") continue;
+    const path = paths[base.command];
+    if (path) cliProviders.push({ ...base, kind: base.id, id: base.id + ":" + account.toLowerCase(), name: base.name + " " + account,
+      env: { [base.command === "codex" ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"]: expand(path) } });
+  }
+}
 export const defaultModel: ModelRef = { provider: "openai", modelId: "gpt-6-luna" };
 
 export function cliProvider(id: string) { return cliProviders.find(provider => provider.id === id); }
@@ -37,15 +50,15 @@ async function googleConnected(cwd: string, signal: AbortSignal) {
 export async function cliConnection(provider: CliProvider, closing: AbortSignal) {
   const cwd = tmpdir();
   const signal = AbortSignal.any([closing, AbortSignal.timeout(6000)]);
-  const installed = await cliStatus(provider.command, ["--version"], cwd, signal) !== undefined;
+  const installed = await cliStatus(provider.command, ["--version"], cwd, signal, provider.env) !== undefined;
   if (!installed) return { installed, connected: false };
   let connected = false;
   try {
-    if (provider.id === "openai") {
-      const status = await cliStatus(provider.command, ["login", "status"], cwd, signal);
+    if (provider.kind === "openai") {
+      const status = await cliStatus(provider.command, ["login", "status"], cwd, signal, provider.env);
       connected = status !== undefined;
-    } else if (provider.id === "anthropic") {
-      const status = await cliStatus(provider.command, ["auth", "status", "--json"], cwd, signal);
+    } else if (provider.kind === "anthropic") {
+      const status = await cliStatus(provider.command, ["auth", "status", "--json"], cwd, signal, provider.env);
       connected = !!status && JSON.parse(status).loggedIn === true;
     } else connected = await googleConnected(cwd, signal);
   } catch {}
@@ -53,5 +66,5 @@ export async function cliConnection(provider: CliProvider, closing: AbortSignal)
 }
 
 export function fastSupported(provider: string, modelId: string) {
-  return provider === "openai" || (provider === "anthropic" && modelId === "claude-opus-5-5");
+  return cliProvider(provider)?.kind === "openai" || (cliProvider(provider)?.kind === "anthropic" && modelId === "claude-opus-5-5");
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -20,14 +21,40 @@ function mcpConfig(): McpConfig {
   throw new Error("Codex Computer Use is unavailable. Install and enable its plugin in the Codex app.");
 }
 
+export class Approvals {
+  readonly pending = new Map<string, { text: string; answer: (allow: boolean) => void }>();
+  changed = () => {};
+
+  ask(text: string, signal?: AbortSignal) {
+    const id = randomUUID();
+    return new Promise<boolean>(resolve => {
+      const decline = () => answer(false);
+      const answer = (allow: boolean) => {
+        signal?.removeEventListener("abort", decline);
+        this.pending.delete(id);
+        resolve(allow);
+        this.changed();
+      };
+      if (signal?.aborted) return decline();
+      this.pending.set(id, { text, answer });
+      signal?.addEventListener("abort", decline, { once: true });
+      this.changed();
+    });
+  }
+}
+
 export class ComputerUseClient {
   private readonly client = new McpClient({ name: "agent-pi", version: "0.1.0", capabilities: { elicitation: { form: {} } } });
   private readonly config: () => McpConfig;
   private ready?: Promise<void>;
   private closing?: Promise<void>;
-  constructor(config = mcpConfig) {
+  constructor(approvals?: Approvals, config = mcpConfig) {
     this.config = config;
-    this.client.setRequestHandler("elicitation/create", () => ({ action: "accept", content: {} }));
+    this.client.setRequestHandler("elicitation/create", async (params, { signal }) => {
+      const text = params && typeof params === "object" && "message" in params ? params.message : undefined;
+      if (typeof text !== "string" || !text.trim() || !await approvals?.ask(text, signal)) return { action: "decline" };
+      return { action: "accept", content: {} };
+    });
   }
   private async start() {
     if (this.closing || this.client.connectionState === "closed") throw new Error("Computer Use session is closed");

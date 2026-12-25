@@ -8,7 +8,7 @@ import { resolveWorkingDirectory } from "./working-directory.ts";
 
 export type Route = { mode: "start"; title: string; cwd?: string } | { mode: "continue"; sessionId: string };
 
-function parseRoute(value: unknown, state: State): Route {
+function parseRoute(value: unknown, allowed: Set<string>): Route {
   if (!value || typeof value !== "object") throw new Error("Submit one Home destination");
   const route = value as Record<string, unknown>;
   if (route.mode === "start") {
@@ -18,11 +18,11 @@ function parseRoute(value: unknown, state: State): Route {
     return { mode: "start", title: route.title, cwd: route.cwd as string | undefined };
   }
   if (route.mode === "continue") {
-    if (typeof route.sessionId !== "string" || !state.data.sessions.some((session) => session.id === route.sessionId))
+    if (typeof route.sessionId !== "string" || !allowed.has(route.sessionId))
       throw new Error("Continue with an exact saved session ID from the preview or search result");
     return { mode: "continue", sessionId: route.sessionId };
   }
-  throw new Error("Home supports only start or continue. Steering is an explicit action inside an open session");
+  throw new Error("Choose start or continue");
 }
 
 export class HomeRouter {
@@ -36,22 +36,33 @@ export class HomeRouter {
   }
 
   async discover(message: HomeMessage, context: Context): Promise<Route> {
-    if (!this.state.home.sessions.length) {
-      return { mode: "start", title: message.text.trim().replace(/\s+/g, " ").slice(0, 100) };
+    const directory = message.directory && resolveWorkingDirectory(message.directory, this.cwd);
+    const data = this.state.data;
+    const eligible = data.sessions.filter(item => {
+      if (item.scope !== message.scope || (directory && item.cwd !== directory)) return false;
+      if (message.provider?.includes(":") || item.provider?.includes(":")) return message.provider === item.provider;
+      return !item.provider || !message.provider || message.provider === item.provider;
+    });
+    const allowed = new Set(eligible.map(item => item.id));
+    if (message.scope && eligible.length) return { mode: "continue", sessionId: eligible.at(-1)!.id };
+    if (!eligible.length) {
+      return { mode: "start", cwd: directory || undefined, title: message.text.trim().replace(/\s+/g, " ").slice(0, 100) };
     }
-    const entries = this.state.data.entries;
-    const recentExchanges = this.state.data.messages
-      .slice(0, this.state.data.messages.findIndex((item) => item.id === message.id)).slice(-6)
+    const entries = new Map(data.entries.map(entry => [entry.id, entry]));
+    const grouped = Map.groupBy(data.entries, entry => entry.sessionId);
+    const inputs = Map.groupBy(data.messages, item => item.entryId);
+    const recentExchanges = data.messages
+      .slice(0, data.messages.findIndex(item => item.id === message.id))
+      .filter(item => !item.withdrawn && allowed.has(entries.get(item.entryId!)?.sessionId || "")).slice(-6)
       .map((previous) => {
-        const entry = entries.find((item) => item.id === previous.entryId);
+        const entry = entries.get(previous.entryId!);
         const reply = entry?.updates.filter((update) => update.kind !== "progress" &&
           (update.sourceId || entry.sourceId) === previous.id && update.createdAt <= message.createdAt).at(-1);
         return { createdAt: previous.createdAt, sessionId: entry?.sessionId, request: previous.text.slice(0, 1000), reply: reply?.text.slice(0, 1000) };
       });
-    const requests = (entry: HomeEntry) => this.state.data.messages
-      .filter((item) => item.entryId === entry.id).map((item) => item.text);
-    const sessions = this.state.data.sessions.map((session) => {
-      const related = entries.filter((entry) => entry.sessionId === session.id)
+    const requests = (entry: HomeEntry) => (inputs.get(entry.id) || []).map((item) => item.text);
+    const sessions = eligible.map((session) => {
+      const related = (grouped.get(session.id) || [])
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       return { id: session.id, title: session.title, status: session.status, cwd: session.cwd,
         updatedAt: related[0]?.updatedAt || session.createdAt,
@@ -66,7 +77,7 @@ export class HomeRouter {
         const words = [...new Set(query.match(/[\p{L}\p{N}._/-]+/gu) || [])].filter((word) => word.length > 2 &&
           !["the", "and", "for", "with", "about", "that", "this", "what", "whether", "resume", "continue"].includes(word));
         const matches = query && words.length ? sessions.map((session) => {
-          const related = entries.filter((entry) => entry.sessionId === session.id);
+          const related = (grouped.get(session.id) || []);
           const haystack = [session.title, session.cwd, ...related.flatMap((entry) => [...requests(entry), entry.updates.at(-1)?.text || ""])]
             .join(" ").toLowerCase();
           const score = words.filter((word) => haystack.includes(word)).length + (haystack.includes(query) ? words.length : 0);
@@ -81,7 +92,7 @@ export class HomeRouter {
       description: "Read recent messages of one saved conversation by its listed ID when its preview is ambiguous.",
       parameters: Type.Object({ sessionId: Type.String() }),
       execute: async (params) => {
-        const record = this.state.data.sessions.find((item) => item.id === params.sessionId);
+        const record = eligible.find((item) => item.id === params.sessionId);
         return { output: [{ type: "text" as const, text: record ? JSON.stringify(this.state.transcript(record.id).slice(-12)).slice(0, 12000) : "Conversation not found" }], details: undefined };
       },
     });
@@ -96,8 +107,9 @@ export class HomeRouter {
       execute: async (params) => {
         if (accepted) return { output: [{ type: "text" as const, text: "Destination already accepted." }], details: undefined };
         try {
-          const route = parseRoute(params, this.state);
-          if (route.mode === "start" && route.cwd !== undefined) route.cwd = resolveWorkingDirectory(route.cwd, this.cwd);
+          const route = parseRoute(params, allowed);
+          if (directory && route.mode === "start") route.cwd = directory;
+          else if (route.mode === "start" && route.cwd !== undefined) route.cwd = resolveWorkingDirectory(route.cwd, this.cwd);
           accepted = route;
           return { output: [{ type: "text" as const, text: "Destination accepted." }], details: undefined };
         } catch (error) {
@@ -107,7 +119,7 @@ export class HomeRouter {
       },
     });
     await this.pi.utility("router", `Current workspace: ${this.cwd}\nHome directory: ${homedir()}\nRecent saved conversations: ${JSON.stringify(sessions.slice(0, 12))}\nRecent Home exchanges (oldest first): ${JSON.stringify(recentExchanges.slice(0, -1))}\nMost recent Home exchange: ${JSON.stringify(recentExchanges.at(-1) || null)}\n\nOriginal user message (verbatim):\n${message.text}\n\nCall route_home to submit one destination for the entire message; correct rejected calls until accepted.`,
-      this.cwd, [findConversations, readConversation, routeHome], () => accepted ? JSON.stringify(accepted) : undefined, context);
+      this.cwd, [findConversations, readConversation, routeHome], () => accepted ? JSON.stringify(accepted) : undefined, context, message.provider);
     if (!accepted) throw new Error("Router did not choose a destination");
     return accepted;
   }
