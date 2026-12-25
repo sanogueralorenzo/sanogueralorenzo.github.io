@@ -113,9 +113,20 @@ pub fn directory(cfg: &Config, mut sessions: Vec<&Session>) -> Value {
             groups.entry(root.clone()).or_default();
         }
     }
-    let projects: Vec<_> = groups
-        .iter()
-        .map(|(id, sessions)| json!({"id":id,"name":name(cfg,id,&groups),"sessions":sessions}))
+    let names: Vec<_> = groups.keys().map(|id| name(cfg, id, &groups)).collect();
+    let projects = groups
+        .into_iter()
+        .zip(names)
+        .map(|((id, sessions), name)| {
+            let mut project = json!({"id":id,"name":name});
+            project["sessions"] = Value::Array(sessions);
+            project
+        })
         .collect();
-    json!({"latest":latest,"pinned":pinned,"projects":projects,"other":other})
+    let mut home = json!({});
+    home["latest"] = Value::Array(latest);
+    home["pinned"] = Value::Array(pinned);
+    home["projects"] = Value::Array(projects);
+    home["other"] = Value::Array(other);
+    home
 }
