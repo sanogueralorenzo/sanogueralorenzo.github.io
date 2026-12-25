@@ -20,8 +20,8 @@ function providerIcon(key: string) {
 }
 
 export function threadButton(key: string, title: string, action: () => unknown) {
-  const b = button(title || 'Untitled conversation', action)
-  b.prepend(providerIcon(key))
+  const b = button('', action)
+  b.append(providerIcon(key), el('span', '', title || 'Untitled conversation'))
   return b
 }
 

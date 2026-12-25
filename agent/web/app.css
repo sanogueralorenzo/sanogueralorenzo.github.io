@@ -307,8 +307,7 @@ article:has(> :is(.assistant, .state):last-child) {
 }
 .actions svg,
 .user svg,
-.state svg,
-.queue svg {
+.state svg {
   width: 17px;
   height: 17px;
 }
@@ -340,8 +339,7 @@ article:has(> :is(.assistant, .state):last-child) {
   }
 }
 .actions,
-.state,
-.queue {
+.state {
   display: flex;
   align-items: center;
   gap: 3px;
@@ -350,11 +348,6 @@ article:has(> :is(.assistant, .state):last-child) {
 }
 .actions {
   margin: 5px 0 0 -6px;
-}
-.state,
-.queue {
-  gap: 8px;
-  margin: 6px 0;
 }
 .working:before,
 #record span:before {
@@ -382,8 +375,7 @@ article:has(> :is(.assistant, .state):last-child) {
   width: fit-content;
   max-width: 100%;
   flex-wrap: wrap;
-  row-gap: 0;
-  margin: 0;
+  gap: 0 8px;
 }
 .state .context {
   flex: 0 0 100%;
@@ -404,22 +396,8 @@ article:has(> :is(.assistant, .state):last-child) {
 .state > button.working[aria-expanded='true'] {
   white-space: pre-wrap;
 }
-.state > button,
-.queue button {
+.state > button {
   color: var(--ink);
-}
-.queue {
-  border-top: 1px solid var(--edge);
-  padding-top: 6px;
-}
-.queue > :first-child {
-  flex: 1;
-  min-width: 0;
-  display: block;
-  white-space: nowrap;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .panel {
   background: var(--muted);
@@ -601,6 +579,71 @@ footer {
   background: var(--paper);
   border: 1px solid var(--edge);
   box-shadow: 0 2px 12px var(--lift);
+}
+#dock {
+  background: var(--muted);
+  border-radius: 27px;
+}
+#queues:empty {
+  display: none;
+}
+#queues {
+  max-height: min(26dvh, 220px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 10px 5px 18px;
+  scrollbar-width: thin;
+  border-radius: 27px 27px 0 0;
+}
+.queue + .queue {
+  border-top: 1px solid var(--edge);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.queue-title {
+  display: flex;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0;
+  font-size: 12px;
+  text-align: left;
+}
+.queue-title img {
+  width: 14px;
+  height: 14px;
+}
+.queued {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}
+#queues span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.queued span {
+  flex: 1;
+  margin-right: 8px;
+}
+.queued button {
+  padding: 0;
+  width: 30px;
+  min-height: 30px;
+}
+.queued button:hover {
+  background: var(--edge);
+}
+.queued svg {
+  width: 15px;
+  height: 15px;
+}
+@media (hover: none) {
+  .queued button {
+    width: 38px;
+    min-height: 40px;
+  }
 }
 #composer {
   border: 1px solid var(--edge);

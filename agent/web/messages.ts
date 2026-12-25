@@ -1,4 +1,4 @@
-import { ArrowUp, Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'lucide'
+import { Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'lucide'
 import { button, edit, el, sheet, previewText } from './ui'
 import { respond, deliver } from './composer'
 import { api, type Row } from './connection'
@@ -148,27 +148,6 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       )
     if (!hasAnswer) state.prepend(context(row))
     article.append(state)
-  }
-  for (const item of row.queue || []) {
-    const data = { expectedText: item.text, queuedId: item.id }
-    const panel = el('div', 'queue')
-    panel.dataset.message = 'queue-' + item.id
-    const label = el('span', '', item.text)
-    panel.append(label)
-    if (item.editable)
-      panel.append(
-        button(
-          'Edit queued message',
-          () =>
-            edit('Edit queued message', item.text, (value) =>
-              call('editQueued', { ...data, text: value }),
-            ),
-          Pencil,
-        ),
-      )
-    if (row.canStop) panel.append(button('Steer', () => call('steer', data), ArrowUp, true))
-    panel.append(button('Remove queued message', () => call('removeQueued', data), Trash2))
-    article.append(panel)
   }
   if (row.recovery) {
     const data = { key: id, recoveryId: row.recovery.id }

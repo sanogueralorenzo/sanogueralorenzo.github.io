@@ -1,6 +1,7 @@
 import { ArrowDown, Ellipsis, LogOut } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { initComposer } from './composer'
+import { renderQueues } from './queue'
 import { setPins, threadButton } from './pins'
 import { notifications } from './notifications'
 import { message, showReference } from './messages'
@@ -56,6 +57,9 @@ function render(data: Updates, prepend = false) {
     rows.clear()
     expanded = false
   }
+  if (data.reset) {
+    for (const row of rows.values()) row.queue = undefined
+  }
   for (const row of data.items) {
     const old = rows.get(row.id)
     if (prepend && old) continue
@@ -90,7 +94,12 @@ function render(data: Updates, prepend = false) {
     const first = rows.get(cursor)
     if (!expanded && first) {
       for (const [id, row] of rows) {
-        if (row.seq >= first.seq || row.state === 'working' || row.state === 'reconnecting')
+        if (
+          row.seq >= first.seq ||
+          row.state === 'working' ||
+          row.state === 'reconnecting' ||
+          row.queue?.length
+        )
           continue
         rows.delete(id)
         document.getElementById('m-' + id)?.remove()
@@ -108,7 +117,9 @@ function render(data: Updates, prepend = false) {
       like.setAttribute('aria-label', like.title)
     }
   }
-  const working = [...rows.values()].filter((r) => r.state === 'working')
+  const messages = [...rows.values()]
+  renderQueues(messages)
+  const working = messages.filter((r) => r.state === 'working')
   active.hidden = !working.length
   active.textContent = working.some((r) => r.approval)
     ? 'Approval needed'

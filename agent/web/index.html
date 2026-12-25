@@ -53,22 +53,25 @@
     <footer hidden>
       <button id="jump" aria-label="Latest messages" hidden></button>
       <div id="status" role="status" hidden></div>
-      <form id="composer">
-        <div id="target" hidden></div>
-        <div id="file" hidden></div>
-        <div id="compose">
-          <button type="button" id="attach" aria-label="Add attachment"></button>
-          <textarea
-            rows="1"
-            placeholder="Message Agent…"
-            aria-label="Message Agent"
-            maxlength="32000"
-          ></textarea>
-          <button type="button" id="mic" aria-label="Dictate"></button>
-          <button class="primary" id="send" aria-label="Send" hidden></button>
-        </div>
-        <div id="record" hidden></div>
-      </form>
+      <div id="dock">
+        <div id="queues" role="region" aria-label="Queued messages"></div>
+        <form id="composer">
+          <div id="target" hidden></div>
+          <div id="file" hidden></div>
+          <div id="compose">
+            <button type="button" id="attach" aria-label="Add attachment"></button>
+            <textarea
+              rows="1"
+              placeholder="Message Agent…"
+              aria-label="Message Agent"
+              maxlength="32000"
+            ></textarea>
+            <button type="button" id="mic" aria-label="Dictate"></button>
+            <button class="primary" id="send" aria-label="Send" hidden></button>
+          </div>
+          <div id="record" hidden></div>
+        </form>
+      </div>
     </footer>
     <dialog><div id="sheet"></div></dialog>
     <div id="toast" role="alert" hidden></div>

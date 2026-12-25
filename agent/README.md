@@ -15,7 +15,7 @@ Open the single-use link within five minutes. A paired device has access to your
 
 For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
-The latest 10 exchanges load first. Final replies support Markdown, links, images and highlighted code. Tap to load images from external sites. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” While Codex works, edit, remove or steer queued follow-ups. Type `/goal` followed by an objective to set a Codex goal.
+The latest 10 exchanges load first. Final replies support Markdown, links, images and highlighted code. Tap to load images from external sites. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” Queued follow-ups appear above the composer. Edit or remove a message there, or use its up arrow to steer the running Codex task. Type `/goal` followed by an objective to set a Codex goal.
 
 Hover over a reply or tap it to see the provider icon and thread title. Pin a conversation to keep it in a separate list. Choose its title to preview the latest message and reply. Select the activity indicator to jump to a task. Tap a progress preview to read the full update.
 
