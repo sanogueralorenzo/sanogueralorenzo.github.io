@@ -17,11 +17,9 @@ use tokio::sync::oneshot;
 pub struct Session {
     pub key: String,
     pub cwd: String,
-    pub title: String,
     pub updated: u64,
     pub busy: bool,
     pub waiting: bool,
-    pub pinned: bool,
 }
 
 #[derive(Clone)]

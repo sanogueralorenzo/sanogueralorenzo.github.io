@@ -1,4 +1,4 @@
-use crate::turn::Turn;
+use crate::turn::{Session, Turn};
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::{
@@ -10,13 +10,50 @@ use std::{
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
+pub async fn sessions(provider: &str, home: &Path) -> Result<Vec<Session>> {
+    let projects = home.join("projects");
+    let provider = provider.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let mut sessions = vec![];
+        if !projects.try_exists()? {
+            return Ok(sessions);
+        }
+        for project in fs::read_dir(projects)?.flatten() {
+            let Ok(files) = fs::read_dir(project.path()) else {
+                continue;
+            };
+            for file in files.flatten() {
+                let name = file.file_name();
+                let Some(id) = name
+                    .to_str()
+                    .and_then(|name| name.strip_suffix(".jsonl"))
+                    .and_then(|id| Uuid::parse_str(id).ok())
+                else {
+                    continue;
+                };
+                let Ok(modified) = file.metadata().and_then(|m| m.modified()) else {
+                    continue;
+                };
+                let updated = modified.duration_since(std::time::UNIX_EPOCH)?.as_millis() as u64;
+                sessions.push(Session {
+                    key: format!("{provider}:{id}"),
+                    updated,
+                    ..Default::default()
+                });
+            }
+        }
+        Ok(sessions)
+    })
+    .await?
+}
+
 async fn read(
     home: &Path,
     id: &str,
     before: Option<&str>,
     limit: usize,
     target: Option<&str>,
-) -> Result<(Vec<Turn>, Option<String>)> {
+) -> Result<(Vec<Turn>, Option<String>, String)> {
     let projects = home.join("projects");
     let file = format!("{}.jsonl", Uuid::parse_str(id)?);
     let before = before.map(String::from);
@@ -28,12 +65,16 @@ async fn read(
             .find(|p| p.is_file())
             .context("Missing Claude transcript.")?;
         let mut turns = VecDeque::new();
+        let mut cwd = String::new();
         let mut current = Turn::default();
         for line in BufReader::new(fs::File::open(path)?).lines() {
             let Ok(entry) = serde_json::from_str::<Value>(&line?) else {
                 continue;
             };
-            if entry["isSidechain"] == true || entry["isMeta"] == true {
+            if entry["isSidechain"] == true
+                || entry["isMeta"] == true
+                || entry["message"]["stop_reason"] == "tool_use"
+            {
                 continue;
             }
             let content = &entry["message"]["content"];
@@ -54,6 +95,9 @@ async fn read(
                 if !current.id.is_empty() {
                     turns.push_front(current);
                     turns.truncate(limit + 1);
+                }
+                if let Some(folder) = entry["cwd"].as_str() {
+                    cwd = folder.to_owned();
                 }
                 let created = OffsetDateTime::parse(
                     entry["timestamp"].as_str().context("Missing timestamp.")?,
@@ -77,7 +121,7 @@ async fn read(
                 current.id = uuid.into();
                 current.answer = text;
                 if target.as_deref() == Some(uuid) {
-                    return Ok((vec![current], None));
+                    return Ok((vec![current], None, cwd));
                 }
             }
         }
@@ -88,7 +132,7 @@ async fn read(
         let more = turns.len() > limit;
         turns.truncate(limit);
         let cursor = more.then(|| turns.back().unwrap().id.clone());
-        Ok((turns.into(), cursor))
+        Ok((turns.into(), cursor, cwd))
     })
     .await?
 }
@@ -98,7 +142,7 @@ pub async fn turns(
     id: &str,
     before: Option<&str>,
     limit: usize,
-) -> Result<(Vec<Turn>, Option<String>)> {
+) -> Result<(Vec<Turn>, Option<String>, String)> {
     read(home, id, before, limit, None).await
 }
 

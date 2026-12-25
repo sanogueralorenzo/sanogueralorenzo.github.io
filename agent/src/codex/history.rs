@@ -2,7 +2,7 @@ use super::{
     Codex,
     rpc::{Page, Rejected},
 };
-use crate::turn::{Image, Turn};
+use crate::turn::{Image, Session, Turn};
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 use serde_json::json;
@@ -139,6 +139,38 @@ impl From<History> for Turn {
 }
 
 impl Codex {
+    pub async fn sessions(
+        self: &Arc<Self>,
+        cursor: Option<&str>,
+        limit: usize,
+    ) -> Result<(Vec<Session>, Option<String>)> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Listed {
+            id: String,
+            cwd: String,
+            updated_at: u64,
+            parent_thread_id: Option<String>,
+        }
+        let page: Page<Listed> = self.request("thread/list", json!({
+            "cursor":cursor, "limit":limit, "sortKey":"updated_at", "sortDirection":"desc",
+            "modelProviders":[], "sourceKinds":["cli","vscode","appServer","exec","unknown"],
+            "useStateDbOnly":true
+        })).await?;
+        let sessions = page
+            .data
+            .into_iter()
+            .filter(|t| t.parent_thread_id.is_none())
+            .map(|t| Session {
+                key: format!("{}:{}", self.name, t.id),
+                cwd: t.cwd,
+                updated: t.updated_at * 1000 + 999,
+                ..Default::default()
+            })
+            .collect();
+        Ok((sessions, page.next_cursor))
+    }
+
     pub async fn turns(
         self: &Arc<Self>,
         id: &str,

@@ -40,8 +40,8 @@ impl Host {
                 };
                 yield message;
                 loop {
-                    match timeout(Duration::from_secs(20), changes.changed()).await {
-                        Err(_) => yield "\n".into(),
+                    match timeout(Duration::from_secs(8), changes.changed()).await {
+                        Err(_) => { yield "\n".into(); self.recent().await; },
                         Ok(Ok(())) => break,
                         Ok(Err(_)) => return,
                     }

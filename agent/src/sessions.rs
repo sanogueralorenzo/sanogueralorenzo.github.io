@@ -1,7 +1,7 @@
 use crate::{access::Access, codex::Codex, config::Config, delivery::Receipts, now, turn::Thread};
 use anyhow::{Context, Result};
 
-use crate::feed::Feed;
+use crate::feed::{Feed, History};
 use parking_lot::Mutex;
 use std::{
     collections::{HashMap, HashSet},
@@ -15,7 +15,7 @@ pub struct Host {
     pub config: Config,
     pub codex: HashMap<String, Arc<Codex>>,
     pub store: Mutex<Store>,
-    pub paging: tokio::sync::Mutex<()>,
+    pub paging: tokio::sync::Mutex<History>,
     pub receipts: Mutex<Receipts>,
     pub locks: Mutex<HashSet<String>>,
     pub computer: String,
@@ -29,13 +29,17 @@ pub struct Store {
 }
 
 impl Store {
-    pub fn changed(&mut self, key: &str, _home: bool) {
+    pub fn notify(&mut self) -> u64 {
         let mut revision = 0;
         self.revision.send_modify(|v| {
             *v += 1;
             revision = *v
         });
         self.version = revision;
+        revision
+    }
+    pub fn changed(&mut self, key: &str, _home: bool) {
+        let revision = self.notify();
         if let Some(thread) = self.threads.get_mut(key) {
             thread.version = revision;
             self.feed.sync(thread, revision);
@@ -50,7 +54,6 @@ impl Host {
     pub fn new(config: Config, socket: Option<PathBuf>) -> Result<Arc<Self>> {
         let access = Access::new(&config.home)?;
         let version = now();
-        let feed = Feed::open(&access)?;
         let computer = hostname::get()?
             .to_string_lossy()
             .split('.')
@@ -83,7 +86,7 @@ impl Host {
                 paging: Default::default(),
                 store: Mutex::new(Store {
                     threads: HashMap::new(),
-                    feed,
+                    feed: Feed::default(),
 
                     version,
                     revision: watch::channel(version).0,

@@ -9,7 +9,7 @@ const shell = [
   '/192.png',
   '/512.png',
 ]
-const version = 'agent-8'
+const version = 'agent-9'
 self.addEventListener('install', (e) =>
   e.waitUntil(
     caches

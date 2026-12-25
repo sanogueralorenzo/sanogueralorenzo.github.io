@@ -122,15 +122,13 @@ impl Config {
             if let Ok(real) = folder.canonicalize() {
                 known.insert(real);
             }
-            if agent == "codex" || commands.values().any(|value| value == agent) {
-                providers.insert(
-                    agent.to_owned(),
-                    Provider {
-                        home: folder,
-                        codex: agent == "codex",
-                    },
-                );
-            }
+            providers.insert(
+                agent.to_owned(),
+                Provider {
+                    home: folder,
+                    codex: agent == "codex",
+                },
+            );
         }
         let mut instances = IndexMap::new();
         for (label, mut homes) in cfg.instances {

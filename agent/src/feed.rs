@@ -1,12 +1,12 @@
 mod history;
 use crate::{
-    Access,
     codex::goals::Goal,
     now,
     sessions::Store,
     turn::{Image, Session, Thread, Turn},
 };
 use anyhow::{Context, Result};
+pub use history::History;
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -102,8 +102,7 @@ impl Row {
         row.content(turn);
         row
     }
-    fn thread(&self) -> Thread {
-        let codex = self.key.starts_with("codex");
+    fn thread(&self, local: bool) -> Thread {
         let busy = self.active();
         Thread {
             session: Session {
@@ -114,12 +113,13 @@ impl Row {
                 ..Default::default()
             },
             goal: self.goal.clone(),
-            disconnected: busy
-                || codex && self.state == "stopped"
-                || self.goal.as_ref().is_some_and(|g| g.status == "active"),
+            disconnected: local
+                && (busy
+                    || self.state == "stopped"
+                    || self.goal.as_ref().is_some_and(|g| g.status == "active")),
             turn: Some(Turn {
                 id: self.turn.clone(),
-                local: true,
+                local,
                 error: self.error.clone(),
                 stopped: self.state == "stopped",
                 busy,
@@ -150,30 +150,11 @@ fn state(turn: &Turn) -> &'static str {
 pub struct Feed {
     pub rows: IndexMap<String, Row>,
     pub latest: HashMap<String, String>,
-    folders: HashMap<String, String>,
-    cursors: HashMap<String, (u64, Option<String>)>,
+    cursors: HashMap<String, (u64, String)>,
     pub failure: Option<String>,
 }
 
 impl Feed {
-    pub fn open(access: &Access) -> Result<Self> {
-        let folders: HashMap<String, String> = access.read("threads.json")?;
-        let cursors = folders
-            .keys()
-            .map(|key| (key.clone(), (u64::MAX, None)))
-            .collect();
-        Ok(Self {
-            folders,
-            cursors,
-            ..Self::default()
-        })
-    }
-
-    pub fn remember(&mut self, access: &Access, key: &str, cwd: &str) -> Result<()> {
-        self.folders.insert(key.into(), cwd.into());
-        access.write("threads.json", &self.folders)
-    }
-
     pub fn row(&self, id: &str) -> Result<&Row> {
         self.rows.get(id).context("Original message unavailable.")
     }

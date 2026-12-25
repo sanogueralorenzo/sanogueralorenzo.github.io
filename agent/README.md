@@ -30,7 +30,7 @@ Optional shortcuts in `~/.agent/config.json` start separate CLI work in the same
 }
 ```
 
-Messages live in the native CLI histories. Agent keeps only the session IDs and working folders it starts in `~/.agent/threads.json`. Stop Agent and remove this file to start fresh without deleting CLI conversations.
+Agent reads local Codex and Claude Code histories across desktop, terminal and Agent. Paired devices can see those conversations and reply in the original working folder. Cloud-only chats are outside the local histories.
 
 Installation copies missing Agent Remote settings, device credentials and drafts.
 

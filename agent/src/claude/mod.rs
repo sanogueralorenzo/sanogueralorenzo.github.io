@@ -1,7 +1,7 @@
 mod history;
 use crate::Host;
 use anyhow::{Context, Result, ensure};
-pub use history::{exchange, turns};
+pub use history::{exchange, sessions, turns};
 
 use serde::Deserialize;
 use std::{path::Path, process::Stdio, sync::Arc, time::Duration};

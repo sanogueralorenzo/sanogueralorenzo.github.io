@@ -35,7 +35,9 @@ impl Host {
         Ok(Lock(self, key))
     }
     pub async fn deliver(self: &Arc<Self>, mut input: Input) -> Result<Value> {
-        self.recent().await;
+        if self.store.lock().feed.rows.is_empty() {
+            self.recent().await;
+        }
         let request = input.request.take().context("Missing message ID.")?;
         ensure!(
             (16..=64).contains(&request.len())
@@ -199,10 +201,8 @@ impl Host {
             } else {
                 Uuid::new_v4().to_string()
             };
-            let title = goal.unwrap_or(&prompt).to_owned();
             Session {
                 key: format!("{name}:{id}"),
-                title,
                 cwd: folder.to_string_lossy().into_owned(),
                 ..Default::default()
             }
@@ -226,9 +226,6 @@ impl Host {
             row.quote = input.quote;
             row.parent.clone_from(&input.parent);
             let revision = store.version + 1;
-            if fresh {
-                store.feed.remember(&self.access, &key, &session.cwd)?;
-            }
             store.feed.track(row, &key, &session.cwd, revision);
             let thread = store.threads.entry(key.clone()).or_default();
 

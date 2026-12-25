@@ -22,6 +22,7 @@ const fileBox = $('#file'),
 const draft = JSON.parse(localStorage.draft || '{}')
 let reply: { id: string; text: string; user: boolean } | undefined = draft.reply
 let request: string | undefined = draft.request
+let anchor: string | undefined
 let attachment: File | undefined
 let submitting = false
 let preview = ''
@@ -37,6 +38,8 @@ function refresh() {
 }
 function changed() {
   request = undefined
+  if (reply || (!text.value.trim() && !attachment)) anchor = undefined
+  else anchor ??= document.querySelector('#feed article:last-child')?.id.slice(2) ?? ''
   refresh()
 }
 function clearTarget() {
@@ -120,6 +123,7 @@ async function submit() {
   const fields = {
     text: text.value.trim() || 'Review this attachment.',
     key: reply?.id,
+    anchor,
     replyToUser: reply?.user,
   }
   try {

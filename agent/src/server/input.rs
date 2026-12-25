@@ -42,6 +42,7 @@ pub struct Input {
     pub action: Action,
     #[serde(default)]
     pub key: String,
+    pub anchor: Option<String>,
     #[serde(default)]
     pub code: String,
     #[serde(default)]
@@ -87,13 +88,19 @@ impl Host {
         let row = if let Some(row) = &resolved {
             row
         } else {
-            let Some(row) = store.feed.rows.values().last() else {
-                return Ok(());
-            };
             let (_, folder, message) = self.config.destination("", &input.text)?;
-            if message != input.text.trim()
-                || folder != self.config.home && folder.to_string_lossy() != row.cwd
-            {
+            if message != input.text.trim() {
+                return Ok(());
+            }
+            let row = match input.anchor.as_deref() {
+                Some("") => return Ok(()),
+                Some(id) => store.feed.row(id)?,
+                None => match store.feed.rows.values().last() {
+                    Some(row) => row,
+                    None => return Ok(()),
+                },
+            };
+            if folder != self.config.home && folder.to_string_lossy() != row.cwd {
                 return Ok(());
             }
             row
@@ -119,6 +126,10 @@ impl Host {
         } else if let Some(t) = store.threads.get(&row.key) {
             ensure!(!t.needs_sync(), "Reconnecting. Try again shortly.");
             if t.session.busy {
+                ensure!(
+                    t.owned(),
+                    "Wait for the other client to finish this request."
+                );
                 ensure!(
                     row.key.starts_with("codex"),
                     "Wait for the answer or stop this request first."
