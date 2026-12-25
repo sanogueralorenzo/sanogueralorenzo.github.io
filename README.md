@@ -9,6 +9,7 @@ A small collection of things I'm building and experimenting with.
 ## Tools
 
 - [Agent](./agent/README.md) — delegate work to local CLI agents in one conversation from your phone or computer.
+- [Rabbit](./rabbit/README.md) — Agent Remote with native mobile, desktop and web clients for managing parallel conversations.
 - [Air](./air/README.md) — vibration alerts for Fitbit Air on Android.
 - [Browser](./browser/README.md) — a native macOS browser derived from Crest, maintained separately from Agent; [MPL-2.0](./browser/LICENSE).
 - [Clipboard](./clipboard/README.md) — encrypted clipboard history for macOS.
