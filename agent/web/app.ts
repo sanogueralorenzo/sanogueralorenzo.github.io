@@ -1,4 +1,4 @@
-import { Activity, ArrowDown, CircleAlert, Ellipsis, History, LogOut, MessagesSquare } from 'lucide'
+import { Activity, ArrowDown, CircleAlert, Ellipsis, History, LogOut, MessagesSquare, RefreshCw } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { initComposer, renderTarget, replyTarget, selectChat } from './composer'
 import { renderQueues } from './queue'
@@ -250,6 +250,7 @@ settings.onclick = () => {
   sheet(
     'Agent',
     el('p', '', computer ? 'Connected to ' + computer : location.host),
+    button('Refresh', () => location.reload(), RefreshCw, true),
     notifications(),
     disconnect,
   )

@@ -45,11 +45,13 @@ export function notifications() {
   toggle.disabled = true
   void Promise.all([
     api('notifications'),
-    navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()),
+    Notification.permission === 'granted'
+      ? navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription())
+      : null,
   ])
     .then(([settings, sub]) => {
       publicKey = settings.publicKey
-      show(!!sub && settings.enabled && Notification.permission === 'granted')
+      show(!!sub && settings.enabled)
     })
     .catch((err) => {
       toggle.textContent = 'Notifications unavailable'
