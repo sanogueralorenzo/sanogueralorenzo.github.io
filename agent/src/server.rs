@@ -193,6 +193,11 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             .into_response());
     }
     let response = match input.action {
+        Action::Notifications => host.access.push_settings(&device)?,
+        Action::Subscribe => {
+            host.access.subscribe(&mut device, input.subscription)?;
+            json!({})
+        }
         Action::File | Action::OpenFile => {
             let row = host.reference(&input.key).await?;
             app.files
@@ -211,6 +216,8 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             json!({"url":api.image(id,&row.turn,image).await?})
         }
         Action::History => host.history(&input.before).await?,
+        Action::PinPreview => host.pin_preview(&input.key).await?,
+        Action::Pin => host.pin(&input.key, input.allow)?,
         _ => host.handle(input).await?,
     };
     Ok(if device.allowed() {

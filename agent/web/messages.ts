@@ -2,8 +2,16 @@ import { ArrowUp, Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'l
 import { button, edit, el, sheet, previewText } from './ui'
 import { respond, deliver } from './composer'
 import { api, type Row } from './connection'
+import { context } from './pins'
 import { fileLink } from './files'
 import { copy, markdown, nativeImage } from './format'
+
+export async function showReference(id: string, quote = '') {
+  const original = document.getElementById('m-' + id)
+  if (original) return original.scrollIntoView({ block: 'center' })
+  const source = id ? await api('message', { key: id }) : { text: quote }
+  sheet('Earlier message', el('p', '', source.text), markdown(source.answer || '', id))
+}
 
 export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnswer = false) {
   const { id, text, answer, goal, approval } = row
@@ -15,18 +23,14 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   if (row.quote || row.parent) {
     const reference = button(
       previewText(row.quote || parent?.answer || parent?.text || 'Earlier message'),
-      async () => {
-        const original = document.getElementById('m-' + row.parent)
-        if (original) return original.scrollIntoView({ block: 'center' })
-        const source = row.parent ? await api('message', { key: row.parent }) : { text: row.quote }
-        sheet('Earlier message', el('p', '', source.text), markdown(source.answer || '', row.parent))
-      },
+      () => showReference(row.parent, row.quote),
     )
     reference.className = 'reference'
     reference.prepend(el('strong', '', row.quote === parent?.text ? 'You · ' : 'Agent · '))
     bubble.append(reference)
   }
-  if (row.uploaded) bubble.append(previous?.querySelector('.bubble .attachment') || fileLink(id, '', row.file))
+  if (row.uploaded)
+    bubble.append(previous?.querySelector('.bubble .attachment') || fileLink(id, '', row.file))
   else if (row.file) bubble.append(el('small', '', row.file))
   row.images.forEach((kind, index) => {
     if (kind === 'upload') bubble.append(nativeImage(id, index, previous))
@@ -49,6 +53,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   user.append(bubble)
   if (text === 'Yes, go ahead.' && row.parent) article.dataset.reaction = row.parent
   else if (text || row.file) article.append(user)
+  article.append(context(row))
   if (goal) {
     const bar = el('div', 'panel')
     const controls = el('div', 'actions')
@@ -74,7 +79,8 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   }
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
   if (answer || row.images.includes('generated')) {
-    const body = (sameAnswer && previous?.querySelector<HTMLElement>('.answer')) || markdown(answer, id)
+    const body =
+      (sameAnswer && previous?.querySelector<HTMLElement>('.answer')) || markdown(answer, id)
     row.images.forEach((kind, index) => {
       if (kind === 'generated' && !body.querySelector('[data-image="' + index + '"]'))
         body.append(nativeImage(id, index))
@@ -114,8 +120,10 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   }
   if (row.state !== 'ready') {
     const state = el('div', 'state')
+    state.dataset.message = 'state'
+    state.setAttribute('role', 'status')
     const labels: Record<string, string> = {
-      working: 'Working',
+      working: row.progress || 'Working',
       stopped: 'Stopped',
       reconnecting: 'Reconnecting',
       failed: 'Couldn’t finish',
@@ -123,7 +131,9 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     state.append(el('span', row.state, approval ? 'Waiting for approval' : labels[row.state]))
     if (row.canStop) state.append(button('Stop', () => call('stop'), Square, true))
     if (row.state === 'stopped' && row.turn)
-      state.append(button('Continue', () => deliver('send', { key: id, text: 'Continue.' }), Play, true))
+      state.append(
+        button('Continue', () => deliver('send', { key: id, text: 'Continue.' }), Play, true),
+      )
     article.append(state)
   }
   for (const item of row.queue || []) {

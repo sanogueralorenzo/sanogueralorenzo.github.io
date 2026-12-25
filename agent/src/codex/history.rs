@@ -58,6 +58,12 @@ pub(super) enum Item {
         text: String,
         phase: Option<String>,
     },
+    CommandExecution,
+    FileChange,
+    WebSearch,
+    McpToolCall,
+    DynamicToolCall,
+    Plan,
     #[serde(other)]
     Other,
 }
@@ -147,6 +153,8 @@ impl Codex {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Listed {
+            name: Option<String>,
+            preview: String,
             id: String,
             cwd: String,
             updated_at: u64,
@@ -163,6 +171,7 @@ impl Codex {
             .filter(|t| t.parent_thread_id.is_none())
             .map(|t| Session {
                 key: format!("{}:{}", self.name, t.id),
+                title: crate::turn::title(t.name.as_deref().unwrap_or(&t.preview)),
                 cwd: t.cwd,
                 updated: t.updated_at * 1000 + 999,
                 ..Default::default()

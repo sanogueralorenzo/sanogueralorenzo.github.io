@@ -1,7 +1,10 @@
 use crate::{access::Access, codex::Codex, config::Config, delivery::Receipts, now, turn::Thread};
 use anyhow::{Context, Result};
 
-use crate::feed::{Feed, History};
+use crate::{
+    feed::{Feed, History},
+    pins::Pins,
+};
 use parking_lot::Mutex;
 use std::{
     collections::{HashMap, HashSet},
@@ -23,6 +26,9 @@ pub struct Host {
 
 pub struct Store {
     pub feed: Feed,
+    pub pins: Pins,
+    pub pins_changed: u64,
+    pub alerts: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
     pub threads: HashMap<String, Thread>,
     pub version: u64,
     revision: watch::Sender<u64>,
@@ -42,8 +48,11 @@ impl Store {
         let revision = self.notify();
         if let Some(thread) = self.threads.get_mut(key) {
             thread.version = revision;
-            self.feed.sync(thread, revision);
+            self.feed.sync(thread, revision, &self.alerts);
         }
+    }
+    pub fn has_clients(&self) -> bool {
+        self.revision.receiver_count() > 1
     }
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.revision.subscribe()
@@ -54,6 +63,8 @@ impl Host {
     pub fn new(config: Config, socket: Option<PathBuf>) -> Result<Arc<Self>> {
         let access = Access::new(&config.home)?;
         let version = now();
+        let pins = access.read("pins.json")?;
+        let alerts = crate::push::start(access.clone(), socket.is_some());
         let computer = hostname::get()?
             .to_string_lossy()
             .split('.')
@@ -87,6 +98,9 @@ impl Host {
                 store: Mutex::new(Store {
                     threads: HashMap::new(),
                     feed: Feed::default(),
+                    alerts,
+                    pins,
+                    pins_changed: version,
 
                     version,
                     revision: watch::channel(version).0,
@@ -200,6 +214,7 @@ impl Host {
         let host = self.clone();
         let mut changes = self.store.lock().subscribe();
         tokio::spawn(async move {
+            host.observe();
             host.recent().await;
             loop {
                 changes.borrow_and_update();

@@ -189,6 +189,64 @@ h3 {
   display: flex;
   margin: auto;
 }
+#pins {
+  gap: 4px;
+  font-weight: 550;
+}
+.context {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sub);
+  font-size: 12px;
+  height: 29px;
+  opacity: 0;
+  pointer-events: none;
+}
+.context span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.context button {
+  padding: 6px;
+  min-height: 28px;
+}
+.context svg,
+#pins svg {
+  width: 16px;
+  height: 16px;
+}
+.context [aria-pressed='true'] svg,
+#pins svg {
+  color: var(--accent);
+  fill: currentColor;
+}
+article:has(.revealed, :focus-visible) .context {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  article:hover .context {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.shortcuts > div {
+  display: flex;
+  align-items: center;
+}
+.shortcuts button:first-child {
+  text-align: left;
+  justify-content: start;
+  flex: 1;
+  padding-block: 12px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.shortcuts button:last-child {
+  padding: 12px;
+}
 article {
   padding-block: 15px;
   overflow-wrap: anywhere;
@@ -198,7 +256,7 @@ article {
   justify-content: flex-end;
   align-items: center;
   gap: 2px;
-  margin: 0 0 19px auto;
+  margin: 0 0 0 auto;
   width: fit-content;
   max-width: calc(80% + 36px);
 }
@@ -385,7 +443,10 @@ article:has(> .assistant:last-child) {
 .file-view {
   display: block;
   margin-block: 8px;
-  font: 14px/1.4 -apple-system, system-ui, sans-serif;
+  font:
+    14px/1.4 -apple-system,
+    system-ui,
+    sans-serif;
   white-space: normal;
 }
 .file-view video,

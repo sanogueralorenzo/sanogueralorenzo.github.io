@@ -14,6 +14,7 @@ use std::{
 struct Settings {
     commands: IndexMap<String, String>,
     default_command: Option<String>,
+    default_project: Option<String>,
     projects: IndexMap<String, String>,
     instances: IndexMap<String, IndexMap<String, String>>,
 }
@@ -27,6 +28,7 @@ pub struct Config {
     pub home: PathBuf,
     pub providers: IndexMap<String, Provider>,
     pub default: String,
+    pub folder: PathBuf,
     projects: IndexMap<String, PathBuf>,
     commands: IndexMap<String, String>,
     instances: IndexMap<String, String>,
@@ -83,6 +85,13 @@ impl Config {
                 "Duplicate project: {name}"
             );
         }
+        let folder = match cfg.default_project {
+            Some(label) => projects
+                .get(&alias(&label)?)
+                .cloned()
+                .context("Unknown defaultProject in config.json")?,
+            None => home.clone(),
+        };
         let mut commands = IndexMap::new();
         for (label, agent) in cfg.commands {
             ensure!(
@@ -175,6 +184,7 @@ impl Config {
             home,
             providers,
             default,
+            folder,
             projects,
             commands,
             instances,
@@ -204,13 +214,15 @@ impl Config {
         if text.is_empty() {
             bail!("Enter a request after the command.")
         }
+        Ok((agent, self.project(text).unwrap_or(&self.folder), text))
+    }
+
+    pub fn project(&self, text: &str) -> Option<&Path> {
         static WORD: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"https?://\S+|[\p{L}\p{M}\p{N}_-]+").unwrap());
-        let folder = WORD
-            .find_iter(&text.to_lowercase())
+        WORD.find_iter(&text.to_lowercase())
             .find_map(|word| self.projects.get(word.as_str()))
-            .unwrap_or(&self.home);
-        Ok((agent, folder, text))
+            .map(PathBuf::as_path)
     }
 }
 

@@ -53,7 +53,7 @@ async fn read(
     before: Option<&str>,
     limit: usize,
     target: Option<&str>,
-) -> Result<(Vec<Turn>, Option<String>, String)> {
+) -> Result<(Vec<Turn>, Option<String>, String, String)> {
     let projects = home.join("projects");
     let file = format!("{}.jsonl", Uuid::parse_str(id)?);
     let before = before.map(String::from);
@@ -66,11 +66,18 @@ async fn read(
             .context("Missing Claude transcript.")?;
         let mut turns = VecDeque::new();
         let mut cwd = String::new();
+        let mut title = String::new();
         let mut current = Turn::default();
         for line in BufReader::new(fs::File::open(path)?).lines() {
             let Ok(entry) = serde_json::from_str::<Value>(&line?) else {
                 continue;
             };
+            if let Some(name) = entry["customTitle"]
+                .as_str()
+                .or_else(|| entry["aiTitle"].as_str())
+            {
+                title = crate::turn::title(name);
+            }
             if entry["isSidechain"] == true
                 || entry["isMeta"] == true
                 || entry["message"]["stop_reason"] == "tool_use"
@@ -95,6 +102,9 @@ async fn read(
                 if !current.id.is_empty() {
                     turns.push_front(current);
                     turns.truncate(limit + 1);
+                }
+                if title.is_empty() {
+                    title = crate::turn::title(&text);
                 }
                 if let Some(folder) = entry["cwd"].as_str() {
                     cwd = folder.to_owned();
@@ -121,7 +131,7 @@ async fn read(
                 current.id = uuid.into();
                 current.answer = text;
                 if target.as_deref() == Some(uuid) {
-                    return Ok((vec![current], None, cwd));
+                    return Ok((vec![current], None, cwd, title));
                 }
             }
         }
@@ -132,7 +142,7 @@ async fn read(
         let more = turns.len() > limit;
         turns.truncate(limit);
         let cursor = more.then(|| turns.back().unwrap().id.clone());
-        Ok((turns.into(), cursor, cwd))
+        Ok((turns.into(), cursor, cwd, title))
     })
     .await?
 }
@@ -142,7 +152,7 @@ pub async fn turns(
     id: &str,
     before: Option<&str>,
     limit: usize,
-) -> Result<(Vec<Turn>, Option<String>, String)> {
+) -> Result<(Vec<Turn>, Option<String>, String, String)> {
     read(home, id, before, limit, None).await
 }
 

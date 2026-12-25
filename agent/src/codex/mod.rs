@@ -27,6 +27,7 @@ struct EventTurn {
 #[serde(rename_all = "camelCase")]
 struct Event {
     thread_id: String,
+    thread_name: Option<String>,
     goal: Option<goals::Goal>,
     turn: Option<EventTurn>,
     turn_id: Option<String>,
@@ -75,6 +76,13 @@ impl Codex {
         let Some(thread) = store.threads.get_mut(&key) else {
             return;
         };
+        if method == "thread/name/updated"
+            && let Some(name) = p.thread_name
+        {
+            thread.session.title = crate::turn::title(&name);
+            store.renamed(&key, &host.access);
+            return;
+        }
         let turn_id = p.turn.as_ref().map_or("", |t| t.id.as_str());
         if !thread.owned() {
             match method {
@@ -132,6 +140,42 @@ impl Codex {
             match (method, p.item) {
                 ("turn/started", _) => {}
                 ("item/started", Some(item @ Item::UserMessage { .. })) => run.append(item),
+                ("item/started", Some(item)) => {
+                    let progress = match item {
+                        Item::CommandExecution => "Running a command",
+                        Item::FileChange => "Editing files",
+                        Item::WebSearch => "Searching the web",
+                        Item::ImageGeneration { .. } => "Generating an image",
+                        Item::McpToolCall | Item::DynamicToolCall => "Using a tool",
+                        Item::Plan => "Planning",
+                        Item::AgentMessage { phase, .. }
+                            if phase.as_deref() != Some("commentary") =>
+                        {
+                            "Writing the answer"
+                        }
+                        _ => return,
+                    };
+                    if run.progress == progress {
+                        return;
+                    }
+                    run.progress = progress.into();
+                }
+                (
+                    "item/completed",
+                    Some(Item::AgentMessage {
+                        text,
+                        phase: Some(phase),
+                    }),
+                ) if phase == "commentary" => {
+                    run.progress = text
+                        .split_whitespace()
+                        .take(40)
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                        .chars()
+                        .take(240)
+                        .collect();
+                }
                 (
                     "item/completed",
                     Some(item @ (Item::ImageGeneration { .. } | Item::AgentMessage { .. })),

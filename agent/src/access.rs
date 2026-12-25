@@ -20,11 +20,12 @@ struct Invitation {
 
 type Devices = HashMap<String, u64>;
 
+#[derive(Clone)]
 pub struct Access(pub PathBuf);
 
 pub struct Device {
     path: PathBuf,
-    id: String,
+    pub id: String,
     verified: Option<fs::Metadata>,
 }
 
@@ -83,13 +84,13 @@ impl Access {
         f.lock()?;
         Ok(f)
     }
-    fn write(&self, name: &str, value: impl Serialize) -> Result<()> {
+    pub fn write(&self, name: &str, value: impl Serialize) -> Result<()> {
         let temp = tempfile::NamedTempFile::new_in(&self.0)?;
         serde_json::to_writer(temp.as_file(), &value)?;
         temp.persist(self.0.join(name))?;
         Ok(())
     }
-    fn read<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T> {
+    pub fn read<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T> {
         match fs::read(self.0.join(name)) {
             Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),
@@ -134,6 +135,7 @@ impl Access {
     }
     pub fn revoke(&self, token: Option<&str>) -> Result<()> {
         let _lock = self.lock()?;
+        self.remove_notifications(token.map(digest).as_deref())?;
         if let Some(token) = token {
             let mut devices: Devices = self.read("devices")?;
             devices.remove(&digest(token));

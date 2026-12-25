@@ -2,7 +2,7 @@
 
 One conversation with your local Codex or Claude Code CLI, in a desktop or mobile browser. Agent Bridge stays independent.
 
-On macOS or Linux, install stable Rust, Node.js 22+ with npm, and a signed-in Codex CLI. From this directory run the following with `~/.local/bin` on your PATH.
+On macOS or Linux, install stable Rust, OpenSSL development files, pkg-config, Node.js 22+ with npm, and a signed-in Codex CLI. From this directory run the following with `~/.local/bin` on your PATH.
 
 ```sh
 ./install.sh
@@ -17,17 +17,22 @@ For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS en
 
 The latest 10 exchanges load first. Final replies support Markdown, links, images and highlighted code. Tap to load images from external sites. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” While Codex works, edit, remove or steer queued follow-ups. Type `/goal` followed by an objective to set a Codex goal.
 
+Hover over a message or tap it to see the provider and thread title. Pin a conversation to keep it in a separate list. Choose its title to preview the latest message and reply. While work runs, select the activity indicator to jump to a task.
+
+Enable result and approval notifications in Settings on each device. On iPhone or iPad, open Agent from the Home Screen first.
+
 Use **+** for a photo, video, recording or document. The mic dictates through ChatGPT with your Codex login. The square reviews a dictation and the arrow sends it. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
 
 Tap a video attachment or local video link to play it inline. File links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. Use **Open on Mac** in the local browser, or download and share on supported devices. Playback links expire after an hour. Reopen the file to renew one.
 
-Optional shortcuts in `~/.agent/config.json` start separate CLI work in the same list. For example, `claude mobile fix login` uses Claude Code in the mobile project. Restart Agent after changing this file.
+Optional shortcuts in `~/.agent/config.json` start separate CLI work in the same list. Start with a provider command. The first project word outside a URL selects the folder, so `claude fix login on mobile` uses Claude Code in the mobile project. New work uses the configured defaults when a command or project is omitted. Restart Agent after changing this file.
 
 ```json
 {
   "commands": { "chat": "codex", "claude": "claude" },
   "defaultCommand": "chat",
-  "projects": { "mobile": "~/Projects/mobile" },
+  "defaultProject": "personal",
+  "projects": { "personal": "~/Projects/personal", "mobile": "~/Projects/mobile" },
   "instances": { "work": { "codex": "~/.codex-work" } }
 }
 ```

@@ -203,6 +203,7 @@ impl Host {
             };
             Session {
                 key: format!("{name}:{id}"),
+                title: crate::turn::title(&question),
                 cwd: folder.to_string_lossy().into_owned(),
                 ..Default::default()
             }

@@ -1,3 +1,4 @@
+mod activity;
 mod history;
 use crate::{
     codex::goals::Goal,
@@ -20,6 +21,7 @@ pub struct Row {
     pub prefix: String,
     pub images: Vec<Image>,
     unloaded: bool,
+    approval: Option<String>,
     pub quote: String,
     pub file: String,
     pub upload: String,
@@ -106,10 +108,11 @@ impl Row {
         row.content(turn);
         row
     }
-    fn thread(&self, local: bool) -> Thread {
+    fn thread(&self, local: bool, title: String) -> Thread {
         let busy = self.active();
         Thread {
             session: Session {
+                title,
                 key: self.key.clone(),
                 cwd: self.cwd.clone(),
                 busy,
@@ -179,7 +182,12 @@ impl Feed {
         }
     }
 
-    pub fn sync(&mut self, thread: &mut Thread, revision: u64) {
+    pub fn sync(
+        &mut self,
+        thread: &mut Thread,
+        revision: u64,
+        alerts: &tokio::sync::mpsc::UnboundedSender<Value>,
+    ) {
         let key = &thread.session.key;
         let Some(mut id) = self.latest.get(key).cloned() else {
             return;
@@ -196,6 +204,22 @@ impl Feed {
             );
         }
         let row = &mut self.rows[&id];
+        let approval = turn.approvals.front().map(|a| a.id.clone());
+        let event = if approval.is_some() && row.approval != approval {
+            Some("Approval needed")
+        } else if row.active() && !turn.busy && !turn.stopped {
+            Some(if turn.error.is_empty() {
+                "Finished"
+            } else {
+                "Failed"
+            })
+        } else {
+            None
+        };
+        if let Some(event) = event {
+            let _ = alerts.send(json!({"id":id,"status":event,"title":thread.session.title}));
+        }
+        row.approval = approval;
         row.queued = turn.queue.as_ref().is_some_and(|q| !q.is_empty());
         row.revision = revision;
         row.state = state(turn).into();
@@ -218,7 +242,6 @@ impl Feed {
             }
         }
     }
-
     fn trim(&mut self) {
         let end = self.rows.len().saturating_sub(PAGE);
         for row in self.rows[..end].values_mut() {
@@ -238,14 +261,16 @@ impl Feed {
 impl Store {
     pub fn view(&self, row: &Row, since: u64) -> Value {
         let current = self.feed.latest.get(&row.key) == Some(&row.id);
-        let thread = self.threads.get(&row.key).filter(|_| current);
+        let session = self.threads.get(&row.key);
+        let thread = session.filter(|_| current);
         let turn = thread.and_then(|t| t.turn.as_ref());
         let state = if thread.is_some_and(|t| t.needs_sync()) {
             "reconnecting"
         } else {
             &row.state
         };
-        let mut data = json!({"id":row.id,"seq":row.seq,"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
+        let mut data = json!({"id":row.id,"session":row.key,"title":session.map(|t|&t.session.title),
+            "progress":turn.filter(|t|t.busy).map(|t|&t.progress),"seq":row.seq,"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
             "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
             "steers":row.steers,"turn":turn.map(|r|&r.id),
             "approval":turn.and_then(|r|r.approvals.front()).map(|a|json!({"id":a.id,"text":a.text})),

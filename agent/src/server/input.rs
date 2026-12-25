@@ -10,8 +10,12 @@ use std::sync::Arc;
 pub enum Action {
     Pair,
     Disconnect,
+    Notifications,
+    Subscribe,
     Draft,
     History,
+    PinPreview,
+    Pin,
     Message,
     Image,
     File,
@@ -45,10 +49,12 @@ pub struct Input {
     #[serde(default)]
     pub key: String,
     pub anchor: Option<String>,
+    pub subscription: Option<web_push::SubscriptionInfo>,
     #[serde(default)]
     pub code: String,
     #[serde(default)]
     pub before: String,
+    pub pinned: Option<String>,
     #[serde(default)]
     pub index: usize,
     #[serde(default)]
@@ -77,6 +83,26 @@ const GO_AHEAD: &str = "Yes, go ahead.";
 
 impl Host {
     pub async fn conversation(&self, input: &mut Input) -> Result<()> {
+        if let Some(key) = input.pinned.take() {
+            let mut store = self.store.lock();
+            let pin = store
+                .pins
+                .get(&key)
+                .context("This conversation is no longer pinned.")?
+                .clone();
+            input.parent = store.feed.latest.get(&key).cloned().unwrap_or_default();
+            let thread = store.threads.entry(key.clone()).or_default();
+            if thread.session.key.is_empty() {
+                thread.session = crate::turn::Session {
+                    key: key.clone(),
+                    cwd: pin.cwd,
+                    title: pin.title,
+                    ..Default::default()
+                };
+            }
+            input.key = key;
+            return route(input, thread);
+        }
         let explicit = !input.key.is_empty();
         let reaction = explicit && input.text.trim() == GO_AHEAD && input.shared.is_none();
         let resolved = if reaction {
@@ -90,7 +116,7 @@ impl Host {
         let row = if let Some(row) = &resolved {
             row
         } else {
-            let (_, folder, message) = self.config.destination("", &input.text)?;
+            let (_, _, message) = self.config.destination("", &input.text)?;
             if message != input.text.trim() {
                 return Ok(());
             }
@@ -102,7 +128,11 @@ impl Host {
                     None => return Ok(()),
                 },
             };
-            if folder != self.config.home && folder.to_string_lossy() != row.cwd {
+            if self
+                .config
+                .project(message)
+                .is_some_and(|folder| folder.to_string_lossy() != row.cwd)
+            {
                 return Ok(());
             }
             row
@@ -123,24 +153,13 @@ impl Host {
                 input.quote = source.chars().take(8000).collect();
             }
         }
-        if input.text.split_whitespace().next() == Some("/goal") {
-            input.expected_goal = row.goal.clone();
-        } else if let Some(t) = store.threads.get(&row.key) {
-            ensure!(!t.needs_sync(), "Reconnecting. Try again shortly.");
-            if t.session.busy {
-                ensure!(
-                    t.owned(),
-                    "Wait for the other client to finish this request."
-                );
-                ensure!(
-                    row.key.starts_with("codex"),
-                    "Wait for the answer or stop this request first."
-                );
-                input.action = Action::Queue;
-                input.turn = t.turn.as_ref().map(|r| r.id.clone());
-            }
-        }
-        Ok(())
+        route(
+            input,
+            store
+                .threads
+                .get(&row.key)
+                .context("Conversation unavailable.")?,
+        )
     }
 
     pub async fn handle(self: &Arc<Self>, mut input: Input) -> Result<Value> {
@@ -194,4 +213,24 @@ impl Host {
         }
         Ok(json!({}))
     }
+}
+fn route(input: &mut Input, t: &crate::turn::Thread) -> Result<()> {
+    if input.text.split_whitespace().next() == Some("/goal") {
+        input.expected_goal = t.goal.clone();
+    } else {
+        ensure!(!t.needs_sync(), "Reconnecting. Try again shortly.");
+        if t.session.busy {
+            ensure!(
+                t.owned(),
+                "Wait for the other client to finish this request."
+            );
+            ensure!(
+                input.key.starts_with("codex"),
+                "Wait for the answer or stop this request first."
+            );
+            input.action = Action::Queue;
+            input.turn = t.turn.as_ref().map(|r| r.id.clone());
+        }
+    }
+    Ok(())
 }

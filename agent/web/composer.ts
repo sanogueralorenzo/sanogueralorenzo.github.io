@@ -20,7 +20,7 @@ const fileBox = $('#file'),
   target = $('#target'),
   send = $<HTMLButtonElement>('#send')
 const draft = JSON.parse(localStorage.draft || '{}')
-let reply: { id: string; text: string; user: boolean } | undefined = draft.reply
+let reply: { id?: string; pinned?: string; text: string; user: boolean } | undefined = draft.reply
 let request: string | undefined = draft.request
 let anchor: string | undefined
 let attachment: File | undefined
@@ -53,6 +53,12 @@ function showTarget() {
   const title = el('span', '', 'Reply · ' + reply.text)
   icon(target, 'Reply', Reply)
   target.append(title, button('Cancel reply', clearTarget, X))
+}
+export function shortcut(pinned: string, name: string) {
+  reply = { pinned, text: name, user: false }
+  showTarget()
+  changed()
+  text.focus()
 }
 export function respond(row: Row, user = false) {
   reply = { id: row.id, text: previewText(user ? row.text : row.answer), user }
@@ -100,7 +106,9 @@ async function attach(file?: File) {
   if (file)
     await cache.put(
       '/file',
-      new Response(file, { headers: { 'Content-Type': file.type, 'X-Name': encodeURIComponent(file.name) } }),
+      new Response(file, {
+        headers: { 'Content-Type': file.type, 'X-Name': encodeURIComponent(file.name) },
+      }),
     )
   else await cache.delete('/file')
 }
@@ -109,7 +117,8 @@ export async function deliver(action: string, fields: object, id = crypto.random
   try {
     return await api(action, body)
   } catch (e) {
-    if (e instanceof TypeError || e instanceof DOMException) return await api('receipt', { request: id })
+    if (e instanceof TypeError || e instanceof DOMException)
+      return await api('receipt', { request: id })
     throw e
   }
 }
@@ -123,6 +132,7 @@ async function submit() {
   const fields = {
     text: text.value.trim() || 'Review this attachment.',
     key: reply?.id,
+    pinned: reply?.pinned,
     anchor,
     replyToUser: reply?.user,
   }
@@ -222,7 +232,9 @@ async function record(dictate: boolean) {
       try {
         if (!dictate) {
           await attach(
-            new File([blob], 'Recording.' + (mime === 'audio/mp4' ? 'm4a' : mime.slice(6)), { type: mime }),
+            new File([blob], 'Recording.' + (mime === 'audio/mp4' ? 'm4a' : mime.slice(6)), {
+              type: mime,
+            }),
           )
           return
         }
@@ -318,7 +330,9 @@ export async function initComposer(share: string | null) {
     if (cached) {
       const blob = await cached.blob()
       const saved = request
-      await attach(new File([blob], decodeURIComponent(cached.headers.get('X-Name')!), { type: blob.type }))
+      await attach(
+        new File([blob], decodeURIComponent(cached.headers.get('X-Name')!), { type: blob.type }),
+      )
       request = saved
       refresh()
     }

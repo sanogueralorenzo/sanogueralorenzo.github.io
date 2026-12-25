@@ -1,5 +1,9 @@
 export type Goal = { status: string; objective: string; createdAt: number }
+export type Shortcut = { key: string; title: string }
 export type Row = {
+  session: string
+  title: string
+  progress?: string
   seq: number
   id: string
   text: string
@@ -24,10 +28,12 @@ export type Row = {
 export type Updates = {
   items: Row[]
   before?: string
-  reset?: boolean
   more?: boolean
-  computer?: string
   problem?: string
+  pins?: Shortcut[]
+  active: boolean
+  reset?: boolean
+  computer?: string
 }
 export function forget() {
   localStorage.removeItem('device')
@@ -61,14 +67,19 @@ export function watch(update: (changes: Updates) => void, status: (s: string) =>
   let controller: AbortController | undefined
   let tries = 0
   let retry = 0
-  async function connect() {
+  function sleep() {
     controller?.abort()
+    controller = undefined
     clearTimeout(retry)
+  }
+  async function connect() {
+    sleep()
+    if (document.hidden || !navigator.onLine) return
     const active = (controller = new AbortController())
     let timer = 0
     function heartbeat() {
       clearTimeout(timer)
-      timer = window.setTimeout(() => active.abort(), 48000)
+      timer = window.setTimeout(() => active.abort(), 65000)
     }
     try {
       heartbeat()
@@ -87,6 +98,7 @@ export function watch(update: (changes: Updates) => void, status: (s: string) =>
           if (!line) continue
           const data: Updates = JSON.parse(line)
           tries = 0
+          if (!data.active) clearTimeout(timer)
           status(data.problem || '')
           update(data)
         }
@@ -102,11 +114,11 @@ export function watch(update: (changes: Updates) => void, status: (s: string) =>
     }
   }
   window.addEventListener('online', connect)
+  window.addEventListener('offline', sleep)
+  window.addEventListener('pagehide', sleep)
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) connect()
   })
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) connect()
-  })
+  document.addEventListener('visibilitychange', connect)
   connect()
 }

@@ -9,7 +9,7 @@ const shell = [
   '/192.png',
   '/512.png',
 ]
-const version = 'agent-10'
+const version = 'agent-11'
 self.addEventListener('install', (e) =>
   e.waitUntil(
     caches
@@ -43,4 +43,28 @@ self.addEventListener('fetch', (e) => {
   } else if (req.method === 'GET' && shell.includes(u.pathname)) {
     e.respondWith(fetch(req).catch(() => caches.match(u.pathname)))
   }
+})
+self.addEventListener('push', (event) => {
+  const { status, title, id } = event.data.json()
+  event.waitUntil(
+    self.registration.showNotification('Agent · ' + status, {
+      body: title,
+      icon: '/192.png',
+      tag: id,
+      data: id,
+    }),
+  )
+})
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const id = event.notification.data
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window' })
+      if (windows.length) {
+        const client = await windows[0].focus()
+        client.postMessage({ message: id })
+      } else await self.clients.openWindow('/?message=' + encodeURIComponent(id))
+    })(),
+  )
 })

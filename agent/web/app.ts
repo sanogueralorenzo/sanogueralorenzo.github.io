@@ -1,8 +1,10 @@
 import { ArrowDown, Ellipsis, LogOut } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { initComposer } from './composer'
-import { message } from './messages'
-import { $, icon, el, button, sheet, toast } from './ui'
+import { label, setPins } from './pins'
+import { notifications } from './notifications'
+import { message, showReference } from './messages'
+import { $, icon, el, button, sheet, toast, dialog } from './ui'
 
 const main = $('main'),
   feed = $('#feed'),
@@ -15,10 +17,26 @@ const share = new URL(location.href).searchParams.get('share')
 let computer = '',
   loaded = false,
   expanded = false,
-  cursor = ''
+  cursor = '',
+  attention = new URL(location.href).searchParams.get('message')
+function locate() {
+  if (!loaded || !attention || document.hidden) return
+  void showReference(attention).catch(toast)
+  attention = null
+}
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  attention = e.data.message
+  locate()
+})
 document.addEventListener('pointerdown', ({ target }) => {
   const open = feed.querySelector('.revealed')
-  if (open && target instanceof Node && !open.contains(target)) open.classList.remove('revealed')
+  if (
+    open &&
+    target instanceof Node &&
+    !open.contains(target) &&
+    !(target instanceof Element && target.closest('.context'))
+  )
+    open.classList.remove('revealed')
 })
 feed.addEventListener('click', (event) => {
   if (event.pointerType !== 'touch' && matchMedia('(hover: hover)').matches) return
@@ -37,6 +55,7 @@ function nearBottom() {
 function render(data: Updates, prepend = false) {
   const follow = nearBottom() || !loaded
   const before = main.scrollHeight - main.scrollTop
+  if (data.pins) setPins(data.pins)
   if (data.computer) computer = data.computer
   if (data.reset && loaded && (!data.before || !rows.has(data.before))) {
     feed.replaceChildren(earlier)
@@ -61,7 +80,8 @@ function render(data: Updates, prepend = false) {
     node.dataset.seq = String(row.seq)
     if (previous) {
       const open = previous.querySelector<HTMLElement>('.revealed')?.dataset.message
-      if (open) node.querySelector(`[data-message="${CSS.escape(open)}"]`)?.classList.add('revealed')
+      if (open)
+        node.querySelector(`[data-message="${CSS.escape(open)}"]`)?.classList.add('revealed')
       previous.replaceWith(node)
     } else {
       let next = earlier.nextElementSibling
@@ -76,7 +96,8 @@ function render(data: Updates, prepend = false) {
     const first = rows.get(cursor)
     if (!expanded && first) {
       for (const [id, row] of rows) {
-        if (row.seq >= first.seq || row.state === 'working' || row.state === 'reconnecting') continue
+        if (row.seq >= first.seq || row.state === 'working' || row.state === 'reconnecting')
+          continue
         rows.delete(id)
         document.getElementById('m-' + id)?.remove()
       }
@@ -95,11 +116,24 @@ function render(data: Updates, prepend = false) {
   }
   const working = [...rows.values()].filter((r) => r.state === 'working')
   active.hidden = !working.length
-  active.textContent = working.some((r) => r.approval) ? 'Approval needed' : 'Working'
-  active.onclick = () =>
-    document
-      .getElementById('m-' + (working.find((r) => r.approval) || working[0]).id)
-      ?.scrollIntoView({ block: 'center' })
+  active.textContent = working.some((r) => r.approval)
+    ? 'Approval needed'
+    : working.length > 1
+      ? working.length + ' working'
+      : 'Working'
+  active.onclick = () => {
+    const jumpTo = (row: Row) => {
+      dialog.close()
+      document.getElementById('m-' + row.id)?.scrollIntoView({ block: 'center' })
+    }
+    if (working.length === 1) return jumpTo(working[0])
+    sheet(
+      'In progress',
+      ...working.map((r) =>
+        button((r.approval ? 'Approval · ' : '') + label(r.session, r.title), () => jumpTo(r)),
+      ),
+    )
+  }
   $('#empty').hidden = !!rows.size
   if (prepend) main.scrollTop = main.scrollHeight - before
   else if (follow) {
@@ -112,6 +146,7 @@ function render(data: Updates, prepend = false) {
     }
   }
   loaded = true
+  locate()
 }
 earlier.onclick = async () => {
   try {
@@ -139,7 +174,12 @@ settings.onclick = () => {
     LogOut,
     true,
   )
-  sheet('Agent', el('p', '', computer ? 'Connected to ' + computer : location.host), disconnect)
+  sheet(
+    'Agent',
+    el('p', '', computer ? 'Connected to ' + computer : location.host),
+    notifications(),
+    disconnect,
+  )
 }
 function start() {
   main.hidden = $('footer').hidden = settings.hidden = false

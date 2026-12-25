@@ -23,6 +23,7 @@ struct Agent {
 enum Output {
     Assistant {
         uuid: String,
+        message: serde_json::Value,
     },
     Result {
         is_error: Option<bool>,
@@ -119,8 +120,32 @@ pub async fn send(
             let Ok(v) = serde_json::from_str::<Output>(&line) else {
                 continue;
             };
-            if let Output::Assistant { uuid: value } = v {
+            if let Output::Assistant {
+                uuid: value,
+                message,
+            } = v
+            {
                 uuid = value;
+                if let Some(name) = message["content"]
+                    .as_array()
+                    .and_then(|items| items.iter().find(|v| v["type"] == "tool_use"))
+                    .and_then(|v| v["name"].as_str())
+                {
+                    let progress = match name {
+                        "Read" | "Glob" | "Grep" => "Reading files",
+                        "Write" | "Edit" | "MultiEdit" => "Editing files",
+                        "Bash" => "Running a command",
+                        "WebSearch" | "WebFetch" => "Searching the web",
+                        _ => "Using a tool",
+                    };
+                    let mut store = host.store.lock();
+                    if let Some(turn) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut())
+                        && turn.progress != progress
+                    {
+                        turn.progress = progress.into();
+                        store.changed(&key, false);
+                    }
+                }
             } else if let Output::Result { is_error, result } = v {
                 if is_error == Some(true) {
                     error = result.unwrap_or_else(|| "Claude could not finish.".into());

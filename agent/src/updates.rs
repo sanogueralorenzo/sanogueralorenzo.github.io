@@ -13,7 +13,7 @@ impl Host {
             let mut since = 0;
             loop {
                 changes.borrow_and_update();
-                let message = {
+                let (message, active) = {
                     let store = self.store.lock();
                     let rows = &store.feed.rows;
                     let start = rows.len().saturating_sub(PAGE);
@@ -27,7 +27,9 @@ impl Host {
                         })
                         .map(|(_, row)| store.view(row, since))
                         .collect::<Vec<_>>();
+                    let active = store.threads.values().any(|t| t.watching());
                     let mut data = json!({
+                        "active":active,
                         "items": items, "problem": store.feed.failure,
                         "before": rows.get_index(start).map(|(id, _)| id), "more": start > 0
                     });
@@ -35,13 +37,20 @@ impl Host {
                         data["reset"] = true.into();
                         data["computer"] = json!(self.computer);
                     }
+                    if since < store.pins_changed {
+                        data["pins"] = json!(store.shortcuts());
+                    }
                     since = store.version;
-                    data.to_string() + "\n"
+                    (data.to_string() + "\n", active)
                 };
                 yield message;
                 loop {
-                    match timeout(Duration::from_secs(8), changes.changed()).await {
-                        Err(_) => { yield "\n".into(); self.recent().await; },
+                    if !active {
+                        if changes.changed().await.is_err() { return; }
+                        break;
+                    }
+                    match timeout(Duration::from_secs(45), changes.changed()).await {
+                        Err(_) => yield "\n".into(),
                         Ok(Ok(())) => break,
                         Ok(Err(_)) => return,
                     }

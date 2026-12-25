@@ -9,12 +9,13 @@ use crate::{
 use anyhow::{Context, Result};
 use futures_util::future::join_all;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
 pub struct History {
     checked: u64,
-    seen: HashMap<String, u64>,
+    pub(super) dirty: HashSet<String>,
+    pub(super) seen: HashMap<String, u64>,
     pending: HashMap<String, Session>,
     more: HashMap<String, (u64, String)>,
 }
@@ -129,7 +130,17 @@ impl Store {
             }
             if head {
                 row.goal = goal.clone();
-                self.threads.insert(key.clone(), row.thread(local));
+                self.threads.insert(
+                    key.clone(),
+                    row.thread(
+                        local,
+                        if session.title.is_empty() {
+                            crate::turn::title(&row.text)
+                        } else {
+                            session.title.clone()
+                        },
+                    ),
+                );
                 self.feed.latest.insert(key.clone(), row.id.clone());
                 head = false;
             }
@@ -176,7 +187,9 @@ impl Host {
             Ok((turns, next, goal))
         } else {
             let config = &self.config.providers[provider];
-            let (turns, next, cwd) = claude::turns(&config.home, id, cursor, PAGE + 1).await?;
+            let (turns, next, cwd, title) =
+                claude::turns(&config.home, id, cursor, PAGE + 1).await?;
+            session.title = title;
             if !cwd.is_empty() {
                 session.cwd = cwd;
             }
@@ -189,13 +202,15 @@ impl Host {
         let checked = now();
         let mut failed = false;
         if before.is_none() {
-            if checked.saturating_sub(history.checked) < 2000 {
+            if history.dirty.is_empty() && checked.saturating_sub(history.checked) < 2000 {
                 return Ok(());
             }
+            let changed = std::mem::take(&mut history.dirty);
             let lists = join_all(
                 self.config
                     .providers
                     .keys()
+                    .filter(|name| changed.is_empty() || changed.contains(*name))
                     .map(|name| async move { (name, self.list(name, None).await) }),
             )
             .await;

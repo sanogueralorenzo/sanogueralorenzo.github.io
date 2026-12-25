@@ -15,6 +15,7 @@ use tokio::sync::oneshot;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Session {
+    pub title: String,
     pub key: String,
     pub cwd: String,
     pub updated: u64,
@@ -43,6 +44,7 @@ pub struct Turn {
     pub question: String,
     pub steers: Vec<String>,
     pub answer: String,
+    pub progress: String,
     pub images: Vec<Image>,
     pub busy: bool,
     pub stopped: bool,
@@ -52,6 +54,16 @@ pub struct Turn {
     pub approvals: VecDeque<Approval>,
     pub interrupt: Option<oneshot::Sender<()>>,
     pub interruptible: bool,
+}
+
+pub fn title(text: &str) -> String {
+    text.split_whitespace()
+        .take(16)
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(96)
+        .collect()
 }
 
 impl Turn {

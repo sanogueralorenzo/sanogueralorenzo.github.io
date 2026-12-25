@@ -6,6 +6,8 @@ mod delivery;
 mod dictation;
 mod feed;
 mod mock;
+mod pins;
+mod push;
 mod queue;
 mod server;
 mod service;
