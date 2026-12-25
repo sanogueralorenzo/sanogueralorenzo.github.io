@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock model · Agent</title>
+<style>
+:root { color-scheme: light dark; --bg: #f8f8f5; --paper: #fff; --ink: #22241f; --muted: #646860; --line: #dedfd8; --accent: #bf4425; --live: #298061 }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #191a18; --paper: #242522; --ink: #f4f4ee; --muted: #b7bab0; --line: #3f423b; --accent: #ff9777; --live: #71cdaa }
+}
+* { box-sizing: border-box }
+body { margin: 0 auto; max-width: 730px; padding: 30px 20px; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui }
+header, .row, footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
+header { margin-bottom: 24px }
+h1 { margin: 0; font-size: 21px; letter-spacing: -.6px; font-weight: 620 }
+svg { color: var(--accent) }
+small, label, footer, summary, #output { color: var(--muted); font-size: 13px }
+button, input, select, textarea { font: inherit; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px }
+button { border-radius: 30px; font-size: 14px; font-weight: 550; cursor: pointer }
+button:hover:enabled { border-color: var(--ink) }
+button:disabled, fieldset[disabled] { opacity: .52; cursor: default }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+section { border-radius: 20px; border: 1px solid var(--line); background: var(--paper); padding: 20px }
+#prompt { font-weight: 560; font-size: 17px; margin: 8px 0 4px; overflow-wrap: anywhere }
+#output { overflow-wrap: anywhere; white-space: pre-wrap; max-height: 135px; overflow: auto }
+#status { font-size: 13px; color: var(--live); font-weight: 600 }
+#status::before { content: '●'; margin-right: 6px; font-size: 10px }
+hr { border: none; border-top: 1px solid var(--line); margin: 18px 0 }
+#open, #stream { color: var(--paper); background: var(--ink); border-color: transparent }
+#open { margin-left: auto }
+#stream { min-width: 90px }
+#fail, #error { color: var(--accent) }
+#approve { margin-left: auto }
+select, textarea { width: 100%; margin: 6px 0; font-size: 15px }
+textarea { display: block; resize: vertical; line-height: 1.4; background: var(--bg) }
+input[type=number] { width: 96px; margin-left: 4px; font-variant-numeric: tabular-nums }
+input[type=checkbox] { accent-color: var(--ink); vertical-align: middle }
+.timing { margin: 12px 0 22px }
+#controls details { margin-top: 14px }
+#objective { flex: 1; min-width: 12em }
+footer { justify-content: space-between; padding: 14px 4px }
+footer button { background: transparent }
+summary { cursor: pointer; padding: 5px }
+pre { color: var(--muted); font: 12px/1.75 ui-monospace, monospace; white-space: pre-wrap }
+#error:empty { display: none }
+@media (max-width: 520px) { section { padding: 14px } body { padding: 18px 12px } #approve { margin-left: 0 } }
+</style>
+</head>
+<body>
+<header>
+  <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 13v3m5-8v12m6-17v22m6-16v10m5-7v4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+  <h1>Mock model</h1>
+  <button id="open">Open Agent ↗</button>
+  <button id="pair" hidden>Copy link</button>
+</header>
+<section>
+  <div id="status" role="status">Connecting</div>
+  <select id="requests" aria-label="Active model request" hidden></select>
+  <div id="prompt"></div>
+  <div id="output"></div>
+  <hr>
+  <fieldset id="controls" disabled>
+    <fieldset id="settings">
+      <label>Reply
+        <textarea id="text" rows="3" maxlength="6000">The first part is ready. I’m checking the remaining changes and will send the final result shortly.</textarea>
+      </label>
+      <div class="row timing">
+        <label>Delay (ms)<input type="number" id="delay" value="0" min="0" max="300000"></label>
+        <label>ms / word<input type="number" id="pace" value="250" min="20" max="10000"></label>
+        <label><input type="checkbox" id="complete"> Finish automatically</label>
+      </div>
+    </fieldset>
+    <div class="row">
+      <button id="stream">Stream</button>
+      <button id="finish">Finish</button>
+      <button id="approve" title="Ask for permission to run uname -s">Request approval</button>
+      <button id="fail">Fail</button>
+    </div>
+    <details>
+      <summary>Goal tools</summary>
+      <div class="row">
+        <input id="objective" aria-label="Goal objective" placeholder="Goal objective" maxlength="4000">
+        <button id="createGoal">Create goal</button>
+        <button id="completeGoal">Complete goal</button>
+      </div>
+    </details>
+  </fieldset>
+</section>
+<p role="alert" id="error"></p>
+<footer>
+  <span id="count">No active connections</span>
+  <button id="disconnect" disabled>Drop connections</button>
+</footer>
+<details><summary>Activity</summary><pre id="history"></pre></details>
+<script>
+const el = id => document.getElementById(id)
+const list = el('requests')
+let pending = []
+let selected
+function render() {
+  selected = pending.find(item => item.id === list.value) || pending[0]
+  const status = selected?.status
+  el('status').textContent = status || 'Ready'
+  el('prompt').textContent = selected?.prompt || 'Waiting for a message'
+  el('output').textContent = selected ? selected.text || 'Stream a reply or choose an action below.' :
+    'Send a prompt in Agent. After an approval, respond to the tool result here.'
+  el('controls').disabled = !selected
+  el('settings').disabled = !!selected && status !== 'Waiting'
+  el('stream').textContent = status === 'Paused' ? 'Resume' : ['Streaming','Delayed'].includes(status) ? 'Pause' : 'Stream'
+}
+list.onchange = render
+const events = new EventSource('/mock/events')
+events.onmessage = ({data}) => {
+  const state = JSON.parse(data)
+  pending = state.requests
+  if (pending.map(r => r.id).join() !== Array.from(list.options, o => o.value).join()) {
+    list.replaceChildren(...pending.map(item => new Option(item.prompt, item.id)))
+    if (pending.some(r => r.id === selected?.id)) list.value = selected.id
+  }
+  list.hidden = pending.length < 2
+  el('count').textContent = state.connections + ' active connection' + (state.connections === 1 ? '' : 's')
+  el('disconnect').disabled = !state.connections
+  el('pair').hidden = false
+  el('history').textContent = state.history.join('\n')
+  render()
+}
+events.onerror = () => {
+  el('status').textContent = 'Control connection lost'
+  el('controls').disabled = true
+}
+async function command(action, fields = {}) {
+  el('error').textContent = ''
+  const res = await fetch('/mock', { method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({action, id: selected?.id, ...fields}) })
+  const result = await res.text()
+  if (!res.ok) throw Error(result)
+  return result
+}
+for (const button of document.querySelectorAll('button')) {
+  button.onclick = async () => {
+    try {
+      if (button.id === 'open') window.open(await command('pair'), '_blank', 'noopener')
+      else if (button.id === 'createGoal') await command('createGoal', {objective: el('objective').value})
+      else if (button.id === 'pair') {
+        await navigator.clipboard.writeText(await command('pair'))
+        button.textContent = 'Link copied'
+        setTimeout(() => button.textContent = 'Copy link', 2000)
+      } else if (button.id === 'stream' && selected?.status === 'Waiting') {
+        await command('stream', { text: el('text').value, pace: el('pace').valueAsNumber,
+          delay: el('delay').valueAsNumber, complete: el('complete').checked })
+      } else await command(button.id === 'stream' ? button.textContent.toLowerCase() : button.id)
+    } catch (error) { el('error').textContent = error.message }
+  }
+}
+</script>
+</body>
+</html>

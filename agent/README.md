@@ -1,23 +1,35 @@
 # Agent
 
-![Agent — a coordinator with read-only file access delegates work to workers and reviews their results](docs/banner.png)
+One conversation with your local Codex or Claude Code CLI, in a desktop or mobile browser. Agent Bridge stays independent.
 
-A local assistant that runs independent tasks in parallel, waits for dependencies, and preserves conversations and progress across restarts.
+On macOS or Linux, install stable Rust, Node.js 22+ with npm, and a signed-in Codex CLI. From this directory run the following with `~/.local/bin` on your PATH.
 
-**Setup (Node 26+)**
-
-```bash
-cd agent
-npm ci --ignore-scripts
-mkdir -p "$HOME/.local/bin"
-ln -s "$PWD/src/service.ts" "$HOME/.local/bin/agent"
+```sh
+./install.sh
+codex app-server daemon start
 agent start
+agent pair
 ```
 
-Install and sign in to at least one CLI on the Agent host with `codex login`, `claude auth login`, or `agy acp --login`. Open `http://127.0.0.1:4180` or run `npm run terminal` from `agent` while the service is running. Both clients share conversations and provider settings.
+Open the single-use link within five minutes. A paired device has access to your CLI’s permissions. Use `agent pair revoke` to disconnect all devices. Use `agent status` and `agent stop` to manage the host.
 
-Keep `~/.local/bin` on your `PATH`. `agent start` runs Agent in the background. Use `agent status` to check it and `agent stop` to shut it down. Background output goes to `~/.agent/service.log`.
+For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
-For native app control, install Codex Computer Use in the desktop app.
+Messages continue the latest exchange. Reply to an earlier message or select a passage and choose Quote. Thumbs-up sends “Yes, go ahead.” While Codex works, edit, remove or steer queued follow-ups. Type `/goal` followed by an objective to set a Codex goal.
 
-[Usage](docs/usage.md) · [Headless setup](docs/headless.md) · [Development](docs/development.md)
+Use **+** for a photo, video, recording or document. The mic dictates through ChatGPT with your Codex login. The square reviews a dictation and the arrow sends it. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
+
+Optional shortcuts in `~/.agent/config.json` start separate CLI work in the same list. For example, `claude mobile fix login` uses Claude Code in the mobile project. Restart Agent after changing this file.
+
+```json
+{
+  "commands": { "chat": "codex", "claude": "claude" },
+  "defaultCommand": "chat",
+  "projects": { "mobile": "~/Projects/mobile" },
+  "instances": { "work": { "codex": "~/.codex-work" } }
+}
+```
+
+Installation copies missing Agent Remote settings, device credentials and drafts. The first launch imports completed Agent exchanges. Original data stays in place.
+
+For an isolated local demo, run `agent mock`, open the printed controls URL and choose **Open Agent**. The isolated Codex app server sends requests to the mock on your computer. Stop it with Ctrl+C.

@@ -1,0 +1,30 @@
+[package]
+name = "agent"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+async-stream = "0.3"
+axum = "0.8"
+base64 = "0.22"
+futures-util = "0.3"
+hostname = "0.4"
+indexmap = { version = "2", features = ["serde"] }
+parking_lot = "0.12"
+qrcode = { version = "0.14", default-features = false }
+rand = "0.9"
+rusqlite = { version = "0.43", features = ["bundled"] }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+sha2 = "0.10"
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = "0.29"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+strip = true

@@ -1,0 +1,171 @@
+use crate::Host;
+use crate::{codex::goals::Goal, sharing};
+use anyhow::{Context, Result, bail, ensure};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum Action {
+    Pair,
+    Disconnect,
+    Draft,
+    History,
+    Watch,
+
+    Send,
+    Queue,
+    Redirect,
+    Receipt,
+    Approve,
+    Stop,
+    EditQueued,
+    RemoveQueued,
+    Steer,
+    DismissSteer,
+    EditGoal,
+    PauseGoal,
+    ResumeGoal,
+    ClearGoal,
+    #[serde(skip)]
+    ShowGoal,
+    #[serde(skip)]
+    SetGoal,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Input {
+    pub action: Action,
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub code: String,
+    #[serde(default)]
+    pub before: String,
+    #[serde(default)]
+    pub quote: String,
+    #[serde(default)]
+    pub text: String,
+    pub turn: Option<String>,
+    pub recovery_id: Option<String>,
+    pub queued_id: Option<String>,
+    pub expected_text: Option<String>,
+    pub request: Option<String>,
+    pub expected_goal: Option<Goal>,
+    pub shared: Option<sharing::Shared>,
+
+    #[serde(skip)]
+    pub parent: String,
+
+    pub approval_id: Option<String>,
+    #[serde(default)]
+    pub allow: bool,
+}
+
+impl Host {
+    pub fn conversation(&self, input: &mut Input) -> Result<()> {
+        ensure!(
+            input.quote.encode_utf16().count() <= 32000,
+            "Select a shorter quote."
+        );
+        let store = self.store.lock();
+        let feed = &store.feed;
+        let explicit = !input.key.is_empty();
+        let row = if explicit {
+            feed.rows
+                .get(&input.key)
+                .context("Original message unavailable.")?
+        } else {
+            let Some(row) = feed.rows.values().last() else {
+                return Ok(());
+            };
+            let (_, folder, message) = self.config.destination("", &input.text)?;
+            if message != input.text.trim()
+                || folder != self.config.home && folder.to_string_lossy() != row.cwd
+            {
+                return Ok(());
+            }
+            row
+        };
+        input.key = row.key.clone();
+        if explicit {
+            input.parent = row.id.clone();
+            if feed.latest.get(&row.key) != Some(&row.id) && input.quote.is_empty() {
+                let source = if row.answer.is_empty() {
+                    &row.text
+                } else {
+                    &row.answer
+                };
+                input.quote = source.chars().take(8000).collect();
+            }
+        }
+        if input.text.split_whitespace().next() == Some("/goal") {
+            input.expected_goal = row.goal.clone();
+        } else if let Some(t) = store.threads.get(&row.key) {
+            ensure!(!t.needs_sync(), "Reconnecting. Try again shortly.");
+            if t.session.busy {
+                ensure!(
+                    row.key.starts_with("codex"),
+                    "Wait for the answer or stop this request first."
+                );
+                input.action = Action::Queue;
+                input.turn = t.turn.as_ref().map(|r| r.id.clone());
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn handle(self: &Arc<Self>, mut input: Input) -> Result<Value> {
+        if input.action == Action::Draft {
+            let _guard = self.access.lock()?;
+            let path = self.access.0.join("unsent-draft.txt");
+            let draft = if path.exists() {
+                std::fs::read_to_string(&path)?
+            } else {
+                String::new()
+            };
+            if input.allow && !draft.is_empty() && draft == input.text {
+                std::fs::remove_file(path)?;
+            }
+            return Ok(json!({"text":draft}));
+        }
+        if !matches!(input.action, Action::Send | Action::Receipt) {
+            let store = self.store.lock();
+            let row = store
+                .feed
+                .rows
+                .get(&input.key)
+                .context("Request unavailable.")?;
+            ensure!(
+                store.feed.latest.get(&row.key) == Some(&row.id),
+                "This action is no longer available."
+            );
+            input.key = row.key.clone();
+        }
+        match input.action {
+            Action::Send | Action::Queue | Action::Redirect | Action::Receipt => {
+                return self.deliver(input).await;
+            }
+            Action::EditQueued | Action::RemoveQueued | Action::Steer | Action::DismissSteer => {
+                let host = self.clone();
+                tokio::spawn(async move { host.change_queue(input).await }).await??;
+            }
+            Action::PauseGoal | Action::ResumeGoal | Action::EditGoal | Action::ClearGoal => {
+                let goal = self
+                    .change_goal(
+                        &input.key,
+                        input.action,
+                        &input.text,
+                        input.expected_goal.as_ref(),
+                    )
+                    .await?;
+                return Ok(json!({"goal":goal}));
+            }
+            Action::Stop | Action::Approve => self.control(input).await?,
+            _ => bail!("This action is no longer available."),
+        }
+        Ok(json!({}))
+    }
+}

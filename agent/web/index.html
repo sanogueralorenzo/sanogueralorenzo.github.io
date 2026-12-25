@@ -1,14 +1,75 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#080807">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#fffefa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1d1d1a" media="(prefers-color-scheme: dark)" />
     <title>Agent</title>
-    <link rel="stylesheet" href="/app.css">
-    <link rel="stylesheet" href="/landing.css">
-    <script type="module" src="/app.js"></script>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/180.png" />
+    <link rel="stylesheet" href="/app.css" />
+    <script defer src="/app.js"></script>
   </head>
-  <body><div id="app" aria-live="polite"></div></body>
+  <body>
+    <header>
+      <a href="/" aria-label="Agent" id="home"
+        ><svg viewBox="-1 -1 102 98" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M0 68C11 51 25 43 48 42C22 37 7 24 2 10C26 11 45 22 57 34C48 22 44 10 46 1C60 6 71 17 76 31C89 33 98 42 100 55C100 61 92 63 82 63H74C69 72 58 89 35 95Q36 84 45 72C32 83 18 89 0 89Q7 76 23 66Q12 69 0 68Z"
+          />
+          <path
+            fill="var(--paper)"
+            d="M77.8 38.6L85.8 44.6Q89 47 85.8 49.4L77.8 55.4C74.6 57.8 71 53 74.2 50.6L79 47L74.2 43.4C71 41 74.6 36.2 77.8 38.6Z"
+          /></svg
+        >Agent</a
+      >
+      <button id="active" hidden></button>
+      <button id="settings" hidden aria-label="Settings"></button>
+    </header>
+    <section id="pair" hidden>
+      <h1>Connect to Agent</h1>
+      <p>
+        Run <code>agent pair</code> on your computer. For another device, use
+        <code>agent pair --tailscale</code> and open the link there.
+      </p>
+      <form id="link">
+        <input
+          aria-label="Pairing link"
+          type="password"
+          autocomplete="off"
+          placeholder="Paste pairing link"
+          required
+        /><button class="primary">Connect</button>
+      </form>
+    </section>
+    <main hidden tabindex="-1">
+      <section id="empty" hidden><h1>What can I do for you?</h1></section>
+      <div id="feed"><button id="earlier" hidden>Load earlier messages</button></div>
+    </main>
+    <footer hidden>
+      <button id="jump" aria-label="Latest messages" hidden></button>
+      <div id="status" role="status" hidden></div>
+      <form id="composer">
+        <div id="target" hidden></div>
+        <div id="file" hidden></div>
+        <div id="compose">
+          <button type="button" id="attach" aria-label="Add attachment"></button>
+          <textarea
+            rows="1"
+            placeholder="Message Agent…"
+            aria-label="Message Agent"
+            maxlength="32000"
+          ></textarea>
+          <button type="button" id="mic" aria-label="Dictate"></button>
+          <button class="primary" id="send" aria-label="Send" hidden></button>
+        </div>
+        <div id="record" hidden></div>
+      </form>
+    </footer>
+    <dialog><div id="sheet"></div></dialog>
+    <div id="toast" role="alert" hidden></div>
+  </body>
 </html>

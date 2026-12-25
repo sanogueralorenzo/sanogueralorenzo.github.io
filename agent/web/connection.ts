@@ -1,0 +1,102 @@
+export type Goal = { status: string; objective: string; createdAt: number }
+export type Row = {
+  id: string
+  text: string
+  answer: string
+  quote: string
+  steers: string[]
+  state: string
+  error: string
+  file: string
+  parent: string
+  created: number
+  canStop: boolean
+  turn: string | null
+  codex: boolean
+  approval?: { id: string; text: string }
+  goal?: Goal
+  queue?: { id: string; text: string; editable: boolean }[]
+  recovery?: { id: string; text: string }
+}
+export type Updates = { items: Row[]; reset?: boolean; more?: boolean; computer?: string; problem?: string }
+export function forget() {
+  localStorage.removeItem('device')
+  localStorage.removeItem('draft')
+  void window.caches?.delete('draft')
+  void window.caches?.delete('sharing')
+  location.replace('/')
+}
+export async function post(action: string, data: object = {}, signal?: AbortSignal) {
+  const audio = data instanceof Blob
+  const res = await fetch(audio ? '/dictate' : '/api', {
+    method: 'POST',
+    cache: 'no-store',
+    signal,
+    headers: {
+      'Content-Type': audio ? data.type.split(';')[0] : 'application/json',
+      Authorization: 'Bearer ' + (localStorage.device || ''),
+    },
+    body: audio ? data : JSON.stringify({ action, ...data }),
+  })
+  if (!res.ok) {
+    if (res.status === 401 && action !== 'pair') forget()
+    throw Error((await res.json().catch(() => null))?.error || 'Could not reach Agent.')
+  }
+  return res
+}
+export async function api(action: string, data: object = {}) {
+  return (await post(action, data, AbortSignal.timeout(100000))).json()
+}
+export function watch(update: (changes: Updates) => void, status: (s: string) => void) {
+  let controller: AbortController | undefined
+  let tries = 0
+  let retry = 0
+  async function connect() {
+    controller?.abort()
+    clearTimeout(retry)
+    const active = (controller = new AbortController())
+    let timer = 0
+    function heartbeat() {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => active.abort(), 48000)
+    }
+    try {
+      heartbeat()
+      const response = await post('watch', {}, active.signal)
+      const reader = response.body!.getReader()
+      const decoder = new TextDecoder()
+      let buf = ''
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        heartbeat()
+        buf += decoder.decode(value, { stream: true })
+        const lines = buf.split('\n')
+        buf = lines.pop()!
+        for (const line of lines) {
+          if (!line) continue
+          const data: Updates = JSON.parse(line)
+          tries = 0
+          status(data.problem || '')
+          update(data)
+        }
+      }
+    } catch (e) {
+      if (!(e instanceof TypeError) && !active.signal.aborted) console.error(e)
+    } finally {
+      clearTimeout(timer)
+      if (controller === active) {
+        status('Reconnecting… Your draft is saved on this device.')
+        retry = window.setTimeout(connect, Math.min(15000, 500 * 2 ** tries++))
+      }
+    }
+  }
+  window.addEventListener('online', connect)
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) connect()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) connect()
+  })
+  connect()
+}

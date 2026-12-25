@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Agent",
+  "short_name": "Agent",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#fffefa",
+  "background_color": "#fffefa",
+  "icons": [
+    { "src": "/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "text": "text",
+      "title": "title",
+      "url": "url",
+      "files": [
+        { "name": "file", "accept": ["image/*", "audio/*", "video/*", "application/pdf", "text/*", ".docx"] }
+      ]
+    }
+  }
+}
