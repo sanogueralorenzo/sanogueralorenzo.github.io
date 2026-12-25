@@ -14,6 +14,7 @@ pub enum Action {
     Subscribe,
     Draft,
     History,
+    Directory,
     Chat,
     Pin,
     Message,
@@ -53,6 +54,8 @@ pub struct Input {
     pub code: String,
     #[serde(default)]
     pub before: String,
+    #[serde(default)]
+    pub since: u64,
     pub session: Option<String>,
     #[serde(default)]
     pub index: usize,

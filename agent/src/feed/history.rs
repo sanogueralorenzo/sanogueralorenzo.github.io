@@ -241,23 +241,54 @@ impl Host {
         }
     }
 
+    pub async fn directory(&self, since: u64) -> Value {
+        let lists = join_all(
+            self.config
+                .providers
+                .iter()
+                .map(|(name, config)| async move {
+                    if let Some(api) = self.codex.get(name) {
+                        api.directory(None, since).await
+                    } else {
+                        let mut catalog = self.pin_sync.lock().await;
+                        claude::directory(name, &config.home, &mut catalog, since).await
+                    }
+                }),
+        )
+        .await;
+        let incomplete = lists.iter().any(Result::is_err);
+        let items = lists.into_iter().flatten().flatten().map(|s| {
+            let (project, configured) = self.config.project_label(&s.cwd);
+            json!({"key":s.key, "title":s.title, "project":project, "configuredProject":configured, "updated":s.updated})
+        }).collect::<Vec<_>>();
+        json!({"items":items,"incomplete":incomplete})
+    }
+
     pub async fn chat(&self, key: &str) -> Result<Value> {
         let mut history = self.paging.lock().await;
         let cached = self.store.lock().feed.latest.contains_key(key);
         if !cached || history.pending.contains_key(key) {
-            let mut session = if let Some(session) = history.pending.get(key) {
-                session.clone()
+            let known = history
+                .pending
+                .get(key)
+                .cloned()
+                .or_else(|| self.store.lock().pins.get(key).cloned());
+            let mut session = if let Some(session) = known {
+                session
             } else {
-                let (provider, _) = key.split_once(':').context("Missing provider.")?;
-                if !self.store.lock().pins.contains_key(key) {
-                    self.refresh_pins(provider).await;
+                let (provider, id) = key.split_once(':').context("Missing provider.")?;
+                if let Some(api) = self.codex.get(provider) {
+                    api.session(id).await?
+                } else {
+                    anyhow::ensure!(
+                        self.config.providers.contains_key(provider),
+                        "Provider unavailable."
+                    );
+                    Session {
+                        key: key.into(),
+                        ..Default::default()
+                    }
                 }
-                self.store
-                    .lock()
-                    .pins
-                    .get(key)
-                    .context("Conversation unavailable. Select another chat.")?
-                    .clone()
             };
             let (turns, next, goal) = self.turns(&mut session, None).await?;
             let mut store = self.store.lock();

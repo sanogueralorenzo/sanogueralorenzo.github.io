@@ -61,8 +61,7 @@ impl Host {
                 seen.remove(&format!("{provider}:{id}"));
                 claude::pin(home, id, add).await?;
             }
-            let previous = self.store.lock().pins.clone();
-            claude::pins(provider, home, &mut seen, &previous).await?
+            claude::pins(provider, home, &mut seen).await?
         };
         let prefix = format!("{provider}:");
         let mut store = self.store.lock();

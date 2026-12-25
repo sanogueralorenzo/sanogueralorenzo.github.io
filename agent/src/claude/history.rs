@@ -67,6 +67,44 @@ pub(super) fn transcript(home: &Path, id: &str) -> Result<PathBuf> {
         .context("Missing Claude transcript.")
 }
 
+pub(super) fn message(entry: &Value, title: &mut String, cwd: &mut String) -> Option<String> {
+    if let Some(name) = entry["customTitle"]
+        .as_str()
+        .or_else(|| entry["aiTitle"].as_str())
+    {
+        *title = crate::turn::title(name);
+    }
+    if entry["isSidechain"] == true
+        || entry["isMeta"] == true
+        || entry["message"]["stop_reason"] == "tool_use"
+    {
+        return None;
+    }
+    let content = &entry["message"]["content"];
+    let text = match content {
+        Value::String(text) => text.clone(),
+        Value::Array(parts) => parts
+            .iter()
+            .filter(|p| p["type"] == "text")
+            .filter_map(|p| p["text"].as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => return None,
+    };
+    if text.is_empty() {
+        return None;
+    }
+    if entry["type"] == "user" {
+        if title.is_empty() {
+            *title = crate::turn::title(&text);
+        }
+        if let Some(folder) = entry["cwd"].as_str() {
+            *cwd = folder.to_owned();
+        }
+    }
+    Some(text)
+}
+
 async fn read(
     home: &Path,
     id: &str,
@@ -88,42 +126,13 @@ async fn read(
             let Ok(entry) = serde_json::from_str::<Value>(&line?) else {
                 continue;
             };
-            if let Some(name) = entry["customTitle"]
-                .as_str()
-                .or_else(|| entry["aiTitle"].as_str())
-            {
-                title = crate::turn::title(name);
-            }
-            if entry["isSidechain"] == true
-                || entry["isMeta"] == true
-                || entry["message"]["stop_reason"] == "tool_use"
-            {
+            let Some(text) = message(&entry, &mut title, &mut cwd) else {
                 continue;
-            }
-            let content = &entry["message"]["content"];
-            let text = match content {
-                Value::String(text) => text.clone(),
-                Value::Array(parts) => parts
-                    .iter()
-                    .filter(|p| p["type"] == "text")
-                    .filter_map(|p| p["text"].as_str())
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-                _ => continue,
             };
-            if text.is_empty() {
-                continue;
-            }
             if entry["type"] == "user" {
                 if !current.id.is_empty() {
                     turns.push_front(current);
                     turns.truncate(limit + 1);
-                }
-                if title.is_empty() {
-                    title = crate::turn::title(&text);
-                }
-                if let Some(folder) = entry["cwd"].as_str() {
-                    cwd = folder.to_owned();
                 }
                 let created = OffsetDateTime::parse(
                     entry["timestamp"].as_str().context("Missing timestamp.")?,

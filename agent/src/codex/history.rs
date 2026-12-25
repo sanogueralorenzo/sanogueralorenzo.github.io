@@ -142,23 +142,73 @@ impl From<History> for Turn {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Listed {
+    name: Option<String>,
+    preview: String,
+    id: String,
+    cwd: String,
+    updated_at: u64,
+    parent_thread_id: Option<String>,
+}
+
+impl Listed {
+    fn session(self, provider: &str) -> Session {
+        Session {
+            key: format!("{provider}:{}", self.id),
+            title: crate::turn::title(self.name.as_deref().unwrap_or(&self.preview)),
+            cwd: self.cwd,
+            updated: self.updated_at * 1000 + 999,
+            ..Default::default()
+        }
+    }
+}
+
 impl Codex {
+    pub async fn session(self: &Arc<Self>, id: &str) -> Result<Session> {
+        #[derive(Deserialize)]
+        struct Reply {
+            thread: Listed,
+        }
+        let reply: Reply = self
+            .request("thread/read", json!({"threadId":id,"includeTurns":false}))
+            .await?;
+        ensure!(
+            reply.thread.parent_thread_id.is_none(),
+            "Conversation unavailable."
+        );
+        Ok(reply.thread.session(&self.name))
+    }
+
+    pub async fn directory(
+        self: &Arc<Self>,
+        section: Option<&str>,
+        since: u64,
+    ) -> Result<Vec<Session>> {
+        let mut cursor = None;
+        let mut sessions = vec![];
+        loop {
+            let (page, next) = self.sessions(cursor.as_deref(), 100, section).await?;
+            let done = page.last().is_some_and(|s| s.updated <= since);
+            sessions.extend(page.into_iter().filter(|s| s.updated > since));
+            let Some(next) = next.filter(|c| !c.is_empty() && !done) else {
+                return Ok(sessions);
+            };
+            ensure!(
+                cursor.as_ref() != Some(&next),
+                "Could not load older chats."
+            );
+            cursor = Some(next);
+        }
+    }
+
     pub async fn sessions(
         self: &Arc<Self>,
         cursor: Option<&str>,
         limit: usize,
         section: Option<&str>,
     ) -> Result<(Vec<Session>, Option<String>)> {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Listed {
-            name: Option<String>,
-            preview: String,
-            id: String,
-            cwd: String,
-            updated_at: u64,
-            parent_thread_id: Option<String>,
-        }
         let mut query = json!({
             "cursor":cursor, "limit":limit, "sortKey":"updated_at", "sortDirection":"desc",
             "modelProviders":[], "sourceKinds":["cli","vscode","appServer","exec","unknown"],
@@ -174,13 +224,7 @@ impl Codex {
             .data
             .into_iter()
             .filter(|t| t.parent_thread_id.is_none())
-            .map(|t| Session {
-                key: format!("{}:{}", self.name, t.id),
-                title: crate::turn::title(t.name.as_deref().unwrap_or(&t.preview)),
-                cwd: t.cwd,
-                updated: t.updated_at * 1000 + 999,
-                ..Default::default()
-            })
+            .map(|t| t.session(&self.name))
             .collect();
         Ok((sessions, page.next_cursor))
     }

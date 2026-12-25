@@ -1,4 +1,4 @@
-use super::history::{transcript, transcripts, turns};
+use super::history::{message, transcript, transcripts};
 use crate::turn::Session;
 use anyhow::{Context, Result, ensure};
 use std::{
@@ -10,53 +10,76 @@ use std::{
 };
 use tokio::{process::Command, time::timeout};
 
-async fn tag(path: PathBuf) -> Result<String> {
+pub type Catalog = HashMap<String, (Session, String)>;
+
+async fn inspect(path: PathBuf, mut session: Session) -> Result<(Session, String)> {
     tokio::task::spawn_blocking(move || {
         let mut reader = BufReader::new(File::open(path)?);
         let mut tag = String::new();
         let mut line = String::new();
         while reader.read_line(&mut line)? != 0 {
-            if line.contains("\"tag\"")
+            if (line.contains("\"tag\"")
+                || line.contains("\"customTitle\"")
+                || line.contains("\"aiTitle\"")
+                || (session.title.is_empty() || session.cwd.is_empty())
+                    && line.contains("\"user\""))
                 && let Ok(entry) = serde_json::from_str::<serde_json::Value>(&line)
-                && entry["type"] == "tag"
-                && let Some(value) = entry["tag"].as_str()
             {
-                tag = value.to_owned();
+                if entry["type"] == "tag" {
+                    tag = entry["tag"].as_str().unwrap_or_default().to_owned();
+                } else {
+                    message(&entry, &mut session.title, &mut session.cwd);
+                }
             }
             line.clear();
         }
-        Ok(tag)
+        Ok((session, tag))
     })
     .await?
 }
 
-pub async fn pins(
+async fn select(
     provider: &str,
     home: &Path,
-    seen: &mut HashMap<String, u64>,
-    previous: &crate::pins::Pins,
+    catalog: &mut Catalog,
+    include: impl Fn(&Session, &str) -> bool,
 ) -> Result<Vec<Session>> {
-    let mut pinned = vec![];
+    let mut selected = vec![];
     let mut checked = HashMap::new();
-    for (mut session, path) in transcripts(provider, home).await? {
-        checked.insert(session.key.clone(), session.updated);
-        if seen.get(&session.key) == Some(&session.updated) {
-            if let Some(pin) = previous.get(&session.key) {
-                pinned.push(pin.clone());
-            }
-            continue;
+    for (session, path) in transcripts(provider, home).await? {
+        let key = session.key.clone();
+        let (session, tag) = match catalog.remove(&key) {
+            Some((cached, tag)) if cached.updated == session.updated => (cached, tag),
+            _ => inspect(path, session).await?,
+        };
+        if include(&session, &tag) {
+            selected.push(session.clone());
         }
-        if tag(path).await?.eq_ignore_ascii_case("pinned") {
-            let id = session.key.split_once(':').unwrap().1;
-            let (_, _, cwd, title) = turns(home, id, None, 1).await?;
-            session.cwd = cwd;
-            session.title = title;
-            pinned.push(session);
-        }
+        checked.insert(key, (session, tag));
     }
     let prefix = format!("{provider}:");
-    seen.retain(|key, _| !key.starts_with(&prefix));
-    seen.extend(checked);
+    catalog.retain(|key, _| !key.starts_with(&prefix));
+    catalog.extend(checked);
+    Ok(selected)
+}
+
+pub async fn directory(
+    provider: &str,
+    home: &Path,
+    catalog: &mut Catalog,
+    since: u64,
+) -> Result<Vec<Session>> {
+    select(provider, home, catalog, |s, _| {
+        s.updated > since && !s.title.is_empty()
+    })
+    .await
+}
+
+pub async fn pins(provider: &str, home: &Path, catalog: &mut Catalog) -> Result<Vec<Session>> {
+    let mut pinned = select(provider, home, catalog, |_, tag| {
+        tag.eq_ignore_ascii_case("pinned")
+    })
+    .await?;
     pinned.sort_by_key(|s| std::cmp::Reverse(s.updated));
     Ok(pinned)
 }
@@ -65,7 +88,7 @@ pub async fn pin(home: &Path, id: &str, add: bool) -> Result<()> {
     let folder = home.to_owned();
     let session = id.to_owned();
     let path = tokio::task::spawn_blocking(move || transcript(&folder, &session)).await??;
-    let current = tag(path).await?;
+    let (_, current) = inspect(path, Session::default()).await?;
     let pinned = current.eq_ignore_ascii_case("pinned");
     if pinned == add {
         return Ok(());

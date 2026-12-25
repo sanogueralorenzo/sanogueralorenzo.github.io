@@ -216,6 +216,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             json!({"url":api.image(id,&row.turn,image).await?})
         }
         Action::History => host.history(&input.before).await?,
+        Action::Directory => host.directory(input.since).await,
         Action::Chat => host.chat(&input.key).await?,
         Action::Pin => host.pin(&input.key, input.allow).await?,
         _ => host.handle(input).await?,

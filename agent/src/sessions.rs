@@ -18,7 +18,7 @@ pub struct Host {
     pub config: Config,
     pub codex: HashMap<String, Arc<Codex>>,
     pub store: Mutex<Store>,
-    pub pin_sync: tokio::sync::Mutex<HashMap<String, u64>>,
+    pub pin_sync: tokio::sync::Mutex<crate::claude::Catalog>,
     pub paging: tokio::sync::Mutex<History>,
     pub receipts: Mutex<Receipts>,
     pub locks: Mutex<HashSet<String>>,

@@ -3,7 +3,7 @@ mod pins;
 use crate::Host;
 use anyhow::{Context, Result, ensure};
 pub use history::{exchange, sessions, turns};
-pub use pins::{pin, pins};
+pub use pins::{Catalog, directory, pin, pins};
 
 use serde::Deserialize;
 use std::{path::Path, process::Stdio, sync::Arc, time::Duration};

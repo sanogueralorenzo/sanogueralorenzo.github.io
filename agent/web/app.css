@@ -760,20 +760,64 @@ dialog::backdrop {
   backdrop-filter: blur(2px);
 }
 dialog:has(.chat-list) {
+  width: min(460px, 94vw);
   margin: auto auto max(14px, env(safe-area-inset-bottom));
 }
 .chat-list {
-  max-height: 60dvh;
+  height: min(55dvh, 540px, 90dvh - 140px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .chat-list h3 {
-  margin: 16px 8px 4px;
+  margin: 0;
+  padding: 12px 8px 4px;
   font: 600 13px/1.5 system-ui;
   color: var(--sub);
 }
-.chat-list h3:first-child {
+.chat-list p {
+  color: var(--sub);
+  font-size: 14px;
+}
+.chat-list :is(details, h3):not(:first-child) {
+  border-top: 1px solid var(--edge);
+  margin-top: 5px;
+  padding-top: 6px;
+}
+.chat-list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding-inline: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.chat-list summary::-webkit-details-marker {
+  display: none;
+}
+.chat-list summary svg {
+  width: 18px;
+  color: var(--sub);
+}
+.chat-list details[open] summary svg {
+  transform: rotate(90deg);
+}
+.chat-filters {
+  display: flex;
+  border-top: 1px solid var(--edge);
   margin-top: 8px;
+  padding-top: 8px;
+}
+.chat-filters button {
+  flex: 1;
+  min-height: 44px;
+  font-weight: 500;
+  border-radius: 24px;
+}
+.chat-filters [aria-pressed=true] {
+  background: var(--ink);
+  color: var(--paper);
 }
 .chat-list button {
   display: flex;
@@ -781,6 +825,7 @@ dialog:has(.chat-list) {
   -webkit-tap-highlight-color: transparent;
 }
 .chat-list > button,
+.chat-list details button,
 .pinned button:first-child {
   justify-content: flex-start;
   text-align: left;
@@ -796,7 +841,7 @@ dialog:has(.chat-list) {
 .pinned button:last-child {
   flex: 0 0 44px;
 }
-.pinned [aria-current] {
+.chat-list [aria-current] {
   background: var(--muted);
 }
 #sheet {

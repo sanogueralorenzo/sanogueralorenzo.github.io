@@ -30,18 +30,7 @@ impl Codex {
 
     pub async fn pins(self: &Arc<Self>) -> Result<Vec<Session>> {
         let section = self.pinned_section().await?;
-        let mut cursor = None;
-        let mut pins = vec![];
-        loop {
-            let (page, next) = self
-                .sessions(cursor.as_deref(), 100, Some(&section))
-                .await?;
-            pins.extend(page);
-            cursor = next.filter(|c| !c.is_empty());
-            if cursor.is_none() {
-                return Ok(pins);
-            }
-        }
+        self.directory(Some(&section), 0).await
     }
 
     pub async fn pin(self: &Arc<Self>, id: &str, add: bool) -> Result<()> {
