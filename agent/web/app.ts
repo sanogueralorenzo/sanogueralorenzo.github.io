@@ -14,6 +14,18 @@ const rows = new Map<string, Row>()
 const share = new URL(location.href).searchParams.get('share')
 let computer = '',
   loaded = false
+document.addEventListener('pointerdown', ({ target }) => {
+  const open = feed.querySelector('.revealed')
+  if (open && target instanceof Node && !open.contains(target)) open.classList.remove('revealed')
+})
+feed.addEventListener('click', (event) => {
+  if (event.pointerType !== 'touch' && matchMedia('(hover: hover)').matches) return
+  const target = event.target
+  if (!(target instanceof Element)) return
+  const message = target.closest('[data-message]')
+  if (target.closest('a, button')) message?.classList.remove('revealed')
+  else if (getSelection()?.isCollapsed) message?.classList.toggle('revealed')
+})
 function bottom() {
   main.scrollTop = main.scrollHeight
 }
@@ -34,8 +46,11 @@ function render(data: Updates, prepend = false) {
   for (const row of prepend ? data.items.reverse() : data.items) {
     const previous = document.getElementById('m-' + row.id)
     const node = message(row, rows.get(row.parent))
-    if (previous) previous.replaceWith(node)
-    else if (prepend) earlier.after(node)
+    if (previous) {
+      const open = previous.querySelector<HTMLElement>('.revealed')?.dataset.message
+      if (open) node.querySelector(`[data-message="${CSS.escape(open)}"]`)?.classList.add('revealed')
+      previous.replaceWith(node)
+    } else if (prepend) earlier.after(node)
     else feed.append(node)
   }
   for (const reaction of feed.querySelectorAll<HTMLElement>('[data-reaction]')) {

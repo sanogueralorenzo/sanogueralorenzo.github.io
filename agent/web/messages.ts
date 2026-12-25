@@ -95,6 +95,7 @@ export function message(row: Row, parent?: Row) {
   if (row.file) bubble.append(el('small', '', row.file))
   bubble.append(el('div', 'prompt', text))
   const user = el('div', 'user')
+  user.dataset.message = 'user'
   if (row.canStop && row.codex)
     user.append(
       button(
@@ -146,7 +147,10 @@ export function message(row: Row, parent?: Row) {
       like.className = 'like'
       actions.append(like)
     }
-    article.append(body, actions)
+    const assistant = el('div', 'assistant')
+    assistant.dataset.message = 'answer'
+    assistant.append(body, actions)
+    article.append(assistant)
   }
   if (row.error) article.append(el('p', 'error', row.error))
   if (approval) {
@@ -178,6 +182,7 @@ export function message(row: Row, parent?: Row) {
   for (const item of row.queue || []) {
     const data = { expectedText: item.text, queuedId: item.id }
     const panel = el('div', 'queue')
+    panel.dataset.message = 'queue-' + item.id
     const label = el('span', '', item.text)
     panel.append(label)
     if (item.editable)

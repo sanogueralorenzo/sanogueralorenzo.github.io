@@ -198,7 +198,19 @@ article {
   justify-content: flex-end;
   align-items: center;
   gap: 2px;
-  margin: 0 0 19px;
+  margin: 0 0 19px auto;
+  width: fit-content;
+  max-width: calc(80% + 36px);
+}
+.user .bubble {
+  max-width: 100%;
+}
+.assistant {
+  width: fit-content;
+  max-width: 100%;
+}
+article:has(> .assistant:last-child) {
+  padding-bottom: 0;
 }
 .bubble {
   width: fit-content;
@@ -246,9 +258,31 @@ article {
   width: 17px;
   height: 17px;
 }
+[data-message] {
+  --action-opacity: 0;
+  --action-events: none;
+}
+[data-message] button:not(.reference) {
+  opacity: var(--action-opacity);
+  pointer-events: var(--action-events);
+}
+[data-message]:is(.revealed, :has(button:focus-visible)) {
+  --action-opacity: 1;
+  --action-events: auto;
+}
 @media (hover: hover) {
-  .user:not(:hover):not(:focus-within) > button {
-    opacity: 0;
+  [data-message]:hover {
+    --action-opacity: 1;
+    --action-events: auto;
+  }
+}
+@media (hover: none) {
+  [data-message] {
+    cursor: pointer;
+  }
+  [data-message] button:not(.reference) {
+    min-width: 40px;
+    min-height: 40px;
   }
 }
 .actions,
@@ -261,7 +295,7 @@ article {
   font-size: 14px;
 }
 .actions {
-  margin: 8px 0 0 -6px;
+  margin: 5px 0 0 -6px;
 }
 .state,
 .queue {
@@ -598,7 +632,6 @@ dialog textarea {
 
 .like:disabled {
   color: var(--accent);
-  opacity: 1;
 }
 .like:disabled svg {
   fill: currentColor;
