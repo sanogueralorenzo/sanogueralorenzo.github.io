@@ -49,7 +49,9 @@ body {
 }
 body:has(> main:not([hidden])) {
   position: fixed;
-  inset-inline: 0;
+  inset: 0;
+  height: auto;
+  max-height: min(100dvh, var(--screen));
 }
 button,
 input,
@@ -980,7 +982,7 @@ dialog textarea {
     padding-inline: 17px;
   }
   footer {
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
   }
   dialog {
     margin: auto auto max(14px, env(safe-area-inset-bottom));
@@ -992,7 +994,7 @@ dialog textarea {
     padding-block: env(safe-area-inset-top) 0;
   }
   footer {
-    padding-block: 4px max(4px, env(safe-area-inset-bottom));
+    padding-block: 4px calc(4px + env(safe-area-inset-bottom));
   }
 }
 .like:disabled {
