@@ -6,11 +6,8 @@
     "build": "tsc --noEmit && esbuild app.ts --bundle --minify --target=es2022 --legal-comments=linked --outfile=dist/app.js"
   },
   "devDependencies": {
-    "dompurify": "^3.5.2",
     "esbuild": "^0.28.2",
-    "highlight.js": "^11.13.0",
     "lucide": "^1.96.0",
-    "marked": "^18.4.4",
     "typescript": "^7.1.2"
   }
 }

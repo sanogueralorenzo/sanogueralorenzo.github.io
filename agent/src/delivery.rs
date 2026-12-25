@@ -49,7 +49,7 @@ impl Host {
             if let Some((_, rx)) = receipts.get(&request) {
                 rx.clone()
             } else {
-                if self.store.lock().feed.rows.contains_key(&request) {
+                if self.store.lock().feed.contains(&request)? {
                     return Ok(json!({"id":request}));
                 }
                 ensure!(

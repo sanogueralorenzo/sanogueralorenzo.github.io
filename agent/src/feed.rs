@@ -13,6 +13,8 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use uuid::Uuid;
 
+pub const PAGE: usize = 10;
+
 #[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Row {
@@ -32,6 +34,12 @@ pub struct Row {
     pub created: u64,
     #[serde(skip)]
     pub revision: u64,
+    #[serde(skip)]
+    pub seq: i64,
+    #[serde(skip)]
+    answered: u64,
+    #[serde(skip)]
+    queued: bool,
 }
 
 impl Row {
@@ -43,6 +51,36 @@ impl Row {
             ..Self::default()
         }
     }
+    fn thread(&self) -> Thread {
+        let codex = self.key.starts_with("codex");
+        let busy = self.active();
+        Thread {
+            session: Session {
+                key: self.key.clone(),
+                cwd: self.cwd.clone(),
+                title: self.text.clone(),
+                busy,
+                updated: self.created,
+                ..Default::default()
+            },
+            goal: self.goal.clone(),
+            disconnected: busy
+                || codex && self.state == "stopped"
+                || self.goal.as_ref().is_some_and(|g| g.status == "active"),
+            turn: Some(Turn {
+                id: self.turn.clone(),
+                local: true,
+                question: self.text.clone(),
+                steers: self.steers.clone(),
+                error: self.error.clone(),
+                stopped: self.state == "stopped",
+                busy,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
     pub fn active(&self) -> bool {
         self.state == "working"
     }
@@ -95,6 +133,20 @@ fn import(db: &mut Connection, access: &Access) -> Result<()> {
     Ok(())
 }
 
+fn decode(r: &rusqlite::Row) -> rusqlite::Result<Row> {
+    let mut row: Row = serde_json::from_str(r.get_ref(1)?.as_str()?).map_err(|e| {
+        rusqlite::Error::FromSqlConversionFailure(1, rusqlite::types::Type::Text, Box::new(e))
+    })?;
+    row.seq = r.get(0)?;
+    if row.active() {
+        row.answer.clear();
+        if !row.key.starts_with("codex") {
+            row.state = "stopped".into();
+        }
+    }
+    Ok(row)
+}
+
 impl Feed {
     pub fn open(access: &Access) -> Result<Self> {
         let mut db = Connection::open(access.0.join("conversation.sqlite"))?;
@@ -102,13 +154,25 @@ impl Feed {
             "CREATE TABLE IF NOT EXISTS feed(id TEXT PRIMARY KEY, record TEXT NOT NULL)",
         )?;
         import(&mut db, access)?;
+        db.execute_batch(
+            "CREATE INDEX IF NOT EXISTS feed_thread ON feed(json_extract(record,'$.key'));
+             CREATE INDEX IF NOT EXISTS feed_pending ON feed(id)
+             WHERE json_extract(record,'$.state') IN ('working','stopped')
+                OR json_extract(record,'$.goal') IS NOT NULL",
+        )?;
         let mut rows = IndexMap::new();
         let mut latest = HashMap::new();
-        for result in db
-            .prepare("SELECT record FROM feed ORDER BY rowid")?
-            .query_map([], |r| r.get::<_, String>(0))?
-        {
-            let row: Row = serde_json::from_str(&result?)?;
+        let sql = "SELECT rowid,record FROM feed WHERE rowid IN (
+            SELECT rowid FROM (SELECT rowid FROM feed ORDER BY rowid DESC LIMIT ?1)
+            UNION ALL
+            SELECT f.rowid FROM feed f
+            WHERE (json_extract(f.record,'$.state') IN ('working','stopped')
+                OR json_extract(f.record,'$.goal') IS NOT NULL)
+            AND f.rowid = (SELECT max(rowid) FROM feed
+                WHERE json_extract(record,'$.key')=json_extract(f.record,'$.key'))
+        ) ORDER BY rowid";
+        for result in db.prepare(sql)?.query_map([PAGE as i64 + 1], decode)? {
+            let row = result?;
             if !row.key.is_empty() {
                 latest.insert(row.key.clone(), row.id.clone());
             }
@@ -122,46 +186,19 @@ impl Feed {
         })
     }
 
-    pub fn restore(&mut self) -> HashMap<String, Thread> {
-        let mut threads = HashMap::new();
-        for (key, id) in &self.latest {
-            let row = &mut self.rows[id];
-            let codex = key.starts_with("codex");
-            let busy = row.state == "working" && codex;
-            if row.state == "working" && !codex {
-                row.state = "stopped".into();
-            }
-            threads.insert(
-                key.clone(),
-                Thread {
-                    session: Session {
-                        key: key.clone(),
-                        cwd: row.cwd.clone(),
-                        title: row.text.clone(),
-                        busy,
-                        updated: row.created,
-                        ..Default::default()
-                    },
-                    goal: row.goal.clone(),
-                    disconnected: busy
-                        || codex && row.state == "stopped"
-                        || row.goal.as_ref().is_some_and(|g| g.status == "active"),
-                    turn: Some(Turn {
-                        id: row.turn.clone(),
-                        local: true,
-                        question: row.text.clone(),
-                        answer: row.answer.clone(),
-                        steers: row.steers.clone(),
-                        error: row.error.clone(),
-                        stopped: row.state == "stopped",
-                        busy,
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                },
-            );
-        }
-        threads
+    pub fn restore(&self) -> HashMap<String, Thread> {
+        self.latest
+            .iter()
+            .map(|(key, id)| (key.clone(), self.rows[id].thread()))
+            .collect()
+    }
+
+    pub fn contains(&self, id: &str) -> Result<bool> {
+        Ok(self
+            .db
+            .query_row("SELECT EXISTS(SELECT 1 FROM feed WHERE id=?1)", [id], |r| {
+                r.get(0)
+            })?)
     }
 
     pub fn save(&self, id: &str) -> Result<()> {
@@ -187,18 +224,22 @@ impl Feed {
             self.rows.shift_remove(&id);
             return Err(e);
         }
+        self.rows[&id].seq = self.db.last_insert_rowid();
         if let Some(previous) = self.latest.insert(key.into(), id) {
-            self.rows[&previous].revision = revision;
+            let old = &mut self.rows[&previous];
+            if old.goal.is_some() || old.state == "stopped" || old.active() || old.queued {
+                old.revision = revision;
+            }
         }
         Ok(())
     }
 
-    pub fn sync(&mut self, thread: &Thread, revision: u64) {
+    pub fn sync(&mut self, thread: &mut Thread, revision: u64) {
         let key = &thread.session.key;
         let Some(mut id) = self.latest.get(key).cloned() else {
             return;
         };
-        let Some(turn) = &thread.turn else { return };
+        let Some(turn) = &mut thread.turn else { return };
         let prev = &self.rows[&id];
         if turn.busy && !prev.active() && turn.id != prev.turn {
             id = Uuid::new_v4().to_string();
@@ -228,7 +269,8 @@ impl Feed {
             || row.goal != thread.goal
             || row.steers != turn.steers
             || row.text.is_empty() && !turn.question.is_empty()
-            || !turn.busy;
+            || !turn.busy && !turn.answer.is_empty();
+        row.queued = turn.queue.as_ref().is_some_and(|q| !q.is_empty());
         row.revision = revision;
         row.state = state.into();
         if row.text.is_empty() {
@@ -252,14 +294,70 @@ impl Feed {
             row.steers.clone_from(&turn.steers);
             row.error.clone_from(&turn.error);
             row.goal.clone_from(&thread.goal);
-            row.answer.clone_from(&turn.answer);
+            if state == "ready" && !turn.answer.is_empty() {
+                row.answer = std::mem::take(&mut turn.answer);
+                row.answered = revision;
+            }
             self.persist(&id)
         }
     }
 }
 
 impl Store {
-    pub fn view(&self, row: &Row) -> Value {
+    pub fn message(&self, id: &str) -> Result<Row> {
+        if let Some(row) = self.feed.rows.get(id) {
+            return Ok(row.clone());
+        }
+        self.feed
+            .db
+            .query_row("SELECT rowid,record FROM feed WHERE id=?1", [id], decode)
+            .context("Original message unavailable.")
+    }
+
+    pub fn resolve(&mut self, id: &str) -> Result<Row> {
+        let row = self.message(id)?;
+        if !row.key.is_empty() && !self.feed.latest.contains_key(&row.key) {
+            let last = self.feed.db.query_row(
+                "SELECT rowid, record FROM feed
+                 WHERE json_extract(record,'$.key')=?1 ORDER BY rowid DESC LIMIT 1",
+                [&row.key],
+                decode,
+            )?;
+            self.threads.insert(row.key.clone(), last.thread());
+            self.feed.latest.insert(row.key.clone(), last.id.clone());
+            let index = self.feed.rows.partition_point(|_, r| r.seq < last.seq);
+            self.feed.rows.shift_insert(index, last.id.clone(), last);
+        }
+        Ok(row)
+    }
+
+    pub fn prune(&mut self) {
+        let feed = &mut self.feed;
+        let Some(cutoff) = feed.rows.values().rev().nth(PAGE).map(|r| r.seq) else {
+            return;
+        };
+        feed.rows.retain(|id, row| {
+            if row.seq >= cutoff || row.revision + PAGE as u64 > self.version {
+                return true;
+            }
+            if feed.latest.get(&row.key) == Some(id) {
+                if row.goal.is_some()
+                    || row.state == "stopped"
+                    || self
+                        .threads
+                        .get(&row.key)
+                        .is_some_and(|t| t.watching() || t.recovery.is_some())
+                {
+                    return true;
+                }
+                feed.latest.remove(&row.key);
+                self.threads.remove(&row.key);
+            }
+            false
+        });
+    }
+
+    pub fn view(&self, row: &Row, since: u64) -> Value {
         let current = self.feed.latest.get(&row.key) == Some(&row.id);
         let thread = self.threads.get(&row.key).filter(|_| current);
         let turn = thread.and_then(|t| t.turn.as_ref());
@@ -268,23 +366,36 @@ impl Store {
         } else {
             &row.state
         };
-        json!({"id":row.id,"text":row.text,"quote":row.quote,"file":row.file,"state":state,
-            "answer":turn.map_or(&row.answer,|r|&r.answer),"error":row.error,
+        let mut data = json!({"id":row.id,"seq":row.seq,"text":row.text,"quote":row.quote,"file":row.file,"state":state,
+            "error":row.error,
             "steers":turn.map_or(&row.steers,|r|&r.steers),"turn":turn.map(|r|&r.id),
             "approval":turn.and_then(|r|r.approvals.front()).map(|a|json!({"id":a.id,"text":a.text})),
             "queue":turn.and_then(|r|r.queue.as_ref()),"recovery":thread.and_then(|t|t.recovery.as_ref()),
             "codex":row.key.starts_with("codex"),"goal":thread.and_then(|t|t.goal.as_ref()),
-            "canStop":turn.is_some_and(Turn::can_stop),"parent":row.parent,"created":row.created})
+            "canStop":turn.is_some_and(Turn::can_stop),"parent":row.parent,"created":row.created});
+        if since == 0 || row.answered > since || row.answer.is_empty() {
+            data["answer"] = json!(row.answer);
+        }
+        data
     }
+
     pub fn history(&self, before: &str) -> Result<Value> {
-        let end = self
-            .feed
-            .rows
-            .get_index_of(before)
+        let db = &self.feed.db;
+        let end: i64 = db
+            .query_row("SELECT rowid FROM feed WHERE id=?1", [before], |r| r.get(0))
             .context("Message unavailable.")?;
-        let start = end.saturating_sub(40);
-        Ok(
-            json!({"items":self.feed.rows[start..end].values().map(|r|self.view(r)).collect::<Vec<_>>(),"more":start>0}),
-        )
+        let mut query = db
+            .prepare("SELECT rowid,record FROM feed WHERE rowid<?1 ORDER BY rowid DESC LIMIT ?2")?;
+        let mut page = query
+            .query_map(params![end, PAGE as i64 + 1], decode)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let more = page.len() > PAGE;
+        page.truncate(PAGE);
+        let items = page
+            .iter()
+            .rev()
+            .map(|r| self.view(self.feed.rows.get(&r.id).unwrap_or(r), 0))
+            .collect::<Vec<_>>();
+        Ok(json!({"items":items,"more":more}))
     }
 }

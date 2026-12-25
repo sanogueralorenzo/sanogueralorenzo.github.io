@@ -6,14 +6,16 @@ import { $, icon, el, button, sheet, toast } from './ui'
 
 const main = $('main'),
   feed = $('#feed'),
-  earlier = $('#earlier'),
+  earlier = $<HTMLButtonElement>('#earlier'),
   jump = $('#jump'),
   settings = $('#settings'),
   active = $('#active')
 const rows = new Map<string, Row>()
 const share = new URL(location.href).searchParams.get('share')
 let computer = '',
-  loaded = false
+  loaded = false,
+  expanded = false,
+  cursor = ''
 document.addEventListener('pointerdown', ({ target }) => {
   const open = feed.querySelector('.revealed')
   if (open && target instanceof Node && !open.contains(target)) open.classList.remove('revealed')
@@ -34,24 +36,46 @@ function nearBottom() {
 }
 function render(data: Updates, prepend = false) {
   const follow = nearBottom() || !loaded
-  const before = main.scrollHeight
+  const before = main.scrollHeight - main.scrollTop
   if (data.computer) computer = data.computer
-  if (data.reset && loaded && data.items.length && !data.items.some((r) => rows.has(r.id))) {
+  if (data.reset && loaded && data.before && !rows.has(data.before)) {
     feed.replaceChildren(earlier)
     rows.clear()
-    loaded = false
+    expanded = false
   }
-  if ((data.reset && !loaded) || prepend) earlier.hidden = !data.more
-  for (const row of data.items) rows.set(row.id, row)
-  for (const row of prepend ? data.items.reverse() : data.items) {
+  for (const row of data.items) {
+    const old = rows.get(row.id)
+    if (prepend && old) continue
+    if (row.answer === undefined) {
+      if (!old) continue
+      row.answer = old.answer
+    }
+    rows.set(row.id, row)
     const previous = document.getElementById('m-' + row.id)
     const node = message(row, rows.get(row.parent))
+    node.dataset.seq = String(row.seq)
     if (previous) {
       const open = previous.querySelector<HTMLElement>('.revealed')?.dataset.message
       if (open) node.querySelector(`[data-message="${CSS.escape(open)}"]`)?.classList.add('revealed')
       previous.replaceWith(node)
-    } else if (prepend) earlier.after(node)
-    else feed.append(node)
+    } else {
+      let next = earlier.nextElementSibling
+      while (next && Number(next.getAttribute('data-seq')) < row.seq) next = next.nextElementSibling
+      feed.insertBefore(node, next)
+    }
+  }
+  if (prepend) expanded = true
+  if (prepend || (!expanded && (data.reset || (follow && cursor !== data.before)))) {
+    earlier.hidden = !data.more
+    cursor = data.before || data.items[0]?.id
+    const first = rows.get(cursor)
+    if (!expanded && first) {
+      for (const [id, row] of rows) {
+        if (row.seq >= first.seq || row.state === 'working' || row.state === 'reconnecting') continue
+        rows.delete(id)
+        document.getElementById('m-' + id)?.remove()
+      }
+    }
   }
   for (const reaction of feed.querySelectorAll<HTMLElement>('[data-reaction]')) {
     const like = document
@@ -72,15 +96,26 @@ function render(data: Updates, prepend = false) {
       .getElementById('m-' + (working.find((r) => r.approval) || working[0]).id)
       ?.scrollIntoView({ block: 'center' })
   $('#empty').hidden = !!rows.size
-  if (prepend) main.scrollTop += main.scrollHeight - before
-  else if (follow) bottom()
+  if (prepend) main.scrollTop = main.scrollHeight - before
+  else if (follow) {
+    bottom()
+    const last = data.items.at(-1)
+    if (!data.reset && last?.answer && feed.lastElementChild?.id === 'm-' + last.id) {
+      const answer = feed.lastElementChild.querySelector('.answer')
+      if (answer && answer.getBoundingClientRect().top < main.getBoundingClientRect().top)
+        answer.scrollIntoView({ block: 'start' })
+    }
+  }
   loaded = true
 }
 earlier.onclick = async () => {
   try {
-    render(await api('history', { before: feed.querySelector('article')!.id.slice(2) }), true)
+    earlier.disabled = true
+    render(await api('history', { before: cursor }), true)
   } catch (e) {
     toast(e)
+  } finally {
+    earlier.disabled = false
   }
 }
 main.onscroll = () => {

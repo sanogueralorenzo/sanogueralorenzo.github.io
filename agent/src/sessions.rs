@@ -38,6 +38,7 @@ impl Store {
         if let Some(thread) = self.threads.get_mut(key) {
             thread.version = revision;
             self.feed.sync(thread, revision);
+            self.prune();
         }
     }
     pub fn subscribe(&self) -> watch::Receiver<u64> {
@@ -49,7 +50,7 @@ impl Host {
     pub fn new(config: Config, socket: Option<PathBuf>) -> Result<Arc<Self>> {
         let access = Access::new(&config.home)?;
         let version = now();
-        let mut feed = Feed::open(&access)?;
+        let feed = Feed::open(&access)?;
         let threads = feed.restore();
         let computer = hostname::get()?
             .to_string_lossy()
@@ -173,7 +174,6 @@ impl Host {
                 }
                 if run.answer.is_empty() {
                     run.answer = std::mem::take(&mut old.answer);
-                    run.part = std::mem::take(&mut old.part);
                 }
                 run.approvals = std::mem::take(&mut old.approvals);
             }

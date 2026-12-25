@@ -1,20 +1,7 @@
 import { ArrowUp, Copy, Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'lucide'
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
-import hljs from 'highlight.js/lib/core'
-import js from 'highlight.js/lib/languages/javascript'
-import rust from 'highlight.js/lib/languages/rust'
-import python from 'highlight.js/lib/languages/python'
-import shell from 'highlight.js/lib/languages/bash'
-import { button, edit, el, toast, previewText } from './ui'
+import { button, edit, el, sheet, toast, previewText } from './ui'
 import { respond, deliver } from './composer'
 import { api, type Row } from './connection'
-hljs.registerLanguage('javascript', js)
-hljs.registerLanguage('python', python)
-hljs.registerLanguage('rust', rust)
-hljs.registerLanguage('bash', shell)
-hljs.registerAliases(['ts', 'typescript'], { languageName: 'javascript' })
-
 function copy(value: string) {
   return button(
     'Copy',
@@ -25,58 +12,6 @@ function copy(value: string) {
     Copy,
   )
 }
-function markdown(value: string) {
-  const answer = el('div', 'answer')
-  const html = marked.parse(value, { async: false })
-  answer.append(
-    DOMPurify.sanitize(html, {
-      RETURN_DOM_FRAGMENT: true,
-      ALLOWED_TAGS: [
-        'p',
-        'br',
-        'strong',
-        'em',
-        'del',
-        'pre',
-        'code',
-        'blockquote',
-        'a',
-        'ul',
-        'ol',
-        'li',
-        'h1',
-        'h2',
-        'h3',
-        'h4',
-        'h5',
-        'h6',
-        'hr',
-        'table',
-        'thead',
-        'tbody',
-        'tr',
-        'td',
-        'th',
-      ],
-      ALLOWED_ATTR: ['href', 'start', 'class'],
-    })!,
-  )
-  for (const link of answer.querySelectorAll('a')) {
-    if (!/^https?:\/\//i.test(link.getAttribute('href') || '')) link.removeAttribute('href')
-    link.target = '_blank'
-    link.rel = 'noopener noreferrer'
-  }
-  for (const code of answer.querySelectorAll('pre code')) {
-    const text = code.textContent || ''
-    const language = code.className.replace('language-', '')
-    if (hljs.getLanguage(language) && text.length < 30000)
-      code.innerHTML = hljs.highlight(text, { language }).value
-    const head = el('div', 'language', language)
-    head.append(copy(text))
-    code.parentElement!.prepend(head)
-  }
-  return answer
-}
 export function message(row: Row, parent?: Row) {
   const { id, text, answer, goal, approval } = row
   const article = el('article')
@@ -86,7 +21,12 @@ export function message(row: Row, parent?: Row) {
   if (row.quote || row.parent) {
     const reference = button(
       previewText(row.quote || parent?.answer || parent?.text || 'Earlier message'),
-      () => document.getElementById('m-' + row.parent)?.scrollIntoView({ block: 'center' }),
+      async () => {
+        const original = document.getElementById('m-' + row.parent)
+        if (original) return original.scrollIntoView({ block: 'center' })
+        const source = row.parent ? await api('message', { key: row.parent }) : { text: row.quote }
+        sheet('Earlier message', el('p', 'answer', source.text), el('p', 'answer', source.answer))
+      },
     )
     reference.className = 'reference'
     reference.prepend(el('strong', '', row.quote === parent?.text ? 'You · ' : 'Agent · '))
@@ -132,7 +72,7 @@ export function message(row: Row, parent?: Row) {
   }
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
   if (answer) {
-    const body = markdown(answer)
+    const body = el('div', 'answer', answer)
     const actions = el('div', 'actions')
     actions.append(button('Reply', () => respond(row), Reply), copy(answer))
     if (row.state === 'ready') {

@@ -44,9 +44,8 @@ pub(super) enum Item {
         content: Vec<Part>,
     },
     AgentMessage {
-        #[serde(default)]
-        id: String,
         text: String,
+        phase: Option<String>,
     },
     #[serde(other)]
     Other,
@@ -77,12 +76,14 @@ impl Codex {
         });
         let question = prompts.next().unwrap_or_default();
         let steers = prompts.collect();
-        let (part, answer) = t
+        let answer = t
             .items
             .into_iter()
             .rev()
             .find_map(|item| match item {
-                Item::AgentMessage { id, text } => Some((id, text)),
+                Item::AgentMessage { text, phase } if phase.as_deref() != Some("commentary") => {
+                    Some(text)
+                }
                 _ => None,
             })
             .unwrap_or_default();
@@ -90,7 +91,6 @@ impl Codex {
             id: t.id,
             question,
             steers,
-            part,
             answer,
             busy: t.status == "inProgress",
             stopped: t.status == "interrupted",

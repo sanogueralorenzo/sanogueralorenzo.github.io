@@ -31,8 +31,6 @@ struct Event {
     turn: Option<EventTurn>,
     turn_id: Option<String>,
     item: Option<Item>,
-    item_id: Option<String>,
-    delta: Option<String>,
     command: Option<String>,
     reason: Option<String>,
 }
@@ -138,13 +136,11 @@ impl Codex {
                 {
                     run.question = message(&content)
                 }
-                ("item/agentMessage/delta", _) => run.write(
-                    p.item_id.as_deref().unwrap_or_default(),
-                    p.delta.as_deref().unwrap_or_default(),
-                    false,
-                ),
-                ("item/completed", Some(Item::AgentMessage { id, text })) => {
-                    run.write(&id, &text, true)
+                ("item/completed", Some(Item::AgentMessage { text, phase })) => {
+                    if phase.as_deref() != Some("commentary") {
+                        run.answer = text;
+                    }
+                    return;
                 }
                 ("turn/completed", _) if run.id == turn_id => {
                     let Some(turn) = p.turn else { return };

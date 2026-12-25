@@ -12,6 +12,7 @@ pub enum Action {
     Disconnect,
     Draft,
     History,
+    Message,
     Watch,
 
     Send,
@@ -68,15 +69,14 @@ pub struct Input {
 
 impl Host {
     pub fn conversation(&self, input: &mut Input) -> Result<()> {
-        let store = self.store.lock();
-        let feed = &store.feed;
+        let mut store = self.store.lock();
         let explicit = !input.key.is_empty();
+        let resolved;
         let row = if explicit {
-            feed.rows
-                .get(&input.key)
-                .context("Original message unavailable.")?
+            resolved = store.resolve(&input.key)?;
+            &resolved
         } else {
-            let Some(row) = feed.rows.values().last() else {
+            let Some(row) = store.feed.rows.values().last() else {
                 return Ok(());
             };
             let (_, folder, message) = self.config.destination("", &input.text)?;
@@ -92,7 +92,7 @@ impl Host {
             input.parent = row.id.clone();
             if input.reply_to_user {
                 input.quote.clone_from(&row.text);
-            } else if feed.latest.get(&row.key) != Some(&row.id) {
+            } else if store.feed.latest.get(&row.key) != Some(&row.id) {
                 let source = if row.answer.is_empty() {
                     &row.text
                 } else {

@@ -10,13 +10,6 @@ use tokio::{
     time::timeout,
 };
 #[derive(Deserialize)]
-struct Block {
-    #[serde(rename = "type")]
-    kind: String,
-    text: Option<String>,
-}
-
-#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Agent {
     session_id: Option<String>,
@@ -26,23 +19,9 @@ struct Agent {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Output {
-    StreamEvent {
-        event: Event,
-    },
     Result {
         is_error: Option<bool>,
         result: Option<String>,
-    },
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum Event {
-    MessageStart,
-    ContentBlockDelta {
-        delta: Block,
     },
     #[serde(other)]
     Other,
@@ -84,7 +63,6 @@ pub async fn send(
             "--output-format",
             "stream-json",
             "--verbose",
-            "--include-partial-messages",
         ])
         .env("CLAUDE_CONFIG_DIR", home)
         .current_dir(cwd)
@@ -111,7 +89,7 @@ pub async fn send(
     tokio::spawn(async move {
         let _ = stdin.write_all(prompt.as_bytes()).await;
         drop(stdin);
-        let mut part = 0;
+        let mut answer = String::new();
         let (mut stopped, mut error) = (
             false,
             "Claude disconnected. Check the host login.".to_owned(),
@@ -135,41 +113,22 @@ pub async fn send(
             let Ok(v) = serde_json::from_str::<Output>(&line) else {
                 continue;
             };
-            let mut store = host.store.lock();
-            let Some(run) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut()) else {
+            if let Output::Result { is_error, result } = v {
+                if is_error == Some(true) {
+                    error = result.unwrap_or_else(|| "Claude could not finish.".into());
+                } else {
+                    error.clear();
+                    answer = result.unwrap_or_default();
+                }
                 break;
-            };
-            match v {
-                Output::StreamEvent {
-                    event: Event::MessageStart,
-                } => part += 1,
-                Output::StreamEvent {
-                    event: Event::ContentBlockDelta { delta },
-                } if delta.kind == "text_delta" => {
-                    run.write(
-                        &part.to_string(),
-                        delta.text.as_deref().unwrap_or_default(),
-                        false,
-                    );
-                    store.changed(&key, false);
-                }
-                Output::Result { is_error, result } => {
-                    if is_error == Some(true) {
-                        error = result.unwrap_or_else(|| "Claude could not finish.".into());
-                    } else {
-                        error.clear();
-                        if let Some(text) = result.filter(|s| !s.is_empty()) {
-                            run.write("", &text, true);
-                        }
-                    }
-                    break;
-                }
-                _ => {}
             }
         }
         {
             let mut store = host.store.lock();
             if let Some(t) = store.threads.get_mut(&key) {
+                if let Some(run) = &mut t.turn {
+                    run.answer = answer;
+                }
                 t.finish(&error, stopped);
             }
             store.changed(&key, true);

@@ -15,7 +15,7 @@ Open the single-use link within five minutes. A paired device has access to your
 
 For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
-Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” While Codex works, edit, remove or steer queued follow-ups. Type `/goal` followed by an objective to set a Codex goal.
+Agent shows each final answer as plain text. The latest 10 exchanges load first. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” While Codex works, edit, remove or steer queued follow-ups. Type `/goal` followed by an objective to set a Codex goal.
 
 Use **+** for a photo, video, recording or document. The mic dictates through ChatGPT with your Codex login. The square reviews a dictation and the arrow sends it. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
 

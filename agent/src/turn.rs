@@ -40,7 +40,6 @@ pub struct Turn {
     pub stopped: bool,
     pub error: String,
     pub local: bool,
-    pub part: String,
     pub queue: Option<Vec<Queued>>,
     pub approvals: VecDeque<Approval>,
     pub interrupt: Option<oneshot::Sender<()>>,
@@ -48,16 +47,6 @@ pub struct Turn {
 }
 
 impl Turn {
-    pub fn write(&mut self, part: &str, text: &str, replace: bool) {
-        if !self.busy {
-            return;
-        }
-        if replace || self.part != part {
-            self.answer.clear();
-            self.part = part.into();
-        }
-        self.answer.push_str(text);
-    }
     pub fn can_stop(&self) -> bool {
         self.busy && (self.interruptible || self.interrupt.is_some())
     }

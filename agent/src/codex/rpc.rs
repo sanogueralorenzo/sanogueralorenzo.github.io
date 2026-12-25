@@ -95,7 +95,16 @@ impl Codex {
             data.socket_path.context("Missing daemon socket.")?
         };
         let (mut ws, _) = client_async("ws://localhost/", UnixStream::connect(path).await?).await?;
-        let init = json!({"id":0,"method":"initialize","params":{"clientInfo":{"name":"agent","title":"Agent","version":"1.0"},"capabilities":{"experimentalApi":true}}});
+        let init = json!({
+            "id":0, "method":"initialize",
+            "params":{
+                "clientInfo":{"name":"agent","title":"Agent","version":"1.0"},
+                "capabilities":{
+                    "experimentalApi":true,
+                    "optOutNotificationMethods":["item/agentMessage/delta"]
+                }
+            }
+        });
         ws.send(Message::text(init.to_string())).await?;
         while let Some(frame) = ws.next().await {
             let frame = frame?;

@@ -183,6 +183,10 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             .into_response());
     }
     let response = match input.action {
+        Action::Message => {
+            let row = host.store.lock().message(&input.key)?;
+            json!({"text":row.text,"answer":row.answer})
+        }
         Action::History => host.store.lock().history(&input.before)?,
         _ => host.handle(input).await?,
     };

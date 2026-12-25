@@ -354,55 +354,9 @@ article:has(> .assistant:last-child) {
 .error {
   color: var(--accent);
 }
-.answer > :first-child {
-  margin-top: 0;
-}
-.answer > :last-child {
-  margin-bottom: 0;
-}
-.answer h1 {
-  font-size: 26px;
-}
-.answer h3 {
-  font-size: 19px;
-}
-.answer p,
-.answer ul,
-.answer ol {
-  margin: 12px 0;
-}
-.answer ul,
-.answer ol {
-  padding-left: 1.4em;
-}
-.answer li {
-  margin: 5px 0;
-}
-.answer a {
-  color: var(--accent);
-  text-underline-offset: 3px;
-}
-.answer table {
-  display: block;
-  overflow: auto;
-  border-collapse: collapse;
-  font-size: 15px;
-}
-.answer td,
-.answer th {
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--edge);
-  text-align: left;
-}
-.answer hr {
-  border: none;
-  border-top: 1px solid var(--edge);
-}
-.answer blockquote {
-  border-left: 3px solid var(--edge);
-  margin: 0;
-  padding-left: 15px;
-  color: var(--sub);
+.answer {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 code,
 pre {
@@ -418,36 +372,6 @@ pre {
   padding: 12px 16px;
   border-radius: 14px;
   white-space: pre-wrap;
-}
-pre code {
-  display: block;
-  font-size: 1em;
-  overflow: auto;
-  white-space: pre;
-  padding: 0;
-}
-.language {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font: 13px system-ui;
-  color: var(--sub);
-  margin: -6px -6px 5px 0;
-}
-.language svg {
-  width: 16px;
-}
-.hljs-keyword,
-.hljs-number,
-.hljs-literal {
-  color: var(--accent);
-}
-.hljs-string,
-.hljs-title {
-  color: light-dark(#306752, #94c6ac);
-}
-.hljs-comment {
-  color: var(--sub);
 }
 footer {
   position: relative;
