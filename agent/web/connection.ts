@@ -3,6 +3,7 @@ export type Thread = { title: string; project: string }
 export type Shortcut = Thread & { key: string }
 export type Row = Thread & {
   session: string
+  configuredProject: boolean
   progress?: string
   earlier: boolean
   id: string

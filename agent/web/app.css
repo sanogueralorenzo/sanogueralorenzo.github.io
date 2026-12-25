@@ -220,33 +220,17 @@ h3 {
   border-bottom: 1px solid var(--edge);
 }
 #recent button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: 100%;
-  text-align: left;
-  padding: 14px 12px;
-  gap: 3px;
-}
-#recent .thread {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-.thread span,
-.question,
-.summary {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.question {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 8px;
+  text-align: left;
   color: var(--ink);
   font-size: 15px;
-  font-weight: 500;
 }
-.summary {
-  font: 16px/1.45 var(--serif);
+#recent .project {
+  font-size: 13px;
 }
 #earlier {
   display: flex;
@@ -267,10 +251,12 @@ h3 {
   opacity: var(--action-opacity);
   pointer-events: var(--action-events);
 }
+#recent img,
 .context img,
 #sheet button img {
   flex-shrink: 0;
 }
+#recent span,
 .context span,
 .project {
   white-space: nowrap;

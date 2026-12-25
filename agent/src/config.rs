@@ -214,7 +214,7 @@ impl Config {
         Some((provider, folder, prompt))
     }
 
-    pub fn project_name<'a>(&'a self, cwd: &'a str) -> &'a str {
+    pub fn project_label<'a>(&'a self, cwd: &'a str) -> (&'a str, bool) {
         let path = Path::new(cwd);
         if let Some((name, _)) = self
             .projects
@@ -222,11 +222,13 @@ impl Config {
             .filter(|(_, folder)| path.starts_with(folder))
             .max_by_key(|(_, folder)| folder.components().count())
         {
-            return name;
+            return (name, true);
         }
-        if path == self.home {
-            return "~";
-        }
-        path.file_name().and_then(|s| s.to_str()).unwrap_or(cwd)
+        let folder = if path == self.home {
+            "~"
+        } else {
+            path.file_name().and_then(|s| s.to_str()).unwrap_or(cwd)
+        };
+        (folder, false)
     }
 }

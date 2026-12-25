@@ -2,10 +2,10 @@ import { ArrowDown, ChevronUp, Ellipsis, History, LogOut } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { initComposer, replyTarget, selectChat } from './composer'
 import { renderQueues } from './queue'
-import { setPins, threadButton, threadLabel } from './pins'
+import { setPins, threadButton } from './pins'
 import { notifications } from './notifications'
 import { message, showReference } from './messages'
-import { $, icon, el, button, sheet, toast, dialog, previewText } from './ui'
+import { $, icon, el, button, sheet, toast, dialog } from './ui'
 
 const main = $('main'),
   feed = $('#feed'),
@@ -57,17 +57,8 @@ function nearBottom() {
   return main.scrollHeight - main.scrollTop - main.clientHeight < 90
 }
 function recentChat(row: Row) {
-  const item = button('', () => selectChat(row))
-  const label = el('span', 'thread')
-  label.append(...threadLabel(row.session, row))
-  const question = previewText(row.text || row.file)
-  const answer = row.approval
-    ? 'Approval needed'
-    : row.state === 'working'
-      ? row.progress || 'Working…'
-      : row.answer || row.error || (row.state === 'ready' ? 'Attachment' : row.state)
-  item.append(label, el('span', 'question', question), el('span', 'summary', previewText(answer)))
-  return item
+  const thread = row.configuredProject ? row : { title: row.title, project: 'Other' }
+  return threadButton(row.session, thread, () => selectChat(row))
 }
 function renderRecent() {
   const others = rows.filter((r) => r !== focused)
