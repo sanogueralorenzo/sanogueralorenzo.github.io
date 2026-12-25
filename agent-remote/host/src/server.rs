@@ -1,4 +1,11 @@
-use crate::{Host, Missing, dictation, mock::Panel, sharing::MEDIA_MB, web};
+use crate::{
+    Host, Missing,
+    delivery::{Action, Input},
+    dictation,
+    mock::Panel,
+    sharing::MEDIA_MB,
+    web,
+};
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -9,7 +16,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use futures_util::StreamExt;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 #[derive(Clone)]
@@ -136,22 +143,17 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
     let bytes = tokio::time::timeout(Duration::from_secs(90), to_bytes(req.into_body(), limit))
         .await?
         .context("Request too large.")?;
-    let input: Value = serde_json::from_slice(&bytes)?;
+    let input: Input = serde_json::from_slice(&bytes)?;
     drop(bytes);
-    if input["action"] == "pair" {
-        return Ok(
-            match host
-                .access
-                .pair(input["code"].as_str().unwrap_or_default())?
-            {
-                Some(token) => Json(json!({"token":token})).into_response(),
-                None => (
-                    StatusCode::UNAUTHORIZED,
-                    Json(json!({"error":"Link expired or already used. Create a new link."})),
-                )
-                    .into_response(),
-            },
-        );
+    if input.action == Action::Pair {
+        return Ok(match host.access.pair(&input.code)? {
+            Some(token) => Json(json!({"token":token})).into_response(),
+            None => (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"error":"Link expired or already used. Create a new link."})),
+            )
+                .into_response(),
+        });
     }
     let unauthorized = || {
         (
@@ -163,11 +165,11 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
     if !paired || !host.access.allowed(&token) {
         return Ok(unauthorized());
     }
-    if input["action"] == "disconnect" {
+    if input.action == Action::Disconnect {
         host.access.revoke(Some(&token))?;
         return Ok(Json(json!({})).into_response());
     }
-    if input["action"] == "watch" || input["action"] == "attention" {
+    if matches!(input.action, Action::Watch | Action::Attention) {
         let updates = host.clone().updates(input).await?;
         let mut connection = app.panel.map(|p| p.connect());
         let body = async_stream::stream! {
@@ -192,9 +194,14 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         )
             .into_response());
     }
-    let data = host.handle(input).await?;
+    let response = if input.action == Action::Home {
+        host.scan_all().await;
+        Json(host.home(&host.store.lock(), input.home_version)).into_response()
+    } else {
+        Json(host.handle(input).await?).into_response()
+    };
     Ok(if host.access.allowed(&token) {
-        Json(data).into_response()
+        response
     } else {
         unauthorized()
     })

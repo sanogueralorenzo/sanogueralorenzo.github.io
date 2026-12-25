@@ -3,13 +3,22 @@ use base64::{
     Engine,
     engine::general_purpose::{STANDARD, STANDARD_NO_PAD},
 };
-use serde_json::Value;
+use serde::Deserialize;
 use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
 use tokio::{fs, io::AsyncWriteExt};
 use uuid::Uuid;
+
+#[derive(Deserialize)]
+pub struct Shared {
+    name: String,
+    #[serde(default, rename = "type")]
+    mime: String,
+    #[serde(default)]
+    data: String,
+}
 
 pub const MEDIA_MB: usize = 24;
 const TYPES: &[(&str, &str)] = &[
@@ -60,17 +69,21 @@ pub async fn expire(path: PathBuf) {
     }
 }
 
-pub async fn attach(dir: &Path, text: &str, shared: Value) -> Result<(String, Option<String>)> {
-    if shared.is_null() {
+pub async fn attach(
+    dir: &Path,
+    text: &str,
+    shared: Option<Shared>,
+) -> Result<(String, Option<String>)> {
+    let Some(shared) = shared else {
         return Ok((text.into(), None));
-    }
-    let name = shared["name"].as_str().unwrap_or_default();
+    };
+    let name = shared.name;
     ensure!(
         !name.trim().is_empty() && name.encode_utf16().count() <= 32000,
         "Share up to 32,000 characters."
     );
-    let mime = shared["type"].as_str().unwrap_or_default();
-    let data = shared["data"].as_str().unwrap_or_default();
+    let mime = shared.mime.as_str();
+    let data = shared.data.as_str();
     let prompt = format!("{text}\n\n{name}");
     if mime.is_empty() && data.is_empty() {
         return Ok((prompt, None));

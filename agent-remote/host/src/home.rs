@@ -1,11 +1,37 @@
 use crate::{config::Config, turn::Session};
 use indexmap::IndexMap;
-use serde_json::{Value, json};
+use serde::Serialize;
 use std::{
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
 };
+
+#[derive(Serialize)]
+pub struct Directory<'a> {
+    latest: Vec<Row<'a>>,
+    pinned: Vec<Row<'a>>,
+    projects: Vec<Project<'a>>,
+    other: Vec<Row<'a>>,
+}
+
+#[derive(Serialize)]
+struct Project<'a> {
+    id: PathBuf,
+    name: String,
+    sessions: Vec<Row<'a>>,
+}
+
+#[derive(Serialize, Clone)]
+struct Row<'a> {
+    key: &'a str,
+    title: &'a str,
+    busy: bool,
+    waiting: bool,
+    updated: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project: Option<String>,
+}
 
 enum Folder {
     Project(PathBuf),
@@ -45,7 +71,7 @@ fn group(cfg: &Config, cwd: &Path) -> Folder {
     }
 }
 
-fn name(cfg: &Config, id: &Path, groups: &IndexMap<PathBuf, Vec<Value>>) -> String {
+fn name(cfg: &Config, id: &Path, groups: &IndexMap<PathBuf, Vec<Row<'_>>>) -> String {
     if id == cfg.home {
         return "Home".into();
     }
@@ -69,10 +95,10 @@ fn name(cfg: &Config, id: &Path, groups: &IndexMap<PathBuf, Vec<Value>>) -> Stri
     }
 }
 
-pub fn directory(cfg: &Config, mut sessions: Vec<&Session>) -> Value {
+pub fn directory<'a>(cfg: &Config, mut sessions: Vec<&'a Session>) -> Directory<'a> {
     sessions.sort_unstable_by(|a, b| (b.updated, &b.key).cmp(&(a.updated, &a.key)));
     let (mut latest, mut pinned, mut other) = (vec![], vec![], vec![]);
-    let mut groups = IndexMap::<PathBuf, Vec<Value>>::new();
+    let mut groups = IndexMap::<PathBuf, Vec<Row<'_>>>::new();
     let mut folders = HashMap::new();
     for s in sessions {
         let cwd = Path::new(&s.cwd);
@@ -83,7 +109,14 @@ pub fn directory(cfg: &Config, mut sessions: Vec<&Session>) -> Value {
         if matches!(folder, Folder::Missing) && !s.pinned {
             continue;
         }
-        let mut item = json!({"key":s.key,"title":s.title,"busy":s.busy,"waiting":s.waiting,"updated":s.updated});
+        let mut item = Row {
+            key: &s.key,
+            title: &s.title,
+            busy: s.busy,
+            waiting: s.waiting,
+            updated: s.updated,
+            project: None,
+        };
         if latest.len() < 3 {
             latest.push(item.clone())
         }
@@ -97,11 +130,14 @@ pub fn directory(cfg: &Config, mut sessions: Vec<&Session>) -> Value {
         } else {
             cwd
         };
-        item["project"] = if path == cfg.home {
-            json!("Home")
-        } else {
-            json!(path.file_name().and_then(|n| n.to_str()).unwrap_or("Root"))
-        };
+        item.project = Some(
+            if path == cfg.home {
+                "Home"
+            } else {
+                path.file_name().and_then(|n| n.to_str()).unwrap_or("Root")
+            }
+            .into(),
+        );
         if s.pinned {
             pinned.push(item)
         } else {
@@ -117,16 +153,12 @@ pub fn directory(cfg: &Config, mut sessions: Vec<&Session>) -> Value {
     let projects = groups
         .into_iter()
         .zip(names)
-        .map(|((id, sessions), name)| {
-            let mut project = json!({"id":id,"name":name});
-            project["sessions"] = Value::Array(sessions);
-            project
-        })
+        .map(|((id, sessions), name)| Project { id, name, sessions })
         .collect();
-    let mut home = json!({});
-    home["latest"] = Value::Array(latest);
-    home["pinned"] = Value::Array(pinned);
-    home["projects"] = Value::Array(projects);
-    home["other"] = Value::Array(other);
-    home
+    Directory {
+        latest,
+        pinned,
+        projects,
+        other,
+    }
 }

@@ -52,7 +52,13 @@ pub fn response(panel: Panel, input: &Value) -> Response {
         Some(p) if p["type"] == "function_call_output" => {
             format!("Tool result · {}", p["output"].as_str().unwrap_or_default())
         }
-        Some(p) => crate::codex::messages::message(&p["content"]),
+        Some(p) => crate::codex::messages::message(
+            p["content"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|part| part["text"].as_str()),
+        ),
         None => "Attachment".into(),
     };
     let (send, mut rx) = mpsc::channel::<Command>(8);

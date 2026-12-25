@@ -1,4 +1,7 @@
-use crate::now;
+use crate::{
+    codex::{goals::Goal, messages::Queued},
+    now,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -32,10 +35,29 @@ pub struct Turn {
     pub error: String,
     pub local: bool,
     pub part: String,
-    pub queue: Option<Vec<Value>>,
+    pub queue: Option<Vec<Queued>>,
     pub approvals: VecDeque<Approval>,
     pub interrupt: Option<oneshot::Sender<()>>,
     pub interruptible: bool,
+}
+
+#[derive(Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnView<'a> {
+    id: &'a str,
+    question: &'a str,
+    answer: &'a str,
+    steers: &'a [String],
+    busy: bool,
+    stopped: bool,
+    error: &'a str,
+    can_stop: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    approval: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    approval_id: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    queue: Option<&'a [Queued]>,
 }
 
 impl Turn {
@@ -52,20 +74,24 @@ impl Turn {
     pub fn can_stop(&self) -> bool {
         self.busy && (self.interruptible || self.interrupt.is_some())
     }
-    pub fn view(&self, delta: Option<&str>) -> Value {
-        let mut value = json!({"id":self.id,"question":self.question,"answer":delta.unwrap_or(&self.answer),"steers":self.steers,
-            "busy":self.busy,"stopped":self.stopped,"error":self.error,"canStop":self.can_stop()});
-        if let Some(a) = self.approvals.front() {
-            value["approval"] = json!(a.text);
-            value["approvalId"] = json!(a.id);
+    pub fn view<'a>(&'a self, delta: Option<&'a str>) -> TurnView<'a> {
+        let approval = self.approvals.front();
+        TurnView {
+            id: &self.id,
+            question: &self.question,
+            answer: delta.unwrap_or(&self.answer),
+            steers: &self.steers,
+            busy: self.busy,
+            stopped: self.stopped,
+            error: &self.error,
+            can_stop: self.can_stop(),
+            approval: approval.map(|a| a.text.as_str()),
+            approval_id: approval.map(|a| a.id.as_str()),
+            queue: self
+                .queue
+                .as_deref()
+                .filter(|_| delta.is_none() && (self.busy || self.stopped)),
         }
-        if delta.is_none()
-            && (self.busy || self.stopped)
-            && let Some(queue) = &self.queue
-        {
-            value["queue"] = json!(queue);
-        }
-        value
     }
     pub fn notification(&self) -> Value {
         let (event, outcome, text) = if let Some(a) = self.approvals.front() {
@@ -91,7 +117,7 @@ impl Turn {
 pub struct Thread {
     pub session: Session,
     pub turn: Option<Turn>,
-    pub goal: Value,
+    pub goal: Option<Goal>,
     pub version: u64,
     pub queue_revision: u64,
     pub queue_pending: bool,
@@ -109,7 +135,8 @@ impl Thread {
                         && !t.stopped
                         && (self.queue_pending
                             || t.queue.as_ref().is_some_and(|q| !q.is_empty())
-                            || t.error.is_empty() && self.goal["status"] == "active")
+                            || t.error.is_empty()
+                                && self.goal.as_ref().is_some_and(|g| g.status == "active"))
             })
     }
     pub fn begin(&mut self, id: &str, question: &str) -> Option<Turn> {

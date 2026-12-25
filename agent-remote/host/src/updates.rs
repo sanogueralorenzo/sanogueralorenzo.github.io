@@ -1,6 +1,13 @@
-use crate::{Host, turn::Thread};
+use crate::{
+    Host,
+    codex::{goals::Goal, messages::Queued},
+    delivery::{Action, Input},
+    sessions::Info,
+    turn::{Session, Thread, TurnView},
+};
 use anyhow::Result;
 use futures_util::Stream;
+use serde::Serialize;
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 use tokio::{
@@ -15,26 +22,47 @@ const BATCH: Duration = Duration::from_millis(120);
 struct Previous {
     id: String,
     answer: String,
-    queue: Option<Vec<Value>>,
-    goal: Value,
+    queue: Option<Vec<Queued>>,
+    goal: Option<Goal>,
+}
+
+#[derive(Serialize)]
+struct Update<'a> {
+    #[serde(flatten)]
+    info: Info<'a>,
+    session: &'a Session,
+    watching: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    append: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    turn: Option<TurnView<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    goal: Option<&'a Option<Goal>>,
 }
 
 impl Previous {
-    fn render(&mut self, thread: &Thread, mut reply: Value) -> Value {
-        reply["session"] = json!(thread.session);
-        reply["watching"] = json!(thread.watching());
+    fn render<'a>(&mut self, thread: &'a Thread, info: Info<'a>) -> Update<'a> {
+        let mut reply = Update {
+            info,
+            session: &thread.session,
+            watching: thread.watching(),
+            append: false,
+            turn: None,
+            goal: Some(&thread.goal),
+        };
         if let Some(run) = &thread.turn {
             if self.id == run.id
                 && self.queue == run.queue
                 && self.goal == thread.goal
                 && let Some(delta) = run.answer.strip_prefix(&self.answer)
             {
-                reply["append"] = json!(true);
-                reply["turn"] = run.view(Some(delta));
+                reply.append = true;
+                reply.goal = None;
+                reply.turn = Some(run.view(Some(delta)));
                 self.answer.push_str(delta);
                 return reply;
             }
-            reply["turn"] = run.view(None);
+            reply.turn = Some(run.view(None));
             self.id.clone_from(&run.id);
             self.answer.clone_from(&run.answer);
             self.queue.clone_from(&run.queue);
@@ -42,7 +70,6 @@ impl Previous {
             *self = Self::default();
         }
         self.goal.clone_from(&thread.goal);
-        reply["goal"] = thread.goal.clone();
         reply
     }
 }
@@ -71,16 +98,16 @@ impl Host {
 
     pub async fn updates(
         self: Arc<Self>,
-        input: Value,
+        input: Input,
     ) -> Result<impl Stream<Item = Result<String>> + Send + 'static> {
-        let alert = input["action"] == "attention";
-        let key = input["key"].as_str().unwrap_or_default().to_owned();
-        let mut version = input["homeVersion"].as_u64().unwrap_or(0);
+        let alert = input.action == Action::Attention;
+        let key = input.key;
+        let mut version = input.home_version;
         if key.is_empty() {
             anyhow::ensure!(!alert, "Missing thread.");
             self.scan_all().await;
         } else {
-            let force = input["force"] == true;
+            let force = input.force;
             self.prepare(&key, force, alert).await?;
             self.read(&key, force).await?;
         }
@@ -92,9 +119,10 @@ impl Host {
             loop {
                 changes.borrow_and_update();
                 let reply = if key.is_empty() {
-                    let home = self.home(version);
-                    version = home["version"].as_u64().unwrap_or_default();
-                    Some(home)
+                    let store = self.store.lock();
+                    let home = self.home(&store, version);
+                    version = home.version;
+                    Some((serde_json::to_string(&home), home.watching))
                 } else {
                     let store = self.store.lock();
                     let Some(thread) = store.threads.get(&key) else { break };
@@ -105,11 +133,18 @@ impl Host {
                     {
                         watcher = api.watch(id, files.clone());
                     }
-                    if alert { attention(thread) } else { Some(previous.render(thread, self.info(&store))) }
+                    if alert {
+                        attention(thread).map(|a| (serde_json::to_string(&a), false))
+                    } else {
+                        let reply = previous.render(thread, self.info(&store));
+                        Some((serde_json::to_string(&reply), reply.watching))
+                    }
                 };
-                if let Some(reply) = reply {
-                    yield format!("{reply}\n");
-                    if reply["watching"] != true { break }
+                if let Some((line, watching)) = reply {
+                    let mut line = line?;
+                    line.push('\n');
+                    yield line;
+                    if !watching { break }
                 }
                 let mut heartbeat = Instant::now() + HEARTBEAT;
                 loop {

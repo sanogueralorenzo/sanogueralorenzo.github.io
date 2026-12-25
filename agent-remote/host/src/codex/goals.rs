@@ -1,12 +1,21 @@
 use super::Codex;
+use crate::delivery::Action;
 use anyhow::{Result, bail, ensure};
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::sync::Arc;
 
-pub fn same(a: &Value, b: &Value) -> bool {
-    ["status", "createdAt", "objective"]
-        .iter()
-        .all(|&k| a[k] == b[k])
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Goal {
+    objective: String,
+    pub status: String,
+    created_at: i64,
+}
+
+#[derive(Deserialize)]
+struct Reply {
+    goal: Option<Goal>,
 }
 
 fn objective(text: &str) -> Result<&str> {
@@ -17,64 +26,68 @@ fn objective(text: &str) -> Result<&str> {
     Ok(text.trim())
 }
 
-pub fn command(question: &str, input: &Value) -> Result<Option<Value>> {
+pub fn command<'a>(question: &'a str, key: &str) -> Result<Option<(Action, &'a str)>> {
     if question.split_whitespace().next() != Some("/goal") {
         return Ok(None);
     }
     let text = question[5..].trim();
     let action = match text {
-        "" | "edit" => "showGoal",
-        "clear" => "clearGoal",
-        "pause" => "pauseGoal",
-        "resume" => "resumeGoal",
-        _ => "setGoal",
+        "" | "edit" => Action::ShowGoal,
+        "clear" => Action::ClearGoal,
+        "pause" => Action::PauseGoal,
+        "resume" => Action::ResumeGoal,
+        _ => Action::SetGoal,
     };
-    if action == "setGoal" {
+    if action == Action::SetGoal {
         objective(text)?;
     } else {
         ensure!(
-            input["key"].as_str().is_some_and(|s| !s.is_empty()),
+            !key.is_empty(),
             "Open a conversation or type /goal followed by an objective."
         );
     }
-    Ok(Some(
-        json!({"action":action,"expectedGoal":input["expectedGoal"],"text":text}),
-    ))
+    Ok(Some((action, text)))
 }
 
 impl Codex {
-    pub async fn goal(self: &Arc<Self>, id: &str) -> Result<Value> {
+    pub async fn goal(self: &Arc<Self>, id: &str) -> Result<Option<Goal>> {
         Ok(self
-            .request("thread/goal/get", json!({"threadId":id}))
-            .await?["goal"]
-            .take())
+            .request::<Reply>("thread/goal/get", json!({"threadId":id}))
+            .await?
+            .goal)
     }
-    pub async fn change_goal(self: &Arc<Self>, id: &str, cmd: &Value) -> Result<Value> {
+    pub async fn change_goal(
+        self: &Arc<Self>,
+        id: &str,
+        action: Action,
+        text: &str,
+        expected: Option<&Goal>,
+    ) -> Result<Option<Goal>> {
         let current = self.goal(id).await?;
         ensure!(
-            same(&current, &cmd["expectedGoal"]),
+            current.as_ref() == expected,
             "The goal changed. Review it and try again."
         );
-        let action = cmd["action"].as_str().unwrap_or_default();
-        let status = current["status"].as_str().unwrap_or_default();
-        let text = cmd["text"].as_str().unwrap_or_default();
+        let status = current.as_ref().map_or("", |g| g.status.as_str());
         ensure!(
-            action == "setGoal" || !current.is_null(),
+            action == Action::SetGoal || current.is_some(),
             "No goal is set for this conversation."
         );
         let mut params = json!({"threadId":id,"origin":"user"});
         match action {
-            "clearGoal" => {
-                self.request("thread/goal/clear", params).await?;
-                return Ok(Value::Null);
+            Action::ClearGoal => {
+                self.execute("thread/goal/clear", params).await?;
+                return Ok(None);
             }
-            "setGoal" => {
+            Action::SetGoal => {
                 params["objective"] = json!(objective(text)?);
                 params["status"] = json!("active");
             }
-            "editGoal" if status != "complete" => params["objective"] = json!(objective(text)?),
-            "pauseGoal" if status == "active" => params["status"] = json!("paused"),
-            "resumeGoal"
+            Action::EditGoal if status != "complete" => {
+                params["objective"] = json!(objective(text)?)
+            }
+            Action::PauseGoal if status == "active" => params["status"] = json!("paused"),
+            Action::ResumeGoal
                 if matches!(
                     status,
                     "paused" | "blocked" | "usageLimited" | "budgetLimited"
@@ -84,6 +97,6 @@ impl Codex {
             }
             _ => bail!("This goal action is unavailable."),
         }
-        Ok(self.request("thread/goal/set", params).await?["goal"].take())
+        Ok(self.request::<Reply>("thread/goal/set", params).await?.goal)
     }
 }

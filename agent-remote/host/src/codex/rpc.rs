@@ -1,7 +1,12 @@
 use super::Codex;
 use anyhow::{Context, Result, anyhow, bail, ensure};
+use axum::body::Bytes;
 use futures_util::{SinkExt, StreamExt};
-use serde_json::{Value, json};
+use serde::{
+    Deserialize,
+    de::{DeserializeOwned, IgnoredAny},
+};
+use serde_json::{Value, json, value::RawValue};
 use std::{collections::HashMap, env, path::PathBuf, sync::Arc, time::Duration};
 use tokio::{
     net::UnixStream,
@@ -12,34 +17,61 @@ use tokio::{
 use tokio_tungstenite::{WebSocketStream, client_async, tungstenite::Message};
 
 type Socket = WebSocketStream<UnixStream>;
-type Reply = oneshot::Sender<Result<Value>>;
+type Reply = oneshot::Sender<Result<Bytes>>;
 pub struct Call {
     message: Value,
     reply: Option<Reply>,
 }
 pub type Channel = mpsc::Sender<Call>;
 
-#[derive(Debug)]
-pub struct Rejected(pub i64, pub String);
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Daemon {
+    status: String,
+    socket_path: Option<PathBuf>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Page<T> {
+    pub data: Vec<T>,
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Rejected {
+    pub code: i64,
+    pub message: String,
+}
 impl std::fmt::Display for Rejected {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.1)
+        f.write_str(&self.message)
     }
 }
 impl std::error::Error for Rejected {}
 
-fn result(mut response: Value) -> Result<Value> {
-    if let Some(error) = response.get("error") {
-        return Err(Rejected(
-            error["code"].as_i64().unwrap_or_default(),
-            error["message"]
-                .as_str()
-                .unwrap_or("Codex request failed.")
-                .into(),
-        )
-        .into());
+#[derive(Deserialize)]
+struct Frame<'a> {
+    #[serde(default)]
+    id: Value,
+    method: Option<String>,
+    #[serde(borrow)]
+    params: Option<&'a RawValue>,
+    #[serde(borrow)]
+    result: Option<&'a RawValue>,
+    error: Option<Rejected>,
+}
+
+impl Frame<'_> {
+    fn result(self, frame: &Bytes) -> Result<Bytes> {
+        if let Some(error) = self.error {
+            return Err(error.into());
+        }
+        Ok(match self.result {
+            Some(result) => frame.slice_ref(result.get().as_bytes()),
+            None => Bytes::from_static(b"null"),
+        })
     }
-    Ok(response["result"].take())
 }
 
 impl Codex {
@@ -55,15 +87,12 @@ impl Codex {
                 .kill_on_drop(true)
                 .output()
                 .await?;
-            let data: Value = serde_json::from_slice(&output.stdout)?;
+            let data: Daemon = serde_json::from_slice(&output.stdout)?;
             ensure!(
-                data["status"] == "running",
+                data.status == "running",
                 "Start the Codex daemon on your Mac."
             );
-            data["socketPath"]
-                .as_str()
-                .context("Missing daemon socket.")?
-                .into()
+            data.socket_path.context("Missing daemon socket.")?
         };
         let (mut ws, _) = client_async("ws://localhost/", UnixStream::connect(path).await?).await?;
         let init = json!({"id":0,"method":"initialize","params":{"clientInfo":{"name":"agent_remote","title":"Agent Remote","version":"1.0"},"capabilities":{"experimentalApi":true}}});
@@ -73,9 +102,10 @@ impl Codex {
             if !frame.is_text() {
                 continue;
             }
-            let message: Value = serde_json::from_slice(&frame.into_data())?;
-            if message["id"] == 0 && message["method"].is_null() {
-                result(message)?;
+            let bytes = frame.into_data();
+            let message: Frame = serde_json::from_slice(&bytes)?;
+            if message.id == 0 && message.method.is_none() {
+                message.result(&bytes)?;
                 ws.send(Message::text(r#"{"method":"initialized"}"#))
                     .await?;
                 return Ok(ws);
@@ -84,7 +114,16 @@ impl Codex {
         bail!("Codex disconnected.")
     }
 
-    pub async fn request(self: &Arc<Self>, method: &str, params: Value) -> Result<Value> {
+    pub async fn execute(self: &Arc<Self>, method: &str, params: Value) -> Result<()> {
+        self.request::<IgnoredAny>(method, params).await?;
+        Ok(())
+    }
+
+    pub async fn request<T: DeserializeOwned>(
+        self: &Arc<Self>,
+        method: &str,
+        params: Value,
+    ) -> Result<T> {
         let tx = {
             let mut channel = self.channel.lock().await;
             if let Some(tx) = channel.as_ref().filter(|c| !c.is_closed()) {
@@ -104,18 +143,21 @@ impl Codex {
             }
         };
         let (reply, response) = oneshot::channel();
+        let mut message = json!({"method":method});
+        message["params"] = params;
         let call = Call {
-            message: json!({"method":method,"params":params}),
+            message,
             reply: Some(reply),
         };
-        timeout(Duration::from_secs(30), async {
+        let result = timeout(Duration::from_secs(30), async {
             tx.send(call)
                 .await
                 .map_err(|_| anyhow!("Codex disconnected."))?;
             response.await.context("Codex disconnected.")?
         })
         .await
-        .context("Codex did not respond. Refresh before retrying.")?
+        .context("Codex did not respond. Refresh before retrying.")??;
+        serde_json::from_slice(&result).with_context(|| format!("Invalid Codex reply to {method}"))
     }
 
     async fn drive(self: Arc<Self>, mut ws: Socket, mut rx: mpsc::Receiver<Call>, tx: Channel) {
@@ -141,12 +183,18 @@ impl Codex {
                     let Some(Ok(frame)) = frame else { break };
                     if frame.is_close() { break }
                     if !frame.is_text() && !frame.is_binary() { continue }
-                    let Ok(message) = serde_json::from_slice::<Value>(&frame.into_data()) else { break };
-                    if let Some(method) = message["method"].as_str() {
+                    let bytes = frame.into_data();
+                    let Ok(message) = serde_json::from_slice::<Frame>(&bytes) else { break };
+                    if let Some(method) = message.method {
                         let Some(host) = self.host.upgrade() else { break };
-                        self.event(&host, method, &message["params"], &message["id"], tx.clone());
-                    } else if let Some(reply) = message["id"].as_u64().and_then(|id| pending.remove(&id)) {
-                        let _ = reply.send(result(message));
+                        if let Some(params) = message.params
+                            && let Ok(event) = serde_json::from_str(params.get()) {
+                            self.event(&host, &method, event, message.id, tx.clone());
+                        } else if !message.id.is_null() {
+                            respond(tx.clone(), message.id, None);
+                        }
+                    } else if let Some(reply) = message.id.as_u64().and_then(|id| pending.remove(&id)) {
+                        let _ = reply.send(message.result(&bytes));
                     }
                 }
             }

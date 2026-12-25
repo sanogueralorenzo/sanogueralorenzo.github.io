@@ -6,10 +6,24 @@ use reqwest::{
     multipart::{Form, Part},
     redirect::Policy,
 };
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::{sync::Arc, time::Duration};
 
-pub async fn transcribe(api: &Arc<Codex>, mime: &str, bytes: Bytes) -> Result<Value> {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Auth {
+    auth_method: Option<String>,
+    auth_token: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Transcript {
+    #[serde(default)]
+    text: String,
+}
+
+pub async fn transcribe(api: &Arc<Codex>, mime: &str, bytes: Bytes) -> Result<Transcript> {
     let ext = match mime {
         "audio/mp4" => "m4a",
         "audio/webm" => "webm",
@@ -23,15 +37,15 @@ pub async fn transcribe(api: &Arc<Codex>, mime: &str, bytes: Bytes) -> Result<Va
         .timeout(Duration::from_secs(45))
         .build()?;
     for refresh in [false, true] {
-        let auth = api
+        let auth: Auth = api
             .request(
                 "getAuthStatus",
                 json!({"includeToken":true,"refreshToken":refresh}),
             )
             .await?;
-        let token = auth["authToken"].as_str().unwrap_or_default();
+        let token = auth.auth_token.as_deref().unwrap_or_default();
         ensure!(
-            auth["authMethod"] == "chatgpt" && !token.is_empty(),
+            auth.auth_method.as_deref() == Some("chatgpt") && !token.is_empty(),
             "Sign into Codex with ChatGPT on the host."
         );
         let part = Part::stream_with_length(bytes.clone(), bytes.len() as u64)
@@ -51,10 +65,10 @@ pub async fn transcribe(api: &Arc<Codex>, mime: &str, bytes: Bytes) -> Result<Va
             "Dictation failed ({}).",
             res.status().as_u16()
         );
-        let result = res.json::<Value>().await?;
-        let text = result["text"].as_str().unwrap_or_default().trim();
+        let result = res.json::<Transcript>().await?;
+        let text = result.text.trim();
         ensure!(!text.is_empty(), "No speech detected. Try recording again.");
-        return Ok(json!({"text":text}));
+        return Ok(Transcript { text: text.into() });
     }
     bail!("Sign into Codex again on the host.")
 }

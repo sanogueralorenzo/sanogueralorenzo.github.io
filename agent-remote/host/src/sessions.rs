@@ -1,23 +1,43 @@
 use crate::{
     access::Access,
     claude,
-    codex::{Codex, goals},
+    codex::{Codex, goals::Goal},
     config::Config,
     delivery::Receipts,
-    home::directory,
+    home::{Directory, directory},
     now,
     turn::{Session, Thread},
 };
 use anyhow::{Context, Result, bail};
 use futures_util::future::join_all;
+use indexmap::IndexMap;
 use parking_lot::Mutex;
-use serde_json::{Value, json};
+use serde::Serialize;
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
     sync::Arc,
 };
 use tokio::sync::{Mutex as AsyncMutex, watch};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Info<'a> {
+    computer: &'a str,
+    workspace: &'a std::path::Path,
+    default_provider: &'a str,
+    available: IndexMap<&'a str, &'a str>,
+}
+
+#[derive(Serialize)]
+pub struct Home<'a> {
+    #[serde(flatten)]
+    info: Info<'a>,
+    pub version: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    home: Option<Directory<'a>>,
+    pub watching: bool,
+}
 
 pub struct Host {
     pub access: Access,
@@ -154,21 +174,24 @@ impl Host {
         }))
     }
 
-    pub fn info(&self, store: &Store) -> Value {
-        let mut labels = json!({});
-        for (name, p) in &self.config.providers {
-            if store.online.contains(name) {
-                labels[name] = json!(p.label);
-            }
+    pub fn info(&self, store: &Store) -> Info<'_> {
+        let available = self
+            .config
+            .providers
+            .iter()
+            .filter(|(name, _)| store.online.contains(*name))
+            .map(|(name, p)| (name.as_str(), p.label.as_str()))
+            .collect();
+        Info {
+            computer: &self.computer,
+            workspace: &self.config.home,
+            default_provider: &self.config.default,
+            available,
         }
-        json!({"computer":self.computer,"workspace":self.config.home,"defaultProvider":self.config.default,"available":labels})
     }
 
-    pub fn home(&self, version: u64) -> Value {
-        let store = self.store.lock();
-        let mut result = self.info(&store);
-        result["version"] = json!(store.version);
-        if store.version != version {
+    pub fn home<'a>(&'a self, store: &'a Store, version: u64) -> Home<'a> {
+        let home = (store.version != version).then(|| {
             let sessions = store
                 .threads
                 .values()
@@ -179,15 +202,18 @@ impl Host {
                         .is_some_and(|(p, _)| store.online.contains(p))
                 })
                 .collect();
-            result["home"] = directory(&self.config, sessions);
+            directory(&self.config, sessions)
+        });
+        let watching = store
+            .threads
+            .values()
+            .any(|t| t.turn.as_ref().is_some_and(|r| r.local) && t.watching());
+        Home {
+            info: self.info(store),
+            version: store.version,
+            home,
+            watching,
         }
-        result["watching"] = json!(
-            store
-                .threads
-                .values()
-                .any(|t| t.turn.as_ref().is_some_and(|r| r.local) && t.watching())
-        );
-        result
     }
 
     async fn scan(&self, name: &str) {
@@ -223,10 +249,10 @@ impl Host {
         }
     }
 
-    pub fn update_goal(&self, key: &str, goal: Value) {
+    pub fn update_goal(&self, key: &str, goal: Option<Goal>) {
         let mut store = self.store.lock();
         if let Some(t) = store.threads.get_mut(key)
-            && !goals::same(&t.goal, &goal)
+            && t.goal != goal
         {
             t.goal = goal;
             let home = !t.session.busy;

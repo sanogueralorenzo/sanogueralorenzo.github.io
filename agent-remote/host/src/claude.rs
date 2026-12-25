@@ -3,7 +3,8 @@ use crate::{
     turn::{Session, Turn},
 };
 use anyhow::{Context, Result, ensure};
-use serde_json::Value;
+use serde::Deserialize;
+use serde_json::value::RawValue;
 use std::{
     fs::{self, File},
     io::{BufRead, BufReader, Read, Seek, SeekFrom},
@@ -32,19 +33,62 @@ fn logs(home: &Path) -> impl Iterator<Item = PathBuf> {
         .filter(|p| p.extension().is_some_and(|e| e == "jsonl"))
 }
 
-fn text(v: &Value) -> String {
-    let content = &v["message"]["content"];
-    if let Some(s) = content.as_str() {
-        return s.into();
+#[derive(Deserialize, Default)]
+struct Archive {
+    archived: bool,
+    at: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Entry<'a> {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    uuid: Option<String>,
+    cwd: Option<String>,
+    custom_title: Option<String>,
+    ai_title: Option<String>,
+    summary: Option<String>,
+    tag: Option<String>,
+    timestamp: Option<String>,
+    is_meta: Option<bool>,
+    is_sidechain: Option<bool>,
+    #[serde(borrow)]
+    message: Option<&'a RawValue>,
+}
+
+#[derive(Deserialize)]
+struct Message {
+    content: Content,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Content {
+    Text(String),
+    Blocks(Vec<Block>),
+}
+
+#[derive(Deserialize)]
+struct Block {
+    #[serde(rename = "type")]
+    kind: String,
+    text: Option<String>,
+}
+
+fn text(message: Option<&RawValue>) -> String {
+    let Some(message) = message.and_then(|v| serde_json::from_str::<Message>(v.get()).ok()) else {
+        return String::new();
+    };
+    match message.content {
+        Content::Text(text) => text,
+        Content::Blocks(parts) => parts
+            .iter()
+            .filter(|p| p.kind == "text")
+            .filter_map(|p| p.text.as_deref())
+            .collect::<Vec<_>>()
+            .join("\n"),
     }
-    content
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|p| p["type"] == "text")
-        .filter_map(|p| p["text"].as_str())
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn summary(path: PathBuf, name: &str) -> Option<Session> {
@@ -68,11 +112,11 @@ fn summary(path: PathBuf, name: &str) -> Option<Session> {
         }
         file.read_to_end(&mut data).ok()?;
     }
-    let archive: Value = fs::read(path.with_extension("").join("archived.json"))
+    let archive: Archive = fs::read(path.with_extension("").join("archived.json"))
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
-    let mut archived = archive["archived"] == true;
+    let mut archived = archive.archived;
     let mut session = Session {
         key: format!("{name}:{id}"),
         updated,
@@ -81,33 +125,36 @@ fn summary(path: PathBuf, name: &str) -> Option<Session> {
     let mut titles = [String::new(), String::new(), String::new(), String::new()];
     for v in data
         .split(|&c| c == b'\n')
-        .filter_map(|line| serde_json::from_slice::<Value>(line).ok())
+        .filter_map(|line| serde_json::from_slice::<Entry>(line).ok())
     {
-        if v["isSidechain"] == true {
+        if v.is_sidechain == Some(true) {
             return None;
         }
         if session.cwd.is_empty()
-            && let Some(c) = v["cwd"].as_str()
+            && let Some(c) = v.cwd
         {
-            session.cwd = c.into();
+            session.cwd = c;
         }
-        for (i, field) in ["customTitle", "aiTitle", "summary"].iter().enumerate() {
-            if let Some(t) = v[*field].as_str() {
-                titles[i] = t.into();
+        for (i, field) in [v.custom_title, v.ai_title, v.summary]
+            .into_iter()
+            .enumerate()
+        {
+            if let Some(t) = field {
+                titles[i] = t;
             }
         }
-        if let Some(tag) = v["tag"].as_str() {
+        if let Some(tag) = v.tag {
             session.pinned = tag.eq_ignore_ascii_case("pinned");
         }
-        if v["type"] == "user" && v["isMeta"] != true {
-            let prompt = text(&v);
+        if v.kind.as_deref() == Some("user") && v.is_meta != Some(true) {
+            let prompt = text(v.message);
             if prompt.is_empty() {
                 continue;
             }
             if titles[3].is_empty() {
                 titles[3] = prompt.chars().take(200).collect();
             }
-            if v["timestamp"].as_str() > archive["at"].as_str() {
+            if v.timestamp > archive.at {
                 archived = false;
             }
         }
@@ -140,23 +187,24 @@ pub async fn read(home: &Path, id: &str) -> Result<Option<Turn>> {
             .context("Claude session not found.")?;
         let mut turn = None;
         for line in BufReader::new(File::open(path)?).lines() {
-            let Ok(v) = serde_json::from_str::<Value>(&line?) else {
+            let line = line?;
+            let Ok(v) = serde_json::from_str::<Entry>(&line) else {
                 continue;
             };
-            if v["isMeta"] == true || v["isSidechain"] == true {
+            if v.is_meta == Some(true) || v.is_sidechain == Some(true) {
                 continue;
             }
-            let content = text(&v);
+            let content = text(v.message);
             if content.is_empty() {
                 continue;
             }
-            if v["type"] == "user" {
+            if v.kind.as_deref() == Some("user") {
                 turn = Some(Turn {
-                    id: v["uuid"].as_str().unwrap_or(&id).into(),
+                    id: v.uuid.unwrap_or_else(|| id.clone()),
                     question: content,
                     ..Default::default()
                 });
-            } else if v["type"] == "assistant"
+            } else if v.kind.as_deref() == Some("assistant")
                 && let Some(run) = &mut turn
             {
                 run.answer = content;
@@ -165,6 +213,38 @@ pub async fn read(home: &Path, id: &str) -> Result<Option<Turn>> {
         Ok(turn)
     })
     .await?
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Agent {
+    session_id: Option<String>,
+    id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum Output {
+    StreamEvent {
+        event: Event,
+    },
+    Result {
+        is_error: Option<bool>,
+        result: Option<String>,
+    },
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum Event {
+    MessageStart,
+    ContentBlockDelta {
+        delta: Block,
+    },
+    #[serde(other)]
+    Other,
 }
 
 pub async fn send(
@@ -186,9 +266,11 @@ pub async fn send(
         )
         .await??;
         ensure!(out.status.success(), "Could not check Claude sessions.");
-        let active: Vec<Value> = serde_json::from_slice(&out.stdout)?;
+        let active: Vec<Agent> = serde_json::from_slice(&out.stdout)?;
         ensure!(
-            !active.iter().any(|v| v["sessionId"] == id || v["id"] == id),
+            !active
+                .iter()
+                .any(|v| v.session_id.as_deref() == Some(id) || v.id.as_deref() == Some(id)),
             "This session is in use. Close it in Claude before resuming."
         );
     }
@@ -249,37 +331,39 @@ pub async fn send(
                 line = lines.next_line() => line,
             };
             let Ok(Some(line)) = line else { break };
-            let Ok(v) = serde_json::from_str::<Value>(&line) else {
+            let Ok(v) = serde_json::from_str::<Output>(&line) else {
                 continue;
             };
             let mut store = host.store.lock();
             let Some(run) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut()) else {
                 break;
             };
-            let event = &v["event"];
-            if event["type"] == "message_start" {
-                part += 1;
-            }
-            if event["delta"]["type"] == "text_delta" {
-                run.write(
-                    &part.to_string(),
-                    event["delta"]["text"].as_str().unwrap_or_default(),
-                    false,
-                );
-                store.changed(&key, false);
-            } else if v["type"] == "result" {
-                if v["is_error"] == true {
-                    error = v["result"]
-                        .as_str()
-                        .unwrap_or("Claude could not finish.")
-                        .into();
-                } else {
-                    error.clear();
-                    if let Some(text) = v["result"].as_str().filter(|s| !s.is_empty()) {
-                        run.write("", text, true);
-                    }
+            match v {
+                Output::StreamEvent {
+                    event: Event::MessageStart,
+                } => part += 1,
+                Output::StreamEvent {
+                    event: Event::ContentBlockDelta { delta },
+                } if delta.kind == "text_delta" => {
+                    run.write(
+                        &part.to_string(),
+                        delta.text.as_deref().unwrap_or_default(),
+                        false,
+                    );
+                    store.changed(&key, false);
                 }
-                break;
+                Output::Result { is_error, result } => {
+                    if is_error == Some(true) {
+                        error = result.unwrap_or_else(|| "Claude could not finish.".into());
+                    } else {
+                        error.clear();
+                        if let Some(text) = result.filter(|s| !s.is_empty()) {
+                            run.write("", &text, true);
+                        }
+                    }
+                    break;
+                }
+                _ => {}
             }
         }
         {

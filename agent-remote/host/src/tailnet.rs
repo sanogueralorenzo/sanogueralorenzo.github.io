@@ -3,7 +3,7 @@ use anyhow::{Context, Result, ensure};
 use axum::Router;
 use axum_server::{Handle, tls_rustls::RustlsConfig};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use serde_json::Value;
+use serde::Deserialize;
 use std::{
     net::{Ipv4Addr, TcpListener},
     path::PathBuf,
@@ -11,6 +11,14 @@ use std::{
     time::Duration,
 };
 use tokio::time::{sleep, timeout};
+
+#[derive(Deserialize)]
+struct Status {
+    #[serde(rename = "BackendState")]
+    state: String,
+    #[serde(rename = "TailscaleIPs")]
+    addresses: Option<Vec<String>>,
+}
 
 pub async fn address(mut start: bool) -> Result<Ipv4Addr> {
     loop {
@@ -22,8 +30,8 @@ pub async fn address(mut start: bool) -> Result<Ipv4Addr> {
                 .output(),
         )
         .await??;
-        let status: Value = serde_json::from_slice(&status.stdout)?;
-        if start && status["BackendState"] == "Stopped" {
+        let status: Status = serde_json::from_slice(&status.stdout)?;
+        if start && status.state == "Stopped" {
             start = false;
             timeout(
                 Duration::from_secs(10),
@@ -35,15 +43,12 @@ pub async fn address(mut start: bool) -> Result<Ipv4Addr> {
             .await??;
             continue;
         }
-        ensure!(
-            status["BackendState"] == "Running",
-            "Connect to Tailscale first."
-        );
-        return status["TailscaleIPs"]
-            .as_array()
+        ensure!(status.state == "Running", "Connect to Tailscale first.");
+        return status
+            .addresses
             .into_iter()
             .flatten()
-            .filter_map(|ip| ip.as_str()?.parse::<Ipv4Addr>().ok())
+            .filter_map(|ip| ip.parse::<Ipv4Addr>().ok())
             .find(is_tailnet)
             .context("No Tailscale IPv4 address.");
     }
