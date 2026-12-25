@@ -1,7 +1,7 @@
 mod history;
 use crate::Host;
 use anyhow::{Context, Result, ensure};
-pub use history::exchange;
+pub use history::{exchange, turns};
 
 use serde::Deserialize;
 use std::{path::Path, process::Stdio, sync::Arc, time::Duration};
@@ -90,8 +90,6 @@ pub async fn send(
         run.interrupt = Some(stop);
         store.changed(key, false);
     }
-    let home = home.to_path_buf();
-    let id = id.to_owned();
     let key = key.to_owned();
     tokio::spawn(async move {
         let _ = stdin.write_all(prompt.as_bytes()).await;
@@ -133,16 +131,11 @@ pub async fn send(
                 break;
             }
         }
-        let saved = !uuid.is_empty()
-            && !answer.is_empty()
-            && exchange(&home, &id, &uuid)
-                .await
-                .is_ok_and(|turn| turn.answer == answer && turn.question == prompt);
         {
             let mut store = host.store.lock();
             if let Some(t) = store.threads.get_mut(&key) {
                 if let Some(run) = &mut t.turn {
-                    if saved {
+                    if !uuid.is_empty() {
                         run.id = uuid;
                     }
                     run.answer = answer;

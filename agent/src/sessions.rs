@@ -15,6 +15,7 @@ pub struct Host {
     pub config: Config,
     pub codex: HashMap<String, Arc<Codex>>,
     pub store: Mutex<Store>,
+    pub paging: tokio::sync::Mutex<()>,
     pub receipts: Mutex<Receipts>,
     pub locks: Mutex<HashSet<String>>,
     pub computer: String,
@@ -38,7 +39,6 @@ impl Store {
         if let Some(thread) = self.threads.get_mut(key) {
             thread.version = revision;
             self.feed.sync(thread, revision);
-            self.prune();
         }
     }
     pub fn subscribe(&self) -> watch::Receiver<u64> {
@@ -51,7 +51,6 @@ impl Host {
         let access = Access::new(&config.home)?;
         let version = now();
         let feed = Feed::open(&access)?;
-        let threads = feed.restore();
         let computer = hostname::get()?
             .to_string_lossy()
             .split('.')
@@ -81,8 +80,9 @@ impl Host {
                 computer,
                 codex,
 
+                paging: Default::default(),
                 store: Mutex::new(Store {
-                    threads,
+                    threads: HashMap::new(),
                     feed,
 
                     version,
@@ -197,6 +197,7 @@ impl Host {
         let host = self.clone();
         let mut changes = self.store.lock().subscribe();
         tokio::spawn(async move {
+            host.recent().await;
             loop {
                 changes.borrow_and_update();
                 let lost = host

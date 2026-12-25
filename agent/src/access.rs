@@ -83,13 +83,13 @@ impl Access {
         f.lock()?;
         Ok(f)
     }
-    fn write(&self, name: &str, value: impl Serialize) -> Result<()> {
+    pub fn write(&self, name: &str, value: impl Serialize) -> Result<()> {
         let temp = tempfile::NamedTempFile::new_in(&self.0)?;
         serde_json::to_writer(temp.as_file(), &value)?;
         temp.persist(self.0.join(name))?;
         Ok(())
     }
-    fn read<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T> {
+    pub fn read<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T> {
         match fs::read(self.0.join(name)) {
             Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),

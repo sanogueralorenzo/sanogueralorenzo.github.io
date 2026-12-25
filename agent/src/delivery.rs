@@ -35,6 +35,7 @@ impl Host {
         Ok(Lock(self, key))
     }
     pub async fn deliver(self: &Arc<Self>, mut input: Input) -> Result<Value> {
+        self.recent().await;
         let request = input.request.take().context("Missing message ID.")?;
         ensure!(
             (16..=64).contains(&request.len())
@@ -49,7 +50,7 @@ impl Host {
             if let Some((_, rx)) = receipts.get(&request) {
                 rx.clone()
             } else {
-                if self.store.lock().feed.contains(&request)? {
+                if self.store.lock().feed.rows.contains_key(&request) {
                     return Ok(json!({"id":request}));
                 }
                 ensure!(
@@ -223,9 +224,12 @@ impl Host {
             row.prefix = prefix;
             row.file = file;
             row.quote = input.quote;
-            row.parent = input.parent;
+            row.parent.clone_from(&input.parent);
             let revision = store.version + 1;
-            store.feed.track(row, &key, &session.cwd, revision)?;
+            if fresh {
+                store.feed.remember(&self.access, &key, &session.cwd)?;
+            }
+            store.feed.track(row, &key, &session.cwd, revision);
             let thread = store.threads.entry(key.clone()).or_default();
 
             thread.session = session;
@@ -239,7 +243,12 @@ impl Host {
                     .map(|v| self.update_goal(&key, v))
             } else {
                 let params = recovery.unwrap_or_else(|| {
-                    messages::submission(id, format!("agent-{request}"), &prompt, image)
+                    messages::submission(
+                        id,
+                        format!("agent-{request}:{}", input.parent),
+                        &prompt,
+                        image,
+                    )
                 });
                 api.start_turn(params).await.map(|turn_id| {
                     let mut store = self.store.lock();

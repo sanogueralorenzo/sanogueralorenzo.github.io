@@ -38,7 +38,7 @@ function render(data: Updates, prepend = false) {
   const follow = nearBottom() || !loaded
   const before = main.scrollHeight - main.scrollTop
   if (data.computer) computer = data.computer
-  if (data.reset && loaded && data.before && !rows.has(data.before)) {
+  if (data.reset && loaded && (!data.before || !rows.has(data.before))) {
     feed.replaceChildren(earlier)
     rows.clear()
     expanded = false
@@ -169,12 +169,6 @@ $('#link').onsubmit = (e) => {
   } catch {
     toast('Open the link on the same Agent website.')
   }
-}
-const saved = sessionStorage.getItem('host')
-if (saved?.startsWith(location.origin + '/#') && !localStorage.device) {
-  localStorage.device = saved.split('#')[1]
-  sessionStorage.removeItem('host')
-  sessionStorage.removeItem('openThread')
 }
 const code = location.hash.slice(1)
 history.replaceState(null, '', '/')

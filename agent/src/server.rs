@@ -10,7 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use futures_util::StreamExt;
-pub use input::{Action, GO_AHEAD, Input};
+pub use input::{Action, Input};
 use serde_json::json;
 use std::{sync::Arc, time::Duration};
 
@@ -184,7 +184,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
     }
     let response = match input.action {
         Action::Message => {
-            let row = host.message(&input.key).await?;
+            let row = host.reference(&input.key).await?;
             json!({"text":row.text,"answer":row.answer})
         }
         Action::Image => {

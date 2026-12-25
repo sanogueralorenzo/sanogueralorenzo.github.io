@@ -30,8 +30,8 @@ Optional shortcuts in `~/.agent/config.json` start separate CLI work in the same
 }
 ```
 
-Agent indexes the order and reply targets of work started here in `~/.agent/conversation.sqlite`. Keep CLI histories to retain the underlying messages. Imported exchanges and messages without a usable CLI record stay local.
+Messages live in the native CLI histories. Agent keeps only the session IDs and working folders it starts in `~/.agent/threads.json`. Stop Agent and remove this file to start fresh without deleting CLI conversations.
 
-Installation copies missing Agent Remote settings, device credentials and drafts. The first launch imports completed Agent exchanges. Original data stays in place.
+Installation copies missing Agent Remote settings, device credentials and drafts.
 
 For an isolated local demo, run `agent mock`, open the printed controls URL and choose **Open Agent**. The isolated Codex app server sends requests to the mock on your computer. Stop it with Ctrl+C.

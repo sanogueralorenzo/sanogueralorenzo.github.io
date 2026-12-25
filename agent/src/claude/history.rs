@@ -1,24 +1,34 @@
 use crate::turn::Turn;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use serde_json::Value;
 use std::{
+    collections::VecDeque,
     fs,
     io::{BufRead, BufReader},
     path::Path,
 };
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
-pub async fn exchange(home: &Path, id: &str, uuid: &str) -> Result<Turn> {
+async fn read(
+    home: &Path,
+    id: &str,
+    before: Option<&str>,
+    limit: usize,
+    target: Option<&str>,
+) -> Result<(Vec<Turn>, Option<String>)> {
     let projects = home.join("projects");
     let file = format!("{}.jsonl", Uuid::parse_str(id)?);
-    let uuid = uuid.to_owned();
+    let before = before.map(String::from);
+    let target = target.map(String::from);
     tokio::task::spawn_blocking(move || {
         let path = fs::read_dir(projects)?
             .flatten()
             .map(|p| p.path().join(&file))
             .find(|p| p.is_file())
             .context("Missing Claude transcript.")?;
-        let mut turn = Turn::default();
+        let mut turns = VecDeque::new();
+        let mut current = Turn::default();
         for line in BufReader::new(fs::File::open(path)?).lines() {
             let Ok(entry) = serde_json::from_str::<Value>(&line?) else {
                 continue;
@@ -37,17 +47,65 @@ pub async fn exchange(home: &Path, id: &str, uuid: &str) -> Result<Turn> {
                     .join("\n"),
                 _ => continue,
             };
-            if entry["type"] == "user" && !text.is_empty() {
-                turn.question = text;
+            if text.is_empty() {
+                continue;
+            }
+            if entry["type"] == "user" {
+                if !current.id.is_empty() {
+                    turns.push_front(current);
+                    turns.truncate(limit + 1);
+                }
+                let created = OffsetDateTime::parse(
+                    entry["timestamp"].as_str().context("Missing timestamp.")?,
+                    &Rfc3339,
+                )?
+                .unix_timestamp_nanos()
+                    / 1_000_000;
+                current = Turn {
+                    question: text,
+                    created: created as u64,
+                    ..Default::default()
+                };
             } else if entry["type"] == "assistant"
-                && entry["uuid"] == uuid
-                && !turn.question.is_empty()
+                && !current.question.is_empty()
+                && let Some(uuid) = entry["uuid"].as_str()
             {
-                turn.answer = text;
-                return Ok(turn);
+                if before.as_deref() == Some(uuid) {
+                    current = Turn::default();
+                    break;
+                }
+                current.id = uuid.into();
+                current.answer = text;
+                if target.as_deref() == Some(uuid) {
+                    return Ok((vec![current], None));
+                }
             }
         }
-        bail!("Missing Claude exchange.")
+        anyhow::ensure!(target.is_none(), "Missing Claude exchange.");
+        if !current.id.is_empty() {
+            turns.push_front(current);
+        }
+        let more = turns.len() > limit;
+        turns.truncate(limit);
+        let cursor = more.then(|| turns.back().unwrap().id.clone());
+        Ok((turns.into(), cursor))
     })
     .await?
+}
+
+pub async fn turns(
+    home: &Path,
+    id: &str,
+    before: Option<&str>,
+    limit: usize,
+) -> Result<(Vec<Turn>, Option<String>)> {
+    read(home, id, before, limit, None).await
+}
+
+pub async fn exchange(home: &Path, id: &str, uuid: &str) -> Result<Turn> {
+    read(home, id, None, 1, Some(uuid))
+        .await?
+        .0
+        .pop()
+        .context("Missing Claude exchange.")
 }

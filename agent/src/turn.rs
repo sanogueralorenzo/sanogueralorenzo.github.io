@@ -40,6 +40,8 @@ pub struct Approval {
 #[derive(Default)]
 pub struct Turn {
     pub id: String,
+    pub client_id: Option<String>,
+    pub created: u64,
     pub question: String,
     pub steers: Vec<String>,
     pub answer: String,

@@ -44,6 +44,10 @@ pub(super) struct Part {
 pub(super) enum Item {
     UserMessage {
         id: String,
+        #[serde(rename = "clientId")]
+        client_id: Option<String>,
+        #[serde(rename = "startedAtMs")]
+        started: Option<u64>,
         content: Vec<Part>,
     },
     ImageGeneration {
@@ -61,6 +65,8 @@ pub(super) enum Item {
 #[derive(Deserialize)]
 struct History {
     id: String,
+    #[serde(rename = "startedAt")]
+    started: Option<u64>,
     status: String,
     error: Option<Failure>,
     items: Vec<Item>,
@@ -74,9 +80,18 @@ struct SavedItem {
 impl Turn {
     pub(super) fn append(&mut self, item: Item) {
         match item {
-            Item::UserMessage { id, content } => {
+            Item::UserMessage {
+                id,
+                content,
+                client_id,
+                started,
+            } => {
                 if self.question.is_empty() {
                     self.question = message(&content);
+                    self.client_id = client_id;
+                    if let Some(ms) = started {
+                        self.created = ms;
+                    }
                 } else if !self.local {
                     self.steers.push(message(&content));
                 }
@@ -105,19 +120,11 @@ impl Turn {
     }
 }
 
-impl Codex {
-    pub async fn read(self: &Arc<Self>, id: &str) -> Result<Option<Turn>> {
-        let history: Page<History> = self
-            .request(
-                "thread/turns/list",
-                json!({"threadId":id,"limit":1,"itemsView":"summary","deferImages":true,"sortDirection":"desc"}),
-            )
-            .await?;
-        let Some(t) = history.data.into_iter().next() else {
-            return Ok(None);
-        };
+impl From<History> for Turn {
+    fn from(t: History) -> Self {
         let mut turn = Turn {
             id: t.id,
+            created: t.started.unwrap_or_default() * 1000,
             busy: t.status == "inProgress",
             stopped: t.status == "interrupted",
             error: t.error.map(|e| e.message).unwrap_or_default(),
@@ -127,7 +134,28 @@ impl Codex {
         for item in t.items {
             turn.append(item);
         }
-        Ok(Some(turn))
+        turn
+    }
+}
+
+impl Codex {
+    pub async fn turns(
+        self: &Arc<Self>,
+        id: &str,
+        cursor: Option<&str>,
+        limit: usize,
+    ) -> Result<(Vec<Turn>, Option<String>)> {
+        let history:Page<History>=self.request("thread/turns/list",json!({
+            "threadId":id,"limit":limit,"cursor":cursor,"itemsView":"summary","deferImages":true,"sortDirection":"desc"
+        })).await?;
+        Ok((
+            history.data.into_iter().map(Turn::from).collect(),
+            history.next_cursor,
+        ))
+    }
+
+    pub async fn read(self: &Arc<Self>, id: &str) -> Result<Option<Turn>> {
+        Ok(self.turns(id, None, 1).await?.0.pop())
     }
 
     pub async fn exchange(self: &Arc<Self>, id: &str, turn_id: &str) -> Result<Turn> {

@@ -70,22 +70,21 @@ pub struct Input {
     pub allow: bool,
 }
 
-pub const GO_AHEAD: &str = "Yes, go ahead.";
+const GO_AHEAD: &str = "Yes, go ahead.";
 
 impl Host {
     pub async fn conversation(&self, input: &mut Input) -> Result<()> {
         let explicit = !input.key.is_empty();
         let reaction = explicit && input.text.trim() == GO_AHEAD && input.shared.is_none();
         let resolved = if reaction {
-            Some(self.store.lock().message(&input.key)?)
+            Some(self.store.lock().feed.row(&input.key)?.clone())
         } else if explicit {
             Some(self.message(&input.key).await?)
         } else {
             None
         };
-        let mut store = self.store.lock();
+        let store = self.store.lock();
         let row = if let Some(row) = &resolved {
-            store.resolve(row)?;
             row
         } else {
             let Some(row) = store.feed.rows.values().last() else {
