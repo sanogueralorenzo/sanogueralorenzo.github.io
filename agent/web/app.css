@@ -363,6 +363,9 @@ button.stop {
   margin-left: -10px;
   margin-right: auto;
 }
+.stop svg {
+  fill: currentColor;
+}
 article > .stop {
   display: flex;
   margin-top: 4px;

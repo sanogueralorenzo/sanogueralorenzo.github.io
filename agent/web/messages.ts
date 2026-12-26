@@ -1,4 +1,4 @@
-import { CircleStop, Play } from 'lucide'
+import { Play, Square } from 'lucide'
 import { button, el, sheet, previewText } from './ui'
 import { deliver } from './composer'
 import { api, type Row } from './connection'
@@ -89,7 +89,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     })
     article.append(body)
   }
-  const stop = row.canStop && row.state === 'working' ? button('Stop', () => call('stop'), CircleStop) : null
+  const stop = row.canStop && row.state === 'working' ? button('Stop', () => call('stop'), Square) : null
   if (stop) {
     stop.className = 'stop'
     if (!approval) article.append(stop)
