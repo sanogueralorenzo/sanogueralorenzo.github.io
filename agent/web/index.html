@@ -27,7 +27,7 @@
         </svg>
       </button>
       <button id="cancel-new" hidden></button>
-      <button id="thread" aria-haspopup="dialog" title="Switch chats" hidden></button>
+      <div id="thread" hidden></div>
       <button id="active" hidden></button>
       <button id="settings" hidden aria-label="Settings"></button>
     </header>
@@ -69,6 +69,7 @@
           <div id="target" hidden></div>
           <div id="file" hidden></div>
           <div id="compose">
+            <button type="button" id="switch-chat" aria-haspopup="dialog"></button>
             <button type="button" id="attach" aria-label="Add attachment"></button>
             <textarea
               rows="1"
@@ -76,7 +77,6 @@
               aria-label="Message Agent"
               maxlength="32000"
             ></textarea>
-            <button type="button" id="switch-chat" aria-haspopup="dialog"></button>
             <button type="button" id="keyboard"></button>
             <button type="button" id="mic" aria-label="Dictate"></button>
             <button type="button" id="voice" aria-label="Start voice call"></button>

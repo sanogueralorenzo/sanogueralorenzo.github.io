@@ -50,7 +50,7 @@ export function renderChats(items: Row[], selected?: Row) {
       thread.replaceChildren(...threadLabel(selected.session, selected, true))
   } else if (route) {
     thread.replaceChildren(...threadLabel(route.provider, { title: 'New chat', project: route.project }, true))
-  } else thread.textContent = 'Chats'
+  } else thread.replaceChildren()
   choose.hidden = !!selected || !!route || !destinations
   current = selected
   thread.hidden = !selected && !route
@@ -128,9 +128,9 @@ choose.onclick = () => {
 }
 icon(switchChat, 'Chats', MessagesSquare)
 switchChat.onclick = openChats
-thread.onclick = openChats
 
 function openChats() {
+  switchChat.focus({ preventScroll: true })
   const list = el('div', 'chat-list')
   const bar = el('div', 'chat-filters')
   const search = el('input', 'search')

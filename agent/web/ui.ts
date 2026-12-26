@@ -2,7 +2,7 @@ import claude from '@lobehub/icons-static-svg/icons/claude-color.svg'
 import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
 import gemini from '@lobehub/icons-static-svg/icons/gemini-color.svg'
 import type { Thread } from './connection'
-import { ChevronDown, createElement, X, type IconNode } from 'lucide'
+import { createElement, X, type IconNode } from 'lucide'
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
 export function el<K extends keyof HTMLElementTagNameMap>(name: K, cls = '', text = '') {
@@ -133,7 +133,7 @@ export function threadLabel(key: string, { title, project }: Thread, header = fa
   if (header) {
     provider.alt = provider.title = ''
     caption.prepend(provider)
-    return [label, createElement(ChevronDown)]
+    return [label]
   }
   return [provider, label]
 }

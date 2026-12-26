@@ -146,16 +146,9 @@ header button {
 }
 #thread {
   min-width: 0;
-  gap: 7px;
   padding: 4px 8px;
-  border-radius: 12px;
-  color: var(--ink);
   font-size: 15px;
   font-weight: 600;
-}
-#thread > svg {
-  width: 15px;
-  color: var(--sub);
 }
 #thread .thread-info img {
   vertical-align: -2px;
@@ -843,7 +836,7 @@ footer {
   background: var(--edge);
 }
 .compact #compose :is(#attach, textarea),
-#composer:not(.compact) :is(#keyboard, #switch-chat, #voice) {
+#composer:not(.compact) :is(#keyboard, #voice) {
   display: none;
 }
 #compose textarea {
