@@ -1,9 +1,9 @@
-import { Play, Reply, Square, ThumbsUp, Pencil } from 'lucide'
+import { Play, Square, Pencil } from 'lucide'
 import { button, edit, el, sheet, previewText } from './ui'
-import { respond, deliver } from './composer'
+import { deliver } from './composer'
 import { api, type Row } from './connection'
 import { fileLink } from './files'
-import { copy, markdown, nativeImage } from './format'
+import { markdown, nativeImage } from './format'
 
 export async function showReference(id: string, quote = '') {
   const original = document.getElementById('m-' + id)
@@ -81,9 +81,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
         Pencil,
       ),
     )
-  else user.append(button('Reply to message', () => respond(row, true), Reply))
   user.append(bubble)
-  if (text === 'Yes, go ahead.' && row.parent) article.dataset.reaction = row.parent
   if (text || row.file) article.append(user)
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
   const hasAnswer = answer || row.images.includes('generated')
@@ -94,24 +92,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       if (kind === 'generated' && !body.querySelector('[data-image="' + index + '"]'))
         body.append(nativeImage(id, index))
     })
-    const actions = el('div', 'actions')
-    actions.append(button('Reply', () => respond(row), Reply))
-    if (answer) actions.append(copy(answer))
-    if (row.state === 'ready') {
-      const like = button(
-        'Yes, go ahead.',
-        async () => {
-          await deliver('send', { key: id, text: 'Yes, go ahead.' })
-          like.hidden = true
-        },
-        ThumbsUp,
-      )
-      like.className = 'like'
-      actions.append(like)
-    }
-    const assistant = el('div', 'assistant')
-    assistant.append(body, actions)
-    article.append(assistant)
+    article.append(body)
   }
   if (row.error) article.append(el('p', 'error', row.error))
   if (approval) {

@@ -1,6 +1,6 @@
 import { Activity, ArrowDown, CircleAlert, EllipsisVertical, History, LogOut, RefreshCw } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
-import { followChat, initComposer, newChatRoute, replyTarget, selectChat } from './composer'
+import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from './composer'
 import { hasParkedDrafts } from './drafts'
 import { renderGoal } from './goal'
 import { renderQueues } from './queue'
@@ -57,7 +57,7 @@ function collapse() {
   toggleLabel(false)
 }
 function focusChat(force = false, extra?: Row) {
-  const target = replyTarget() || (newChatRoute() ? undefined : focused?.session)
+  const target = selectedSession() || (newChatRoute() ? undefined : focused?.session)
   const selected = target
     ? rows.find((r) => r.session === target) || extra || (focused?.session === target ? focused : undefined)
     : newChatRoute() ? undefined : rows[0]
@@ -65,7 +65,7 @@ function focusChat(force = false, extra?: Row) {
     restoring = target
     api('chat', { key: target })
       .then((row: Row) => {
-        if (replyTarget() === target) focusChat(true, row)
+        if (selectedSession() === target) focusChat(true, row)
       })
       .catch(toast)
   }
@@ -187,16 +187,6 @@ async function loadHistory() {
     past.prepend(...page.items.map((row) => message(row, parents.get(row.parent))))
     earlier.hidden = !page.more
     toggleLabel(true)
-    for (const reaction of conversation.querySelectorAll<HTMLElement>('[data-reaction]')) {
-      const like = document
-        .getElementById('m-' + reaction.dataset.reaction)
-        ?.querySelector<HTMLButtonElement>('.like')
-      if (like) {
-        like.disabled = true
-        like.title = 'Go ahead sent'
-        like.setAttribute('aria-label', like.title)
-      }
-    }
     if (first) main.scrollTop += first.getBoundingClientRect().top - offset
     else main.scrollTop = 0
   } catch (e) {

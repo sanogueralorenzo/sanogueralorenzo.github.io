@@ -96,7 +96,7 @@ impl Host {
                 destination = Some(self.config.resolve(route)?);
                 input.key.clear();
             } else {
-                self.conversation(&mut input).await?;
+                self.conversation(&mut input)?;
             }
             if input.text.trim().is_empty() && input.shared.is_some() {
                 input.text = "Review this attachment.".into();
@@ -181,15 +181,8 @@ impl Host {
         } else {
             None
         };
-        let quoted;
-        let question = if input.quote.is_empty() {
-            display
-        } else {
-            quoted = format!("Quoted passage:\n{}\n\n{}", input.quote, display);
-            &quoted
-        };
         let file = shared.as_ref().map(|s| s.name.clone()).unwrap_or_default();
-        let (prompt, image) = sharing::attach(&self.access.0, question, shared).await?;
+        let (prompt, image) = sharing::attach(&self.access.0, display, shared).await?;
         if queue && goal.is_none() {
             let allowed = self
                 .store
@@ -226,7 +219,7 @@ impl Host {
             };
             Session {
                 key: format!("{name}:{id}"),
-                title: crate::turn::title(question),
+                title: crate::turn::title(display),
                 cwd: folder.to_string_lossy().into_owned(),
                 ..Default::default()
             }
@@ -251,8 +244,6 @@ impl Host {
                 row.upload = path.into();
             }
             row.file = file;
-            row.quote = input.quote;
-            row.parent.clone_from(&input.parent);
             store.feed.track(row, &key, &session.cwd);
             let thread = store.threads.entry(key.clone()).or_default();
 
@@ -267,12 +258,7 @@ impl Host {
                     .map(|v| self.update_goal(&key, v))
             } else {
                 let params = recovery.unwrap_or_else(|| {
-                    messages::submission(
-                        id,
-                        format!("agent-{request}:{}", input.parent),
-                        &prompt,
-                        image,
-                    )
+                    messages::submission(id, format!("agent-{request}:"), &prompt, image)
                 });
                 api.start_turn(params).await.map(|turn_id| {
                     let mut store = self.store.lock();

@@ -3,38 +3,35 @@ import {
   ArrowUp,
   AudioLines,
   Camera,
-  createElement,
   FileText,
   Images,
   Keyboard,
   Mic,
   Phone,
   Plus,
-  Reply,
   Video,
   X,
 } from 'lucide'
 import { api, type Route, type Row } from './connection'
 import { draft, discard, restoreDraft, restoreFile, saveDraft, switchDraft, type Draft } from './drafts'
 import { capture, endCall, type Mode, voiceTarget } from './voice'
-import { $, button, el, icon, toast, dialog, sheet, previewText } from './ui'
+import { $, button, el, icon, toast, dialog, sheet } from './ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
 const compose = $('#compose')
 const fileBox = $('#file'),
-  target = $('#target'),
   send = $<HTMLButtonElement>('#send')
 let targetChanged: (row?: Row) => void
 let preview = ''
 export function newChatRoute() {
   return draft.route
 }
-export function replyTarget() {
+export function selectedSession() {
   return voiceTarget() || draft.session
 }
 function layout() {
-  const compact = !draft.route && !compose.hidden && !text.value && !draft.file && target.hidden && document.activeElement !== text
+  const compact = !draft.route && !compose.hidden && !text.value && !draft.file && document.activeElement !== text
   composer.classList.toggle('compact', compact)
   if (compact || compose.hidden) return
   text.style.height = 'auto'
@@ -61,32 +58,15 @@ function changed() {
   refresh()
 }
 let origin: string | undefined
-function cancelTarget() {
-  if (draft.route) {
-    switchDraft({ text: '', session: origin })
-    showDraft()
-    targetChanged()
-  } else {
-    draft.reply = undefined
-    renderTarget()
-    changed()
-  }
-}
-function renderTarget() {
-  $('#home').hidden = !!draft.route
-  $('#cancel-new').hidden = !draft.route
-  const { reply } = draft
-  target.hidden = !reply
-  if (!reply) return target.replaceChildren()
-  target.replaceChildren(
-    createElement(Reply),
-    el('span', '', 'Reply · ' + reply.text),
-    button('Cancel reply', cancelTarget, X),
-  )
+function cancelNewChat() {
+  switchDraft({ text: '', session: origin })
+  showDraft()
+  targetChanged()
 }
 function showDraft() {
   text.value = draft.text
-  renderTarget()
+  $('#home').hidden = !!draft.route
+  $('#cancel-new').hidden = !draft.route
   renderFile()
   refresh()
 }
@@ -108,15 +88,6 @@ export function newChat(route: Route) {
   endCall()
   if (!draft.route) origin = currentSession()
   switchDraft({ route, text: '' })
-  showDraft()
-  targetChanged()
-  write()
-}
-export function respond(row: Row, user = false) {
-  endCall()
-  if (draft.session !== row.session) switchDraft({ session: row.session, text: '' })
-  draft.reply = { id: row.id, text: previewText(user ? row.text : row.answer), user }
-  draft.request = undefined
   showDraft()
   targetChanged()
   write()
@@ -180,13 +151,11 @@ async function submit() {
   owner.sending = true
   owner.request ??= crypto.randomUUID()
   refresh()
-  const { text: prompt, file, route, reply, session, request } = owner
+  const { text: prompt, file, route, session, request } = owner
   const fields = {
     text: prompt.trim(),
     route,
-    key: reply?.id,
-    session: reply || route ? undefined : session || currentSession(),
-    replyToUser: reply?.user,
+    session: route ? undefined : session || currentSession(),
   }
   try {
     const shared = file
@@ -262,7 +231,7 @@ async function voice(mode: Mode) {
 export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
   targetChanged = onTarget
   icon($('#cancel-new'), 'Cancel new chat', ArrowLeft)
-  $('#cancel-new').onclick = cancelTarget
+  $('#cancel-new').onclick = cancelNewChat
   icon($('#attach'), 'Add attachment', Plus)
   icon($('#keyboard'), 'Type a message', Keyboard)
   icon($('#voice'), 'Start voice call', Phone)
@@ -303,13 +272,13 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   if (viewport && matchMedia('(pointer: coarse)').matches) {
     let height = viewport.height
     viewport.addEventListener('resize', () => {
-      if (viewport.height > height + 100 && !text.value && !draft.file && !draft.reply) text.blur()
+      if (viewport.height > height + 100 && !text.value && !draft.file) text.blur()
       height = viewport.height
     })
   }
   text.onkeydown = (e) => {
     if (e.key === 'Escape') {
-      if (draft.reply || draft.route) cancelTarget()
+      if (draft.route) cancelNewChat()
       text.blur()
     }
     if (

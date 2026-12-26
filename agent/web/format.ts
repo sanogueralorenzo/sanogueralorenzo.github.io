@@ -5,7 +5,7 @@ import { linkFiles, localPicture } from './files'
 import { api } from './connection'
 import { button, el, toast } from './ui'
 
-export function copy(value: string) {
+function copy(value: string) {
   return button(
     'Copy',
     async () => {

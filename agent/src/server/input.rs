@@ -64,10 +64,6 @@ pub struct Input {
     #[serde(default)]
     pub index: usize,
     #[serde(default)]
-    pub reply_to_user: bool,
-    #[serde(skip)]
-    pub quote: String,
-    #[serde(default)]
     pub text: String,
     pub turn: Option<String>,
     pub recovery_id: Option<String>,
@@ -78,68 +74,28 @@ pub struct Input {
     pub expected_goal: Option<Goal>,
     pub shared: Option<sharing::Shared>,
 
-    #[serde(skip)]
-    pub parent: String,
-
     pub approval_id: Option<String>,
     #[serde(default)]
     pub allow: bool,
 }
 
-const GO_AHEAD: &str = "Yes, go ahead.";
-
 impl Host {
-    pub async fn conversation(&self, input: &mut Input) -> Result<()> {
-        if let Some(key) = input.session.take() {
-            let store = self.store.lock();
-            let thread = store
-                .threads
-                .get(&key)
-                .context("Conversation unavailable. Select it again before sending.")?;
-            input.key = key;
-            return route(input, thread);
-        }
-        let explicit = !input.key.is_empty();
-        let reaction = explicit && input.text.trim() == GO_AHEAD && input.shared.is_none();
-        let resolved = if reaction {
-            Some(self.store.lock().feed.row(&input.key)?.clone())
-        } else if explicit {
-            Some(self.message(&input.key).await?)
-        } else {
-            None
-        };
+    pub fn conversation(&self, input: &mut Input) -> Result<()> {
         let store = self.store.lock();
-        let row = if let Some(row) = &resolved {
-            row
+        input.key = if let Some(key) = input.session.take() {
+            key
+        } else if !input.key.is_empty() {
+            store.feed.row(&input.key)?.key.clone()
+        } else if let Some(row) = store.feed.recent().next() {
+            row.key.clone()
         } else {
-            let Some(row) = store.feed.recent().next() else {
-                return Ok(());
-            };
-            row
+            return Ok(());
         };
-        input.key = row.key.clone();
-        if explicit {
-            input.parent = row.id.clone();
-        }
-        if explicit && !reaction {
-            if input.reply_to_user {
-                input.quote.clone_from(&row.text);
-            } else if store.feed.latest.get(&row.key) != Some(&row.id) {
-                let source = if row.answer.is_empty() {
-                    &row.text
-                } else {
-                    &row.answer
-                };
-                input.quote = source.chars().take(8000).collect();
-            }
-        }
-        route(
-            input,
-            store
-                .threads
-                .get(&row.key)
-                .context("Conversation unavailable.")?,
-        )
+        let thread = store
+            .threads
+            .get(&input.key)
+            .context("Conversation unavailable. Select it again before sending.")?;
+        route(input, thread)
     }
 
     pub async fn handle(self: &Arc<Self>, mut input: Input) -> Result<Value> {

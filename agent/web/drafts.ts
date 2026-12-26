@@ -5,7 +5,6 @@ export type Draft = {
   text: string
   session?: string
   route?: Route
-  reply?: { id: string; text: string; user: boolean }
   file?: File
   request?: string
   sending?: boolean
@@ -20,7 +19,7 @@ function destination({ route, session }: Draft = draft) {
 }
 
 function unsent(d: Draft) {
-  return !!(d.text || d.file || d.reply || d.recording || d.sending)
+  return !!(d.text || d.file || d.recording || d.sending)
 }
 
 export function switchDraft(next: Draft) {
@@ -68,8 +67,8 @@ export async function restoreFile() {
 }
 
 export function saveDraft() {
-  const { text, session, route, reply, request, file } = draft
-  localStorage.draft = JSON.stringify({ text, session, route, reply, request })
+  const { text, session, route, request, file } = draft
+  localStorage.draft = JSON.stringify({ text, session, route, request })
   if (!window.caches || cached === file) return
   cached = file
   const chat = destination() || ''

@@ -25,7 +25,7 @@ Tap the keyboard to write. Open **Chats** from the left of the composer, even wh
 
 Background replies leave your current chat open. A dot on **Chats** marks unread replies. Opening a chat marks it read in Codex. Claude indicators last only in the current tab.
 
-Tap a long prompt to expand its three-line preview. **Show history** opens earlier turns. Use the controls below a reply to respond or copy it. Thumbs-up sends “Yes, go ahead.” The header activity indicator opens work in other chats. Tap a progress preview for the full update.
+Tap a long prompt to expand its three-line preview. **Show history** opens earlier turns. The header activity indicator opens work in other chats. Tap a progress preview for the full update.
 
 Tap a queued follow-up to edit it or choose **Steer** to guide the running Codex task. Type `/goal` followed by an objective to set a goal. Tap its title to edit, use the arrow to expand or clear it, or pause and resume from the row. Completed goals disappear from the row and remain available through `/goal`.
 

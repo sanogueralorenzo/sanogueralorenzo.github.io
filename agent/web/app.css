@@ -303,16 +303,12 @@ article {
   gap: 2px;
   margin-left: auto;
   width: fit-content;
-  max-width: calc(80% + 36px);
+  max-width: 80%;
 }
 .user .bubble {
   max-width: 100%;
 }
-.assistant {
-  width: fit-content;
-  max-width: 100%;
-}
-article:has(> :is(.assistant, .state):last-child) {
+article:has(> :is(.answer, .state):last-child) {
   padding-bottom: 0;
 }
 .bubble {
@@ -358,28 +354,22 @@ article:has(> :is(.assistant, .state):last-child) {
   width: 100%;
   white-space: normal;
 }
-.user > button,
-.actions button {
+.user > button {
   min-width: var(--hit);
   min-height: var(--hit);
   border-radius: 50%;
   flex-shrink: 0;
 }
-.actions svg,
 .user svg,
 .state svg {
   width: 17px;
   height: 17px;
 }
-.actions,
 .state {
   display: flex;
   align-items: center;
   color: var(--sub);
   font-size: 14px;
-}
-.actions {
-  margin: 5px 0 0 -10px;
 }
 .working:before,
 #record span:before {
@@ -407,7 +397,7 @@ article:has(> :is(.assistant, .state):last-child) {
   gap: 8px;
   min-height: var(--hit);
 }
-article > :is(.user, .steer) + :is(.assistant, .state) {
+article > :is(.user, .steer) + :is(.answer, .state) {
   margin-top: 16px;
 }
 .state > button.working {
@@ -471,6 +461,8 @@ article > :is(.user, .steer) + :is(.assistant, .state) {
   color: var(--accent);
 }
 .answer {
+  width: fit-content;
+  max-width: 100%;
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -805,8 +797,7 @@ footer {
 }
 #compose,
 #record,
-#file,
-#target {
+#file {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -920,8 +911,7 @@ input::placeholder {
   font-variant-numeric: tabular-nums;
 }
 #record span,
-#file span,
-#target span {
+#file span {
   flex: 1;
   min-width: 0;
   white-space: nowrap;
@@ -929,17 +919,12 @@ input::placeholder {
   text-overflow: ellipsis;
   font-size: 14px;
 }
-#target,
 #file {
   background: var(--muted);
   border-radius: 18px;
   margin-bottom: 5px;
   color: var(--sub);
   padding: 4px 4px 4px 12px;
-}
-#target > svg {
-  color: var(--accent);
-  width: 17px;
 }
 #file img {
   height: 54px;
@@ -1248,13 +1233,4 @@ dialog textarea {
   footer {
     padding-block: 4px calc(4px + env(safe-area-inset-bottom));
   }
-}
-.like:disabled {
-  color: var(--accent);
-}
-.like:disabled svg {
-  fill: currentColor;
-}
-#past [data-reaction] > .user {
-  display: none;
 }
