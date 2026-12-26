@@ -158,10 +158,6 @@ body:has(#record:not([hidden])) #voice {
   flex-shrink: 0;
   border-radius: 50%;
 }
-#thread img[alt="Codex"] {
-  clip-path: circle(calc(100% / 3));
-  scale: 1.5;
-}
 #thread .thread-info {
   margin-top: 0;
   font-size: 13px;

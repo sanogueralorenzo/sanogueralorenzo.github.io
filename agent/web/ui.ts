@@ -1,6 +1,7 @@
 import claude from '@lobehub/icons-static-svg/icons/claude-color.svg'
 import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
 import gemini from '@lobehub/icons-static-svg/icons/gemini-color.svg'
+import codexAvatar from './codex-avatar.svg'
 import type { Thread } from './connection'
 import { createElement, X, type IconNode } from 'lucide'
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -102,13 +103,15 @@ export function previewText(text: string) {
   return plain.length > 100 ? plain.slice(0, 100).trimEnd() + '…' : plain
 }
 
-export function providerBadge(key: string, showProvider = true) {
+export function providerBadge(key: string, placement: 'picker' | 'list' | 'header' = 'picker') {
+  const showProvider = placement === 'picker'
   const [provider, ...instance] = key.split(':')[0].split(/[-_]/)
   const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
   const name = capitalize(provider)
   const account = instance.map(capitalize).join(' ')
   const img = el('img')
-  img.src = provider === 'claude' ? claude : provider === 'gemini' ? gemini : codex
+  const logo = placement === 'header' ? codexAvatar : codex
+  img.src = provider === 'claude' ? claude : provider === 'gemini' ? gemini : logo
   img.alt = account || !showProvider ? name : ''
   img.title = img.alt
   img.width = img.height = 16
@@ -119,11 +122,11 @@ export function projectLabel(project: string) {
   return project === '~' ? 'Home folder' : project
 }
 
-export function threadLabel(key: string, { title, project }: Thread) {
+export function threadLabel(key: string, { title, project }: Thread, placement: 'header' | 'list' = 'header') {
   const label = el('span', 'thread-label')
   const name = el('span', 'thread-name', title || 'Untitled conversation')
   name.title = title
-  const provider = providerBadge(key, false)
+  const provider = providerBadge(key, placement)
   const detail = [provider.label, projectLabel(project)].filter(Boolean).join(' · ')
   label.append(name)
   if (detail) label.append(el('small', 'thread-info', detail))
@@ -133,6 +136,6 @@ export function threadLabel(key: string, { title, project }: Thread) {
 export function threadButton(key: string, thread: Thread, action: () => unknown) {
   const b = button('', action)
   b.className = 'thread-button'
-  b.append(...threadLabel(key, thread))
+  b.append(...threadLabel(key, thread, 'list'))
   return b
 }
