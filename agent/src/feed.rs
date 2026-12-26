@@ -107,11 +107,12 @@ impl Row {
         row.content(turn);
         row
     }
-    fn thread(&self, local: bool, title: String) -> Thread {
+    fn thread(&self, local: bool, title: String, unread: Option<String>) -> Thread {
         let busy = self.active();
         Thread {
             session: Session {
                 title,
+                unread,
                 key: self.key.clone(),
                 cwd: self.cwd.clone(),
                 busy,
@@ -286,7 +287,7 @@ impl Store {
                     .rev()
                     .any(|r| r.key == row.key && r.id != row.id));
         let (project, configured) = config.project_label(&row.cwd);
-        let mut data = json!({"id":row.id,"earlier":earlier,"session":row.key,"project":project,"configuredProject":configured,"title":session.map(|t|&t.session.title),
+        let mut data = json!({"id":row.id,"earlier":earlier,"session":row.key,"unread":session.and_then(|s| s.session.unread.as_deref()),"project":project,"configuredProject":configured,"title":session.map(|t|&t.session.title),
             "progress":turn.filter(|t|t.busy).map(|t|&t.progress),"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
             "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
             "steers":row.steers,"turn":turn.map(|r|&r.id),

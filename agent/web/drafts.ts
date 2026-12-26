@@ -50,10 +50,10 @@ export function restoreDraft(session: string) {
   return true
 }
 
-export function discard(sent: Draft) {
+export function discard(sent: Draft, session?: string) {
   const key = destination(sent)
   if (key && parked.get(key) === sent) parked.delete(key)
-  if (draft === sent) draft = { text: '' }
+  if (draft === sent) draft = { text: '', session }
 }
 
 let cached: File | undefined

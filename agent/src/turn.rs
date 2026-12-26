@@ -19,6 +19,7 @@ pub struct Session {
     pub key: String,
     pub cwd: String,
     pub updated: u64,
+    pub unread: Option<String>,
     pub busy: bool,
     pub waiting: bool,
 }

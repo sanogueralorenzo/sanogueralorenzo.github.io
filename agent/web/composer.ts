@@ -196,7 +196,7 @@ async function submit() {
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
     if (owner.request !== request) return
     const visible = draft === owner
-    discard(owner)
+    discard(owner, result.session || session)
     if (!visible) return
     if (result.route) return newChat(result.route)
     text.blur()

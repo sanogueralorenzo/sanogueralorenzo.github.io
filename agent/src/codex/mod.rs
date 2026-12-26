@@ -2,6 +2,7 @@ pub mod goals;
 mod history;
 pub mod messages;
 mod pins;
+mod read;
 mod rpc;
 pub use rpc::Rejected;
 
@@ -29,6 +30,7 @@ struct EventTurn {
 struct Event {
     thread_id: String,
     thread_name: Option<String>,
+    read_state: Option<read::ReadState>,
     goal: Option<goals::Goal>,
     turn: Option<EventTurn>,
     turn_id: Option<String>,
@@ -81,6 +83,12 @@ impl Codex {
                 tokio::spawn(async move {
                     host.refresh_pins(&provider).await;
                 });
+                return;
+            }
+            "thread/readState/changed" => {
+                if let Some(state) = p.read_state {
+                    host.store.lock().set_unread(&key, state.unread());
+                }
                 return;
             }
             "thread/queue/changed" => return host.refresh_queue(&key),

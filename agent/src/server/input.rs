@@ -16,6 +16,7 @@ pub enum Action {
     History,
     Directory,
     Chat,
+    MarkRead,
     Pin,
     Message,
     Image,
@@ -72,6 +73,7 @@ pub struct Input {
     pub recovery_id: Option<String>,
     pub queued_id: Option<String>,
     pub expected_text: Option<String>,
+    pub expected_revision: Option<String>,
     pub request: Option<String>,
     pub expected_goal: Option<Goal>,
     pub shared: Option<sharing::Shared>,
@@ -185,6 +187,16 @@ impl Host {
                     )
                     .await?;
                 return Ok(json!({"goal":goal}));
+            }
+            Action::MarkRead => {
+                self.mark_read(
+                    &input.key,
+                    input
+                        .expected_revision
+                        .as_deref()
+                        .context("Missing read revision.")?,
+                )
+                .await?
             }
             Action::Stop | Action::Approve => self.control(input).await?,
             _ => bail!("This action is no longer available."),

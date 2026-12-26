@@ -2,6 +2,7 @@ import { ChevronRight, CircleAlert, Clock3, createElement, Folder, MessagesSquar
 import { api, type Destinations, type Row, type Shortcut } from './connection'
 import { newChatRoute, selectChat } from './composer'
 import { hasDraft } from './drafts'
+import { isUnread, updateUnread } from './unread'
 import { pickDestination } from './newChat'
 import { $, button, dialog, el, icon, projectLabel, sheet, threadButton, threadLabel, toast } from './ui'
 
@@ -43,7 +44,13 @@ export function setPins(items: Shortcut[]) {
 }
 
 export function renderChats(items: Row[], selected?: Row) {
+  updateUnread(rows, items, selected)
   rows = items
+  const unread =
+    rows.some(row => row.session !== selected?.session && isUnread(row.session, row.unread)) ||
+    pins.some(pin => pin.key !== selected?.session && isUnread(pin.key, pin.unread))
+  switchChat.classList.toggle('unread', unread)
+  switchChat.ariaDescription = unread ? 'Unread replies' : null
   const route = newChatRoute()
   if (selected) {
     if (selected.session !== current?.session || selected.title !== current.title || selected.project !== current.project)
@@ -79,6 +86,12 @@ function shortcut(item: Shortcut) {
   if (item.key === current?.session) open.setAttribute('aria-current', 'true')
   const live = rows.find((row) => row.session === item.key)
   const meta = el('small', 'chat-meta')
+  if (current?.session !== item.key && isUnread(item.key, item.unread)) {
+    const dot = el('span', 'unread-dot')
+    dot.setAttribute('role', 'img')
+    dot.setAttribute('aria-label', 'Unread')
+    meta.append(dot)
+  }
   const state = live?.approval ? 'Needs approval' : live?.state === 'working' ? 'Working' : hasDraft(item.key) ? 'Draft' : ''
   if (state) {
     const mark = createElement(state === 'Working' ? Clock3 : state === 'Draft' ? Pencil : CircleAlert)
@@ -156,6 +169,7 @@ function openChats() {
     const header = el('div', 'folder-header')
     const label = project ? projectLabel(project) : 'Other folders'
     const open = expanded.has(project)
+    const limit = open || searching ? limits.get(project) ?? 30 : 3
     if (searching) header.append(el('h3', '', label))
     else {
       const toggle = button('', () => {
@@ -171,11 +185,14 @@ function openChats() {
       toggle.dataset.folder = project
       toggle.ariaExpanded = String(open)
       toggle.append(createElement(ChevronRight), el('span', '', label))
+      if (items.some((item, i) => i >= limit && item.key !== current?.session && isUnread(item.key, item.unread))) {
+        toggle.append(el('span', 'unread-dot'))
+        toggle.ariaDescription = 'Unread replies'
+      }
       header.append(toggle)
     }
     if (project) header.append(button('New chat in ' + label, () => create(project), Plus))
     group.append(header)
-    const limit = open || searching ? limits.get(project) ?? 30 : 3
     for (const chat of items.slice(0, limit)) group.append(shortcut(project ? { ...chat, project: '' } : chat))
     if ((open || searching) && items.length > limit) {
       group.append(button('Show more', () => {
@@ -217,7 +234,8 @@ function openChats() {
     for (const chat of sorted) {
       const project = chat.configuredProject || chat.project === '~' ? chat.project : ''
       if (project && chat.updated > cutoff) projects.add(project)
-      if (!matches(chat) || (!query && !expanded.has(project) && chat.updated <= cutoff)) continue
+      if (!matches(chat)) continue
+      if (!query && !expanded.has(project) && chat.updated <= cutoff && !isUnread(chat.key, chat.unread)) continue
       if (!groups.has(project)) groups.set(project, [])
       groups.get(project)!.push(chat)
     }
@@ -241,7 +259,7 @@ function openChats() {
   }
   let previous = ''
   refreshList = () => {
-    const activity = rows.map(r => [r.id, r.title, r.state, !!r.approval, hasDraft(r.session)])
+    const activity = rows.map(r => [r.id, r.title, r.state, !!r.approval, isUnread(r.session, r.unread), hasDraft(r.session)])
     const signature = JSON.stringify([destinations?.projects, pins, current?.session, activity])
     if (signature !== previous) render()
     previous = signature

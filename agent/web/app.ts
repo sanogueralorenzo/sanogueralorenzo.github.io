@@ -31,7 +31,7 @@ let computer = '',
 function locate() {
   if (!loaded || !attention || document.hidden) return
   const row = rows.find((r) => r.id === attention)
-  if (row && row !== focused && !replyTarget() && !newChatRoute()) selectChat(row)
+  if (row && row !== focused && !newChatRoute() && $('#record').hidden) selectChat(row)
   else void showReference(attention).catch(toast)
   attention = null
 }
@@ -57,7 +57,7 @@ function collapse() {
   toggleLabel(false)
 }
 function focusChat(force = false, extra?: Row) {
-  const target = replyTarget() || (!force && older.length ? focused?.session : undefined)
+  const target = replyTarget() || (newChatRoute() ? undefined : focused?.session)
   const selected = target
     ? rows.find((r) => r.session === target) || extra || (focused?.session === target ? focused : undefined)
     : newChatRoute() ? undefined : rows[0]

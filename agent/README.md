@@ -21,7 +21,9 @@ Agent opens on the latest exchange. Tap the microphone to dictate or the phone t
 
 Tap the keyboard to write. Open **Chats** from the left of the composer, even while writing. Choose **New chat** to pick a provider and project. Tap the Agent logo to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 
-**Chats** shows pins first, then up to three chats from the last 12 hours per project. Tap a folder for its full history or **+** to start a chat there. **Other folders** groups chats outside configured projects. Search covers all chats and projects. Use **⋮ → Pin conversation** to pin a chat.
+**Chats** shows pins first, then up to three recent or unread chats per project. Tap a folder for its full history or **+** to start a chat there. **Other folders** groups chats outside configured projects. Search covers all chats and projects. Use **⋮ → Pin conversation** to pin a chat.
+
+Background replies leave your current chat open. A dot on **Chats** marks unread replies. Opening a chat marks it read in Codex. Claude indicators last only in the current tab.
 
 Tap a long prompt to expand its three-line preview. **Show history** opens earlier turns. Use the controls below a reply to respond or copy it. Thumbs-up sends “Yes, go ahead.” The header activity indicator opens work in other chats. Tap a progress preview for the full update.
 

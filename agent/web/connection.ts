@@ -1,5 +1,5 @@
 export type Goal = { status: string; objective: string; createdAt: number }
-export type Thread = { title: string; project: string }
+export type Thread = { title: string; project: string; unread?: string | null }
 export type Shortcut = Thread & { key: string; updated: number }
 export type Route = { provider: string; project: string }
 export type Destinations = Route & { providers: string[]; projects: string[] }

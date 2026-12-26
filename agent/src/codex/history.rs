@@ -1,12 +1,13 @@
 use super::{
     Codex,
+    read::ReadState,
     rpc::{Page, Rejected},
 };
 use crate::turn::{Image, Session, Turn};
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 use serde_json::json;
-use std::{path::Path, sync::Arc};
+use std::{collections::HashMap, path::Path, sync::Arc};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -154,12 +155,13 @@ struct Listed {
 }
 
 impl Listed {
-    fn session(self, provider: &str) -> Session {
+    fn session(self, provider: &str, state: Option<ReadState>) -> Session {
         Session {
             key: format!("{provider}:{}", self.id),
             title: crate::turn::title(self.name.as_deref().unwrap_or(&self.preview)),
             cwd: self.cwd,
             updated: self.updated_at * 1000 + 999,
+            unread: state.and_then(ReadState::unread),
             ..Default::default()
         }
     }
@@ -168,8 +170,10 @@ impl Listed {
 impl Codex {
     pub async fn session(self: &Arc<Self>, id: &str) -> Result<Session> {
         #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
         struct Reply {
             thread: Listed,
+            read_state: Option<ReadState>,
         }
         let reply: Reply = self
             .request("thread/read", json!({"threadId":id,"includeTurns":false}))
@@ -178,7 +182,7 @@ impl Codex {
             reply.thread.parent_thread_id.is_none(),
             "Conversation unavailable."
         );
-        Ok(reply.thread.session(&self.name))
+        Ok(reply.thread.session(&self.name, reply.read_state))
     }
 
     pub async fn directory(
@@ -223,12 +227,23 @@ impl Codex {
             query["sortKey"] = json!("section_position");
             query["sortDirection"] = json!("asc");
         }
-        let page: Page<Listed> = self.request("thread/list", query).await?;
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Threads {
+            data: Vec<Listed>,
+            read_states: Option<HashMap<String, ReadState>>,
+            next_cursor: Option<String>,
+        }
+        let page: Threads = self.request("thread/list", query).await?;
+        let mut states = page.read_states.unwrap_or_default();
         let sessions = page
             .data
             .into_iter()
             .filter(|t| t.parent_thread_id.is_none())
-            .map(|t| t.session(&self.name))
+            .map(|t| {
+                let state = states.remove(&t.id);
+                t.session(&self.name, state)
+            })
             .collect();
         Ok((sessions, page.next_cursor))
     }

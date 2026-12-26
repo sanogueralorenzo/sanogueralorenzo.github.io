@@ -25,7 +25,7 @@ impl Store {
 
     pub fn shortcuts(&self, config: &crate::Config) -> Vec<Value> {
         self.pins.values().map(|pin| {
-            json!({"key":pin.key,"title":pin.title,"updated":pin.updated,"project":config.project_label(&pin.cwd).0})
+            json!({"key":pin.key,"title":pin.title,"updated":pin.updated,"unread":pin.unread,"project":config.project_label(&pin.cwd).0})
         }).collect()
     }
 }

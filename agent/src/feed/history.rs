@@ -104,7 +104,10 @@ impl Store {
             } else {
                 session.title.clone()
             };
-            self.threads.insert(key.clone(), row.thread(local, title));
+            self.threads.insert(
+                key.clone(),
+                row.thread(local, title, session.unread.clone()),
+            );
             self.feed.latest.insert(key.clone(), row.id.clone());
             row.revision = self.notify();
             row.answered = row.revision;
@@ -175,7 +178,14 @@ impl Host {
         .await;
         for (name, page) in lists {
             match page {
-                Ok((sessions, next)) => history.discover(name, true, sessions, next),
+                Ok((sessions, next)) => {
+                    let mut store = self.store.lock();
+                    for session in &sessions {
+                        store.set_unread(&session.key, session.unread.clone());
+                    }
+                    drop(store);
+                    history.discover(name, true, sessions, next);
+                }
                 Err(_) => failed = true,
             }
         }
@@ -259,7 +269,7 @@ impl Host {
         let incomplete = lists.iter().any(Result::is_err);
         let items = lists.into_iter().flatten().flatten().map(|s| {
             let (project, configured) = self.config.project_label(&s.cwd);
-            json!({"key":s.key, "title":s.title, "project":project, "configuredProject":configured, "updated":s.updated})
+            json!({"key":s.key, "title":s.title, "project":project, "configuredProject":configured, "updated":s.updated, "unread":s.unread})
         }).collect::<Vec<_>>();
         json!({"items":items,"incomplete":incomplete})
     }

@@ -829,6 +829,27 @@ footer {
   border-radius: 24px;
   color: var(--ink);
 }
+#switch-chat {
+  position: relative;
+}
+#switch-chat.unread::after,
+.unread-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  background: var(--accent);
+  border-radius: 50%;
+}
+#switch-chat.unread::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 13px);
+  left: calc(50% + 5px);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.compact #switch-chat.unread::after {
+  box-shadow: 0 0 0 2px var(--muted);
+}
 .compact #compose #voice {
   color: var(--accent);
 }

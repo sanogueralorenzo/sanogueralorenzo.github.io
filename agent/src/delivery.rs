@@ -53,8 +53,8 @@ impl Host {
             if let Some((_, rx)) = receipts.get(&request) {
                 rx.clone()
             } else {
-                if self.store.lock().feed.rows.contains_key(&request) {
-                    return Ok(json!({"id":request}));
+                if let Some(row) = self.store.lock().feed.rows.get(&request) {
+                    return Ok(json!({"id":request, "session":row.key}));
                 }
                 ensure!(
                     input.action != Action::Receipt,
@@ -116,7 +116,9 @@ impl Host {
         } else {
             self.send_message(input, request, destination, None).await?
         };
-        Ok(json!({"id":request,"goal":goal}))
+        let store = self.store.lock();
+        let session = store.feed.rows.get(request).map(|row| &row.key);
+        Ok(json!({"id":request,"session":session,"goal":goal}))
     }
 
     async fn send_message(
