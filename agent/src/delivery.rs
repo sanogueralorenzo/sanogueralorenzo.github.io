@@ -277,6 +277,9 @@ impl Host {
             }
             return Err(error);
         }
+        if fresh && let Some(api) = api {
+            api.auto_title(id, folder, goal.unwrap_or(display));
+        }
         Ok(None)
     }
 }

@@ -19,32 +19,47 @@ pub struct Signals(Mutex<Option<Listener>>);
 
 struct Listener {
     thread: String,
+    title_folder: Option<std::path::PathBuf>,
     events: mpsc::Sender<Result<String>>,
 }
 
 impl Signals {
-    pub fn notify(&self, method: &str, params: &RawValue) {
+    pub fn notify(&self, api: &Arc<Codex>, method: &str, params: &RawValue) {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Event<'a> {
             thread_id: &'a str,
             sdp: Option<String>,
             message: Option<String>,
+            role: Option<String>,
+            text: Option<String>,
         }
         if !matches!(
             method,
-            "thread/realtime/sdp" | "thread/realtime/error" | "thread/realtime/closed"
+            "thread/realtime/transcript/done"
+                | "thread/realtime/sdp"
+                | "thread/realtime/error"
+                | "thread/realtime/closed"
         ) {
             return;
         }
         let mut active = self.0.lock();
-        let Some(listener) = active.as_ref() else {
+        let Some(listener) = active.as_mut() else {
             return;
         };
         let Ok(event) = serde_json::from_str::<Event>(params.get()) else {
             return;
         };
         if listener.thread != event.thread_id {
+            return;
+        }
+        if method == "thread/realtime/transcript/done" {
+            if event.role.as_deref() == Some("user")
+                && let Some(text) = event.text.filter(|t| !t.trim().is_empty())
+                && let Some(folder) = listener.title_folder.take()
+            {
+                api.auto_title(&listener.thread, &folder, &text);
+            }
             return;
         }
         if method == "thread/realtime/closed" {
@@ -126,6 +141,7 @@ impl Call {
         });
         *api.voice.0.lock() = Some(Listener {
             thread: id,
+            title_folder: thread.is_none().then(|| cwd.to_owned()),
             events: tx,
         });
         if let Err(error) = api.execute("thread/realtime/start", request).await {

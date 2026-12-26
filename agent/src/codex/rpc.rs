@@ -197,15 +197,19 @@ impl Codex {
                     if let Some(method) = message.method {
                         if method.starts_with("thread/realtime/") {
                             if let Some(params) = message.params {
-                                self.voice.notify(&method, params);
+                                self.voice.notify(&self, &method, params);
                             }
                             continue;
                         }
-                        if let Some(host) = self.host.upgrade()
-                            && let Some(params) = message.params
+                        if let Some(params) = message.params
                             && let Ok(event) = serde_json::from_str(params.get()) {
-                            self.event(&host, &method, event, message.id, tx.clone());
-                        } else if !message.id.is_null() {
+                            self.titles.notify(&method, &event);
+                            if let Some(host) = self.host.upgrade() {
+                                self.event(&host, &method, event, message.id, tx.clone());
+                                continue;
+                            }
+                        }
+                        if !message.id.is_null() {
                             respond(tx.clone(), message.id, None);
                         }
                     } else if let Some(reply) = message.id.as_u64().and_then(|id| pending.remove(&id)) {

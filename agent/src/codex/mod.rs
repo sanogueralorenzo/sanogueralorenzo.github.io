@@ -4,6 +4,7 @@ pub mod messages;
 mod pins;
 mod read;
 mod rpc;
+mod titles;
 pub use rpc::Rejected;
 
 use crate::{Host, now, turn::Approval};
@@ -45,6 +46,7 @@ pub struct Codex {
     socket: Option<PathBuf>,
     host: Weak<Host>,
     pub voice: crate::voice::Signals,
+    titles: titles::Titles,
     channel: Mutex<Option<rpc::Channel>>,
     pub reconnecting: Mutex<()>,
 }
@@ -57,6 +59,7 @@ impl Codex {
             socket,
             host,
             voice: Default::default(),
+            titles: Default::default(),
             channel: Mutex::new(None),
             reconnecting: Mutex::new(()),
         }

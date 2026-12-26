@@ -21,6 +21,8 @@ Chats open on the latest three exchanges. Scroll up to load earlier messages. Ta
 
 Open **Chats** from the left of the composer or press Cmd/Ctrl+K to search. Use the arrow keys and Enter to select a result. Choose **New chat** to pick a provider and project. Choose **⋮ → Latest chat** to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 
+Agent automatically names new Codex chats from the first message, goal or voice transcript. Codex saves the title.
+
 **Chats** shows pins first, then up to three recent or unread chats per project. Tap a folder for its full history or **+** to start a chat there. **Other folders** groups chats outside configured projects. Search covers all chats and projects. Use **⋮ → Pin conversation** to pin a chat.
 
 Background replies leave your current chat open. A dot on **Chats** marks unread replies. Opening a chat marks it read in Codex. Claude indicators last only in the current tab.
