@@ -65,7 +65,6 @@ function cancelNewChat() {
 }
 function showDraft() {
   text.value = draft.text
-  $('#home').hidden = !!draft.route
   $('#cancel-new').hidden = !draft.route
   renderFile()
   refresh()

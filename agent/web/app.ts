@@ -1,4 +1,4 @@
-import { Activity, CircleAlert, EllipsisVertical, LogOut, RefreshCw } from 'lucide'
+import { Activity, CircleAlert, Clock3, EllipsisVertical, LogOut, RefreshCw } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from './composer'
 import { hasParkedDrafts } from './drafts'
@@ -12,7 +12,6 @@ import { bottom, renderConversation } from './conversation'
 import { $, icon, el, button, confirmAction, sheet, toast, dialog, threadButton } from './ui'
 
 const main = $('main'),
-  home = $<HTMLButtonElement>('#home'),
   settings = $('#settings'),
   active = $('#active')
 let rows: Row[] = []
@@ -33,9 +32,10 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
   attention = e.data.message
   locate()
 })
-home.onclick = () => {
-  if (focused?.session !== rows[0].session) return selectChat(rows[0])
-  bottom()
+function latestChat() {
+  dialog.close()
+  if (rows[0] && focused?.session !== rows[0].session) selectChat(rows[0])
+  else bottom()
 }
 function focusChat(force = false, extra?: Row) {
   const target = selectedSession() || (newChatRoute() ? undefined : focused?.session)
@@ -71,7 +71,6 @@ function render(data: Updates) {
     updated.set(row.id, row)
   }
   rows = data.recent.flatMap((id) => updated.get(id) || [])
-  home.disabled = !rows.length
   const first = !loaded
   loaded = true
   focusChat(first)
@@ -120,6 +119,7 @@ settings.onclick = () => {
   sheet(
     'Settings',
     el('p', 'connection', 'Connected to ' + (computer || location.host)),
+    ...(rows.length ? [button('Latest chat', latestChat, Clock3, true)] : []),
     ...(focused ? [pinAction(focused)] : []),
     notifications(),
     button('Refresh', () => {

@@ -129,19 +129,16 @@ header button {
   min-width: var(--hit);
   min-height: var(--hit);
 }
-#home,
+#voice,
 #cancel-new {
   margin-left: -6px;
   padding: 6px;
 }
-#home svg {
-  width: 28px;
-  height: 28px;
+#voice:not(:disabled) {
   color: var(--accent);
 }
-#home:disabled {
-  pointer-events: none;
-  opacity: 1;
+body:has(#record:not([hidden])) #voice {
+  visibility: hidden;
 }
 #thread {
   min-width: 0;
@@ -793,12 +790,6 @@ footer {
   left: calc(50% + 5px);
   box-shadow: 0 0 0 2px var(--paper);
 }
-#compose #voice:not(:disabled) {
-  color: var(--accent);
-}
-#compose:has(.primary:not([hidden])) #voice {
-  display: none;
-}
 #compose textarea {
   flex: 1;
   width: 0;
@@ -1158,9 +1149,6 @@ dialog textarea {
   #active small {
     display: inline;
     font-size: 13px;
-  }
-  #home svg {
-    width: 26px;
   }
   #conversation {
     padding-inline: 17px;

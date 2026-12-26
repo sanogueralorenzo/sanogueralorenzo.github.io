@@ -14,18 +14,7 @@
   </head>
   <body>
     <header>
-      <button id="home" aria-label="Latest chat" title="Latest chat" disabled>
-        <svg viewBox="-1 -1 102 98" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M0 68C11 51 25 43 48 42C22 37 7 24 2 10C26 11 45 22 57 34C48 22 44 10 46 1C60 6 71 17 76 31C89 33 98 42 100 55C100 61 92 63 82 63H74C69 72 58 89 35 95Q36 84 45 72C32 83 18 89 0 89Q7 76 23 66Q12 69 0 68Z"
-          />
-          <path
-            fill="var(--paper)"
-            d="M77.8 38.6L85.8 44.6Q89 47 85.8 49.4L77.8 55.4C74.6 57.8 71 53 74.2 50.6L79 47L74.2 43.4C71 41 74.6 36.2 77.8 38.6Z"
-          />
-        </svg>
-      </button>
+      <button id="voice" hidden></button>
       <button id="cancel-new" hidden></button>
       <div id="thread" hidden></div>
       <button id="active" hidden></button>
@@ -75,7 +64,6 @@
             ></textarea>
             <button type="button" id="attach" aria-label="Add attachment"></button>
             <button type="button" id="mic" aria-label="Dictate"></button>
-            <button type="button" id="voice" aria-label="Start voice call"></button>
             <button class="primary" id="send" aria-label="Send" hidden></button>
           </div>
           <div id="record" hidden></div>
