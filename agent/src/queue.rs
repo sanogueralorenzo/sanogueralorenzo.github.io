@@ -128,7 +128,7 @@ impl Host {
         Ok((recovery.text, recovery.submission))
     }
 
-    pub async fn steer(
+    async fn steer(
         &self,
         key: &str,
         turn: Option<&str>,

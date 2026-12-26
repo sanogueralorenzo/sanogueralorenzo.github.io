@@ -1,5 +1,5 @@
-import { Play, Square, Pencil } from 'lucide'
-import { button, edit, el, sheet, previewText } from './ui'
+import { Play, Square } from 'lucide'
+import { button, el, sheet, previewText } from './ui'
 import { deliver } from './composer'
 import { api, type Row } from './connection'
 import { fileLink } from './files'
@@ -69,20 +69,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   })
   const previousPrompt = previous?.querySelector<HTMLElement>('.prompt')
   if (text) bubble.append(previousPrompt?.textContent === text ? previousPrompt : promptText(text))
-  const user = el('div', 'user')
-  if (row.canStop && row.codex)
-    user.append(
-      button(
-        'Edit and steer',
-        () =>
-          edit('Edit and steer', text, (value) =>
-            deliver('redirect', { key: id, turn: row.turn, text: value }),
-          ),
-        Pencil,
-      ),
-    )
-  user.append(bubble)
-  if (text || row.file) article.append(user)
+  if (text || row.file) article.append(bubble)
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
   const hasAnswer = answer || row.images.includes('generated')
   if (hasAnswer) {

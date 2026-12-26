@@ -27,7 +27,6 @@ pub enum Action {
 
     Send,
     Queue,
-    Redirect,
     Receipt,
     Approve,
     Stop,
@@ -126,7 +125,7 @@ impl Host {
             input.key = row.key.clone();
         }
         match input.action {
-            Action::Send | Action::Queue | Action::Redirect | Action::Receipt => {
+            Action::Send | Action::Queue | Action::Receipt => {
                 return self.deliver(input).await;
             }
             Action::EditQueued | Action::RemoveQueued | Action::Steer | Action::DismissSteer => {

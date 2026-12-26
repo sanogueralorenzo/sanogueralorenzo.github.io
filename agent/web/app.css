@@ -296,22 +296,11 @@ article {
   padding-block: 12px;
   overflow-wrap: anywhere;
 }
-.user {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-  width: fit-content;
-  max-width: 80%;
-}
-.user .bubble {
-  max-width: 100%;
-}
 article:has(> :is(.answer, .state):last-child) {
   padding-bottom: 0;
 }
 .bubble {
+  margin-left: auto;
   width: fit-content;
   max-width: 80%;
   padding: 10px 16px;
@@ -354,13 +343,6 @@ article:has(> :is(.answer, .state):last-child) {
   width: 100%;
   white-space: normal;
 }
-.user > button {
-  min-width: var(--hit);
-  min-height: var(--hit);
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.user svg,
 .state svg {
   width: 17px;
   height: 17px;
@@ -397,7 +379,7 @@ article:has(> :is(.answer, .state):last-child) {
   gap: 8px;
   min-height: var(--hit);
 }
-article > :is(.user, .steer) + :is(.answer, .state) {
+article > .bubble + :is(.answer, .state) {
   margin-top: 16px;
 }
 .state > button.working {

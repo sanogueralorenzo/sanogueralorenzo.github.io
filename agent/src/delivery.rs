@@ -132,7 +132,7 @@ impl Host {
         let shared = input.shared;
         let expected = input.expected_goal.as_ref();
         let fresh = key.is_empty();
-        let queue = matches!(input.action, Action::Queue | Action::Redirect);
+        let queue = input.action == Action::Queue;
         ensure!(!queue || !fresh, "Reply to an active request.");
         let display = input.text.trim();
         ensure!(
@@ -157,8 +157,7 @@ impl Host {
             "The original request is unavailable. Describe the work again."
         );
         ensure!(shared.is_none() || api.is_some(), "Sharing requires Codex.");
-        let goal = if input.action != Action::Redirect
-            && recovery.is_none()
+        let goal = if recovery.is_none()
             && let Some(api) = api
             && let Some((action, text)) = goals::command(display, key)?
         {
@@ -200,12 +199,7 @@ impl Host {
             let params = recovery.unwrap_or_else(|| {
                 messages::submission(id, format!("agent-queue-{request}"), &prompt, image)
             });
-            if input.action == Action::Redirect {
-                self.steer(key, input.turn.as_deref(), params, display.into())
-                    .await?;
-            } else {
-                api.execute("thread/queue/add", params).await?;
-            }
+            api.execute("thread/queue/add", params).await?;
             return Ok(None);
         }
         let session = if let Some(s) = current {
