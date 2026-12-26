@@ -22,32 +22,29 @@ export async function record(
   let timer = 0
   let stopWaveform: (() => void) | undefined
   const parts: Blob[] = []
-  let action: 'review' | 'send' | undefined
+  let send: boolean | undefined
   try {
     if (signal.aborted) return
     const recorder = new MediaRecorder(stream, { mimeType: type })
     const meter = el('time')
     const wave = el('canvas')
     wave.setAttribute('aria-hidden', 'true')
-    function stop(next?: 'review' | 'send') {
+    function stop(submit = false) {
       if (recorder.state === 'inactive') return
-      action = next
+      send = submit
       recorder.stop()
       onStop()
     }
     signal.addEventListener('abort', () => stop(), { once: true })
-    const review = button(mode === 'dictate' ? 'Review' : 'Attach', () => stop('review'))
-    review.setAttribute('aria-label', mode === 'dictate' ? 'Review dictation' : 'Attach recording')
-    review.className = 'review'
-    bar.replaceChildren(cancel, wave, meter, review)
-    if (mode === 'dictate') {
-      const arrow = button('Send dictation', () => stop('send'), ArrowUp)
-      arrow.className = 'primary'
-      bar.append(arrow)
-    }
+    const finish = mode === 'dictate'
+      ? button('Send dictation', () => stop(true), ArrowUp)
+      : button('Attach', stop)
+    finish.className = mode === 'dictate' ? 'primary' : 'attach'
+    if (mode === 'attach') finish.setAttribute('aria-label', 'Attach recording')
+    bar.replaceChildren(cancel, wave, meter, finish)
     stopWaveform = waveform(stream, wave)
     timer = clock(meter, (seconds) => {
-      if (seconds >= 120) stop('review')
+      if (seconds >= 120) stop()
     })
     await new Promise<void>((resolve, reject) => {
       recorder.ondataavailable = (e) => parts.push(e.data)
@@ -60,7 +57,7 @@ export async function record(
     stopWaveform?.()
     stream.getTracks().forEach((track) => track.stop())
   }
-  if (!action || signal.aborted) return
+  if (send === undefined || signal.aborted) return
   const mime = type.split(';')[0]
   if (mode === 'attach')
     return new File(parts, 'Recording.' + (mime === 'audio/mp4' ? 'm4a' : mime.slice(6)), { type: mime })
@@ -68,5 +65,5 @@ export async function record(
   const response = await api('dictate', new Blob(parts, { type: mime }))
   const text = response.text?.trim()
   if (!text) throw Error('No speech detected.')
-  return { text, send: action === 'send' }
+  return { text, send }
 }

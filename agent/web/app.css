@@ -843,7 +843,7 @@ input::placeholder {
   padding: 8px;
   border-radius: 24px;
 }
-#record .review {
+#record .attach {
   background: var(--muted);
   color: var(--ink);
   padding-inline: 13px;
