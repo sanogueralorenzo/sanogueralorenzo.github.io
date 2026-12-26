@@ -196,6 +196,12 @@ impl Codex {
                     let Ok(message) = serde_json::from_slice::<Frame>(&bytes) else { break };
                     if let Some(method) = message.method {
                         let Some(host) = self.host.upgrade() else { break };
+                        if method.starts_with("thread/realtime/") {
+                            if let Some(params) = message.params {
+                                self.voice_event(&method, params);
+                            }
+                            continue;
+                        }
                         if let Some(params) = message.params
                             && let Ok(event) = serde_json::from_str(params.get()) {
                             self.event(&host, &method, event, message.id, tx.clone());
@@ -209,6 +215,7 @@ impl Codex {
             }
         }
         rx.close();
+        let _ = self.voice.send(super::voice::Signal::Disconnected);
         if let Some(host) = self.host.upgrade() {
             host.disconnected(&self.name);
         }

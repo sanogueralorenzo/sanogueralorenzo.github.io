@@ -189,7 +189,7 @@ impl Codex {
         let mut cursor = None;
         let mut sessions = vec![];
         loop {
-            let (page, next) = self.sessions(cursor.as_deref(), 100, section).await?;
+            let (page, next) = self.sessions(cursor.as_deref(), 100, section, None).await?;
             let done = page.last().is_some_and(|s| s.updated <= since);
             sessions.extend(page.into_iter().filter(|s| s.updated > since));
             let Some(next) = next.filter(|c| !c.is_empty() && !done) else {
@@ -208,12 +208,16 @@ impl Codex {
         cursor: Option<&str>,
         limit: usize,
         section: Option<&str>,
+        cwd: Option<&Path>,
     ) -> Result<(Vec<Session>, Option<String>)> {
         let mut query = json!({
             "cursor":cursor, "limit":limit, "sortKey":"updated_at", "sortDirection":"desc",
             "modelProviders":[], "sourceKinds":["cli","vscode","appServer","exec","unknown"],
             "useStateDbOnly":true
         });
+        if let Some(cwd) = cwd {
+            query["cwd"] = json!(cwd);
+        }
         if let Some(section) = section {
             query["sectionId"] = json!(section);
             query["sortKey"] = json!("section_position");

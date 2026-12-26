@@ -730,14 +730,14 @@ footer {
   border-radius: 24px;
   color: var(--ink);
 }
-.compact #compose #mic {
+.compact #compose #voice {
   color: var(--accent);
 }
 .compact #compose button:is(:hover, :focus-visible) {
   background: var(--edge);
 }
-.compact #compose textarea,
-#composer:not(.compact) :is(#keyboard, #switch-chat) {
+.compact #compose :is(textarea, #mic),
+#composer:not(.compact) :is(#keyboard, #switch-chat, #voice) {
   display: none;
 }
 #compose textarea {
@@ -767,6 +767,16 @@ input::placeholder {
   width: 0;
   height: 26px;
   color: var(--accent);
+}
+#record .voice-status {
+  flex: 0 0 auto;
+  font-weight: 500;
+}
+#record .hangup {
+  background: #be321f;
+  color: white;
+  border-radius: 20px;
+  min-width: 44px;
 }
 #record time {
   font-size: 14px;

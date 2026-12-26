@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide'
 import { api, type Row } from './connection'
+import { startVoice } from './voice'
 import { waveform } from './waveform'
 import { $, button, el, icon, toast, dialog, sheet, previewText } from './ui'
 
@@ -39,11 +40,13 @@ export function newChatRoute() {
   return reply?.route
 }
 export function replyTarget() {
-  return reply?.session || anchor
+  return callTarget || reply?.session || anchor
 }
 let attachment: File | undefined
 let submitting = false
 let preview = ''
+let call: AbortController | undefined
+let callTarget: string | undefined
 let recorder: MediaRecorder | undefined
 let disposition = 'cancel'
 text.value = draft.text || ''
@@ -108,6 +111,7 @@ export function respond(row: Row, user = false) {
   focusReply()
 }
 function focusReply(row?: Row) {
+  call?.abort()
   renderTarget()
   targetChanged(row)
   changed()
@@ -232,12 +236,37 @@ function picker(label: string, accept: string, kind: typeof Camera, capture = fa
     true,
   )
 }
+function voice() {
+  if (call || mic.disabled || recorder || submitting) return
+  const key = destination()
+  if (key && !key.startsWith('codex:') && !key.startsWith('codex-')) {
+    toast('Select a Codex chat for live voice.')
+    return
+  }
+  const controller = (call = new AbortController())
+  callTarget = key
+  compose.hidden = true
+  const bar = $('#record')
+  bar.hidden = false
+  layout()
+  controller.signal.onabort = () => {
+    call = undefined
+    callTarget = undefined
+    bar.hidden = true
+    bar.replaceChildren()
+    compose.hidden = false
+    layout()
+  }
+  startVoice(key, bar, controller).catch((error) => {
+    if (!controller.signal.aborted) toast(error)
+  }).finally(() => controller.abort())
+}
 async function record(dictate: boolean) {
   dialog.close()
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
     throw Error('Recording requires HTTPS and microphone access.')
   const recordingTarget = destination()
-  if (mic.disabled || recorder) return
+  if (call || mic.disabled || recorder) return
   mic.disabled = true
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).finally(() => {
     mic.disabled = false
@@ -343,6 +372,8 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   targetChanged = onTarget
   icon($('#attach'), 'Add attachment', Plus)
   icon($('#keyboard'), 'Type a message', Keyboard)
+  icon($('#voice'), 'Start voice call', Mic)
+  $('#voice').onclick = voice
   icon(mic, 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
   renderTarget()
@@ -401,11 +432,13 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
     }
   }
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) call?.abort()
     if (document.hidden && recorder?.state === 'recording') {
       disposition = 'cancel'
       recorder.stop()
     }
   })
+  window.addEventListener('pagehide', () => call?.abort())
   document.addEventListener('paste', (e) => {
     const file = e.clipboardData?.files[0]
     if (file) {

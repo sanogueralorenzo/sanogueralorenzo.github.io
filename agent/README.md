@@ -15,11 +15,17 @@ Open the single-use link within five minutes. A paired device has access to your
 
 For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
-Agent opens on the latest exchange. Tap the keyboard to type or the mic to dictate. The pill shrinks when you dismiss the keyboard with an empty draft. Tap the page icon to switch chats. **Recent** shows the last 12 hours with projects expanded. **All** starts with projects collapsed. **Other** lists chats outside configured projects. Use **⋮ → Pin conversation** to keep a chat above the projects in Recent and All. Choose **Show history** to see earlier turns in the current chat. Final replies support Markdown, links, images and highlighted code. Tap to load images from external sites. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” Queued follow-ups appear above the composer. Edit or remove a message there, or use its up arrow to steer the running Codex task. Type `/goal` followed by an objective to set a Codex goal.
+Agent opens on the latest exchange. Tap the compact mic to talk with Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.
+
+Tap the keyboard to write or use the mic inside the writing box to dictate. The pill shrinks when you dismiss the keyboard with an empty draft. Tap the page icon to switch chats. **Recent** shows the last 12 hours with projects expanded. **All** starts with projects collapsed. **Other** lists chats outside configured projects. Use **⋮ → Pin conversation** to keep a chat above the projects in Recent and All. Choose **Show history** to see earlier turns in the current chat. Final replies support Markdown, links, images and highlighted code. Tap to load images from external sites. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” Queued follow-ups appear above the composer. Edit or remove a message there, or use its up arrow to steer the running Codex task. Type `/goal` followed by an objective to set a Codex goal.
 
 The conversation header shows the provider, title and configured project or working folder. Hover over a reply or tap it to reveal actions. The header activity indicator opens work in other chats. Tap a progress preview to read the full update.
 
 Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag. Agent leaves other sections and tags untouched. The installer adds the Claude Agent SDK for local tag changes.
+
+Run `agent voice` to talk in the latest Codex chat in the current folder, or start a new one if there is none. Use `agent voice <thread-id>` to choose a chat. Press Ctrl+C to hang up. CLI audio requires macOS 14+ with Xcode Command Line Tools or Linux with `pacat` (PulseAudio or PipeWire).
+
+Calls use the experimental Codex WebRTC protocol and require ChatGPT sign-in. Only one Agent call can run at a time. Voice audio goes directly to OpenAI.
 
 Enable result and approval notifications in Settings on each device. On iPhone or iPad, open Agent from the Home Screen first.
 

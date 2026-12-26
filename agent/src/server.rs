@@ -167,6 +167,19 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         host.access.revoke(Some(&token))?;
         return Ok(Json(json!({})).into_response());
     }
+    if input.action == Action::Voice {
+        anyhow::ensure!(
+            app.panel.is_none(),
+            "Live voice requires a signed-in Codex host."
+        );
+        return crate::voice::web(
+            host,
+            device,
+            input.key,
+            input.sdp.context("Missing voice offer.")?,
+        )
+        .await;
+    }
     if matches!(input.action, Action::Watch) {
         let updates = host.clone().updates();
         let mut connection = app.panel.map(|p| p.connect());

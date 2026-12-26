@@ -62,6 +62,20 @@ export async function post(action: string, data: object = {}, signal?: AbortSign
 export async function api(action: string, data: object = {}) {
   return (await post(action, data, AbortSignal.timeout(100000))).json()
 }
+export async function* events<T>(response: Response, heartbeat: () => void): AsyncGenerator<T> {
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buf = ''
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) return
+    heartbeat()
+    buf += decoder.decode(value, { stream: true })
+    const lines = buf.split('\n')
+    buf = lines.pop()!
+    for (const line of lines) if (line) yield JSON.parse(line)
+  }
+}
 export function watch(update: (changes: Updates) => void, status: (s: string) => void) {
   let controller: AbortController | undefined
   let tries = 0
@@ -83,24 +97,11 @@ export function watch(update: (changes: Updates) => void, status: (s: string) =>
     try {
       heartbeat()
       const response = await post('watch', {}, active.signal)
-      const reader = response.body!.getReader()
-      const decoder = new TextDecoder()
-      let buf = ''
-      while (true) {
-        const { value, done } = await reader.read()
-        if (done) break
-        heartbeat()
-        buf += decoder.decode(value, { stream: true })
-        const lines = buf.split('\n')
-        buf = lines.pop()!
-        for (const line of lines) {
-          if (!line) continue
-          const data: Updates = JSON.parse(line)
-          tries = 0
-          if (!data.active) clearTimeout(timer)
-          status(data.problem || '')
-          update(data)
-        }
+      for await (const data of events<Updates>(response, heartbeat)) {
+        tries = 0
+        if (!data.active) clearTimeout(timer)
+        status(data.problem || '')
+        update(data)
       }
     } catch (e) {
       if (!(e instanceof TypeError) && !active.signal.aborted) console.error(e)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.sanogueralorenzo.agent.audio</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Agent sends microphone audio to OpenAI during voice calls.</string>
+</dict>
+</plist>

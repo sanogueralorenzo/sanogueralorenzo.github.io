@@ -22,6 +22,7 @@ pub enum Action {
     File,
     OpenFile,
     Watch,
+    Voice,
 
     Send,
     Queue,
@@ -57,6 +58,7 @@ pub struct Input {
     #[serde(default)]
     pub since: u64,
     pub session: Option<String>,
+    pub sdp: Option<String>,
     pub route: Option<String>,
     #[serde(default)]
     pub index: usize,

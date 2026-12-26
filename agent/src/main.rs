@@ -15,6 +15,7 @@ mod sessions;
 mod sharing;
 mod turn;
 mod updates;
+mod voice;
 
 use access::Access;
 use anyhow::{Context, Result, bail};
@@ -46,14 +47,14 @@ async fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let tailscale = args.iter().any(|s| s == "--tailscale");
     let target = args.get(1).map(String::as_str);
-    const USAGE: &str =
-        "Use agent start [--tailscale], stop, status, pair [--tailscale|revoke], serve or mock.";
+    const USAGE: &str = "Use agent start [--tailscale], stop, status, pair [--tailscale|revoke], serve, voice [thread-id] or mock.";
     if matches!(args.first().map(String::as_str), Some("--help" | "-h")) {
         println!("{USAGE}");
         return Ok(());
     }
     if args.len() > 2
         || target.is_some()
+            && args[0] != "voice"
             && !(matches!(args[0].as_str(), "serve" | "start" | "pair") && tailscale
                 || args[0] == "pair" && target == Some("revoke"))
     {
@@ -63,6 +64,7 @@ async fn main() -> Result<()> {
     match args.first().map(String::as_str) {
         Some("pair") => Access::new(&home)?.print_link(target).await,
         Some("start" | "stop" | "status") => service::manage(&home, &args),
+        Some("voice") => voice::cli(home, target).await,
         Some("mock") => mock::run().await,
         None | Some("--tailscale") | Some("serve") => {
             let host = Host::new(Config::load(home, false)?, None)?;

@@ -125,7 +125,7 @@ impl Host {
         cursor: Option<&str>,
     ) -> Result<(Vec<Session>, Option<String>)> {
         if let Some(api) = self.codex.get(name) {
-            return api.sessions(cursor, PAGE + 1, None).await;
+            return api.sessions(cursor, PAGE + 1, None, None).await;
         }
         let config = &self.config.providers[name];
         Ok((claude::sessions(name, &config.home).await?, None))
