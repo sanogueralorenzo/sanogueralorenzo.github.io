@@ -1,4 +1,4 @@
-import { Activity, ArrowDown, CircleAlert, EllipsisVertical, History, LogOut, RefreshCw } from 'lucide'
+import { Activity, CircleAlert, EllipsisVertical, LogOut, RefreshCw } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from './composer'
 import { hasParkedDrafts } from './drafts'
@@ -7,17 +7,12 @@ import { renderQueues } from './queue'
 import { pinAction, renderChats, setPins, setDestinations } from './chats'
 import { notifications } from './notifications'
 import { autoReload } from './updates'
-import { message, showReference } from './messages'
+import { showReference } from './messages'
+import { bottom, renderConversation } from './conversation'
 import { $, icon, el, button, confirmAction, sheet, toast, dialog, threadButton } from './ui'
 
 const main = $('main'),
   home = $<HTMLButtonElement>('#home'),
-  conversation = $('#conversation'),
-  historyToggle = $<HTMLButtonElement>('#history'),
-  past = $('#past'),
-  current = $('#current'),
-  earlier = $<HTMLButtonElement>('#earlier'),
-  jump = $('#jump'),
   settings = $('#settings'),
   active = $('#active')
 let rows: Row[] = []
@@ -26,7 +21,6 @@ let restoring: string | undefined
 const share = new URL(location.href).searchParams.get('share')
 let computer = '',
   loaded = false,
-  older: Row[] = [],
   attention = new URL(location.href).searchParams.get('message')
 function locate() {
   if (!loaded || !attention || document.hidden) return
@@ -41,20 +35,7 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
 })
 home.onclick = () => {
   if (focused?.session !== rows[0].session) return selectChat(rows[0])
-  collapse()
   bottom()
-}
-function bottom() {
-  main.scrollTop = main.scrollHeight
-}
-function nearBottom() {
-  return main.scrollHeight - main.scrollTop - main.clientHeight < 90
-}
-function collapse() {
-  older = []
-  earlier.hidden = true
-  past.replaceChildren()
-  toggleLabel(false)
 }
 function focusChat(force = false, extra?: Row) {
   const target = selectedSession() || (newChatRoute() ? undefined : focused?.session)
@@ -70,8 +51,6 @@ function focusChat(force = false, extra?: Row) {
       .catch(toast)
   }
   if (selected || !target) restoring = undefined
-  const changed = focused?.id !== selected?.id
-  const follow = nearBottom() || force
   const previous = focused
   focused = selected
   followChat(selected)
@@ -79,38 +58,8 @@ function focusChat(force = false, extra?: Row) {
   renderGoal(selected)
   renderQueues(rows, selected)
   renderActivity()
-  conversation.hidden = !selected
   $('#empty').hidden = !!selected || !!target
-  if (!selected) {
-    jump.hidden = true
-    collapse()
-    delete current.dataset.session
-    current.replaceChildren()
-    historyToggle.hidden = true
-    return
-  }
-  if (changed) collapse()
-  historyToggle.hidden = !selected.earlier
-  current.dataset.session = selected.session
-  if (previous !== selected) {
-    const old = changed ? undefined : current.querySelector('article') || undefined
-    const node = message(
-      selected,
-      older.find((row) => row.id === selected.parent),
-      old,
-      previous?.answer === selected.answer,
-    )
-    current.replaceChildren(node)
-  }
-  if (follow && (previous !== selected || force)) {
-    bottom()
-    const answer = current.querySelector('.answer')
-    if (answer) {
-      const offset = answer.getBoundingClientRect().top - main.getBoundingClientRect().top
-      if (offset < 0) main.scrollTop += offset
-    }
-  }
-  jump.hidden = nearBottom()
+  renderConversation(selected, previous, force)
 }
 function render(data: Updates) {
   if (data.destinations) setDestinations(data.destinations)
@@ -156,54 +105,6 @@ function renderActivity() {
     )
   }
 }
-function toggleLabel(open: boolean) {
-  const label = open ? 'Hide history' : 'Show history'
-  historyToggle.ariaExpanded = String(open)
-  icon(historyToggle, label, History)
-  historyToggle.append(label)
-}
-historyToggle.onclick = () => {
-  if (!older.length) return loadHistory()
-  collapse()
-  bottom()
-}
-earlier.onclick = loadHistory
-async function loadHistory() {
-  if (!focused) return
-  const id = focused.id
-  const before = older[0]?.id || id
-  try {
-    earlier.disabled = historyToggle.disabled = true
-    const page: { items: Row[]; more: boolean } = await api('history', { before })
-    if (focused?.id !== id || (older[0]?.id || id) !== before) return
-    const first = past.firstElementChild
-    const offset = first?.getBoundingClientRect().top || 0
-    older = [...page.items, ...older]
-    if (!older.length) {
-      historyToggle.hidden = true
-      return
-    }
-    const parents = new Map(page.items.map((row) => [row.id, row]))
-    past.prepend(...page.items.map((row) => message(row, parents.get(row.parent))))
-    earlier.hidden = !page.more
-    toggleLabel(true)
-    if (first) main.scrollTop += first.getBoundingClientRect().top - offset
-    else main.scrollTop = 0
-  } catch (e) {
-    toast(e)
-  } finally {
-    earlier.disabled = historyToggle.disabled = false
-  }
-}
-main.onscroll = () => {
-  jump.hidden = nearBottom()
-}
-new ResizeObserver(() => {
-  if (jump.hidden && focused && !older.length && !focused.answer) bottom()
-  jump.hidden = nearBottom()
-}).observe(main)
-icon(jump, 'Latest messages', ArrowDown)
-jump.onclick = bottom
 icon(settings, 'Settings', EllipsisVertical)
 settings.onclick = () => {
   const disconnect = button(

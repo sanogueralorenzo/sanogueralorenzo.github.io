@@ -55,6 +55,7 @@ pub struct Input {
     pub code: String,
     #[serde(default)]
     pub before: String,
+    pub limit: Option<usize>,
     #[serde(default)]
     pub since: u64,
     pub session: Option<String>,

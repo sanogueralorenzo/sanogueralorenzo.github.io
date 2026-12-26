@@ -138,8 +138,8 @@ impl Host {
         &self,
         session: &mut Session,
         cursor: Option<&str>,
+        limit: usize,
     ) -> Result<(Vec<Turn>, Option<String>, Option<Goal>)> {
-        let limit = if cursor.is_some() { PAGE } else { 1 };
         let (provider, id) = session.key.split_once(':').context("Missing provider.")?;
         if let Some(api) = self.codex.get(provider) {
             let (turns, next) = api.turns(id, cursor, limit).await?;
@@ -225,7 +225,7 @@ impl Host {
                 break;
             }
             let pages = join_all(sources.into_iter().take(4).map(|mut session| async move {
-                let page = self.turns(&mut session, None).await;
+                let page = self.turns(&mut session, None, 1).await;
                 (session, page)
             }))
             .await;
@@ -300,7 +300,7 @@ impl Host {
                     }
                 }
             };
-            let (turns, next, goal) = self.turns(&mut session, None).await?;
+            let (turns, next, goal) = self.turns(&mut session, None, 1).await?;
             let mut store = self.store.lock();
             store.import(session, turns, next, goal, true);
             store.sort_rows();
@@ -348,7 +348,7 @@ impl Host {
             return self.message(id).await;
         };
         while let Some(before) = cursor {
-            let (turns, next, _) = self.turns(&mut session, Some(&before)).await?;
+            let (turns, next, _) = self.turns(&mut session, Some(&before), PAGE).await?;
             for turn in turns {
                 let row = Row::from_turn(&session.key, &session.cwd, turn);
                 if row.id == id {
@@ -379,7 +379,8 @@ impl Host {
         Ok(row)
     }
 
-    pub async fn history(&self, before: &str) -> Result<Value> {
+    pub async fn history(&self, before: &str, limit: Option<usize>) -> Result<Value> {
+        let limit = limit.unwrap_or(PAGE).clamp(1, PAGE);
         let paging = self.paging.lock().await;
         let (ids, more) = loop {
             let (mut session, cursor) = {
@@ -391,19 +392,19 @@ impl Host {
                     .values()
                     .rev()
                     .filter(|row| &row.key == key)
-                    .take(PAGE + 1)
+                    .take(limit + 1)
                     .map(|row| row.id.clone())
                     .collect::<Vec<_>>();
                 let cursor = feed.cursors.get(key);
-                if ids.len() >= PAGE || cursor.is_none() {
-                    let more = ids.len() > PAGE || cursor.is_some();
-                    ids.truncate(PAGE);
+                if ids.len() >= limit || cursor.is_none() {
+                    let more = ids.len() > limit || cursor.is_some();
+                    ids.truncate(limit);
                     ids.reverse();
                     break (ids, more);
                 }
                 (store.threads[key].session.clone(), cursor.cloned())
             };
-            let (turns, next, _) = self.turns(&mut session, cursor.as_deref()).await?;
+            let (turns, next, _) = self.turns(&mut session, cursor.as_deref(), limit).await?;
             anyhow::ensure!(next != cursor, "Earlier messages unavailable.");
             let mut store = self.store.lock();
             store.import(session, turns, next, None, false);

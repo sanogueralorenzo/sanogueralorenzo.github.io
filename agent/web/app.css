@@ -250,19 +250,6 @@ h3 {
     padding-top: min(4vh, 32px);
   }
 }
-#history {
-  align-self: center;
-  gap: 5px;
-  font-size: 13px;
-}
-#history svg {
-  width: 16px;
-  height: 16px;
-}
-#earlier {
-  display: flex;
-  margin-inline: auto;
-}
 .thread-label {
   display: block;
   min-width: 0;
@@ -291,6 +278,9 @@ h3 {
 }
 .thread-button img {
   flex-shrink: 0;
+}
+#past article {
+  padding-bottom: 14px;
 }
 article {
   padding-block: 12px;

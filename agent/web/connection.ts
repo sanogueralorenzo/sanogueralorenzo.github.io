@@ -8,6 +8,7 @@ export type Row = Thread & {
   configuredProject: boolean
   progress?: string
   earlier: boolean
+  previous: string | null
   id: string
   text: string
   answer: string

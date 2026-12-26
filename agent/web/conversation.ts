@@ -1,0 +1,118 @@
+import { ArrowDown } from 'lucide'
+import { api, type Row } from './connection'
+import { message } from './messages'
+import { $, dialog, icon, toast } from './ui'
+
+const main = $('main')
+const conversation = $('#conversation')
+const past = $('#past')
+const current = $('#current')
+const jump = $('#jump')
+let history: { before: string; more: boolean; loading: boolean } | undefined
+let top = 0
+
+function nearBottom() {
+  return main.scrollHeight - main.scrollTop - main.clientHeight < 90
+}
+
+function updateScroll() {
+  top = main.scrollTop
+  jump.hidden = nearBottom()
+}
+
+export function bottom() {
+  main.scrollTop = main.scrollHeight
+  updateScroll()
+}
+
+async function loadEarlier(limit?: number) {
+  const page = history
+  if (!page?.more || page.loading) return
+  page.loading = true
+  try {
+    const { items, more }: { items: Row[]; more: boolean } =
+      await api('history', { before: page.before, limit })
+    if (page !== history) return
+    const parents = new Map(items.map(row => [row.id, row]))
+    const nodes = items.map(row => message(row, parents.get(row.parent)))
+    const anchor = past.firstElementChild || current
+    const offset = anchor.getBoundingClientRect().top
+    past.prepend(...nodes)
+    main.scrollTop += anchor.getBoundingClientRect().top - offset
+    page.more = more && items.length > 0
+    if (items.length) page.before = items[0].id
+    updateScroll()
+  } catch (error) {
+    if (page === history) toast(error)
+  } finally {
+    page.loading = false
+  }
+}
+
+export function renderConversation(row: Row | undefined, previous: Row | undefined, force: boolean) {
+  conversation.hidden = !row
+  if (!row) {
+    history = undefined
+    past.replaceChildren()
+    current.replaceChildren()
+    delete current.dataset.session
+    jump.hidden = true
+    return
+  }
+  const switched = row.session !== previous?.session
+  const changed = switched || row.id !== previous?.id
+  const follow = switched || force || nearBottom()
+  if (changed) {
+    if (!switched && previous?.state === 'ready' && row.previous === previous.id && current.firstElementChild) {
+      past.append(current.firstElementChild)
+    } else {
+      past.replaceChildren()
+      history = { before: row.id, more: row.earlier, loading: false }
+      void loadEarlier(2)
+    }
+  }
+  current.dataset.session = row.session
+  if (previous !== row) {
+    const old = changed ? undefined : current.querySelector('article') || undefined
+    const parent = previous?.id === row.parent ? previous : undefined
+    current.replaceChildren(message(row, parent, old, previous?.answer === row.answer))
+  }
+  if (follow && (previous !== row || force)) {
+    bottom()
+    const answer = current.querySelector('.answer')
+    if (answer) {
+      const offset = answer.getBoundingClientRect().top - main.getBoundingClientRect().top
+      if (offset < 0) main.scrollTop += offset
+    }
+  }
+  updateScroll()
+}
+
+main.onscroll = () => {
+  if (main.scrollTop < top && main.scrollTop < 140) void loadEarlier()
+  updateScroll()
+}
+main.addEventListener('wheel', event => {
+  if (event.deltaY < 0 && main.scrollTop <= 0 && !event.ctrlKey) void loadEarlier()
+}, { passive: true })
+let touchY = 0
+main.addEventListener('touchstart', event => {
+  touchY = event.touches[0].clientY
+}, { passive: true })
+main.addEventListener('touchmove', event => {
+  if (event.touches.length === 1 && main.scrollTop <= 0 && event.touches[0].clientY > touchY + 16) {
+    touchY = Infinity
+    void loadEarlier()
+  }
+}, { passive: true })
+document.addEventListener('keydown', event => {
+  if (dialog.open || main.scrollTop > 0 || event.defaultPrevented) return
+  if (event.target !== document.body && event.target !== main) return
+  if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) void loadEarlier()
+})
+new ResizeObserver(() => {
+  if (jump.hidden && history && !current.querySelector('.answer')) bottom()
+  else updateScroll()
+}).observe(main)
+icon(jump, 'Latest messages', ArrowDown)
+jump.onclick = bottom

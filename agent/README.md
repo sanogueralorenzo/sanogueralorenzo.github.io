@@ -17,7 +17,7 @@ After installing a new build, restart the host. Open tabs automatically reload c
 
 For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
-Agent opens on the latest exchange. Tap the microphone to dictate or the phone to call Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.
+Chats open on the latest three exchanges. Scroll up to load earlier messages. Tap the microphone to dictate or the phone to call Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.
 
 Tap the keyboard to write. Open **Chats** from the left of the composer, even while writing. Choose **New chat** to pick a provider and project. Tap the Agent logo to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 
@@ -25,7 +25,7 @@ Tap the keyboard to write. Open **Chats** from the left of the composer, even wh
 
 Background replies leave your current chat open. A dot on **Chats** marks unread replies. Opening a chat marks it read in Codex. Claude indicators last only in the current tab.
 
-Tap a long prompt to expand its three-line preview. **Show history** opens earlier turns. The header activity indicator opens work in other chats. Tap a progress preview for the full update.
+Tap a long prompt to expand its three-line preview. The header activity indicator opens work in other chats. Tap a progress preview for the full update.
 
 Tap a queued follow-up to edit it or choose **Steer** to guide the running Codex task. Type `/goal` followed by an objective to set a goal. Tap its title to edit, use the arrow to expand or clear it, or pause and resume from the row. Completed goals disappear from the row and remain available through `/goal`.
 

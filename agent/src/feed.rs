@@ -17,6 +17,7 @@ pub const PAGE: usize = 10;
 #[derive(Default, Clone)]
 pub struct Row {
     pub id: String,
+    previous: Option<String>,
     pub text: String,
     pub images: Vec<Image>,
     unloaded: bool,
@@ -171,9 +172,8 @@ impl Feed {
         row.cwd = cwd.into();
         row.state = "working".into();
         row.seq = (row.created * 1000).max(self.rows.values().last().map_or(0, |r| r.seq + 1));
-        let id = row.id.clone();
-        self.rows.insert(id.clone(), row);
-        self.latest.insert(key.into(), id);
+        row.previous = self.latest.insert(key.into(), row.id.clone());
+        self.rows.insert(row.id.clone(), row);
         self.trim();
     }
 
@@ -287,7 +287,7 @@ impl Store {
                     .rev()
                     .any(|r| r.key == row.key && r.id != row.id));
         let (project, configured) = config.project_label(&row.cwd);
-        let mut data = json!({"id":row.id,"earlier":earlier,"session":row.key,"unread":session.and_then(|s| s.session.unread.as_deref()),"project":project,"configuredProject":configured,"title":session.map(|t|&t.session.title),
+        let mut data = json!({"id":row.id,"earlier":earlier,"previous":row.previous,"session":row.key,"unread":session.and_then(|s| s.session.unread.as_deref()),"project":project,"configuredProject":configured,"title":session.map(|t|&t.session.title),
             "progress":turn.filter(|t|t.busy).map(|t|&t.progress),"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
             "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
             "steers":row.steers,"turn":turn.map(|r|&r.id),
