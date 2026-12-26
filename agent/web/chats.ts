@@ -59,8 +59,6 @@ export function renderChats(items: Row[], selected?: Row) {
 
 type Chat = Shortcut & { configuredProject: boolean }
 type Directory = { items: Chat[]; incomplete: boolean }
-const filters = ['Recent', 'All', 'Other'] as const
-type Filter = (typeof filters)[number]
 
 function age(updated: number) {
   const minutes = Math.floor((Date.now() - updated) / 60000)
@@ -100,27 +98,6 @@ function shortcut(item: Shortcut) {
   return open
 }
 
-function entry(item: Shortcut, pinned: boolean) {
-  if (!pinned) return shortcut(item)
-  const row = el('div', 'pinned')
-  row.append(shortcut(item), button('Unpin conversation', () => change(item.key, false), PinOff))
-  return row
-}
-
-function folder(name: string, chats: Chat[], expanded: boolean) {
-  const group = el('details')
-  const header = el('summary')
-  header.append(el('span', '', name), createElement(ChevronRight))
-  group.append(header)
-  function populate() {
-    for (const chat of chats) group.append(shortcut({ ...chat, project: '' }))
-  }
-  group.open = expanded
-  if (expanded) populate()
-  else group.addEventListener('toggle', populate, { once: true })
-  return group
-}
-
 icon(choose, 'Choose a project', Folder)
 choose.append('Choose a project')
 choose.onclick = () => {
@@ -132,120 +109,140 @@ switchChat.onclick = openChats
 function openChats() {
   switchChat.focus({ preventScroll: true })
   const list = el('div', 'chat-list')
-  const bar = el('div', 'chat-filters')
   const search = el('input', 'search')
   search.type = 'search'
   search.placeholder = 'Search chats and projects'
   search.setAttribute('aria-label', search.placeholder)
-  search.hidden = true
-  search.oninput = () => {
-    list.replaceChildren()
-    render()
-  }
   const cutoff = Date.now() - 12 * 60 * 60 * 1000
-  let filter: Filter = 'Recent'
+  const expanded = new Set<string>()
+  const limits = new Map<string, number>()
   let recent: Directory | undefined
   let all: Directory | undefined
   let requestedAll = false
 
-  function render() {
-    const data = filter === 'Recent' ? recent : all
+  async function load(since: number) {
+    const data: Directory = await api('directory', { since }).catch(() => ({ items: [], incomplete: true }))
+    if (!dialog.open || (since && all)) return
+    if (since) recent = data
+    else all = data
+    render()
+  }
+  function loadAll() {
+    if (requestedAll) return
+    requestedAll = true
+    void load(0)
+  }
+  search.oninput = () => {
+    limits.clear()
+    if (search.value.trim()) loadAll()
+    render()
+    list.scrollTop = 0
+  }
+
+  function create(project?: string) {
+    if (!destinations) return toast('Waiting for Agent to connect.')
     const scroll = list.scrollTop
-    const expanded = new Map(
-      [...list.querySelectorAll('details')].map((d) => [d.firstChild?.textContent, d.open]),
-    )
-    list.replaceChildren()
-    const groups = new Map<string, Chat[]>()
-    const other: Chat[] = []
-    const pinned = new Set(pins.map((p) => p.key))
-    const chats = new Map((data?.items || []).map((item) => [item.key, item]))
+    const trigger = document.activeElement
+    pickDestination(destinations, () => {
+      show()
+      list.scrollTop = scroll
+      if (trigger instanceof HTMLButtonElement && trigger.isConnected) trigger.focus()
+      else start.focus()
+    }, project)
+  }
+
+  function folder(project: string, items: Chat[], searching: boolean, focused?: string) {
+    const group = el('section', 'chat-folder')
+    const header = el('div', 'folder-header')
+    const label = project ? projectLabel(project) : 'Other folders'
+    const open = expanded.has(project)
+    if (searching) header.append(el('h3', '', label))
+    else {
+      const toggle = button('', () => {
+        if (open) {
+          expanded.delete(project)
+          limits.delete(project)
+        } else {
+          expanded.add(project)
+          loadAll()
+        }
+        render()
+      })
+      toggle.dataset.folder = project
+      toggle.ariaExpanded = String(open)
+      toggle.append(createElement(ChevronRight), el('span', '', label))
+      header.append(toggle)
+    }
+    if (project) header.append(button('New chat in ' + label, () => create(project), Plus))
+    group.append(header)
+    const limit = open || searching ? limits.get(project) ?? 30 : 3
+    for (const chat of items.slice(0, limit)) group.append(shortcut(project ? { ...chat, project: '' } : chat))
+    if ((open || searching) && items.length > limit) {
+      group.append(button('Show more', () => {
+        limits.set(project, limit + 30)
+        render()
+      }))
+    }
+    if (open && !searching && !items.length && all && !all.incomplete)
+      group.append(el('p', '', 'No chats'))
+    list.append(group)
+    if (project === focused) header.querySelector('button')?.focus({ preventScroll: true })
+  }
+
+  function render() {
+    const scroll = list.scrollTop
+    const focused = list.querySelector<HTMLElement>('[data-folder]:focus')?.dataset.folder
+    const query = search.value.trim().toLowerCase()
+    const directory = all || recent
+    const matches = (item: Shortcut) =>
+      !query || (item.title + ' ' + projectLabel(item.project)).toLowerCase().includes(query)
+    const chats = new Map((directory?.items || []).map(item => [item.key, item]))
     for (const row of rows) {
       const updated = Math.max(row.created, chats.get(row.session)?.updated || 0)
       chats.set(row.session, { ...row, key: row.session, updated })
     }
+    list.replaceChildren()
+    for (const pin of pins) {
+      const chat = chats.get(pin.key) || pin
+      chats.delete(pin.key)
+      if (!matches(chat)) continue
+      if (!list.childElementCount) list.append(el('h3', '', 'Pinned'))
+      const row = el('div', 'pinned')
+      row.append(shortcut(chat), button('Unpin conversation', () => change(pin.key, false), PinOff))
+      list.append(row)
+    }
+    const groups = new Map<string, Chat[]>()
+    const projects = new Set<string>()
     const sorted = [...chats.values()].sort((a, b) => b.updated - a.updated)
-    const latest = filter === 'Recent' ? sorted.slice(0, 3) : []
-    if (latest.length) {
-      list.append(el('h3', '', 'Latest'))
-      for (const chat of latest) list.append(entry(chat, pinned.has(chat.key)))
-    }
-    const query = search.hidden ? '' : search.value.trim().toLowerCase()
-    const matches = (item: Shortcut) => !query || (item.title + ' ' + projectLabel(item.project)).toLowerCase().includes(query)
-    const remaining = pins.filter(p => matches(p) && !latest.some(chat => chat.key === p.key))
-    if (filter !== 'Other' && remaining.length) {
-      list.append(el('h3', '', 'Pinned'))
-      for (const pin of remaining) list.append(entry(chats.get(pin.key) || pin, true))
-    }
     for (const chat of sorted) {
-      if (!matches(chat) || pinned.has(chat.key) || latest.includes(chat) || (filter === 'Recent' && chat.updated <= cutoff)) continue
-      if (!chat.configuredProject) other.push(chat)
-      else if (filter !== 'Other') {
-        if (!groups.has(chat.project)) groups.set(chat.project, [])
-        groups.get(chat.project)!.push(chat)
-      }
+      const project = chat.configuredProject || chat.project === '~' ? chat.project : ''
+      if (project && chat.updated > cutoff) projects.add(project)
+      if (!matches(chat) || (!query && !expanded.has(project) && chat.updated <= cutoff)) continue
+      if (!groups.has(project)) groups.set(project, [])
+      groups.get(project)!.push(chat)
     }
-    for (const [name, items] of groups) {
-      const label = projectLabel(name)
-      list.append(folder(label, items, expanded.get(label) ?? (!!query || filter === 'Recent')))
+    for (const project of destinations?.projects || []) projects.add(project)
+    for (const project of projects) {
+      const items = groups.get(project)
+      if (items || projectLabel(project).toLowerCase().includes(query)) folder(project, items || [], !!query, focused)
     }
-    if (other.length && filter !== 'Other') list.append(el('h3', '', 'Other'))
-    for (const item of other) list.append(shortcut(item))
-    if (data?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
-    else if (data && !list.childElementCount) {
-      const empty = { All: 'No chats', Recent: 'No chats in the last 12 hours', Other: 'No other chats' }
-      list.append(el('p', '', query ? 'No matching chats' : empty[filter]))
-    }
+    if (!query || groups.has('')) folder('', groups.get('') || [], !!query, focused)
+    if (directory?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
+    else if (all && !list.childElementCount) list.append(el('p', '', 'No matching chats'))
     list.scrollTop = scroll
   }
 
-  async function load(since: number) {
-    const data: Directory = await api('directory', { since }).catch(() => ({ items: [], incomplete: true }))
-    if (!dialog.open) return
-    if (since) {
-      recent = data
-      if (filter === 'Recent') render()
-    } else {
-      all = data
-      if (filter !== 'Recent') render()
-    }
-  }
-
-  for (const name of filters) {
-    const tab = button(name, () => {
-      if (name === filter) return
-      filter = name
-      search.hidden = filter !== 'All'
-      for (const b of bar.children) b.ariaPressed = String(b === tab)
-      list.replaceChildren()
-      render()
-      list.scrollTop = 0
-      if (name !== 'Recent' && !requestedAll) {
-        requestedAll = true
-        void load(0)
-      }
-    })
-    tab.ariaPressed = String(name === filter)
-    bar.append(tab)
-  }
-  const start = button('New conversation', () => {
-    if (!destinations) return toast('Waiting for Agent to connect.')
-    const scroll = list.scrollTop
-    pickDestination(destinations, () => {
-      show()
-      list.scrollTop = scroll
-      start.focus()
-    })
-  }, Plus)
+  const start = button('New conversation', () => create(), Plus)
   start.append('New chat')
   start.className = 'new-chat'
   function show() {
-    const title = sheet('Chats', bar, search, list)
+    const title = sheet('Chats', search, list)
     title.lastElementChild!.before(start)
   }
   let previous = ''
   refreshList = () => {
     const activity = rows.map(r => [r.id, r.title, r.state, !!r.approval, hasDraft(r.session)])
-    const signature = JSON.stringify([pins, current?.session, activity])
+    const signature = JSON.stringify([destinations?.projects, pins, current?.session, activity])
     if (signature !== previous) render()
     previous = signature
   }
