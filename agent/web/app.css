@@ -1141,16 +1141,7 @@ dialog textarea {
 }
 @media (max-width: 599px) {
   #compose {
-    flex-wrap: wrap;
     gap: 0;
-  }
-  #compose textarea {
-    flex-basis: 100%;
-    order: -1;
-    padding-inline: 11px;
-  }
-  #mic {
-    margin-left: auto;
   }
   header,
   footer {

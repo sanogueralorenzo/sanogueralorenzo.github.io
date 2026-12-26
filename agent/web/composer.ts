@@ -76,7 +76,7 @@ export function followChat(row?: Row) {
   call.hidden = !!draft.route || row?.codex === false
   call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
-  text.placeholder = row?.canStop && row.codex ? 'Queue a follow-up…' : 'Message Agent…'
+  text.placeholder = row?.canStop && row.codex ? 'Queue reply…' : 'Message…'
   if (!row || draft.session || draft.route) return
   if (draft.text || draft.file) {
     draft.session = row.session
