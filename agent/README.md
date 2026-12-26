@@ -27,7 +27,7 @@ Agent automatically names new Codex chats from the first message, goal or voice 
 
 Background replies leave your current chat open. A dot on **Chats** marks unread replies. Opening a chat marks it read in Codex. Claude indicators last only in the current tab.
 
-Tap a long prompt to expand its three-line preview. The header activity indicator opens work in other chats. Each progress update replaces the previous one until the final reply arrives. Tap the update or reply to see the updates for that turn. **Stop** appears in the composer while Agent works. Typing or attaching a file switches it to **Send**.
+Tap a long prompt to expand its three-line preview. The header activity indicator opens work in other chats. Each progress update replaces the previous one until the final reply arrives. Tap the update or reply to see the updates for that turn. Use **Stop** below the progress message to interrupt the turn, even while drafting a follow-up.
 
 Tap a queued follow-up to edit it or choose **Steer** to guide the running Codex task. Type `/goal` followed by an objective to set a goal. Tap its title to edit, use the arrow to expand or clear it, or pause and resume from the row. Completed goals disappear from the row and remain available through `/goal`.
 

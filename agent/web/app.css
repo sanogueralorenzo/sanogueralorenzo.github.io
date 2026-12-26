@@ -301,7 +301,7 @@ article {
   padding-block: 12px;
   overflow-wrap: anywhere;
 }
-article:has(> :is(.answer, .state):last-child) {
+article:has(> :is(.answer, .state, .stop):last-child) {
   padding-bottom: 0;
 }
 .bubble {
@@ -353,16 +353,20 @@ article:has(> :is(.answer, .state):last-child) {
   height: 17px;
 }
 .working {
-  position: relative;
-  padding-left: 15px;
   color: var(--sub);
 }
-.working:before {
-  position: absolute;
-  top: 9px;
-  left: 0;
+button.stop {
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border-radius: 50%;
+  margin-left: -10px;
+  margin-right: auto;
 }
-.working:before,
+article > .stop {
+  display: flex;
+  margin-top: 4px;
+}
 #record span:before {
   content: '';
   display: inline-block;
@@ -375,7 +379,6 @@ article:has(> :is(.answer, .state):last-child) {
   margin-right: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .working:before,
   #record span:not(.voice-status):before {
     animation: pulse 1.5s infinite;
   }
@@ -851,11 +854,6 @@ input::placeholder {
 #record .primary,
 #compose .primary {
   width: var(--hit);
-}
-#stop svg {
-  width: 15px;
-  height: 15px;
-  fill: currentColor;
 }
 #record {
   min-height: 36px;

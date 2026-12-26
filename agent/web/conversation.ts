@@ -82,7 +82,7 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
   if (follow && (previous !== row || force)) {
     bottom()
     const answer = current.querySelector('.answer')
-    if (answer && updated) {
+    if (answer && updated && row.state !== 'working') {
       const offset = answer.getBoundingClientRect().top - main.getBoundingClientRect().top
       if (offset < 0) main.scrollTop += offset
     }

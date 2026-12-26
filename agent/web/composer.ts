@@ -8,7 +8,6 @@ import {
   Mic,
   Phone,
   Plus,
-  Square,
   Video,
   X,
 } from 'lucide'
@@ -20,12 +19,9 @@ import { $, button, el, icon, toast, dialog, sheet } from './ui'
 const touch = matchMedia('(pointer: coarse)')
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
-const compose = $('#compose')
 const call = $<HTMLButtonElement>('#voice')
 const fileBox = $('#file'),
   send = $<HTMLButtonElement>('#send')
-let running: Row | undefined
-const stop = button('Stop', () => running && api('stop', { key: running.id, turn: running.turn }), Square)
 let targetChanged: (row?: Row) => void
 let preview = ''
 export function newChatRoute() {
@@ -38,13 +34,9 @@ function resizeInput() {
   text.style.height = 'auto'
   if (text.value) text.style.height = text.scrollHeight + 'px'
 }
-function updateActions() {
+function refresh() {
   send.hidden = !text.value.trim() && !draft.file
   send.disabled = !!draft.sending
-  stop.hidden = !running || !send.hidden
-}
-function refresh() {
-  updateActions()
   resizeInput()
   saveDraft()
 }
@@ -70,8 +62,6 @@ function showDraft() {
   refresh()
 }
 export function followChat(row?: Row) {
-  running = row?.canStop ? row : undefined
-  updateActions()
   call.hidden = !!draft.route || row?.codex === false
   call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
@@ -241,9 +231,6 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   call.onclick = () => voice('call')
   icon($('#mic'), 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
-  stop.className = 'primary'
-  stop.id = 'stop'
-  compose.append(stop)
   showDraft()
   $('#mic').onclick = () => voice('dictate')
   $('#attach').onclick = () =>

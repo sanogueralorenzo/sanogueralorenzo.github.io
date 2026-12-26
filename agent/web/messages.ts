@@ -1,4 +1,4 @@
-import { Play } from 'lucide'
+import { CircleStop, Play } from 'lucide'
 import { button, el, sheet, previewText } from './ui'
 import { deliver } from './composer'
 import { api, type Row } from './connection'
@@ -72,7 +72,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   if (text) bubble.append(previousPrompt?.textContent === text ? previousPrompt : promptText(text))
   if (text || row.file) article.append(bubble)
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
-  const working = row.state === 'working' && !approval
+  const working = row.state === 'working' && (!approval || !!row.progress)
   if (working || answer || row.images.includes('generated')) {
     const cached = sameAnswer && previous?.querySelector<HTMLElement>('.answer')
     const body = cached || (working ? markdown(row.progress || 'Working', '') : markdown(answer, id))
@@ -89,12 +89,18 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     })
     article.append(body)
   }
+  const stop = row.canStop && row.state === 'working' ? button('Stop', () => call('stop'), CircleStop) : null
+  if (stop) {
+    stop.className = 'stop'
+    if (!approval) article.append(stop)
+  }
   if (row.error) article.append(el('p', 'error', row.error))
   if (approval) {
     const panel = el('div', 'panel approval')
     const allow = button('Allow', () => call('approve', { approvalId: approval.id, allow: true }))
     allow.className = 'primary'
     const choices = el('div', 'choices')
+    if (stop) choices.append(stop)
     choices.append(button('Decline', () => call('approve', { approvalId: approval.id, allow: false })), allow)
     panel.append(el('strong', '', 'Allow this action?'), el('pre', '', approval.text), choices)
     article.append(panel)
