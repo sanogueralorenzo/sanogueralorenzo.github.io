@@ -13,7 +13,7 @@ export function endCall() {
   if (active?.mode === 'call') active.controller.abort()
 }
 
-export async function capture(mode: Mode, key: string | undefined, layout: () => void) {
+export async function capture(mode: Mode, key?: string) {
   if (active) return
   if (!navigator.mediaDevices?.getUserMedia)
     throw Error('Voice requires HTTPS and microphone access.')
@@ -26,13 +26,11 @@ export async function capture(mode: Mode, key: string | undefined, layout: () =>
   const compose = $('#compose')
   compose.hidden = true
   bar.hidden = false
-  layout()
   signal.onabort = () => {
     active = undefined
     bar.hidden = true
     bar.replaceChildren()
     compose.hidden = false
-    layout()
   }
   let capturing = true
   function hide() {

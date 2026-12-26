@@ -5,7 +5,6 @@ import {
   Camera,
   FileText,
   Images,
-  Keyboard,
   Mic,
   Phone,
   Plus,
@@ -18,7 +17,7 @@ import { draft, discard, restoreDraft, restoreFile, saveDraft, switchDraft, type
 import { capture, endCall, type Mode, voiceTarget } from './voice'
 import { $, button, el, icon, toast, dialog, sheet } from './ui'
 
-const desktop = matchMedia('(min-width: 600px) and (pointer: fine)')
+const touch = matchMedia('(pointer: coarse)')
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
 const compose = $('#compose')
@@ -35,17 +34,9 @@ export function newChatRoute() {
 export function selectedSession() {
   return voiceTarget() || draft.session
 }
-function layout() {
-  const compact = !desktop.matches && !draft.route && !compose.hidden && !text.value && !draft.file && document.activeElement !== text
-  composer.classList.toggle('compact', compact)
-  if (compact || compose.hidden) return
+function resizeInput() {
   text.style.height = 'auto'
   if (text.value) text.style.height = text.scrollHeight + 'px'
-}
-function write() {
-  composer.classList.remove('compact')
-  text.focus({ preventScroll: true })
-  layout()
 }
 function updateActions() {
   send.hidden = !text.value.trim() && !draft.file
@@ -54,7 +45,7 @@ function updateActions() {
 }
 function refresh() {
   updateActions()
-  layout()
+  resizeInput()
   saveDraft()
 }
 function currentSession() {
@@ -104,7 +95,7 @@ export function newChat(route: Route) {
   switchDraft({ route, text: '' })
   showDraft()
   targetChanged()
-  write()
+  text.focus({ preventScroll: true })
 }
 async function encode(file: File) {
   const reader = new FileReader()
@@ -182,7 +173,7 @@ async function submit() {
     discard(owner, result.session || session)
     if (!visible) return
     if (result.route) return newChat(result.route)
-    if (!desktop.matches) text.blur()
+    if (touch.matches) text.blur()
     showDraft()
     targetChanged()
   } catch (e) {
@@ -227,7 +218,7 @@ async function voice(mode: Mode) {
     owner.recording = true
   }
   try {
-    const result = await capture(mode, session, layout)
+    const result = await capture(mode, session)
     if (!result) return
     if (result instanceof File) return await attach(result, owner)
     owner.text = [owner.text.trimEnd(), result.text].filter(Boolean).join(' ')
@@ -244,11 +235,9 @@ async function voice(mode: Mode) {
 }
 export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
   targetChanged = onTarget
-  desktop.addEventListener('change', layout)
   icon($('#cancel-new'), 'Cancel new chat', ArrowLeft)
   $('#cancel-new').onclick = cancelNewChat
   icon($('#attach'), 'Add attachment', Plus)
-  icon($('#keyboard'), 'Type a message', Keyboard)
   icon(call, 'Start voice call', Phone)
   call.onclick = () => voice('call')
   icon($('#mic'), 'Dictate', Mic)
@@ -257,7 +246,6 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   stop.id = 'stop'
   compose.append(stop)
   showDraft()
-  $('#keyboard').onclick = write
   $('#mic').onclick = () => voice('dictate')
   $('#attach').onclick = () =>
     sheet(
@@ -275,9 +263,6 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
     void submit()
   }
   text.oninput = changed
-  compose.addEventListener('focusout', (e) => {
-    if (!(e.relatedTarget instanceof Node && compose.contains(e.relatedTarget))) layout()
-  })
   document.addEventListener('mousedown', (e) => {
     if (document.activeElement === text && e.target instanceof Element && e.target.closest('main button, main [role=button], #compose button'))
       e.preventDefault()
@@ -286,16 +271,8 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   new ResizeObserver(([entry]) => {
     if (entry.contentRect.width === width) return
     width = entry.contentRect.width
-    if (width && text.value) layout()
+    if (width && text.value) resizeInput()
   }).observe(text)
-  const viewport = window.visualViewport
-  if (viewport && matchMedia('(pointer: coarse)').matches) {
-    let height = viewport.height
-    viewport.addEventListener('resize', () => {
-      if (viewport.height > height + 100 && !text.value && !draft.file) text.blur()
-      height = viewport.height
-    })
-  }
   text.onkeydown = (e) => {
     if (e.key === 'Escape') {
       if (draft.route) cancelNewChat()
@@ -305,7 +282,7 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
       e.key === 'Enter' &&
       !e.isComposing &&
       !e.shiftKey &&
-      (e.ctrlKey || e.metaKey || !matchMedia('(pointer:coarse)').matches)
+      (e.ctrlKey || e.metaKey || !touch.matches)
     ) {
       e.preventDefault()
       void submit()

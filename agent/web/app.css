@@ -97,8 +97,7 @@ svg {
     background: var(--muted);
     color: var(--ink);
   }
-  .queued button:hover,
-  .compact #compose button:not(.primary):hover {
+  .queued button:hover {
     background: var(--edge);
   }
 }
@@ -634,10 +633,6 @@ footer {
   border-radius: 27px;
   box-shadow: 0 3px 14px var(--lift);
 }
-#dock:has(#goal:empty + #queues:empty + .compact) {
-  width: fit-content;
-  max-width: 100%;
-}
 .short:has(#compose textarea:focus) :is(#goal, #queues) {
   display: none;
 }
@@ -757,11 +752,8 @@ footer {
   width: 17px;
   height: 17px;
 }
-#dock:not(:has(.compact)) :is(#goal, #queues):not(:empty) {
+:is(#goal, #queues):not(:empty) {
   padding-bottom: 5px;
-}
-#dock:has(.compact) :is(#goal, #queues):not(:empty) {
-  border-bottom: 1px solid var(--edge);
 }
 #composer {
   order: -1;
@@ -783,21 +775,6 @@ footer {
 #compose {
   align-items: flex-end;
 }
-#composer.compact {
-  padding: 2px 4px;
-  background: var(--muted);
-  border-color: transparent;
-}
-.compact #compose {
-  justify-content: center;
-  gap: 0;
-}
-.compact #compose button:not(.primary) {
-  width: 52px;
-  height: 48px;
-  border-radius: 24px;
-  color: var(--ink);
-}
 #switch-chat {
   position: relative;
 }
@@ -816,17 +793,9 @@ footer {
   left: calc(50% + 5px);
   box-shadow: 0 0 0 2px var(--paper);
 }
-.compact #switch-chat.unread::after {
-  box-shadow: 0 0 0 2px var(--muted);
-}
 #compose #voice:not(:disabled) {
   color: var(--accent);
 }
-.compact #compose button:focus-visible {
-  background: var(--edge);
-}
-.compact #compose :is(#attach, textarea),
-#composer:not(.compact) #keyboard,
 #compose:has(.primary:not([hidden])) #voice {
   display: none;
 }
@@ -861,9 +830,6 @@ input::placeholder {
 #record .primary,
 #compose .primary {
   width: var(--hit);
-}
-.compact #stop {
-  margin: 4px 6px;
 }
 #stop svg {
   width: 15px;
@@ -1174,7 +1140,7 @@ dialog textarea {
   font-size: 14px;
 }
 @media (max-width: 599px) {
-  #composer:not(.compact) #compose {
+  #compose {
     flex-wrap: wrap;
     gap: 0;
   }
@@ -1183,7 +1149,7 @@ dialog textarea {
     order: -1;
     padding-inline: 11px;
   }
-  #composer:not(.compact) #mic {
+  #mic {
     margin-left: auto;
   }
   header,
