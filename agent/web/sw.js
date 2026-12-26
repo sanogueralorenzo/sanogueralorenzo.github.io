@@ -5,6 +5,8 @@ const shell = [
   '/manifest.webmanifest',
   '/serif.ttf',
   '/icon.svg',
+  '/codex.png',
+  '/claude.png',
   '/180.png',
   '/192.png',
   '/512.png',

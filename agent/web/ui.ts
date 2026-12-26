@@ -1,7 +1,6 @@
 import claude from '@lobehub/icons-static-svg/icons/claude-color.svg'
 import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
 import gemini from '@lobehub/icons-static-svg/icons/gemini-color.svg'
-import codexAvatar from './codex-avatar.svg'
 import type { Thread } from './connection'
 import { createElement, X, type IconNode } from 'lucide'
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -110,8 +109,8 @@ export function providerBadge(key: string, placement: 'picker' | 'list' | 'heade
   const name = capitalize(provider)
   const account = instance.map(capitalize).join(' ')
   const img = el('img')
-  const logo = placement === 'header' ? codexAvatar : codex
-  img.src = provider === 'claude' ? claude : provider === 'gemini' ? gemini : logo
+  if (placement === 'header' && (provider === 'codex' || provider === 'claude')) img.src = `/${provider}.png`
+  else img.src = provider === 'claude' ? claude : provider === 'gemini' ? gemini : codex
   img.alt = account || !showProvider ? name : ''
   img.title = img.alt
   img.width = img.height = 16

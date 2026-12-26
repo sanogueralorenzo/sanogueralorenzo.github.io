@@ -29,6 +29,8 @@ const FILES: &[(&str, &str, &[u8])] = &[
     ),
     file!("/serif.ttf", "serif.ttf", "font/ttf"),
     file!("/icon.svg", "icon.svg", "image/svg+xml"),
+    file!("/codex.png", "codex.png", "image/png"),
+    file!("/claude.png", "claude.png", "image/png"),
     file!("/180.png", "180.png", "image/png"),
     file!("/192.png", "192.png", "image/png"),
     file!("/512.png", "512.png", "image/png"),

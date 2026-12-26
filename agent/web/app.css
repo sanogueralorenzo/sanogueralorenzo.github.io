@@ -156,7 +156,11 @@ body:has(#record:not([hidden])) #voice {
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: 26%;
+  corner-shape: superellipse(1.5);
+}
+#thread img[src="/codex.png"] {
+  scale: 1.25;
 }
 #thread .thread-info {
   margin-top: 0;
