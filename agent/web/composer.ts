@@ -193,15 +193,31 @@ function picker(label: string, accept: string, kind: typeof Camera, capture = fa
   }, kind)
 }
 
+declare function showOpenFilePicker(): Promise<FileSystemFileHandle[]>
+
+function filesButton() {
+  if (!touch.matches || typeof showOpenFilePicker !== 'function')
+    return picker('Files', 'image/*,video/*,audio/*,text/*,.pdf,.docx,.md,.json', FileText)
+  return button('Files', async () => {
+    const owner = draft
+    dialog.close()
+    try {
+      const [handle] = await showOpenFilePicker()
+      await attach(await handle.getFile(), owner)
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+    }
+  }, FileText)
+}
+
 export function attachmentBar() {
   const bar = el('div', 'attachments')
   bar.setAttribute('role', 'group')
   bar.setAttribute('aria-label', 'Attachments')
-  const media = 'image/*,video/*'
-  if (navigator.maxTouchPoints) bar.append(picker('Camera', media, Camera, true))
+  if (navigator.maxTouchPoints) bar.append(picker('Camera', 'image/*', Camera, true))
   bar.append(
-    picker('Gallery', media, Images),
-    picker('Files', media + ',audio/*,text/*,.pdf,.docx,.md,.json', FileText),
+    picker('Gallery', 'image/*,video/*', Images),
+    filesButton(),
     button('Record audio', () => voice('attach'), AudioLines),
   )
   return bar
