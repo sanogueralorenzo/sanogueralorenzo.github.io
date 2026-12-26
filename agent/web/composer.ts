@@ -17,9 +17,11 @@ import { draft, discard, restoreDraft, restoreFile, saveDraft, switchDraft, type
 import { capture, endCall, type Mode, voiceTarget } from './voice'
 import { $, button, el, icon, toast, dialog, sheet } from './ui'
 
+const desktop = matchMedia('(min-width: 600px) and (pointer: fine)')
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
 const compose = $('#compose')
+const call = $<HTMLButtonElement>('#voice')
 const fileBox = $('#file'),
   send = $<HTMLButtonElement>('#send')
 let targetChanged: (row?: Row) => void
@@ -31,7 +33,7 @@ export function selectedSession() {
   return voiceTarget() || draft.session
 }
 function layout() {
-  const compact = !draft.route && !compose.hidden && !text.value && !draft.file && document.activeElement !== text
+  const compact = !desktop.matches && !draft.route && !compose.hidden && !text.value && !draft.file && document.activeElement !== text
   composer.classList.toggle('compact', compact)
   if (compact || compose.hidden) return
   text.style.height = 'auto'
@@ -71,6 +73,9 @@ function showDraft() {
   refresh()
 }
 export function followChat(row?: Row) {
+  call.hidden = !!draft.route || row?.codex === false
+  call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
+  call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
   text.placeholder = row?.canStop && row.codex ? 'Queue a follow-up…' : 'Message Agent…'
   if (!row || draft.session || draft.route) return
   if (draft.text || draft.file) {
@@ -168,7 +173,7 @@ async function submit() {
     discard(owner, result.session || session)
     if (!visible) return
     if (result.route) return newChat(result.route)
-    text.blur()
+    if (!desktop.matches) text.blur()
     showDraft()
     targetChanged()
   } catch (e) {
@@ -230,12 +235,13 @@ async function voice(mode: Mode) {
 }
 export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
   targetChanged = onTarget
+  desktop.addEventListener('change', layout)
   icon($('#cancel-new'), 'Cancel new chat', ArrowLeft)
   $('#cancel-new').onclick = cancelNewChat
   icon($('#attach'), 'Add attachment', Plus)
   icon($('#keyboard'), 'Type a message', Keyboard)
-  icon($('#voice'), 'Start voice call', Phone)
-  $('#voice').onclick = () => voice('call')
+  icon(call, 'Start voice call', Phone)
+  call.onclick = () => voice('call')
   icon($('#mic'), 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
   showDraft()
@@ -244,9 +250,11 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   $('#attach').onclick = () =>
     sheet(
       'Add attachment',
-      picker('Photo', 'image/*', Camera, true),
-      picker('Video', 'video/*', Video, true),
-      picker('Gallery', 'image/*,video/*', Images),
+      ...(navigator.maxTouchPoints ? [
+        picker('Photo', 'image/*', Camera, true),
+        picker('Video', 'video/*', Video, true),
+        picker('Gallery', 'image/*,video/*', Images),
+      ] : []),
       picker('Files', 'image/*,audio/*,video/*,text/*,.pdf,.docx,.md,.json', FileText),
       button('Record audio', () => voice('attach'), AudioLines, true),
     )

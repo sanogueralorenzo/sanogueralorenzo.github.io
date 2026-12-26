@@ -83,6 +83,7 @@ function shortcut(item: Shortcut) {
     dialog.close()
     selectChat(chat)
   })
+  open.dataset.focusKey = 'chat:' + item.key
   if (item.key === current?.session) open.setAttribute('aria-current', 'true')
   const live = rows.find((row) => row.session === item.key)
   const meta = el('small', 'chat-meta')
@@ -118,12 +119,20 @@ choose.onclick = () => {
 }
 icon(switchChat, 'Chats', MessagesSquare)
 switchChat.onclick = openChats
+switchChat.setAttribute('aria-keyshortcuts', 'Control+k Meta+k')
+document.addEventListener('keydown', event => {
+  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return
+  if (dialog.open || !switchChat.getClientRects().length) return
+  event.preventDefault()
+  openChats()
+})
 
 function openChats() {
   switchChat.focus({ preventScroll: true })
   const list = el('div', 'chat-list')
   const search = el('input', 'search')
   search.type = 'search'
+  search.autofocus = matchMedia('(pointer: fine)').matches
   search.placeholder = 'Search chats and projects'
   search.setAttribute('aria-label', search.placeholder)
   const cutoff = Date.now() - 12 * 60 * 60 * 1000
@@ -152,6 +161,20 @@ function openChats() {
     list.scrollTop = 0
   }
 
+  search.onkeydown = list.onkeydown = event => {
+    if (event.isComposing) return
+    if (event.key === 'Enter' && event.target === search && search.value.trim()) {
+      event.preventDefault()
+      list.querySelector<HTMLButtonElement>('.thread-button')?.click()
+    }
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    const choices = [search, ...list.querySelectorAll<HTMLButtonElement>('.thread-button')]
+    const index = choices.findIndex(item => item === event.target)
+    if (index < 0) return
+    event.preventDefault()
+    choices[index + (event.key === 'ArrowUp' ? -1 : 1)]?.focus()
+  }
+
   function create(project?: string) {
     if (!destinations) return toast('Waiting for Agent to connect.')
     const scroll = list.scrollTop
@@ -164,7 +187,7 @@ function openChats() {
     }, project)
   }
 
-  function folder(project: string, items: Chat[], searching: boolean, focused?: string) {
+  function folder(project: string, items: Chat[], searching: boolean) {
     const group = el('section', 'chat-folder')
     const header = el('div', 'folder-header')
     const label = project ? projectLabel(project) : 'Other folders'
@@ -182,7 +205,7 @@ function openChats() {
         }
         render()
       })
-      toggle.dataset.folder = project
+      toggle.dataset.focusKey = 'folder:' + project
       toggle.ariaExpanded = String(open)
       toggle.append(createElement(ChevronRight), el('span', '', label))
       if (items.some((item, i) => i >= limit && item.key !== current?.session && isUnread(item.key, item.unread))) {
@@ -203,12 +226,11 @@ function openChats() {
     if (open && !searching && !items.length && all && !all.incomplete)
       group.append(el('p', '', 'No chats'))
     list.append(group)
-    if (project === focused) header.querySelector('button')?.focus({ preventScroll: true })
   }
 
   function render() {
     const scroll = list.scrollTop
-    const focused = list.querySelector<HTMLElement>('[data-folder]:focus')?.dataset.folder
+    const focused = list.querySelector<HTMLElement>(':focus')?.dataset.focusKey
     const query = search.value.trim().toLowerCase()
     const directory = all || recent
     const matches = (item: Shortcut) =>
@@ -242,16 +264,16 @@ function openChats() {
     for (const project of destinations?.projects || []) projects.add(project)
     for (const project of projects) {
       const items = groups.get(project)
-      if (items || projectLabel(project).toLowerCase().includes(query)) folder(project, items || [], !!query, focused)
+      if (items || projectLabel(project).toLowerCase().includes(query)) folder(project, items || [], !!query)
     }
-    if (!query || groups.has('')) folder('', groups.get('') || [], !!query, focused)
+    if (!query || groups.has('')) folder('', groups.get('') || [], !!query)
     if (directory?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
     else if (all && !list.childElementCount) list.append(el('p', '', 'No matching chats'))
     list.scrollTop = scroll
+    if (focused) list.querySelector<HTMLElement>('[data-focus-key="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true })
   }
 
-  const start = button('New conversation', () => create(), Plus)
-  start.append('New chat')
+  const start = button('New chat', () => create(), Plus, true)
   start.className = 'new-chat'
   function show() {
     const title = sheet('Chats', search, list)

@@ -8,6 +8,8 @@ export function pickDestination(options: Destinations, back?: () => void, folder
     dialog.close()
     newChat({ provider, project })
   }
+  const title = folder ? 'New chat in ' + projectLabel(folder) : 'New chat'
+  if (options.projects.length === 1) folder ??= options.projects[0]
   if (folder && options.providers.length === 1) return start(options.provider, folder)
   const providers = el('div', 'providers')
   let provider = options.provider
@@ -22,7 +24,7 @@ export function pickDestination(options: Destinations, back?: () => void, folder
     if (!folder) choice.ariaPressed = String(id === provider)
     providers.append(choice)
   }
-  const content = [el('h3', '', 'Provider'), providers]
+  const content = options.providers.length > 1 ? [el('h3', '', 'Provider'), providers] : []
   if (!folder) {
     const projects = el('div', 'chat-list projects')
     for (const project of options.projects) {
@@ -33,6 +35,6 @@ export function pickDestination(options: Destinations, back?: () => void, folder
     }
     content.push(el('h3', '', 'Project'), projects)
   }
-  const title = sheet(folder ? 'New chat in ' + projectLabel(folder) : 'New chat', ...content)
-  if (back) title.prepend(button('Back to chats', back, ArrowLeft))
+  const header = sheet(title, ...content)
+  if (back) header.prepend(button('Back to chats', back, ArrowLeft))
 }

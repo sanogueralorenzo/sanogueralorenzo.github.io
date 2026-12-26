@@ -79,7 +79,7 @@ button {
   color: var(--sub);
   touch-action: manipulation;
 }
-:is(button, a, [role=button]):focus-visible {
+:is(button, a, input, dialog textarea, [role=button]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -176,8 +176,11 @@ main {
   flex: 1;
   min-height: 0;
   overscroll-behavior: contain;
-  outline: none;
   scrollbar-width: thin;
+}
+main:focus-visible {
+  outline: 2px solid var(--soft-accent);
+  outline-offset: -2px;
 }
 #empty,
 #pair {
@@ -275,6 +278,13 @@ h3 {
   justify-content: flex-start;
   min-width: 0;
   gap: 10px;
+}
+.chat-list .thread-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .thread-button img {
   flex-shrink: 0;
@@ -626,12 +636,6 @@ footer {
   width: fit-content;
   max-width: 100%;
 }
-@media (prefers-reduced-motion: no-preference) {
-  #dock {
-    interpolate-size: allow-keywords;
-    transition: width 180ms ease-out;
-  }
-}
 .short:has(#compose textarea:focus) :is(#goal, #queues) {
   display: none;
 }
@@ -813,14 +817,15 @@ footer {
 .compact #switch-chat.unread::after {
   box-shadow: 0 0 0 2px var(--muted);
 }
-.compact #compose #voice {
+#compose #voice:not(:disabled) {
   color: var(--accent);
 }
 .compact #compose button:focus-visible {
   background: var(--edge);
 }
 .compact #compose :is(#attach, textarea),
-#composer:not(.compact) :is(#keyboard, #voice) {
+#composer:not(.compact) #keyboard,
+#compose:has(#send:not([hidden])) #voice {
   display: none;
 }
 #compose textarea {
@@ -1158,7 +1163,19 @@ dialog textarea {
   border-radius: 20px;
   font-size: 14px;
 }
-@media (max-width: 580px) {
+@media (max-width: 599px) {
+  #composer:not(.compact) #compose {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  #compose textarea {
+    flex-basis: 100%;
+    order: -1;
+    padding-inline: 11px;
+  }
+  #composer:not(.compact) #mic {
+    margin-left: auto;
+  }
   header,
   footer {
     padding-inline: 12px;

@@ -19,7 +19,7 @@ For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS en
 
 Chats open on the latest three exchanges. Scroll up to load earlier messages. Tap the microphone to dictate or the phone to call Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.
 
-Tap the keyboard to write. Open **Chats** from the left of the composer, even while writing. Choose **New chat** to pick a provider and project. Tap the Agent logo to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
+On phones, tap the keyboard to write. On desktop, type directly in the composer. Open **Chats** from the left of the composer or press Cmd/Ctrl+K to search. Use the arrow keys and Enter to select a result. Choose **New chat** to pick a provider and project. Tap the Agent logo to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 
 **Chats** shows pins first, then up to three recent or unread chats per project. Tap a folder for its full history or **+** to start a chat there. **Other folders** groups chats outside configured projects. Search covers all chats and projects. Use **⋮ → Pin conversation** to pin a chat.
 
