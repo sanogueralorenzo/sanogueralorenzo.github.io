@@ -102,18 +102,17 @@ export function previewText(text: string) {
   return plain.length > 100 ? plain.slice(0, 100).trimEnd() + '…' : plain
 }
 
-export function providerLabel(key: string) {
-  return key.split(':')[0].split('-').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')
-}
-
-export function providerIcon(key: string) {
-  const [provider] = key.split(/[:-]/)
+export function providerBadge(key: string, showProvider = true) {
+  const [provider, ...instance] = key.split(':')[0].split(/[-_]/)
+  const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+  const name = capitalize(provider)
+  const account = instance.map(capitalize).join(' ')
   const img = el('img')
   img.src = provider === 'claude' ? claude : provider === 'gemini' ? gemini : codex
-  img.alt = providerLabel(key)
+  img.alt = account || !showProvider ? name : ''
   img.title = img.alt
   img.width = img.height = 16
-  return img
+  return { icon: img, label: account || (showProvider ? name : '') }
 }
 
 export function projectLabel(project: string) {
@@ -124,18 +123,16 @@ export function threadLabel(key: string, { title, project }: Thread, header = fa
   const label = el('span', 'thread-label')
   const name = el('span', 'thread-name', title || 'Untitled conversation')
   name.title = title
-  const provider = providerIcon(key)
-  const account = provider.alt.split(' ').slice(1).join(' ')
-  const detail = [header ? provider.alt : account, projectLabel(project)].filter(Boolean).join(' · ')
+  const provider = providerBadge(key, header)
+  const detail = [provider.label, projectLabel(project)].filter(Boolean).join(' · ')
   const caption = el('small', 'thread-info', detail)
   label.append(name)
   if (detail) label.append(caption)
   if (header) {
-    provider.alt = provider.title = ''
-    caption.prepend(provider)
+    caption.prepend(provider.icon)
     return [label]
   }
-  return [provider, label]
+  return [provider.icon, label]
 }
 
 export function threadButton(key: string, thread: Thread, action: () => unknown) {

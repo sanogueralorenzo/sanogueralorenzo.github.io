@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronRight, Folder, House, createElement } from 'lucide'
 import type { Destinations } from './connection'
 import { newChat } from './composer'
-import { button, dialog, el, projectLabel, providerIcon, sheet } from './ui'
+import { button, dialog, el, projectLabel, providerBadge, sheet } from './ui'
 
 export function pickDestination(options: Destinations, back?: () => void, folder?: string) {
   function start(provider: string, project: string) {
@@ -12,15 +12,13 @@ export function pickDestination(options: Destinations, back?: () => void, folder
   const providers = el('div', 'providers')
   let provider = options.provider
   for (const id of options.providers) {
-    const mark = providerIcon(id)
-    const name = mark.alt
-    mark.alt = mark.title = ''
-    const choice = button(name, () => {
+    const { icon, label } = providerBadge(id)
+    const choice = button(label, () => {
       if (folder) return start(id, folder)
       provider = id
       for (const item of providers.children) item.ariaPressed = String(item === choice)
     })
-    choice.prepend(mark)
+    choice.prepend(icon)
     if (!folder) choice.ariaPressed = String(id === provider)
     providers.append(choice)
   }
