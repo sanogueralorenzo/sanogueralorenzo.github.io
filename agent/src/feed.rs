@@ -18,7 +18,6 @@ pub const PAGE: usize = 10;
 pub struct Row {
     pub id: String,
     pub text: String,
-    pub prefix: String,
     pub images: Vec<Image>,
     unloaded: bool,
     approval: Option<String>,
@@ -73,7 +72,7 @@ impl Row {
             self.quote = quote.into();
             text = body;
         }
-        self.text = format!("{}{}", self.prefix, text);
+        self.text = text.into();
     }
 
     fn content(&mut self, turn: Turn) {

@@ -27,7 +27,7 @@ Use **+** for a photo, video, recording or document. The mic dictates through Ch
 
 Tap a video attachment or local video link to play it inline. File links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. Use **Open on Mac** in the local browser, or download and share on supported devices. Playback links expire after an hour. Reopen the file to renew one.
 
-Start a fresh chat by putting a configured provider and project first, as in `chat mobile` or `claude mobile fix login`. For a separate provider account, use `chat-work mobile`. Other messages stay in the current chat, even when they mention a project or include a command as an example. With no current chat, Agent uses the configured defaults. Restart Agent after editing `~/.agent/config.json`.
+Start a fresh chat with a configured provider and project. Send `chat mobile` to open a blank chat, or `claude mobile fix login` to send only “fix login” as the first message. For a separate provider account, use `chat-work mobile`. Other messages stay in the current chat, even when they mention a project or include a command as an example. With no current chat, Agent uses the configured defaults. Restart Agent after editing `~/.agent/config.json`.
 
 ```json
 {

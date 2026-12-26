@@ -25,10 +25,19 @@ const fileBox = $('#file'),
   target = $('#target'),
   send = $<HTMLButtonElement>('#send')
 const draft = JSON.parse(localStorage.draft || '{}')
-let reply: { id?: string; session: string; text?: string; user?: boolean } | undefined = draft.reply
+let reply: {
+  id?: string
+  session?: string
+  route?: string
+  text?: string
+  user?: boolean
+} | undefined = draft.reply
 let request: string | undefined = draft.request
 let anchor: string | undefined = draft.session
 let targetChanged: (row?: Row) => void
+export function newChatRoute() {
+  return reply?.route
+}
 export function replyTarget() {
   return reply?.session || anchor
 }
@@ -39,7 +48,7 @@ let recorder: MediaRecorder | undefined
 let disposition = 'cancel'
 text.value = draft.text || ''
 function layout() {
-  const compact = !compose.hidden && !text.value && !attachment && !reply?.id && document.activeElement !== text
+  const compact = !compose.hidden && !text.value && !attachment && target.hidden && document.activeElement !== text
   composer.classList.toggle('compact', compact)
   if (compact || compose.hidden) return
   text.style.height = 'auto'
@@ -59,6 +68,9 @@ function refresh() {
 function currentSession() {
   return $('#current').dataset.session
 }
+function destination() {
+  return newChatRoute() || replyTarget() || currentSession()
+}
 function changed() {
   request = undefined
   if (reply || (!text.value.trim() && !attachment)) anchor = undefined
@@ -73,12 +85,13 @@ function clearTarget() {
   changed()
 }
 function renderTarget() {
-  target.hidden = !reply?.id
-  if (!reply?.id) return
+  const route = reply?.route
+  target.hidden = !route && !reply?.id
+  if (target.hidden) return
   target.replaceChildren(
-    createElement(Reply),
-    el('span', '', 'Reply · ' + reply.text),
-    button('Cancel reply', clearTarget, X),
+    createElement(route ? Plus : Reply),
+    el('span', '', route ? 'New chat · ' + route : 'Reply · ' + reply?.text),
+    button(route ? 'Cancel new chat' : 'Cancel reply', clearTarget, X),
   )
 }
 export function selectChat(row: Row) {
@@ -98,7 +111,7 @@ function focusReply(row?: Row) {
   renderTarget()
   targetChanged(row)
   changed()
-  if (reply?.id) write()
+  if (!target.hidden) write()
 }
 async function encode(file: File) {
   const reader = new FileReader()
@@ -164,7 +177,8 @@ async function submit() {
   const sending = request
   const file = attachment
   const fields = {
-    text: text.value.trim() || 'Review this attachment.',
+    text: text.value.trim(),
+    route: reply?.route,
     key: reply?.id,
     session: reply?.id ? undefined : replyTarget() || currentSession(),
     replyToUser: reply?.user,
@@ -177,6 +191,12 @@ async function submit() {
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
     if (request === sending) {
       text.value = ''
+      if (result.route) {
+        reply = { route: result.route }
+        anchor = undefined
+        focusReply()
+        return
+      }
       text.blur()
       clearTarget()
       if (file) await attach()
@@ -216,7 +236,7 @@ async function record(dictate: boolean) {
   dialog.close()
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
     throw Error('Recording requires HTTPS and microphone access.')
-  const destination = replyTarget() || currentSession()
+  const recordingTarget = destination()
   if (mic.disabled || recorder) return
   mic.disabled = true
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).finally(() => {
@@ -285,7 +305,7 @@ async function record(dictate: boolean) {
         text.value = [text.value.trimEnd(), res.text.trim()].filter(Boolean).join(' ')
         changed()
         if (action === 'send') {
-          if (destination === (replyTarget() || currentSession())) await submit()
+          if (recordingTarget === destination()) await submit()
           else toast('The chat changed. Review your dictation before sending.')
         }
       } catch (e) {

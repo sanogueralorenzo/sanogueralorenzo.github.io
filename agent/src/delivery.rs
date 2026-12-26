@@ -11,13 +11,14 @@ use goals::Goal;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
+    path::Path,
     sync::Arc,
     time::{Duration, Instant},
 };
 use tokio::sync::watch;
 use uuid::Uuid;
 
-type Receipt = std::result::Result<(String, Option<Goal>), String>;
+type Receipt = std::result::Result<Value, String>;
 pub type Receipts = HashMap<String, (Instant, watch::Receiver<Option<Receipt>>)>;
 pub(crate) struct Lock<'a>(&'a Host, String);
 impl Drop for Lock<'_> {
@@ -76,50 +77,76 @@ impl Host {
             .context("Delivery interrupted.")?
             .clone()
             .unwrap();
-        let (_, goal) = result.map_err(|e| anyhow!(e))?;
-        Ok(json!({"id":request,"goal":goal}))
+        result.map_err(|e| anyhow!(e))
     }
 
-    async fn send(
-        self: &Arc<Self>,
-        mut input: Input,
-        request: &str,
-    ) -> Result<(String, Option<Goal>)> {
+    async fn send(self: &Arc<Self>, mut input: Input, request: &str) -> Result<Value> {
+        let mut destination = None;
         if input.action == Action::Send {
-            self.conversation(&mut input).await?;
+            if let Some((name, folder, prompt)) = self.config.shortcut(&input.text) {
+                if prompt.is_empty() && input.shared.is_none() {
+                    return Ok(json!({"route":input.text.trim()}));
+                }
+                destination = Some((name, folder));
+                input.text = prompt.into();
+            } else if let Some(route) = &input.route {
+                let (name, folder, _) = self
+                    .config
+                    .shortcut(route)
+                    .context("This shortcut is no longer configured.")?;
+                destination = Some((name, folder));
+            } else {
+                self.conversation(&mut input).await?;
+            }
+            if destination.is_some() {
+                input.key.clear();
+            }
+            if input.text.trim().is_empty() && input.shared.is_some() {
+                input.text = "Review this attachment.".into();
+            }
         }
-        let Some(id) = input.recovery_id.take() else {
-            return self.send_message(input, request, None).await;
+        let goal = if let Some(id) = input.recovery_id.take() {
+            let key = input.key.clone();
+            let _guard = self.lock(format!("queue:{key}"))?;
+            let (text, params) = self.recover(&key, &id).await?;
+            input.text = text;
+            input.shared = None;
+            let goal = self
+                .send_message(input, request, None, Some(params))
+                .await?;
+            self.discard(&key, &id)?;
+            goal
+        } else {
+            self.send_message(input, request, destination, None).await?
         };
-        let key = input.key.clone();
-        let _guard = self.lock(format!("queue:{key}"))?;
-        let (text, params) = self.recover(&key, &id).await?;
-        input.text = text;
-        input.shared = None;
-        let result = self.send_message(input, request, Some(params)).await?;
-        self.discard(&key, &id)?;
-        Ok(result)
+        Ok(json!({"id":request,"goal":goal}))
     }
 
     async fn send_message(
         self: &Arc<Self>,
         input: Input,
         request: &str,
+        destination: Option<(&str, &Path)>,
         recovery: Option<Value>,
-    ) -> Result<(String, Option<Goal>)> {
+    ) -> Result<Option<Goal>> {
         let key = input.key.as_str();
         let shared = input.shared;
         let expected = input.expected_goal.as_ref();
         let fresh = key.is_empty();
         let queue = matches!(input.action, Action::Queue | Action::Redirect);
         ensure!(!queue || !fresh, "Reply to an active request.");
-        let (name, folder, question) = self.config.destination(key, &input.text)?;
+        let display = input.text.trim();
+        ensure!(
+            !display.is_empty() && display.encode_utf16().count() <= 32000,
+            "Enter a message up to 32,000 characters."
+        );
+        let (name, folder) = destination.unwrap_or_else(|| self.config.destination(key));
         let provider = self
             .config
             .providers
-            .get(&name)
+            .get(name)
             .with_context(|| format!("Agent unavailable on host: {name}"))?;
-        let api = self.codex.get(&name);
+        let api = self.codex.get(name);
         let current = self
             .store
             .lock()
@@ -134,7 +161,7 @@ impl Host {
         let goal = if input.action != Action::Redirect
             && recovery.is_none()
             && let Some(api) = api
-            && let Some((action, text)) = goals::command(question, key)?
+            && let Some((action, text)) = goals::command(display, key)?
         {
             ensure!(
                 shared.is_none(),
@@ -145,28 +172,25 @@ impl Host {
                     .goal(key.split_once(':').context("Missing thread.")?.1)
                     .await?;
                 ensure!(goal.is_some(), "No goal is set for this conversation.");
-                return Ok((key.into(), goal));
+                return Ok(goal);
             }
             if action != Action::SetGoal || current.as_ref().is_some_and(|s| s.busy) {
                 self.change_goal(key, action, text, expected).await?;
-                return Ok((key.into(), None));
+                return Ok(None);
             }
             Some(text)
         } else {
             None
         };
-        let display = input.text.clone();
-        let prefix = display
-            .strip_suffix(question)
-            .unwrap_or_default()
-            .to_owned();
+        let quoted;
         let question = if input.quote.is_empty() {
-            question.to_owned()
+            display
         } else {
-            format!("Quoted passage:\n{}\n\n{}", input.quote, question)
+            quoted = format!("Quoted passage:\n{}\n\n{}", input.quote, display);
+            &quoted
         };
         let file = shared.as_ref().map(|s| s.name.clone()).unwrap_or_default();
-        let (prompt, image) = sharing::attach(&self.access.0, &question, shared).await?;
+        let (prompt, image) = sharing::attach(&self.access.0, question, shared).await?;
         if queue && goal.is_none() {
             let allowed = self
                 .store
@@ -185,12 +209,12 @@ impl Host {
                 messages::submission(id, format!("agent-queue-{request}"), &prompt, image)
             });
             if input.action == Action::Redirect {
-                self.steer(key, input.turn.as_deref(), params, display)
+                self.steer(key, input.turn.as_deref(), params, display.into())
                     .await?;
             } else {
                 api.execute("thread/queue/add", params).await?;
             }
-            return Ok((key.into(), None));
+            return Ok(None);
         }
         let session = if let Some(s) = current {
             s
@@ -203,7 +227,7 @@ impl Host {
             };
             Session {
                 key: format!("{name}:{id}"),
-                title: crate::turn::title(&question),
+                title: crate::turn::title(question),
                 cwd: folder.to_string_lossy().into_owned(),
                 ..Default::default()
             }
@@ -221,8 +245,7 @@ impl Host {
                 !store.threads.get(&key).is_some_and(|t| t.session.busy),
                 "This request is already running."
             );
-            let mut row = Row::new(request.into(), display);
-            row.prefix = prefix;
+            let mut row = Row::new(request.into(), display.into());
             if !file.is_empty()
                 && let Some((_, path)) = prompt.rsplit_once("\nShared file: ")
             {
@@ -275,6 +298,6 @@ impl Host {
             }
             return Err(error);
         }
-        Ok((key, None))
+        Ok(None)
     }
 }

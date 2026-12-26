@@ -1,6 +1,6 @@
 import { Activity, ArrowDown, CircleAlert, EllipsisVertical, History, LogOut, RefreshCw } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
-import { initComposer, replyTarget, selectChat } from './composer'
+import { initComposer, newChatRoute, replyTarget, selectChat } from './composer'
 import { renderQueues } from './queue'
 import { pinAction, renderChats, setPins } from './chats'
 import { notifications } from './notifications'
@@ -27,7 +27,7 @@ let computer = '',
 function locate() {
   if (!loaded || !attention || document.hidden) return
   const row = rows.find((r) => r.id === attention)
-  if (row && row !== focused && !replyTarget()) selectChat(row)
+  if (row && row !== focused && !replyTarget() && !newChatRoute()) selectChat(row)
   else void showReference(attention).catch(toast)
   attention = null
 }
@@ -68,7 +68,7 @@ function focusChat(force = false, extra?: Row) {
   const target = replyTarget() || (!force && older.length ? focused?.session : undefined)
   const selected = target
     ? rows.find((r) => r.session === target) || extra || (focused?.session === target ? focused : undefined)
-    : rows[0]
+    : newChatRoute() ? undefined : rows[0]
   if (target && !selected && loaded && restoring !== target) {
     restoring = target
     api('chat', { key: target })

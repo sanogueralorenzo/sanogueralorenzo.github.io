@@ -57,6 +57,7 @@ pub struct Input {
     #[serde(default)]
     pub since: u64,
     pub session: Option<String>,
+    pub route: Option<String>,
     #[serde(default)]
     pub index: usize,
     #[serde(default)]
@@ -85,10 +86,6 @@ const GO_AHEAD: &str = "Yes, go ahead.";
 
 impl Host {
     pub async fn conversation(&self, input: &mut Input) -> Result<()> {
-        if self.config.shortcut(&input.text).is_some() {
-            input.key.clear();
-            return Ok(());
-        }
         if let Some(key) = input.session.take() {
             let store = self.store.lock();
             let thread = store

@@ -184,34 +184,20 @@ impl Config {
         })
     }
 
-    pub fn destination<'a>(
-        &'a self,
-        key: &str,
-        text: &'a str,
-    ) -> Result<(String, &'a Path, &'a str)> {
-        let text = text.trim();
-        ensure!(
-            !text.is_empty() && text.encode_utf16().count() <= 32000,
-            "Enter a message up to 32,000 characters."
-        );
-        if !key.is_empty() {
-            return Ok((key.split(':').next().unwrap().to_owned(), &self.home, text));
-        }
-        if let Some((provider, folder, prompt)) = self.shortcut(text) {
-            return Ok((provider.into(), folder, prompt));
-        }
-        Ok((self.default.clone(), &self.folder, text))
+    pub fn destination<'a>(&'a self, key: &'a str) -> (&'a str, &'a Path) {
+        let name = key
+            .split_once(':')
+            .map_or(self.default.as_str(), |(name, _)| name);
+        (name, &self.folder)
     }
 
-    pub fn shortcut<'a>(&'a self, text: &'a str) -> Option<(&'a str, &'a Path, &'a str)> {
-        let text = text.trim();
-        let mut words = text.split_whitespace();
-        let command = words.next()?;
+    pub fn shortcut<'a>(&self, text: &'a str) -> Option<(&str, &Path, &'a str)> {
+        let (command, rest) = text.trim().split_once(char::is_whitespace)?;
         let provider = self.commands.get(&command.to_ascii_lowercase())?;
-        let project = words.next()?;
+        let rest = rest.trim_start();
+        let (project, prompt) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
         let folder = self.projects.get(&project.to_ascii_lowercase())?;
-        let prompt = text[command.len()..].trim_start();
-        Some((provider, folder, prompt))
+        Some((provider, folder, prompt.trim_start()))
     }
 
     pub fn project_label<'a>(&'a self, cwd: &'a str) -> (&'a str, bool) {
