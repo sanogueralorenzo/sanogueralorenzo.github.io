@@ -34,13 +34,19 @@ export async function capture(mode: Mode, key: string | undefined, layout: () =>
     compose.hidden = false
     layout()
   }
+  let capturing = true
+  function hide() {
+    if (capturing) controller.abort()
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) controller.abort()
+    if (document.hidden) hide()
   }, { signal })
-  window.addEventListener('pagehide', () => controller.abort(), { signal })
+  window.addEventListener('pagehide', hide, { signal })
   try {
     if (mode === 'call') return await call(key, bar, controller)
-    return await record(mode, bar, signal)
+    return await record(mode, bar, signal, () => {
+      capturing = false
+    })
   } catch (error) {
     if (!signal.aborted) throw error
   } finally {

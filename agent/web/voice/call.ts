@@ -21,10 +21,11 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
     controller.abort()
     if (message) toast(message)
   }
-  function heartbeat() {
-    if (!ready) return
+  function deadline() {
     clearTimeout(timer)
-    timer = window.setTimeout(() => end('Lost contact with Agent.'), 35000)
+    timer = window.setTimeout(() => {
+      end(ready ? 'Lost contact with Agent.' : 'Voice connection timed out.')
+    }, 35000)
   }
   const mute = button('Mute microphone', () => {
     if (!track) return
@@ -49,6 +50,7 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
     audio.pause()
     audio.srcObject = null
   }, { once: true })
+  deadline()
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
   })
@@ -67,18 +69,17 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
   channel.onopen = () => {
     if (signal.aborted) return
     ready = true
-    heartbeat()
+    deadline()
     status.textContent = 'Listening'
     mute.disabled = false
     elapsed = clock(duration)
   }
   channel.onclose = () => end()
   channel.onerror = () => end('Voice connection lost.')
-  timer = window.setTimeout(() => end('Voice connection timed out.'), 35000)
   const offer = await peer.createOffer()
   await peer.setLocalDescription(offer)
   const response = await post('voice', { key, sdp: offer.sdp }, signal)
-  for await (const event of events<{ error?: string; sdp: string }>(response, heartbeat)) {
+  for await (const event of events<{ error?: string; sdp: string }>(response, () => ready && deadline())) {
     if (event.error) throw Error(event.error)
     await peer.setRemoteDescription({ type: 'answer', sdp: event.sdp })
   }

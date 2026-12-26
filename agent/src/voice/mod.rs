@@ -6,7 +6,7 @@ pub use cli::cli;
 pub use dictation::transcribe;
 pub use web::web;
 
-use crate::{Host, codex::Codex};
+use crate::{Access, codex::Codex};
 use anyhow::{Context, Result, anyhow, ensure};
 use parking_lot::Mutex;
 use serde::Deserialize;
@@ -73,27 +73,39 @@ impl Signals {
     }
 }
 
+async fn connecting<T>(setup: impl Future<Output = Result<T>>) -> Result<T> {
+    timeout(Duration::from_secs(30), setup)
+        .await
+        .context("Voice connection timed out.")?
+}
+
 struct Call {
     api: Arc<Codex>,
-    events: mpsc::Receiver<Result<String>>,
     lock: Option<File>,
 }
 
 impl Call {
-    async fn start(
-        api: &Arc<Codex>,
-        host: &Host,
+    fn new(api: &Arc<Codex>, access: &Access) -> Result<Self> {
+        let lock = File::open(&access.0)?;
+        lock.try_lock()
+            .context("End the current voice call first.")?;
+        Ok(Self {
+            api: api.clone(),
+            lock: Some(lock),
+        })
+    }
+
+    async fn connect(
+        &mut self,
         thread: Option<&str>,
         cwd: &Path,
         offer: String,
-    ) -> Result<Self> {
+    ) -> Result<(String, mpsc::Receiver<Result<String>>)> {
         ensure!(
             offer.starts_with("v=0") && offer.len() <= 65536 && offer.contains("m=audio "),
             "Invalid voice offer."
         );
-        let lock = File::open(&host.access.0)?;
-        lock.try_lock()
-            .context("End the current voice call first.")?;
+        let api = &self.api;
         let account: serde_json::Value = api
             .request("account/read", json!({"refreshToken":false}))
             .await?;
@@ -107,12 +119,7 @@ impl Call {
         } else {
             api.start(cwd).await?
         };
-        let (tx, events) = mpsc::channel(2);
-        let call = Self {
-            api: api.clone(),
-            events,
-            lock: Some(lock),
-        };
+        let (tx, mut events) = mpsc::channel(2);
         let request = json!({
             "threadId":id, "version":"v3", "outputModality":"audio",
             "includeStartupContext":true, "transport":{"type":"webrtc","sdp":offer}
@@ -125,14 +132,11 @@ impl Call {
             api.voice.0.lock().take();
             return Err(error);
         }
-        Ok(call)
-    }
-
-    async fn answer(&mut self) -> Result<String> {
-        timeout(Duration::from_secs(30), self.events.recv())
+        let answer = events
+            .recv()
             .await
-            .context("Voice connection timed out.")?
-            .context("Voice ended before connecting.")?
+            .context("Voice ended before connecting.")??;
+        Ok((answer, events))
     }
 
     fn stop(&mut self) -> Option<tokio::task::JoinHandle<()>> {

@@ -65,6 +65,18 @@ fn alias(label: &str) -> Result<String> {
     Ok(name)
 }
 
+pub fn provider_home(home: &Path, agent: &str, isolated: bool) -> PathBuf {
+    let var = if agent == "codex" {
+        "CODEX_HOME"
+    } else {
+        "CLAUDE_CONFIG_DIR"
+    };
+    env::var_os(var)
+        .filter(|_| !isolated)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(format!(".{agent}")))
+}
+
 impl Config {
     pub fn load(home: PathBuf, isolated: bool) -> Result<Self> {
         let file = home.join(".agent/config.json");
@@ -120,11 +132,8 @@ impl Config {
             .unwrap_or_else(|| "codex".into());
         let mut providers = IndexMap::new();
         let mut known = HashSet::new();
-        for (agent, var) in [("codex", "CODEX_HOME"), ("claude", "CLAUDE_CONFIG_DIR")] {
-            let folder = env::var_os(var)
-                .filter(|_| !isolated)
-                .map(PathBuf::from)
-                .unwrap_or_else(|| home.join(format!(".{agent}")));
+        for agent in ["codex", "claude"] {
+            let folder = provider_home(&home, agent, isolated);
             if let Ok(real) = folder.canonicalize() {
                 known.insert(real);
             }

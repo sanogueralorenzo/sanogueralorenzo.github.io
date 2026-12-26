@@ -1,10 +1,15 @@
 import { ArrowUp, Square, X } from 'lucide'
 import { clock } from './clock'
-import { post } from '../connection'
+import { api } from '../connection'
 import { button, el } from '../ui'
 import { waveform } from './waveform'
 
-export async function record(mode: 'dictate' | 'attach', bar: HTMLElement, signal: AbortSignal) {
+export async function record(
+  mode: 'dictate' | 'attach',
+  bar: HTMLElement,
+  signal: AbortSignal,
+  onStop: () => void,
+) {
   if (!window.MediaRecorder) throw Error('Recording is unavailable in this browser.')
   const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) =>
     MediaRecorder.isTypeSupported(t),
@@ -26,6 +31,7 @@ export async function record(mode: 'dictate' | 'attach', bar: HTMLElement, signa
       if (recorder.state === 'inactive') return
       action = next
       recorder.stop()
+      onStop()
     }
     signal.addEventListener('abort', () => stop(), { once: true })
     bar.replaceChildren(
@@ -59,12 +65,8 @@ export async function record(mode: 'dictate' | 'attach', bar: HTMLElement, signa
   if (mode === 'attach')
     return new File(parts, 'Recording.' + (mime === 'audio/mp4' ? 'm4a' : mime.slice(6)), { type: mime })
   bar.replaceChildren(el('span', '', 'Transcribing…'))
-  const response = await post(
-    'dictate',
-    new Blob(parts, { type: mime }),
-    AbortSignal.any([signal, AbortSignal.timeout(100000)]),
-  )
-  const text = (await response.json()).text?.trim()
+  const response = await api('dictate', new Blob(parts, { type: mime }))
+  const text = response.text?.trim()
   if (!text) throw Error('No speech detected.')
   return { text, send: action === 'send' }
 }

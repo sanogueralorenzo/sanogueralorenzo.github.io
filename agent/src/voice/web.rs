@@ -30,14 +30,16 @@ pub async fn web(
         .codex
         .get(provider)
         .context("Live voice requires a Codex chat.")?;
-    let mut call = super::Call::start(api, &host, thread, &host.config.folder, offer).await?;
-    let answer = call.answer().await?;
+    let mut call = super::Call::new(api, &host.access)?;
+    let (answer, mut events) =
+        super::connecting(call.connect(thread, &host.config.folder, offer)).await?;
     ensure!(device.allowed(), "Device disconnected.");
     let body = async_stream::stream! {
+        let _call = call;
         yield Ok::<_,std::convert::Infallible>(json!({"sdp":answer}).to_string() + "\n");
         loop {
             tokio::select! {
-                event = call.events.recv() => {
+                event = events.recv() => {
                     if let Some(Err(error)) = event {
                         yield Ok(json!({"error":error.to_string()}).to_string() + "\n");
                     }

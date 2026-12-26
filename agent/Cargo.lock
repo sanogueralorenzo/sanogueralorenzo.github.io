@@ -65,6 +65,7 @@ dependencies = [
  "rand 0.9.5",
  "regex",
  "reqwest",
+ "rustix",
  "serde",
  "serde_json",
  "sha2 0.10.9",

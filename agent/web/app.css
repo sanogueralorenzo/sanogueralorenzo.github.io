@@ -615,11 +615,12 @@ footer {
   box-shadow: 0 3px 14px var(--lift);
 }
 #dock:has(#queues:empty + .compact) {
-  --compact-width: 218px;
-  width: min(100%, var(--compact-width));
+  width: fit-content;
+  max-width: 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
   #dock {
+    interpolate-size: allow-keywords;
     transition: width 180ms ease-out;
   }
 }
@@ -630,7 +631,7 @@ footer {
     right: 0;
   }
   footer:has(#jump:not([hidden])) #dock:has(#queues:empty + .compact) {
-    width: min(100% - 80px, var(--compact-width));
+    max-width: calc(100% - 80px);
   }
 }
 #queues:empty {
@@ -726,7 +727,7 @@ footer {
   gap: 0;
 }
 .compact #compose button {
-  flex: 0 1 52px;
+  width: 52px;
   height: 48px;
   border-radius: 24px;
   color: var(--ink);

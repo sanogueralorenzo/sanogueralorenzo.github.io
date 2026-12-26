@@ -1,13 +1,16 @@
 #!/bin/sh
 set -eu
 dest="$1"
-build=target/voice
+version=159.0.0
+build="target/voice/$version"
 rtc="$build/WebRTC.xcframework/macos-x86_64_arm64"
-if [ ! -f "$rtc/WebRTC.framework/WebRTC" ]; then
+framework="$rtc/WebRTC.framework"
+if [ ! -f "$framework/WebRTC" ] || [ -f "$build/webrtc.zip" ]; then
     mkdir -p "$build"
-    curl -fL --retry 2 https://github.com/stasel/WebRTC/releases/download/159.0.0/WebRTC-M159.xcframework.zip -o "$build/webrtc.zip"
+    curl -fL --retry 2 "https://github.com/stasel/WebRTC/releases/download/$version/WebRTC-M${version%%.*}.xcframework.zip" -o "$build/webrtc.zip"
     echo "34c3be7fbb40818e1f56215d58998811771692c8324d4583a1237ecc6fbaffa7  $build/webrtc.zip" | shasum -a 256 -c -
     unzip -qo "$build/webrtc.zip" -d "$build" 'WebRTC.xcframework/macos-*/*'
+    codesign --force --sign - "$framework"
     rm "$build/webrtc.zip"
 fi
 if [ ! -x "$build/call" ] || [ src/voice/macos.swift -nt "$build/call" ] || [ src/voice/Info.plist -nt "$build/call" ] || [ "$0" -nt "$build/call" ]; then
@@ -16,6 +19,9 @@ if [ ! -x "$build/call" ] || [ src/voice/macos.swift -nt "$build/call" ] || [ sr
         -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker src/voice/Info.plist -o "$build/call"
 fi
 mkdir -p "$dest"
-ditto "$rtc/WebRTC.framework" "$dest/WebRTC.framework"
-codesign --force --sign - "$dest/WebRTC.framework"
-install -m 755 "$build/call" "$dest/call"
+if [ ! -x "$dest/WebRTC.framework/WebRTC" ] || ! cmp -s "$framework/WebRTC" "$dest/WebRTC.framework/WebRTC"; then
+    ditto "$framework" "$dest/WebRTC.framework"
+fi
+if [ ! -x "$dest/call" ] || ! cmp -s "$build/call" "$dest/call"; then
+    install -m 755 "$build/call" "$dest/call"
+fi

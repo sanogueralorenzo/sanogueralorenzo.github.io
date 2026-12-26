@@ -195,14 +195,14 @@ impl Codex {
                     let bytes = frame.into_data();
                     let Ok(message) = serde_json::from_slice::<Frame>(&bytes) else { break };
                     if let Some(method) = message.method {
-                        let Some(host) = self.host.upgrade() else { break };
                         if method.starts_with("thread/realtime/") {
                             if let Some(params) = message.params {
                                 self.voice.notify(&method, params);
                             }
                             continue;
                         }
-                        if let Some(params) = message.params
+                        if let Some(host) = self.host.upgrade()
+                            && let Some(params) = message.params
                             && let Ok(event) = serde_json::from_str(params.get()) {
                             self.event(&host, &method, event, message.id, tx.clone());
                         } else if !message.id.is_null() {

@@ -65,29 +65,7 @@ async fn main() -> Result<()> {
         Some("start" | "stop" | "status") => service::manage(&home, &args),
         Some("voice") => voice::cli(home, target).await,
         Some("mock") => mock::run().await,
-        None | Some("--tailscale") | Some("serve") => {
-            let host = Host::new(Config::load(home, false)?, None)?;
-            tokio::spawn(sharing::expire(host.access.0.clone()));
-            let app = server::router(host.clone(), None);
-            let listener = tokio::net::TcpListener::bind("127.0.0.1:4188").await?;
-            let mut _serve = if tailscale {
-                Some(service::tailscale().await?)
-            } else {
-                None
-            };
-            let _lock = service::claim(&host.access)?;
-            host.run();
-            println!("Agent listening at http://127.0.0.1:4188");
-            let mut term =
-                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
-            tokio::select! {
-               result=axum::serve(listener,app)=>result?,
-               _=term.recv()=>{},
-               _=tokio::signal::ctrl_c()=>{},
-               _=async {if let Some(child)=&mut _serve {let _=child.wait().await;}else{std::future::pending::<()>().await}}=>bail!("Tailscale Serve ended. Check that HTTPS is enabled."),
-            }
-            Ok(())
-        }
+        None | Some("--tailscale") | Some("serve") => service::serve(home, tailscale).await,
         _ => bail!(USAGE),
     }
 }

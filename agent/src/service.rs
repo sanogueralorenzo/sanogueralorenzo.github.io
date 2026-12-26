@@ -1,15 +1,19 @@
-use crate::Access;
+use crate::{Access, Config, Host, server, sharing};
 use anyhow::{Context, Result, bail, ensure};
+use rustix::process::{Pid, Signal, kill_process, kill_process_group, test_kill_process_group};
 use std::{
     env,
     fs::File,
     io::{Read, Write},
     os::unix::{fs::OpenOptionsExt, process::CommandExt},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     time::Duration,
 };
-use tokio::process::Command as AsyncCommand;
+use tokio::{
+    process::Command as AsyncCommand,
+    signal::unix::{SignalKind, signal},
+};
 
 fn lock(access: &Access) -> Result<File> {
     Ok(File::options()
@@ -21,7 +25,7 @@ fn lock(access: &Access) -> Result<File> {
         .open(access.0.join("host.lock"))?)
 }
 
-pub fn claim(access: &Access) -> Result<File> {
+fn claim(access: &Access) -> Result<File> {
     let mut file = lock(access)?;
     file.try_lock().context("Agent is already running.")?;
     file.set_len(0)?;
@@ -79,15 +83,10 @@ pub fn manage(home: &Path, args: &[String]) -> Result<()> {
             bail!("Agent could not start. Check {}", path.display())
         }
         ("stop", Some(pid)) => {
-            ensure!(
-                pid > 1
-                    && Command::new("kill")
-                        .arg("-TERM")
-                        .arg(pid.to_string())
-                        .status()?
-                        .success(),
-                "Could not stop Agent."
-            );
+            let pid = Pid::from_raw(i32::try_from(pid)?)
+                .filter(|p| !p.is_init())
+                .context("Invalid Agent PID.")?;
+            kill_process(pid, Signal::TERM).context("Could not stop Agent.")?;
             for _ in 0..100 {
                 if running(&access)?.is_none() {
                     println!("Agent stopped.");
@@ -130,7 +129,66 @@ pub async fn address() -> Result<String> {
     Ok(format!("https://{dns}"))
 }
 
-pub async fn tailscale() -> Result<tokio::process::Child> {
+pub async fn serve(home: PathBuf, tailscale: bool) -> Result<()> {
+    let host = Host::new(Config::load(home, false)?, None)?;
+    tokio::spawn(sharing::expire(host.access.0.clone()));
+    let app = server::router(host.clone(), None);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:4188").await?;
+    let mut term = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut proxy = if tailscale {
+        Some(start_proxy().await?)
+    } else {
+        None
+    };
+    let _lock = claim(&host.access)?;
+    host.run();
+    println!("Agent listening at http://127.0.0.1:4188");
+    let stopped = async {
+        match &mut proxy {
+            Some(proxy) => {
+                let _ = proxy.child.wait().await;
+            }
+            None => std::future::pending().await,
+        }
+    };
+    let result = tokio::select! {
+        result = axum::serve(listener, app) => result.map_err(Into::into),
+        _ = term.recv() => Ok(()),
+        _ = interrupt.recv() => Ok(()),
+        _ = stopped => Err(anyhow::anyhow!("Tailscale Serve ended. Check that HTTPS is enabled.")),
+    };
+    if let Some(proxy) = proxy {
+        proxy.stop().await;
+    }
+    result
+}
+
+struct Proxy {
+    child: tokio::process::Child,
+    group: Pid,
+}
+
+impl Proxy {
+    async fn stop(mut self) {
+        let _ = kill_process_group(self.group, Signal::INT);
+        let _ = tokio::time::timeout(Duration::from_secs(2), async {
+            let _ = self.child.wait().await;
+            while test_kill_process_group(self.group).is_ok() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+    }
+}
+
+impl Drop for Proxy {
+    fn drop(&mut self) {
+        let _ = kill_process_group(self.group, Signal::KILL);
+    }
+}
+
+async fn start_proxy() -> Result<Proxy> {
     address().await?;
     let status = AsyncCommand::new("tailscale")
         .args(["serve", "status", "--json"])
@@ -145,14 +203,19 @@ pub async fn tailscale() -> Result<tokio::process::Child> {
                 .is_none_or(|rules| !rules.values().any(|v| v == true)),
         "Check existing Tailscale Serve or Funnel configuration before using port 443."
     );
-    let mut child = AsyncCommand::new("tailscale")
+    let child = AsyncCommand::new("tailscale")
         .args(["serve", "http://127.0.0.1:4188"])
-        .kill_on_drop(true)
+        .process_group(0)
         .spawn()?;
+    let group = child
+        .id()
+        .and_then(|id| Pid::from_raw(id as i32))
+        .context("Missing Tailscale PID.")?;
+    let mut proxy = Proxy { child, group };
     tokio::time::sleep(Duration::from_millis(450)).await;
     ensure!(
-        child.try_wait()?.is_none(),
+        proxy.child.try_wait()?.is_none(),
         "Could not start Tailscale Serve."
     );
-    Ok(child)
+    Ok(proxy)
 }
