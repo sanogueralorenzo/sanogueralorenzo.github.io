@@ -8,7 +8,13 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
   const { signal } = controller
   const peer = new RTCPeerConnection()
   const channel = peer.createDataChannel('oai-events')
-  const audio = new Audio()
+  const receiver = new Audio()
+  receiver.muted = true
+  const audio = new AudioContext()
+  const playback = audio.createGain()
+  playback.gain.value = 0.5
+  playback.connect(audio.destination)
+  let incoming: MediaStreamAudioSourceNode | undefined
   const duration = el('time')
   const status = el('span', 'voice-status', 'Connecting…')
   status.setAttribute('role', 'status')
@@ -44,10 +50,13 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
     clearInterval(elapsed)
     track?.stop()
     peer.close()
-    audio.pause()
-    audio.srcObject = null
+    receiver.pause()
+    receiver.srcObject = null
+    incoming?.disconnect()
+    void audio.close()
   }, { once: true })
   deadline()
+  void audio.resume().catch(() => end('Could not play voice audio.'))
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
   })
@@ -55,9 +64,14 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
   if (signal.aborted) return track.stop()
   track.onended = () => end('Microphone disconnected.')
   peer.addTrack(track, stream)
-  peer.ontrack = (e) => {
-    audio.srcObject = new MediaStream([e.track])
-    audio.play().catch(() => end('Could not play voice audio.'))
+  peer.ontrack = ({ track }) => {
+    if (signal.aborted || track.kind !== 'audio') return
+    incoming?.disconnect()
+    const stream = new MediaStream([track])
+    receiver.srcObject = stream
+    receiver.play().catch(() => end('Could not play voice audio.'))
+    incoming = audio.createMediaStreamSource(stream)
+    incoming.connect(playback)
   }
   peer.onconnectionstatechange = () => {
     if (['failed', 'disconnected', 'closed'].includes(peer.connectionState))
