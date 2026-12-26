@@ -211,9 +211,21 @@ h3 {
   align-items: center;
   min-width: 0;
   gap: 7px;
+  padding: 0;
+  justify-content: flex-start;
+  color: inherit;
   flex: 1;
   font-size: 15px;
   font-weight: 500;
+}
+.account {
+  flex-shrink: 0;
+  max-width: 24%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sub);
+  font-size: 12px;
 }
 #thread .project,
 .chat-list .project {
@@ -276,6 +288,15 @@ article:has(> :is(.assistant, .state):last-child) {
   white-space: pre-wrap;
   line-height: 1.5;
   min-width: 0;
+}
+.prompt:not([aria-expanded=true]) {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.prompt[aria-expanded] {
+  cursor: pointer;
 }
 .bubble small {
   color: var(--sub);
@@ -614,7 +635,7 @@ footer {
   border-radius: 27px;
   box-shadow: 0 3px 14px var(--lift);
 }
-#dock:has(#queues:empty + .compact) {
+#dock:has(#goal:empty + #queues:empty + .compact) {
   width: fit-content;
   max-width: 100%;
 }
@@ -625,15 +646,76 @@ footer {
   }
 }
 @media (max-width: 799px) {
-  footer:has(#queues:empty + .compact) #jump {
+  footer:has(#goal:empty + #queues:empty + .compact) #jump {
     position: absolute;
     grid-area: 2 / 1;
     right: 0;
   }
-  footer:has(#jump:not([hidden])) #dock:has(#queues:empty + .compact) {
+  footer:has(#jump:not([hidden])) #dock:has(#goal:empty + #queues:empty + .compact) {
     max-width: calc(100% - 80px);
   }
 }
+#goal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 4px 7px 2px;
+}
+.goal-actions {
+  display: flex;
+}
+#goal button {
+  min-height: 40px;
+  min-width: 40px;
+}
+#goal svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+#goal .objective {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  color: var(--ink);
+  padding-inline: 11px 4px;
+  text-align: left;
+}
+.objective svg,
+.objective strong {
+  color: var(--accent);
+}
+.objective strong {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.objective span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#goal:has([aria-expanded=true]) .goal-actions {
+  position: absolute;
+  top: 4px;
+  right: 7px;
+}
+#goal:has([aria-expanded=true]) .objective {
+  flex-wrap: wrap;
+  row-gap: 12px;
+  padding-block: 10px;
+}
+#goal:has([aria-expanded=true]) .objective span {
+  width: 100%;
+  max-height: 25dvh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#goal [aria-expanded=true] svg {
+  transform: rotate(180deg);
+}
+#goal:empty,
 #queues:empty {
   display: none;
 }
@@ -844,7 +926,7 @@ dialog:has(.chat-list) {
   margin: auto auto max(14px, env(safe-area-inset-bottom));
 }
 .chat-list {
-  height: min(55dvh, 540px, 90dvh - 140px);
+  max-height: min(55dvh, 540px, 90dvh - 200px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -950,6 +1032,57 @@ dialog:has(.chat-list) {
 #sheet > button.primary {
   color: var(--paper);
   justify-content: center;
+}
+#sheet > .new-chat {
+  color: var(--accent);
+  font-weight: 550;
+}
+.chat-meta {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  color: var(--sub);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.chat-meta svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.chat-meta svg[aria-label=Draft] {
+  color: var(--sub);
+}
+.providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 6px;
+}
+.providers button {
+  border: 1px solid var(--edge);
+  padding-inline: 12px;
+}
+.providers [aria-pressed=true] {
+  background: var(--muted);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.projects {
+  height: auto;
+  max-height: 48dvh;
+  padding-block: 6px;
+  border-block: 1px solid var(--edge);
+}
+.projects small {
+  color: var(--sub);
+}
+.projects button svg:last-child {
+  margin-left: auto;
+  width: 16px;
+  color: var(--sub);
 }
 #sheet p {
   margin: 10px;

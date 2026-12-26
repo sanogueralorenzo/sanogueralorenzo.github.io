@@ -1,8 +1,9 @@
 import { Activity, ArrowDown, CircleAlert, EllipsisVertical, History, LogOut, RefreshCw } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
-import { initComposer, newChatRoute, replyTarget, selectChat } from './composer'
+import { followChat, initComposer, newChatRoute, replyTarget, selectChat } from './composer'
+import { renderGoal } from './goal'
 import { renderQueues } from './queue'
-import { pinAction, renderChats, setPins } from './chats'
+import { pinAction, renderChats, setPins, setDestinations } from './chats'
 import { notifications } from './notifications'
 import { message, showReference } from './messages'
 import { $, icon, el, button, sheet, toast, dialog, threadButton } from './ui'
@@ -82,7 +83,9 @@ function focusChat(force = false, extra?: Row) {
   const follow = nearBottom() || force
   const previous = focused
   focused = selected
+  followChat(selected)
   renderChats(rows, selected)
+  renderGoal(selected)
   renderQueues(rows, selected)
   renderActivity()
   conversation.hidden = !selected
@@ -120,6 +123,7 @@ function focusChat(force = false, extra?: Row) {
   jump.hidden = nearBottom()
 }
 function render(data: Updates) {
+  if (data.destinations) setDestinations(data.destinations)
   if (data.pins) setPins(data.pins)
   if (data.computer) computer = data.computer
   const updated = new Map(rows.map((row) => [row.id, row]))

@@ -55,11 +55,11 @@ export function sheet(name: string, ...content: HTMLElement[]) {
   $('#sheet').replaceChildren(title, ...content)
   dialog.showModal()
 }
-export function edit(label: string, text: string, save: (value: string) => Promise<unknown>) {
+export function edit(label: string, text: string, save: (value: string) => Promise<unknown>, maxLength = 32000) {
   const field = el('textarea')
   field.value = text
   field.rows = 5
-  field.maxLength = 32000
+  field.maxLength = maxLength
   field.setAttribute('aria-label', label)
   const submit = button('Save', async () => {
     await save(field.value)
@@ -79,11 +79,15 @@ export function previewText(text: string) {
   return plain.length > 100 ? plain.slice(0, 100).trimEnd() + '…' : plain
 }
 
-function providerIcon(key: string) {
-  const [provider, ...instance] = key.split(':')[0].split('-')
+export function providerLabel(key: string) {
+  return key.split(':')[0].split('-').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')
+}
+
+export function providerIcon(key: string) {
+  const [provider] = key.split(/[:-]/)
   const img = el('img')
   img.src = provider === 'claude' ? claude : provider === 'gemini' ? gemini : codex
-  img.alt = [provider.charAt(0).toUpperCase() + provider.slice(1), ...instance].join(' ')
+  img.alt = providerLabel(key)
   img.title = img.alt
   img.width = img.height = 16
   return img
@@ -92,7 +96,15 @@ function providerIcon(key: string) {
 export function threadLabel(key: string, { title, project }: Thread) {
   const name = el('span', '', title || 'Untitled conversation')
   name.title = title
-  const label = [providerIcon(key), name]
+  const mark = providerIcon(key)
+  const label: HTMLElement[] = [mark]
+  const account = mark.alt.split(' ').slice(1).join(' ')
+  if (account) {
+    const tag = el('small', 'account', account)
+    tag.setAttribute('aria-hidden', 'true')
+    label.push(tag)
+  }
+  label.push(name)
   if (project) {
     const folder = el('span', 'project', '· ' + project)
     folder.title = project

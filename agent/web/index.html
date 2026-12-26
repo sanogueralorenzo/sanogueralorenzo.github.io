@@ -26,7 +26,7 @@
           />
         </svg>
       </a>
-      <div id="thread" hidden></div>
+      <button id="thread" aria-haspopup="dialog" title="Switch chats" hidden></button>
       <button id="active" hidden></button>
       <button id="settings" hidden aria-label="Settings"></button>
     </header>
@@ -59,6 +59,7 @@
       <button id="jump" aria-label="Latest messages" hidden></button>
       <div id="status" role="status" hidden></div>
       <div id="dock">
+        <div id="goal"></div>
         <div id="queues" role="region" aria-label="Queued messages"></div>
         <form id="composer" class="compact">
           <div id="target" hidden></div>

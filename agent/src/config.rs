@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use indexmap::IndexMap;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use std::{
     collections::HashSet,
     env, fs,
@@ -20,6 +21,12 @@ struct Settings {
 pub struct Provider {
     pub home: PathBuf,
     pub codex: bool,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Route {
+    provider: String,
+    project: String,
 }
 
 pub struct Config {
@@ -200,13 +207,56 @@ impl Config {
         (name, &self.folder)
     }
 
-    pub fn shortcut<'a>(&self, text: &'a str) -> Option<(&str, &Path, &'a str)> {
+    pub fn destinations(&self) -> Value {
+        let projects = self
+            .projects
+            .keys()
+            .map(String::as_str)
+            .chain(["~"])
+            .collect::<Vec<_>>();
+        let project = self
+            .projects
+            .iter()
+            .find(|(_, path)| **path == self.folder)
+            .map_or("~", |(name, _)| name.as_str());
+        json!({
+            "providers": self.providers.keys().collect::<Vec<_>>(),
+            "projects": projects,
+            "provider": self.default,
+            "project": project
+        })
+    }
+
+    pub fn resolve(&self, route: &Route) -> Result<(&str, &Path)> {
+        let (provider, _) = self
+            .providers
+            .get_key_value(&route.provider)
+            .context("Select an available provider.")?;
+        let folder = if route.project == "~" {
+            &self.home
+        } else {
+            self.projects
+                .get(&route.project)
+                .context("Select an available project.")?
+        };
+        Ok((provider, folder))
+    }
+
+    pub fn shortcut<'a>(&self, text: &'a str) -> Option<(Route, &'a str)> {
         let (command, rest) = text.trim().split_once(char::is_whitespace)?;
         let provider = self.commands.get(&command.to_ascii_lowercase())?;
         let rest = rest.trim_start();
         let (project, prompt) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
-        let folder = self.projects.get(&project.to_ascii_lowercase())?;
-        Some((provider, folder, prompt.trim_start()))
+        let project = project.to_ascii_lowercase();
+        self.projects.contains_key(&project).then(|| {
+            (
+                Route {
+                    provider: provider.clone(),
+                    project,
+                },
+                prompt.trim_start(),
+            )
+        })
     }
 
     pub fn project_label<'a>(&'a self, cwd: &'a str) -> (&'a str, bool) {

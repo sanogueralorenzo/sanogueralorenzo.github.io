@@ -83,23 +83,20 @@ impl Host {
     async fn send(self: &Arc<Self>, mut input: Input, request: &str) -> Result<Value> {
         let mut destination = None;
         if input.action == Action::Send {
-            if let Some((name, folder, prompt)) = self.config.shortcut(&input.text) {
+            if input.route.is_none()
+                && let Some((route, prompt)) = self.config.shortcut(&input.text)
+            {
                 if prompt.is_empty() && input.shared.is_none() {
-                    return Ok(json!({"route":input.text.trim()}));
+                    return Ok(json!({"route":route}));
                 }
-                destination = Some((name, folder));
+                input.route = Some(route);
                 input.text = prompt.into();
-            } else if let Some(route) = &input.route {
-                let (name, folder, _) = self
-                    .config
-                    .shortcut(route)
-                    .context("This shortcut is no longer configured.")?;
-                destination = Some((name, folder));
+            }
+            if let Some(route) = &input.route {
+                destination = Some(self.config.resolve(route)?);
+                input.key.clear();
             } else {
                 self.conversation(&mut input).await?;
-            }
-            if destination.is_some() {
-                input.key.clear();
             }
             if input.text.trim().is_empty() && input.shared.is_some() {
                 input.text = "Review this attachment.".into();

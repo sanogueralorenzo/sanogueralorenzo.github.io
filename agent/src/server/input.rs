@@ -59,7 +59,7 @@ pub struct Input {
     pub since: u64,
     pub session: Option<String>,
     pub sdp: Option<String>,
-    pub route: Option<String>,
+    pub route: Option<crate::config::Route>,
     #[serde(default)]
     pub index: usize,
     #[serde(default)]

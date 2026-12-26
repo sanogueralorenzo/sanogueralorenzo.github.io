@@ -1,4 +1,4 @@
-import { Pause, Play, Reply, Square, ThumbsUp, Trash2, Pencil } from 'lucide'
+import { Play, Reply, Square, ThumbsUp, Pencil } from 'lucide'
 import { button, edit, el, sheet, previewText } from './ui'
 import { respond, deliver } from './composer'
 import { api, type Row } from './connection'
@@ -12,8 +12,40 @@ export async function showReference(id: string, quote = '') {
   sheet('Earlier message', el('p', '', source.text), markdown(source.answer || '', id))
 }
 
+const prompts = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    const node = target as HTMLElement
+    const long = node.scrollHeight > 3 * parseFloat(getComputedStyle(node).lineHeight) + 1
+    if (long) {
+      node.setAttribute('role', 'button')
+      node.tabIndex = 0
+      node.ariaExpanded ??= 'false'
+    } else {
+      node.removeAttribute('role')
+      node.removeAttribute('tabindex')
+      node.removeAttribute('aria-expanded')
+    }
+  }
+})
+
+function promptText(text: string) {
+  const node = el('div', 'prompt', text)
+  node.onclick = () => {
+    if (!node.ariaExpanded || !getSelection()?.isCollapsed) return
+    node.ariaExpanded = String(node.ariaExpanded !== 'true')
+  }
+  node.onkeydown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      node.click()
+    }
+  }
+  prompts.observe(node)
+  return node
+}
+
 export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnswer = false) {
-  const { id, text, answer, goal, approval } = row
+  const { id, text, answer, approval } = row
   const article = el('article')
   article.id = 'm-' + id
   const call = (action: string, fields: object = {}) =>
@@ -34,7 +66,8 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   row.images.forEach((kind, index) => {
     if (kind === 'upload') bubble.append(nativeImage(id, index, previous))
   })
-  bubble.append(el('div', 'prompt', text))
+  const previousPrompt = previous?.querySelector<HTMLElement>('.prompt')
+  if (text) bubble.append(previousPrompt?.textContent === text ? previousPrompt : promptText(text))
   const user = el('div', 'user')
   user.dataset.message = 'user'
   if (row.canStop && row.codex)
@@ -52,27 +85,6 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   user.append(bubble)
   if (text === 'Yes, go ahead.' && row.parent) article.dataset.reaction = row.parent
   if (text || row.file) article.append(user)
-  if (goal) {
-    const bar = el('div', 'panel')
-    const controls = el('div', 'actions')
-    const change = (action: string, text?: string) => call(action, { expectedGoal: goal, text })
-    const active = goal.status === 'active'
-    controls.append(
-      button(
-        active ? 'Pause goal' : 'Resume goal',
-        () => change(active ? 'pauseGoal' : 'resumeGoal'),
-        active ? Pause : Play,
-      ),
-      button(
-        'Edit goal',
-        () => edit('Edit goal', goal.objective, (v) => change('editGoal', v)),
-        Pencil,
-      ),
-      button('Clear goal', () => change('clearGoal'), Trash2),
-    )
-    bar.append(el('strong', '', 'Goal · ' + goal.status), el('div', '', goal.objective), controls)
-    article.append(bar)
-  }
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
   const hasAnswer = answer || row.images.includes('generated')
   if (hasAnswer) {

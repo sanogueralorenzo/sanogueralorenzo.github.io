@@ -31,6 +31,7 @@ impl Host {
                     });
                     if since == 0 {
                         data["computer"] = json!(self.computer);
+                        data["destinations"] = self.config.destinations();
                     }
                     if since < store.pins_changed {
                         data["pins"] = json!(store.shortcuts(&self.config));

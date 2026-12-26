@@ -13,9 +13,10 @@ import {
   Video,
   X,
 } from 'lucide'
-import { api, type Row } from './connection'
+import { api, type Route, type Row } from './connection'
+import { draft, discard, restoreDraft, restoreFile, saveDraft, switchDraft, type Draft } from './drafts'
 import { capture, endCall, type Mode, voiceTarget } from './voice'
-import { $, button, el, icon, toast, dialog, sheet, previewText } from './ui'
+import { $, button, el, icon, toast, dialog, sheet, previewText, providerLabel } from './ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
@@ -23,29 +24,16 @@ const compose = $('#compose')
 const fileBox = $('#file'),
   target = $('#target'),
   send = $<HTMLButtonElement>('#send')
-const draft = JSON.parse(localStorage.draft || '{}')
-let reply: {
-  id?: string
-  session?: string
-  route?: string
-  text?: string
-  user?: boolean
-} | undefined = draft.reply
-let request: string | undefined = draft.request
-let anchor: string | undefined = draft.session
 let targetChanged: (row?: Row) => void
+let preview = ''
 export function newChatRoute() {
-  return reply?.route
+  return draft.route
 }
 export function replyTarget() {
-  return voiceTarget() || reply?.session || anchor
+  return voiceTarget() || draft.session
 }
-let attachment: File | undefined
-let submitting = false
-let preview = ''
-text.value = draft.text || ''
 function layout() {
-  const compact = !compose.hidden && !text.value && !attachment && target.hidden && document.activeElement !== text
+  const compact = !compose.hidden && !text.value && !draft.file && target.hidden && document.activeElement !== text
   composer.classList.toggle('compact', compact)
   if (compact || compose.hidden) return
   text.style.height = 'auto'
@@ -57,59 +45,75 @@ function write() {
   layout()
 }
 function refresh() {
-  send.hidden = !text.value.trim() && !attachment
-  send.disabled = submitting
+  send.hidden = !text.value.trim() && !draft.file
+  send.disabled = !!draft.sending
   layout()
-  localStorage.draft = JSON.stringify({ text: text.value, reply, request, session: anchor })
+  saveDraft()
 }
 function currentSession() {
   return $('#current').dataset.session
 }
-function destination() {
-  return newChatRoute() || replyTarget() || currentSession()
-}
 function changed() {
-  request = undefined
-  if (reply || (!text.value.trim() && !attachment)) anchor = undefined
-  else anchor ??= currentSession()
+  draft.request = undefined
+  draft.text = text.value
+  if (!draft.route) draft.session ??= currentSession()
   refresh()
 }
-function clearTarget() {
-  reply = undefined
-  anchor = undefined
-  renderTarget()
-  targetChanged()
-  changed()
+function cancelTarget() {
+  if (draft.route) {
+    switchDraft({ text: '' })
+    showDraft()
+    targetChanged()
+  } else {
+    draft.reply = undefined
+    renderTarget()
+    changed()
+  }
 }
 function renderTarget() {
-  const route = reply?.route
-  target.hidden = !route && !reply?.id
-  if (target.hidden) return
+  const { route, reply } = draft
+  target.hidden = !route && !reply
+  if (target.hidden) return target.replaceChildren()
   target.replaceChildren(
     createElement(route ? Plus : Reply),
-    el('span', '', route ? 'New chat · ' + route : 'Reply · ' + reply?.text),
-    button(route ? 'Cancel new chat' : 'Cancel reply', clearTarget, X),
+    el('span', '', route ? providerLabel(route.provider) + ' · ' + (route.project === '~' ? 'Home folder' : route.project) : 'Reply · ' + reply?.text),
+    button(route ? 'Cancel new chat' : 'Cancel reply', cancelTarget, X),
   )
 }
+function showDraft() {
+  text.value = draft.text
+  renderTarget()
+  renderFile()
+  refresh()
+}
+export function followChat(row?: Row) {
+  if (!row || draft.session || draft.route) return
+  if (draft.text || draft.file) {
+    draft.session = row.session
+    saveDraft()
+  } else if (restoreDraft(row.session)) showDraft()
+}
 export function selectChat(row: Row) {
-  reply = { session: row.session }
-  focusReply(row)
+  endCall()
+  switchDraft({ session: row.session, text: '' })
+  showDraft()
+  targetChanged(row)
+}
+export function newChat(route: Route) {
+  endCall()
+  switchDraft({ route, text: '' })
+  showDraft()
+  targetChanged()
+  write()
 }
 export function respond(row: Row, user = false) {
-  reply = {
-    id: row.id,
-    session: row.session,
-    text: previewText(user ? row.text : row.answer),
-    user,
-  }
-  focusReply()
-}
-function focusReply(row?: Row) {
   endCall()
-  renderTarget()
-  targetChanged(row)
-  changed()
-  if (!target.hidden) write()
+  if (draft.session !== row.session) switchDraft({ session: row.session, text: '' })
+  draft.reply = { id: row.id, text: previewText(user ? row.text : row.answer), user }
+  draft.request = undefined
+  showDraft()
+  targetChanged()
+  write()
 }
 async function encode(file: File) {
   const reader = new FileReader()
@@ -119,13 +123,20 @@ async function encode(file: File) {
     reader.readAsDataURL(file)
   })
 }
-async function attach(file?: File) {
+async function attach(file?: File, owner: Draft = draft) {
   if (file) {
     const limit = /^(video|audio)\//.test(file.type) ? 24 : 6
     if (!file.size || file.size > limit * 1024 * 1024)
       throw Error('Choose a nonempty file up to ' + limit + ' MB.')
   }
-  attachment = file
+  owner.file = file
+  owner.request = undefined
+  if (draft !== owner) return
+  renderFile()
+  changed()
+}
+function renderFile() {
+  const file = draft.file
   URL.revokeObjectURL(preview)
   fileBox.replaceChildren()
   fileBox.hidden = !file
@@ -145,18 +156,8 @@ async function attach(file?: File) {
     } else fileBox.append(el('span', '', file.name))
     fileBox.append(button('Remove attachment', () => attach(), X))
   }
-  changed()
-  if (!window.caches) return
-  const cache = await caches.open('draft')
-  if (file)
-    await cache.put(
-      '/file',
-      new Response(file, {
-        headers: { 'Content-Type': file.type, 'X-Name': encodeURIComponent(file.name) },
-      }),
-    )
-  else await cache.delete('/file')
 }
+
 export async function deliver(action: string, fields: object, id = crypto.randomUUID() as string) {
   const body = { ...fields, request: id }
   try {
@@ -168,37 +169,33 @@ export async function deliver(action: string, fields: object, id = crypto.random
   }
 }
 async function submit() {
-  if (submitting || (!text.value.trim() && !attachment)) return
-  submitting = true
-  request ??= crypto.randomUUID()
+  if (draft.sending || (!draft.text.trim() && !draft.file)) return
+  const owner = draft
+  owner.sending = true
+  owner.request ??= crypto.randomUUID()
   refresh()
-  const sending = request
-  const file = attachment
+  const { text: prompt, file, route, reply, session, request } = owner
   const fields = {
-    text: text.value.trim(),
-    route: reply?.route,
+    text: prompt.trim(),
+    route,
     key: reply?.id,
-    session: reply?.id ? undefined : replyTarget() || currentSession(),
+    session: reply || route ? undefined : session || currentSession(),
     replyToUser: reply?.user,
   }
   try {
     const shared = file
       ? { name: file.name, type: file.type || 'text/plain', data: await encode(file) }
       : undefined
-    const result = await deliver('send', { ...fields, shared }, sending)
+    const result = await deliver('send', { ...fields, shared }, request)
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
-    if (request === sending) {
-      text.value = ''
-      if (result.route) {
-        reply = { route: result.route }
-        anchor = undefined
-        focusReply()
-        return
-      }
-      text.blur()
-      clearTarget()
-      if (file) await attach()
-    }
+    if (owner.request !== request) return
+    const visible = draft === owner
+    discard(owner)
+    if (!visible) return
+    if (result.route) return newChat(result.route)
+    text.blur()
+    showDraft()
+    targetChanged()
   } catch (e) {
     toast(e)
     if (
@@ -206,19 +203,20 @@ async function submit() {
       !(e instanceof DOMException) &&
       !(e instanceof Error && e.message.startsWith('Delivery unconfirmed'))
     )
-      request = undefined
+      owner.request = undefined
   } finally {
-    submitting = false
+    owner.sending = false
     refresh()
   }
 }
 function picker(label: string, accept: string, kind: typeof Camera, capture = false) {
+  const owner = draft
   const input = el('input')
   input.type = 'file'
   input.accept = accept
   if (capture) input.setAttribute('capture', 'environment')
   input.onchange = () => {
-    if (input.files?.[0]) attach(input.files[0]).catch(toast)
+    if (input.files?.[0]) attach(input.files[0], owner).catch(toast)
   }
   return button(
     label,
@@ -231,21 +229,28 @@ function picker(label: string, accept: string, kind: typeof Camera, capture = fa
   )
 }
 async function voice(mode: Mode) {
-  if (submitting) return
+  if (draft.sending) return
   dialog.close()
-  const key = destination()
+  const owner = draft
+  const session = owner.session || currentSession()
+  if (mode !== 'call') {
+    if (!owner.route) owner.session = session
+    owner.recording = true
+  }
   try {
-    const result = await capture(mode, key, layout)
+    const result = await capture(mode, session, layout)
     if (!result) return
-    if (result instanceof File) return await attach(result)
-    text.value = [text.value.trimEnd(), result.text].filter(Boolean).join(' ')
+    if (result instanceof File) return await attach(result, owner)
+    owner.text = [owner.text.trimEnd(), result.text].filter(Boolean).join(' ')
+    owner.request = undefined
+    if (draft !== owner) return toast('Dictation saved in the original chat.')
+    text.value = owner.text
     changed()
-    if (result.send) {
-      if (key === destination()) await submit()
-      else toast('The chat changed. Review your dictation before sending.')
-    }
+    if (result.send) await submit()
   } catch (error) {
     toast(error)
+  } finally {
+    owner.recording = false
   }
 }
 export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
@@ -256,8 +261,7 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   $('#voice').onclick = () => voice('call')
   icon($('#mic'), 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
-  renderTarget()
-  refresh()
+  showDraft()
   $('#keyboard').onclick = write
   $('#mic').onclick = () => voice('dictate')
   $('#attach').onclick = () =>
@@ -294,13 +298,13 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   if (viewport && matchMedia('(pointer: coarse)').matches) {
     let height = viewport.height
     viewport.addEventListener('resize', () => {
-      if (viewport.height > height + 100 && !text.value && !attachment && !reply?.id) text.blur()
+      if (viewport.height > height + 100 && !text.value && !draft.file && !draft.reply) text.blur()
       height = viewport.height
     })
   }
   text.onkeydown = (e) => {
     if (e.key === 'Escape') {
-      clearTarget()
+      if (draft.reply || draft.route) cancelTarget()
       text.blur()
     }
     if (
@@ -326,16 +330,8 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
     if (e.dataTransfer?.files[0]) attach(e.dataTransfer.files[0]).catch(toast)
   })
   if (window.caches) {
-    const cached = await (await caches.open('draft')).match('/file')
-    if (cached) {
-      const blob = await cached.blob()
-      const saved = request
-      await attach(
-        new File([blob], decodeURIComponent(cached.headers.get('X-Name')!), { type: blob.type }),
-      )
-      request = saved
-      refresh()
-    }
+    await restoreFile()
+    if (draft.file) showDraft()
     if (share && /^[a-f0-9-]{36}$/.test(share)) {
       const cache = await caches.open('sharing')
       const data = await (await cache.match('/share/' + share))?.formData()
@@ -351,11 +347,11 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
     }
   }
   if (!text.value && navigator.onLine) {
-    const draft = (await api('draft')).text
-    if (draft && !text.value) {
-      text.value = draft
+    const imported = (await api('draft')).text
+    if (imported && !text.value) {
+      text.value = imported
       changed()
-      await api('draft', { text: draft, allow: true })
+      await api('draft', { text: imported, allow: true })
     }
   }
 }

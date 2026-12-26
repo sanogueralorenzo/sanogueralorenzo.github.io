@@ -17,9 +17,13 @@ For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS en
 
 Agent opens on the latest exchange. Tap the microphone to dictate or the phone to call Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.
 
-Tap the keyboard to write. The microphone also works inside the writing box. The pill shrinks when you dismiss the keyboard with an empty draft. Tap the page icon to switch chats. **Recent** shows the last 12 hours with projects expanded. **All** starts with projects collapsed. **Other** lists chats outside configured projects. Use **⋮ → Pin conversation** to keep a chat above the projects in Recent and All. Choose **Show history** to see earlier turns in the current chat. Final replies support Markdown, links, images and highlighted code. Tap to load images from external sites. Messages continue the latest exchange. Use Reply on an earlier message to continue it. Thumbs-up sends “Yes, go ahead.” Queued follow-ups appear above the composer. Edit or remove a message there, or use its up arrow to steer the running Codex task. Type `/goal` followed by an objective to set a Codex goal.
+Tap the keyboard to write. Open **Chats** from the compact composer or the conversation title. **New conversation** lets you choose a provider and project before sending. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 
-The conversation header shows the provider, title and configured project or working folder. Hover over a reply or tap it to reveal actions. The header activity indicator opens work in other chats. Tap a progress preview to read the full update.
+**Recent** shows the latest three chats, then pins and other chats from the last 12 hours. **All** starts with projects collapsed. **Other** lists unconfigured folders. A clock marks work in progress, an alert marks an approval request and a pencil marks a draft. Use **⋮ → Pin conversation** to pin a chat.
+
+Tap a long prompt to expand its three-line preview. **Show history** opens earlier turns. Tap or hover over a reply for actions. Thumbs-up sends “Yes, go ahead.” The header activity indicator opens work in other chats. Tap a progress preview for the full update.
+
+Edit or remove queued follow-ups above the composer, or use the up arrow to steer the running Codex task. Type `/goal` followed by an objective to set a goal. Tap its title to edit, use the arrow to expand or clear it, or pause and resume from the row. Completed goals disappear from the row and remain available through `/goal`.
 
 Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag. Agent leaves other sections and tags untouched. The installer adds the Claude Agent SDK for local tag changes.
 
