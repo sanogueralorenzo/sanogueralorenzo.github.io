@@ -1049,7 +1049,7 @@ dialog:has(.chat-list) {
   scrollbar-width: thin;
   scroll-padding: 5px;
 }
-.search:not([hidden]) + .chat-list {
+.chat-list:not(.projects) {
   height: var(--list-height);
 }
 .chat-list p {

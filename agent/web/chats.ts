@@ -190,9 +190,8 @@ function openChats() {
     }
     if (other.length && filter !== 'Other') list.append(el('h3', '', 'Other'))
     for (const item of other) list.append(shortcut(item))
-    if (!data) list.append(el('p', '', 'Loading chats…'))
-    else if (data.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
-    else if (!list.childElementCount) {
+    if (data?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
+    else if (data && !list.childElementCount) {
       const empty = { All: 'No chats', Recent: 'No chats in the last 12 hours', Other: 'No other chats' }
       list.append(el('p', '', query ? 'No matching chats' : empty[filter]))
     }
