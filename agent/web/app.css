@@ -121,36 +121,49 @@ footer,
 }
 header {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
   padding-block: calc(12px + env(safe-area-inset-top)) 10px;
 }
 header button {
+  color: var(--ink);
   min-width: var(--hit);
   min-height: var(--hit);
 }
-#voice,
 #cancel-new {
   margin-left: -6px;
   padding: 6px;
 }
-#voice:not(:disabled) {
-  color: var(--accent);
+#voice svg,
+#settings svg {
+  width: 22px;
+  height: 22px;
 }
 body:has(#record:not([hidden])) #voice {
   visibility: hidden;
 }
 #thread {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 11px;
   min-width: 0;
-  padding: 4px 8px;
-  font-size: 15px;
+  padding-right: 6px;
   font-weight: 600;
 }
-#thread .thread-info img {
-  vertical-align: -2px;
-  width: 14px;
-  height: 14px;
-  margin-right: 5px;
+#thread img {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 5px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: white;
+}
+#thread .thread-info {
+  margin-top: 0;
+  font-size: 13px;
 }
 #active {
   gap: 5px;
@@ -162,10 +175,6 @@ body:has(#record:not([hidden])) #voice {
 }
 #settings {
   margin-right: -8px;
-}
-#active,
-#active[hidden] + #settings {
-  margin-left: auto;
 }
 main {
   overflow-y: auto;
@@ -1162,7 +1171,7 @@ dialog textarea {
   header {
     gap: 0;
     padding-block: calc(9px + env(safe-area-inset-top)) 7px;
-    padding-left: 15px;
+    padding-left: 16px;
   }
   #active span {
     display: none;

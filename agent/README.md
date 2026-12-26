@@ -17,7 +17,7 @@ After installing a new build, restart the host. Open tabs automatically reload c
 
 For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
-Chats open on the latest three exchanges. Scroll up to load earlier messages. Tap the microphone to dictate or the phone at the top left to call Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.
+Chats open on the latest three exchanges. Scroll up to load earlier messages. Tap the microphone to dictate or the phone beside the top-right menu to call Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.
 
 Open **Chats** from the left of the composer or press Cmd/Ctrl+K to search. Use the arrow keys and Enter to select a result. Choose **New chat** to pick a provider and project. Choose **⋮ → Latest chat** to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 

@@ -119,19 +119,14 @@ export function projectLabel(project: string) {
   return project === '~' ? 'Home folder' : project
 }
 
-export function threadLabel(key: string, { title, project }: Thread, header = false) {
+export function threadLabel(key: string, { title, project }: Thread) {
   const label = el('span', 'thread-label')
   const name = el('span', 'thread-name', title || 'Untitled conversation')
   name.title = title
-  const provider = providerBadge(key, header)
+  const provider = providerBadge(key, false)
   const detail = [provider.label, projectLabel(project)].filter(Boolean).join(' · ')
-  const caption = el('small', 'thread-info', detail)
   label.append(name)
-  if (detail) label.append(caption)
-  if (header) {
-    caption.prepend(provider.icon)
-    return [label]
-  }
+  if (detail) label.append(el('small', 'thread-info', detail))
   return [provider.icon, label]
 }
 

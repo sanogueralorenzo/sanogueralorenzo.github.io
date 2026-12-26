@@ -54,9 +54,9 @@ export function renderChats(items: Row[], selected?: Row) {
   const route = newChatRoute()
   if (selected) {
     if (selected.session !== current?.session || selected.title !== current.title || selected.project !== current.project)
-      thread.replaceChildren(...threadLabel(selected.session, selected, true))
+      thread.replaceChildren(...threadLabel(selected.session, selected))
   } else if (route) {
-    thread.replaceChildren(...threadLabel(route.provider, { title: 'New chat', project: route.project }, true))
+    thread.replaceChildren(...threadLabel(route.provider, { title: 'New chat', project: route.project }))
   } else thread.replaceChildren()
   choose.hidden = !!selected || !!route || !destinations
   current = selected
