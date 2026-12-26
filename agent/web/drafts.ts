@@ -19,10 +19,14 @@ function destination({ route, session }: Draft = draft) {
   return route ? `new:${route.provider}/${route.project}` : session
 }
 
+function unsent(d: Draft) {
+  return !!(d.text || d.file || d.reply || d.recording || d.sending)
+}
+
 export function switchDraft(next: Draft) {
   const from = destination()
   const to = destination(next)
-  if (from && (draft.text || draft.file || draft.reply || draft.recording)) parked.set(from, draft)
+  if (from && unsent(draft)) parked.set(from, draft)
   draft = (to && parked.get(to)) || next
   if (to) parked.delete(to)
 }
@@ -33,7 +37,11 @@ export function hasDraft(session: string) {
 }
 
 export function hasParkedDrafts() {
-  return [...parked.values()].some(d => d.text || d.file || d.recording)
+  return [...parked.values()].some(unsent)
+}
+
+export function hasUnsentDrafts() {
+  return unsent(draft) || hasParkedDrafts()
 }
 
 export function restoreDraft(session: string) {

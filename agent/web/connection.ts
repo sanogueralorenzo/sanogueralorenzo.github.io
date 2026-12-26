@@ -79,7 +79,11 @@ export async function* events<T>(response: Response, heartbeat: () => void): Asy
     for (const line of lines) if (line) yield JSON.parse(line)
   }
 }
-export function watch(update: (changes: Updates) => void, status: (s: string) => void) {
+export function watch(
+  update: (changes: Updates) => void,
+  status: (s: string) => void,
+  connected: (response: Response, signal: AbortSignal) => void,
+) {
   let controller: AbortController | undefined
   let tries = 0
   let retry = 0
@@ -100,6 +104,7 @@ export function watch(update: (changes: Updates) => void, status: (s: string) =>
     try {
       heartbeat()
       const response = await post('watch', {}, active.signal)
+      connected(response, active.signal)
       for await (const data of events<Updates>(response, heartbeat)) {
         tries = 0
         if (!data.active) clearTimeout(timer)
@@ -109,6 +114,7 @@ export function watch(update: (changes: Updates) => void, status: (s: string) =>
     } catch (e) {
       if (!(e instanceof TypeError) && !active.signal.aborted) console.error(e)
     } finally {
+      active.abort()
       clearTimeout(timer)
       if (controller === active) {
         status('Reconnecting… Your draft is saved on this device.')

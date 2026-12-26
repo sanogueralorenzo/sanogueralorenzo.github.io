@@ -6,6 +6,7 @@ import { renderGoal } from './goal'
 import { renderQueues } from './queue'
 import { pinAction, renderChats, setPins, setDestinations } from './chats'
 import { notifications } from './notifications'
+import { autoReload } from './updates'
 import { message, showReference } from './messages'
 import { $, icon, el, button, confirmAction, sheet, toast, dialog, threadButton } from './ui'
 
@@ -254,12 +255,16 @@ function start() {
     window.addEventListener('pageshow', fit)
     document.addEventListener('visibilitychange', fit)
   }
-  watch(render, (value) => {
-    const status = $('#status')
-    status.textContent = value
-    status.hidden = !value
-  })
-  initComposer(share, (row) => focusChat(true, row)).catch(toast)
+  const ready = initComposer(share, (row) => focusChat(true, row)).catch(toast)
+  watch(
+    render,
+    (value) => {
+      const status = $('#status')
+      status.textContent = value
+      status.hidden = !value
+    },
+    autoReload(ready),
+  )
 }
 async function pair(code: string) {
   try {

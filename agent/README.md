@@ -13,6 +13,8 @@ agent pair
 
 Open the single-use link within five minutes. A paired device has access to your CLI’s permissions. Use `agent pair revoke` to disconnect all devices. Use `agent status` and `agent stop` to manage the host.
 
+After installing a new build, restart the host. Open tabs automatically reload changed web files once idle, after calls and recordings end and unsent drafts are sent or cleared.
+
 For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
 Agent opens on the latest exchange. Tap the microphone to dictate or the phone to call Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.

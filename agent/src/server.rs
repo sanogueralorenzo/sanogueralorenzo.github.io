@@ -1,3 +1,4 @@
+mod assets;
 mod files;
 mod input;
 use crate::{Host, Missing, mock::Panel, sharing::MEDIA_MB, voice};
@@ -86,7 +87,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         return app.files.serve(req).await;
     }
     if req.method() == Method::GET {
-        return Ok(asset(path));
+        return Ok(assets::serve(path));
     }
     if req.method() != Method::POST || !matches!(path, "/api" | "/dictate") {
         return Ok(StatusCode::NOT_FOUND.into_response());
@@ -200,7 +201,10 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             }
         };
         return Ok((
-            [(header::CONTENT_TYPE, "application/x-ndjson")],
+            [
+                ("content-type", "application/x-ndjson"),
+                ("x-agent-ui", assets::VERSION.as_str()),
+            ],
             Body::from_stream(body),
         )
             .into_response());
@@ -239,27 +243,4 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
     } else {
         unauthorized()
     })
-}
-
-fn asset(path: &str) -> Response {
-    macro_rules! file {
-        ($name:literal, $mime:literal) => {
-            ($mime, include_bytes!(concat!("../web/", $name)).as_slice())
-        };
-    }
-    let (mime, data) = match path {
-        "/" => file!("index.html", "text/html; charset=utf-8"),
-        "/app.js" => file!("dist/app.js", "text/javascript"),
-        "/highlight.js" => file!("dist/highlight.js", "text/javascript"),
-        "/app.css" => file!("app.css", "text/css"),
-        "/sw.js" => file!("sw.js", "text/javascript"),
-        "/manifest.webmanifest" => file!("manifest.webmanifest", "application/manifest+json"),
-        "/serif.ttf" => file!("serif.ttf", "font/ttf"),
-        "/icon.svg" => file!("icon.svg", "image/svg+xml"),
-        "/180.png" => file!("180.png", "image/png"),
-        "/192.png" => file!("192.png", "image/png"),
-        "/512.png" => file!("512.png", "image/png"),
-        _ => return StatusCode::NOT_FOUND.into_response(),
-    };
-    ([(header::CONTENT_TYPE,mime),(header::CACHE_CONTROL,"no-cache"),(header::CONTENT_SECURITY_POLICY,"default-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")],data).into_response()
 }
