@@ -372,7 +372,7 @@ article:has(> :is(.assistant, .state):last-child) {
   margin-right: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #record span:before {
+  #record span:not(.voice-status):before {
     animation: pulse 1.5s infinite;
   }
 }
@@ -615,7 +615,8 @@ footer {
   box-shadow: 0 3px 14px var(--lift);
 }
 #dock:has(#queues:empty + .compact) {
-  width: min(100%, 224px);
+  --compact-width: 270px;
+  width: min(100%, var(--compact-width));
 }
 @media (prefers-reduced-motion: no-preference) {
   #dock {
@@ -629,7 +630,7 @@ footer {
     right: 0;
   }
   footer:has(#jump:not([hidden])) #dock:has(#queues:empty + .compact) {
-    width: min(100% - 88px, 224px);
+    width: min(100% - 80px, var(--compact-width));
   }
 }
 #queues:empty {
@@ -725,7 +726,7 @@ footer {
   gap: 0;
 }
 .compact #compose button {
-  flex: 0 1 53px;
+  flex: 0 1 52px;
   height: 48px;
   border-radius: 24px;
   color: var(--ink);
@@ -736,7 +737,7 @@ footer {
 .compact #compose button:is(:hover, :focus-visible) {
   background: var(--edge);
 }
-.compact #compose :is(textarea, #mic),
+.compact #compose textarea,
 #composer:not(.compact) :is(#keyboard, #switch-chat, #voice) {
   display: none;
 }
@@ -769,8 +770,11 @@ input::placeholder {
   color: var(--accent);
 }
 #record .voice-status {
-  flex: 0 0 auto;
   font-weight: 500;
+}
+#record .voice-status + time {
+  color: var(--sub);
+  margin-right: 8px;
 }
 #record .hangup {
   background: #be321f;

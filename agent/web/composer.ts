@@ -7,21 +7,19 @@ import {
   Images,
   Keyboard,
   Mic,
+  Phone,
   Plus,
   Reply,
-  Square,
   Video,
   X,
 } from 'lucide'
 import { api, type Row } from './connection'
-import { startVoice } from './voice'
-import { waveform } from './waveform'
+import { capture, endCall, type Mode, voiceTarget } from './voice'
 import { $, button, el, icon, toast, dialog, sheet, previewText } from './ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
 const compose = $('#compose')
-const mic = $<HTMLButtonElement>('#mic')
 const fileBox = $('#file'),
   target = $('#target'),
   send = $<HTMLButtonElement>('#send')
@@ -40,15 +38,11 @@ export function newChatRoute() {
   return reply?.route
 }
 export function replyTarget() {
-  return callTarget || reply?.session || anchor
+  return voiceTarget() || reply?.session || anchor
 }
 let attachment: File | undefined
 let submitting = false
 let preview = ''
-let call: AbortController | undefined
-let callTarget: string | undefined
-let recorder: MediaRecorder | undefined
-let disposition = 'cancel'
 text.value = draft.text || ''
 function layout() {
   const compact = !compose.hidden && !text.value && !attachment && target.hidden && document.activeElement !== text
@@ -111,7 +105,7 @@ export function respond(row: Row, user = false) {
   focusReply()
 }
 function focusReply(row?: Row) {
-  call?.abort()
+  endCall()
   renderTarget()
   targetChanged(row)
   changed()
@@ -236,150 +230,36 @@ function picker(label: string, accept: string, kind: typeof Camera, capture = fa
     true,
   )
 }
-function voice() {
-  if (call || mic.disabled || recorder || submitting) return
-  const key = destination()
-  if (key && !key.startsWith('codex:') && !key.startsWith('codex-')) {
-    toast('Select a Codex chat for live voice.')
-    return
-  }
-  const controller = (call = new AbortController())
-  callTarget = key
-  compose.hidden = true
-  const bar = $('#record')
-  bar.hidden = false
-  layout()
-  controller.signal.onabort = () => {
-    call = undefined
-    callTarget = undefined
-    bar.hidden = true
-    bar.replaceChildren()
-    compose.hidden = false
-    layout()
-  }
-  startVoice(key, bar, controller).catch((error) => {
-    if (!controller.signal.aborted) toast(error)
-  }).finally(() => controller.abort())
-}
-async function record(dictate: boolean) {
+async function voice(mode: Mode) {
+  if (submitting) return
   dialog.close()
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
-    throw Error('Recording requires HTTPS and microphone access.')
-  const recordingTarget = destination()
-  if (call || mic.disabled || recorder) return
-  mic.disabled = true
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).finally(() => {
-    mic.disabled = false
-  })
-  const bar = $('#record')
-  let timer = 0
-  let stopWaveform: (() => void) | undefined
-  const reset = () => {
-    clearInterval(timer)
-    stopWaveform?.()
-    stream.getTracks().forEach((t) => t.stop())
-    recorder = undefined
-    compose.hidden = false
-    bar.hidden = true
-    layout()
-  }
+  const key = destination()
   try {
-    const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) =>
-      MediaRecorder.isTypeSupported(t),
-    )
-    if (!type) throw Error('This browser cannot record a supported format.')
-    const rec = (recorder = new MediaRecorder(stream, { mimeType: type }))
-    const parts: Blob[] = []
-    disposition = 'cancel'
-    function stop(action: string) {
-      if (rec.state === 'inactive') return
-      disposition = action
-      rec.stop()
+    const result = await capture(mode, key, layout)
+    if (!result) return
+    if (result instanceof File) return await attach(result)
+    text.value = [text.value.trimEnd(), result.text].filter(Boolean).join(' ')
+    changed()
+    if (result.send) {
+      if (key === destination()) await submit()
+      else toast('The chat changed. Review your dictation before sending.')
     }
-    const meter = el('time')
-    const wave = el('canvas')
-    wave.setAttribute('aria-hidden', 'true')
-    const start = Date.now()
-    function tick() {
-      const seconds = Math.floor((Date.now() - start) / 1000)
-      meter.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-      if (seconds >= 120) stop('review')
-    }
-    rec.ondataavailable = (e) => parts.push(e.data)
-    rec.onerror = () => {
-      reset()
-      toast('Recording interrupted.')
-    }
-    rec.onstop = async () => {
-      const action = disposition
-      const mime = type.split(';')[0]
-      const blob = new Blob(parts, { type: mime })
-      reset()
-      if (action === 'cancel') return
-      try {
-        if (!dictate) {
-          await attach(
-            new File([blob], 'Recording.' + (mime === 'audio/mp4' ? 'm4a' : mime.slice(6)), {
-              type: mime,
-            }),
-          )
-          return
-        }
-        compose.hidden = true
-        layout()
-        bar.hidden = false
-        bar.replaceChildren(el('span', '', 'Transcribing…'))
-        const res = await api('dictate', blob)
-        if (!res.text?.trim()) throw Error('No speech detected.')
-        text.value = [text.value.trimEnd(), res.text.trim()].filter(Boolean).join(' ')
-        changed()
-        if (action === 'send') {
-          if (recordingTarget === destination()) await submit()
-          else toast('The chat changed. Review your dictation before sending.')
-        }
-      } catch (e) {
-        toast(e)
-      } finally {
-        compose.hidden = false
-        bar.hidden = true
-        refresh()
-      }
-    }
-    bar.replaceChildren(
-      button('Cancel recording', () => stop('cancel'), X),
-      wave,
-      meter,
-      button(dictate ? 'Review dictation' : 'Attach recording', () => stop('review'), Square),
-    )
-    if (dictate) {
-      const arrow = button('Send dictation', () => stop('send'), ArrowUp)
-      arrow.className = 'primary'
-      bar.append(arrow)
-    }
-    rec.start()
-    tick()
-    timer = window.setInterval(tick, 1000)
-    compose.hidden = true
-    bar.hidden = false
-    layout()
-    stopWaveform = waveform(stream, wave)
-  } catch (e) {
-    reset()
-    throw e
+  } catch (error) {
+    toast(error)
   }
 }
 export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
   targetChanged = onTarget
   icon($('#attach'), 'Add attachment', Plus)
   icon($('#keyboard'), 'Type a message', Keyboard)
-  icon($('#voice'), 'Start voice call', Mic)
-  $('#voice').onclick = voice
-  icon(mic, 'Dictate', Mic)
+  icon($('#voice'), 'Start voice call', Phone)
+  $('#voice').onclick = () => voice('call')
+  icon($('#mic'), 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
   renderTarget()
   refresh()
   $('#keyboard').onclick = write
-  mic.onclick = () => record(true).catch(toast)
+  $('#mic').onclick = () => voice('dictate')
   $('#attach').onclick = () =>
     sheet(
       'Add attachment',
@@ -387,7 +267,7 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
       picker('Video', 'video/*', Video, true),
       picker('Gallery', 'image/*,video/*', Images),
       picker('Files', 'image/*,audio/*,video/*,text/*,.pdf,.docx,.md,.json', FileText),
-      button('Record audio', () => record(false), AudioLines, true),
+      button('Record audio', () => voice('attach'), AudioLines, true),
     )
   composer.onsubmit = (e) => {
     e.preventDefault()
@@ -431,14 +311,6 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
       void submit()
     }
   }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) call?.abort()
-    if (document.hidden && recorder?.state === 'recording') {
-      disposition = 'cancel'
-      recorder.stop()
-    }
-  })
-  window.addEventListener('pagehide', () => call?.abort())
   document.addEventListener('paste', (e) => {
     const file = e.clipboardData?.files[0]
     if (file) {

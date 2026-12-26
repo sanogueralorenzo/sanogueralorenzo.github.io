@@ -1,32 +1,30 @@
 import { Mic, MicOff, PhoneOff } from 'lucide'
-import { events, post } from './connection'
-import { button, el, icon, toast } from './ui'
-import { waveform } from './waveform'
+import { clock } from './clock'
+import { events, post } from '../connection'
+import { button, el, icon, toast } from '../ui'
 
-export async function startVoice(key: string | undefined, bar: HTMLElement, call: AbortController) {
-  if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection)
-    throw Error('Voice calls require HTTPS, WebRTC and microphone access.')
-  const { signal } = call
+export async function call(key: string | undefined, bar: HTMLElement, controller: AbortController) {
+  if (!window.RTCPeerConnection) throw Error('Voice calls require WebRTC.')
+  const { signal } = controller
   const peer = new RTCPeerConnection()
   const channel = peer.createDataChannel('oai-events')
   const audio = new Audio()
-  const wave = el('canvas')
-  wave.setAttribute('aria-hidden', 'true')
+  const duration = el('time')
   const status = el('span', 'voice-status', 'Connecting…')
   status.setAttribute('role', 'status')
   let track: MediaStreamTrack | undefined
-  let stopWaveform: (() => void) | undefined
+  let elapsed = 0
   let timer = 0
   let ready = false
   function end(message?: string) {
     if (signal.aborted) return
-    call.abort()
+    controller.abort()
     if (message) toast(message)
   }
   function heartbeat() {
     if (!ready) return
     clearTimeout(timer)
-    timer = window.setTimeout(() => end('Lost contact with Agent.'), 20000)
+    timer = window.setTimeout(() => end('Lost contact with Agent.'), 35000)
   }
   const mute = button('Mute microphone', () => {
     if (!track) return
@@ -38,14 +36,14 @@ export async function startVoice(key: string | undefined, bar: HTMLElement, call
   mute.disabled = true
   const hangup = button('End call', () => end(), PhoneOff)
   hangup.className = 'hangup'
-  bar.replaceChildren(mute, status, wave, hangup)
+  bar.replaceChildren(mute, status, duration, hangup)
   hangup.focus({ preventScroll: true })
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') end()
   }, { signal })
   signal.addEventListener('abort', () => {
     clearTimeout(timer)
-    stopWaveform?.()
+    clearInterval(elapsed)
     track?.stop()
     peer.close()
     audio.pause()
@@ -72,7 +70,7 @@ export async function startVoice(key: string | undefined, bar: HTMLElement, call
     heartbeat()
     status.textContent = 'Listening'
     mute.disabled = false
-    stopWaveform = waveform(stream, wave)
+    elapsed = clock(duration)
   }
   channel.onclose = () => end()
   channel.onerror = () => end('Voice connection lost.')

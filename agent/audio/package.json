@@ -1,7 +1,0 @@
-{
-  "private": true,
-  "dependencies": {
-    "@roamhq/wrtc": "0.10.0"
-  },
-  "name": "agent-audio"
-}

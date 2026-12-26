@@ -1,6 +1,6 @@
 mod files;
 mod input;
-use crate::{Host, Missing, dictation, mock::Panel, sharing::MEDIA_MB};
+use crate::{Host, Missing, mock::Panel, sharing::MEDIA_MB, voice};
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -127,7 +127,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             return Ok(Json(json!({"text":"Mock dictation"})).into_response());
         }
         return Ok(
-            Json(dictation::transcribe(&host.codex["codex"], &mime, audio).await?).into_response(),
+            Json(voice::transcribe(&host.codex["codex"], &mime, audio).await?).into_response(),
         );
     }
     if mime != "application/json" {
@@ -172,7 +172,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             app.panel.is_none(),
             "Live voice requires a signed-in Codex host."
         );
-        return crate::voice::web(
+        return voice::web(
             host,
             device,
             input.key,

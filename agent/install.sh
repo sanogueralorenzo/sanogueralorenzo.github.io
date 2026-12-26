@@ -2,8 +2,17 @@
 set -eu
 cd "$(dirname "$0")"
 
-npm install --prefix "$HOME/.local/lib/agent" --no-save --omit=optional --legacy-peer-deps --ignore-scripts @anthropic-ai/claude-agent-sdk@0.3.358
-./audio/install.sh
+lib="$HOME/.local/lib/agent"
+set -- @anthropic-ai/claude-agent-sdk@0.3.358
+case "$(uname)" in
+    Darwin)
+        sh src/voice/build-macos.sh "$lib/audio"
+        ;;
+    Linux)
+        set -- "$@" @roamhq/wrtc@0.10.0 "@roamhq/wrtc-linux-$(node -p 'process.arch')@0.10.0"
+        ;;
+esac
+npm install --prefix "$lib" --no-save --omit=optional --legacy-peer-deps --ignore-scripts "$@"
 npm --prefix web ci
 npm --prefix web run build
 cargo build --release --locked

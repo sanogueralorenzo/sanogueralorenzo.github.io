@@ -198,7 +198,7 @@ impl Codex {
                         let Some(host) = self.host.upgrade() else { break };
                         if method.starts_with("thread/realtime/") {
                             if let Some(params) = message.params {
-                                self.voice_event(&method, params);
+                                self.voice.notify(&method, params);
                             }
                             continue;
                         }
@@ -215,7 +215,7 @@ impl Codex {
             }
         }
         rx.close();
-        let _ = self.voice.send(super::voice::Signal::Disconnected);
+        self.voice.disconnect();
         if let Some(host) = self.host.upgrade() {
             host.disconnected(&self.name);
         }

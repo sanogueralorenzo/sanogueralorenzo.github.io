@@ -3,7 +3,6 @@ mod claude;
 mod codex;
 mod config;
 mod delivery;
-mod dictation;
 mod feed;
 mod mock;
 mod pins;

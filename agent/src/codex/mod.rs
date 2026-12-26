@@ -3,7 +3,6 @@ mod history;
 pub mod messages;
 mod pins;
 mod rpc;
-mod voice;
 pub use rpc::Rejected;
 
 use crate::{Host, now, turn::Approval};
@@ -43,7 +42,7 @@ pub struct Codex {
     home: PathBuf,
     socket: Option<PathBuf>,
     host: Weak<Host>,
-    voice: tokio::sync::broadcast::Sender<voice::Signal>,
+    pub voice: crate::voice::Signals,
     channel: Mutex<Option<rpc::Channel>>,
     pub reconnecting: Mutex<()>,
 }
@@ -55,7 +54,7 @@ impl Codex {
             home,
             socket,
             host,
-            voice: tokio::sync::broadcast::channel(8).0,
+            voice: Default::default(),
             channel: Mutex::new(None),
             reconnecting: Mutex::new(()),
         }
