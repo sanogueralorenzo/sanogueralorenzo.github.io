@@ -1042,15 +1042,11 @@ dialog:has(.chat-list) {
   color: var(--sub);
 }
 .chat-list {
-  --list-height: min(55dvh, 540px, max(96px, var(--screen) - 220px));
-  max-height: var(--list-height);
+  max-height: min(55dvh, 540px, max(96px, var(--screen) - 220px));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scroll-padding: 5px;
-}
-.chat-list:not(.projects) {
-  height: var(--list-height);
 }
 .chat-list p {
   font-size: 14px;
