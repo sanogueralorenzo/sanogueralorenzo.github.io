@@ -615,7 +615,7 @@ footer {
   box-shadow: 0 3px 14px var(--lift);
 }
 #dock:has(#queues:empty + .compact) {
-  --compact-width: 270px;
+  --compact-width: 218px;
   width: min(100%, var(--compact-width));
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -737,7 +737,7 @@ footer {
 .compact #compose button:is(:hover, :focus-visible) {
   background: var(--edge);
 }
-.compact #compose textarea,
+.compact #compose :is(#attach, textarea),
 #composer:not(.compact) :is(#keyboard, #switch-chat, #voice) {
   display: none;
 }

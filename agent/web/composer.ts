@@ -274,7 +274,9 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
     void submit()
   }
   text.oninput = changed
-  text.onblur = layout
+  compose.addEventListener('focusout', (e) => {
+    if (!(e.relatedTarget instanceof Node && compose.contains(e.relatedTarget))) layout()
+  })
   document.addEventListener('pointerdown', (e) => {
     if (document.activeElement === text && e.target instanceof Node && !composer.contains(e.target))
       text.blur()
