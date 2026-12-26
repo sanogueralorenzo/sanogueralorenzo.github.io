@@ -152,14 +152,16 @@ body:has(#record:not([hidden])) #voice {
   padding-right: 6px;
   font-weight: 600;
 }
-#thread img {
+#thread .provider-icon {
   width: 40px;
   height: 40px;
+}
+.provider-icon {
   flex-shrink: 0;
   border-radius: 26%;
   corner-shape: superellipse(1.5);
 }
-#thread img[src="/codex.png"] {
+.provider-icon[src="/codex.png"] {
   scale: 1.25;
 }
 #thread .thread-info {
@@ -291,9 +293,6 @@ h3 {
   -webkit-box-orient: vertical;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.thread-button img {
-  flex-shrink: 0;
 }
 #past article {
   padding-bottom: 14px;
