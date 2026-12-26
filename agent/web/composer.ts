@@ -7,14 +7,12 @@ import {
   Images,
   Mic,
   Phone,
-  Plus,
-  Video,
   X,
 } from 'lucide'
 import { api, type Route, type Row } from './connection'
 import { draft, discard, restoreDraft, restoreFile, saveDraft, switchDraft, type Draft } from './drafts'
 import { capture, endCall, type Mode, voiceTarget } from './voice'
-import { $, button, el, icon, toast, dialog, sheet } from './ui'
+import { $, button, el, icon, toast, dialog } from './ui'
 
 const touch = matchMedia('(pointer: coarse)')
 const text = $<HTMLTextAreaElement>('#compose textarea')
@@ -181,24 +179,34 @@ async function submit() {
   }
 }
 function picker(label: string, accept: string, kind: typeof Camera, capture = false) {
-  const owner = draft
-  const input = el('input')
-  input.type = 'file'
-  input.accept = accept
-  if (capture) input.setAttribute('capture', 'environment')
-  input.onchange = () => {
-    if (input.files?.[0]) attach(input.files[0], owner).catch(toast)
-  }
-  return button(
-    label,
-    () => {
-      dialog.close()
-      input.click()
-    },
-    kind,
-    true,
-  )
+  return button(label, () => {
+    const owner = draft
+    const input = el('input')
+    input.type = 'file'
+    input.accept = accept
+    if (capture) input.setAttribute('capture', 'environment')
+    input.onchange = () => {
+      if (input.files?.[0]) attach(input.files[0], owner).catch(toast)
+    }
+    dialog.close()
+    input.click()
+  }, kind)
 }
+
+export function attachmentBar() {
+  const bar = el('div', 'attachments')
+  bar.setAttribute('role', 'group')
+  bar.setAttribute('aria-label', 'Attachments')
+  const media = 'image/*,video/*'
+  if (navigator.maxTouchPoints) bar.append(picker('Camera', media, Camera, true))
+  bar.append(
+    picker('Gallery', media, Images),
+    picker('Files', media + ',audio/*,text/*,.pdf,.docx,.md,.json', FileText),
+    button('Record audio', () => voice('attach'), AudioLines),
+  )
+  return bar
+}
+
 async function voice(mode: Mode) {
   if (draft.sending) return
   dialog.close()
@@ -228,24 +236,12 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   targetChanged = onTarget
   icon($('#cancel-new'), 'Cancel new chat', ArrowLeft)
   $('#cancel-new').onclick = cancelNewChat
-  icon($('#attach'), 'Add attachment', Plus)
   icon(call, 'Start voice call', Phone)
   call.onclick = () => voice('call')
   icon(mic, 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
   showDraft()
   mic.onclick = () => voice('dictate')
-  $('#attach').onclick = () =>
-    sheet(
-      'Add attachment',
-      ...(navigator.maxTouchPoints ? [
-        picker('Photo', 'image/*', Camera, true),
-        picker('Video', 'video/*', Video, true),
-        picker('Gallery', 'image/*,video/*', Images),
-      ] : []),
-      picker('Files', 'image/*,audio/*,video/*,text/*,.pdf,.docx,.md,.json', FileText),
-      button('Record audio', () => voice('attach'), AudioLines, true),
-    )
   composer.onsubmit = (e) => {
     e.preventDefault()
     void submit()

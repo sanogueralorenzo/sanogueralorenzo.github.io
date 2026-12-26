@@ -19,13 +19,13 @@ For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS en
 
 Chats open on the latest three exchanges. Scroll up to load earlier messages. Tap the microphone to dictate. Typing or attaching a file replaces the microphone with **Send**. Tap the phone beside the top-right menu to call Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.
 
-Open **Chats** from the left of the composer or press Cmd/Ctrl+K to search. Use the arrow keys and Enter to select a result. Choose **New chat** to pick a provider and project. Choose **⋮ → Latest chat** to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
+Tap **+** in the composer or press Cmd/Ctrl+K to open **Chats**. Use the arrow keys and Enter to select a result. Choose **New chat** to pick a provider and project. Choose **⋮ → Latest chat** to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 
 Agent automatically names new Codex chats from the first message, goal or voice transcript. Codex saves the title.
 
 **Chats** shows pins first, then up to three recent or unread chats per project. Tap a folder for its full history or **+** to start a chat there. **Other folders** groups chats outside configured projects. Search covers all chats and projects. Use **⋮ → Pin conversation** to pin a chat.
 
-Background replies leave your current chat open. A dot on **Chats** marks unread replies. Opening a chat marks it read in Codex. Claude indicators last only in the current tab.
+Background replies leave your current chat open. A dot on the composer’s **+** marks unread replies. Opening a chat marks it read in Codex. Claude indicators last only in the current tab.
 
 Tap a long prompt to expand its three-line preview. The header activity indicator opens work in other chats. Each progress update replaces the previous one until the final reply arrives. Tap the update or reply to see the updates for that turn. Use **Stop** below the progress message to interrupt the turn, even while drafting a follow-up.
 
@@ -39,7 +39,7 @@ Calls use the experimental Codex WebRTC protocol and require ChatGPT sign-in. On
 
 Enable result and approval notifications in Settings on each device. On iPhone or iPad, open Agent from the Home Screen first.
 
-Tap **+** to attach a photo, video, recording or document. The mic dictates through ChatGPT with your Codex login. Tap the arrow to send or **×** to cancel. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
+Use the icons at the bottom of **Chats** to attach a photo, video, file or audio recording to the current draft. The mic dictates through ChatGPT with your Codex login. Tap the arrow to send or **×** to cancel. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
 
 Tap a video attachment or local video link to play it inline. File links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. Use **Open on Mac** in the local browser, or download and share on supported devices. Playback links expire after an hour. Reopen the file to renew one.
 

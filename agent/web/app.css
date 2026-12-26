@@ -942,7 +942,29 @@ dialog:has(.chat-list) {
   padding: 12px;
 }
 #sheet:has(> .search) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--screen) - 34px);
   padding-inline: 8px;
+}
+.attachments {
+  display: flex;
+  justify-content: space-evenly;
+  border-top: 1px solid var(--edge);
+  margin-top: 6px;
+  padding-top: 8px;
+}
+.attachments button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--muted);
+}
+@media (hover: hover) {
+  .attachments button:hover {
+    background: var(--edge);
+  }
 }
 .title {
   display: flex;

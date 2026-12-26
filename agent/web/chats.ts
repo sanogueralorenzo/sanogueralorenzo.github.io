@@ -1,6 +1,6 @@
-import { ChevronRight, CircleAlert, Clock3, createElement, Folder, MessagesSquare, Pencil, Pin, PinOff, Plus } from 'lucide'
+import { ChevronRight, CircleAlert, Clock3, createElement, Folder, Pencil, Pin, PinOff, Plus } from 'lucide'
 import { api, type Destinations, type Row, type Shortcut } from './connection'
-import { newChatRoute, selectChat } from './composer'
+import { attachmentBar, newChatRoute, selectChat } from './composer'
 import { hasDraft } from './drafts'
 import { isUnread, updateUnread } from './unread'
 import { pickDestination } from './newChat'
@@ -117,7 +117,7 @@ choose.append('Choose a project')
 choose.onclick = () => {
   if (destinations) pickDestination(destinations)
 }
-icon(switchChat, 'Chats', MessagesSquare)
+icon(switchChat, 'Chats and attachments', Plus)
 switchChat.onclick = openChats
 switchChat.setAttribute('aria-keyshortcuts', 'Control+k Meta+k')
 document.addEventListener('keydown', event => {
@@ -276,7 +276,7 @@ function openChats() {
   const start = button('New chat', () => create(), Plus, true)
   start.className = 'new-chat'
   function show() {
-    const title = sheet('Chats', search, list)
+    const title = sheet('Chats', search, list, attachmentBar())
     title.lastElementChild!.before(start)
   }
   let previous = ''
