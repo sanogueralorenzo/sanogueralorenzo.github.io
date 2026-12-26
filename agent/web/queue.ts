@@ -1,4 +1,4 @@
-import { ArrowUp, Pencil, X } from 'lucide'
+import { Clock3, createElement, X } from 'lucide'
 import { api, type Row } from './connection'
 import { selectChat } from './composer'
 import { $, button, edit, el, threadButton } from './ui'
@@ -16,21 +16,15 @@ function group(row: Row, showTitle: boolean) {
   for (const item of row.queue || []) {
     const target = { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
     const line = el('div', 'queued')
-    const label = el('span', '', item.text)
+    const label = item.editable
+      ? button('', () => edit('Edit queued message', item.text, (text) => api('editQueued', { ...target, text })))
+      : el('div')
+    label.className = 'queue-text'
     label.title = item.text
+    if (item.editable) label.setAttribute('aria-label', 'Edit queued message')
+    label.append(createElement(Clock3), el('span', '', item.text))
     line.append(label)
-    if (item.editable)
-      line.append(
-        button(
-          'Edit queued message',
-          () =>
-            edit('Edit queued message', item.text, (text) =>
-              api('editQueued', { ...target, text }),
-            ),
-          Pencil,
-        ),
-      )
-    if (row.canStop) line.append(button('Steer', () => api('steer', target), ArrowUp))
+    if (row.canStop) line.append(button('Steer', () => api('steer', target)))
     line.append(button('Remove queued message', () => api('removeQueued', target), X))
     list.append(line)
   }

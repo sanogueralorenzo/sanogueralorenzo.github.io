@@ -14,7 +14,7 @@
   </head>
   <body>
     <header>
-      <a href="/" aria-label="Agent" id="home">
+      <button id="home" aria-label="Latest chat" title="Latest chat" disabled>
         <svg viewBox="-1 -1 102 98" aria-hidden="true">
           <path
             fill="currentColor"
@@ -25,7 +25,8 @@
             d="M77.8 38.6L85.8 44.6Q89 47 85.8 49.4L77.8 55.4C74.6 57.8 71 53 74.2 50.6L79 47L74.2 43.4C71 41 74.6 36.2 77.8 38.6Z"
           />
         </svg>
-      </a>
+      </button>
+      <button id="cancel-new" hidden></button>
       <button id="thread" aria-haspopup="dialog" title="Switch chats" hidden></button>
       <button id="active" hidden></button>
       <button id="settings" hidden aria-label="Settings"></button>
@@ -47,7 +48,10 @@
       </form>
     </section>
     <main hidden tabindex="-1">
-      <section id="empty" hidden><h1>What can I do for you?</h1></section>
+      <section id="empty" hidden>
+        <h1>What can I do for you?</h1>
+        <button id="choose-project" hidden></button>
+      </section>
       <section id="conversation" aria-label="Current chat" hidden>
         <button id="history" aria-controls="past" hidden></button>
         <button id="earlier" hidden>Load earlier messages</button>
@@ -82,7 +86,7 @@
         </form>
       </div>
     </footer>
-    <dialog><div id="sheet"></div></dialog>
+    <dialog aria-labelledby="sheet-title"><div id="sheet"></div><div id="notice" role="alert" hidden></div></dialog>
     <div id="toast" role="alert" hidden></div>
   </body>
 </html>

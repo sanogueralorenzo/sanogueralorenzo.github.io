@@ -32,6 +32,10 @@ export function hasDraft(session: string) {
   return !!(entry?.text || entry?.file)
 }
 
+export function hasParkedDrafts() {
+  return [...parked.values()].some(d => d.text || d.file || d.recording)
+}
+
 export function restoreDraft(session: string) {
   if (!parked.has(session)) return false
   switchDraft({ session, text: '' })

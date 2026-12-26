@@ -1,9 +1,9 @@
 import { ArrowLeft, ChevronRight, Folder, House, createElement } from 'lucide'
 import type { Destinations } from './connection'
 import { newChat } from './composer'
-import { button, dialog, el, providerIcon, sheet } from './ui'
+import { button, dialog, el, projectLabel, providerIcon, sheet } from './ui'
 
-export function pickDestination(options: Destinations, back: () => void) {
+export function pickDestination(options: Destinations, back?: () => void) {
   const providers = el('div', 'providers')
   const projects = el('div', 'chat-list projects')
   let provider = options.provider
@@ -20,14 +20,14 @@ export function pickDestination(options: Destinations, back: () => void) {
     providers.append(choice)
   }
   for (const project of options.projects) {
-    const home = project === '~'
-    const choice = button(home ? 'Home folder' : project, () => {
+    const choice = button(projectLabel(project), () => {
       dialog.close()
       newChat({ provider, project })
-    }, home ? House : Folder, true)
+    }, project === '~' ? House : Folder, true)
     if (project === options.project) choice.append(el('small', '', 'Default'))
     choice.append(createElement(ChevronRight))
     projects.append(choice)
   }
-  sheet('New conversation', providers, projects, button('Back to chats', back, ArrowLeft, true))
+  const title = sheet('New chat', el('h3', '', 'Provider'), providers, el('h3', '', 'Project'), projects)
+  if (back) title.prepend(button('Back to chats', back, ArrowLeft))
 }

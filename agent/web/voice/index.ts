@@ -1,4 +1,4 @@
-import { $ } from '../ui'
+import { $, dialog } from '../ui'
 import { call } from './call'
 import { record } from './record'
 
@@ -38,13 +38,16 @@ export async function capture(mode: Mode, key: string | undefined, layout: () =>
   function hide() {
     if (capturing) controller.abort()
   }
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !dialog.open) hide()
+  }, { signal })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hide()
   }, { signal })
   window.addEventListener('pagehide', hide, { signal })
   try {
     if (mode === 'call') return await call(key, bar, controller)
-    return await record(mode, bar, signal, () => {
+    return await record(mode, bar, controller, () => {
       capturing = false
     })
   } catch (error) {

@@ -39,9 +39,6 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
   hangup.className = 'hangup'
   bar.replaceChildren(mute, status, duration, hangup)
   hangup.focus({ preventScroll: true })
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') end()
-  }, { signal })
   signal.addEventListener('abort', () => {
     clearTimeout(timer)
     clearInterval(elapsed)

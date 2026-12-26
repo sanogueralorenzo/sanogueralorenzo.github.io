@@ -1,14 +1,16 @@
 import { Activity, ArrowDown, CircleAlert, EllipsisVertical, History, LogOut, RefreshCw } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { followChat, initComposer, newChatRoute, replyTarget, selectChat } from './composer'
+import { hasParkedDrafts } from './drafts'
 import { renderGoal } from './goal'
 import { renderQueues } from './queue'
 import { pinAction, renderChats, setPins, setDestinations } from './chats'
 import { notifications } from './notifications'
 import { message, showReference } from './messages'
-import { $, icon, el, button, sheet, toast, dialog, threadButton } from './ui'
+import { $, icon, el, button, confirmAction, sheet, toast, dialog, threadButton } from './ui'
 
 const main = $('main'),
+  home = $<HTMLButtonElement>('#home'),
   conversation = $('#conversation'),
   historyToggle = $<HTMLButtonElement>('#history'),
   past = $('#past'),
@@ -36,23 +38,11 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
   attention = e.data.message
   locate()
 })
-document.addEventListener(
-  'click',
-  ({ target }) => {
-    if (!(target instanceof Node)) return
-    const open = conversation.querySelector('.revealed')
-    if (open && !open.contains(target)) open.classList.remove('revealed')
-  },
-  true,
-)
-conversation.addEventListener('click', (event) => {
-  if (event.pointerType !== 'touch' && matchMedia('(hover: hover)').matches) return
-  const target = event.target
-  if (!(target instanceof Element)) return
-  const message = target.closest('[data-message]')
-  if (target.closest('a, button, video, audio')) message?.classList.remove('revealed')
-  else if (getSelection()?.isCollapsed) message?.classList.toggle('revealed')
-})
+home.onclick = () => {
+  if (focused?.session !== rows[0].session) return selectChat(rows[0])
+  collapse()
+  bottom()
+}
 function bottom() {
   main.scrollTop = main.scrollHeight
 }
@@ -91,6 +81,7 @@ function focusChat(force = false, extra?: Row) {
   conversation.hidden = !selected
   $('#empty').hidden = !!selected || !!target
   if (!selected) {
+    jump.hidden = true
     collapse()
     delete current.dataset.session
     current.replaceChildren()
@@ -102,14 +93,12 @@ function focusChat(force = false, extra?: Row) {
   current.dataset.session = selected.session
   if (previous !== selected) {
     const old = changed ? undefined : current.querySelector('article') || undefined
-    const open = old?.querySelector<HTMLElement>('.revealed')?.dataset.message
     const node = message(
       selected,
       older.find((row) => row.id === selected.parent),
       old,
       previous?.answer === selected.answer,
     )
-    if (open) node.querySelector(`[data-message="${CSS.escape(open)}"]`)?.classList.add('revealed')
     current.replaceChildren(node)
   }
   if (follow && (previous !== selected || force)) {
@@ -132,6 +121,7 @@ function render(data: Updates) {
     updated.set(row.id, row)
   }
   rows = data.recent.flatMap((id) => updated.get(id) || [])
+  home.disabled = !rows.length
   const first = !loaded
   loaded = true
   focusChat(first)
@@ -217,25 +207,33 @@ async function loadHistory() {
 main.onscroll = () => {
   jump.hidden = nearBottom()
 }
+new ResizeObserver(() => {
+  if (jump.hidden && focused && !older.length && !focused.answer) bottom()
+  jump.hidden = nearBottom()
+}).observe(main)
 icon(jump, 'Latest messages', ArrowDown)
 jump.onclick = bottom
 icon(settings, 'Settings', EllipsisVertical)
 settings.onclick = () => {
   const disconnect = button(
     'Disconnect this device',
-    async () => {
+    () => confirmAction('Disconnect this device', 'You’ll need a new pairing link to reconnect. Unsent drafts on this device will be removed.', async () => {
       await api('disconnect')
       forget()
-    },
+    }),
     LogOut,
     true,
   )
+  disconnect.className = 'danger'
   sheet(
-    'Agent',
-    el('p', '', computer ? 'Connected to ' + computer : location.host),
+    'Settings',
+    el('p', 'connection', 'Connected to ' + (computer || location.host)),
     ...(focused ? [pinAction(focused)] : []),
-    button('Refresh', () => location.reload(), RefreshCw, true),
     notifications(),
+    button('Refresh', () => {
+      if (!hasParkedDrafts()) return location.reload()
+      confirmAction('Refresh', 'Refreshing will discard unsent drafts in other chats.', () => location.reload())
+    }, RefreshCw, true),
     disconnect,
   )
 }
@@ -246,8 +244,9 @@ function start() {
   if (viewport) {
     const fit = () => {
       if (document.hidden || !viewport.height || viewport.scale !== 1) return
+      document.body.classList.toggle('short', viewport.height < 500)
       document.body.style.setProperty('--screen', viewport.height + 'px')
-      document.body.style.top = viewport.offsetTop + 'px'
+      document.body.style.setProperty('--top', viewport.offsetTop + 'px')
     }
     fit()
     viewport.addEventListener('resize', fit)

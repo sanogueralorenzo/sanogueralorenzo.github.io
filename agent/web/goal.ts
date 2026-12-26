@@ -1,6 +1,6 @@
 import { ChevronDown, Pause, Play, Target, Trash2, createElement } from 'lucide'
 import { api, type Row } from './connection'
-import { $, button, edit, el, icon } from './ui'
+import { $, button, confirmAction, edit, el, icon } from './ui'
 
 const panel = $('#goal')
 const labels: Record<string, string> = {
@@ -37,7 +37,10 @@ export function renderGoal(row?: Row) {
     () => change(active ? 'pauseGoal' : 'resumeGoal'),
     active ? Pause : Play,
   )
-  const clear = button('Clear goal', () => change('clearGoal'), Trash2)
+  const clear = button('Clear goal', () =>
+    confirmAction('Clear goal', 'Codex will stop pursuing this goal. The current turn can still finish.', () => change('clearGoal')),
+    Trash2,
+  )
   const expand = button('Expand goal', () => {
     const open = expand.ariaExpanded !== 'true'
     expand.ariaExpanded = String(open)

@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ArrowUp,
   AudioLines,
   Camera,
@@ -16,7 +17,7 @@ import {
 import { api, type Route, type Row } from './connection'
 import { draft, discard, restoreDraft, restoreFile, saveDraft, switchDraft, type Draft } from './drafts'
 import { capture, endCall, type Mode, voiceTarget } from './voice'
-import { $, button, el, icon, toast, dialog, sheet, previewText, providerLabel } from './ui'
+import { $, button, el, icon, toast, dialog, sheet, previewText } from './ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
@@ -33,7 +34,7 @@ export function replyTarget() {
   return voiceTarget() || draft.session
 }
 function layout() {
-  const compact = !compose.hidden && !text.value && !draft.file && target.hidden && document.activeElement !== text
+  const compact = !draft.route && !compose.hidden && !text.value && !draft.file && target.hidden && document.activeElement !== text
   composer.classList.toggle('compact', compact)
   if (compact || compose.hidden) return
   text.style.height = 'auto'
@@ -59,9 +60,10 @@ function changed() {
   if (!draft.route) draft.session ??= currentSession()
   refresh()
 }
+let origin: string | undefined
 function cancelTarget() {
   if (draft.route) {
-    switchDraft({ text: '' })
+    switchDraft({ text: '', session: origin })
     showDraft()
     targetChanged()
   } else {
@@ -71,13 +73,15 @@ function cancelTarget() {
   }
 }
 function renderTarget() {
-  const { route, reply } = draft
-  target.hidden = !route && !reply
-  if (target.hidden) return target.replaceChildren()
+  $('#home').hidden = !!draft.route
+  $('#cancel-new').hidden = !draft.route
+  const { reply } = draft
+  target.hidden = !reply
+  if (!reply) return target.replaceChildren()
   target.replaceChildren(
-    createElement(route ? Plus : Reply),
-    el('span', '', route ? providerLabel(route.provider) + ' · ' + (route.project === '~' ? 'Home folder' : route.project) : 'Reply · ' + reply?.text),
-    button(route ? 'Cancel new chat' : 'Cancel reply', cancelTarget, X),
+    createElement(Reply),
+    el('span', '', 'Reply · ' + reply.text),
+    button('Cancel reply', cancelTarget, X),
   )
 }
 function showDraft() {
@@ -87,6 +91,7 @@ function showDraft() {
   refresh()
 }
 export function followChat(row?: Row) {
+  text.placeholder = row?.canStop && row.codex ? 'Queue a follow-up…' : 'Message Agent…'
   if (!row || draft.session || draft.route) return
   if (draft.text || draft.file) {
     draft.session = row.session
@@ -101,6 +106,7 @@ export function selectChat(row: Row) {
 }
 export function newChat(route: Route) {
   endCall()
+  if (!draft.route) origin = currentSession()
   switchDraft({ route, text: '' })
   showDraft()
   targetChanged()
@@ -255,6 +261,8 @@ async function voice(mode: Mode) {
 }
 export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
   targetChanged = onTarget
+  icon($('#cancel-new'), 'Cancel new chat', ArrowLeft)
+  $('#cancel-new').onclick = cancelTarget
   icon($('#attach'), 'Add attachment', Plus)
   icon($('#keyboard'), 'Type a message', Keyboard)
   icon($('#voice'), 'Start voice call', Phone)
@@ -281,13 +289,10 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   compose.addEventListener('focusout', (e) => {
     if (!(e.relatedTarget instanceof Node && compose.contains(e.relatedTarget))) layout()
   })
-  document.addEventListener('pointerdown', (e) => {
-    if (document.activeElement === text && e.target instanceof Node && !composer.contains(e.target))
-      text.blur()
+  document.addEventListener('mousedown', (e) => {
+    if (document.activeElement === text && e.target instanceof Element && e.target.closest('main button, main [role=button], #compose button'))
+      e.preventDefault()
   })
-  compose.onmousedown = (e) => {
-    if (document.activeElement === text && e.target !== text) e.preventDefault()
-  }
   let width = 0
   new ResizeObserver(([entry]) => {
     if (entry.contentRect.width === width) return

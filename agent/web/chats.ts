@@ -1,12 +1,13 @@
-import { ChevronRight, CircleAlert, Clock3, createElement, FileText, Pencil, Pin, PinOff, Plus } from 'lucide'
+import { ChevronRight, CircleAlert, Clock3, createElement, Folder, MessagesSquare, Pencil, Pin, PinOff, Plus } from 'lucide'
 import { api, type Destinations, type Row, type Shortcut } from './connection'
 import { newChatRoute, selectChat } from './composer'
 import { hasDraft } from './drafts'
 import { pickDestination } from './newChat'
-import { $, button, dialog, el, icon, sheet, threadButton, threadLabel, toast } from './ui'
+import { $, button, dialog, el, icon, projectLabel, sheet, threadButton, threadLabel, toast } from './ui'
 
 const thread = $('#thread')
 const switchChat = $('#switch-chat')
+const choose = $('#choose-project')
 let destinations: Destinations | undefined
 let pins: Shortcut[] = []
 let rows: Row[] = []
@@ -46,10 +47,11 @@ export function renderChats(items: Row[], selected?: Row) {
   const route = newChatRoute()
   if (selected) {
     if (selected.session !== current?.session || selected.title !== current.title || selected.project !== current.project)
-      thread.replaceChildren(...threadLabel(selected.session, selected))
+      thread.replaceChildren(...threadLabel(selected.session, selected, true))
   } else if (route) {
-    thread.replaceChildren(...threadLabel(route.provider, { title: 'New chat', project: route.project }))
+    thread.replaceChildren(...threadLabel(route.provider, { title: 'New chat', project: route.project }, true))
   } else thread.textContent = 'Chats'
+  choose.hidden = !!selected || !!route || !destinations
   current = selected
   thread.hidden = !selected && !route
   refreshList?.()
@@ -57,7 +59,7 @@ export function renderChats(items: Row[], selected?: Row) {
 
 type Chat = Shortcut & { configuredProject: boolean }
 type Directory = { items: Chat[]; incomplete: boolean }
-const filters = ['All', 'Recent', 'Other'] as const
+const filters = ['Recent', 'All', 'Other'] as const
 type Filter = (typeof filters)[number]
 
 function age(updated: number) {
@@ -119,13 +121,27 @@ function folder(name: string, chats: Chat[], expanded: boolean) {
   return group
 }
 
-icon(switchChat, 'Chats', FileText)
+icon(choose, 'Choose a project', Folder)
+choose.append('Choose a project')
+choose.onclick = () => {
+  if (destinations) pickDestination(destinations)
+}
+icon(switchChat, 'Chats', MessagesSquare)
 switchChat.onclick = openChats
 thread.onclick = openChats
 
 function openChats() {
   const list = el('div', 'chat-list')
   const bar = el('div', 'chat-filters')
+  const search = el('input', 'search')
+  search.type = 'search'
+  search.placeholder = 'Search chats and projects'
+  search.setAttribute('aria-label', search.placeholder)
+  search.hidden = true
+  search.oninput = () => {
+    list.replaceChildren()
+    render()
+  }
   const cutoff = Date.now() - 12 * 60 * 60 * 1000
   let filter: Filter = 'Recent'
   let recent: Directory | undefined
@@ -153,13 +169,15 @@ function openChats() {
       list.append(el('h3', '', 'Latest'))
       for (const chat of latest) list.append(entry(chat, pinned.has(chat.key)))
     }
-    const remaining = pins.filter(p => !latest.some(chat => chat.key === p.key))
+    const query = search.hidden ? '' : search.value.trim().toLowerCase()
+    const matches = (item: Shortcut) => !query || (item.title + ' ' + projectLabel(item.project)).toLowerCase().includes(query)
+    const remaining = pins.filter(p => matches(p) && !latest.some(chat => chat.key === p.key))
     if (filter !== 'Other' && remaining.length) {
       list.append(el('h3', '', 'Pinned'))
       for (const pin of remaining) list.append(entry(chats.get(pin.key) || pin, true))
     }
     for (const chat of sorted) {
-      if (pinned.has(chat.key) || latest.includes(chat) || (filter === 'Recent' && chat.updated <= cutoff)) continue
+      if (!matches(chat) || pinned.has(chat.key) || latest.includes(chat) || (filter === 'Recent' && chat.updated <= cutoff)) continue
       if (!chat.configuredProject) other.push(chat)
       else if (filter !== 'Other') {
         if (!groups.has(chat.project)) groups.set(chat.project, [])
@@ -167,7 +185,8 @@ function openChats() {
       }
     }
     for (const [name, items] of groups) {
-      list.append(folder(name, items, expanded.get(name) ?? filter === 'Recent'))
+      const label = projectLabel(name)
+      list.append(folder(label, items, expanded.get(label) ?? (!!query || filter === 'Recent')))
     }
     if (other.length && filter !== 'Other') list.append(el('h3', '', 'Other'))
     for (const item of other) list.append(shortcut(item))
@@ -175,14 +194,14 @@ function openChats() {
     else if (data.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
     else if (!list.childElementCount) {
       const empty = { All: 'No chats', Recent: 'No chats in the last 12 hours', Other: 'No other chats' }
-      list.append(el('p', '', empty[filter]))
+      list.append(el('p', '', query ? 'No matching chats' : empty[filter]))
     }
     list.scrollTop = scroll
   }
 
   async function load(since: number) {
     const data: Directory = await api('directory', { since }).catch(() => ({ items: [], incomplete: true }))
-    if (!dialog.open || !list.isConnected) return
+    if (!dialog.open) return
     if (since) {
       recent = data
       if (filter === 'Recent') render()
@@ -196,6 +215,7 @@ function openChats() {
     const tab = button(name, () => {
       if (name === filter) return
       filter = name
+      search.hidden = filter !== 'All'
       for (const b of bar.children) b.ariaPressed = String(b === tab)
       list.replaceChildren()
       render()
@@ -210,10 +230,19 @@ function openChats() {
   }
   const start = button('New conversation', () => {
     if (!destinations) return toast('Waiting for Agent to connect.')
-    cleanup()
-    pickDestination(destinations, openChats)
-  }, Plus, true)
+    const scroll = list.scrollTop
+    pickDestination(destinations, () => {
+      show()
+      list.scrollTop = scroll
+      start.focus()
+    })
+  }, Plus)
+  start.append('New chat')
   start.className = 'new-chat'
+  function show() {
+    const title = sheet('Chats', bar, search, list)
+    title.lastElementChild!.before(start)
+  }
   let previous = ''
   refreshList = () => {
     const activity = rows.map(r => [r.id, r.title, r.state, !!r.approval, hasDraft(r.session)])
@@ -222,7 +251,7 @@ function openChats() {
     previous = signature
   }
   refreshList()
-  sheet('Chats', start, list, bar)
+  show()
   const timer = window.setInterval(() => {
     for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
   }, 30000)

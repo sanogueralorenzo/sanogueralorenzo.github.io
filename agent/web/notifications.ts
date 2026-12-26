@@ -37,7 +37,7 @@ export function notifications() {
   })
   function show(value: boolean) {
     enabled = value
-    const name = enabled ? 'Turn off notifications' : 'Notify me about results and approvals'
+    const name = enabled ? 'Turn off notifications' : 'Turn on notifications'
     icon(toggle, name, enabled ? BellOff : Bell)
     toggle.append(name)
     toggle.disabled = false

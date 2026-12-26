@@ -2,7 +2,7 @@ import claude from '@lobehub/icons-static-svg/icons/claude-color.svg'
 import codex from '@lobehub/icons-static-svg/icons/codex-color.svg'
 import gemini from '@lobehub/icons-static-svg/icons/gemini-color.svg'
 import type { Thread } from './connection'
-import { createElement, X, type IconNode } from 'lucide'
+import { ChevronDown, createElement, X, type IconNode } from 'lucide'
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
 export function el<K extends keyof HTMLElementTagNameMap>(name: K, cls = '', text = '') {
@@ -13,7 +13,8 @@ export function el<K extends keyof HTMLElementTagNameMap>(name: K, cls = '', tex
 }
 let timer = 0
 export function toast(error: unknown) {
-  const t = $('#toast')
+  const t = dialog.open ? $('#notice') : $('#toast')
+  $('#notice').hidden = $('#toast').hidden = true
   t.hidden = false
   t.textContent = error instanceof Error ? error.message : String(error)
   clearTimeout(timer)
@@ -31,9 +32,12 @@ export function button(label: string, action: () => unknown, symbol?: IconNode, 
   if (!symbol || showLabel) b.append(label)
   b.onclick = async () => {
     if (b.disabled) return
-    b.disabled = true
     try {
-      await action()
+      const result = action()
+      if (result instanceof Promise) {
+        b.disabled = true
+        await result
+      }
     } catch (err) {
       toast(err)
     } finally {
@@ -48,12 +52,25 @@ dialog.onclick = (e) => {
 }
 export function sheet(name: string, ...content: HTMLElement[]) {
   const title = el('div', 'title')
-  title.append(
-    el('h2', '', name),
-    button('Close', () => dialog.close(), X),
-  )
+  const heading = el('h2', '', name)
+  heading.id = 'sheet-title'
+  title.append(heading, button('Close', () => dialog.close(), X))
+  $('#notice').hidden = true
   $('#sheet').replaceChildren(title, ...content)
-  dialog.showModal()
+  if (!dialog.open) dialog.showModal()
+  else title.querySelector('button')!.focus()
+  return title
+}
+
+export function confirmAction(label: string, detail: string, action: () => unknown) {
+  const controls = el('div', 'choices')
+  const accept = button(label, async () => {
+    await action()
+    if (controls.isConnected) dialog.close()
+  })
+  accept.className = 'primary'
+  controls.append(button('Cancel', () => dialog.close()), accept)
+  sheet(label + '?', el('p', '', detail), controls)
 }
 export function edit(label: string, text: string, save: (value: string) => Promise<unknown>, maxLength = 32000) {
   const field = el('textarea')
@@ -63,10 +80,16 @@ export function edit(label: string, text: string, save: (value: string) => Promi
   field.setAttribute('aria-label', label)
   const submit = button('Save', async () => {
     await save(field.value)
-    dialog.close()
+    if (field.isConnected) dialog.close()
   })
   submit.className = 'primary'
   sheet(label, field, submit)
+  field.onkeydown = (event) => {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) {
+      event.preventDefault()
+      submit.click()
+    }
+  }
   field.focus()
 }
 
@@ -93,28 +116,31 @@ export function providerIcon(key: string) {
   return img
 }
 
-export function threadLabel(key: string, { title, project }: Thread) {
-  const name = el('span', '', title || 'Untitled conversation')
+export function projectLabel(project: string) {
+  return project === '~' ? 'Home folder' : project
+}
+
+export function threadLabel(key: string, { title, project }: Thread, header = false) {
+  const label = el('span', 'thread-label')
+  const name = el('span', 'thread-name', title || 'Untitled conversation')
   name.title = title
-  const mark = providerIcon(key)
-  const label: HTMLElement[] = [mark]
-  const account = mark.alt.split(' ').slice(1).join(' ')
-  if (account) {
-    const tag = el('small', 'account', account)
-    tag.setAttribute('aria-hidden', 'true')
-    label.push(tag)
+  const provider = providerIcon(key)
+  const account = provider.alt.split(' ').slice(1).join(' ')
+  const detail = [header ? provider.alt : account, projectLabel(project)].filter(Boolean).join(' · ')
+  const caption = el('small', 'thread-info', detail)
+  label.append(name)
+  if (detail) label.append(caption)
+  if (header) {
+    provider.alt = provider.title = ''
+    caption.prepend(provider)
+    return [label, createElement(ChevronDown)]
   }
-  label.push(name)
-  if (project) {
-    const folder = el('span', 'project', '· ' + project)
-    folder.title = project
-    label.push(folder)
-  }
-  return label
+  return [provider, label]
 }
 
 export function threadButton(key: string, thread: Thread, action: () => unknown) {
   const b = button('', action)
+  b.className = 'thread-button'
   b.append(...threadLabel(key, thread))
   return b
 }

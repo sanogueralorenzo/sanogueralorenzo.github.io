@@ -17,13 +17,13 @@ For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS en
 
 Agent opens on the latest exchange. Tap the microphone to dictate or the phone to call Codex in the selected chat. Speak over a reply to interrupt it. Mute with the mic or hang up with the red button or Escape. Switching chats or hiding the page ends the call.
 
-Tap the keyboard to write. Open **Chats** from the compact composer or the conversation title. **New conversation** lets you choose a provider and project before sending. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
+Tap the keyboard to write. Open **Chats** from the composer or the conversation title. Choose **New chat** to pick a provider and project. Tap the Agent logo to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 
-**Recent** shows the latest three chats, then pins and other chats from the last 12 hours. **All** starts with projects collapsed. **Other** lists unconfigured folders. A clock marks work in progress, an alert marks an approval request and a pencil marks a draft. Use **⋮ → Pin conversation** to pin a chat.
+**Recent** shows the latest three chats, then pins and other chats from the last 12 hours. Search by title or project in **All**. **Other** lists unconfigured folders. A clock marks work in progress, an alert marks an approval request and a pencil marks a draft. Use **⋮ → Pin conversation** to pin a chat.
 
-Tap a long prompt to expand its three-line preview. **Show history** opens earlier turns. Tap or hover over a reply for actions. Thumbs-up sends “Yes, go ahead.” The header activity indicator opens work in other chats. Tap a progress preview for the full update.
+Tap a long prompt to expand its three-line preview. **Show history** opens earlier turns. Use the controls below a reply to respond or copy it. Thumbs-up sends “Yes, go ahead.” The header activity indicator opens work in other chats. Tap a progress preview for the full update.
 
-Edit or remove queued follow-ups above the composer, or use the up arrow to steer the running Codex task. Type `/goal` followed by an objective to set a goal. Tap its title to edit, use the arrow to expand or clear it, or pause and resume from the row. Completed goals disappear from the row and remain available through `/goal`.
+Tap a queued follow-up to edit it or choose **Steer** to guide the running Codex task. Type `/goal` followed by an objective to set a goal. Tap its title to edit, use the arrow to expand or clear it, or pause and resume from the row. Completed goals disappear from the row and remain available through `/goal`.
 
 Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag. Agent leaves other sections and tags untouched. The installer adds the Claude Agent SDK for local tag changes.
 
@@ -33,7 +33,7 @@ Calls use the experimental Codex WebRTC protocol and require ChatGPT sign-in. On
 
 Enable result and approval notifications in Settings on each device. On iPhone or iPad, open Agent from the Home Screen first.
 
-Open the keyboard and tap **+** to attach a photo, video, recording or document. The mic dictates through ChatGPT with your Codex login. The square reviews a dictation and the arrow sends it. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
+Open the keyboard and tap **+** to attach a photo, video, recording or document. The mic dictates through ChatGPT with your Codex login. Tap **Review** to edit a dictation or the arrow to send it. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
 
 Tap a video attachment or local video link to play it inline. File links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. Use **Open on Mac** in the local browser, or download and share on supported devices. Playback links expire after an hour. Reopen the file to renew one.
 

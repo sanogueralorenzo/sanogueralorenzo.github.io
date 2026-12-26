@@ -1,4 +1,4 @@
-import { ArrowUp, Square, X } from 'lucide'
+import { ArrowUp, X } from 'lucide'
 import { clock } from './clock'
 import { api } from '../connection'
 import { button, el } from '../ui'
@@ -7,7 +7,7 @@ import { waveform } from './waveform'
 export async function record(
   mode: 'dictate' | 'attach',
   bar: HTMLElement,
-  signal: AbortSignal,
+  controller: AbortController,
   onStop: () => void,
 ) {
   if (!window.MediaRecorder) throw Error('Recording is unavailable in this browser.')
@@ -15,7 +15,9 @@ export async function record(
     MediaRecorder.isTypeSupported(t),
   )
   if (!type) throw Error('This browser cannot record a supported format.')
-  bar.replaceChildren(el('span', '', 'Starting microphone…'))
+  const { signal } = controller
+  const cancel = button('Cancel recording', () => controller.abort(), X)
+  bar.replaceChildren(cancel, el('span', '', 'Starting microphone…'))
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   let timer = 0
   let stopWaveform: (() => void) | undefined
@@ -34,12 +36,10 @@ export async function record(
       onStop()
     }
     signal.addEventListener('abort', () => stop(), { once: true })
-    bar.replaceChildren(
-      button('Cancel recording', () => stop(), X),
-      wave,
-      meter,
-      button(mode === 'dictate' ? 'Review dictation' : 'Attach recording', () => stop('review'), Square),
-    )
+    const review = button(mode === 'dictate' ? 'Review' : 'Attach', () => stop('review'))
+    review.setAttribute('aria-label', mode === 'dictate' ? 'Review dictation' : 'Attach recording')
+    review.className = 'review'
+    bar.replaceChildren(cancel, wave, meter, review)
     if (mode === 'dictate') {
       const arrow = button('Send dictation', () => stop('send'), ArrowUp)
       arrow.className = 'primary'

@@ -33,6 +33,7 @@ function promptText(text: string) {
   node.onclick = () => {
     if (!node.ariaExpanded || !getSelection()?.isCollapsed) return
     node.ariaExpanded = String(node.ariaExpanded !== 'true')
+    node.scrollIntoView({ block: 'nearest' })
   }
   node.onkeydown = (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -69,7 +70,6 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   const previousPrompt = previous?.querySelector<HTMLElement>('.prompt')
   if (text) bubble.append(previousPrompt?.textContent === text ? previousPrompt : promptText(text))
   const user = el('div', 'user')
-  user.dataset.message = 'user'
   if (row.canStop && row.codex)
     user.append(
       button(
@@ -110,26 +110,22 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       actions.append(like)
     }
     const assistant = el('div', 'assistant')
-    assistant.dataset.message = 'answer'
     assistant.append(body, actions)
     article.append(assistant)
   }
   if (row.error) article.append(el('p', 'error', row.error))
   if (approval) {
-    const panel = el('div', 'panel')
+    const panel = el('div', 'panel approval')
     const allow = button('Allow', () => call('approve', { approvalId: approval.id, allow: true }))
     allow.className = 'primary'
-    panel.append(
-      el('strong', '', 'Allow this action?'),
-      el('pre', '', approval.text),
-      allow,
-      button('Decline', () => call('approve', { approvalId: approval.id, allow: false })),
-    )
+    const choices = el('div', 'choices')
+    if (row.canStop) choices.append(button('Stop', () => call('stop'), Square, true))
+    choices.append(button('Decline', () => call('approve', { approvalId: approval.id, allow: false })), allow)
+    panel.append(el('strong', '', 'Allow this action?'), el('pre', '', approval.text), choices)
     article.append(panel)
   }
-  if (row.state !== 'ready') {
+  if (!approval && row.state !== 'ready') {
     const state = el('div', 'state')
-    state.dataset.message = 'state'
     state.setAttribute('role', 'status')
     const labels: Record<string, string> = {
       working: 'Working',
@@ -137,7 +133,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       reconnecting: 'Reconnecting',
       failed: 'Couldn’t finish',
     }
-    const progress = row.state === 'working' && !approval && row.progress?.trim()
+    const progress = row.state === 'working' && row.progress?.trim()
     if (progress) {
       const line = el('button', 'working', 'Working · ' + progress)
       line.type = 'button'
@@ -148,7 +144,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       }
       state.append(line)
     } else {
-      state.append(el('span', row.state, approval ? 'Waiting for approval' : labels[row.state]))
+      state.append(el('span', row.state, labels[row.state]))
     }
     if (row.canStop) state.append(button('Stop', () => call('stop'), Square, true))
     if (row.state === 'stopped' && row.turn)
