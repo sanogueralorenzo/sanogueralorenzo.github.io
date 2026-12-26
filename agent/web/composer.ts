@@ -17,7 +17,7 @@ import { $, button, el, icon, toast, dialog } from './ui'
 const touch = matchMedia('(pointer: coarse)')
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
-const call = $<HTMLButtonElement>('#voice')
+export const call = $<HTMLButtonElement>('#voice')
 const fileBox = $('#file'),
   mic = $<HTMLButtonElement>('#mic'),
   send = $<HTMLButtonElement>('#send')
@@ -253,6 +253,7 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   icon($('#cancel-new'), 'Cancel new chat', ArrowLeft)
   $('#cancel-new').onclick = cancelNewChat
   icon(call, 'Start voice call', Phone)
+  call.append(el('span', '', 'Call'))
   call.onclick = () => voice('call')
   icon(mic, 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)

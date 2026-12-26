@@ -1,6 +1,6 @@
-import { ChevronRight, CircleAlert, Clock3, createElement, Folder, Pencil, Pin, PinOff, Plus } from 'lucide'
+import { ArrowLeft, ChevronRight, CircleAlert, Clock3, createElement, Folder, LayoutGrid, Paperclip, Pencil, Pin, PinOff, Plus } from 'lucide'
 import { api, type Destinations, type Row, type Shortcut } from './connection'
-import { attachmentBar, newChatRoute, selectChat } from './composer'
+import { attachmentBar, call, newChatRoute, selectChat } from './composer'
 import { hasDraft } from './drafts'
 import { isUnread, updateUnread } from './unread'
 import { pickDestination } from './newChat'
@@ -118,7 +118,7 @@ choose.append('Choose a project')
 choose.onclick = () => {
   if (destinations) pickDestination(destinations)
 }
-icon(switchChat, 'Chats and attachments', Plus)
+icon(switchChat, 'Chats and actions', LayoutGrid)
 switchChat.onclick = openChats
 switchChat.setAttribute('aria-keyshortcuts', 'Control+k Meta+k')
 document.addEventListener('keydown', event => {
@@ -277,18 +277,35 @@ function openChats() {
   const start = button('New chat', () => create(), Plus, true)
   start.className = 'new-chat'
   const actions = el('div', 'chat-actions')
-  actions.append(attachmentBar())
+  const attachments = attachmentBar()
+  const attach = button('Attach', () => {
+    actions.replaceChildren(back, attachments)
+    back.focus({ preventScroll: true })
+  }, Paperclip, true)
+  const back = button('Back to actions', () => {
+    showActions()
+    attach.focus({ preventScroll: true })
+  }, ArrowLeft)
+  function showActions() {
+    actions.replaceChildren(start, call, attach, settings)
+  }
+  function cancel(event: Event) {
+    if (!back.isConnected) return
+    event.preventDefault()
+    back.click()
+  }
   function layout() {
     if (!list.isConnected) return
     const title = $('.title')
     const focused = document.activeElement === search
     if (mobile.matches) {
       list.after(title)
-      title.lastElementChild!.before(search, settings)
-      actions.prepend(start)
+      title.lastElementChild!.before(search)
+      showActions()
     } else {
       if (title.contains(search)) list.before(title, search)
       title.lastElementChild!.before(start)
+      actions.replaceChildren(attachments)
     }
     if (focused) search.focus({ preventScroll: true })
   }
@@ -306,12 +323,14 @@ function openChats() {
   refreshList()
   show()
   mobile.addEventListener('change', layout)
+  dialog.addEventListener('cancel', cancel)
   const timer = window.setInterval(() => {
     for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
   }, 30000)
   function cleanup() {
     clearInterval(timer)
     mobile.removeEventListener('change', layout)
+    dialog.removeEventListener('cancel', cancel)
     refreshList = undefined
     dialog.onclose = null
   }

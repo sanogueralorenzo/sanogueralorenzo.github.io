@@ -135,8 +135,11 @@ header #cancel-new {
   margin-left: -6px;
   padding: 6px;
 }
-#voice svg,
-#settings svg {
+header #voice span {
+  display: none;
+}
+header #voice svg,
+header #settings svg {
   width: 22px;
   height: 22px;
 }
@@ -959,6 +962,20 @@ dialog:has(.chat-list) {
   margin-top: 6px;
   padding-top: 8px;
 }
+.chat-actions > button {
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 52px;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.chat-actions:has(.attachments) > button {
+  flex: none;
+  width: 44px;
+}
 .attachments {
   display: flex;
   flex: 1;
@@ -995,19 +1012,13 @@ dialog:has(.chat-list) {
   min-width: var(--hit);
   border-radius: 24px;
 }
-.new-chat {
+.title .new-chat {
   font-weight: 550;
   font-size: 14px;
   padding-inline: 13px;
   color: var(--accent);
   background: var(--soft-accent);
   gap: 5px;
-}
-.chat-actions .new-chat {
-  padding-inline: 10px;
-  min-height: 44px;
-  border-radius: 24px;
-  white-space: nowrap;
 }
 .title:has(.search) {
   padding-left: 0;
@@ -1021,7 +1032,7 @@ dialog:has(.chat-list) {
   min-width: 44px;
   min-height: 44px;
 }
-.new-chat svg {
+.title .new-chat svg {
   width: 17px;
 }
 #sheet p {
@@ -1235,11 +1246,6 @@ dialog textarea {
   }
   #compose textarea {
     padding-block: 10px;
-  }
-}
-@media (max-width: 359px) {
-  .chat-actions .new-chat svg {
-    display: none;
   }
 }
 

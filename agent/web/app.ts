@@ -1,6 +1,6 @@
 import { Activity, CircleAlert, Clock3, EllipsisVertical, LogOut, RefreshCw, Settings } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
-import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from './composer'
+import { call, followChat, initComposer, newChatRoute, selectedSession, selectChat } from './composer'
 import { hasParkedDrafts } from './drafts'
 import { renderGoal } from './goal'
 import { renderQueues } from './queue'
@@ -105,12 +105,13 @@ function renderActivity() {
 }
 function layoutNavigation() {
   const cancel = $('#cancel-new')
-  const call = $('#voice')
   icon(settings, 'Settings', mobile.matches ? Settings : EllipsisVertical)
   if (mobile.matches) {
-    $('#mic').before(cancel, call)
+    $('#mic').before(cancel)
     $('#dock').append(active)
+    call.remove()
     settings.remove()
+    settings.append('Settings')
   } else {
     $('header').prepend(cancel)
     $('header').append(active, call, settings)
