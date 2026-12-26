@@ -4,11 +4,12 @@ import { attachmentBar, newChatRoute, selectChat } from './composer'
 import { hasDraft } from './drafts'
 import { isUnread, updateUnread } from './unread'
 import { pickDestination } from './newChat'
-import { $, button, dialog, el, icon, projectLabel, sheet, threadButton, threadLabel, toast } from './ui'
+import { $, button, dialog, el, icon, mobile, projectLabel, sheet, threadButton, threadLabel, toast } from './ui'
 
 const thread = $('#thread')
 const switchChat = $('#switch-chat')
 const choose = $('#choose-project')
+export const settings = $('#settings')
 let destinations: Destinations | undefined
 let pins: Shortcut[] = []
 let rows: Row[] = []
@@ -133,7 +134,7 @@ function openChats() {
   const search = el('input', 'search')
   search.type = 'search'
   search.autofocus = matchMedia('(pointer: fine)').matches
-  search.placeholder = 'Search chats and projects'
+  search.placeholder = 'Search chats'
   search.setAttribute('aria-label', search.placeholder)
   const cutoff = Date.now() - 12 * 60 * 60 * 1000
   const expanded = new Set<string>()
@@ -275,9 +276,25 @@ function openChats() {
 
   const start = button('New chat', () => create(), Plus, true)
   start.className = 'new-chat'
+  const actions = el('div', 'chat-actions')
+  actions.append(attachmentBar())
+  function layout() {
+    if (!list.isConnected) return
+    const title = $('.title')
+    const focused = document.activeElement === search
+    if (mobile.matches) {
+      list.after(title)
+      title.lastElementChild!.before(search, settings)
+      actions.prepend(start)
+    } else {
+      if (title.contains(search)) list.before(title, search)
+      title.lastElementChild!.before(start)
+    }
+    if (focused) search.focus({ preventScroll: true })
+  }
   function show() {
-    const title = sheet('Chats', search, list, attachmentBar())
-    title.lastElementChild!.before(start)
+    sheet('Chats', search, list, actions)
+    layout()
   }
   let previous = ''
   refreshList = () => {
@@ -288,11 +305,13 @@ function openChats() {
   }
   refreshList()
   show()
+  mobile.addEventListener('change', layout)
   const timer = window.setInterval(() => {
     for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
   }, 30000)
   function cleanup() {
     clearInterval(timer)
+    mobile.removeEventListener('change', layout)
     refreshList = undefined
     dialog.onclose = null
   }

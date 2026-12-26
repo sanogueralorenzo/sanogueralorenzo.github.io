@@ -1,18 +1,17 @@
-import { Activity, CircleAlert, Clock3, EllipsisVertical, LogOut, RefreshCw } from 'lucide'
+import { Activity, CircleAlert, Clock3, EllipsisVertical, LogOut, RefreshCw, Settings } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from './composer'
 import { hasParkedDrafts } from './drafts'
 import { renderGoal } from './goal'
 import { renderQueues } from './queue'
-import { pinAction, renderChats, setPins, setDestinations } from './chats'
+import { pinAction, renderChats, settings, setPins, setDestinations } from './chats'
 import { notifications } from './notifications'
 import { autoReload } from './updates'
 import { showReference } from './messages'
 import { bottom, renderConversation } from './conversation'
-import { $, icon, el, button, confirmAction, sheet, toast, dialog, threadButton } from './ui'
+import { $, icon, el, button, confirmAction, sheet, toast, dialog, mobile, threadButton } from './ui'
 
 const main = $('main'),
-  settings = $('#settings'),
   active = $('#active')
 let rows: Row[] = []
 let focused: Row | undefined
@@ -86,7 +85,7 @@ function renderActivity() {
   const approval = working.some((r) => r.approval)
   const label = approval ? 'Approval needed' : working.length + ' working'
   icon(active, label, approval ? CircleAlert : Activity)
-  active.append(el('span', '', label), el('small', '', String(working.length)))
+  active.append(label)
   active.onclick = () => {
     if (working.length === 1) return selectChat(working[0])
     sheet(
@@ -104,7 +103,19 @@ function renderActivity() {
     )
   }
 }
-icon(settings, 'Settings', EllipsisVertical)
+function layoutNavigation() {
+  const cancel = $('#cancel-new')
+  const call = $('#voice')
+  icon(settings, 'Settings', mobile.matches ? Settings : EllipsisVertical)
+  if (mobile.matches) {
+    $('#mic').before(cancel, call)
+    $('#dock').append(active)
+    settings.remove()
+  } else {
+    $('header').prepend(cancel)
+    $('header').append(active, call, settings)
+  }
+}
 settings.onclick = () => {
   const disconnect = button(
     'Disconnect this device',
@@ -130,6 +141,8 @@ settings.onclick = () => {
   )
 }
 function start() {
+  layoutNavigation()
+  mobile.addEventListener('change', layoutNavigation)
   main.hidden = $('footer').hidden = settings.hidden = false
   $('#pair').hidden = true
   const viewport = window.visualViewport

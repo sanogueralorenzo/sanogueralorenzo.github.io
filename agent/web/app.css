@@ -131,7 +131,7 @@ header button {
   min-width: var(--hit);
   min-height: var(--hit);
 }
-#cancel-new {
+header #cancel-new {
   margin-left: -6px;
   padding: 6px;
 }
@@ -173,10 +173,12 @@ body:has(#record:not([hidden])) #voice {
   font-size: 13px;
   color: var(--accent);
 }
-#active small {
-  display: none;
+#dock #active {
+  min-height: 44px;
+  gap: 8px;
+  font-weight: 550;
 }
-#settings {
+header #settings {
   margin-right: -8px;
 }
 main {
@@ -944,18 +946,23 @@ dialog:has(.chat-list) {
 #sheet {
   padding: 12px;
 }
-#sheet:has(> .search) {
+#sheet:has(.chat-actions) {
   display: flex;
   flex-direction: column;
   max-height: calc(var(--screen) - 34px);
   padding-inline: 8px;
 }
-.attachments {
+.chat-actions {
   display: flex;
-  justify-content: space-evenly;
+  align-items: center;
   border-top: 1px solid var(--edge);
   margin-top: 6px;
   padding-top: 8px;
+}
+.attachments {
+  display: flex;
+  flex: 1;
+  justify-content: space-evenly;
 }
 .attachments button {
   width: 44px;
@@ -988,13 +995,31 @@ dialog:has(.chat-list) {
   min-width: var(--hit);
   border-radius: 24px;
 }
-.title .new-chat {
+.new-chat {
   font-weight: 550;
   font-size: 14px;
   padding-inline: 13px;
   color: var(--accent);
   background: var(--soft-accent);
   gap: 5px;
+}
+.chat-actions .new-chat {
+  padding-inline: 10px;
+  min-height: 44px;
+  border-radius: 24px;
+  white-space: nowrap;
+}
+.title:has(.search) {
+  padding-left: 0;
+  margin: 4px 0 0;
+  gap: 2px;
+}
+.title:has(.search) h2 {
+  display: none;
+}
+.title:has(.search) button {
+  min-width: 44px;
+  min-height: 44px;
 }
 .new-chat svg {
   width: 17px;
@@ -1085,6 +1110,7 @@ dialog:has(.chat-list) {
   min-width: 44px;
 }
 .search {
+  min-width: 0;
   border: 1px solid var(--edge);
   border-radius: 20px;
   width: 100%;
@@ -1193,21 +1219,27 @@ dialog textarea {
     padding-block: calc(9px + env(safe-area-inset-top)) 7px;
     padding-left: 16px;
   }
-  #active span {
-    display: none;
-  }
-  #active small {
-    display: inline;
-    font-size: 13px;
-  }
   #conversation {
     padding-inline: 17px;
   }
   footer {
     padding-bottom: calc(10px + env(safe-area-inset-bottom));
   }
+}
+@media (max-width: 599px), (pointer: coarse) {
   dialog {
     margin: auto auto max(12px, env(safe-area-inset-bottom));
+  }
+  #compose {
+    --hit: 44px;
+  }
+  #compose textarea {
+    padding-block: 10px;
+  }
+}
+@media (max-width: 359px) {
+  .chat-actions .new-chat svg {
+    display: none;
   }
 }
 
