@@ -938,9 +938,13 @@ dialog::backdrop {
 }
 dialog:has(.chat-list) {
   width: min(480px, calc(100% - 24px));
+  max-width: none;
 }
 #sheet {
   padding: 12px;
+}
+#sheet:has(> .search) {
+  padding-inline: 8px;
 }
 .title {
   display: flex;
@@ -991,6 +995,7 @@ dialog:has(.chat-list) {
 #sheet > button,
 .chat-list > button,
 .chat-folder > button,
+.folder-header [aria-expanded],
 .pinned button:first-child {
   width: 100%;
   justify-content: flex-start;
@@ -1045,14 +1050,9 @@ dialog:has(.chat-list) {
 .folder-header [aria-expanded] {
   flex: 1;
   min-width: 0;
-  justify-content: flex-start;
-  font-size: 15px;
   font-weight: 600;
-  color: var(--ink);
-  padding-inline: 8px;
 }
 .folder-header svg {
-  width: 17px;
   color: var(--sub);
 }
 .folder-header [aria-expanded=true] svg {
@@ -1061,14 +1061,11 @@ dialog:has(.chat-list) {
 .folder-header [aria-label] {
   min-width: 44px;
 }
-.chat-folder > button {
-  padding-left: 32px;
-}
 .search {
   border: 1px solid var(--edge);
   border-radius: 20px;
   width: 100%;
-  padding: 8px 14px;
+  padding: 8px 10px;
   background: transparent;
   margin-block: 6px;
 }
