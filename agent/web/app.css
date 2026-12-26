@@ -794,6 +794,7 @@ footer {
   padding-bottom: 5px;
 }
 #composer {
+  anchor-name: --composer;
   order: -1;
   border: 1px solid var(--edge);
   border-radius: 27px;
@@ -813,10 +814,11 @@ footer {
 #compose {
   align-items: flex-end;
 }
-#switch-chat {
+#switch-chat,
+#chat-actions .unread {
   position: relative;
 }
-#switch-chat.unread::after,
+.unread::after,
 .unread-dot {
   width: 7px;
   height: 7px;
@@ -824,12 +826,19 @@ footer {
   background: var(--accent);
   border-radius: 50%;
 }
-#switch-chat.unread::after {
+.unread::after {
   content: '';
   position: absolute;
   top: calc(50% - 13px);
   left: calc(50% + 5px);
   box-shadow: 0 0 0 2px var(--paper);
+}
+#chat-actions .unread::after {
+  top: 3px;
+}
+body:has(#chat-actions:popover-open) #switch-chat {
+  color: var(--accent);
+  background: var(--soft-accent);
 }
 #compose textarea {
   flex: 1;
@@ -949,20 +958,29 @@ dialog:has(.chat-list) {
 #sheet {
   padding: 12px;
 }
-#sheet:has(.chat-actions) {
+#sheet:has(.search) {
   display: flex;
   flex-direction: column;
   max-height: calc(var(--screen) - 34px);
   padding-inline: 8px;
 }
-.chat-actions {
+#chat-actions {
+  position-anchor: --composer;
+  inset: auto 0 calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom));
+  bottom: calc(anchor(top) + 8px);
+  margin: 0 auto;
+  width: min(360px, calc(100% - 24px));
+  padding: 5px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  box-shadow: 0 4px 22px #16130f1f;
+}
+#chat-actions:popover-open {
   display: flex;
   align-items: center;
-  border-top: 1px solid var(--edge);
-  margin-top: 6px;
-  padding-top: 8px;
 }
-.chat-actions > button {
+#chat-actions > button {
   flex: 1;
   flex-direction: column;
   gap: 4px;
@@ -972,7 +990,7 @@ dialog:has(.chat-list) {
   font-weight: 500;
   color: var(--ink);
 }
-.chat-actions:has(.attachments) > button {
+#chat-actions:has(.attachments) > button {
   flex: none;
   width: 44px;
 }
@@ -980,6 +998,11 @@ dialog:has(.chat-list) {
   display: flex;
   flex: 1;
   justify-content: space-evenly;
+}
+#sheet > .attachments {
+  border-top: 1px solid var(--edge);
+  margin-top: 6px;
+  padding-top: 8px;
 }
 .attachments button {
   width: 44px;

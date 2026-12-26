@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, CircleAlert, Clock3, createElement, Folder, LayoutGrid, Paperclip, Pencil, Pin, PinOff, Plus } from 'lucide'
+import { ArrowLeft, ChevronRight, CircleAlert, Clock3, createElement, Folder, LayoutGrid, MessagesSquare, Paperclip, Pencil, Pin, PinOff, Plus } from 'lucide'
 import { api, type Destinations, type Row, type Shortcut } from './connection'
 import { attachmentBar, call, newChatRoute, selectChat } from './composer'
 import { hasDraft } from './drafts'
@@ -7,7 +7,9 @@ import { pickDestination } from './newChat'
 import { $, button, dialog, el, icon, mobile, projectLabel, sheet, threadButton, threadLabel, toast } from './ui'
 
 const thread = $('#thread')
-const switchChat = $('#switch-chat')
+const switchChat = $<HTMLButtonElement>('#switch-chat')
+const menu = $('#chat-actions')
+const chatsAction = button('Chats', openChats, MessagesSquare, true)
 const choose = $('#choose-project')
 export const settings = $('#settings')
 let destinations: Destinations | undefined
@@ -50,8 +52,10 @@ export function renderChats(items: Row[], selected?: Row) {
   const unread =
     rows.some(row => row.session !== selected?.session && isUnread(row.session, row.unread)) ||
     pins.some(pin => pin.key !== selected?.session && isUnread(pin.key, pin.unread))
-  switchChat.classList.toggle('unread', unread)
-  switchChat.ariaDescription = unread ? 'Unread replies' : null
+  for (const target of [switchChat, chatsAction]) {
+    target.classList.toggle('unread', unread)
+    target.ariaDescription = unread ? 'Unread replies' : null
+  }
   const route = newChatRoute()
   if (selected) {
     if (selected.session !== current?.session || selected.title !== current.title || selected.project !== current.project)
@@ -115,11 +119,40 @@ function shortcut(item: Shortcut) {
 
 icon(choose, 'Choose a project', Folder)
 choose.append('Choose a project')
-choose.onclick = () => {
-  if (destinations) pickDestination(destinations)
+function chooseProject() {
+  if (!destinations) return toast('Waiting for Agent to connect.')
+  pickDestination(destinations)
 }
+choose.onclick = chooseProject
 icon(switchChat, 'Chats and actions', LayoutGrid)
-switchChat.onclick = openChats
+const start = button('New chat', chooseProject, Plus, true)
+const attach = button('Attach', () => {
+  menu.replaceChildren(back, attachmentBar())
+  back.focus({ preventScroll: true })
+}, Paperclip, true)
+const back = button('Back to actions', () => {
+  showActions()
+  attach.focus({ preventScroll: true })
+}, ArrowLeft)
+function showActions() {
+  menu.replaceChildren(chatsAction, start, call, attach, settings)
+}
+chatsAction.autofocus = true
+menu.onbeforetoggle = event => {
+  if (event.newState === 'open') showActions()
+}
+menu.onclick = event => {
+  const target = event.target instanceof Element && event.target.closest('button')
+  if (target && target !== attach && target !== back) menu.hidePopover()
+}
+function layoutMenu() {
+  if (menu.matches(':popover-open')) menu.hidePopover()
+  switchChat.popoverTargetElement = mobile.matches ? menu : null
+  switchChat.ariaHasPopup = mobile.matches ? null : 'dialog'
+  switchChat.onclick = mobile.matches ? null : openChats
+}
+layoutMenu()
+mobile.addEventListener('change', layoutMenu)
 switchChat.setAttribute('aria-keyshortcuts', 'Control+k Meta+k')
 document.addEventListener('keydown', event => {
   if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return
@@ -184,7 +217,7 @@ function openChats() {
       show()
       list.scrollTop = scroll
       if (trigger instanceof HTMLButtonElement && trigger.isConnected) trigger.focus()
-      else start.focus()
+      else if (newChat.isConnected) newChat.focus()
     }, project)
   }
 
@@ -274,26 +307,9 @@ function openChats() {
     if (focused) list.querySelector<HTMLElement>('[data-focus-key="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true })
   }
 
-  const start = button('New chat', () => create(), Plus, true)
-  start.className = 'new-chat'
-  const actions = el('div', 'chat-actions')
+  const newChat = button('New chat', () => create(), Plus, true)
+  newChat.className = 'new-chat'
   const attachments = attachmentBar()
-  const attach = button('Attach', () => {
-    actions.replaceChildren(back, attachments)
-    back.focus({ preventScroll: true })
-  }, Paperclip, true)
-  const back = button('Back to actions', () => {
-    showActions()
-    attach.focus({ preventScroll: true })
-  }, ArrowLeft)
-  function showActions() {
-    actions.replaceChildren(start, call, attach, settings)
-  }
-  function cancel(event: Event) {
-    if (!back.isConnected) return
-    event.preventDefault()
-    back.click()
-  }
   function layout() {
     if (!list.isConnected) return
     const title = $('.title')
@@ -301,16 +317,17 @@ function openChats() {
     if (mobile.matches) {
       list.after(title)
       title.lastElementChild!.before(search)
-      showActions()
+      newChat.remove()
+      attachments.remove()
     } else {
       if (title.contains(search)) list.before(title, search)
-      title.lastElementChild!.before(start)
-      actions.replaceChildren(attachments)
+      title.lastElementChild!.before(newChat)
+      list.after(attachments)
     }
     if (focused) search.focus({ preventScroll: true })
   }
   function show() {
-    sheet('Chats', search, list, actions)
+    sheet('Chats', search, list)
     layout()
   }
   let previous = ''
@@ -323,14 +340,12 @@ function openChats() {
   refreshList()
   show()
   mobile.addEventListener('change', layout)
-  dialog.addEventListener('cancel', cancel)
   const timer = window.setInterval(() => {
     for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
   }, 30000)
   function cleanup() {
     clearInterval(timer)
     mobile.removeEventListener('change', layout)
-    dialog.removeEventListener('cancel', cancel)
     refreshList = undefined
     dialog.onclose = null
   }
