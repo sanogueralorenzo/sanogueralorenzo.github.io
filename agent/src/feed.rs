@@ -269,6 +269,9 @@ impl Store {
         let session = self.threads.get(&row.key);
         let thread = session.filter(|_| current);
         let turn = thread.and_then(|t| t.turn.as_ref());
+        let goal = thread
+            .and_then(|t| t.goal.as_ref())
+            .filter(|g| g.status != "complete");
         let state = if thread.is_some_and(|t| t.needs_sync()) {
             "reconnecting"
         } else {
@@ -289,7 +292,7 @@ impl Store {
             "steers":row.steers,"turn":turn.map(|r|&r.id),
             "approval":turn.and_then(|r|r.approvals.front()).map(|a|json!({"id":a.id,"text":a.text})),
             "queue":turn.and_then(|r|r.queue.as_ref()),"recovery":thread.and_then(|t|t.recovery.as_ref()),
-            "codex":row.key.starts_with("codex"),"goal":thread.and_then(|t|t.goal.as_ref()),
+            "codex":row.key.starts_with("codex"),"goal":goal,
             "canStop":turn.is_some_and(Turn::can_stop),"parent":row.parent,"created":row.created});
         if since == 0 || row.answered > since || row.answer.is_empty() {
             data["answer"] = json!(row.answer);

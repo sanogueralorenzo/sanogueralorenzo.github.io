@@ -56,22 +56,20 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     const bar = el('div', 'panel')
     const controls = el('div', 'actions')
     const change = (action: string, text?: string) => call(action, { expectedGoal: goal, text })
-    if (goal.status !== 'complete') {
-      const active = goal.status === 'active'
-      controls.append(
-        button(
-          active ? 'Pause goal' : 'Resume goal',
-          () => change(active ? 'pauseGoal' : 'resumeGoal'),
-          active ? Pause : Play,
-        ),
-        button(
-          'Edit goal',
-          () => edit('Edit goal', goal.objective, (v) => change('editGoal', v)),
-          Pencil,
-        ),
-      )
-    }
-    controls.append(button('Clear goal', () => change('clearGoal'), Trash2))
+    const active = goal.status === 'active'
+    controls.append(
+      button(
+        active ? 'Pause goal' : 'Resume goal',
+        () => change(active ? 'pauseGoal' : 'resumeGoal'),
+        active ? Pause : Play,
+      ),
+      button(
+        'Edit goal',
+        () => edit('Edit goal', goal.objective, (v) => change('editGoal', v)),
+        Pencil,
+      ),
+      button('Clear goal', () => change('clearGoal'), Trash2),
+    )
     bar.append(el('strong', '', 'Goal · ' + goal.status), el('div', '', goal.objective), controls)
     article.append(bar)
   }
