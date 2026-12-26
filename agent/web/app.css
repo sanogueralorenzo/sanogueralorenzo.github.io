@@ -5,6 +5,7 @@
 }
 :root {
   color-scheme: light dark;
+  -webkit-tap-highlight-color: transparent;
   --paper: #fffefa;
   --ink: #25251f;
   --sub: #706e65;
@@ -89,8 +90,12 @@ svg {
     background: var(--muted);
     color: var(--ink);
   }
+  .queued button:hover,
+  .compact #compose button:hover {
+    background: var(--edge);
+  }
 }
-button:active {
+:is(button, a, summary, [role=button]):active {
   opacity: 0.68;
 }
 button.primary {
@@ -354,7 +359,6 @@ article:has(> :is(.assistant, .state):last-child) {
 @media (hover: none) {
   [data-message] {
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
   [data-message]:not(.revealed, :has(button:focus-visible, .working[aria-expanded='true'])) {
     .actions {
@@ -765,9 +769,6 @@ footer {
   width: 30px;
   min-height: 30px;
 }
-.queued button:hover {
-  background: var(--edge);
-}
 .queued svg {
   width: 15px;
   height: 15px;
@@ -817,7 +818,7 @@ footer {
 .compact #compose #voice {
   color: var(--accent);
 }
-.compact #compose button:is(:hover, :focus-visible) {
+.compact #compose button:focus-visible {
   background: var(--edge);
 }
 .compact #compose :is(#attach, textarea),
@@ -984,7 +985,6 @@ dialog:has(.chat-list) {
 .chat-list button {
   display: flex;
   min-height: 44px;
-  -webkit-tap-highlight-color: transparent;
 }
 .chat-list > button,
 .chat-list details button,
