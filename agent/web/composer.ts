@@ -21,6 +21,7 @@ const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
 const call = $<HTMLButtonElement>('#voice')
 const fileBox = $('#file'),
+  mic = $<HTMLButtonElement>('#mic'),
   send = $<HTMLButtonElement>('#send')
 let targetChanged: (row?: Row) => void
 let preview = ''
@@ -36,6 +37,7 @@ function resizeInput() {
 }
 function refresh() {
   send.hidden = !text.value.trim() && !draft.file
+  mic.hidden = !send.hidden
   send.disabled = !!draft.sending
   resizeInput()
   saveDraft()
@@ -229,10 +231,10 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   icon($('#attach'), 'Add attachment', Plus)
   icon(call, 'Start voice call', Phone)
   call.onclick = () => voice('call')
-  icon($('#mic'), 'Dictate', Mic)
+  icon(mic, 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
   showDraft()
-  $('#mic').onclick = () => voice('dictate')
+  mic.onclick = () => voice('dictate')
   $('#attach').onclick = () =>
     sheet(
       'Add attachment',
