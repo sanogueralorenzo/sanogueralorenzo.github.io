@@ -98,7 +98,7 @@ svg {
     color: var(--ink);
   }
   .queued button:hover,
-  .compact #compose button:hover {
+  .compact #compose button:not(.primary):hover {
     background: var(--edge);
   }
 }
@@ -296,7 +296,7 @@ article {
   padding-block: 12px;
   overflow-wrap: anywhere;
 }
-article:has(> :is(.answer, .state):last-child) {
+article:has(> :is(.answer, .working, .state):last-child) {
   padding-bottom: 0;
 }
 .bubble {
@@ -347,11 +347,10 @@ article:has(> :is(.answer, .state):last-child) {
   width: 17px;
   height: 17px;
 }
-.state {
+.working {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   color: var(--sub);
-  font-size: 14px;
 }
 .working:before,
 #record span:before {
@@ -359,12 +358,14 @@ article:has(> :is(.answer, .state):last-child) {
   display: inline-block;
   width: 7px;
   height: 7px;
+  flex-shrink: 0;
   background: var(--accent);
   border-radius: 100%;
   vertical-align: middle;
   margin-right: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .working:before,
   #record span:not(.voice-status):before {
     animation: pulse 1.5s infinite;
   }
@@ -375,30 +376,34 @@ article:has(> :is(.answer, .state):last-child) {
   }
 }
 .state {
-  width: 100%;
+  display: flex;
+  align-items: center;
+  color: var(--sub);
+  font-size: 14px;
   gap: 8px;
   min-height: var(--hit);
 }
-article > .bubble + :is(.answer, .state) {
+article > .bubble + :is(.answer, .working, .state) {
   margin-top: 16px;
 }
-.state > button.working {
+.working button {
   flex: 1;
   display: block;
   min-width: 0;
   text-align: left;
-  padding: 6px 0;
+  padding: 0;
   background: none;
-  color: var(--sub);
+  color: inherit;
+  font: inherit;
   border-radius: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.state > button.working[aria-expanded='true'] {
+.working button[aria-expanded='true'] {
   white-space: pre-wrap;
 }
-.state > button:not(.working) {
+.state > button {
   margin-left: auto;
   color: var(--ink);
   background: var(--muted);
@@ -435,9 +440,6 @@ article > .bubble + :is(.answer, .state) {
   min-height: var(--hit);
   padding-inline: 14px;
   border-radius: 24px;
-}
-.choices button:first-child:nth-last-child(3) {
-  margin-right: auto;
 }
 .error {
   color: var(--accent);
@@ -790,7 +792,7 @@ footer {
   justify-content: center;
   gap: 0;
 }
-.compact #compose button {
+.compact #compose button:not(.primary) {
   width: 52px;
   height: 48px;
   border-radius: 24px;
@@ -825,7 +827,7 @@ footer {
 }
 .compact #compose :is(#attach, textarea),
 #composer:not(.compact) #keyboard,
-#compose:has(#send:not([hidden])) #voice {
+#compose:has(.primary:not([hidden])) #voice {
   display: none;
 }
 #compose textarea {
@@ -857,8 +859,16 @@ input::placeholder {
   font-weight: 500;
 }
 #record .primary,
-#send {
+#compose .primary {
   width: var(--hit);
+}
+.compact #stop {
+  margin: 4px 6px;
+}
+#stop svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
 }
 #record {
   min-height: 36px;

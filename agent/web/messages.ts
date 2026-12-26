@@ -1,4 +1,4 @@
-import { Play, Square } from 'lucide'
+import { Play } from 'lucide'
 import { button, el, sheet, previewText } from './ui'
 import { deliver } from './composer'
 import { api, type Row } from './connection'
@@ -87,34 +87,29 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     const allow = button('Allow', () => call('approve', { approvalId: approval.id, allow: true }))
     allow.className = 'primary'
     const choices = el('div', 'choices')
-    if (row.canStop) choices.append(button('Stop', () => call('stop'), Square, true))
     choices.append(button('Decline', () => call('approve', { approvalId: approval.id, allow: false })), allow)
     panel.append(el('strong', '', 'Allow this action?'), el('pre', '', approval.text), choices)
     article.append(panel)
-  }
-  if (!approval && row.state !== 'ready') {
-    const state = el('div', 'state')
-    state.setAttribute('role', 'status')
-    const labels: Record<string, string> = {
-      working: 'Working',
-      stopped: 'Stopped',
-      reconnecting: 'Reconnecting',
-      failed: 'Couldn’t finish',
-    }
-    const progress = row.state === 'working' && row.progress?.trim()
+  } else if (row.state === 'working') {
+    const pending = el('div', 'working')
+    pending.setAttribute('role', 'status')
+    const progress = row.progress?.trim()
     if (progress) {
-      const line = el('button', 'working', 'Working · ' + progress)
+      const line = el('button', '', 'Working · ' + progress)
       line.type = 'button'
-      line.ariaExpanded = previous?.querySelector('.working')?.ariaExpanded || 'false'
+      line.ariaExpanded = previous?.querySelector('.working button')?.ariaExpanded || 'false'
       line.onclick = () => {
         line.ariaExpanded = String(line.ariaExpanded !== 'true')
-        if (line.ariaExpanded === 'true') state.scrollIntoView({ block: 'nearest' })
+        if (line.ariaExpanded === 'true') pending.scrollIntoView({ block: 'nearest' })
       }
-      state.append(line)
-    } else {
-      state.append(el('span', row.state, labels[row.state]))
-    }
-    if (row.canStop) state.append(button('Stop', () => call('stop'), Square, true))
+      pending.append(line)
+    } else pending.textContent = 'Working'
+    article.append(pending)
+  } else if (row.state !== 'ready') {
+    const state = el('div', 'state')
+    state.setAttribute('role', 'status')
+    const label = row.state === 'stopped' ? 'Stopped' : row.state === 'reconnecting' ? 'Reconnecting' : 'Couldn’t finish'
+    state.append(el('span', row.state, label))
     if (row.state === 'stopped' && row.turn)
       state.append(
         button('Continue', () => deliver('send', { key: id, text: 'Continue.' }), Play, true),
