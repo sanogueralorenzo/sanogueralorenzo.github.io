@@ -45,7 +45,7 @@ pub struct Turn {
     pub question: String,
     pub steers: Vec<String>,
     pub answer: String,
-    pub progress: String,
+    pub progress: Vec<String>,
     pub images: Vec<Image>,
     pub busy: bool,
     pub stopped: bool,
@@ -124,7 +124,7 @@ impl Thread {
     pub fn finish(&mut self, error: &str, stopped: bool) {
         if let Some(t) = self.turn.as_mut().filter(|t| t.busy) {
             t.busy = false;
-            t.progress = String::new();
+            t.progress.clear();
             t.stopped = stopped;
             t.error = error.into();
             if stopped {

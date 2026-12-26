@@ -61,6 +61,8 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
   }
   const switched = row.session !== previous?.session
   const changed = switched || row.id !== previous?.id
+  const updated = changed || previous?.answer !== row.answer ||
+    previous?.progress !== row.progress || previous?.state !== row.state
   const follow = switched || force || nearBottom()
   if (changed) {
     if (!switched && previous?.state === 'ready' && row.previous === previous.id && current.firstElementChild) {
@@ -75,12 +77,12 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
   if (previous !== row) {
     const old = changed ? undefined : current.querySelector('article') || undefined
     const parent = previous?.id === row.parent ? previous : undefined
-    current.replaceChildren(message(row, parent, old, previous?.answer === row.answer))
+    current.replaceChildren(message(row, parent, old, !updated))
   }
   if (follow && (previous !== row || force)) {
     bottom()
     const answer = current.querySelector('.answer')
-    if (answer && (changed || previous?.answer !== row.answer)) {
+    if (answer && updated) {
       const offset = answer.getBoundingClientRect().top - main.getBoundingClientRect().top
       if (offset < 0) main.scrollTop += offset
     }

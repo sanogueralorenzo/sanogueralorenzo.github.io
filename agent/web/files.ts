@@ -101,7 +101,7 @@ export function linkFiles(answer: HTMLElement, key: string) {
   const linked = new Set<string>()
   for (const link of answer.querySelectorAll('a')) {
     const path = link.getAttribute('href') || ''
-    if (local(path)) {
+    if (key && local(path)) {
       linked.add(path)
       link.replaceWith(fileLink(key, path, link.textContent || path))
     } else if (!/^https?:\/\//i.test(path)) link.removeAttribute('href')
@@ -110,6 +110,7 @@ export function linkFiles(answer: HTMLElement, key: string) {
       link.rel = 'noopener noreferrer'
     }
   }
+  if (!key) return
   for (const node of answer.querySelectorAll('code, p')) {
     if (node.closest('pre, a') || node.childElementCount) continue
     const text = node.textContent.trim()

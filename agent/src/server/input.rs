@@ -19,6 +19,7 @@ pub enum Action {
     MarkRead,
     Pin,
     Message,
+    Progress,
     Image,
     File,
     OpenFile,

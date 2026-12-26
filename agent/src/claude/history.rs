@@ -74,10 +74,7 @@ pub(super) fn message(entry: &Value, title: &mut String, cwd: &mut String) -> Op
     {
         *title = crate::turn::title(name);
     }
-    if entry["isSidechain"] == true
-        || entry["isMeta"] == true
-        || entry["message"]["stop_reason"] == "tool_use"
-    {
+    if entry["isSidechain"] == true || entry["isMeta"] == true {
         return None;
     }
     let content = &entry["message"]["content"];
@@ -149,6 +146,10 @@ async fn read(
                 && !current.question.is_empty()
                 && let Some(uuid) = entry["uuid"].as_str()
             {
+                if entry["message"]["stop_reason"] == "tool_use" {
+                    current.progress.push(text);
+                    continue;
+                }
                 if before.as_deref() == Some(uuid) {
                     current = Turn::default();
                     break;

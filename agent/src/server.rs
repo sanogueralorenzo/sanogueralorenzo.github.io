@@ -221,6 +221,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
                 .prepare(&host, &row, &input, local, host.access.device(&token))
                 .await?
         }
+        Action::Progress => json!(host.progress(&input.key).await?),
         Action::Message => {
             let row = host.reference(&input.key).await?;
             json!({"text":row.text,"answer":row.answer})

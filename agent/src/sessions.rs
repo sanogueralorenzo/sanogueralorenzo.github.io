@@ -193,6 +193,9 @@ impl Host {
                 if run.answer.is_empty() {
                     run.answer = std::mem::take(&mut old.answer);
                 }
+                if run.busy && run.progress.is_empty() {
+                    run.progress = std::mem::take(&mut old.progress);
+                }
                 run.approvals = std::mem::take(&mut old.approvals);
             }
             t.session.busy = run.busy;

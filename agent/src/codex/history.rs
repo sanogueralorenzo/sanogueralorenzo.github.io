@@ -109,8 +109,8 @@ impl Turn {
             Item::AgentMessage { text, phase } => {
                 if phase.as_deref() != Some("commentary") {
                     self.answer = text;
-                } else if self.busy && !text.trim().is_empty() {
-                    self.progress = text;
+                } else if !text.trim().is_empty() {
+                    self.progress.push(text);
                 }
             }
             Item::ImageGeneration { id, status } if status == "completed" => {
@@ -282,7 +282,10 @@ impl Codex {
             query["cursor"] = next.into();
         }
         ensure!(
-            !turn.question.is_empty() || !turn.answer.is_empty() || !turn.images.is_empty(),
+            !turn.question.is_empty()
+                || !turn.answer.is_empty()
+                || !turn.images.is_empty()
+                || !turn.progress.is_empty(),
             "Missing turn."
         );
         Ok(turn)

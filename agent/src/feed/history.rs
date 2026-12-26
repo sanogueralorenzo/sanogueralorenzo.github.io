@@ -360,21 +360,38 @@ impl Host {
         anyhow::bail!("Original message unavailable.")
     }
 
+    async fn exchange(&self, key: &str, turn: &str) -> Result<Turn> {
+        let (provider, session) = key.split_once(':').context("Missing provider.")?;
+        if let Some(api) = self.codex.get(provider) {
+            return api.exchange(session, turn).await;
+        }
+        let config = self
+            .config
+            .providers
+            .get(provider)
+            .context("Provider unavailable.")?;
+        claude::exchange(&config.home, session, turn).await
+    }
+
+    pub async fn progress(&self, id: &str) -> Result<Vec<String>> {
+        let (key, turn) = {
+            let store = self.store.lock();
+            let row = store.feed.row(id)?;
+            if row.active()
+                && let Some(run) = store.threads.get(&row.key).and_then(|t| t.turn.as_ref())
+                && run.id == row.turn
+            {
+                return Ok(run.progress.clone());
+            }
+            (row.key.clone(), row.turn.clone())
+        };
+        Ok(self.exchange(&key, &turn).await?.progress)
+    }
+
     pub async fn message(&self, id: &str) -> Result<Row> {
         let mut row = self.store.lock().feed.row(id)?.clone();
         if row.unloaded {
-            let (provider, session) = row.key.split_once(':').context("Missing provider.")?;
-            let turn = if let Some(api) = self.codex.get(provider) {
-                api.exchange(session, &row.turn).await?
-            } else {
-                let config = self
-                    .config
-                    .providers
-                    .get(provider)
-                    .context("Provider unavailable.")?;
-                claude::exchange(&config.home, session, &row.turn).await?
-            };
-            row.content(turn);
+            row.content(self.exchange(&row.key, &row.turn).await?);
         }
         Ok(row)
     }

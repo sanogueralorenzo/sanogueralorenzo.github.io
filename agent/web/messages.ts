@@ -3,6 +3,7 @@ import { button, el, sheet, previewText } from './ui'
 import { deliver } from './composer'
 import { api, type Row } from './connection'
 import { fileLink } from './files'
+import { enableProgress } from './progress'
 import { markdown, nativeImage } from './format'
 
 export async function showReference(id: string, quote = '') {
@@ -71,10 +72,17 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   if (text) bubble.append(previousPrompt?.textContent === text ? previousPrompt : promptText(text))
   if (text || row.file) article.append(bubble)
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
-  const hasAnswer = answer || row.images.includes('generated')
-  if (hasAnswer) {
-    const body =
-      (sameAnswer && previous?.querySelector<HTMLElement>('.answer')) || markdown(answer, id)
+  const working = row.state === 'working' && !approval
+  if (working || answer || row.images.includes('generated')) {
+    const cached = sameAnswer && previous?.querySelector<HTMLElement>('.answer')
+    const body = cached || (working ? markdown(row.progress || 'Working', '') : markdown(answer, id))
+    if (!cached) {
+      if (working) {
+        body.classList.add('working')
+        body.setAttribute('role', 'status')
+      }
+      enableProgress(body, row)
+    }
     row.images.forEach((kind, index) => {
       if (kind === 'generated' && !body.querySelector('[data-image="' + index + '"]'))
         body.append(nativeImage(id, index))
@@ -90,22 +98,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     choices.append(button('Decline', () => call('approve', { approvalId: approval.id, allow: false })), allow)
     panel.append(el('strong', '', 'Allow this action?'), el('pre', '', approval.text), choices)
     article.append(panel)
-  } else if (row.state === 'working') {
-    const pending = el('div', 'working')
-    pending.setAttribute('role', 'status')
-    const progress = row.progress?.trim()
-    if (progress) {
-      const line = el('button', '', 'Working · ' + progress)
-      line.type = 'button'
-      line.ariaExpanded = previous?.querySelector('.working button')?.ariaExpanded || 'false'
-      line.onclick = () => {
-        line.ariaExpanded = String(line.ariaExpanded !== 'true')
-        if (line.ariaExpanded === 'true') pending.scrollIntoView({ block: 'nearest' })
-      }
-      pending.append(line)
-    } else pending.textContent = 'Working'
-    article.append(pending)
-  } else if (row.state !== 'ready') {
+  } else if (!working && row.state !== 'ready') {
     const state = el('div', 'state')
     state.setAttribute('role', 'status')
     const label = row.state === 'stopped' ? 'Stopped' : row.state === 'reconnecting' ? 'Reconnecting' : 'Couldn’t finish'

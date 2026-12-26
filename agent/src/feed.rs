@@ -288,7 +288,7 @@ impl Store {
                     .any(|r| r.key == row.key && r.id != row.id));
         let (project, configured) = config.project_label(&row.cwd);
         let mut data = json!({"id":row.id,"earlier":earlier,"previous":row.previous,"session":row.key,"unread":session.and_then(|s| s.session.unread.as_deref()),"project":project,"configuredProject":configured,"title":session.map(|t|&t.session.title),
-            "progress":turn.filter(|t|t.busy).map(|t|&t.progress),"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
+            "progress":turn.filter(|t|t.busy).and_then(|t|t.progress.last()),"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
             "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
             "steers":row.steers,"turn":turn.map(|r|&r.id),
             "approval":turn.and_then(|r|r.approvals.front()).map(|a|json!({"id":a.id,"text":a.text})),
