@@ -40,10 +40,12 @@
   min-height: 44px;
   color: var(--ink);
   font-size: var(--label);
+  overflow-wrap: normal;
 }
 .model-setting span {
   margin-left: auto;
   text-align: right;
+  overflow-wrap: anywhere;
   color: var(--sub);
 }
 .model-setting svg:last-child,
@@ -251,15 +253,9 @@ dialog:has(.chat-list) {
 .folder-header [aria-expanded=true] svg {
   transform: rotate(90deg);
 }
-.folder-header [aria-label] {
-  min-width: 44px;
-}
 .pinned {
   display: flex;
   align-items: center;
-}
-.pinned button:last-child {
-  flex: 0 0 44px;
 }
 .chat-list [aria-current] {
   background: var(--soft-accent);

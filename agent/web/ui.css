@@ -85,6 +85,7 @@ button {
 }
 button:disabled {
   opacity: 0.5;
+  cursor: default;
 }
 svg {
   width: var(--icon-size);
@@ -96,12 +97,12 @@ svg > * {
   vector-effect: non-scaling-stroke;
 }
 @media (hover: hover) {
-  button:hover {
-    background: var(--muted);
+  button:hover:where(:enabled) {
+    background-color: var(--muted);
     color: var(--ink);
   }
 }
-:is(button, a, [role=button]):active {
+:is(button:enabled, a, [role=button]):active {
   opacity: 0.68;
 }
 button.primary {
@@ -253,11 +254,6 @@ dialog::backdrop {
 .title h2 {
   margin: 4px auto 4px 0;
 }
-.title button {
-  min-height: 44px;
-  min-width: 44px;
-  border-radius: 24px;
-}
 #sheet p {
   margin: 10px;
 }
@@ -273,6 +269,19 @@ dialog::backdrop {
   min-height: 44px;
   text-align: left;
   border-radius: 14px;
+}
+:is(.message-input, #record, .attachments) button:not(.attach),
+#file button,
+.title button,
+.folder-header button[aria-label],
+.pinned button:last-child {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 6px solid transparent;
+  border-radius: 50%;
+  background-clip: padding-box;
 }
 #sheet > button,
 .chat-list > button,

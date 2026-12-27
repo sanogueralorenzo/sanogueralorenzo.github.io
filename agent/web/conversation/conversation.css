@@ -64,14 +64,19 @@ article:has(> :is(.answer, .state, .stop):last-child) {
   color: var(--sub);
 }
 button.stop {
+  --icon-size: var(--icon-small);
   width: var(--hit);
   height: var(--hit);
+  flex: none;
   padding: 0;
+  border: 4px solid transparent;
   border-radius: 50%;
+  background-clip: padding-box;
 }
 .choices .stop {
   margin-left: -10px;
   margin-right: auto;
+  padding: 0;
 }
 .stop svg {
   fill: currentColor;
@@ -83,7 +88,19 @@ article > .stop {
   margin: 0 4px 0 auto;
   font-size: inherit;
   color: var(--ink);
-  background: radial-gradient(circle, var(--muted) 12.5px, transparent 13.5px);
+  background-image: radial-gradient(circle, var(--muted) 12.5px, transparent 13.5px);
+}
+@media (hover: hover) {
+  button.stop:enabled:hover {
+    background: var(--edge) padding-box;
+  }
+  .language button:enabled:hover,
+  .state > button:enabled:hover {
+    background-color: var(--edge);
+  }
+  #jump:hover {
+    background-color: var(--muted);
+  }
 }
 .working:has(+ .stop) > p:last-child {
   display: inline;

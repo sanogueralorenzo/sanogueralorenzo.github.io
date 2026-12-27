@@ -25,10 +25,12 @@
   font-size: var(--label);
 }
 @media (hover: hover) {
-  #activity button.activity-text:hover {
+  #activity button.activity-text:enabled:hover {
     background: var(--edge) padding-box;
   }
-  .activity-text ~ button:hover svg {
+  .activity-text ~ button:enabled:hover svg,
+  #file button:enabled:hover,
+  .attachments button:enabled:hover {
     background-color: var(--edge);
   }
 }
@@ -83,6 +85,13 @@
   padding: calc((32px - var(--icon-size)) / 2);
   border-radius: 50%;
 }
+.activity-text ~ button:focus-visible {
+  outline: none;
+}
+.activity-text ~ button:focus-visible svg {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .goal-toggle {
   --icon-size: var(--icon-small);
 }
@@ -123,15 +132,6 @@
 .short .message-input textarea {
   max-height: 88px;
 }
-:is(.message-input, #record, .attachments) button:not(.attach) {
-  flex: none;
-  width: var(--hit);
-  height: var(--hit);
-  padding: 0;
-  border: calc((var(--hit) - 32px) / 2) solid transparent;
-  border-radius: 50%;
-  background-clip: padding-box;
-}
 #record span,
 #file span {
   flex: 1;
@@ -146,10 +146,11 @@
   border-radius: 18px;
   margin-bottom: 5px;
   color: var(--sub);
-  padding: 4px 4px 4px 12px;
+  padding-left: 12px;
 }
 #file img {
   height: 54px;
+  margin-block: 4px;
   max-width: 80px;
   object-fit: cover;
   border-radius: 10px;
@@ -160,7 +161,6 @@
   height: 40px;
 }
 .attachments {
-  --hit: 44px;
   display: flex;
   flex: 1;
   justify-content: space-evenly;
@@ -168,11 +168,6 @@
 .attachments button {
   color: var(--ink);
   background-color: var(--muted);
-}
-@media (hover: hover) {
-  .attachments button:hover {
-    background-color: var(--edge);
-  }
 }
 #compose:has(#mic[hidden]) #new-chat {
   display: none;
