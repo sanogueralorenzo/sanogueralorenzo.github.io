@@ -2,6 +2,7 @@ import { ChevronUp, Clock3, Pause, Play, Target, Trash2, X, createElement } from
 import { api, type Row, type Goal } from '../connection'
 import { selectChat } from '../composer'
 import { $, button, confirmAction, edit, el, threadButton } from '../ui'
+import { editQueued } from './queueEdit'
 
 const panel = $('#activity')
 const details = $<HTMLDetailsElement>('#activity details')
@@ -44,8 +45,9 @@ type Queued = NonNullable<Row['queue']>[number]
 function queueLine(row: Row, item: Queued, preview?: string) {
   const target = { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
   const line = el('div', 'queued')
+  if ($('#queue-edit')?.dataset.queuedId === item.id) line.ariaCurrent = 'true'
   const label = item.editable
-    ? button('', () => edit('Edit queued message', item.text, text => api('editQueued', { ...target, text })))
+    ? button('', () => editQueued(line, target))
     : el('div')
   label.className = 'queue-text'
   label.title = preview ?? item.text

@@ -10,7 +10,7 @@ export function autoReload(ready: Promise<void>) {
 
     let timer = 0
     function reload() {
-      if (document.hidden || !navigator.onLine || dialog.open || document.querySelector(':popover-open') || !$('#record').hidden) return
+      if (document.hidden || !navigator.onLine || dialog.open || document.querySelector(':popover-open') || $('#compose').hidden) return
       if (hasUnsentDrafts() || document.activeElement?.matches('input, textarea')) return
       for (const media of document.querySelectorAll<HTMLMediaElement>('audio, video')) {
         if (!media.paused) return

@@ -11,9 +11,16 @@
   border-radius: 27px;
   box-shadow: 0 3px 14px var(--lift);
 }
-.short:has(#compose textarea:focus) #activity,
-#dock:has(.hangup) #activity {
+#dock:has(#record:not([hidden])) #activity,
+#dock:has(#queue-edit) :is(#file, #active),
+#activity[inert] .queued button:not(.queue-text),
+#activity[inert] .goal button:not(.objective),
+#activity[inert] summary > svg:last-child {
   display: none;
+}
+#activity[inert] .queued[aria-current] .queue-text,
+#activity[inert] .queued[aria-current] svg {
+  color: var(--accent);
 }
 #activity summary {
   display: flex;
@@ -149,18 +156,18 @@
 #composer:focus-within {
   border-color: color-mix(in srgb, var(--ink) 23%, var(--paper));
 }
-#compose,
+.message-input,
 #record,
 #file {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-#compose {
+.message-input {
   gap: 0;
   align-items: flex-end;
 }
-#compose textarea {
+.message-input textarea {
   field-sizing: content;
   flex: 1;
   width: 0;
@@ -171,7 +178,7 @@
   background: none;
   outline: none;
 }
-:is(#compose, #record, .attachments) button:not(.attach) {
+:is(.message-input, #record, .attachments) button:not(.attach) {
   flex: none;
   width: var(--hit);
   height: var(--hit);
@@ -180,7 +187,7 @@
   border-radius: 50%;
   background-clip: padding-box;
 }
-:is(#compose, #record, .attachments) button svg {
+:is(.message-input, #record, .attachments) button svg {
   width: 18px;
   height: 18px;
 }

@@ -17,7 +17,7 @@
 .short footer {
   padding-block: 4px;
 }
-.short #compose textarea {
+.short .message-input textarea {
   max-height: 88px;
 }
 @media (max-height: 240px) {

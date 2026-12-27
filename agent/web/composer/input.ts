@@ -3,6 +3,11 @@ import { currentDraft } from './drafts'
 
 export const touch = matchMedia('(pointer: coarse)')
 
+export function submits(event: KeyboardEvent) {
+  return event.key === 'Enter' && !event.isComposing && !event.shiftKey &&
+    (event.ctrlKey || event.metaKey || !touch.matches)
+}
+
 function canCompose() {
   return !dialog.open && !document.querySelector(':popover-open') && !$('#compose').hidden
 }
@@ -35,12 +40,7 @@ export function bindInput(
       if (currentDraft().route) cancelNewChat()
       text.blur()
     }
-    if (
-      e.key === 'Enter' &&
-      !e.isComposing &&
-      !e.shiftKey &&
-      (e.ctrlKey || e.metaKey || !touch.matches)
-    ) {
+    if (submits(e)) {
       e.preventDefault()
       void submit()
     }

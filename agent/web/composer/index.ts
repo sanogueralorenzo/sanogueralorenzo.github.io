@@ -142,7 +142,7 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   mic.onclick = () => voice('dictate')
   composer.onsubmit = (e) => {
     e.preventDefault()
-    void submit()
+    if (!$('#compose').hidden) void submit()
   }
   text.oninput = changed
   bindInput(text, submit, cancelNewChat, files.attach)

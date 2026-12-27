@@ -68,7 +68,7 @@ export function startChats(params: URLSearchParams) {
   function locate() {
     if (!loaded || !attention || document.hidden) return
     const row = state.rows.find(r => r.id === attention)
-    if (row && row !== state.current && !newChatRoute() && $('#record').hidden) selectChat(row)
+    if (row && row !== state.current && !newChatRoute() && !$('#compose').hidden) selectChat(row)
     else void showReference(attention).catch(toast)
     attention = null
   }
