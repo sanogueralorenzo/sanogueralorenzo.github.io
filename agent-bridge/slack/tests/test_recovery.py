@@ -50,7 +50,7 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
                     while db.execute("SELECT session FROM sessions WHERE json_extract(thread,'$[2]')='CSECOND'").fetchone() is None:
                         self.assertLess(time.monotonic(), end)
                         time.sleep(.01)
-                    self.assertCountEqual(db.execute("SELECT name FROM sqlite_schema WHERE type='table'").fetchall(), [('sessions',), ('request_prefixes',)])
+                    self.assertEqual(db.execute("SELECT name FROM sqlite_schema WHERE type='table'").fetchall(), [('sessions',)])
                 queued = backend.request('POST', '/slack/run', event(channel='CSECOND', ts='2000000003.000001', thread_ts=first['thread_ts'], text='hook queued'))['jobs'][0]
                 self.assertEqual(backend.request('GET', '/slack/jobs/'+queued)['status'], 'queued')
                 scope = {'team':'ETEST','user':'UTEST'}

@@ -132,10 +132,7 @@ impl Runtime {
             ts: event.ts.clone(),
             thread_ts: event.thread_ts.clone(),
         };
-        if !stop && !event.messages.is_empty() {
-            inner.storage.mark_requests(&thread, &mut event)?;
-        }
-        let original = std::mem::replace(&mut event.text, route.request);
+        event.text = route.request;
         let input = Arc::new(Request {
             event,
             thread: thread.clone(),
@@ -175,9 +172,7 @@ impl Runtime {
                 let _ = self.events.send(id);
             }
         } else {
-            let queued = inner
-                .storage
-                .admit(&thread, &mut submission, jobs, &original)?;
+            let queued = inner.storage.admit(&thread, &mut submission, jobs)?;
             if !queued.is_empty() {
                 inner.queue.push_back(queued);
             }

@@ -81,9 +81,6 @@ impl Storage {
                  session TEXT, context_ts TEXT, answered INTEGER NOT NULL DEFAULT 0,
                  PRIMARY KEY(thread, command, workspace)
              );
-             CREATE TABLE IF NOT EXISTS request_prefixes (
-                 fingerprint BLOB PRIMARY KEY, prefix_bytes INTEGER NOT NULL
-             );
              CREATE TEMP TABLE submissions (
                  id TEXT PRIMARY KEY, thread TEXT NOT NULL, channel TEXT NOT NULL, ts TEXT NOT NULL,
                  ts_key BLOB NOT NULL, thread_ts TEXT NOT NULL, stop INTEGER NOT NULL, pending INTEGER NOT NULL
@@ -289,32 +286,11 @@ impl Storage {
         Ok(key)
     }
 
-    pub fn mark_requests(&mut self, thread: &str, event: &mut Event) -> Result<(), String> {
-        let tx = self.db.transaction().map_err(error)?;
-        {
-            let mut lookup = tx
-                .prepare_cached("SELECT prefix_bytes FROM request_prefixes WHERE fingerprint=?1")
-                .map_err(error)?;
-            for message in &mut event.messages {
-                if message.user == event.user {
-                    let key = fingerprint(thread, &message.ts, &message.text);
-                    message.prefix_bytes = lookup
-                        .query_row([key], |row| row.get(0))
-                        .optional()
-                        .map_err(error)?
-                        .unwrap_or_default();
-                }
-            }
-        }
-        tx.commit().map_err(error)
-    }
-
     pub fn admit(
         &mut self,
         thread: &str,
         submission: &mut Submission,
         jobs: Vec<Job>,
-        original: &str,
     ) -> Result<Vec<Job>, String> {
         let tx = self.db.transaction().map_err(error)?;
         let cutoff = Self::insert_submission(&tx, thread, submission)?;
@@ -353,20 +329,7 @@ impl Storage {
                 count += 1;
             }
         }
-        if let Some(job) = queued.first() {
-            let key = fingerprint(thread, &submission.event.ts, original);
-            let prefix_bytes = original.trim_end().len() - job.input.event.text.len();
-            tx.execute(
-                "INSERT OR REPLACE INTO request_prefixes (fingerprint,prefix_bytes) VALUES (?1,?2)",
-                params![key, prefix_bytes as i64],
-            )
-            .map_err(error)?;
-            tx.execute(
-                "DELETE FROM request_prefixes WHERE rowid <= last_insert_rowid() - 8192",
-                [],
-            )
-            .map_err(error)?;
-        } else {
+        if queued.is_empty() {
             tx.execute(
                 "UPDATE submissions SET pending=0 WHERE id=?1",
                 [&submission.id],
@@ -495,17 +458,6 @@ impl Storage {
         Ok(delivered == 1)
     }
 }
-fn fingerprint(thread: &str, ts: &str, text: &str) -> [u8; 32] {
-    Sha256::new()
-        .chain_update(thread)
-        .chain_update([0])
-        .chain_update(ts)
-        .chain_update([0])
-        .chain_update(text)
-        .finalize()
-        .into()
-}
-
 pub fn thread_key(event: &Event) -> String {
     serde_json::to_string(&[&event.team, &event.user, &event.channel, &event.thread_ts]).unwrap()
 }

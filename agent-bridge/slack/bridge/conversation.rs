@@ -144,10 +144,6 @@ impl Conversation {
             };
             Some(match author {
                 Some(author) => (author, reply_text(&m.text)),
-                None if m.prefix_bytes > 0 => {
-                    let text = m.text.get(m.prefix_bytes as usize..).unwrap_or(&m.text);
-                    (speaker, Cow::Borrowed(text.trim_end()))
-                }
                 None => (speaker, Cow::Borrowed(m.text.as_str())),
             })
         });
