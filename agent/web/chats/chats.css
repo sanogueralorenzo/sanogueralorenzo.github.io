@@ -4,12 +4,12 @@ header {
 #thread {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   font-weight: 600;
 }
 #thread .provider-icon {
-  width: 40px;
-  height: 40px;
+  width: 28px;
+  height: 28px;
 }
 .provider-icon {
   flex-shrink: 0;
