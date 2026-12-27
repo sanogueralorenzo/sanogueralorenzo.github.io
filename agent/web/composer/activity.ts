@@ -1,8 +1,6 @@
 import { Clock3, X, createElement } from 'lucide'
 import { api, type Row } from '../connection'
-import { selectChat } from '../composer'
 import { $, button, el } from '../ui'
-import { threadName } from '../chats/labels'
 import { goalControls } from './goal'
 import { editQueued } from './queueEdit'
 
@@ -10,16 +8,10 @@ const panel = $('#activity')
 
 type Queued = NonNullable<Row['queue']>[number]
 
-function queueLine(row: Row, item: Queued, other: boolean) {
+function queueLine(row: Row, item: Queued) {
   const target = { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
   const line = el('div', 'queued')
   if ($('#queue-edit')?.dataset.queuedId === item.id) line.ariaCurrent = 'true'
-  if (other) {
-    const source = button('', () => selectChat(row))
-    source.className = 'queue-source'
-    source.append(threadName(row.title))
-    line.append(source)
-  }
   const label = item.editable
     ? button('', () => editQueued(line, target))
     : el('div')
@@ -29,8 +21,7 @@ function queueLine(row: Row, item: Queued, other: boolean) {
     label.ariaLabel = 'Edit queued message'
     label.ariaDescription = label.title
   }
-  if (!other) label.append(createElement(Clock3))
-  label.append(el('span', '', item.text))
+  label.append(createElement(Clock3), el('span', '', item.text))
   line.append(label)
   if (row.canStop) {
     const steer = button('Steer', () => api('steer', target), [
@@ -45,22 +36,22 @@ function queueLine(row: Row, item: Queued, other: boolean) {
 
 let previous = ''
 
-export function renderActivity(rows: readonly Row[], current?: Row) {
-  const goal = current?.goal
-  const queued = rows.filter(row => row.queue?.length)
-  if (!goal && !queued.length && panel.hidden) return
-  const session = current?.session || ''
-  const signature = JSON.stringify([
-    session, current?.id, goal, queued.map(r => [r.id, r.session, r.turn, r.canStop, r.title, r.queue]),
-  ])
+export function renderActivity(current?: Row) {
+  if (!current || (!current.goal && !current.queue?.length)) {
+    if (panel.hidden) return
+    panel.hidden = true
+    panel.replaceChildren()
+    previous = ''
+    return
+  }
+  const { session, id, goal, turn, canStop, queue } = current
+  const signature = JSON.stringify([session, id, goal, turn, canStop, queue])
   if (signature === previous) return
   previous = signature
-  const lines = current && goal ? [goalControls(current.id, goal)] : []
-  for (const row of queued) {
-    for (const item of row.queue || []) lines.push(queueLine(row, item, row.session !== session))
-  }
+  const lines = goal ? [goalControls(id, goal)] : []
+  for (const item of queue || []) lines.push(queueLine(current, item))
   if (panel.dataset.session !== session) panel.scrollTop = 0
   panel.dataset.session = session
-  panel.hidden = !lines.length
+  panel.hidden = false
   panel.replaceChildren(...lines)
 }

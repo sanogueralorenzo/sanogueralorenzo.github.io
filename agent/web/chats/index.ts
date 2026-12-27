@@ -103,8 +103,8 @@ export function startChats(params: URLSearchParams) {
     markVisibleRead(current)
     renderNavigation(previous)
     refreshList?.()
-    renderActivity(rows, current)
     if (!force && current === previous) return
+    renderActivity(current)
     followChat(current)
     $('#empty').hidden = !!current || !!target
     renderConversation(current, previous, force)

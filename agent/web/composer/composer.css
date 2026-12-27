@@ -55,10 +55,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.queue-source {
-  max-width: 35%;
-  padding-inline: 11px 0;
-}
 .activity-text svg {
   color: var(--sub);
 }
