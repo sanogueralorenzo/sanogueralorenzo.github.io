@@ -3,6 +3,8 @@ import { api } from '../connection'
 import { button, el } from '../ui'
 import { inlineMedia, lazyMedia, mediaKind, mediaLink, raster } from './media'
 
+const sessionLink = /^(?:codex:\/\/threads\/|claude:\/\/resume\?session=)[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
+
 function local(path: string) {
   return !/^(?:[a-z][\w+.-]*:|\/\/)/i.test(path) &&
     (mediaKind(path) || /\.(pdf|txt|docx|xlsx|pptx|csv|md)$/i.test(path))
@@ -88,6 +90,7 @@ export function linkFiles(answer: HTMLElement, key: string) {
   const linked = new Set<string>()
   for (const link of answer.querySelectorAll('a')) {
     const path = link.getAttribute('href') || ''
+    if (sessionLink.test(path)) continue
     const label = link.textContent || path
     const media = mediaLink(path, label)
     if (key && local(path)) {

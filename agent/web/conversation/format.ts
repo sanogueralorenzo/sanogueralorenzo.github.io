@@ -44,6 +44,7 @@ export function markdown(value: string, key: string) {
   answer.append(
     DOMPurify.sanitize(html, {
       RETURN_DOM_FRAGMENT: true,
+      ALLOWED_URI_REGEXP: /^(?:(?:https?|codex|claude):\/\/|(?![a-z][\w+.-]*:))/i,
       ALLOWED_TAGS: [
         'p',
         'br',
