@@ -45,6 +45,9 @@ export function button(label: string, action: () => unknown, symbol?: IconNode, 
   return b
 }
 export const dialog = $<HTMLDialogElement>('dialog')
+dialog.onclose = () => {
+  if (!dialog.open) $('#sheet').replaceChildren()
+}
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close()
 }

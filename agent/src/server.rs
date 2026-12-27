@@ -87,7 +87,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         return app.files.serve(req).await;
     }
     if req.method() == Method::GET {
-        return Ok(assets::serve(path));
+        return Ok(assets::serve(path, req.headers()));
     }
     if req.method() != Method::POST || !matches!(path, "/api" | "/dictate") {
         return Ok(StatusCode::NOT_FOUND.into_response());

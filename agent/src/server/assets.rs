@@ -1,26 +1,42 @@
 use axum::{
     body::Bytes,
-    http::{StatusCode, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
 
+struct Asset {
+    path: &'static str,
+    mime: &'static str,
+    bytes: &'static [u8],
+    brotli: Option<&'static [u8]>,
+}
+
 macro_rules! file {
     ($path:literal, $name:literal, $mime:literal) => {
-        (
-            $path,
-            $mime,
-            include_bytes!(concat!("../../web/", $name)).as_slice(),
-        )
+        Asset {
+            path: $path,
+            mime: $mime,
+            bytes: include_bytes!(concat!("../../web/", $name)),
+            brotli: None,
+        }
+    };
+    ($path:literal, $mime:literal) => {
+        Asset {
+            path: $path,
+            mime: $mime,
+            bytes: include_bytes!(concat!("../../web/dist", $path)),
+            brotli: Some(include_bytes!(concat!("../../web/dist", $path, ".br"))),
+        }
     };
 }
 
-const FILES: &[(&str, &str, &[u8])] = &[
+const FILES: &[Asset] = &[
     file!("/", "index.html", "text/html; charset=utf-8"),
-    file!("/app.js", "dist/app.js", "text/javascript"),
-    file!("/highlight.js", "dist/highlight.js", "text/javascript"),
-    file!("/app.css", "dist/app.css", "text/css"),
+    file!("/app.js", "text/javascript"),
+    file!("/highlight.js", "text/javascript"),
+    file!("/app.css", "text/css"),
     file!("/sw.js", "sw.js", "text/javascript"),
     file!(
         "/manifest.webmanifest",
@@ -37,28 +53,52 @@ const FILES: &[(&str, &str, &[u8])] = &[
 
 pub(super) static VERSION: LazyLock<String> = LazyLock::new(|| {
     let mut hash = Sha256::new();
-    for (path, _, bytes) in FILES {
-        hash.update(path);
-        hash.update(bytes);
+    for asset in FILES {
+        hash.update(asset.path);
+        hash.update(asset.bytes);
     }
     format!("{:x}", hash.finalize())
 });
 
-pub(super) fn serve(path: &str) -> Response {
-    let Some(&(_, mime, bytes)) = FILES.iter().find(|(url, _, _)| *url == path) else {
+static ETAG: LazyLock<HeaderValue> =
+    LazyLock::new(|| format!("W/\"{}\"", *VERSION).parse().unwrap());
+
+pub(super) fn serve(path: &str, request: &HeaderMap) -> Response {
+    let Some(asset) = FILES.iter().find(|asset| asset.path == path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let body = match path {
-        "/" | "/sw.js" => Bytes::from(
-            str::from_utf8(bytes)
-                .unwrap()
-                .replace("__AGENT_UI__", &VERSION),
-        ),
-        _ => Bytes::from_static(bytes),
+    let brotli = asset.brotli.filter(|_| {
+        request
+            .get(header::ACCEPT_ENCODING)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|list| {
+                list.split(',')
+                    .any(|enc| enc.trim().eq_ignore_ascii_case("br"))
+            })
+    });
+    let mut response = if request.get(header::IF_NONE_MATCH) == Some(&*ETAG) {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else if let Some(bytes) = brotli {
+        (
+            [(header::CONTENT_ENCODING, "br")],
+            Bytes::from_static(bytes),
+        )
+            .into_response()
+    } else if matches!(path, "/" | "/sw.js") {
+        str::from_utf8(asset.bytes)
+            .unwrap()
+            .replace("__AGENT_UI__", &VERSION)
+            .into_response()
+    } else {
+        Bytes::from_static(asset.bytes).into_response()
     };
-    ([
-        (header::CONTENT_TYPE, mime),
-        (header::CACHE_CONTROL, "no-cache"),
-        (header::CONTENT_SECURITY_POLICY, "default-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"),
-    ], body).into_response()
+    let headers = response.headers_mut();
+    headers.insert(header::ETAG, ETAG.clone());
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(asset.mime));
+    if asset.brotli.is_some() {
+        headers.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
+    }
+    headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"));
+    response
 }
