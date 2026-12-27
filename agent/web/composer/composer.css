@@ -118,6 +118,12 @@
   --hit: 44px;
   padding-inline: 6px 3px;
 }
+.queued .steer {
+  justify-content: flex-end;
+}
+.queued .steer + button {
+  justify-content: flex-start;
+}
 #activity .steer svg {
   width: 20px;
   height: 20px;
