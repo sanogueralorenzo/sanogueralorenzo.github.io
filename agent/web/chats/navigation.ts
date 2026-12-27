@@ -59,6 +59,10 @@ export function navigation(read: () => Chats, openChats: () => void, openModels:
   choose.onclick = chooseProject
   const start = button('New chat', chooseProject, Plus, true)
   icon(switchChat, 'Chats and actions', LayoutGrid)
+  switchChat.onclick = event => {
+    controls.title.autofocus = event.detail === 0
+    if (event.detail && switchChat.matches(':focus-visible')) switchChat.blur()
+  }
   const attach = button('Attach', () => {
     menu.replaceChildren(back, attachmentBar())
     back.focus({ preventScroll: true })

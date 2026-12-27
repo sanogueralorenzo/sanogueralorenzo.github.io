@@ -9,7 +9,6 @@ export function threadControls(openChats: () => void, openModels: () => void) {
   const thread = el('div')
   thread.id = 'thread'
   const title = button('Chats', openChats)
-  title.autofocus = true
   title.title = 'Chats'
   title.ariaHasPopup = 'dialog'
   const chevron = createElement(ChevronUp)
