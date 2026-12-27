@@ -48,6 +48,8 @@ pub struct Turn {
     pub id: String,
     pub client_id: Option<String>,
     pub created: u64,
+    pub duration_ms: Option<u64>,
+    pub saved_progress: usize,
     pub question: String,
     pub steers: Vec<String>,
     pub answer: String,
@@ -74,6 +76,10 @@ pub fn title(text: &str) -> String {
 }
 
 impl Turn {
+    pub fn progress_count(&self) -> usize {
+        self.saved_progress.max(self.progress.len())
+    }
+
     pub fn can_stop(&self) -> bool {
         self.busy && (self.interruptible || self.interrupt.is_some())
     }
@@ -138,6 +144,7 @@ impl Thread {
     pub fn finish(&mut self, error: &str, stopped: bool) {
         if let Some(t) = self.turn.as_mut().filter(|t| t.busy) {
             t.busy = false;
+            t.saved_progress = t.progress_count();
             t.progress.clear();
             t.stopped = stopped;
             t.error = error.into();

@@ -97,7 +97,7 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
   if (!force && !changed && row.state === 'working') return
   if (follow) {
     bottom()
-    const answer = current.querySelector('.answer')
+    const answer = current.querySelector('article > .progress, article > .answer')
     if (answer && updated && row.state !== 'working') {
       const offset = answer.getBoundingClientRect().top - main.getBoundingClientRect().top
       if (offset < 0) {
@@ -132,7 +132,7 @@ document.addEventListener('keydown', event => {
   if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) void loadEarlier()
 })
 const resize = new ResizeObserver(() => {
-  if (jump.hidden && history) bottom()
+  if (jump.hidden && history && !conversation.querySelector('.progress[open]')) bottom()
   else updateScroll()
 })
 resize.observe(main)

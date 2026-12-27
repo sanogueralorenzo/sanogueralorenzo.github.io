@@ -11,7 +11,7 @@ use std::{collections::HashMap, path::Path, sync::Arc};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Status {
+struct Kind {
     #[serde(rename = "type")]
     kind: String,
 }
@@ -20,7 +20,7 @@ struct Status {
 #[serde(rename_all = "camelCase")]
 struct Summary {
     id: String,
-    status: Option<Status>,
+    status: Option<Kind>,
 }
 
 #[derive(Deserialize)]
@@ -66,10 +66,18 @@ pub(super) enum Item {
 }
 
 #[derive(Deserialize)]
+struct Metadata {
+    record: Kind,
+}
+
+#[derive(Deserialize)]
 struct History {
     id: String,
     #[serde(rename = "startedAt")]
     started: Option<u64>,
+    #[serde(rename = "durationMs")]
+    duration_ms: Option<u64>,
+    metadata: Option<Page<Metadata>>,
     status: String,
     error: Option<Failure>,
     items: Vec<Item>,
@@ -135,6 +143,13 @@ impl From<History> for Turn {
         let mut turn = Turn {
             id: t.id,
             created: t.started.unwrap_or_default() * 1000,
+            duration_ms: t.duration_ms,
+            saved_progress: t.metadata.map_or(0, |page| {
+                page.data
+                    .iter()
+                    .filter(|item| item.record.kind == "commentary")
+                    .count()
+            }),
             busy: t.status == "inProgress",
             stopped: t.status == "interrupted",
             error: t.error.map(|e| e.message).unwrap_or_default(),

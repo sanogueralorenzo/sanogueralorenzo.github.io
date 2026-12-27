@@ -102,6 +102,11 @@ pub(super) fn message(entry: &Value, title: &mut String, cwd: &mut String) -> Op
     Some(text)
 }
 
+fn timestamp(entry: &Value) -> Option<u64> {
+    let time = OffsetDateTime::parse(entry["timestamp"].as_str()?, &Rfc3339).ok()?;
+    u64::try_from(time.unix_timestamp_nanos() / 1_000_000).ok()
+}
+
 async fn read(
     home: &Path,
     id: &str,
@@ -137,15 +142,9 @@ async fn read(
                     turns.push_front(current);
                     turns.truncate(limit + 1);
                 }
-                let created = OffsetDateTime::parse(
-                    entry["timestamp"].as_str().context("Missing timestamp.")?,
-                    &Rfc3339,
-                )?
-                .unix_timestamp_nanos()
-                    / 1_000_000;
                 current = Turn {
                     question: text,
-                    created: created as u64,
+                    created: timestamp(&entry).context("Missing timestamp.")?,
                     ..Default::default()
                 };
             } else if entry["type"] == "assistant"
@@ -167,6 +166,10 @@ async fn read(
                     break;
                 }
                 if targets.is_empty() {
+                    if !current.progress.is_empty() {
+                        current.duration_ms =
+                            timestamp(&entry).and_then(|end| end.checked_sub(current.created));
+                    }
                     current.id = uuid.into();
                     current.answer = text;
                 } else if let Some(target) = targets.iter().find(|id| *id == uuid) {

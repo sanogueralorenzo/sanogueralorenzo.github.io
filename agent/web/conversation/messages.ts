@@ -3,7 +3,7 @@ import { button, el, sheet } from '../ui'
 import { deliver } from '../delivery'
 import { api, type Row } from '../connection'
 import { fileLink } from './files'
-import { enableProgress } from './progress'
+import { appendProgress } from './progress'
 import { markdown } from './format'
 import { mediaLink, nativeImage } from './media'
 
@@ -92,15 +92,13 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   if (bubble.childElementCount) article.append(bubble)
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
   const working = row.state === 'working' && (!approval || !!row.progress)
+  appendProgress(article, row, previous)
   if (working || answer || row.images.includes('generated')) {
-    const cached = sameAnswer && previous?.querySelector<HTMLElement>('.answer')
+    const cached = sameAnswer && previous?.querySelector<HTMLElement>(':scope > .answer')
     const body = cached || (working ? markdown(row.progress || 'Working', '') : markdown(answer, id))
-    if (!cached) {
-      if (working) {
-        body.classList.add('working')
-        body.setAttribute('role', 'status')
-      }
-      enableProgress(body, row)
+    if (working && !cached) {
+      body.classList.add('working')
+      body.setAttribute('role', 'status')
     }
     for (const [index, kind] of row.images.entries()) {
       if (kind === 'generated' && !body.querySelector('[data-image="' + index + '"]'))

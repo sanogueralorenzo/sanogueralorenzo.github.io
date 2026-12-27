@@ -26,6 +26,8 @@ use uuid::Uuid;
 #[derive(Deserialize)]
 struct EventTurn {
     id: String,
+    #[serde(rename = "durationMs")]
+    duration_ms: Option<u64>,
     status: Option<String>,
     error: Option<Failure>,
 }
@@ -185,6 +187,7 @@ impl Codex {
                 }
                 ("turn/completed", _) if run.id == turn_id => {
                     let Some(turn) = p.turn else { return };
+                    run.duration_ms = turn.duration_ms;
                     thread.finish(
                         turn.error.as_ref().map_or("", |e| &e.message),
                         turn.status.as_deref() == Some("interrupted"),

@@ -384,6 +384,7 @@ impl Host {
             if row.active()
                 && let Some(run) = store.threads.get(&row.key).and_then(|t| t.turn.as_ref())
                 && run.id == row.turn
+                && run.progress.len() >= run.saved_progress
             {
                 return Ok(run.progress.clone());
             }

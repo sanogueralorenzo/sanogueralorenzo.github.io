@@ -36,6 +36,8 @@ pub struct Row {
     pub goal: Option<Goal>,
     pub parent: String,
     pub created: u64,
+    duration_ms: Option<u64>,
+    progress_count: usize,
     pub revision: u64,
     pub seq: u64,
     answered: u64,
@@ -78,6 +80,7 @@ impl Row {
     }
 
     fn content(&mut self, turn: Turn) {
+        self.progress_count = turn.progress_count();
         self.steers = turn.steers;
         self.images = turn.images;
         self.prompt(&turn.question);
@@ -101,6 +104,7 @@ impl Row {
             cwd: cwd.into(),
             turn: turn.id.clone(),
             created: turn.created,
+            duration_ms: turn.duration_ms,
             seq: turn.created * 1000,
             state: state(&turn).into(),
             error: turn.error.clone(),
@@ -129,6 +133,8 @@ impl Row {
                     || self.goal.as_ref().is_some_and(|g| g.status == "active")),
             turn: Some(Turn {
                 id: self.turn.clone(),
+                duration_ms: self.duration_ms,
+                saved_progress: self.progress_count,
                 local,
                 error: self.error.clone(),
                 stopped: self.state == "stopped",
@@ -218,6 +224,8 @@ impl Feed {
         row.approval = approval;
         row.queued = turn.queue.as_ref().is_some_and(|q| !q.is_empty());
         row.revision = revision;
+        row.duration_ms = turn.duration_ms;
+        row.progress_count = turn.progress_count();
         row.state = state(turn).into();
         row.turn.clone_from(&turn.id);
         row.error.clone_from(&turn.error);
@@ -301,6 +309,8 @@ impl Store {
             "model": thread.and_then(|t| t.session.settings.model.as_deref()),
             "effort": thread.and_then(|t| t.session.settings.effort.as_deref()),
             "progress": turn.filter(|t| t.busy).and_then(|t| t.progress.last()),
+            "progressCount": row.progress_count,
+            "durationMs": row.duration_ms,
             "text": row.text,
             "quote": row.quote,
             "file": row.file,

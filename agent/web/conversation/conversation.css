@@ -133,37 +133,34 @@ article > .bubble + :is(.answer, .state) {
   overflow-wrap: anywhere;
   min-width: 0;
 }
-article .answer {
-  cursor: pointer;
+.progress {
+  color: var(--sub);
+  font-size: var(--label);
+  margin-block: 6px 2px;
 }
-article .answer:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-  border-radius: 4px;
+.progress summary {
+  --icon-size: var(--icon-small);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--hit);
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 500;
+}
+.progress summary::-webkit-details-marker {
+  display: none;
+}
+.progress[open] summary svg {
+  transform: rotate(90deg);
 }
 .progress-list {
-  margin: 0;
-  padding: 0 10px 0 32px;
-  max-height: min(60dvh, 540px);
-  overflow-y: auto;
+  border-left: 2px solid var(--edge);
+  padding-left: 14px;
+  margin: 2px 0 16px 2px;
 }
-.progress-list li {
-  padding-block: 10px;
-}
-.progress-list li + li {
-  border-top: 1px solid var(--edge);
-}
-.progress-list li::marker {
-  color: var(--sub);
-}
-#sheet .progress-list p {
-  margin-inline: 0;
-}
-#sheet .progress-list p:first-child {
-  margin-top: 0;
-}
-#sheet .progress-list p:last-child {
-  margin-bottom: 0;
+.progress-list > .answer + .answer {
+  margin-top: 12px;
 }
 .answer > :first-child {
   margin-top: 0;

@@ -31,6 +31,7 @@ enum Output {
         per_turn_effort: Option<String>,
     },
     Result {
+        duration_ms: Option<u64>,
         is_error: Option<bool>,
         result: Option<String>,
     },
@@ -111,6 +112,7 @@ pub async fn send(
         let mut uuid = String::new();
         let mut answer = String::new();
         let mut pending = String::new();
+        let mut duration_ms = None;
         let (mut stopped, mut error) = (
             false,
             "Claude disconnected. Check the host login.".to_owned(),
@@ -163,7 +165,13 @@ pub async fn send(
                         store.changed(&key);
                     }
                 }
-            } else if let Output::Result { is_error, result } = v {
+            } else if let Output::Result {
+                is_error,
+                result,
+                duration_ms: duration,
+            } = v
+            {
+                duration_ms = duration;
                 if is_error == Some(true) {
                     error = result.unwrap_or_else(|| "Claude could not finish.".into());
                 } else {
@@ -181,6 +189,7 @@ pub async fn send(
                         run.id = uuid;
                     }
                     run.answer = answer;
+                    run.duration_ms = duration_ms;
                 }
                 t.finish(&error, stopped);
             }

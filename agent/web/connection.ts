@@ -9,6 +9,8 @@ export type Row = Thread & {
   effort?: string | null
   configuredProject: boolean
   progress?: string | null
+  progressCount: number
+  durationMs: number | null
   earlier: boolean
   previous: string | null
   id: string

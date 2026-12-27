@@ -1,49 +1,46 @@
+import { ChevronRight, createElement } from 'lucide'
 import { api, type Row } from '../connection'
+import { el } from '../ui'
 import { markdown } from './format'
-import { dialog, el, sheet } from '../ui'
 
-async function load(panel: HTMLElement, key: string, working: boolean) {
-  try {
-    const updates: string[] = await api('progress', { key })
-    if (!panel.isConnected || !dialog.open) return
-    if (!updates.length) {
-      if (!panel.querySelector('ol'))
-        panel.replaceChildren(el('p', '', working ? 'No updates yet.' : 'No progress updates for this reply.'))
-      return
-    }
-    const list = panel.querySelector('ol') || el('ol', 'progress-list')
-    if (!list.isConnected) panel.replaceChildren(list)
-    for (const update of updates.slice(list.childElementCount)) {
-      const item = el('li')
-      item.append(markdown(update, ''))
-      list.append(item)
-    }
-  } catch {
-    if (!panel.childElementCount) panel.append(el('p', '', 'Progress updates are unavailable.'))
-  }
+function label(working: boolean, ms: number | null) {
+  if (working) return 'Earlier updates'
+  if (ms == null) return 'Progress updates'
+  if (ms < 1000) return 'Worked for <1s'
+  const total = Math.round(ms / 1000)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor(total / 60) % 60
+  const seconds = total % 60
+  const time = [hours && hours + 'h', minutes && minutes + 'm', seconds && seconds + 's']
+  return 'Worked for ' + time.filter(Boolean).join(' ')
 }
 
-export function enableProgress(body: HTMLElement, { id: key, state }: Row) {
-  const id = 'progress-' + key
-  function open() {
-    const panel = el('div')
-    panel.id = id
-    sheet('Progress updates', panel)
-    void load(panel, key, state === 'working')
-  }
-  body.tabIndex = 0
-  body.title = 'Show progress updates'
-  body.setAttribute('aria-haspopup', 'dialog')
-  body.onclick = event => {
-    if (!getSelection()?.isCollapsed || !(event.target instanceof Element)) return
-    if (!event.target.closest('a, button, pre, code, img, video, audio')) open()
-  }
-  body.onkeydown = event => {
-    if (event.target === body && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault()
-      open()
+export function appendProgress(article: HTMLElement, { id, state, durationMs, progressCount, progress }: Row, previous?: HTMLElement) {
+  const working = state === 'working'
+  const count = working && progress ? progressCount - 1 : progressCount
+  if (!count) return
+  const details = previous?.querySelector<HTMLDetailsElement>('.progress') || el('details', 'progress')
+  const list = details.querySelector('.progress-list') || el('div', 'progress-list')
+  const summary = el('summary', '', label(working, durationMs))
+  summary.append(createElement(ChevronRight))
+  details.replaceChildren(summary, list)
+  article.append(details)
+
+  async function load() {
+    if (!details.open || list.childElementCount >= count) return
+    details.ariaBusy = 'true'
+    try {
+      const updates: string[] = await api('progress', { key: id })
+      if (!details.isConnected || !details.open) return
+      if (!list.childElementCount) list.textContent = updates.length ? '' : 'No updates available.'
+      for (const update of updates.slice(list.childElementCount, working ? count : undefined))
+        list.append(markdown(update, ''))
+    } catch {
+      if (!list.childElementCount) list.textContent = 'Couldn’t load updates. Reopen to retry.'
+    } finally {
+      details.ariaBusy = 'false'
     }
   }
-  const panel = document.getElementById(id)
-  if (panel && dialog.open) void load(panel, key, state === 'working')
+  details.ontoggle = load
+  if (details.open) void load()
 }
