@@ -31,6 +31,13 @@ const prompts = new ResizeObserver((entries) => {
 })
 
 function promptText(text: string) {
+  const media = mediaLink(text.trim())
+  if (media) {
+    const node = el('div', 'prompt-media')
+    node.dataset.url = text
+    node.append(media)
+    return node
+  }
   const node = el('div', 'prompt', text)
   node.onclick = () => {
     if (!node.ariaExpanded || !getSelection()?.isCollapsed) return
@@ -69,8 +76,10 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   row.images.forEach((kind, index) => {
     if (kind === 'upload') bubble.append(nativeImage(id, index, previous))
   })
-  const previousPrompt = previous?.querySelector<HTMLElement>('.prompt')
-  if (text) bubble.append(previousPrompt?.textContent === text ? previousPrompt : mediaLink(text.trim()) || promptText(text))
+  if (text) {
+    const prompt = previous?.querySelector<HTMLElement>('.prompt, .prompt-media')
+    bubble.append(prompt && (prompt.dataset.url ?? prompt.textContent) === text ? prompt : promptText(text))
+  }
   if (bubble.childElementCount) article.append(bubble)
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
   const working = row.state === 'working' && (!approval || !!row.progress)

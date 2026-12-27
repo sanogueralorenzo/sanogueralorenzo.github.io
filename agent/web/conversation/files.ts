@@ -1,7 +1,7 @@
-import { Download, ExternalLink, FileText, Image as Picture, Play, Share } from 'lucide'
+import { Download, ExternalLink, FileText, Share } from 'lucide'
 import { api } from '../connection'
-import { button, dialog, el } from '../ui'
-import { embeddedLink, lazyImage, mediaKind, mediaLink, raster, showMedia, thumbnail } from './media'
+import { button, el } from '../ui'
+import { inlineMedia, lazyMedia, mediaKind, mediaLink, raster } from './media'
 
 function local(path: string) {
   return !/^(?:[a-z][\w+.-]*:|\/\/)/i.test(path) &&
@@ -44,52 +44,44 @@ function actions(file: FileInfo, target: object) {
   return bar
 }
 
-async function openFile(trigger: HTMLElement, target: object, label: string) {
-  const file: FileInfo = await api('file', target)
-  if (!trigger.isConnected || (dialog.open && !dialog.contains(trigger))) return
-  const controls = actions(file, target)
-  const kind = mediaKind(file.name)
-  if (!kind) return controls
-  showMedia(kind, file.url, label, controls)
-}
-
 export function fileLink(key: string, path: string, label: string) {
   const target = { key, text: path }
   const holder = el('span', 'attachment')
   const kind = mediaKind(path || label)
+  if (kind) {
+    holder.append(lazyMedia(kind, async () => {
+      const file: FileInfo = await api('file', target)
+      return inlineMedia(mediaKind(file.name) || kind, file.url, label)
+    }))
+    return holder
+  }
   const open = button(label, async () => {
     if (holder.childElementCount > 1) {
       holder.replaceChildren(open)
       open.ariaExpanded = 'false'
       return
     }
-    const controls = await openFile(open, target, label)
-    if (!controls) return
-    holder.append(controls)
+    const file: FileInfo = await api('file', target)
+    const type = mediaKind(file.name)
+    if (type) return holder.replaceChildren(inlineMedia(type, file.url, label))
+    holder.append(actions(file, target))
     open.ariaExpanded = 'true'
-  }, kind === 'image' ? Picture : kind ? Play : FileText, true)
+  }, FileText, true)
   open.className = 'file-link'
-  if (kind) open.ariaHasPopup = 'dialog'
-  else open.ariaExpanded = 'false'
+  open.ariaExpanded = 'false'
   if (path) open.title = path
   holder.append(open)
   return holder
 }
 
 export function embeddedMedia(key: string, href: string, alt: string) {
-  if (raster.test(href)) return thumbnail(href, alt)
-  const remote = embeddedLink(href, alt)
+  if (raster.test(href)) return inlineMedia('image', href, alt)
+  const remote = mediaLink(href, alt, true)
   if (remote) return remote
   const path = href.replace(/^file:\/\//, '')
   if (!key || !local(path)) return alt || 'Media unavailable'
   const label = alt || path.split('/').pop() || path
-  if (mediaKind(path) !== 'image') return fileLink(key, path, label)
-  const target = { key, text: path }
-  return lazyImage(async () => {
-    const file: FileInfo = await api('file', target)
-    const preview = thumbnail(file.url, label, () => openFile(preview, target, label))
-    return preview
-  })
+  return fileLink(key, path, label)
 }
 
 export function linkFiles(answer: HTMLElement, key: string) {

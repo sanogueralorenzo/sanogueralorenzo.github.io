@@ -1,6 +1,6 @@
-import { Image as Picture, Play } from 'lucide'
+import { AudioLines, Image as Picture, Play } from 'lucide'
 import { api } from '../connection'
-import { button, dialog, el, sheet } from '../ui'
+import { button, el } from '../ui'
 
 type Kind = 'image' | 'video' | 'audio'
 
@@ -10,74 +10,78 @@ export function mediaKind(path: string): Kind | undefined {
   if (/\.(mp3|m4a|wav|ogg|oga|aac|flac|opus|weba)$/i.test(path)) return 'audio'
 }
 
-export function showMedia(kind: Kind, url: string, label: string, actions?: HTMLElement) {
-  const view = el('div', 'media-view')
-  const media = kind === 'image' ? el('img') : el(kind)
+function expand(image: HTMLImageElement) {
+  const full = button('', () => full.hidePopover())
+  full.popover = 'auto'
+  full.className = 'full-image'
+  full.autofocus = true
+  full.setAttribute('aria-label', 'Close image')
+  full.append(image.cloneNode())
+  full.ontoggle = event => {
+    if (event.newState === 'closed') full.remove()
+  }
+  image.parentElement!.after(full)
+  full.showPopover()
+}
+
+function player(media: HTMLMediaElement, label: string) {
+  media.preload = 'metadata'
   media.setAttribute('aria-label', label)
-  media.onerror = () => media.replaceWith(el('p', '', 'This ' + kind + ' cannot be displayed in this browser.'))
-  view.append(media)
-  if (actions) view.append(actions)
-  sheet(label, view)
+  if (!(media instanceof HTMLVideoElement)) {
+    media.controls = true
+    return media
+  }
+  media.playsInline = true
+  const frame = el('span', 'video-preview')
+  const play = button('Play video', () => media.play(), Play)
+  media.onplay = () => {
+    media.controls = true
+    play.remove()
+  }
+  frame.append(media, play)
+  return frame
+}
+
+export function inlineMedia(kind: Kind, url: string, label: string) {
+  const media = kind === 'image' ? el('img') : el(kind)
+  const container = el('span', 'inline-media')
   if (media instanceof HTMLImageElement) {
     media.alt = label
-    media.src = url
-    return
-  }
-  media.controls = true
-  media.setAttribute('playsinline', '')
-  media.src = url
-  void media.play().catch(() => {})
-  dialog.addEventListener('close', () => {
-    media.pause()
-    media.removeAttribute('src')
-    media.load()
-  }, { once: true })
-}
-
-export function mediaLink(path: string, label = path) {
-  const url = remoteURL(path)
-  const kind = url && mediaKind(url.pathname)
-  if (url && kind) return remoteMedia(url, kind, label)
-}
-
-function remoteURL(path: string) {
-  if (/^https:\/\/\S+$/i.test(path)) return URL.parse(path)
-}
-
-export function embeddedLink(path: string, alt: string) {
-  const url = remoteURL(path)
-  if (!url) return
-  const kind = mediaKind(url.pathname) || 'image'
-  return remoteMedia(url, kind, (alt || 'Open ' + kind) + ' · ' + url.hostname)
-}
-
-function remoteMedia(url: URL, kind: Kind, label: string) {
-  const open = button(label, () => {
-    const original = el('a', '', 'Open original')
-    original.href = url.href
+    media.loading = 'lazy'
+    media.referrerPolicy = 'no-referrer'
+    const preview = button('', () => expand(media))
+    preview.className = 'thumbnail'
+    preview.setAttribute('aria-label', label ? 'Open image: ' + label : 'Open image')
+    preview.append(media)
+    container.append(preview)
+  } else container.append(player(media, label))
+  media.onerror = () => {
+    const original = el('a', 'file-link', 'Open original ' + kind)
+    original.href = url
     original.target = '_blank'
     original.rel = 'noopener noreferrer'
-    showMedia(kind, url.href, label, original)
-  }, kind === 'image' ? Picture : Play, true)
-  open.className = 'file-link'
-  open.title = url.href
-  open.ariaHasPopup = 'dialog'
-  return open
+    container.replaceChildren(original)
+  }
+  media.src = kind === 'video' && !url.includes('#') ? url + '#t=0.01' : url
+  return container
 }
 
-export function thumbnail(src: string, alt: string, open = () => showMedia('image', src, alt || 'Image')) {
-  const image = el('img')
-  image.alt = alt
-  image.loading = 'lazy'
-  image.referrerPolicy = 'no-referrer'
-  const preview = button('', open)
-  preview.className = 'thumbnail'
-  preview.ariaHasPopup = 'dialog'
-  preview.setAttribute('aria-label', alt ? 'Open image: ' + alt : 'Open image')
-  image.onerror = () => preview.replaceWith(alt || 'Image unavailable')
-  image.src = src
-  preview.append(image)
-  return preview
+const icons = { image: Picture, video: Play, audio: AudioLines }
+
+export function mediaLink(path: string, label = '', embedded = false) {
+  if (!/^https:\/\/\S+$/i.test(path)) return
+  const url = URL.parse(path)
+  if (!url) return
+  const kind = mediaKind(url.pathname) || (embedded ? 'image' : undefined)
+  if (!kind) return
+  const load = button('Load ' + kind, () => {
+    load.replaceWith(inlineMedia(kind, url.href, label || kind))
+  }, icons[kind], true)
+  load.className = 'load-media'
+  load.title = label || url.href
+  load.removeAttribute('aria-label')
+  load.append(el('small', '', url.hostname))
+  return load
 }
 
 const visible = new IntersectionObserver(
@@ -90,9 +94,16 @@ const visible = new IntersectionObserver(
   { rootMargin: '200px' },
 )
 
-export function lazyImage(source: () => Promise<HTMLElement>) {
-  const load = button('Load image', async () => load.replaceWith(await source()), Picture, true)
-  load.className = 'load-image'
+export function lazyMedia(kind: Kind, source: () => Promise<HTMLElement>) {
+  const load = button('Load ' + kind, async () => {
+    try {
+      load.replaceWith(await source())
+    } catch {
+      load.textContent = 'Retry ' + kind
+      load.removeAttribute('aria-label')
+    }
+  }, icons[kind], true)
+  load.className = 'load-media'
   visible.observe(load)
   return load
 }
@@ -104,10 +115,10 @@ export function nativeImage(id: string, index: number, previous?: HTMLElement) {
   if (existing) return existing
   const holder = el('div')
   holder.dataset.image = String(index)
-  holder.append(lazyImage(async () => {
+  holder.append(lazyMedia('image', async () => {
     const { url } = await api('image', { key: id, index })
-    if (raster.test(url)) return thumbnail(url, '')
-    const remote = embeddedLink(url, '')
+    if (raster.test(url)) return inlineMedia('image', url, '')
+    const remote = mediaLink(url, '', true)
     if (remote) return remote
     throw Error('Image unavailable.')
   }))

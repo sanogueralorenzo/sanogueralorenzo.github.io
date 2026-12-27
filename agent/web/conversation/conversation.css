@@ -160,10 +160,14 @@ article .answer:focus-visible {
 #sheet .progress-list p:last-child {
   margin-bottom: 0;
 }
+.inline-media {
+  display: block;
+  margin-block: 8px;
+  max-width: 100%;
+}
 .thumbnail {
   display: block;
   max-width: 100%;
-  margin-block: 8px;
   padding: 0;
   cursor: zoom-in;
   border-radius: 12px;
@@ -191,33 +195,58 @@ article .answer:focus-visible {
   width: 16px;
   height: 16px;
 }
-dialog:has(.media-view) {
-  margin: auto;
-  width: min(960px, calc(100% - 24px));
-}
-dialog:has(.media-view audio) {
-  max-width: 460px;
-}
-#sheet:has(.media-view) h2 {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.media-view :is(img, video, audio) {
-  display: block;
+.full-image:popover-open {
+  position: fixed;
+  inset: 0;
   width: 100%;
-  max-height: max(100px, var(--screen) - 170px);
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #101010f5;
+  cursor: zoom-out;
+}
+.full-image img {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+}
+.inline-media audio {
+  width: 300px;
+  max-width: 100%;
+  height: 44px;
+}
+.video-preview {
+  display: block;
+  position: relative;
+  line-height: 0;
+  width: 540px;
+  max-width: 100%;
+}
+.video-preview video {
+  width: 100%;
+  max-height: 50dvh;
+  background: #141414;
   border-radius: 12px;
 }
-.media-view video {
-  background: #141414;
+.video-preview button {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: transparent;
 }
-.media-view > a {
-  display: inline-flex;
-  padding: 12px 8px 4px;
-  color: var(--accent);
-  font-size: var(--label);
+.video-preview button svg {
+  box-sizing: content-box;
+  width: 22px;
+  height: 22px;
+  padding: 14px;
+  color: white;
+  fill: currentColor;
+  background: #141414a8;
+  border-radius: 50%;
 }
 .file-actions {
   display: flex;
@@ -227,12 +256,20 @@ dialog:has(.media-view audio) {
 .file-actions button {
   gap: 5px;
 }
-.load-image {
+.load-media {
+  max-width: 100%;
+  min-height: 44px;
   color: var(--accent);
   background: var(--muted);
   padding: 8px 12px;
   white-space: normal;
   text-align: left;
+}
+.load-media small {
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .answer > :first-child {
   margin-top: 0;
