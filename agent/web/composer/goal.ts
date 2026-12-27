@@ -1,6 +1,6 @@
 import { ChevronDown, Pause, Play, Target, Trash2, createElement } from 'lucide'
-import { api, type Row } from './connection'
-import { $, button, confirmAction, edit, el, icon } from './ui'
+import { api, type Row } from '../connection'
+import { $, button, confirmAction, edit, el, icon } from '../ui'
 
 const panel = $('#goal')
 const labels: Record<string, string> = {

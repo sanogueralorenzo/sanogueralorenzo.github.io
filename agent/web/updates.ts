@@ -1,4 +1,4 @@
-import { hasUnsentDrafts } from './drafts'
+import { hasUnsentDrafts } from './composer/drafts'
 import { $, dialog } from './ui'
 
 export function autoReload(ready: Promise<void>) {

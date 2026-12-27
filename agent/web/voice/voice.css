@@ -1,0 +1,82 @@
+#record span:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  background: var(--accent);
+  border-radius: 100%;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #record span:before {
+    animation: pulse 1.5s infinite;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+#record .attach {
+  min-height: var(--hit);
+  background: var(--muted);
+  color: var(--ink);
+  padding-inline: 13px;
+}
+#record {
+  min-height: 36px;
+}
+#record canvas {
+  min-width: 0;
+  flex: 1;
+  width: 0;
+  height: 26px;
+  color: var(--accent);
+}
+#dock:has(.hangup) {
+  background: transparent;
+  box-shadow: none;
+}
+#composer:has(.hangup) {
+  align-self: center;
+}
+#composer:has(.hangup) #file {
+  display: none;
+}
+#record:has(.hangup) {
+  --hit: 44px;
+  display: grid;
+  grid-template-columns: repeat(4, var(--hit));
+  gap: 12px;
+  padding-inline: 4px;
+}
+#record [role=status] {
+  grid-column: 1 / -2;
+  display: grid;
+  place-items: center;
+}
+#record [role=status]::before {
+  margin: 0;
+}
+#record [aria-pressed=true] {
+  color: var(--accent);
+  background-color: var(--soft-accent);
+}
+.call-image {
+  display: block;
+  width: 100%;
+  max-height: min(48dvh, 420px);
+  object-fit: contain;
+  margin-block: 12px;
+  border-radius: 14px;
+}
+#record .hangup {
+  background-color: #be321f;
+  color: white;
+}
+#record time {
+  font-size: var(--label);
+  font-variant-numeric: tabular-nums;
+}

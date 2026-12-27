@@ -1,9 +1,11 @@
 mod cli;
 mod dictation;
+mod transcript;
 mod web;
 
 pub use cli::cli;
 pub use dictation::transcribe;
+pub use transcript::prompt;
 pub use web::web;
 
 use crate::{Access, codex::Codex};
@@ -51,6 +53,9 @@ impl Signals {
         let Some(listener) = active.as_mut() else {
             return;
         };
+        if method == "thread/realtime/transcript/done" && listener.title_folder.is_none() {
+            return;
+        }
         let Ok(event) = serde_json::from_str::<Event>(params.get()) else {
             return;
         };

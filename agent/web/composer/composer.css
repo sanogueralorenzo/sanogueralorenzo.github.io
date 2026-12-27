@@ -1,0 +1,217 @@
+#dock {
+  grid-area: 2 / 1;
+  justify-self: center;
+  width: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--muted);
+  border-radius: 27px;
+  box-shadow: 0 3px 14px var(--lift);
+}
+.short:has(#compose textarea:focus) :is(#goal, #queues) {
+  display: none;
+}
+#goal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 4px 7px 2px;
+}
+.goal-actions {
+  display: flex;
+}
+#goal button {
+  min-height: 40px;
+  min-width: 40px;
+}
+#goal svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+#goal .objective {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  color: var(--ink);
+  padding-inline: 11px 4px;
+  text-align: left;
+}
+.objective svg,
+.objective strong {
+  color: var(--accent);
+}
+.objective strong {
+  white-space: nowrap;
+}
+.objective span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#goal:has([aria-expanded=true]) .goal-actions {
+  position: absolute;
+  top: 4px;
+  right: 7px;
+}
+#goal:has([aria-expanded=true]) .objective {
+  flex-wrap: wrap;
+  row-gap: 12px;
+  padding-block: 10px;
+}
+#goal:has([aria-expanded=true]) .objective span {
+  width: 100%;
+  max-height: calc(var(--screen) * 0.25);
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#goal [aria-expanded=true] svg {
+  transform: rotate(180deg);
+}
+#goal:empty,
+#queues:empty {
+  display: none;
+}
+#queues {
+  flex-shrink: 0;
+  max-height: min(calc(var(--screen) * 0.26), 220px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 7px;
+  scrollbar-width: thin;
+  border-radius: 27px 27px 0 0;
+}
+.queue + .queue {
+  border-top: 1px solid var(--edge);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.queue-title {
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 11px;
+}
+.queue-title .thread-info {
+  display: none;
+}
+.queued,
+.queue-text {
+  display: flex;
+  align-items: center;
+  font-size: var(--label);
+}
+.queued button {
+  min-height: var(--hit);
+  min-width: var(--hit);
+}
+.queued button:not(.queue-text, [aria-label]) {
+  color: var(--accent);
+}
+.queued .queue-text {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-inline: 11px 4px;
+  min-width: 0;
+  flex: 1;
+  color: var(--ink);
+}
+.queue-text svg {
+  color: var(--sub);
+}
+.queued svg {
+  width: 17px;
+  height: 17px;
+}
+:is(#goal, #queues):not(:empty) {
+  padding-bottom: 5px;
+}
+#composer {
+  anchor-name: --composer;
+  order: -1;
+  border: 1px solid var(--edge);
+  border-radius: 27px;
+  padding: 6px;
+  background: var(--paper);
+}
+#composer:focus-within {
+  border-color: color-mix(in srgb, var(--ink) 23%, var(--paper));
+}
+#compose,
+#record,
+#file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#compose {
+  align-items: flex-end;
+}
+#compose textarea {
+  flex: 1;
+  width: 0;
+  resize: none;
+  max-height: clamp(40px, calc(var(--screen) * 0.24), 220px);
+  border: 0;
+  padding: 8px 0;
+  background: none;
+  outline: none;
+}
+:is(#compose, #record, .attachments) button:not(.attach) {
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: calc((var(--hit) - 32px) / 2) solid transparent;
+  border-radius: 50%;
+  background-clip: padding-box;
+}
+:is(#compose, #record, .attachments) button svg {
+  width: 18px;
+  height: 18px;
+}
+#record span,
+#file span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--label);
+}
+#file {
+  background: var(--muted);
+  border-radius: 18px;
+  margin-bottom: 5px;
+  color: var(--sub);
+  padding: 4px 4px 4px 12px;
+}
+#file img {
+  height: 54px;
+  max-width: 80px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+#file audio {
+  min-width: 0;
+  flex: 1;
+  height: 40px;
+}
+.attachments {
+  --hit: 44px;
+  display: flex;
+  flex: 1;
+  justify-content: space-evenly;
+}
+.attachments button {
+  color: var(--ink);
+  background-color: var(--muted);
+}
+@media (hover: hover) {
+  .attachments button:hover {
+    background-color: var(--edge);
+  }
+}

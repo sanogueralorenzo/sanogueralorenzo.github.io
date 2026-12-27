@@ -3,11 +3,7 @@ import { call } from './call'
 import { record } from './record'
 
 export type Mode = 'call' | 'dictate' | 'attach'
-let active: { mode: Mode; key?: string; controller: AbortController } | undefined
-
-export function voiceTarget() {
-  if (active?.mode === 'call') return active.key
-}
+let active: { mode: Mode; controller: AbortController } | undefined
 
 export function endCall() {
   if (active?.mode === 'call') active.controller.abort()
@@ -21,7 +17,7 @@ export async function capture(mode: Mode, key?: string) {
     throw Error('Select a Codex chat for live voice.')
   const controller = new AbortController()
   const { signal } = controller
-  active = { mode, key, controller }
+  active = { mode, controller }
   const bar = $('#record')
   const compose = $('#compose')
   compose.hidden = true

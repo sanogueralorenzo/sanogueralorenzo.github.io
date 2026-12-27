@@ -1,75 +1,13 @@
-import { ArrowLeft, ChevronRight, CircleAlert, Clock3, createElement, Folder, LayoutGrid, MessagesSquare, Paperclip, Pencil, Pin, PinOff, Plus, Search, SquarePen } from 'lucide'
-import { api, type Destinations, type Row, type Shortcut } from './connection'
-import { attachmentBar, call, cancel, newChatRoute, selectChat } from './composer'
-import { hasDraft } from './drafts'
-import { isUnread, updateUnread } from './unread'
+import { ChevronRight, CircleAlert, Clock3, Pencil, PinOff, Plus, Search, SquarePen, createElement } from 'lucide'
+import { api, type Row, type Shortcut } from '../connection'
+import { selectChat } from '../composer'
+import { hasDraft } from '../composer/drafts'
+import { $, button, dialog, el, projectLabel, sheet, threadButton, toast } from '../ui'
+import { isUnread } from './unread'
 import { pickDestination } from './newChat'
-import { $, button, dialog, el, icon, mobile, projectLabel, sheet, threadButton, threadLabel, toast } from './ui'
+import type { Chats, ChangePin } from './index'
 
-const thread = $('#thread')
-const switchChat = $<HTMLButtonElement>('#switch-chat')
-const menu = $('#chat-actions')
-const chatsAction = button('Chats', openChats, MessagesSquare, true)
-const choose = $('#choose-project')
-export const settings = $('#settings')
-let destinations: Destinations | undefined
-let pins: Shortcut[] = []
-let rows: Row[] = []
-let current: Row | undefined
-let refreshList: (() => void) | undefined
-
-export function pinAction({ session, id }: Row) {
-  const pinned = pins.some((p) => p.key === session)
-  return button(
-    pinned ? 'Unpin conversation' : 'Pin conversation',
-    async () => {
-      dialog.close()
-      await change(pinned ? session : id, !pinned)
-      toast(pinned ? 'Conversation unpinned' : 'Conversation pinned')
-    },
-    pinned ? PinOff : Pin,
-    true,
-  )
-}
-
-async function change(key: string, allow: boolean) {
-  const data = await api('pin', { key, allow })
-  setPins(data.pins)
-}
-
-export function setDestinations(options: Destinations) {
-  destinations = options
-}
-
-export function setPins(items: Shortcut[]) {
-  pins = items
-  refreshList?.()
-}
-
-export function renderChats(items: Row[], selected?: Row) {
-  updateUnread(rows, items, selected)
-  rows = items
-  const unread =
-    rows.some(row => row.session !== selected?.session && isUnread(row.session, row.unread)) ||
-    pins.some(pin => pin.key !== selected?.session && isUnread(pin.key, pin.unread))
-  for (const target of [switchChat, chatsAction]) {
-    target.classList.toggle('unread', unread)
-    target.ariaDescription = unread ? 'Unread replies' : null
-  }
-  const route = newChatRoute()
-  if (selected) {
-    if (selected.session !== current?.session || selected.title !== current.title || selected.project !== current.project)
-      thread.replaceChildren(...threadLabel(selected.session, selected))
-  } else if (route) {
-    thread.replaceChildren(...threadLabel(route.provider, { title: 'New chat', project: route.project }))
-  } else thread.replaceChildren()
-  choose.hidden = !!selected || !!route || !destinations
-  current = selected
-  thread.hidden = !selected && !route
-  refreshList?.()
-}
-
-type Chat = Shortcut & { configuredProject: boolean }
+type Chat = Shortcut & { configuredProject?: boolean; live?: Row }
 type Directory = { items: Chat[]; incomplete: boolean }
 
 function age(updated: number) {
@@ -80,17 +18,17 @@ function age(updated: number) {
   return Math.floor(minutes / 1440) + 'd'
 }
 
-function shortcut(item: Shortcut) {
+function shortcut(item: Chat, current?: Row) {
+  const { live } = item
   const open = threadButton(item.key, item, async () => {
     const list = open.closest('.chat-list')
-    const chat = rows.find((r) => r.session === item.key) || (await api('chat', { key: item.key }))
+    const chat = live || await api('chat', { key: item.key })
     if (!dialog.open || !list?.isConnected) return
     dialog.close()
     selectChat(chat)
   })
   open.dataset.focusKey = 'chat:' + item.key
   if (item.key === current?.session) open.setAttribute('aria-current', 'true')
-  const live = rows.find((row) => row.session === item.key)
   const meta = el('small', 'chat-meta')
   if (current?.session !== item.key && isUnread(item.key, item.unread)) {
     const dot = el('span', 'unread-dot')
@@ -109,64 +47,17 @@ function shortcut(item: Shortcut) {
   }
   if (item.updated) {
     const time = el('time', '', age(item.updated))
-    time.dateTime = new Date(item.updated).toISOString()
-    time.title = new Date(item.updated).toLocaleString()
+    const date = new Date(item.updated)
+    time.dateTime = date.toISOString()
+    time.title = date.toLocaleString()
     meta.append(time)
   }
   open.append(meta)
   return open
 }
 
-icon(choose, 'Choose a project', Folder)
-choose.append('Choose a project')
-function chooseProject() {
-  if (!destinations) return toast('Waiting for Agent to connect.')
-  pickDestination(destinations)
-}
-choose.onclick = chooseProject
-const start = button('New chat', chooseProject, Plus, true)
-icon($('#attach'), 'Attach', Paperclip)
-const attach = button('Attach', () => {
-  menu.replaceChildren(back, attachmentBar())
-  back.focus({ preventScroll: true })
-}, Paperclip, true)
-const back = button('Back to actions', () => {
-  showActions()
-  attach.focus({ preventScroll: true })
-}, ArrowLeft)
-function showActions() {
-  menu.replaceChildren(chatsAction, start, cancel, call, attach, settings)
-}
-menu.onbeforetoggle = event => {
-  if (event.newState !== 'open') return
-  if (mobile.matches) showActions()
-  else menu.replaceChildren(attachmentBar())
-}
-menu.onclick = event => {
-  const target = event.target instanceof Element && event.target.closest('button')
-  if (target && target !== attach && target !== back) menu.hidePopover()
-}
-function layoutMenu() {
-  if (menu.matches(':popover-open')) menu.hidePopover()
-  if (mobile.matches) icon(switchChat, 'Chats and actions', LayoutGrid)
-  else icon(switchChat, 'Chats', MessagesSquare)
-  switchChat.popoverTargetElement = mobile.matches ? menu : null
-  switchChat.ariaHasPopup = mobile.matches ? null : 'dialog'
-  switchChat.onclick = mobile.matches ? null : openChats
-}
-layoutMenu()
-mobile.addEventListener('change', layoutMenu)
-switchChat.setAttribute('aria-keyshortcuts', 'Control+k Meta+k')
-document.addEventListener('keydown', event => {
-  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return
-  if (dialog.open || !switchChat.getClientRects().length) return
-  event.preventDefault()
-  if (menu.matches(':popover-open')) menu.hidePopover()
-  openChats()
-})
-
-function openChats() {
-  switchChat.focus({ preventScroll: true })
+export function openChats(read: () => Chats, change: ChangePin) {
+  $('#switch-chat').focus({ preventScroll: true })
   const list = el('div', 'chat-list')
   const search = el('input', 'search')
   search.type = 'search'
@@ -177,21 +68,19 @@ function openChats() {
   const cutoff = Date.now() - 12 * 60 * 60 * 1000
   const expanded = new Set<string>()
   const limits = new Map<string, number>()
-  let recent: Directory | undefined
-  let all: Directory | undefined
-  let requestedAll = false
+  const requests = new AbortController()
+  let directory: (Directory & { full: boolean }) | undefined
+  let fullRequest: Promise<void> | undefined
 
   async function load(since: number) {
-    const data: Directory = await api('directory', { since }).catch(() => ({ items: [], incomplete: true }))
-    if (!dialog.open || (since && all)) return
-    if (since) recent = data
-    else all = data
+    const data: Directory = await api('directory', { since }, requests.signal)
+      .catch(() => ({ items: [], incomplete: true }))
+    if (requests.signal.aborted || directory?.full) return
+    directory = { ...data, full: since === 0 }
     render()
   }
   function loadAll() {
-    if (requestedAll) return
-    requestedAll = true
-    void load(0)
+    fullRequest ??= load(0)
   }
   search.oninput = () => {
     limits.clear()
@@ -215,6 +104,7 @@ function openChats() {
   }
 
   function create(project?: string) {
+    const { destinations } = read()
     if (!destinations) return toast('Waiting for Agent to connect.')
     const scroll = list.scrollTop
     const trigger = document.activeElement
@@ -226,6 +116,7 @@ function openChats() {
   }
 
   function folder(project: string, items: Chat[], searching: boolean) {
+    const { current } = read()
     const group = el('section', 'chat-folder')
     const header = el('div', 'folder-header')
     const label = project ? projectLabel(project) : 'Other folders'
@@ -258,29 +149,32 @@ function openChats() {
       header.append(add)
     }
     group.append(header)
-    for (const chat of items.slice(0, limit)) group.append(shortcut(project ? { ...chat, project: '' } : chat))
+    for (const chat of items.slice(0, limit)) {
+      group.append(shortcut(project ? { ...chat, project: '' } : chat, current))
+    }
     if ((open || searching) && items.length > limit) {
       group.append(button('Show more', () => {
         limits.set(project, limit + 30)
         render()
       }))
     }
-    if (open && !searching && !items.length && all && !all.incomplete)
+    if (open && !searching && !items.length && directory?.full && !directory.incomplete)
       group.append(el('p', '', 'No chats'))
     list.append(group)
   }
 
   function render() {
+    const { rows, current, pins, destinations } = read()
     const scroll = list.scrollTop
     const focused = list.querySelector<HTMLElement>(':focus')?.dataset.focusKey
     const query = search.value.trim().toLowerCase()
-    const directory = all || recent
     const matches = (item: Shortcut) =>
       !query || (item.title + ' ' + projectLabel(item.project)).toLowerCase().includes(query)
     const chats = new Map((directory?.items || []).map(item => [item.key, item]))
     for (const row of rows) {
       const updated = Math.max(row.created, chats.get(row.session)?.updated || 0)
-      chats.set(row.session, { ...row, key: row.session, updated })
+      const { session: key, title, project, configuredProject, unread } = row
+      chats.set(key, { key, title, project, configuredProject, unread, updated, live: row })
     }
     list.replaceChildren()
     for (const pin of pins) {
@@ -289,7 +183,7 @@ function openChats() {
       if (!matches(chat)) continue
       if (!list.childElementCount) list.append(el('h3', '', 'Pinned'))
       const row = el('div', 'pinned')
-      row.append(shortcut(chat), button('Unpin conversation', () => change(pin.key, false), PinOff))
+      row.append(shortcut(chat, current), button('Unpin conversation', () => change(pin.key, false), PinOff))
       list.append(row)
     }
     const groups = new Map<string, Chat[]>()
@@ -300,8 +194,9 @@ function openChats() {
       if (project && chat.updated > cutoff) projects.add(project)
       if (!matches(chat)) continue
       if (!query && chat.key !== current?.session && !expanded.has(project) && chat.updated <= cutoff && !isUnread(chat.key, chat.unread)) continue
-      if (!groups.has(project)) groups.set(project, [])
-      groups.get(project)!.push(chat)
+      const group = groups.get(project)
+      if (group) group.push(chat)
+      else groups.set(project, [chat])
     }
     for (const project of destinations?.projects || []) projects.add(project)
     for (const project of projects) {
@@ -310,7 +205,7 @@ function openChats() {
     }
     if (!query || groups.has('')) folder('', groups.get('') || [], !!query)
     if (directory?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
-    else if (all && !list.childElementCount) list.append(el('p', '', 'No matching chats'))
+    else if (directory?.full && !list.childElementCount) list.append(el('p', '', 'No matching chats'))
     list.scrollTop = scroll
     if (focused) list.querySelector<HTMLElement>('[data-focus-key="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true })
   }
@@ -322,8 +217,9 @@ function openChats() {
     if (matchMedia('(pointer: fine)').matches) search.focus({ preventScroll: true })
   }
   let previous = ''
-  refreshList = () => {
-    const activity = rows.map(r => [r.id, r.title, r.state, !!r.approval, isUnread(r.session, r.unread), hasDraft(r.session)])
+  function refreshList() {
+    const { rows, current, pins, destinations } = read()
+    const activity = rows.map(r => [r.id, r.title, r.project, r.state, !!r.approval, isUnread(r.session, r.unread), hasDraft(r.session)])
     const signature = JSON.stringify([destinations?.projects, pins, current?.session, activity])
     if (signature !== previous) render()
     previous = signature
@@ -333,11 +229,10 @@ function openChats() {
   const timer = window.setInterval(() => {
     for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
   }, 30000)
-  function cleanup() {
+  dialog.addEventListener('close', () => {
+    requests.abort()
     clearInterval(timer)
-    refreshList = undefined
-    dialog.onclose = null
-  }
-  dialog.onclose = cleanup
+  }, { once: true })
   void load(cutoff)
+  return refreshList
 }

@@ -1,7 +1,7 @@
 import { Clock3, createElement, X } from 'lucide'
-import { api, type Row } from './connection'
-import { selectChat } from './composer'
-import { $, button, edit, el, threadButton } from './ui'
+import { api, type Row } from '../connection'
+import { selectChat } from '../composer'
+import { $, button, edit, el, threadButton } from '../ui'
 
 const panel = $('#queues')
 let previous = ''
@@ -31,7 +31,7 @@ function group(row: Row, showTitle: boolean) {
   return list
 }
 
-export function renderQueues(rows: Row[], current?: Row) {
+export function renderQueues(rows: readonly Row[], current?: Row) {
   const queued = rows.filter((row) => row.queue?.length)
   if (!queued.length && !previous) return
   const showTitle = queued.length > 1 || queued[0]?.session !== current?.session

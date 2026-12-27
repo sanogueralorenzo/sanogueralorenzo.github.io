@@ -19,8 +19,6 @@ export async function record(
   const cancel = button('Cancel recording', () => controller.abort(), X)
   bar.replaceChildren(cancel, el('span', '', 'Starting microphone…'))
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-  let timer = 0
-  let stopWaveform: (() => void) | undefined
   const parts: Blob[] = []
   let send: boolean | undefined
   try {
@@ -42,19 +40,18 @@ export async function record(
     finish.className = mode === 'dictate' ? 'primary' : 'attach'
     if (mode === 'attach') finish.setAttribute('aria-label', 'Attach recording')
     bar.replaceChildren(cancel, wave, meter, finish)
-    stopWaveform = waveform(stream, wave)
-    timer = clock(meter, (seconds) => {
-      if (seconds >= 120) stop()
-    })
+    const stopWaveform = waveform(stream, wave)
+    const timer = clock(meter, stop)
     await new Promise<void>((resolve, reject) => {
       recorder.ondataavailable = (e) => parts.push(e.data)
       recorder.onerror = () => reject(Error('Recording interrupted.'))
       recorder.onstop = () => resolve()
       recorder.start()
+    }).finally(() => {
+      clearInterval(timer)
+      stopWaveform?.()
     })
   } finally {
-    clearInterval(timer)
-    stopWaveform?.()
     stream.getTracks().forEach((track) => track.stop())
   }
   if (send === undefined || signal.aborted) return

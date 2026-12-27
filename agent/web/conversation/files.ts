@@ -1,6 +1,6 @@
 import { Download, ExternalLink, FileText, Play, Share } from 'lucide'
-import { api } from './connection'
-import { button, el, toast } from './ui'
+import { api } from '../connection'
+import { button, el, toast } from '../ui'
 
 const video = /\.(mp4|m4v|webm|mov|mkv|3gp)$/i
 const audio = /\.(mp3|m4a|wav|ogg|aac|flac|opus)$/i

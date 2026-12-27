@@ -2,8 +2,8 @@ import { Copy, Image as Picture } from 'lucide'
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
 import { linkFiles, localPicture } from './files'
-import { api } from './connection'
-import { button, el, toast } from './ui'
+import { api } from '../connection'
+import { button, el, toast } from '../ui'
 
 function copy(value: string) {
   return button(

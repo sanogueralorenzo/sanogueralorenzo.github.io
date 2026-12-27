@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronRight, Folder, House, createElement } from 'lucide'
-import type { Destinations } from './connection'
-import { newChat } from './composer'
-import { button, dialog, el, projectLabel, providerBadge, sheet } from './ui'
+import type { Destinations } from '../connection'
+import { newChat } from '../composer'
+import { button, dialog, el, projectLabel, providerBadge, sheet } from '../ui'
 
 export function pickDestination(options: Destinations, back?: () => void, folder?: string) {
   function show(title: string, list: HTMLElement, previous?: () => void) {

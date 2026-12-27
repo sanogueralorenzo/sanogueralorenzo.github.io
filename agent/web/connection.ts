@@ -63,11 +63,13 @@ export async function post(action: string, data: object = {}, signal?: AbortSign
   }
   return res
 }
-export async function api(action: string, data: object = {}) {
-  return (await post(action, data, AbortSignal.timeout(100000))).json()
+export async function api(action: string, data: object = {}, signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(100000)
+  return (await post(action, data, signal ? AbortSignal.any([signal, timeout]) : timeout)).json()
 }
 export async function* events<T>(response: Response, heartbeat: () => void): AsyncGenerator<T> {
-  const reader = response.body!.getReader()
+  if (!response.body) throw Error('Agent returned an empty response.')
+  const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buf = ''
   while (true) {
@@ -96,7 +98,8 @@ export function watch(
   async function connect() {
     sleep()
     if (document.hidden || !navigator.onLine) return
-    const active = (controller = new AbortController())
+    const active = new AbortController()
+    controller = active
     let timer = 0
     function heartbeat() {
       clearTimeout(timer)
@@ -105,8 +108,10 @@ export function watch(
     try {
       heartbeat()
       const response = await post('watch', {}, active.signal)
+      if (active.signal.aborted) return
       connected(response, active.signal)
       for await (const data of events<Updates>(response, heartbeat)) {
+        if (active.signal.aborted) return
         tries = 0
         if (!data.active) clearTimeout(timer)
         status(data.problem || '')

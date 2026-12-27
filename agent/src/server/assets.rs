@@ -20,7 +20,7 @@ const FILES: &[(&str, &str, &[u8])] = &[
     file!("/", "index.html", "text/html; charset=utf-8"),
     file!("/app.js", "dist/app.js", "text/javascript"),
     file!("/highlight.js", "dist/highlight.js", "text/javascript"),
-    file!("/app.css", "app.css", "text/css"),
+    file!("/app.css", "dist/app.css", "text/css"),
     file!("/sw.js", "sw.js", "text/javascript"),
     file!(
         "/manifest.webmanifest",

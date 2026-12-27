@@ -1,6 +1,6 @@
 import { Bell, BellOff } from 'lucide'
-import { api } from './connection'
-import { button, el, icon, toast } from './ui'
+import { api } from '../connection'
+import { button, el, icon, toast } from '../ui'
 
 export function notifications() {
   if (!('Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator)) {

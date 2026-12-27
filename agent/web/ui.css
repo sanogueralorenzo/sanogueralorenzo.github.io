@@ -1,0 +1,322 @@
+:root {
+  color-scheme: light dark;
+  -webkit-tap-highlight-color: transparent;
+  --paper: #fffefa;
+  --ink: #25251f;
+  --sub: #706e65;
+  --muted: #f5f4ed;
+  --edge: #e6e4db;
+  --accent: #c84324;
+  --lift: #1e20100d;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --caption: 0.75rem;
+  --label: 0.875rem;
+  --heading: 1.125rem;
+  --display: 1.375rem;
+  --width: 720px;
+  --soft-accent: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  --hit: 40px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1d1d1a;
+    --ink: #f5f2e9;
+    --sub: #b8b6ab;
+    --muted: #292924;
+    --edge: #3e3d36;
+    --accent: #ff8969;
+    --lift: #0003;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  --top: 0px;
+  --screen: 100dvh;
+  height: var(--screen);
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+body:has(> main:not([hidden])) {
+  position: fixed;
+  inset: var(--top) 0 0;
+  height: auto;
+  max-height: min(100dvh, var(--screen));
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  outline-offset: 3px;
+}
+button {
+  background: none;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 8px;
+  border: 0;
+  border-radius: 18px;
+  font-size: var(--label);
+  font-weight: 500;
+  min-height: 36px;
+  color: var(--sub);
+  touch-action: manipulation;
+}
+:is(button, a, input, dialog textarea, [role=button]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+button:disabled {
+  opacity: 0.5;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
+  flex-shrink: 0;
+}
+@media (hover: hover) {
+  button:hover {
+    background: var(--muted);
+    color: var(--ink);
+  }
+  .queued button:hover {
+    background: var(--edge);
+  }
+}
+:is(button, a, [role=button]):active {
+  opacity: 0.68;
+}
+button.primary {
+  background: var(--accent);
+  color: var(--paper);
+  padding: 8px 16px;
+}
+header,
+footer,
+#conversation,
+#empty,
+#pair {
+  width: min(100%, var(--width));
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+main {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+main:focus-visible {
+  outline: 2px solid var(--soft-accent);
+  outline-offset: -2px;
+}
+#empty,
+#pair {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+#pair {
+  height: auto;
+  flex: 1;
+  padding-bottom: 12vh;
+  max-width: 430px;
+}
+#pair p,
+dialog p {
+  color: var(--sub);
+}
+#pair form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 10px auto;
+}
+#pair input,
+dialog textarea {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  border-radius: 18px;
+  padding: 9px 14px;
+}
+:is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1.25em 0 0.5em;
+}
+strong,
+th {
+  font-weight: 600;
+}
+h1 {
+  font-size: var(--display);
+}
+h2 {
+  font-size: var(--heading);
+}
+small {
+  font-size: var(--caption);
+  font-weight: 400;
+}
+#empty h1,
+#pair h1 {
+  margin: 0;
+}
+footer {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding-block: 7px calc(21px + env(safe-area-inset-bottom));
+}
+textarea::placeholder,
+input::placeholder {
+  color: var(--sub);
+}
+#status {
+  grid-column: 1 / -1;
+  font-size: var(--label);
+  text-align: center;
+  color: var(--sub);
+  padding-bottom: 6px;
+}
+dialog {
+  inset-block: var(--top) calc(100% - var(--screen) - var(--top));
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  padding: 0;
+  border-radius: 24px;
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(var(--screen) - 32px);
+  overflow-wrap: anywhere;
+  box-shadow: 0 16px 60px #16130f1c;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+dialog::backdrop {
+  background: #14140f4d;
+  backdrop-filter: blur(3px);
+}
+#sheet {
+  padding: 12px;
+}
+.title {
+  outline: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 10px;
+  margin-bottom: 6px;
+}
+.title:has(> button:first-child) {
+  padding-left: 0;
+}
+.title h2 {
+  margin: 4px auto 4px 0;
+}
+.title button {
+  min-height: var(--hit);
+  min-width: var(--hit);
+  border-radius: 24px;
+}
+#sheet p {
+  margin: 10px;
+}
+#sheet .connection {
+  margin: 0 11px 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--edge);
+  font-size: var(--label);
+}
+#sheet > button,
+.chat-list button {
+  display: flex;
+  min-height: 44px;
+  text-align: left;
+  border-radius: 14px;
+}
+#sheet > button,
+.chat-list > button,
+.chat-folder > button,
+.folder-header [aria-expanded],
+.pinned button:first-child {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 11px;
+  color: var(--ink);
+}
+#sheet > button:not(.primary) svg,
+.destinations button svg {
+  color: var(--sub);
+}
+#sheet > button.primary {
+  color: var(--paper);
+  justify-content: center;
+}
+#sheet > button.danger,
+#sheet > button.danger svg {
+  color: var(--accent);
+}
+#sheet > button.danger {
+  margin-top: 6px;
+}
+dialog textarea {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  max-height: max(72px, var(--screen) - 200px);
+}
+#notice {
+  margin: 0 12px 12px;
+  color: var(--accent);
+  font-size: var(--label);
+  padding: 10px;
+  background: var(--soft-accent);
+  border-radius: 12px;
+}
+#toast {
+  pointer-events: none;
+  position: fixed;
+  background: var(--ink);
+  color: var(--paper);
+  left: 50%;
+  bottom: calc(94px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(90vw, 600px);
+  max-height: 40dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 10px 16px;
+  border-radius: 20px;
+  font-size: var(--label);
+}
+footer #toast {
+  position: absolute;
+  bottom: calc(100% + 4px);
+}

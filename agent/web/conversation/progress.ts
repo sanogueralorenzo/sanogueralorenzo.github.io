@@ -1,6 +1,6 @@
-import { api, type Row } from './connection'
+import { api, type Row } from '../connection'
 import { markdown } from './format'
-import { dialog, el, sheet } from './ui'
+import { dialog, el, sheet } from '../ui'
 
 async function load(panel: HTMLElement, key: string, working: boolean) {
   try {

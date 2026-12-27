@@ -55,8 +55,8 @@ export function playback(peer: RTCPeerConnection, channel: RTCDataChannel, signa
   }
   channel.onmessage = ({ data }) => {
     if (signal.aborted || !silent() || typeof data !== 'string') return
-    const event = JSON.parse(data)
-    if (event.type !== 'output_transcript.added' || typeof event.item?.text !== 'string') return
+    const event = parseEvent(data)
+    if (event?.type !== 'output_transcript.added' || typeof event.item?.text !== 'string') return
     if (event.start_ms - last > 1200) reply = undefined
     last = event.end_ms
     reply = voiceReply(reply, event.item.text)
@@ -71,4 +71,12 @@ export function playback(peer: RTCPeerConnection, channel: RTCDataChannel, signa
   update()
   resume()
   return speaker
+}
+
+function parseEvent(data: string) {
+  try {
+    return JSON.parse(data)
+  } catch {
+    return null
+  }
 }

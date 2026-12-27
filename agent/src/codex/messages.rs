@@ -44,7 +44,7 @@ pub fn message<'a>(parts: impl Iterator<Item = &'a str>) -> String {
     if text.is_empty() {
         "[Attachment]".into()
     } else {
-        text
+        crate::voice::prompt(text)
     }
 }
 
@@ -77,6 +77,18 @@ impl Submission {
                 .into(),
             editable,
         }
+    }
+
+    pub fn params(self, id: &str) -> Value {
+        let mut submission = json!({"threadId":id});
+        submission["input"] = Value::Array(self.input);
+        if let Some(client_id) = self.client_user_message_id {
+            submission["clientUserMessageId"] = client_id.into();
+        }
+        if let Some(metadata) = self.responsesapi_client_metadata {
+            submission["responsesapiClientMetadata"] = metadata;
+        }
+        submission
     }
 }
 
@@ -140,19 +152,5 @@ impl Codex {
         }
         params["input"] = Value::Array(input);
         self.execute("thread/queue/update", params).await
-    }
-}
-
-impl Submission {
-    pub fn params(self, id: &str) -> Value {
-        let mut submission = json!({"threadId":id});
-        submission["input"] = Value::Array(self.input);
-        if let Some(client_id) = self.client_user_message_id {
-            submission["clientUserMessageId"] = client_id.into();
-        }
-        if let Some(metadata) = self.responsesapi_client_metadata {
-            submission["responsesapiClientMetadata"] = metadata;
-        }
-        submission
     }
 }

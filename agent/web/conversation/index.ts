@@ -1,7 +1,7 @@
 import { ArrowDown } from 'lucide'
-import { api, type Row } from './connection'
+import { api, type Row } from '../connection'
 import { message } from './messages'
-import { $, dialog, el, icon, toast } from './ui'
+import { $, dialog, el, icon, toast } from '../ui'
 
 const main = $('main')
 const conversation = $('#conversation')
@@ -73,7 +73,6 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
     history = undefined
     past.replaceChildren()
     current.replaceChildren()
-    delete current.dataset.session
     jump.hidden = true
     return
   }
@@ -91,7 +90,6 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
       void loadEarlier(2)
     }
   }
-  current.dataset.session = row.session
   if (previous !== row) {
     const old = changed ? undefined : current.querySelector('article') || undefined
     const parent = previous?.id === row.parent ? previous : undefined

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && esbuild app.ts highlight.ts --bundle --minify --target=es2022 --format=esm --external:./highlight.js --legal-comments=inline --outdir=dist"
+    "build": "tsc --noEmit && esbuild app.ts app.css conversation/highlight.ts --entry-names=[name] --bundle --minify --target=es2022 --format=esm --external:./highlight.js --legal-comments=inline --outdir=dist"
   },
   "devDependencies": {
     "dompurify": "^3.5.2",

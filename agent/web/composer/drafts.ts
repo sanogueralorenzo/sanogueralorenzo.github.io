@@ -1,10 +1,11 @@
-import { toast } from './ui'
-import type { Route } from './connection'
+import { toast } from '../ui'
+import type { Route } from '../connection'
 
-export type Draft = {
+type Draft = {
   text: string
   session?: string
   route?: Route
+  origin?: string
   file?: File
   request?: string
   sending?: boolean
@@ -12,7 +13,11 @@ export type Draft = {
 }
 
 const parked = new Map<string, Draft>()
-export let draft: Draft = JSON.parse(localStorage.draft || '{"text":""}')
+let draft: Draft = JSON.parse(localStorage.draft || '{"text":""}')
+
+export function currentDraft() {
+  return draft
+}
 
 function destination({ route, session }: Draft = draft) {
   return route ? `new:${route.provider}/${route.project}` : session
@@ -27,6 +32,7 @@ export function switchDraft(next: Draft) {
   const to = destination(next)
   if (from && unsent(draft)) parked.set(from, draft)
   draft = (to && parked.get(to)) || next
+  if (next.route) draft.origin = next.origin
   if (to) parked.delete(to)
 }
 
@@ -58,6 +64,7 @@ export function discard(sent: Draft, session?: string) {
 let cached: File | undefined
 let saving = Promise.resolve()
 export async function restoreFile() {
+  if (!window.caches) return
   const owner = draft
   const response = await (await caches.open('draft')).match('/file')
   if (!response || response.headers.get('X-Chat') !== (destination(owner) || '')) return
