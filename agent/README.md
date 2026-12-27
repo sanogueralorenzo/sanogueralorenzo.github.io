@@ -27,7 +27,7 @@ Tap the model beside the title in the four-square menu to see the project, full 
 
 Background replies leave your current chat open. A dot on the composer menu marks unread replies. Opening a chat marks it read in Codex. Claude indicators last only in the current tab.
 
-Tap a long prompt to expand its three-line preview. The activity indicator opens work in other chats. Each progress update replaces the previous one until the final reply arrives. Tap the update or reply to see the updates for that turn. Use **Stop** below the progress message to interrupt the turn, even while drafting a follow-up.
+Tap a long prompt to expand its three-line preview. The activity indicator opens work in other chats. Each progress update replaces the previous one until the final reply arrives. Tap the update or reply to see the updates for that turn. Use **Stop** at the bottom right of the progress message to interrupt the turn, even while drafting a follow-up.
 
 Type `/goal` followed by an objective to set a goal. Expand the row above the message box to edit, pause, resume or clear the goal. Completed goals remain available through `/goal`.
 

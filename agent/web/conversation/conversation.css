@@ -68,6 +68,8 @@ button.stop {
   height: var(--hit);
   padding: 0;
   border-radius: 50%;
+}
+.choices .stop {
   margin-left: -10px;
   margin-right: auto;
 }
@@ -75,8 +77,20 @@ button.stop {
   fill: currentColor;
 }
 article > .stop {
+  --icon-size: 13px;
   display: flex;
-  margin-top: 4px;
+  position: relative;
+  margin: 0 4px 0 auto;
+  font-size: inherit;
+  color: var(--ink);
+  background: radial-gradient(circle, var(--muted) 12.5px, transparent 13.5px);
+}
+.working:has(+ .stop) > p:last-child {
+  display: inline;
+  padding-inline-end: 42px;
+}
+.working:has(> p:last-child) + .stop {
+  margin-top: calc(-0.5lh - var(--hit) / 2);
 }
 .state {
   display: flex;
