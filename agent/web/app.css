@@ -838,7 +838,7 @@ footer {
 }
 body:has(#chat-actions:popover-open) #switch-chat {
   color: var(--accent);
-  background: var(--soft-accent);
+  background-color: var(--soft-accent);
 }
 #compose textarea {
   flex: 1;
@@ -855,27 +855,23 @@ textarea::placeholder,
 input::placeholder {
   color: var(--sub);
 }
-#compose button,
-#record button {
-  min-height: var(--hit);
-  min-width: var(--hit);
-  padding: 8px;
-  border-radius: 24px;
-}
 #record .attach {
+  min-height: var(--hit);
   background: var(--muted);
   color: var(--ink);
   padding-inline: 13px;
   font-weight: 500;
 }
-#composer .primary {
+:is(#compose, #record, .attachments) button:not(.attach) {
+  flex: none;
   width: var(--hit);
   height: var(--hit);
   padding: 0;
   border: calc((var(--hit) - 32px) / 2) solid transparent;
+  border-radius: 50%;
   background-clip: padding-box;
 }
-#composer .primary svg {
+:is(#compose, #record, .attachments) button svg {
   width: 18px;
   height: 18px;
 }
@@ -897,10 +893,9 @@ input::placeholder {
   margin-right: 8px;
 }
 #record .hangup {
-  background: #be321f;
+  --hit: 44px;
+  background-color: #be321f;
   color: white;
-  border-radius: 20px;
-  min-width: 44px;
 }
 #record time {
   font-size: 14px;
@@ -1002,6 +997,7 @@ dialog:has(.chat-list) {
   width: 44px;
 }
 .attachments {
+  --hit: 44px;
   display: flex;
   flex: 1;
   justify-content: space-evenly;
@@ -1012,15 +1008,12 @@ dialog:has(.chat-list) {
   padding-top: 8px;
 }
 .attachments button {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
   color: var(--ink);
-  background: var(--muted);
+  background-color: var(--muted);
 }
 @media (hover: hover) {
   .attachments button:hover {
-    background: var(--edge);
+    background-color: var(--edge);
   }
 }
 .title {
