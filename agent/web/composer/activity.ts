@@ -47,7 +47,7 @@ function queueTarget(row: Row, item: Queued) {
 
 function steer(row: Row, item: Queued) {
   const action = button('Steer', () => api('steer', queueTarget(row, item)), [
-    ['path', { d: 'M7 4h14M7 20h14M3 12h15m-4-4 4 4-4 4' }],
+    ['path', { d: 'M8 4h13M8 20h13M3 20v-2a6 6 0 0 1 6-6h9m-4-4 4 4-4 4' }],
   ])
   action.className = 'steer'
   action.ariaDescription = item.text
