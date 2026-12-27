@@ -2,7 +2,7 @@ mod history;
 mod pins;
 use crate::{Host, turn::ModelSettings};
 use anyhow::{Context, Result, ensure};
-pub use history::{exchange, sessions, turns};
+pub use history::{exchanges, sessions, turns};
 pub use pins::{Catalog, directory, pin, pins};
 
 use serde::Deserialize;

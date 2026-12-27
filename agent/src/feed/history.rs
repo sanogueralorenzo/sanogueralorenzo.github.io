@@ -7,7 +7,7 @@ use crate::{
     turn::{Session, Turn},
 };
 use anyhow::{Context, Result};
-use futures_util::future::join_all;
+use futures_util::future::{join_all, try_join_all};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
@@ -357,17 +357,24 @@ impl Host {
         anyhow::bail!("Original message unavailable.")
     }
 
-    async fn exchange(&self, key: &str, turn: &str) -> Result<Turn> {
+    async fn exchanges(&self, key: &str, turns: &[&str]) -> Result<Vec<Turn>> {
         let (provider, session) = key.split_once(':').context("Missing provider.")?;
         if let Some(api) = self.codex.get(provider) {
-            return api.exchange(session, turn).await;
+            return try_join_all(turns.iter().map(|turn| api.exchange(session, turn))).await;
         }
         let config = self
             .config
             .providers
             .get(provider)
             .context("Provider unavailable.")?;
-        claude::exchange(&config.home, session, turn).await
+        claude::exchanges(&config.home, session, turns).await
+    }
+
+    async fn exchange(&self, key: &str, turn: &str) -> Result<Turn> {
+        self.exchanges(key, &[turn])
+            .await?
+            .pop()
+            .context("Missing turn.")
     }
 
     pub async fn progress(&self, id: &str) -> Result<Vec<String>> {
@@ -396,25 +403,23 @@ impl Host {
     pub async fn history(&self, before: &str, limit: Option<usize>) -> Result<Value> {
         let limit = limit.unwrap_or(PAGE).clamp(1, PAGE);
         let paging = self.paging.lock().await;
-        let (ids, more) = loop {
+        let (mut rows, more) = loop {
             let (mut session, cursor) = {
                 let store = self.store.lock();
                 let feed = &store.feed;
                 let key = &feed.row(before)?.key;
                 let end = feed.rows.get_index_of(before).unwrap();
-                let mut ids = feed.rows[..end]
+                let mut rows = feed.rows[..end]
                     .values()
                     .rev()
                     .filter(|row| &row.key == key)
                     .take(limit + 1)
-                    .map(|row| row.id.clone())
                     .collect::<Vec<_>>();
                 let cursor = feed.cursors.get(key);
-                if ids.len() >= limit || cursor.is_none() {
-                    let more = ids.len() > limit || cursor.is_some();
-                    ids.truncate(limit);
-                    ids.reverse();
-                    break (ids, more);
+                if rows.len() >= limit || cursor.is_none() {
+                    let more = rows.len() > limit || cursor.is_some();
+                    rows.truncate(limit);
+                    break (rows.into_iter().rev().cloned().collect::<Vec<_>>(), more);
                 }
                 (store.threads[key].session.clone(), cursor.cloned())
             };
@@ -425,12 +430,22 @@ impl Host {
             store.sort_rows();
         };
         drop(paging);
-        let loaded = join_all(ids.iter().map(|id| self.message(id))).await;
+        let missing: Vec<_> = rows
+            .iter()
+            .filter(|r| r.unloaded)
+            .map(|r| r.turn.as_str())
+            .collect();
+        if !missing.is_empty() {
+            let turns = self.exchanges(&rows[0].key, &missing).await?;
+            for (row, turn) in rows.iter_mut().filter(|r| r.unloaded).zip(turns) {
+                row.content(turn);
+            }
+        }
         let mut store = self.store.lock();
-        let items = loaded
-            .into_iter()
-            .map(|row| Ok(store.view(&row?, 0, &self.config)))
-            .collect::<Result<Vec<_>>>()?;
+        let items = rows
+            .iter()
+            .map(|row| store.view(row, 0, &self.config))
+            .collect();
         store.feed.trim();
         let mut data = json!({"more":more});
         data["items"] = Value::Array(items);

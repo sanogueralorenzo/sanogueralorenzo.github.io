@@ -2,7 +2,7 @@ use crate::turn::{Session, Turn};
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     fs,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
@@ -107,19 +107,26 @@ async fn read(
     id: &str,
     before: Option<&str>,
     limit: usize,
-    target: Option<&str>,
+    targets: &[&str],
 ) -> Result<(Vec<Turn>, Option<String>, Session)> {
     let home = home.to_owned();
     let id = id.to_owned();
     let before = before.map(String::from);
-    let target = target.map(String::from);
+    let targets: Vec<String> = targets.iter().map(|s| s.to_string()).collect();
     tokio::task::spawn_blocking(move || {
         let path = transcript(&home, &id)?;
         let mut turns = VecDeque::new();
         let mut session = Session::default();
         let mut current = Turn::default();
-        for line in BufReader::new(fs::File::open(path)?).lines() {
-            let Ok(entry) = serde_json::from_str::<Value>(&line?) else {
+        let mut reader = BufReader::new(fs::File::open(path)?);
+        let mut line = String::new();
+        let mut found = HashMap::new();
+        loop {
+            line.clear();
+            if reader.read_line(&mut line)? == 0 {
+                break;
+            }
+            let Ok(entry) = serde_json::from_str::<Value>(&line) else {
                 continue;
             };
             let Some(text) = message(&entry, &mut session.title, &mut session.cwd) else {
@@ -159,14 +166,31 @@ async fn read(
                     current = Turn::default();
                     break;
                 }
-                current.id = uuid.into();
-                current.answer = text;
-                if target.as_deref() == Some(uuid) {
-                    return Ok((vec![current], None, session));
+                if targets.is_empty() {
+                    current.id = uuid.into();
+                    current.answer = text;
+                } else if let Some(target) = targets.iter().find(|id| *id == uuid) {
+                    found.entry(target).or_insert_with(|| Turn {
+                        id: uuid.into(),
+                        question: current.question.clone(),
+                        created: current.created,
+                        progress: current.progress.clone(),
+                        answer: text,
+                        ..Default::default()
+                    });
+                    if found.len() == targets.len() {
+                        break;
+                    }
                 }
             }
         }
-        anyhow::ensure!(target.is_none(), "Missing Claude exchange.");
+        if !targets.is_empty() {
+            let matches = targets
+                .iter()
+                .map(|id| found.remove(id).context("Missing Claude exchange."))
+                .collect::<Result<_>>()?;
+            return Ok((matches, None, session));
+        }
         if !current.id.is_empty() {
             turns.push_front(current);
         }
@@ -184,13 +208,9 @@ pub async fn turns(
     before: Option<&str>,
     limit: usize,
 ) -> Result<(Vec<Turn>, Option<String>, Session)> {
-    read(home, id, before, limit, None).await
+    read(home, id, before, limit, &[]).await
 }
 
-pub async fn exchange(home: &Path, id: &str, uuid: &str) -> Result<Turn> {
-    read(home, id, None, 1, Some(uuid))
-        .await?
-        .0
-        .pop()
-        .context("Missing Claude exchange.")
+pub async fn exchanges(home: &Path, id: &str, targets: &[&str]) -> Result<Vec<Turn>> {
+    Ok(read(home, id, None, 0, targets).await?.0)
 }

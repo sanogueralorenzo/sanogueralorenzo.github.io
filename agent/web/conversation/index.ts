@@ -17,7 +17,8 @@ function nearBottom() {
 
 function updateScroll() {
   top = main.scrollTop
-  jump.hidden = nearBottom()
+  const hide = nearBottom()
+  if (jump.hidden !== hide) jump.hidden = hide
 }
 
 export function bottom() {
@@ -76,7 +77,7 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
   const changed = switched || row.id !== previous?.id
   const updated = changed || previous?.answer !== row.answer ||
     previous?.progress !== row.progress || previous?.state !== row.state
-  const follow = switched || force || nearBottom()
+  const follow = switched || force || jump.hidden
   if (changed) {
     if (!switched && previous?.state === 'ready' && row.previous === previous.id && current.firstElementChild) {
       past.append(...current.children)
@@ -93,18 +94,22 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
     if (old) old.replaceWith(article)
     else current.replaceChildren(article)
   }
+  if (!force && !changed && row.state === 'working') return
   if (follow) {
     bottom()
     const answer = current.querySelector('.answer')
     if (answer && updated && row.state !== 'working') {
       const offset = answer.getBoundingClientRect().top - main.getBoundingClientRect().top
-      if (offset < 0) main.scrollTop += offset
+      if (offset < 0) {
+        main.scrollTop += offset
+        updateScroll()
+      }
     }
-  }
-  updateScroll()
+  } else updateScroll()
 }
 
 main.onscroll = () => {
+  if (main.scrollTop === top) return
   if (main.scrollTop < top && main.scrollTop < 140) void loadEarlier()
   updateScroll()
 }

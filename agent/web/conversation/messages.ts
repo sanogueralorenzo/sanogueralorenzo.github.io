@@ -82,9 +82,9 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   if (row.uploaded)
     bubble.append(previous?.querySelector('.bubble .attachment') || fileLink(id, '', row.file))
   else if (row.file) bubble.append(el('small', '', row.file))
-  row.images.forEach((kind, index) => {
+  for (const [index, kind] of row.images.entries()) {
     if (kind === 'upload') bubble.append(nativeImage(id, index, previous))
-  })
+  }
   if (text) {
     const prompt = previous?.querySelector<HTMLElement>('.prompt, .prompt-media')
     bubble.append(prompt && (prompt.dataset.url ?? prompt.textContent) === text ? prompt : promptText(text))
@@ -102,10 +102,10 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
       }
       enableProgress(body, row)
     }
-    row.images.forEach((kind, index) => {
+    for (const [index, kind] of row.images.entries()) {
       if (kind === 'generated' && !body.querySelector('[data-image="' + index + '"]'))
         body.append(nativeImage(id, index))
-    })
+    }
     article.append(body)
   }
   const stop = row.canStop && row.state === 'working' ? button('Stop', () => call('stop'), Square) : null
