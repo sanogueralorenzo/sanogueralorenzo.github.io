@@ -1,6 +1,7 @@
 import { ArrowLeft, Brain, Check, ChevronRight, createElement } from 'lucide'
 import { api, type Row } from '../connection'
-import { button, dialog, el, projectLabel, providerBadge, sheet } from '../ui'
+import { button, dialog, el, sheet } from '../ui'
+import { providerBadge } from './labels'
 
 type Model = {
   model: string
@@ -29,8 +30,7 @@ export function effortName(value?: string | null) {
 }
 
 export function openModels(row: Row, changed: (settings: Settings) => void) {
-  const { icon, label } = providerBadge(row.session, false)
-  const project = [label, projectLabel(row.project)].filter(Boolean).join(' · ')
+  const { icon, label: project } = providerBadge(row.session, row.project)
   const show = () => {
     const model = option('Model', row.model ? modelName(row.model) : 'Default', icon)
     const effort = option('Reasoning', effortName(row.effort) || 'Default', createElement(Brain))

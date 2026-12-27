@@ -13,7 +13,6 @@ mod service;
 mod sessions;
 mod sharing;
 mod turn;
-mod updates;
 mod voice;
 
 use access::Access;

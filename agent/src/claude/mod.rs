@@ -102,7 +102,7 @@ pub async fn send(
             .and_then(|t| t.turn.as_mut())
             .context("Request no longer available.")?;
         run.interrupt = Some(stop);
-        store.changed(key, false);
+        store.changed(key);
     }
     let key = key.to_owned();
     tokio::spawn(async move {
@@ -160,7 +160,7 @@ pub async fn send(
                     let mut store = host.store.lock();
                     if let Some(turn) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut()) {
                         turn.progress.push(std::mem::take(&mut pending));
-                        store.changed(&key, false);
+                        store.changed(&key);
                     }
                 }
             } else if let Output::Result { is_error, result } = v {
@@ -184,7 +184,7 @@ pub async fn send(
                 }
                 t.finish(&error, stopped);
             }
-            store.changed(&key, true);
+            store.changed(&key);
         }
         let _ = timeout(Duration::from_secs(5), child.wait()).await;
     });

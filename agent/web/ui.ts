@@ -1,4 +1,3 @@
-import type { Thread } from './connection'
 import { createElement, X, type IconNode } from 'lucide'
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
@@ -73,68 +72,4 @@ export function confirmAction(label: string, detail: string, action: () => unkno
   accept.className = 'primary'
   controls.append(button('Cancel', () => dialog.close()), accept)
   sheet(label + '?', el('p', '', detail), controls)
-}
-export function edit(label: string, text: string, save: (value: string) => Promise<unknown>, maxLength = 32000) {
-  const field = el('textarea')
-  field.value = text
-  field.rows = 5
-  field.maxLength = maxLength
-  field.setAttribute('aria-label', label)
-  const submit = button('Save', async () => {
-    await save(field.value)
-    if (field.isConnected) dialog.close()
-  })
-  submit.className = 'primary'
-  sheet(label, field, submit)
-  field.onkeydown = (event) => {
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) {
-      event.preventDefault()
-      submit.click()
-    }
-  }
-  field.focus()
-}
-
-export function previewText(text: string) {
-  const plain = text
-    .replace(/^#+\s+/gm, '')
-    .replace(/[*_`]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return plain.length > 100 ? plain.slice(0, 100).trimEnd() + '…' : plain
-}
-
-export function providerBadge(key: string, showProvider = true) {
-  const [provider, ...instance] = key.split(':')[0].split(/[-_]/)
-  const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
-  const name = capitalize(provider)
-  const account = instance.map(capitalize).join(' ')
-  const img = el('img', 'provider-icon')
-  img.src = provider === 'claude' ? '/claude.png' : '/codex.png'
-  img.alt = showProvider ? '' : name
-  img.title = img.alt
-  img.width = img.height = 20
-  return { icon: img, label: showProvider ? [name, account].filter(Boolean).join(' · ') : account }
-}
-
-export function projectLabel(project: string) {
-  return project === '~' ? 'Home folder' : project
-}
-
-export function threadName(title: string) {
-  const name = el('span', 'thread-name', title || 'Untitled conversation')
-  name.title = title
-  return name
-}
-
-export function threadButton(key: string, { title, project }: Thread, action: () => unknown) {
-  const label = el('span', 'thread-label')
-  const provider = providerBadge(key, false)
-  const detail = [provider.label, projectLabel(project)].filter(Boolean).join(' · ')
-  label.append(threadName(title))
-  if (detail) label.append(el('small', 'thread-info', detail))
-  const b = button('', action)
-  b.className = 'thread-button'
-  b.append(provider.icon, label)
-  return b
 }

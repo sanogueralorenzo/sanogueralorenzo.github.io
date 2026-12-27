@@ -78,13 +78,12 @@ impl Host {
         };
         t.queue.pending = false;
         t.queue.retry = queue.is_err();
-        let home = t.queue.retry || !t.session.busy;
         let result = queue.map(|items| {
             if let Some(run) = &mut t.turn {
                 run.queue = Some(items);
             }
         });
-        store.changed(key, home);
+        store.changed(key);
         result
     }
 
@@ -99,7 +98,7 @@ impl Host {
             "This message was already handled."
         );
         thread.recovery = None;
-        store.changed(key, false);
+        store.changed(key);
         Ok(())
     }
 
@@ -147,7 +146,7 @@ impl Host {
             && !run.question.is_empty()
         {
             run.steers.push(text);
-            store.changed(key, false);
+            store.changed(key);
         }
         Ok(())
     }
@@ -242,7 +241,7 @@ impl Host {
                 submission,
                 queued_id: entry.id,
             });
-            store.changed(key, false);
+            store.changed(key);
         }
         bail!("Delivery unconfirmed. Check the conversation before sending again.")
     }

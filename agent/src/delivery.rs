@@ -247,7 +247,7 @@ impl Host {
 
             thread.session = session;
             thread.begin(request, &prompt);
-            store.changed(&key, true);
+            store.changed(&key);
         }
         let result = if let Some(api) = api {
             if let Some(text) = goal {
@@ -266,7 +266,7 @@ impl Host {
                     {
                         run.id = turn_id;
                         run.interruptible = true;
-                        store.changed(&key, false);
+                        store.changed(&key);
                     }
                 })
             }
@@ -277,7 +277,7 @@ impl Host {
             let mut store = self.store.lock();
             if let Some(t) = store.threads.get_mut(&key) {
                 t.finish(&error.to_string(), false);
-                store.changed(&key, true);
+                store.changed(&key);
             }
             return Err(error);
         }

@@ -17,9 +17,6 @@
 .short footer {
   padding-block: 4px;
 }
-.short .message-input textarea {
-  max-height: 88px;
-}
 @media (max-height: 240px) {
   footer {
     padding-block: 4px calc(4px + env(safe-area-inset-bottom));

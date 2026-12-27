@@ -1,5 +1,6 @@
 import type { Route, Row } from '../connection'
-import { button, el, projectLabel, providerBadge, threadName } from '../ui'
+import { button, el } from '../ui'
+import { projectLabel, providerBadge, threadName } from './labels'
 import { effortName, shortModelName } from './models'
 
 const fields = ['session', 'title', 'project', 'model', 'effort'] as const
@@ -21,13 +22,13 @@ export function threadControls(openChats: () => void, openModels: () => void) {
     const chat = current ?? route
     if (!chat) return
 
-    const provider = providerBadge('session' in chat ? chat.session : chat.provider, false)
+    const provider = providerBadge('session' in chat ? chat.session : chat.provider, chat.project)
     const detail = current?.model
-      ? [shortModelName(current.model), effortName(current.effort)]
-      : [provider.label, projectLabel(chat.project)]
+      ? [shortModelName(current.model), effortName(current.effort)].filter(Boolean).join(' · ')
+      : provider.label
     const info = current ? button('', openModels) : el('span')
     info.className = 'thread-info'
-    info.append(provider.icon, el('span', '', detail.filter(Boolean).join(' · ')))
+    info.append(provider.icon, el('span', '', detail))
     if (current) {
       info.ariaHasPopup = 'dialog'
       info.title = 'Chat details · ' + projectLabel(chat.project)

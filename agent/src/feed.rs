@@ -1,5 +1,6 @@
 mod activity;
 mod history;
+mod updates;
 use crate::{
     codex::goals::Goal,
     now,
@@ -12,7 +13,7 @@ use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
-pub const PAGE: usize = 10;
+const PAGE: usize = 10;
 
 #[derive(Default, Clone)]
 pub struct Row {
@@ -288,15 +289,36 @@ impl Store {
                     .rev()
                     .any(|r| r.key == row.key && r.id != row.id));
         let (project, configured) = config.project_label(&row.cwd);
-        let mut data = json!({"id":row.id,"earlier":earlier,"previous":row.previous,"session":row.key,"unread":session.and_then(|s| s.session.unread.as_deref()),"project":project,"configuredProject":configured,"title":session.map(|t|&t.session.title),
-            "model":thread.and_then(|t|t.session.settings.model.as_deref()),"effort":thread.and_then(|t|t.session.settings.effort.as_deref()),
-            "progress":turn.filter(|t|t.busy).and_then(|t|t.progress.last()),"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
-            "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
-            "steers":row.steers,"turn":turn.map(|r|&r.id),
-            "approval":turn.and_then(|r|r.approvals.front()).map(|a|json!({"id":a.id,"text":a.text})),
-            "queue":turn.and_then(|r|r.queue.as_ref()),"recovery":thread.and_then(|t|t.recovery.as_ref()),
-            "codex":row.key.starts_with("codex"),"goal":goal,
-            "canStop":turn.is_some_and(Turn::can_stop),"parent":row.parent,"created":row.created});
+        let mut data = json!({
+            "id": row.id,
+            "earlier": earlier,
+            "previous": row.previous,
+            "session": row.key,
+            "unread": session.and_then(|s| s.session.unread.as_deref()),
+            "project": project,
+            "configuredProject": configured,
+            "title": session.map(|t| &t.session.title),
+            "model": thread.and_then(|t| t.session.settings.model.as_deref()),
+            "effort": thread.and_then(|t| t.session.settings.effort.as_deref()),
+            "progress": turn.filter(|t| t.busy).and_then(|t| t.progress.last()),
+            "text": row.text,
+            "quote": row.quote,
+            "file": row.file,
+            "uploaded": !row.upload.is_empty(),
+            "state": state,
+            "error": row.error,
+            "images": row.images.iter().map(|i| if i.generated { "generated" } else { "upload" }).collect::<Vec<_>>(),
+            "steers": row.steers,
+            "turn": turn.map(|r| &r.id),
+            "approval": turn.and_then(|r| r.approvals.front()).map(|a| json!({"id": a.id, "text": a.text})),
+            "queue": turn.and_then(|r| r.queue.as_ref()),
+            "recovery": thread.and_then(|t| t.recovery.as_ref()),
+            "codex": row.key.starts_with("codex"),
+            "goal": goal,
+            "canStop": turn.is_some_and(Turn::can_stop),
+            "parent": row.parent,
+            "created": row.created,
+        });
         if since == 0 || row.answered > since || row.answer.is_empty() {
             data["answer"] = json!(row.answer);
         }

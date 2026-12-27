@@ -1,11 +1,9 @@
 use crate::{
     Host,
-    server::{Action, Input},
-};
-use crate::{
     codex::{goals::Goal, messages::Queued},
     now,
     queue::{Queue, Recovery},
+    server::{Action, Input},
 };
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -96,25 +94,33 @@ impl Thread {
     pub fn managed(&self) -> bool {
         self.turn.as_ref().is_some_and(|t| t.local) && self.watching()
     }
+
     pub fn needs_sync(&self) -> bool {
         self.disconnected || self.queue.retry
     }
+
     pub fn owned(&self) -> bool {
         self.turn.as_ref().is_some_and(|t| t.local && t.busy)
     }
+
     pub fn watching(&self) -> bool {
-        self.needs_sync()
-            || self.session.busy
-            || self.turn.as_ref().is_some_and(|t| {
-                t.busy
-                    || t.local
-                        && !t.stopped
-                        && (self.queue.pending
-                            || t.queue.as_ref().is_some_and(|q| !q.is_empty())
-                            || t.error.is_empty()
-                                && self.goal.as_ref().is_some_and(|g| g.status == "active"))
-            })
+        if self.needs_sync() || self.session.busy {
+            return true;
+        }
+        let Some(turn) = &self.turn else {
+            return false;
+        };
+        if turn.busy {
+            return true;
+        }
+        if !turn.local || turn.stopped {
+            return false;
+        }
+        self.queue.pending
+            || turn.queue.as_ref().is_some_and(|q| !q.is_empty())
+            || turn.error.is_empty() && self.goal.as_ref().is_some_and(|g| g.status == "active")
     }
+
     pub fn begin(&mut self, id: &str, question: &str) -> Option<Turn> {
         self.session.busy = true;
         self.session.waiting = false;
@@ -172,7 +178,7 @@ impl Host {
                 let approval = run.approvals.pop_front().unwrap();
                 thread.session.waiting = !run.approvals.is_empty();
                 let _ = approval.reply.send(input.allow);
-                store.changed(key, true);
+                store.changed(key);
                 return Ok(());
             }
             ensure!(
@@ -181,7 +187,7 @@ impl Host {
             );
             if let Some(stop) = run.interrupt.take() {
                 let _ = stop.send(());
-                store.changed(key, false);
+                store.changed(key);
                 return Ok(());
             }
             ensure!(run.can_stop(), "This action is no longer available.");
@@ -201,7 +207,7 @@ impl Host {
                     .is_some_and(|r| input.turn.as_deref() == Some(&r.id) && !r.local)
             {
                 t.turn = None;
-                store.changed(key, false);
+                store.changed(key);
             }
         }
         Ok(())

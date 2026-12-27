@@ -3,15 +3,13 @@ use crate::{
     codex::Codex,
     config::Config,
     delivery::Receipts,
+    feed::{Feed, History},
     now,
+    pins::Pins,
     turn::{ModelSettings, Thread},
 };
 use anyhow::{Context, Result};
 
-use crate::{
-    feed::{Feed, History},
-    pins::Pins,
-};
 use parking_lot::Mutex;
 use std::{
     collections::{HashMap, HashSet},
@@ -39,7 +37,7 @@ pub struct Store {
     pub alerts: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
     pub threads: HashMap<String, Thread>,
     pub version: u64,
-    revision: watch::Sender<u64>,
+    changes: watch::Sender<()>,
 }
 
 impl Store {
@@ -60,26 +58,25 @@ impl Store {
     }
 
     pub fn notify(&mut self) -> u64 {
-        let mut revision = 0;
-        self.revision.send_modify(|v| {
-            *v += 1;
-            revision = *v
-        });
-        self.version = revision;
-        revision
+        self.version += 1;
+        self.changes.send_replace(());
+        self.version
     }
-    pub fn changed(&mut self, key: &str, _home: bool) {
+
+    pub fn changed(&mut self, key: &str) {
         let revision = self.notify();
         if let Some(thread) = self.threads.get_mut(key) {
             thread.version = revision;
             self.feed.sync(thread, revision, &self.alerts);
         }
     }
+
     pub fn has_clients(&self) -> bool {
-        self.revision.receiver_count() > 1
+        self.changes.receiver_count() > 1
     }
-    pub fn subscribe(&self) -> watch::Receiver<u64> {
-        self.revision.subscribe()
+
+    pub fn subscribe(&self) -> watch::Receiver<()> {
+        self.changes.subscribe()
     }
 }
 
@@ -116,7 +113,6 @@ impl Host {
                 access,
                 computer,
                 codex,
-
                 pin_sync: Default::default(),
                 paging: Default::default(),
                 store: Mutex::new(Store {
@@ -125,9 +121,8 @@ impl Host {
                     alerts,
                     pins: Pins::new(),
                     pins_changed: version,
-
                     version,
-                    revision: watch::channel(version).0,
+                    changes: watch::channel(()).0,
                 }),
                 receipts: Mutex::default(),
                 locks: Mutex::default(),
@@ -150,7 +145,7 @@ impl Host {
             }
         }
         for key in lost {
-            store.changed(&key, true);
+            store.changed(&key);
         }
     }
 
@@ -202,7 +197,7 @@ impl Host {
             if let Some(run) = &mut t.turn {
                 run.queue = Some(queue);
             }
-            store.changed(key, true);
+            store.changed(key);
             return Ok(false);
         }
         t.session.settings = settings;
@@ -234,7 +229,7 @@ impl Host {
         if let Some(run) = &mut t.turn {
             run.queue = Some(queue);
         }
-        store.changed(key, true);
+        store.changed(key);
         Ok(true)
     }
 

@@ -124,7 +124,7 @@ impl Codex {
                 "turn/started" => {
                     let previous = thread.begin(turn_id, "");
                     thread.turn.as_mut().unwrap().interruptible = true;
-                    store.changed(&key, true);
+                    store.changed(&key);
                     drop(store);
                     if previous.is_some_and(|t| t.queue.is_some()) {
                         host.refresh_queue(&key);
@@ -135,7 +135,7 @@ impl Codex {
                     thread.session.busy = false;
                     thread.session.waiting = false;
                     thread.session.updated = now();
-                    store.changed(&key, true);
+                    store.changed(&key);
                 }
                 _ => {}
             }
@@ -149,7 +149,6 @@ impl Codex {
         if p.turn_id.as_deref().is_some_and(|t| t != run.id) {
             return;
         }
-        let mut home = false;
         if !id.is_null() {
             if !matches!(
                 method,
@@ -170,7 +169,6 @@ impl Codex {
             });
             rpc::respond(tx, id, Some(rx));
             thread.session.waiting = true;
-            home = true;
         } else {
             match (method, p.item) {
                 ("turn/started", _) => {}
@@ -191,11 +189,10 @@ impl Codex {
                         turn.error.as_ref().map_or("", |e| &e.message),
                         turn.status.as_deref() == Some("interrupted"),
                     );
-                    home = true;
                 }
                 _ => return,
             }
         }
-        store.changed(&key, home);
+        store.changed(&key);
     }
 }

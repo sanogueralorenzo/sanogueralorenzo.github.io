@@ -24,6 +24,11 @@
   scrollbar-width: thin;
   font-size: var(--label);
 }
+@media (hover: hover) {
+  #activity button:hover {
+    background: var(--edge);
+  }
+}
 #activity > div,
 .activity-text {
   display: flex;
@@ -107,6 +112,9 @@
   padding: 10px 0;
   background: none;
   outline: none;
+}
+.short .message-input textarea {
+  max-height: 88px;
 }
 :is(.message-input, #record, .attachments) button:not(.attach) {
   flex: none;

@@ -1,42 +1,12 @@
-import { Clock3, Pause, Play, Target, X, createElement } from 'lucide'
-import { api, type Row, type Goal } from '../connection'
+import { Clock3, X, createElement } from 'lucide'
+import { api, type Row } from '../connection'
 import { selectChat } from '../composer'
-import { $, button, confirmAction, edit, el, threadName } from '../ui'
+import { $, button, el } from '../ui'
+import { threadName } from '../chats/labels'
+import { goalControls } from './goal'
 import { editQueued } from './queueEdit'
 
 const panel = $('#activity')
-const labels: Record<string, string> = {
-  paused: 'Paused',
-  blocked: 'Blocked',
-  budgetLimited: 'Budget reached',
-  usageLimited: 'Usage limit',
-}
-
-function goalControls(id: string, goal: Goal) {
-  const change = (action: string, text?: string) => api(action, { key: id, expectedGoal: goal, text })
-  const active = goal.status === 'active'
-  const text = active ? goal.objective : (labels[goal.status] || goal.status) + ' · ' + goal.objective
-  const objective = button('', () =>
-    edit('Edit goal', goal.objective, value => change('editGoal', value), 4000),
-  )
-  objective.className = 'activity-text'
-  objective.append(createElement(Target), el('span', '', text))
-  objective.title = text
-  objective.ariaLabel = 'Edit goal'
-  objective.ariaDescription = text
-  const toggle = button(
-    active ? 'Pause goal' : 'Resume goal',
-    () => change(active ? 'pauseGoal' : 'resumeGoal'),
-    active ? Pause : Play,
-  )
-  const remove = button('Remove goal', () =>
-    confirmAction('Remove goal', 'Codex will stop pursuing this goal. The current turn can still finish.', () => change('clearGoal')),
-    X,
-  )
-  const row = el('div', 'goal')
-  row.append(objective, toggle, remove)
-  return row
-}
 
 type Queued = NonNullable<Row['queue']>[number]
 

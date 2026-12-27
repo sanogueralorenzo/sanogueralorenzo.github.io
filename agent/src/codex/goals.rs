@@ -134,8 +134,7 @@ impl Host {
             && t.goal != goal
         {
             t.goal = goal;
-            let home = !t.session.busy;
-            store.changed(key, home);
+            store.changed(key);
         }
     }
 }

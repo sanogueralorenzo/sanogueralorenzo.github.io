@@ -1,11 +1,20 @@
 import { Play, Square } from 'lucide'
-import { button, el, sheet, previewText } from '../ui'
+import { button, el, sheet } from '../ui'
 import { deliver } from '../delivery'
 import { api, type Row } from '../connection'
 import { fileLink } from './files'
 import { enableProgress } from './progress'
 import { markdown } from './format'
 import { mediaLink, nativeImage } from './media'
+
+function previewText(text: string) {
+  const plain = text
+    .replace(/^#+\s+/gm, '')
+    .replace(/[*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return plain.length > 100 ? plain.slice(0, 100).trimEnd() + '…' : plain
+}
 
 export async function showReference(id: string, quote = '') {
   const original = document.getElementById('m-' + id)

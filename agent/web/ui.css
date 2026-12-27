@@ -100,9 +100,6 @@ svg > * {
     background: var(--muted);
     color: var(--ink);
   }
-  #activity button:hover {
-    background: var(--edge);
-  }
 }
 :is(button, a, [role=button]):active {
   opacity: 0.68;
@@ -227,6 +224,17 @@ dialog {
 dialog::backdrop {
   background: #14140f4d;
   backdrop-filter: blur(3px);
+}
+.choices {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.choices button {
+  min-height: var(--hit);
+  padding-inline: 14px;
+  border-radius: 24px;
 }
 #sheet {
   padding: 12px;
