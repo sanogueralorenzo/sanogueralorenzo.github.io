@@ -1,12 +1,53 @@
-header {
-  padding-block: calc(9px + env(safe-area-inset-top)) 7px;
-}
 #thread {
+  grid-area: 2 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+#thread > * {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 6px;
+}
+#thread > :first-child {
+  color: var(--ink);
   font-weight: 600;
+}
+#thread .thread-info {
+  gap: 6px;
+  flex-shrink: 0;
+  max-width: 60%;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
 }
 #thread .provider-icon {
   width: 16px;
   height: 16px;
+}
+#thread svg {
+  width: 14px;
+  height: 14px;
+}
+.model-setting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: var(--label);
+}
+.model-setting span {
+  margin-left: auto;
+  text-align: right;
+  color: var(--sub);
+}
+.model-setting svg:last-child {
+  width: 16px;
 }
 .provider-icon {
   flex-shrink: 0;
@@ -15,12 +56,6 @@ header {
 }
 .provider-icon[src="/codex.png"] {
   scale: 1.25;
-}
-#thread .thread-info {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow: visible;
 }
 #active {
   color: var(--accent);
@@ -46,8 +81,7 @@ header {
 .thread-name,
 .thread-info,
 #thread .thread-info span,
-.folder-header span,
-.queue-text span {
+.folder-header span {
   display: block;
   white-space: nowrap;
   overflow: hidden;

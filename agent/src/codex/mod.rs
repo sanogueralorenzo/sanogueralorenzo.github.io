@@ -1,6 +1,7 @@
 pub mod goals;
 mod history;
 pub mod messages;
+mod models;
 mod pins;
 mod read;
 mod rpc;

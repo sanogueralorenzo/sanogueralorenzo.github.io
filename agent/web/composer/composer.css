@@ -1,5 +1,5 @@
 #dock {
-  grid-area: 2 / 1;
+  grid-area: 3 / 1;
   justify-self: center;
   width: 100%;
   display: flex;
@@ -10,81 +10,87 @@
   border-radius: 27px;
   box-shadow: 0 3px 14px var(--lift);
 }
-.short:has(#compose textarea:focus) :is(#goal, #queues) {
+.short:has(#compose textarea:focus) #activity,
+#dock:has(.hangup) #activity {
   display: none;
 }
-#goal {
-  position: relative;
+#activity summary {
   display: flex;
   align-items: center;
-  padding: 4px 7px 2px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 17px;
+  cursor: pointer;
+  font-size: var(--label);
+  border-radius: 22px;
 }
-.goal-actions {
-  display: flex;
+#activity summary::-webkit-details-marker {
+  display: none;
 }
-#goal button {
-  min-height: 40px;
-  min-width: 40px;
+#activity svg {
+  width: 16px;
+  height: 16px;
+  color: var(--sub);
 }
-#goal svg {
-  width: 17px;
-  height: 17px;
-  flex-shrink: 0;
-}
-#goal .objective {
-  flex: 1;
-  min-width: 0;
-  justify-content: flex-start;
-  color: var(--ink);
-  padding-inline: 11px 4px;
-  text-align: left;
-}
-.objective svg,
-.objective strong {
+#activity .has-goal > svg:first-child,
+.has-goal .activity-label {
   color: var(--accent);
 }
-.objective strong {
-  white-space: nowrap;
+#activity summary > svg:last-child {
+  margin-left: auto;
+  width: 14px;
 }
-.objective span {
-  min-width: 0;
+#activity[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.activity-preview,
+.queue-text span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#goal:has([aria-expanded=true]) .goal-actions {
-  position: absolute;
-  top: 4px;
-  right: 7px;
+.activity-preview,
+.activity-label {
+  flex: 1;
 }
-#goal:has([aria-expanded=true]) .objective {
-  flex-wrap: wrap;
-  row-gap: 12px;
-  padding-block: 10px;
+#activity[open] .activity-preview,
+#activity:not([open]) .activity-preview + .activity-label,
+#activity[open] summary:not(.has-goal) .queue-count {
+  display: none;
 }
-#goal:has([aria-expanded=true]) .objective span {
-  width: 100%;
-  max-height: calc(var(--screen) * 0.25);
+.queue-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--sub);
+}
+#tasks {
+  max-height: min(calc(var(--screen) * 0.3), 260px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0 7px 5px;
+}
+.goal {
+  display: flex;
+  align-items: flex-start;
+}
+.goal button {
+  min-height: 40px;
+  min-width: 40px;
+}
+.goal .objective {
+  flex: 1;
+  color: var(--ink);
+  justify-content: flex-start;
+  text-align: left;
+  padding-inline: 10px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-#goal [aria-expanded=true] svg {
-  transform: rotate(180deg);
-}
-#goal:empty,
-#queues:empty {
-  display: none;
-}
-#queues {
-  flex-shrink: 0;
-  max-height: min(calc(var(--screen) * 0.26), 220px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px 7px;
-  scrollbar-width: thin;
-  border-radius: 27px 27px 0 0;
-}
+.goal + .queue,
 .queue + .queue {
   border-top: 1px solid var(--edge);
   margin-top: 4px;
@@ -118,16 +124,6 @@
   min-width: 0;
   flex: 1;
   color: var(--ink);
-}
-.queue-text svg {
-  color: var(--sub);
-}
-.queued svg {
-  width: 17px;
-  height: 17px;
-}
-:is(#goal, #queues):not(:empty) {
-  padding-bottom: 5px;
 }
 #composer {
   --hit: 44px;

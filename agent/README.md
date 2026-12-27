@@ -19,9 +19,9 @@ For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS en
 
 Chats open on the latest three exchanges. Scroll up to load earlier messages. Tap the microphone to dictate. Typing or attaching a file replaces the microphone with **Send**. To call Codex, choose **Call** in the four-square menu beside the message box. Speak over a reply to interrupt it. Use the image button to preview and send a photo to the call’s chat. The mic mutes while you pick a photo and returns to its previous state. Mute the speaker to read replies in the current chat view while keeping the mic on. Hang up with the red button or Escape. Switching chats or leaving the page ends the call.
 
-On desktop, start typing to focus the message box. Open **Chats** from the four-square menu or press Cmd/Ctrl+K. Use the arrow keys and Enter to select a result. Choose **New chat** to pick a project, then a provider if you have more than one. Choose **Settings → Latest chat** to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
+On desktop, start typing to focus the message box. Open **Chats** from the chat title above the composer, the four-square menu or Cmd/Ctrl+K. Use the arrow keys and Enter to select a result. Choose **New chat** to pick a project, then a provider if you have more than one. Choose **Settings → Latest chat** to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 
-Agent automatically names new Codex chats from the first message, goal or voice transcript. Codex saves the title.
+Tap the model beside the title to see the project, model and reasoning effort. Codex saves changes for subsequent turns in that chat. Claude details are read-only. Agent automatically names new Codex chats from the first message, goal or voice transcript.
 
 **Chats** shows pins first, then up to three recent or unread chats per project. Tap a folder for its full history or **+** to start a chat there. **Other folders** groups chats outside configured projects. Search covers all chats and projects. Use **Settings → Pin conversation** to pin a chat.
 
@@ -29,7 +29,7 @@ Background replies leave your current chat open. A dot on the composer menu mark
 
 Tap a long prompt to expand its three-line preview. The activity indicator opens work in other chats. Each progress update replaces the previous one until the final reply arrives. Tap the update or reply to see the updates for that turn. Use **Stop** below the progress message to interrupt the turn, even while drafting a follow-up.
 
-Tap a queued follow-up to edit it or choose **Steer** to guide the running Codex task. Type `/goal` followed by an objective to set a goal. Tap its title to edit, use the arrow to expand or clear it, or pause and resume from the row. Completed goals disappear from the row and remain available through `/goal`.
+Type `/goal` followed by an objective to set a goal. Expand the row above the message box to edit, pause, resume or clear the goal. Completed goals remain available through `/goal`. In the same row, tap a queued follow-up to edit it, remove it with **×** or choose **Steer** to guide the running Codex task.
 
 Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag. Agent leaves other sections and tags untouched. The installer adds the Claude Agent SDK for local tag changes.
 

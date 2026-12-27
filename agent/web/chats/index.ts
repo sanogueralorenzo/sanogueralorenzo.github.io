@@ -1,13 +1,13 @@
 import { api, type Destinations, type Row, type Shortcut, type Updates } from '../connection'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from '../composer'
-import { renderGoal } from '../composer/goal'
-import { renderQueues } from '../composer/queue'
+import { renderActivity } from '../composer/activity'
 import { renderConversation } from '../conversation'
 import { showReference } from '../conversation/messages'
 import { $, dialog, toast } from '../ui'
 import { activeCall } from '../voice'
 import { openChats } from './directory'
 import { navigation } from './navigation'
+import { openModels } from './models'
 import { markVisibleRead, updateUnread } from './unread'
 
 export type Chats = Readonly<{
@@ -35,7 +35,7 @@ export function startChats(params: URLSearchParams) {
   let attention = params.get('message')
   let refreshList: (() => void) | undefined
   const read = () => state
-  const renderNavigation = navigation(read, showChats, changePin)
+  const renderNavigation = navigation(read, showChats, showModels, changePin)
   dialog.addEventListener('close', () => markVisibleRead(state.current))
 
   async function changePin(key: string, allow: boolean) {
@@ -51,6 +51,18 @@ export function startChats(params: URLSearchParams) {
     dialog.addEventListener('close', () => {
       if (refreshList === refresh) refreshList = undefined
     }, { once: true })
+  }
+
+  function showModels() {
+    const { current } = state
+    if (!current) return
+    openModels(current, settings => {
+      const previous = state.current
+      if (previous?.session !== current.session) return
+      const updated = { ...previous, ...settings }
+      state = { ...state, current: updated, rows: state.rows.map(r => r === previous ? updated : r) }
+      renderNavigation(previous)
+    })
   }
 
   function locate() {
@@ -91,10 +103,9 @@ export function startChats(params: URLSearchParams) {
     markVisibleRead(current)
     renderNavigation(previous)
     refreshList?.()
-    renderQueues(rows, current)
+    renderActivity(rows, current)
     if (!force && current === previous) return
     followChat(current)
-    renderGoal(current)
     $('#empty').hidden = !!current || !!target
     renderConversation(current, previous, force)
   }

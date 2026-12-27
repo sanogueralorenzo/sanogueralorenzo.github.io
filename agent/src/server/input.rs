@@ -16,6 +16,8 @@ pub enum Action {
     History,
     Directory,
     Chat,
+    Models,
+    SetModel,
     MarkRead,
     Pin,
     Message,
@@ -60,6 +62,7 @@ pub struct Input {
     #[serde(default)]
     pub since: u64,
     pub session: Option<String>,
+    pub settings: Option<crate::turn::ModelSettings>,
     pub sdp: Option<String>,
     pub route: Option<crate::config::Route>,
     #[serde(default)]
@@ -129,6 +132,14 @@ impl Host {
         match input.action {
             Action::Send | Action::Queue | Action::Receipt => {
                 return self.deliver(input).await;
+            }
+            Action::Models => return self.models(&input.key, None).await,
+            Action::SetModel => {
+                let settings = input
+                    .settings
+                    .filter(|s| s.model.is_some() || s.effort.is_some())
+                    .context("Choose a model or reasoning effort.")?;
+                return self.models(&input.key, Some(settings)).await;
             }
             Action::EditQueued | Action::RemoveQueued | Action::Steer | Action::DismissSteer => {
                 let host = self.clone();

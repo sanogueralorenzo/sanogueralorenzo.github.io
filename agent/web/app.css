@@ -5,24 +5,15 @@
 @import './voice/voice.css';
 
 @media (max-width: 599px) {
-  header,
   footer {
     padding-inline: 12px;
-  }
-  header {
-    padding-left: 16px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
   }
   #conversation {
     padding-inline: 17px;
   }
-  footer {
-    padding-bottom: calc(10px + env(safe-area-inset-bottom));
-  }
 }
 
-.short header {
-  padding-block: 4px;
-}
 .short footer {
   padding-block: 4px;
 }
@@ -30,9 +21,6 @@
   max-height: 88px;
 }
 @media (max-height: 240px) {
-  header {
-    padding-block: env(safe-area-inset-top) 0;
-  }
   footer {
     padding-block: 4px calc(4px + env(safe-area-inset-bottom));
   }

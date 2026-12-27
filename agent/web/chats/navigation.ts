@@ -5,7 +5,7 @@ import {
 import type { Row } from '../connection'
 import { attachmentBar, call, cancel, newChatRoute, selectChat } from '../composer'
 import { $, button, dialog, icon, sheet, threadButton, toast } from '../ui'
-import { renderHeader } from './header'
+import { renderThread } from './thread'
 import { isUnread } from './unread'
 import { pickDestination } from './newChat'
 import { openSettings } from './settings'
@@ -16,7 +16,7 @@ const switchChat = $<HTMLButtonElement>('#switch-chat')
 const menu = $('#chat-actions')
 const choose = $('#choose-project')
 
-function renderActivity(rows: readonly Row[], focused?: Row) {
+function renderBackgroundChats(rows: readonly Row[], focused?: Row) {
   const working = rows.filter((r) => r.state === 'working' && r.session !== focused?.session)
   active.hidden = !working.length
   if (!working.length) {
@@ -47,7 +47,7 @@ function renderActivity(rows: readonly Row[], focused?: Row) {
   }
 }
 
-export function navigation(read: () => Chats, openChats: () => void, change: ChangePin) {
+export function navigation(read: () => Chats, openChats: () => void, openModels: () => void, change: ChangePin) {
   const chatsAction = button('Chats', openChats, MessagesSquare, true)
   chatsAction.autofocus = true
   const settings = button('Settings', () => openSettings(read, change), Settings, true)
@@ -89,7 +89,7 @@ export function navigation(read: () => Chats, openChats: () => void, change: Cha
 
   return (previous?: Row) => {
     const { rows, current: selected, pins, destinations } = read()
-    renderActivity(rows, selected)
+    renderBackgroundChats(rows, selected)
     const unread =
       rows.some(row => row.session !== selected?.session && isUnread(row.session, row.unread)) ||
       pins.some(pin => pin.key !== selected?.session && isUnread(pin.key, pin.unread))
@@ -98,7 +98,7 @@ export function navigation(read: () => Chats, openChats: () => void, change: Cha
       target.ariaDescription = unread ? 'Unread replies' : null
     }
     const route = newChatRoute()
-    renderHeader(selected, previous, route)
+    renderThread(selected, previous, route, openChats, openModels)
     choose.hidden = !!selected || !!route || !destinations
   }
 }
