@@ -98,6 +98,7 @@
 }
 .message-input textarea {
   field-sizing: content;
+  scrollbar-width: none;
   flex: 1;
   width: 0;
   resize: none;
