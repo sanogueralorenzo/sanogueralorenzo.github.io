@@ -1,11 +1,10 @@
 import {
-  Activity, ArrowLeft, CircleAlert, Folder, LayoutGrid, MessagesSquare,
-  Paperclip, Plus, Settings,
+  Activity, ArrowLeft, CircleAlert, Folder, LayoutGrid, Paperclip, Plus, Settings,
 } from 'lucide'
 import type { Row } from '../connection'
 import { attachmentBar, call, cancel, newChatRoute, selectChat } from '../composer'
 import { $, button, dialog, icon, sheet, threadButton, toast } from '../ui'
-import { renderThread } from './thread'
+import { threadControls } from './thread'
 import { isUnread } from './unread'
 import { pickDestination } from './newChat'
 import { openSettings } from './settings'
@@ -48,8 +47,7 @@ function renderBackgroundChats(rows: readonly Row[], focused?: Row) {
 }
 
 export function navigation(read: () => Chats, openChats: () => void, openModels: () => void, change: ChangePin) {
-  const chatsAction = button('Chats', openChats, MessagesSquare, true)
-  chatsAction.autofocus = true
+  const controls = threadControls(openChats, openModels)
   const settings = button('Settings', () => openSettings(read, change), Settings, true)
   icon(choose, 'Choose a project', Folder)
   choose.append('Choose a project')
@@ -70,7 +68,7 @@ export function navigation(read: () => Chats, openChats: () => void, openModels:
     attach.focus({ preventScroll: true })
   }, ArrowLeft)
   function showActions() {
-    menu.replaceChildren(chatsAction, start, cancel, call, attach, settings)
+    menu.replaceChildren(controls.thread, start, cancel, call, attach, settings)
   }
   menu.onbeforetoggle = event => {
     if (event.newState === 'open') showActions()
@@ -93,12 +91,12 @@ export function navigation(read: () => Chats, openChats: () => void, openModels:
     const unread =
       rows.some(row => row.session !== selected?.session && isUnread(row.session, row.unread)) ||
       pins.some(pin => pin.key !== selected?.session && isUnread(pin.key, pin.unread))
-    for (const target of [switchChat, chatsAction]) {
+    for (const target of [switchChat, controls.title]) {
       target.classList.toggle('unread', unread)
       target.ariaDescription = unread ? 'Unread replies' : null
     }
     const route = newChatRoute()
-    renderThread(selected, previous, route, openChats, openModels)
+    controls.render(selected, previous, route)
     choose.hidden = !!selected || !!route || !destinations
   }
 }

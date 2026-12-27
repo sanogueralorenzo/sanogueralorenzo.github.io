@@ -9,13 +9,19 @@ type Model = {
 }
 type Settings = Pick<Row, 'model' | 'effort'>
 
-export function modelName(model: string) {
+function modelName(model: string) {
   if (model.startsWith('gpt-'))
     return model.replace(/^gpt-/, 'GPT-').replace('-codex', ' Codex').replace(/-[a-z]/g, c => c.toUpperCase())
   if (model.startsWith('claude-'))
     return model.replace(/-\d{8}$/, '').replace(/(\d)-(\d)/, '$1.$2')
       .replaceAll('-', ' ').replace(/\b[a-z]/g, c => c.toUpperCase())
   return model
+}
+
+export function shortModelName(model: string) {
+  return modelName(model)
+    .replace(/^GPT-[\d.]+[ -]/, '')
+    .replace(/^Claude (?:[\d.]+ )?([A-Za-z]+)(?: [\d.]+)?$/, '$1')
 }
 
 export function effortName(value?: string | null) {

@@ -190,7 +190,7 @@ footer {
   display: grid;
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   padding-block: 7px calc(21px + env(safe-area-inset-bottom));
 }
 textarea::placeholder,

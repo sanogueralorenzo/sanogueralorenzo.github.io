@@ -1,18 +1,21 @@
 #thread {
-  grid-area: 2 / 1;
+  flex: 0 0 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-width: 0;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 4px;
 }
 #thread > * {
   display: flex;
   align-items: center;
   min-width: 0;
   min-height: 44px;
-  padding: 0 6px;
+  padding: 0 9px;
 }
 #thread > :first-child {
+  gap: 5px;
   color: var(--ink);
   font-weight: 600;
 }
@@ -29,6 +32,7 @@
   height: 16px;
 }
 #thread svg {
+  color: var(--sub);
   width: 14px;
   height: 14px;
 }
@@ -96,11 +100,10 @@
   min-width: 0;
   gap: 10px;
 }
-#switch-chat,
-#chat-actions .unread {
+#switch-chat {
   position: relative;
 }
-.unread::after,
+.unread::before,
 .unread-dot {
   width: 7px;
   height: 7px;
@@ -108,15 +111,14 @@
   background: var(--accent);
   border-radius: 50%;
 }
-.unread::after {
+.unread::before {
   content: '';
+}
+#switch-chat.unread::before {
   position: absolute;
   top: calc(50% - 13px);
   left: calc(50% + 5px);
   box-shadow: 0 0 0 2px var(--paper);
-}
-#chat-actions .unread::after {
-  top: 3px;
 }
 body:has(#chat-actions:popover-open) #compose [popovertarget] {
   color: var(--accent);
@@ -133,10 +135,10 @@ dialog:has(.chat-list) {
   padding: 10px;
 }
 #chat-actions {
-  position-anchor: --composer;
+  position-anchor: --dock;
   inset: auto auto calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom)) 12px;
   left: anchor(left);
-  bottom: calc(anchor(top) + 8px);
+  bottom: min(calc(anchor(top) + 8px), calc(100% - var(--top) - 128px - env(safe-area-inset-top)));
   margin: 0;
   width: min(360px, calc(100% - 24px));
   padding: 5px;
@@ -147,6 +149,7 @@ dialog:has(.chat-list) {
 }
 #chat-actions:popover-open {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
 }
 #chat-actions > button {

@@ -1,5 +1,6 @@
 #dock {
-  grid-area: 3 / 1;
+  grid-area: 2 / 1;
+  anchor-name: --dock;
   justify-self: center;
   width: 100%;
   display: flex;
@@ -142,7 +143,6 @@
 }
 #composer {
   --hit: 44px;
-  anchor-name: --composer;
   order: -1;
   border: 1px solid var(--edge);
   border-radius: 27px;
