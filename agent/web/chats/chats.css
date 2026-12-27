@@ -16,9 +16,8 @@
   padding: 0 9px;
 }
 #thread > :first-child {
-  gap: 5px;
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 700;
 }
 #thread .thread-info {
   gap: 6px;
@@ -26,14 +25,11 @@
   max-width: 60%;
   margin: 0;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 #thread .provider-icon {
   width: var(--icon-size);
   height: var(--icon-size);
-}
-#thread svg {
-  color: var(--sub);
 }
 .model-setting {
   display: flex;

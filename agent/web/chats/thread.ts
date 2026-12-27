@@ -1,4 +1,3 @@
-import { ChevronUp, createElement } from 'lucide'
 import type { Route, Row } from '../connection'
 import { button, el, projectLabel, providerBadge, threadName } from '../ui'
 import { effortName, shortModelName } from './models'
@@ -11,14 +10,12 @@ export function threadControls(openChats: () => void, openModels: () => void) {
   const title = button('Chats', openChats)
   title.title = 'Chats'
   title.ariaHasPopup = 'dialog'
-  const chevron = createElement(ChevronUp)
-  title.append(chevron)
   thread.append(title)
 
   function render(current?: Row, previous?: Row, route?: Route) {
     if (current && previous && fields.every(key => current[key] === previous[key])) return
     const name = threadName(current ? current.title : 'Chats')
-    title.replaceChildren(name, chevron)
+    title.replaceChildren(name)
     title.ariaLabel = current ? 'Chats · ' + name.textContent : 'Chats'
     thread.replaceChildren(title)
     const chat = current ?? route
@@ -34,7 +31,6 @@ export function threadControls(openChats: () => void, openModels: () => void) {
     if (current) {
       info.ariaHasPopup = 'dialog'
       info.title = 'Chat details · ' + projectLabel(chat.project)
-      info.append(createElement(ChevronUp))
     }
     thread.append(info)
   }
