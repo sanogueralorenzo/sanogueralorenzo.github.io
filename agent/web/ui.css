@@ -6,7 +6,8 @@
   --sub: #706e65;
   --muted: #f5f4ed;
   --edge: #e6e4db;
-  --accent: #0b57d0;
+  --brand: #1a42ec;
+  --accent: var(--brand);
   --danger: light-dark(#be321f, #ffb4ab);
   --lift: #1e20100d;
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
@@ -25,7 +26,7 @@
     --sub: #b8b6ab;
     --muted: #292924;
     --edge: #3e3d36;
-    --accent: #a8c7fa;
+    --accent: color-mix(in srgb, var(--brand) 45%, white);
     --lift: #0003;
   }
 }
@@ -102,8 +103,8 @@ svg {
   opacity: 0.68;
 }
 button.primary {
-  background: var(--accent);
-  color: var(--paper);
+  background: var(--brand);
+  color: white;
   padding: 8px 16px;
 }
 header,
@@ -277,7 +278,7 @@ dialog::backdrop {
   color: var(--sub);
 }
 #sheet > button.primary {
-  color: var(--paper);
+  color: white;
   justify-content: center;
 }
 #sheet > button.danger,
