@@ -868,9 +868,16 @@ input::placeholder {
   padding-inline: 13px;
   font-weight: 500;
 }
-#record .primary,
-#compose .primary {
+#composer .primary {
   width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: calc((var(--hit) - 32px) / 2) solid transparent;
+  background-clip: padding-box;
+}
+#composer .primary svg {
+  width: 18px;
+  height: 18px;
 }
 #record {
   min-height: 36px;
@@ -1264,7 +1271,7 @@ dialog textarea {
   dialog {
     margin: auto auto max(12px, env(safe-area-inset-bottom));
   }
-  #compose {
+  #composer {
     --hit: 44px;
   }
   #compose textarea {
