@@ -1,5 +1,6 @@
 import { ChevronRight, createElement } from 'lucide'
-import { api, type Row } from '../connection'
+import { api } from '../connection'
+import type { Row } from '../chats/types'
 import { el } from '../ui'
 import { markdown } from './format'
 

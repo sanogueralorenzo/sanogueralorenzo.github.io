@@ -1,5 +1,6 @@
 import { ArrowDown } from 'lucide'
-import { api, type Row } from '../connection'
+import { api } from '../connection'
+import type { Row } from '../chats/types'
 import { message } from './messages'
 import { $, dialog, el, icon, toast } from '../ui'
 

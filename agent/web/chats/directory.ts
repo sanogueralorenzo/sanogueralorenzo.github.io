@@ -1,5 +1,6 @@
 import { ChevronRight, Clock3, Pencil, PinOff, Plus, Search, SquarePen, createElement } from 'lucide'
-import { api, type Row, type Shortcut } from '../connection'
+import { api } from '../connection'
+import type { Row, Shortcut } from './types'
 import { selectChat } from '../composer'
 import { hasDraft } from '../composer/drafts'
 import { $, button, dialog, el, sheet, toast } from '../ui'
@@ -98,7 +99,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
   const requests = new AbortController()
   let index: ReturnType<typeof indexChats>
   let directory: (Directory & { full: boolean }) | undefined
-  let fullRequest: Promise<void> | undefined
+  let requestedAll = false
 
   async function load(since: number) {
     const data: Directory = await api('directory', { since }, requests.signal)
@@ -108,7 +109,9 @@ export function openChats(read: () => Chats, change: ChangePin) {
     refreshList()
   }
   function loadAll() {
-    fullRequest ??= load(0)
+    if (requestedAll) return
+    requestedAll = true
+    void load(0)
   }
   search.oninput = () => {
     limits.clear()
@@ -231,15 +234,8 @@ export function openChats(read: () => Chats, change: ChangePin) {
     title.lastElementChild!.before(field, newChat)
     if (matchMedia('(pointer: fine)').matches) search.focus({ preventScroll: true })
   }
-  let previous = ''
   function refreshList() {
-    const state = read()
-    const { rows, current, pins, destinations } = state
-    const activity = rows.map(r => [r.id, r.state, isUnread(r.session, r.unread), hasDraft(r.session)])
-    const signature = JSON.stringify([directory?.full, destinations?.projects, pins, current?.session, current?.title, activity])
-    if (signature === previous) return
-    previous = signature
-    index = indexChats(state, cutoff, directory?.items)
+    index = indexChats(read(), cutoff, directory?.items)
     render()
   }
   refreshList()

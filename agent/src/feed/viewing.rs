@@ -2,6 +2,26 @@ use crate::Host;
 use anyhow::Result;
 use std::sync::Arc;
 
+pub(super) enum View {
+    Latest,
+    New,
+    Open(Viewing),
+    Unavailable,
+}
+
+impl View {
+    pub(super) async fn select(host: &Arc<Host>, session: Option<&str>) -> Self {
+        match session {
+            None => Self::Latest,
+            Some("") => Self::New,
+            Some(key) => match host.view_chat(key).await {
+                Ok(view) => Self::Open(view),
+                Err(_) => Self::Unavailable,
+            },
+        }
+    }
+}
+
 pub(super) struct Viewing {
     host: Arc<Host>,
     pub(super) key: String,
@@ -10,36 +30,36 @@ pub(super) struct Viewing {
 impl Drop for Viewing {
     fn drop(&mut self) {
         let mut store = self.host.store.lock();
-        if let Some(count) = store.feed.viewers.get_mut(&self.key) {
-            *count -= 1;
-            if *count == 0 {
-                store.feed.viewers.remove(&self.key);
-                if let Some(thread) = store.threads.get_mut(&self.key) {
-                    thread.release_activity();
-                }
-                if let Some(id) = store.feed.latest.get(&self.key).cloned() {
-                    store.feed.rows[&id].unload();
-                }
-            }
+        let Some(count) = store.feed.viewers.get_mut(&self.key) else {
+            return;
+        };
+        *count -= 1;
+        if *count > 0 {
+            return;
+        }
+        store.feed.viewers.remove(&self.key);
+        if let Some(thread) = store.threads.get_mut(&self.key) {
+            thread.release_activity();
+        }
+        if let Some(id) = store.feed.latest.get(&self.key).cloned() {
+            store.feed.rows[&id].unload();
         }
     }
 }
 
 impl Host {
-    pub(super) async fn view_chat(self: &Arc<Self>, key: &str) -> Result<Viewing> {
-        let key = key.to_owned();
+    async fn view_chat(self: &Arc<Self>, key: &str) -> Result<Viewing> {
         *self
             .store
             .lock()
             .feed
             .viewers
-            .entry(key.clone())
+            .entry(key.into())
             .or_default() += 1;
         let view = Viewing {
             host: self.clone(),
-            key,
+            key: key.into(),
         };
-        let key = view.key.as_str();
         self.open_chat(key).await?;
         if let Some((name, id)) = key.split_once(':')
             && let Some(api) = self.codex.get(name)

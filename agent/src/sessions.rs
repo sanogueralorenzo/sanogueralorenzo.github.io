@@ -63,14 +63,20 @@ impl Store {
         self.version
     }
 
-    pub fn changed(&mut self, key: &str) {
+    pub fn activity_changed(&mut self, key: &str) {
         let revision = self.notify();
         if let Some(thread) = self.threads.get_mut(key) {
             thread.version = revision;
-            self.feed.sync(thread, revision, &self.alerts);
             if !self.feed.viewers.contains_key(key) {
                 thread.release_activity();
             }
+        }
+    }
+
+    pub fn changed(&mut self, key: &str) {
+        self.activity_changed(key);
+        if let Some(thread) = self.threads.get_mut(key) {
+            self.feed.sync(thread, self.version, &self.alerts);
         }
     }
 

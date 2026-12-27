@@ -1,5 +1,5 @@
 import { ArrowLeft, Folder, LayoutGrid, Paperclip, Settings, SquarePen } from 'lucide'
-import type { Row } from '../connection'
+import type { Row } from './types'
 import { attachmentBar, call, newChatRoute } from '../composer'
 import { $, button, dialog, icon, toast } from '../ui'
 import { threadControls } from './thread'

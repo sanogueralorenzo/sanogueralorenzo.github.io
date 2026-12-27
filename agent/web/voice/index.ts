@@ -5,12 +5,8 @@ import { record } from './record'
 export type Mode = 'call' | 'dictate' | 'attach'
 let active: { mode: Mode; controller: AbortController } | undefined
 
-export function activeCall() {
-  return active?.mode === 'call' ? active : undefined
-}
-
 export function endCall() {
-  activeCall()?.controller.abort()
+  if (active?.mode === 'call') active.controller.abort()
 }
 
 export async function capture(mode: Mode, target: CallTarget) {

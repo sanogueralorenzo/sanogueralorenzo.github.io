@@ -1,12 +1,14 @@
 import { Clock3, X, createElement } from 'lucide'
-import { api, type Row } from '../connection'
+import { api } from '../connection'
+import type { Row } from '../chats/types'
 import { $, button, el } from '../ui'
-import { goalControls } from './goal'
+import { goalControls, type Goal } from './goal'
 import { editQueued } from './queueEdit'
 
 const panel = $('#activity')
 
-type Queued = NonNullable<Row['queue']>[number]
+type Queued = { id: string; text: string; editable: boolean }
+export type Activity = { goal: Goal | null; queue: Queued[] | null }
 
 function queueLine(row: Row, item: Queued) {
   const target = { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
@@ -36,15 +38,16 @@ function queueLine(row: Row, item: Queued) {
 
 let previous = ''
 
-export function renderActivity(current?: Row) {
-  if (!current || (!current.goal && !current.queue?.length)) {
+export function renderActivity(current?: Row, activity?: Activity) {
+  const { goal, queue } = activity ?? {}
+  if (!current || (!goal && !queue?.length)) {
     if (panel.hidden) return
     panel.hidden = true
     panel.replaceChildren()
     previous = ''
     return
   }
-  const { session, id, goal, turn, canStop, queue } = current
+  const { session, id, turn, canStop } = current
   const signature = JSON.stringify([session, id, goal, turn, canStop, queue])
   if (signature === previous) return
   previous = signature

@@ -1,5 +1,5 @@
 import { toast } from '../ui'
-import type { Route } from '../connection'
+import type { Route } from '../chats/types'
 
 type Draft = {
   text: string

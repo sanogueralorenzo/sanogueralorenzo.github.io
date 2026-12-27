@@ -1,9 +1,11 @@
-import { api, watch, type Recent, type Destinations, type Row, type Shortcut, type Updates } from '../connection'
+import { api } from '../connection'
+import type { Destinations, Recent, Row, Shortcut } from './types'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from '../composer'
 import { renderActivity } from '../composer/activity'
 import { renderConversation } from '../conversation'
 import { showReference } from '../conversation/messages'
 import { $, dialog, toast } from '../ui'
+import { watch, type Updates } from './watch'
 import { openChats } from './directory'
 import { navigation } from './navigation'
 import { openModels } from './models'
@@ -18,9 +20,8 @@ export type Chats = Readonly<{
 }>
 export type ChangePin = (key: string, allow: boolean) => Promise<void>
 
-export function startChats(params: URLSearchParams, status: (value: string) => void) {
+export function startChats(params: URLSearchParams) {
   let state: Chats = { rows: [], pins: [] }
-  let loaded = false
   let attention = params.get('message')
   let refreshList: (() => void) | undefined
   const read = () => state
@@ -55,7 +56,7 @@ export function startChats(params: URLSearchParams, status: (value: string) => v
   }
 
   function locate() {
-    if (!loaded || !attention || document.hidden) return
+    if (!state.destinations || !attention || document.hidden) return
     const row = state.rows.find(r => r.id === attention)
     if (row && row.session !== state.current?.session && !newChatRoute() && !$('#compose').hidden) selectChat(row.session)
     else void showReference(attention).catch(toast)
@@ -66,46 +67,40 @@ export function startChats(params: URLSearchParams, status: (value: string) => v
     locate()
   })
 
-  function selection() {
-    return selectedSession() ?? (newChatRoute() ? '' : undefined)
-  }
-
-  function focus(force: boolean, row?: Row) {
+  function render(data: Partial<Updates> = {}, force = !state.destinations) {
     const previous = state.current
     const target = selectedSession()
     const retained = previous?.session === target ? previous : undefined
-    const current = row ? { ...row, answer: row.answer ?? (retained?.id === row.id ? retained.answer : '') } : retained
-    state = { ...state, current }
-    markVisibleRead(current)
-    renderNavigation(previous)
-    refreshList?.()
-    if (!force && current === previous) return
-    renderActivity(current)
-    followChat(current)
-    $('#empty').hidden = !!current || !!target
-    renderConversation(current, previous, force)
-  }
-
-  function render(data: Updates) {
-    const rows = data.recent ?? state.rows
-    if (data.recent) updateUnread(state.rows, rows)
+    const row = data.current
+    const current = row && row.answer === undefined
+      ? { ...row, answer: retained?.id === row.id ? retained.answer : '' }
+      : row ?? retained
+    if (data.recent) updateUnread(state.rows, data.recent)
     state = {
-      rows,
-      current: state.current,
+      current,
+      rows: data.recent ?? state.rows,
       destinations: data.destinations ?? state.destinations,
       pins: data.pins ?? state.pins,
       computer: data.computer ?? state.computer,
     }
-    const first = !loaded
-    loaded = true
-    focus(first, data.current)
+    if (data.activity || !current) renderActivity(current, data.activity)
+    const changed = force || current !== previous
+    const directoryChanged = data.recent || data.pins || data.destinations ||
+      current?.session !== previous?.session || current?.title !== previous?.title
+    if (changed) markVisibleRead(current)
+    if (changed || directoryChanged) renderNavigation(previous)
+    if (directoryChanged) refreshList?.()
+    if (changed) {
+      followChat(current)
+      $('#empty').hidden = !!current || !!target
+      renderConversation(current, previous, force)
+    }
     locate()
   }
 
-  const subscribe = watch(selection(), render, status)
+  const subscribe = watch(render)
   void initComposer(params.get('share'), () => {
-    const next = selection()
-    if (!state.current || state.current.session !== next) subscribe(next)
-    focus(true)
+    if (!state.current || state.current.session !== selectedSession()) subscribe()
+    render({}, true)
   }).catch(toast)
 }

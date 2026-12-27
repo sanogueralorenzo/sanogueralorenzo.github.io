@@ -22,11 +22,7 @@ function start() {
     window.addEventListener('pageshow', fit)
     document.addEventListener('visibilitychange', fit)
   }
-  startChats(params, value => {
-    const status = $('#status')
-    status.textContent = value
-    status.hidden = !value
-  })
+  startChats(params)
 }
 async function pair(code: string) {
   try {

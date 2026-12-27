@@ -1,5 +1,6 @@
 import { ArrowLeft, Brain, Check, ChevronRight, createElement } from 'lucide'
-import { api, type Row } from '../connection'
+import { api } from '../connection'
+import type { Row } from './types'
 import { button, dialog, el, sheet } from '../ui'
 import { providerBadge } from './labels'
 

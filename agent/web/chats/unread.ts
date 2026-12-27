@@ -1,4 +1,5 @@
-import { api, type Recent, type Row } from '../connection'
+import { api } from '../connection'
+import type { Recent, Row } from './types'
 import { dialog } from '../ui'
 
 const local = new Set<string>()

@@ -134,7 +134,7 @@ impl Host {
             && (t.goal != goal || goal.is_none() && t.goal_status.is_some())
         {
             t.set_goal(goal);
-            store.changed(key);
+            store.activity_changed(key);
         }
     }
 }

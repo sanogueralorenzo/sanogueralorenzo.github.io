@@ -1,4 +1,4 @@
-import type { Route, Row } from '../connection'
+import type { Route, Row } from './types'
 import { button, el } from '../ui'
 import { projectLabel, providerBadge, threadName } from './labels'
 import { effortName, shortModelName } from './models'

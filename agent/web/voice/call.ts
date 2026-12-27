@@ -1,7 +1,8 @@
 import { ImagePlus, Mic, MicOff, PhoneOff } from 'lucide'
 import { chooseImage, previewImage } from './image'
 import { playback } from './playback'
-import { events, post, type Route } from '../connection'
+import { events, post } from '../connection'
+import type { Route } from '../chats/types'
 import { button, el, icon, toast } from '../ui'
 
 export type CallTarget = { session?: string; route?: Route; onStart: (session: string) => void }

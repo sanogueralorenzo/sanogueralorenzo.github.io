@@ -1,6 +1,8 @@
 import { Play, Target, X, createElement, type IconNode } from 'lucide'
-import { api, type Goal } from '../connection'
+import { api } from '../connection'
 import { button, confirmAction, dialog, el, sheet } from '../ui'
+
+export type Goal = { status: string; objective: string; createdAt: number }
 
 const pause: IconNode = [['path', { d: 'M7 3v18M17 3v18' }]]
 const labels: Record<string, string> = {

@@ -1,4 +1,4 @@
-import type { Thread } from '../connection'
+import type { Thread } from './types'
 import { button, el } from '../ui'
 
 export function providerBadge(key: string, project?: string) {

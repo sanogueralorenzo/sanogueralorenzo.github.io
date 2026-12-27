@@ -76,6 +76,7 @@ impl Host {
         else {
             return Ok(());
         };
+        let reconnecting = t.needs_sync();
         t.queue.pending = false;
         t.queue.retry = queue.is_err();
         let result = queue.map(|items| {
@@ -83,7 +84,11 @@ impl Host {
                 run.set_queue(items);
             }
         });
-        store.changed(key);
+        if reconnecting != t.needs_sync() {
+            store.changed(key);
+        } else {
+            store.activity_changed(key);
+        }
         result
     }
 

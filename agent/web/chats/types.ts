@@ -1,0 +1,34 @@
+export type Thread = { title: string; project: string; unread?: string | null }
+export type Shortcut = Thread & { key: string; updated: number }
+export type Route = { provider: string; project: string }
+export type Destinations = Route & { providers: string[]; projects: string[] }
+export type Row = Thread & {
+  session: string
+  model?: string | null
+  effort?: string | null
+  configuredProject: boolean
+  progress?: string | null
+  progressCount: number
+  durationMs: number | null
+  earlier: boolean
+  previous: string | null
+  id: string
+  text: string
+  answer: string
+  images: ('upload' | 'generated')[]
+  quote: string
+  steers: string[]
+  state: string
+  error: string
+  file: string
+  uploaded: boolean
+  parent: string
+  created: number
+  canStop: boolean
+  turn: string | null
+  codex: boolean
+  approval?: { id: string; text: string }
+  recovery?: { id: string; text: string }
+}
+
+export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>

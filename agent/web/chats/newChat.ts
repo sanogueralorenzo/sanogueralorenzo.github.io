@@ -1,5 +1,5 @@
 import { ArrowLeft, ChevronRight, Folder, House, createElement } from 'lucide'
-import type { Destinations } from '../connection'
+import type { Destinations } from './types'
 import { newChat } from '../composer'
 import { button, dialog, el, sheet } from '../ui'
 import { projectLabel, providerBadge } from './labels'
