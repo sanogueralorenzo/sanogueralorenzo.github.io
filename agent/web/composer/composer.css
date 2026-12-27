@@ -25,8 +25,11 @@
   font-size: var(--label);
 }
 @media (hover: hover) {
-  #activity button:hover {
-    background: var(--edge);
+  #activity button.activity-text:hover {
+    background: var(--edge) padding-box;
+  }
+  .activity-text ~ button:hover svg {
+    background-color: var(--edge);
   }
 }
 #activity > div,
@@ -45,7 +48,9 @@
   --icon-size: var(--icon-small);
   justify-content: flex-start;
   gap: 8px;
-  padding-inline: 11px 4px;
+  padding: 0 4px 0 11px;
+  border-block: 6px solid transparent;
+  border-radius: 22px;
   min-width: 0;
   flex: 1;
   color: var(--ink);
@@ -66,11 +71,17 @@
 .activity-text ~ button {
   min-width: var(--hit);
   justify-content: flex-start;
-  padding-inline-start: 7px;
+  padding: 0 1px;
+  background: none;
 }
 .activity-text + button:not(:last-child) {
   justify-content: flex-end;
-  padding-inline-end: calc(17px - var(--icon-size) / 2);
+}
+.activity-text ~ button svg {
+  width: 32px;
+  height: 32px;
+  padding: calc((32px - var(--icon-size)) / 2);
+  border-radius: 50%;
 }
 .goal-toggle {
   --icon-size: var(--icon-small);
