@@ -1,6 +1,6 @@
-import { ArrowLeft, ChevronRight, CircleAlert, Clock3, createElement, Folder, LayoutGrid, MessagesSquare, Paperclip, Pencil, Pin, PinOff, Plus } from 'lucide'
+import { ArrowLeft, ChevronRight, CircleAlert, Clock3, createElement, Folder, LayoutGrid, MessagesSquare, Paperclip, Pencil, Pin, PinOff, Plus, Search, SquarePen } from 'lucide'
 import { api, type Destinations, type Row, type Shortcut } from './connection'
-import { attachmentBar, call, newChatRoute, selectChat } from './composer'
+import { attachmentBar, call, cancel, newChatRoute, selectChat } from './composer'
 import { hasDraft } from './drafts'
 import { isUnread, updateUnread } from './unread'
 import { pickDestination } from './newChat'
@@ -124,8 +124,8 @@ function chooseProject() {
   pickDestination(destinations)
 }
 choose.onclick = chooseProject
-icon(switchChat, 'Chats and actions', LayoutGrid)
 const start = button('New chat', chooseProject, Plus, true)
+icon($('#attach'), 'Attach', Paperclip)
 const attach = button('Attach', () => {
   menu.replaceChildren(back, attachmentBar())
   back.focus({ preventScroll: true })
@@ -135,11 +135,12 @@ const back = button('Back to actions', () => {
   attach.focus({ preventScroll: true })
 }, ArrowLeft)
 function showActions() {
-  menu.replaceChildren(chatsAction, start, call, attach, settings)
+  menu.replaceChildren(chatsAction, start, cancel, call, attach, settings)
 }
-chatsAction.autofocus = true
 menu.onbeforetoggle = event => {
-  if (event.newState === 'open') showActions()
+  if (event.newState !== 'open') return
+  if (mobile.matches) showActions()
+  else menu.replaceChildren(attachmentBar())
 }
 menu.onclick = event => {
   const target = event.target instanceof Element && event.target.closest('button')
@@ -147,6 +148,8 @@ menu.onclick = event => {
 }
 function layoutMenu() {
   if (menu.matches(':popover-open')) menu.hidePopover()
+  if (mobile.matches) icon(switchChat, 'Chats and actions', LayoutGrid)
+  else icon(switchChat, 'Chats', MessagesSquare)
   switchChat.popoverTargetElement = mobile.matches ? menu : null
   switchChat.ariaHasPopup = mobile.matches ? null : 'dialog'
   switchChat.onclick = mobile.matches ? null : openChats
@@ -158,6 +161,7 @@ document.addEventListener('keydown', event => {
   if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return
   if (dialog.open || !switchChat.getClientRects().length) return
   event.preventDefault()
+  if (menu.matches(':popover-open')) menu.hidePopover()
   openChats()
 })
 
@@ -166,9 +170,10 @@ function openChats() {
   const list = el('div', 'chat-list')
   const search = el('input', 'search')
   search.type = 'search'
-  search.autofocus = matchMedia('(pointer: fine)').matches
   search.placeholder = 'Search chats'
   search.setAttribute('aria-label', search.placeholder)
+  const field = el('label', 'chat-search')
+  field.append(createElement(Search), search)
   const cutoff = Date.now() - 12 * 60 * 60 * 1000
   const expanded = new Set<string>()
   const limits = new Map<string, number>()
@@ -216,8 +221,7 @@ function openChats() {
     pickDestination(destinations, () => {
       show()
       list.scrollTop = scroll
-      if (trigger instanceof HTMLButtonElement && trigger.isConnected) trigger.focus()
-      else if (newChat.isConnected) newChat.focus()
+      if (trigger instanceof HTMLButtonElement && trigger.isConnected) trigger.focus({ preventScroll: true })
     }, project)
   }
 
@@ -248,7 +252,11 @@ function openChats() {
       }
       header.append(toggle)
     }
-    if (project) header.append(button('New chat in ' + label, () => create(project), Plus))
+    if (project && !searching) {
+      const add = button('New chat in ' + label, () => create(project), Plus)
+      add.dataset.focusKey = 'new:' + project
+      header.append(add)
+    }
     group.append(header)
     for (const chat of items.slice(0, limit)) group.append(shortcut(project ? { ...chat, project: '' } : chat))
     if ((open || searching) && items.length > limit) {
@@ -291,14 +299,14 @@ function openChats() {
       const project = chat.configuredProject || chat.project === '~' ? chat.project : ''
       if (project && chat.updated > cutoff) projects.add(project)
       if (!matches(chat)) continue
-      if (!query && !expanded.has(project) && chat.updated <= cutoff && !isUnread(chat.key, chat.unread)) continue
+      if (!query && chat.key !== current?.session && !expanded.has(project) && chat.updated <= cutoff && !isUnread(chat.key, chat.unread)) continue
       if (!groups.has(project)) groups.set(project, [])
       groups.get(project)!.push(chat)
     }
     for (const project of destinations?.projects || []) projects.add(project)
     for (const project of projects) {
       const items = groups.get(project)
-      if (items || projectLabel(project).toLowerCase().includes(query)) folder(project, items || [], !!query)
+      if (!query || items) folder(project, items || [], !!query)
     }
     if (!query || groups.has('')) folder('', groups.get('') || [], !!query)
     if (directory?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
@@ -307,28 +315,11 @@ function openChats() {
     if (focused) list.querySelector<HTMLElement>('[data-focus-key="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true })
   }
 
-  const newChat = button('New chat', () => create(), Plus, true)
-  newChat.className = 'new-chat'
-  const attachments = attachmentBar()
-  function layout() {
-    if (!list.isConnected) return
-    const title = $('.title')
-    const focused = document.activeElement === search
-    if (mobile.matches) {
-      list.after(title)
-      title.lastElementChild!.before(search)
-      newChat.remove()
-      attachments.remove()
-    } else {
-      if (title.contains(search)) list.before(title, search)
-      title.lastElementChild!.before(newChat)
-      list.after(attachments)
-    }
-    if (focused) search.focus({ preventScroll: true })
-  }
+  const newChat = button('New chat', () => create(), SquarePen)
   function show() {
-    sheet('Chats', search, list)
-    layout()
+    const title = sheet('Chats', list)
+    title.lastElementChild!.before(field, newChat)
+    if (matchMedia('(pointer: fine)').matches) search.focus({ preventScroll: true })
   }
   let previous = ''
   refreshList = () => {
@@ -339,13 +330,11 @@ function openChats() {
   }
   refreshList()
   show()
-  mobile.addEventListener('change', layout)
   const timer = window.setInterval(() => {
     for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
   }, 30000)
   function cleanup() {
     clearInterval(timer)
-    mobile.removeEventListener('change', layout)
     refreshList = undefined
     dialog.onclose = null
   }

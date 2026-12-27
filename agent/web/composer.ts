@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   ArrowUp,
   AudioLines,
   Camera,
@@ -18,6 +17,7 @@ import { $, button, el, icon, toast, dialog } from './ui'
 const touch = matchMedia('(pointer: coarse)')
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
+export const cancel = $('#cancel-new')
 export const call = $<HTMLButtonElement>('#voice')
 const fileBox = $('#file'),
   mic = $<HTMLButtonElement>('#mic'),
@@ -44,6 +44,19 @@ function refresh() {
 function currentSession() {
   return $('#current').dataset.session
 }
+function canCompose() {
+  return !dialog.open && !document.querySelector(':popover-open') && !$('#compose').hidden
+}
+
+function focusOnTyping(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.key === ' ') return
+  const paste = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v'
+  if (!paste && (event.metaKey || event.ctrlKey || event.altKey) && !event.getModifierState('AltGraph')) return
+  if (event.key.length !== 1 && event.key !== 'Dead') return
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], audio, video')) return
+  if (canCompose()) text.focus({ preventScroll: true })
+}
+
 function changed() {
   draft.request = undefined
   draft.text = text.value
@@ -58,7 +71,7 @@ function cancelNewChat() {
 }
 function showDraft() {
   text.value = draft.text
-  $('#cancel-new').hidden = !draft.route
+  cancel.hidden = !draft.route
   renderFile()
   refresh()
 }
@@ -231,8 +244,7 @@ async function voice(mode: Mode) {
 }
 export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
   targetChanged = onTarget
-  icon($('#cancel-new'), 'Cancel new chat', ArrowLeft)
-  $('#cancel-new').onclick = cancelNewChat
+  cancel.onclick = cancelNewChat
   icon(call, 'Start voice call', Phone)
   call.append(el('span', '', 'Call'))
   call.onclick = () => voice('call')
@@ -245,6 +257,10 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
     void submit()
   }
   text.oninput = changed
+  document.addEventListener('keydown', focusOnTyping)
+  dialog.addEventListener('click', () => {
+    if (text.value && !touch.matches && canCompose()) text.focus({ preventScroll: true })
+  })
   document.addEventListener('mousedown', (e) => {
     if (document.activeElement === text && e.target instanceof Element && e.target.closest('main button, main [role=button], #compose button'))
       e.preventDefault()
@@ -271,6 +287,7 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
     }
   }
   document.addEventListener('paste', (e) => {
+    if (!canCompose()) return
     const file = e.clipboardData?.files[0]
     if (file) {
       e.preventDefault()
@@ -280,7 +297,7 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   document.addEventListener('dragover', (e) => e.preventDefault())
   document.addEventListener('drop', (e) => {
     e.preventDefault()
-    if (e.dataTransfer?.files[0]) attach(e.dataTransfer.files[0]).catch(toast)
+    if (canCompose() && e.dataTransfer?.files[0]) attach(e.dataTransfer.files[0]).catch(toast)
   })
   if (window.caches) {
     await restoreFile()

@@ -4,37 +4,38 @@ import { newChat } from './composer'
 import { button, dialog, el, projectLabel, providerBadge, sheet } from './ui'
 
 export function pickDestination(options: Destinations, back?: () => void, folder?: string) {
-  function start(provider: string, project: string) {
-    dialog.close()
-    newChat({ provider, project })
+  function show(title: string, list: HTMLElement, previous?: () => void) {
+    const header = sheet(title, list)
+    if (previous) header.prepend(button('Back', previous, ArrowLeft))
   }
-  const title = folder ? 'New chat in ' + projectLabel(folder) : 'New chat'
-  if (options.projects.length === 1) folder ??= options.projects[0]
-  if (folder && options.providers.length === 1) return start(options.provider, folder)
-  const providers = el('div', 'providers')
-  let provider = options.provider
-  for (const id of options.providers) {
-    const { icon, label } = providerBadge(id)
-    const choice = button(label, () => {
-      if (folder) return start(id, folder)
-      provider = id
-      for (const item of providers.children) item.ariaPressed = String(item === choice)
-    })
-    choice.prepend(icon)
-    if (!folder) choice.ariaPressed = String(id === provider)
-    providers.append(choice)
-  }
-  const content = options.providers.length > 1 ? [el('h3', '', 'Provider'), providers] : []
-  if (!folder) {
-    const projects = el('div', 'chat-list projects')
-    for (const project of options.projects) {
-      const choice = button(projectLabel(project), () => start(provider, project), project === '~' ? House : Folder, true)
-      if (project === options.project) choice.append(el('small', '', 'Default'))
-      choice.append(createElement(ChevronRight))
-      projects.append(choice)
+
+  function providers(project: string, previous?: () => void) {
+    function start(provider: string) {
+      dialog.close()
+      newChat({ provider, project })
     }
-    content.push(el('h3', '', 'Project'), projects)
+    if (options.providers.length === 1) return start(options.provider)
+    const list = el('div', 'chat-list destinations')
+    for (const id of options.providers) {
+      const { icon, label } = providerBadge(id)
+      const choice = button(label, () => start(id))
+      choice.prepend(icon)
+      if (id === options.provider) choice.append(el('small', '', 'Default'))
+      list.append(choice)
+    }
+    show('New chat in ' + projectLabel(project), list, previous)
   }
-  const header = sheet(title, ...content)
-  if (back) header.prepend(button('Back to chats', back, ArrowLeft))
+
+  if (folder || options.projects.length === 1) return providers(folder || options.projects[0], back)
+  const list = el('div', 'chat-list destinations')
+  function projects() {
+    show('New chat', list, back)
+  }
+  for (const project of options.projects) {
+    const choice = button(projectLabel(project), () => providers(project, projects), project === '~' ? House : Folder, true)
+    if (project === options.project) choice.append(el('small', '', 'Default'))
+    if (options.providers.length > 1) choice.append(createElement(ChevronRight))
+    list.append(choice)
+  }
+  projects()
 }

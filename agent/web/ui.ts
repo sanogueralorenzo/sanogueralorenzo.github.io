@@ -50,13 +50,15 @@ dialog.onclick = (e) => {
 }
 export function sheet(name: string, ...content: HTMLElement[]) {
   const title = el('div', 'title')
+  title.tabIndex = -1
+  title.autofocus = true
   const heading = el('h2', '', name)
   heading.id = 'sheet-title'
   title.append(heading, button('Close', () => dialog.close(), X))
   $('#notice').hidden = true
   $('#sheet').replaceChildren(title, ...content)
   if (!dialog.open) dialog.showModal()
-  else title.querySelector('button')!.focus()
+  else title.focus()
   return title
 }
 
@@ -107,10 +109,10 @@ export function providerBadge(key: string, showProvider = true) {
   const account = instance.map(capitalize).join(' ')
   const img = el('img', 'provider-icon')
   img.src = provider === 'claude' ? '/claude.png' : '/codex.png'
-  img.alt = account || !showProvider ? name : ''
+  img.alt = showProvider ? '' : name
   img.title = img.alt
   img.width = img.height = 20
-  return { icon: img, label: account || (showProvider ? name : '') }
+  return { icon: img, label: showProvider ? [name, account].filter(Boolean).join(' · ') : account }
 }
 
 export function projectLabel(project: string) {

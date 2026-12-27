@@ -1,6 +1,6 @@
-import { Activity, CircleAlert, Clock3, EllipsisVertical, LogOut, RefreshCw, Settings } from 'lucide'
+import { Activity, ArrowLeft, CircleAlert, Clock3, EllipsisVertical, LogOut, RefreshCw, Settings } from 'lucide'
 import { api, watch, forget, type Row, type Updates } from './connection'
-import { call, followChat, initComposer, newChatRoute, selectedSession, selectChat } from './composer'
+import { call, cancel, followChat, initComposer, newChatRoute, selectedSession, selectChat } from './composer'
 import { hasParkedDrafts } from './drafts'
 import { renderGoal } from './goal'
 import { renderQueues } from './queue'
@@ -104,10 +104,11 @@ function renderActivity() {
   }
 }
 function layoutNavigation() {
-  const cancel = $('#cancel-new')
+  icon(cancel, 'Cancel new chat', ArrowLeft)
   icon(settings, 'Settings', mobile.matches ? Settings : EllipsisVertical)
   if (mobile.matches) {
-    $('#mic').before(cancel)
+    cancel.remove()
+    cancel.append('Back')
     $('#dock').append(active)
     call.remove()
     settings.remove()
@@ -146,6 +147,7 @@ function start() {
   mobile.addEventListener('change', layoutNavigation)
   main.hidden = $('footer').hidden = settings.hidden = false
   $('#pair').hidden = true
+  $('footer').prepend($('#toast'))
   const viewport = window.visualViewport
   if (viewport) {
     const fit = () => {

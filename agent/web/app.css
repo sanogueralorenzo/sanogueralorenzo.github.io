@@ -260,12 +260,6 @@ h3 {
   flex-direction: column;
   justify-content: flex-end;
 }
-@media (min-width: 800px) {
-  #conversation {
-    justify-content: flex-start;
-    padding-top: min(4vh, 32px);
-  }
-}
 .thread-label {
   display: block;
   min-width: 0;
@@ -292,15 +286,8 @@ h3 {
   min-width: 0;
   gap: 10px;
 }
-.chat-list .thread-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 #past article {
-  padding-bottom: 14px;
+  padding-bottom: 10px;
 }
 article {
   padding-block: 12px;
@@ -836,7 +823,7 @@ footer {
 #chat-actions .unread::after {
   top: 3px;
 }
-body:has(#chat-actions:popover-open) #switch-chat {
+body:has(#chat-actions:popover-open) #compose [popovertarget] {
   color: var(--accent);
   background-color: var(--soft-accent);
 }
@@ -983,17 +970,17 @@ dialog::backdrop {
   backdrop-filter: blur(3px);
 }
 dialog:has(.chat-list) {
-  width: min(480px, calc(100% - 24px));
+  width: min(500px, calc(100% - 24px));
   max-width: none;
 }
 #sheet {
   padding: 12px;
 }
-#sheet:has(.search) {
+#sheet:has(.chat-list) {
   display: flex;
   flex-direction: column;
   max-height: calc(var(--screen) - 34px);
-  padding-inline: 8px;
+  padding: 10px;
 }
 #chat-actions {
   position-anchor: --composer;
@@ -1031,10 +1018,15 @@ dialog:has(.chat-list) {
   flex: 1;
   justify-content: space-evenly;
 }
-#sheet > .attachments {
-  border-top: 1px solid var(--edge);
-  margin-top: 6px;
-  padding-top: 8px;
+@media (min-width: 600px) and (pointer: fine) {
+  #chat-actions {
+    width: 164px;
+    margin-right: max(24px, (100% - var(--width)) / 2 + 24px);
+  }
+  dialog:has(.chat-search) {
+    margin-top: calc(var(--top) + min(14vh, 90px));
+    max-height: calc(var(--screen) - min(14vh, 90px) - 16px);
+  }
 }
 .attachments button {
   color: var(--ink);
@@ -1046,6 +1038,7 @@ dialog:has(.chat-list) {
   }
 }
 .title {
+  outline: none;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -1064,28 +1057,48 @@ dialog:has(.chat-list) {
   min-width: var(--hit);
   border-radius: 24px;
 }
-.title .new-chat {
-  font-weight: 550;
-  font-size: 14px;
-  padding-inline: 13px;
-  color: var(--accent);
-  background: var(--soft-accent);
-  gap: 5px;
-}
-.title:has(.search) {
-  padding-left: 0;
-  margin: 4px 0 0;
+.title:has(.chat-search) {
+  padding: 0;
+  margin: 0 0 6px;
   gap: 2px;
 }
-.title:has(.search) h2 {
+.title:has(.chat-search) h2 {
   display: none;
 }
-.title:has(.search) button {
+.title:has(.chat-search) button {
   min-width: 44px;
   min-height: 44px;
 }
-.title .new-chat svg {
+.title:has(.chat-search) button:first-of-type {
+  color: var(--ink);
+}
+.chat-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--muted);
+  padding-inline: 12px;
+  border-radius: 20px;
+  min-width: 0;
+  flex: 1;
+  color: var(--sub);
+}
+.chat-search svg {
   width: 17px;
+  flex: none;
+}
+.chat-search:focus-within {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 36%, transparent);
+}
+.chat-search input,
+.chat-search input:focus-visible {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 8px 0;
+  color: var(--ink);
 }
 #sheet p {
   margin: 10px;
@@ -1099,7 +1112,7 @@ dialog:has(.chat-list) {
 #sheet > button,
 .chat-list button {
   display: flex;
-  min-height: 46px;
+  min-height: 44px;
   text-align: left;
   border-radius: 14px;
 }
@@ -1110,13 +1123,13 @@ dialog:has(.chat-list) {
 .pinned button:first-child {
   width: 100%;
   justify-content: flex-start;
-  gap: 12px;
-  padding: 10px 11px;
+  gap: 10px;
+  padding: 8px 11px;
   font-size: 15px;
   color: var(--ink);
 }
 #sheet > button:not(.primary) svg,
-.projects button svg {
+.destinations button svg {
   color: var(--sub);
 }
 #sheet > button.primary {
@@ -1138,7 +1151,7 @@ dialog:has(.chat-list) {
   color: var(--sub);
 }
 .chat-list {
-  max-height: min(55dvh, 540px, max(96px, var(--screen) - 220px));
+  max-height: min(64dvh, 580px, max(96px, var(--screen) - 118px));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -1150,8 +1163,7 @@ dialog:has(.chat-list) {
   padding-block: 14px;
 }
 .chat-folder:not(:first-child) {
-  border-top: 1px solid var(--edge);
-  margin-top: 5px;
+  margin-top: 4px;
 }
 .folder-header {
   display: flex;
@@ -1162,24 +1174,21 @@ dialog:has(.chat-list) {
   flex: 1;
   min-width: 0;
   font-weight: 600;
+  color: var(--sub);
+  font-size: 14px;
 }
 .folder-header svg {
   color: var(--sub);
+}
+.folder-header [aria-expanded] svg {
+  width: 16px;
+  flex: none;
 }
 .folder-header [aria-expanded=true] svg {
   transform: rotate(90deg);
 }
 .folder-header [aria-label] {
   min-width: 44px;
-}
-.search {
-  min-width: 0;
-  border: 1px solid var(--edge);
-  border-radius: 20px;
-  width: 100%;
-  padding: 8px 10px;
-  background: transparent;
-  margin-block: 6px;
 }
 .pinned {
   display: flex;
@@ -1192,7 +1201,10 @@ dialog:has(.chat-list) {
   width: 17px;
 }
 .chat-list [aria-current] {
-  background: var(--muted);
+  background: var(--soft-accent);
+}
+.chat-list [aria-current] .thread-name {
+  font-weight: 500;
 }
 .chat-meta {
   display: flex;
@@ -1212,32 +1224,19 @@ dialog:has(.chat-list) {
 .chat-meta svg[aria-label=Draft] {
   color: var(--sub);
 }
-.providers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px 8px 10px;
-}
-.providers:not(:last-child) {
-  border-bottom: 1px solid var(--edge);
-}
-.providers button {
-  border: 1px solid var(--edge);
-  padding-inline: 12px;
-  min-height: var(--hit);
-  border-radius: 24px;
-}
-.providers [aria-pressed=true] {
-  background: var(--muted);
-  border-color: var(--ink);
-  color: var(--ink);
-}
-.projects small {
+.destinations small {
   color: var(--sub);
+  margin-left: auto;
 }
-.projects button svg:last-child {
+.destinations button svg {
+  flex: none;
+}
+.destinations button svg:last-child {
   margin-left: auto;
   width: 16px;
+}
+.destinations small + svg:last-child {
+  margin-left: 0;
 }
 dialog textarea {
   display: block;
@@ -1254,6 +1253,7 @@ dialog textarea {
   border-radius: 12px;
 }
 #toast {
+  pointer-events: none;
   position: fixed;
   background: var(--ink);
   color: var(--paper);
@@ -1268,6 +1268,10 @@ dialog textarea {
   padding: 10px 16px;
   border-radius: 20px;
   font-size: 14px;
+}
+footer #toast {
+  position: absolute;
+  bottom: calc(100% + 4px);
 }
 @media (max-width: 599px) {
   #compose {
@@ -1292,6 +1296,17 @@ dialog textarea {
 @media (max-width: 599px), (pointer: coarse) {
   dialog {
     margin: auto auto max(12px, env(safe-area-inset-bottom));
+  }
+  .title button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .title:has(.chat-search) {
+    order: 1;
+    margin: 6px 0 0;
+  }
+  #attach {
+    display: none;
   }
   #composer {
     --hit: 44px;
