@@ -36,7 +36,6 @@ function queueLine(row: Row, item: Queued, other: boolean) {
     const steer = button('Steer', () => api('steer', target), [
       ['path', { d: 'M4 19h2a8 8 0 0 0 8-8V4M8.5 9.5 14 4l5.5 5.5' }],
     ])
-    steer.className = 'steer'
     steer.ariaDescription = item.text
     line.append(steer)
   }

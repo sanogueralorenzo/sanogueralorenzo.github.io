@@ -79,9 +79,6 @@
 .goal-toggle {
   --icon-size: var(--icon-small);
 }
-#activity .steer svg {
-  color: light-dark(#996600, #f5c451);
-}
 #composer {
   --hit: 44px;
   order: -1;
