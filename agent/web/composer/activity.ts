@@ -41,17 +41,31 @@ function goalControls(id: string, goal: Goal) {
 
 type Queued = NonNullable<Row['queue']>[number]
 
-function queueTarget(row: Row, item: Queued) {
-  return { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
-}
-
-function steer(row: Row, item: Queued) {
-  const action = button('Steer', () => api('steer', queueTarget(row, item)), [
-    ['path', { d: 'M9 6h9M9 11h6M3 3v11a4 4 0 0 0 4 4h14m-3.5-3.5L21 18l-3.5 3.5' }],
-  ])
-  action.className = 'steer'
-  action.ariaDescription = item.text
-  return action
+function queueLine(row: Row, item: Queued, preview?: string) {
+  const target = { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
+  const line = el('div', 'queued')
+  const editable = preview === undefined && item.editable
+  const label = editable
+    ? button('', () => edit('Edit queued message', item.text, text => api('editQueued', { ...target, text })))
+    : el('div')
+  label.className = 'queue-text'
+  label.title = preview ?? item.text
+  if (editable) {
+    label.ariaLabel = 'Edit queued message'
+    label.ariaDescription = item.text
+  }
+  label.append(createElement(Clock3), el('span', '', label.title))
+  line.append(label)
+  if (row.canStop) {
+    const steer = button('Steer', () => api('steer', target), [
+      ['path', { d: 'M9 6h9M9 11h6M3 3v11a4 4 0 0 0 4 4h14m-3.5-3.5L21 18l-3.5 3.5' }],
+    ])
+    steer.className = 'steer'
+    steer.ariaDescription = item.text
+    line.append(steer)
+  }
+  line.append(button('Remove queued message', () => api('removeQueued', target), X))
+  return line
 }
 
 function group(row: Row, showTitle: boolean) {
@@ -61,23 +75,7 @@ function group(row: Row, showTitle: boolean) {
     title.className = 'queue-title'
     list.append(title)
   }
-  for (const item of row.queue || []) {
-    const line = el('div', 'queued')
-    const label = item.editable
-      ? button('', () => edit('Edit queued message', item.text, text => api('editQueued', { ...queueTarget(row, item), text })))
-      : el('div')
-    label.className = 'queue-text'
-    label.title = item.text
-    if (item.editable) {
-      label.ariaLabel = 'Edit queued message'
-      label.ariaDescription = item.text
-    }
-    label.append(createElement(Clock3), el('span', '', item.text))
-    line.append(label)
-    if (row.canStop) line.append(steer(row, item))
-    line.append(button('Remove queued message', () => api('removeQueued', queueTarget(row, item)), X))
-    list.append(line)
-  }
+  for (const item of row.queue || []) list.append(queueLine(row, item))
   return list
 }
 
@@ -99,23 +97,25 @@ export function renderActivity(rows: readonly Row[], current?: Row) {
   panel.dataset.session = session
   tasks.replaceChildren()
   summary.replaceChildren()
-  panel.querySelector(':scope > .steer')?.remove()
-  if (hidden) return
+  if (hidden) return panel.replaceChildren()
 
   const count = queued.reduce((total, row) => total + (row.queue?.length || 0), 0)
   const next = queued[0]
   const other = next?.session !== session
   const single = !goal && count === 1 && next.queue?.[0]
+  if (single) {
+    details.open = false
+    const preview = other ? next.title + ' · ' + single.text : single.text
+    return panel.replaceChildren(queueLine(next, single, preview))
+  }
+
+  if (panel.firstElementChild !== details) panel.replaceChildren(details)
   const label = goal ? labels[goal.status] || goal.status : count + ' queued'
   summary.classList.toggle('has-goal', !!goal)
   summary.append(createElement(goal ? Target : Clock3))
   if (goal && current) {
     tasks.append(goalControls(current.id, goal))
     if (goal.status === 'active') summary.append(el('span', 'activity-preview', goal.objective))
-  } else if (single) {
-    const preview = other ? next.title + ' · ' + single.text : single.text
-    summary.append(el('span', 'activity-preview', preview))
-    if (next.canStop) panel.append(steer(next, single))
   }
   summary.append(el('span', 'activity-label', label))
   if (goal && count) {

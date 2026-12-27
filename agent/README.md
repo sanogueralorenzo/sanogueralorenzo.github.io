@@ -29,7 +29,7 @@ Background replies leave your current chat open. A dot on the composer menu mark
 
 Tap a long prompt to expand its three-line preview. The activity indicator opens work in other chats. Each progress update replaces the previous one until the final reply arrives. Tap the update or reply to see the updates for that turn. Use **Stop** below the progress message to interrupt the turn, even while drafting a follow-up.
 
-Type `/goal` followed by an objective to set a goal. Expand the row above the message box to edit, pause, resume or clear the goal. Completed goals remain available through `/goal`. Tap the gold arrow to steer the running Codex task with a queued message. Expand the row to edit or remove queued messages.
+Type `/goal` followed by an objective to set a goal. Expand the row above the message box to edit, pause, resume or clear the goal. Completed goals remain available through `/goal`. Tap the gold arrow beside a queued message to steer the running Codex task or **×** to dismiss the message. When multiple messages are queued, expand the row to manage them.
 
 Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag. Agent leaves other sections and tags untouched. The installer adds the Claude Agent SDK for local tag changes.
 

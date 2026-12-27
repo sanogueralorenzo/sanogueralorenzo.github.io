@@ -15,13 +15,6 @@
 #dock:has(.hangup) #activity {
   display: none;
 }
-#activity {
-  display: flex;
-}
-#activity details {
-  flex: 1;
-  min-width: 0;
-}
 #activity summary {
   display: flex;
   align-items: center;
@@ -62,9 +55,7 @@
   flex: 1;
 }
 #activity details[open] .activity-preview,
-#activity details[open] + .steer,
-#activity details:not([open]) .activity-preview + .activity-label,
-#activity details:not([open]):has(+ .steer) summary > svg:last-child {
+#activity details:not([open]) .activity-preview + .activity-label {
   display: none;
 }
 .queue-count {
@@ -123,9 +114,9 @@
   min-height: var(--hit);
   min-width: var(--hit);
 }
-#activity > .steer {
-  width: 44px;
-  margin-right: 3px;
+#activity > .queued {
+  --hit: 44px;
+  padding-inline: 6px 3px;
 }
 #activity .steer svg {
   width: 20px;
