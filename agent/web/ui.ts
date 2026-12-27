@@ -7,6 +7,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(name: K, cls = '', tex
   element.textContent = text
   return element
 }
+export function openInNewTab(link: HTMLAnchorElement) {
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+}
 let timer = 0
 export function toast(error: unknown) {
   const t = dialog.open ? $('#notice') : $('#toast')

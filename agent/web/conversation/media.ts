@@ -1,7 +1,7 @@
 import { AudioLines, Image as Picture, Play } from 'lucide'
 import { whenVisible } from './visible'
 import { api } from '../connection'
-import { button, el } from '../ui'
+import { button, el, openInNewTab } from '../ui'
 
 type Kind = 'image' | 'video' | 'audio'
 
@@ -71,8 +71,7 @@ export function inlineMedia(kind: Kind, url: string, label: string, frame = medi
   media.onerror = () => {
     const original = el('a', 'file-link', 'Open original ' + kind)
     original.href = url
-    original.target = '_blank'
-    original.rel = 'noopener noreferrer'
+    openInNewTab(original)
     frame.replaceChildren(original)
   }
   media.src = kind === 'video' && !url.includes('#') ? url + '#t=0.01' : url
