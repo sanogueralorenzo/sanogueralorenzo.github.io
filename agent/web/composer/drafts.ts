@@ -49,10 +49,6 @@ export function hasParkedDrafts() {
   return [...parked.values()].some(unsent)
 }
 
-export function hasUnsentDrafts() {
-  return unsent(draft) || hasParkedDrafts()
-}
-
 export function restoreDraft(session: string) {
   if (!parked.has(session)) return false
   switchDraft({ session, text: '' })

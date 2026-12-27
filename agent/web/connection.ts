@@ -84,11 +84,7 @@ export async function* events<T>(response: Response, heartbeat: () => void): Asy
     for (const line of lines) if (line) yield JSON.parse(line)
   }
 }
-export function watch(
-  update: (changes: Updates) => void,
-  status: (s: string) => void,
-  connected: (response: Response, signal: AbortSignal) => void,
-) {
+export function watch(update: (changes: Updates) => void, status: (s: string) => void) {
   let controller: AbortController | undefined
   let tries = 0
   let retry = 0
@@ -111,7 +107,12 @@ export function watch(
       heartbeat()
       const response = await post('watch', {}, active.signal)
       if (active.signal.aborted) return
-      connected(response, active.signal)
+      const version = response.headers.get('x-agent-ui')
+      if (version && version !== document.documentElement.dataset.version) {
+        sleep()
+        location.reload()
+        return
+      }
       for await (const data of events<Updates>(response, heartbeat)) {
         if (active.signal.aborted) return
         tries = 0

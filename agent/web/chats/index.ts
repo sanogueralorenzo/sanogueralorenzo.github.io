@@ -126,6 +126,6 @@ export function startChats(params: URLSearchParams) {
     locate()
   }
 
-  const ready = initComposer(params.get('share'), row => focus(true, row)).catch(toast)
-  return { ready, render }
+  void initComposer(params.get('share'), row => focus(true, row)).catch(toast)
+  return render
 }

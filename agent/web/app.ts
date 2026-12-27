@@ -1,6 +1,5 @@
 import { api, watch } from './connection'
 import { startChats } from './chats'
-import { autoReload } from './updates'
 import { $, toast } from './ui'
 
 const params = new URLSearchParams(location.search)
@@ -23,16 +22,11 @@ function start() {
     window.addEventListener('pageshow', fit)
     document.addEventListener('visibilitychange', fit)
   }
-  const { ready, render } = startChats(params)
-  watch(
-    render,
-    (value) => {
-      const status = $('#status')
-      status.textContent = value
-      status.hidden = !value
-    },
-    autoReload(ready),
-  )
+  watch(startChats(params), value => {
+    const status = $('#status')
+    status.textContent = value
+    status.hidden = !value
+  })
 }
 async function pair(code: string) {
   try {

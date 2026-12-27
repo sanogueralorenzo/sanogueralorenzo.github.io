@@ -13,7 +13,7 @@ agent pair
 
 Open the single-use link within five minutes. A paired device has access to your CLI’s permissions. Use `agent pair revoke` to disconnect all devices. Use `agent status` and `agent stop` to manage the host.
 
-After installing a new build, restart the host. Open tabs automatically reload changed web files once idle, after calls and recordings end and unsent drafts are sent or cleared.
+After installing a new build, restart the host. Tabs reload as soon as they reconnect and detect a web update. This interrupts calls and recordings and discards unsaved edits and drafts in other chats. The visible draft is restored.
 
 For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
