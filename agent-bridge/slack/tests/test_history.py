@@ -121,7 +121,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         self.assertEqual((run['mode'], run['session']), ('resume', original))
         self.assertEqual(
             run['prompt'],
-            'Slack thread context:\n> User: claude change\n> UPRIYA: A second opinion\n> UUNKNOWN: Another opinion\n> Claude: Claude reply\n> Continued\n\nRequest:\nwhat do you think of <@UPRIYA>?',
+            'Slack thread context:\n> User: change\n> UPRIYA: A second opinion\n> UUNKNOWN: Another opinion\n> Claude: Claude reply\n> Continued\n\nRequest:\nwhat do you think of <@UPRIYA>?',
         )
 
         self.assertIsNone(self.history('hook two change','2000000004.000001'))

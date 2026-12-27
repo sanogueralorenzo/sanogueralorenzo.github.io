@@ -98,6 +98,8 @@ pub struct Message {
     pub ts: String,
     pub user: String,
     pub text: String,
+    #[serde(skip)]
+    pub prefix_bytes: u32,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

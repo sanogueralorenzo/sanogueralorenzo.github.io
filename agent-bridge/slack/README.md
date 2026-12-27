@@ -35,7 +35,9 @@ an alias from `projects`, such as `mobile` in `{"mobile": "~/Projects/mobile"}`.
 Use distinct names for commands and projects. Both match case-insensitively.
 
 Each provider and project pair has its own native session in the thread.
-Follow-ups send the request and any unseen Slack messages. Quotes use **User** for your messages, Slack IDs for other
+Follow-ups include unseen Slack messages. The bridge strips command and project
+prefixes from earlier requests it recognizes, leaving edited messages and
+ordinary conversation intact. Quotes use **User** for your messages, Slack IDs for other
 participants, and **Codex** or **Claude** for agent replies. Mentions retain their
 Slack IDs and quoted messages omit timestamps. Native models and permissions are
 preserved. Requests have no overall time limit.
@@ -50,7 +52,9 @@ both revisions and the reason. Paired agents share one refresh.
 Accepted work continues if Slack closes or reloads while the bridge is running.
 Reopening the same Slack workspace/account delivers pending replies. Stopping the
 bridge or rebooting discards pending work and unsent replies. Session mappings and
-project folders are saved for follow-ups. Uncertain sends are never retried
+project folders are saved for follow-ups. To recognize the last 8,192 accepted
+requests across restarts, the bridge saves fingerprints and prefix lengths
+without saving message text. Uncertain sends are never retried
 automatically. Only new Slack messages can start a request.
 
 Run `agent-bridge status` for connection details and the last error.
