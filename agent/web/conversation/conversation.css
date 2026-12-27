@@ -120,7 +120,7 @@ article > .bubble + :is(.answer, .state) {
   border-radius: 24px;
 }
 .error {
-  color: var(--accent);
+  color: var(--danger);
 }
 .answer {
   width: fit-content;
