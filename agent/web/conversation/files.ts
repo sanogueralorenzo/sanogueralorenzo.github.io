@@ -1,6 +1,6 @@
 import { Download, ExternalLink, FileText, Share } from 'lucide'
 import { api } from '../connection'
-import { button, el, openInNewTab } from '../ui'
+import { button, el } from '../ui'
 import { inlineMedia, lazyMedia, mediaKind, mediaLink, raster } from './media'
 
 const sessionLink = /^(?:codex:\/\/threads\/|claude:\/\/resume\?session=)[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
@@ -24,7 +24,6 @@ function actions(file: FileInfo, target: object) {
       const a = el('a')
       a.href = file.url
       a.download = file.name
-      openInNewTab(a)
       a.click()
     }, Download, true),
   )
@@ -91,14 +90,18 @@ export function linkFiles(answer: HTMLElement, key: string) {
   const linked = new Set<string>()
   for (const link of answer.querySelectorAll('a')) {
     const path = link.getAttribute('href') || ''
+    if (sessionLink.test(path)) continue
     const label = link.textContent || path
     const media = mediaLink(path, label)
     if (key && local(path)) {
       linked.add(path)
       link.replaceWith(fileLink(key, path, label))
     } else if (media) link.replaceWith(media)
-    else if (/^https?:\/\//i.test(path) || sessionLink.test(path)) openInNewTab(link)
-    else link.removeAttribute('href')
+    else if (!/^https?:\/\//i.test(path)) link.removeAttribute('href')
+    else {
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+    }
   }
   if (!key) return
   for (const node of answer.querySelectorAll('code, p')) {
