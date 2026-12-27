@@ -130,11 +130,8 @@ impl Call {
             "Invalid voice offer."
         );
         let api = &self.api;
-        let account: serde_json::Value = api
-            .request("account/read", json!({"refreshToken":false}))
-            .await?;
         ensure!(
-            account["account"]["type"] == "chatgpt",
+            api.chatgpt_account().await?,
             "Sign in to Codex with ChatGPT for voice."
         );
         let id = if let Some(id) = thread {

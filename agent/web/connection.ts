@@ -1,3 +1,35 @@
+import type { Directory } from './chats/directory'
+import type { Model, Settings } from './chats/models'
+import type { Route, Row, Shortcut } from './chats/types'
+import type { Goal } from './composer/goal'
+import type { FileInfo } from './conversation/files'
+
+type Delivery =
+  | { id: string; session: string | null; goal: Goal | null; route?: never }
+  | { route: Route; id?: never; session?: never; goal?: never }
+
+type Confirmation = 'approve' | 'disconnect' | 'dismissSteer' | 'editQueued' | 'markRead' |
+  'openFile' | 'removeQueued' | 'steer' | 'stop' | 'subscribe'
+export type GoalAction = 'clearGoal' | 'editGoal' | 'pauseGoal' | 'resumeGoal'
+
+type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | null }> & {
+  pair: { token: string }
+  send: Delivery
+  receipt: Delivery
+  history: { items: Row[]; more: boolean }
+  directory: Directory
+  pin: { pins: Shortcut[] }
+  models: Settings & { models: Model[] }
+  setModel: Settings
+  notifications: { publicKey: string; enabled: boolean }
+  draft: { text: string }
+  dictate: { text: string }
+  file: FileInfo
+  message: Pick<Row, 'text' | 'answer'>
+  progress: string[]
+  image: { url: string }
+}
+
 export function forget() {
   localStorage.removeItem('device')
   localStorage.removeItem('draft')
@@ -23,7 +55,7 @@ export async function post(action: string, data: object = {}, signal?: AbortSign
   }
   return res
 }
-export async function api(action: string, data: object = {}, signal?: AbortSignal) {
+export async function api<K extends keyof Replies>(action: K, data: object = {}, signal?: AbortSignal): Promise<Replies[K]> {
   const timeout = AbortSignal.timeout(100000)
   return (await post(action, data, signal ? AbortSignal.any([signal, timeout]) : timeout)).json()
 }

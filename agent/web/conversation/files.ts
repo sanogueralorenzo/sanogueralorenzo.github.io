@@ -8,7 +8,7 @@ function local(path: string) {
     (mediaKind(path) || /\.(pdf|txt|docx|xlsx|pptx|csv|md)$/i.test(path))
 }
 
-type FileInfo = { url: string; name: string; size: number; local: boolean; mac: boolean }
+export type FileInfo = { url: string; name: string; size: number; local: boolean; mac: boolean }
 
 function actions(file: FileInfo, target: object) {
   const bar = el('span', 'file-actions')
@@ -50,7 +50,7 @@ export function fileLink(key: string, path: string, label: string) {
   const kind = mediaKind(path || label)
   if (kind) {
     holder.append(lazyMedia(kind, async () => {
-      const file: FileInfo = await api('file', target)
+      const file = await api('file', target)
       return inlineMedia(mediaKind(file.name) || kind, file.url, label)
     }))
     return holder
@@ -61,7 +61,7 @@ export function fileLink(key: string, path: string, label: string) {
       open.ariaExpanded = 'false'
       return
     }
-    const file: FileInfo = await api('file', target)
+    const file = await api('file', target)
     const type = mediaKind(file.name)
     if (type) return holder.replaceChildren(inlineMedia(type, file.url, label))
     holder.append(actions(file, target))

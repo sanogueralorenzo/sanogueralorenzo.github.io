@@ -10,7 +10,7 @@ import { pickDestination } from './newChat'
 import type { Chats, ChangePin } from './index'
 
 type Chat = Shortcut & { configuredProject?: boolean; working?: boolean }
-type Directory = { items: Chat[]; incomplete: boolean }
+export type Directory = { items: Chat[]; incomplete: boolean }
 
 function age(updated: number) {
   const minutes = Math.floor((Date.now() - updated) / 60000)
@@ -102,7 +102,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
   let requestedAll = false
 
   async function load(since: number) {
-    const data: Directory = await api('directory', { since }, requests.signal)
+    const data = await api('directory', { since }, requests.signal)
       .catch(() => ({ items: [], incomplete: true }))
     if (requests.signal.aborted || directory?.full) return
     directory = { ...data, full: since === 0 }

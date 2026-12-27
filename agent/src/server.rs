@@ -1,6 +1,7 @@
 mod assets;
 mod files;
 mod input;
+mod reply;
 use crate::{Host, Missing, mock::Panel, sharing::MEDIA_MB, voice};
 use anyhow::{Context, Result};
 use axum::{
@@ -13,7 +14,8 @@ use axum::{
 };
 use futures_util::StreamExt;
 pub use input::{Action, Input};
-use serde_json::json;
+use reply::Message;
+pub use reply::Reply;
 use std::{sync::Arc, time::Duration};
 
 #[derive(Clone)]
@@ -63,7 +65,9 @@ async fn handle(State(app): State<App>, req: Request) -> Response {
             };
             (
                 status,
-                Json(json!({"error":e.to_string().chars().take(350).collect::<String>()})),
+                Json(Reply::Error {
+                    error: e.to_string().chars().take(350).collect(),
+                }),
             )
                 .into_response()
         }
@@ -125,7 +129,10 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             .context("Recording too large.")?;
         if app.panel.is_some() {
             anyhow::ensure!(!audio.is_empty(), "No recording received.");
-            return Ok(Json(json!({"text":"Mock dictation"})).into_response());
+            return Ok(Json(Reply::Text {
+                text: "Mock dictation".into(),
+            })
+            .into_response());
         }
         return Ok(
             Json(voice::transcribe(&host.codex["codex"], &mime, audio).await?).into_response(),
@@ -146,10 +153,12 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
     drop(bytes);
     if input.action == Action::Pair {
         return Ok(match host.access.pair(&input.code)? {
-            Some(token) => Json(json!({"token":token})).into_response(),
+            Some(token) => Json(Reply::Token { token }).into_response(),
             None => (
                 StatusCode::UNAUTHORIZED,
-                Json(json!({"error":"Link expired or already used. Create a new link."})),
+                Json(Reply::Error {
+                    error: "Link expired or already used. Create a new link.".into(),
+                }),
             )
                 .into_response(),
         });
@@ -157,7 +166,9 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
     let unauthorized = || {
         (
             StatusCode::UNAUTHORIZED,
-            Json(json!({"error":"Pair this device again."})),
+            Json(Reply::Error {
+                error: "Pair this device again.".into(),
+            }),
         )
             .into_response()
     };
@@ -166,7 +177,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
     }
     if input.action == Action::Disconnect {
         host.access.revoke(Some(&token))?;
-        return Ok(Json(json!({})).into_response());
+        return Ok(Json(Reply::Empty {}).into_response());
     }
     if input.action == Action::Voice {
         anyhow::ensure!(
@@ -211,36 +222,54 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             .into_response());
     }
     let response = match input.action {
-        Action::Notifications => host.access.push_settings(&device)?,
+        Action::Notifications => Json(host.access.push_settings(&device)?).into_response(),
         Action::Subscribe => {
             host.access.subscribe(&mut device, input.subscription)?;
-            json!({})
+            Json(Reply::Empty {}).into_response()
         }
         Action::File | Action::OpenFile => {
             let row = host.reference(&input.key).await?;
-            app.files
-                .prepare(&host, &row, &input, local, host.access.device(&token))
-                .await?
+            Json(
+                app.files
+                    .prepare(&host, &row, &input, local, host.access.device(&token))
+                    .await?,
+            )
+            .into_response()
         }
-        Action::Progress => json!(host.progress(&input.key).await?),
+        Action::Progress => Json(host.progress(&input.key).await?).into_response(),
         Action::Message => {
             let row = host.reference(&input.key).await?;
-            json!({"text":row.text,"answer":row.answer})
+            let body = row.body();
+            Json(Message {
+                text: &body.text,
+                answer: &body.answer,
+            })
+            .into_response()
         }
         Action::Image => {
             let row = host.message(&input.key).await?;
-            let image = row.images.get(input.index).context("Image unavailable.")?;
+            let image = row
+                .body()
+                .images
+                .get(input.index)
+                .context("Image unavailable.")?;
             let (provider, id) = row.key.split_once(':').context("Missing provider.")?;
             let api = host.codex.get(provider).context("Provider unavailable.")?;
-            json!({"url":api.image(id,&row.turn,image).await?})
+            Json(Reply::Image {
+                url: api.image(id, &row.turn, image).await?,
+            })
+            .into_response()
         }
         Action::History => host.history(&input.before, input.limit).await?,
-        Action::Directory => host.directory(input.since).await,
-        Action::Pin => host.pin(&input.key, input.allow).await?,
-        _ => host.handle(input).await?,
+        Action::Directory => Json(host.directory(input.since).await).into_response(),
+        Action::Pin => Json(Reply::Pins {
+            pins: host.pin(&input.key, input.allow).await?,
+        })
+        .into_response(),
+        _ => Json(host.handle(input).await?).into_response(),
     };
     Ok(if device.allowed() {
-        Json(response).into_response()
+        response
     } else {
         unauthorized()
     })

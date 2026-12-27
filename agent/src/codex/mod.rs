@@ -2,6 +2,7 @@ pub mod goals;
 mod history;
 pub mod messages;
 mod models;
+pub use models::Model;
 mod pins;
 mod read;
 mod rpc;
@@ -15,7 +16,7 @@ use crate::{
 use history::{Failure, Item};
 
 use serde::Deserialize;
-use serde_json::Value;
+
 use std::{
     path::PathBuf,
     sync::{Arc, Weak},
@@ -76,7 +77,7 @@ impl Codex {
         host: &Arc<Host>,
         method: &str,
         p: Event,
-        id: Value,
+        id: Option<rpc::Id>,
         tx: rpc::Channel,
     ) {
         let key = format!("{}:{}", self.name, p.thread_id);
@@ -151,7 +152,7 @@ impl Codex {
         if p.turn_id.as_deref().is_some_and(|t| t != run.id) {
             return;
         }
-        if !id.is_null() {
+        if let Some(id) = id {
             if !matches!(
                 method,
                 "item/commandExecution/requestApproval" | "item/fileChange/requestApproval"

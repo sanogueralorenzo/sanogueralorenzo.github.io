@@ -1,5 +1,5 @@
 import { Play, Target, X, createElement, type IconNode } from 'lucide'
-import { api } from '../connection'
+import { api, type GoalAction } from '../connection'
 import { button, confirmAction, dialog, el, sheet } from '../ui'
 
 export type Goal = { status: string; objective: string; createdAt: number }
@@ -13,7 +13,7 @@ const labels: Record<string, string> = {
 }
 
 export function goalControls(id: string, goal: Goal) {
-  const change = (action: string, text?: string) => api(action, { key: id, expectedGoal: goal, text })
+  const change = (action: GoalAction, text?: string) => api(action, { key: id, expectedGoal: goal, text })
   const active = goal.status === 'active'
   const text = active ? goal.objective : (labels[goal.status] || goal.status) + ' · ' + goal.objective
   const objective = button('', () => editGoal(goal.objective, value => change('editGoal', value)))

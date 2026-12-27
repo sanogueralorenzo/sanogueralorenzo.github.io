@@ -5,7 +5,12 @@ use axum::{
     http::header,
     response::{IntoResponse, Response},
 };
-use serde_json::json;
+use serde::Serialize;
+#[derive(Serialize)]
+struct Answer {
+    sdp: String,
+    session: String,
+}
 use std::{sync::Arc, time::Duration};
 
 pub async fn web(
@@ -51,12 +56,12 @@ pub async fn web(
     }
     let body = async_stream::stream! {
         let _call = call;
-        yield Ok::<_,std::convert::Infallible>(json!({"sdp":answer,"session":session}).to_string() + "\n");
+        yield serde_json::to_string(&Answer{sdp:answer,session}).map(|s|s+"\n");
         loop {
             tokio::select! {
                 event = events.recv() => {
                     if let Some(Err(error)) = event {
-                        yield Ok(json!({"error":error.to_string()}).to_string() + "\n");
+                        yield serde_json::to_string(&crate::server::Reply::Error{error:error.to_string()}).map(|s|s+"\n");
                     }
                     break;
                 },

@@ -31,7 +31,7 @@ export function previewImage(file: File, session: string, signal: AbortSignal) {
   const send = button('Send image', async () => {
     const shared = await sharedFile(file)
     if (signal.aborted || !dialog.open || !preview.isConnected) return
-    await deliver('send', { session, shared }, request)
+    await deliver({ session, shared }, request)
     if (!signal.aborted && preview.isConnected) {
       dialog.close()
       toast('Image sent to Codex')

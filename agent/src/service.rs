@@ -110,19 +110,34 @@ pub async fn address() -> Result<String> {
         .args(["status", "--json", "--peers=false"])
         .output()
         .await?;
-    let status: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "PascalCase")]
+    struct Status {
+        backend_state: String,
+        #[serde(rename = "Self")]
+        device: Option<Device>,
+        cert_domains: Option<Vec<String>>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Device {
+        #[serde(rename = "DNSName")]
+        dns_name: String,
+    }
+    let status: Status = serde_json::from_slice(&output.stdout)?;
     ensure!(
-        status["BackendState"] == "Running",
+        status.backend_state == "Running",
         "Connect to Tailscale first."
     );
-    let dns = status["Self"]["DNSName"]
-        .as_str()
+    let dns = status
+        .device
+        .as_ref()
+        .map(|d| d.dns_name.as_str())
         .context("Enable MagicDNS and HTTPS in Tailscale.")?
         .trim_end_matches('.');
     ensure!(
         !dns.is_empty()
-            && status["CertDomains"]
-                .as_array()
+            && status
+                .cert_domains
                 .is_some_and(|domains| domains.iter().any(|v| v == dns)),
         "Enable MagicDNS and HTTPS on this tailnet first."
     );
@@ -194,13 +209,20 @@ async fn start_proxy() -> Result<Proxy> {
         .args(["serve", "status", "--json"])
         .output()
         .await?;
-    let config: serde_json::Value = serde_json::from_slice(&status.stdout)?;
+    #[derive(serde::Deserialize)]
+    struct Serve {
+        #[serde(rename = "TCP")]
+        tcp: Option<std::collections::HashMap<String, serde::de::IgnoredAny>>,
+        #[serde(rename = "AllowFunnel")]
+        funnel: Option<std::collections::HashMap<String, bool>>,
+    }
+    let config: Serve = serde_json::from_slice(&status.stdout)?;
     ensure!(
         status.status.success()
-            && config["TCP"]["443"].is_null()
-            && config["AllowFunnel"]
-                .as_object()
-                .is_none_or(|rules| !rules.values().any(|v| v == true)),
+            && config.tcp.is_none_or(|ports| !ports.contains_key("443"))
+            && config
+                .funnel
+                .is_none_or(|rules| !rules.values().any(|v| *v)),
         "Check existing Tailscale Serve or Funnel configuration before using port 443."
     );
     let child = AsyncCommand::new("tailscale")

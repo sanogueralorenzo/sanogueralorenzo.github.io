@@ -5,11 +5,11 @@ import { newChatRoute, selectedSession } from '../composer'
 import type { Activity } from '../composer/activity'
 
 export type Updates = {
-  current?: Row
-  progress?: { text: string; count: number }
+  current?: Omit<Row, 'answer'> & { answer?: string }
+  progress?: { text: string | null; count: number }
   activity?: Activity
   recent?: Recent[]
-  problem?: string
+  problem: string | null
   pins?: Shortcut[]
   active: boolean
   computer?: string

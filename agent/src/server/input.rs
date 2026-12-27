@@ -1,8 +1,8 @@
+use super::Reply;
 use crate::Host;
 use crate::{codex::goals::Goal, sharing};
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
-use serde_json::{Value, json};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Deserialize, PartialEq)]
@@ -101,7 +101,7 @@ impl Host {
         route(input, thread)
     }
 
-    pub async fn handle(self: &Arc<Self>, mut input: Input) -> Result<Value> {
+    pub async fn handle(self: &Arc<Self>, mut input: Input) -> Result<Reply> {
         if input.action == Action::Draft {
             let _guard = self.access.lock()?;
             let path = self.access.0.join("unsent-draft.txt");
@@ -113,7 +113,7 @@ impl Host {
             if input.allow && !draft.is_empty() && draft == input.text {
                 std::fs::remove_file(path)?;
             }
-            return Ok(json!({"text":draft}));
+            return Ok(Reply::Text { text: draft });
         }
         if !matches!(input.action, Action::Send | Action::Receipt) {
             let store = self.store.lock();
@@ -130,7 +130,7 @@ impl Host {
         }
         match input.action {
             Action::Send | Action::Queue | Action::Receipt => {
-                return self.deliver(input).await;
+                return self.deliver(input).await.map(Reply::Delivery);
             }
             Action::Models => return self.models(&input.key, None).await,
             Action::SetModel => {
@@ -153,7 +153,7 @@ impl Host {
                         input.expected_goal.as_ref(),
                     )
                     .await?;
-                return Ok(json!({"goal":goal}));
+                return Ok(Reply::Goal { goal });
             }
             Action::MarkRead => {
                 self.mark_read(
@@ -168,7 +168,7 @@ impl Host {
             Action::Stop | Action::Approve => self.control(input).await?,
             _ => bail!("This action is no longer available."),
         }
-        Ok(json!({}))
+        Ok(Reply::Empty {})
     }
 }
 fn route(input: &mut Input, t: &crate::turn::Thread) -> Result<()> {

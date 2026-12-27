@@ -8,7 +8,8 @@ use crate::{
 };
 use anyhow::{Context, Result, anyhow, ensure};
 use goals::Goal;
-use serde_json::{Value, json};
+use serde::Serialize;
+use serde_json::Value;
 use std::{
     collections::HashMap,
     path::Path,
@@ -18,7 +19,20 @@ use std::{
 use tokio::sync::watch;
 use uuid::Uuid;
 
-type Receipt = std::result::Result<Value, String>;
+#[derive(Clone, Serialize)]
+#[serde(untagged)]
+pub enum Delivery {
+    Route {
+        route: crate::config::Route,
+    },
+    Sent {
+        id: String,
+        session: Option<String>,
+        goal: Option<Goal>,
+    },
+}
+
+type Receipt = std::result::Result<Delivery, String>;
 pub type Receipts = HashMap<String, (Instant, watch::Receiver<Option<Receipt>>)>;
 pub(crate) struct Lock<'a>(&'a Host, String);
 impl Drop for Lock<'_> {
@@ -35,7 +49,7 @@ impl Host {
         );
         Ok(Lock(self, key))
     }
-    pub async fn deliver(self: &Arc<Self>, mut input: Input) -> Result<Value> {
+    pub async fn deliver(self: &Arc<Self>, mut input: Input) -> Result<Delivery> {
         if self.store.lock().feed.rows.is_empty() {
             self.recent().await;
         }
@@ -54,7 +68,11 @@ impl Host {
                 rx.clone()
             } else {
                 if let Some(row) = self.store.lock().feed.rows.get(&request) {
-                    return Ok(json!({"id":request, "session":row.key}));
+                    return Ok(Delivery::Sent {
+                        id: request,
+                        session: Some(row.key.clone()),
+                        goal: None,
+                    });
                 }
                 ensure!(
                     input.action != Action::Receipt,
@@ -80,14 +98,14 @@ impl Host {
         result.map_err(|e| anyhow!(e))
     }
 
-    async fn send(self: &Arc<Self>, mut input: Input, request: &str) -> Result<Value> {
+    async fn send(self: &Arc<Self>, mut input: Input, request: &str) -> Result<Delivery> {
         let mut destination = None;
         if input.action == Action::Send {
             if input.route.is_none()
                 && let Some((route, prompt)) = self.config.shortcut(&input.text)
             {
                 if prompt.is_empty() && input.shared.is_none() {
-                    return Ok(json!({"route":route}));
+                    return Ok(Delivery::Route { route });
                 }
                 input.route = Some(route);
                 input.text = prompt.into();
@@ -118,7 +136,11 @@ impl Host {
         };
         let store = self.store.lock();
         let session = store.feed.rows.get(request).map(|row| &row.key);
-        Ok(json!({"id":request,"session":session,"goal":goal}))
+        Ok(Delivery::Sent {
+            id: request.into(),
+            session: session.cloned(),
+            goal,
+        })
     }
 
     async fn send_message(

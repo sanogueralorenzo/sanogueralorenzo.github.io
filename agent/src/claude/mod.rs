@@ -25,7 +25,7 @@ struct Agent {
 enum Output {
     Assistant {
         uuid: String,
-        message: serde_json::Value,
+        message: Message,
         effort: Option<String>,
         #[serde(rename = "perTurnEffort")]
         per_turn_effort: Option<String>,
@@ -39,8 +39,42 @@ enum Output {
     Other,
 }
 
-fn settings(message: &serde_json::Value, effort: Option<&str>) -> Option<ModelSettings> {
-    let model = message["model"].as_str().filter(|m| *m != "<synthetic>")?;
+#[derive(Deserialize)]
+struct Message {
+    model: Option<String>,
+    stop_reason: Option<String>,
+    content: Content,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Content {
+    Text(String),
+    Parts(Vec<Part>),
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum Part {
+    Text {
+        text: String,
+    },
+    ToolUse,
+    #[serde(other)]
+    Other,
+}
+
+impl Part {
+    fn text(&self) -> Option<&str> {
+        match self {
+            Self::Text { text } => Some(text),
+            _ => None,
+        }
+    }
+}
+
+fn settings(message: &Message, effort: Option<&str>) -> Option<ModelSettings> {
+    let model = message.model.as_deref().filter(|m| *m != "<synthetic>")?;
     Some(ModelSettings {
         model: Some(model.into()),
         effort: effort.map(String::from),
@@ -147,17 +181,14 @@ pub async fn send(
                 if let Some(settings) = settings(&message, per_turn_effort.or(effort).as_deref()) {
                     host.store.lock().set_model(&key, &settings);
                 }
-                let Some(items) = message["content"].as_array() else {
+                let Content::Parts(items) = message.content else {
                     continue;
                 };
-                for item in items {
-                    if item["type"] == "text"
-                        && let Some(text) = item["text"].as_str()
-                    {
-                        pending = text.to_owned();
-                    }
+                if let Some(text) = items.iter().rev().find_map(Part::text) {
+                    pending = text.to_owned();
                 }
-                if items.iter().any(|item| item["type"] == "tool_use") && !pending.trim().is_empty()
+                if items.iter().any(|item| matches!(item, Part::ToolUse))
+                    && !pending.trim().is_empty()
                 {
                     let mut store = host.store.lock();
                     if let Some(turn) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut()) {

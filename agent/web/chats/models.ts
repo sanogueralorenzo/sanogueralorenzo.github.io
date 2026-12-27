@@ -4,12 +4,12 @@ import type { Row } from './types'
 import { button, dialog, el, sheet } from '../ui'
 import { providerBadge } from './labels'
 
-type Model = {
+export type Model = {
   model: string
   displayName: string
   supportedReasoningEfforts: { reasoningEffort: string }[]
 }
-type Settings = Pick<Row, 'model' | 'effort'>
+export type Settings = Pick<Row, 'model' | 'effort'>
 
 function modelName(model: string) {
   if (model.startsWith('gpt-'))
@@ -48,7 +48,7 @@ export function openModels(row: Row, changed: (settings: Settings) => void) {
 
   async function choices(name: string, item: HTMLElement) {
     const key = row.id
-    const data: Settings & { models: Model[] } = await api('models', { key })
+    const data = await api('models', { key })
     if (!dialog.open || !item.isConnected) return
     const choosingModel = name === 'Model'
     const options = choosingModel
@@ -62,7 +62,7 @@ export function openModels(row: Row, changed: (settings: Settings) => void) {
       const choice = button(label, async () => {
         if (value !== selected) {
           const settings = choosingModel ? { model: value } : { effort: value }
-          const confirmed: Settings = await api('setModel', { key, settings })
+          const confirmed = await api('setModel', { key, settings })
           changed(confirmed)
         }
         if (dialog.open && list.isConnected) dialog.close()

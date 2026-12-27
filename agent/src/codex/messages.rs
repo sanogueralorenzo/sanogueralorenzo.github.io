@@ -24,9 +24,32 @@ struct Deleted {
 #[serde(rename_all = "camelCase")]
 pub struct Submission {
     id: String,
-    input: Vec<Value>,
+    input: Vec<InputPart>,
     client_user_message_id: Option<String>,
     responsesapi_client_metadata: Option<Value>,
+}
+
+#[derive(Deserialize)]
+struct InputPart {
+    #[serde(rename = "type")]
+    kind: String,
+    text: Option<String>,
+    text_elements: Option<Vec<Value>>,
+    #[serde(flatten)]
+    extra: serde_json::Map<String, Value>,
+}
+impl From<InputPart> for Value {
+    fn from(part: InputPart) -> Value {
+        let mut fields = part.extra;
+        fields.insert("type".into(), part.kind.into());
+        if let Some(text) = part.text {
+            fields.insert("text".into(), text.into());
+        }
+        if let Some(elements) = part.text_elements {
+            fields.insert("text_elements".into(), Value::Array(elements));
+        }
+        Value::Object(fields)
+    }
 }
 
 #[derive(Clone, PartialEq, Serialize)]
@@ -62,11 +85,11 @@ pub fn submission(id: &str, client_id: String, prompt: &str, image: Option<Strin
 
 impl Submission {
     pub fn view(&self) -> Queued {
-        let text = message(self.input.iter().filter_map(|p| p["text"].as_str()));
-        let mut parts = self.input.iter().filter(|p| p["type"] == "text");
+        let text = message(self.input.iter().filter_map(|p| p.text.as_deref()));
+        let mut parts = self.input.iter().filter(|p| p.kind == "text");
         let editable = parts
             .next()
-            .is_some_and(|p| p["text_elements"].as_array().is_none_or(Vec::is_empty))
+            .is_some_and(|p| p.text_elements.as_ref().is_none_or(Vec::is_empty))
             && parts.next().is_none();
         Queued {
             id: self.id.clone(),
@@ -81,7 +104,7 @@ impl Submission {
 
     pub fn params(self, id: &str) -> Value {
         let mut submission = json!({"threadId":id});
-        submission["input"] = Value::Array(self.input);
+        submission["input"] = self.input.into_iter().collect();
         if let Some(client_id) = self.client_user_message_id {
             submission["clientUserMessageId"] = client_id.into();
         }
@@ -143,14 +166,15 @@ impl Codex {
     pub async fn edit(self: &Arc<Self>, id: &str, item: Submission, text: &str) -> Result<()> {
         let mut params = json!({"threadId":id,"queuedSubmissionId":item.id});
         let mut input = item.input;
-        for part in input.iter_mut().filter(|p| p["type"] == "text") {
-            let suffix = part["text"]
-                .as_str()
+        for part in input.iter_mut().filter(|p| p.kind == "text") {
+            let suffix = part
+                .text
+                .as_deref()
                 .and_then(|t| t.split_once("\nShared file: "))
                 .map_or(String::new(), |(_, p)| format!("\nShared file: {p}"));
-            part["text"] = json!(format!("{}{suffix}", text.trim()));
+            part.text = Some(format!("{}{suffix}", text.trim()));
         }
-        params["input"] = Value::Array(input);
+        params["input"] = input.into_iter().collect();
         self.execute("thread/queue/update", params).await
     }
 }

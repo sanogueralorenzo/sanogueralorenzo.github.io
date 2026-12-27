@@ -20,8 +20,8 @@ function previewText(text: string) {
 export async function showReference(id: string, quote = '') {
   const original = document.getElementById('m-' + id)
   if (original) return original.scrollIntoView({ block: 'center' })
-  const source = id ? await api('message', { key: id }) : { text: quote }
-  sheet('Earlier message', el('p', '', source.text), markdown(source.answer || '', id))
+  const source = id ? await api('message', { key: id }) : { text: quote, answer: '' }
+  sheet('Earlier message', el('p', '', source.text), markdown(source.answer, id))
 }
 
 const prompts = new ResizeObserver((entries) => {
@@ -68,7 +68,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   const { id, text, answer, approval } = row
   const article = el('article')
   article.id = 'm-' + id
-  const call = (action: string, fields: object = {}) =>
+  const call = (action: 'stop' | 'approve' | 'dismissSteer', fields: object = {}) =>
     api(action, { key: id, turn: row.turn, ...fields })
   const bubble = el('div', 'bubble')
   if (row.quote || row.parent) {
@@ -129,7 +129,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     state.append(el('span', row.state, label))
     if (row.state === 'stopped' && row.turn)
       state.append(
-        button('Continue', () => deliver('send', { key: id, text: 'Continue.' }), Play, true),
+        button('Continue', () => deliver({ key: id, text: 'Continue.' }), Play, true),
       )
     article.append(state)
   }
@@ -138,7 +138,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     const panel = el('div', 'panel')
     panel.append(
       el('p', '', 'Check delivery before resending “' + row.recovery.text + '”'),
-      button('Resend', () => deliver('send', data)),
+      button('Resend', () => deliver(data)),
       button('Dismiss', () => call('dismissSteer', data)),
     )
     article.append(panel)

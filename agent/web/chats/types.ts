@@ -4,10 +4,10 @@ export type Route = { provider: string; project: string }
 export type Destinations = Route & { providers: string[]; projects: string[] }
 export type Row = Thread & {
   session: string
-  model?: string | null
-  effort?: string | null
+  model: string | null
+  effort: string | null
   configuredProject: boolean
-  progress?: string | null
+  progress: string | null
   progressCount: number
   durationMs: number | null
   earlier: boolean
@@ -18,7 +18,7 @@ export type Row = Thread & {
   images: ('upload' | 'generated')[]
   quote: string
   steers: string[]
-  state: string
+  state: 'working' | 'ready' | 'stopped' | 'failed' | 'reconnecting'
   error: string
   file: string
   uploaded: boolean
@@ -27,8 +27,8 @@ export type Row = Thread & {
   canStop: boolean
   turn: string | null
   codex: boolean
-  approval?: { id: string; text: string }
-  recovery?: { id: string; text: string }
+  approval: { id: string; text: string } | null
+  recovery: { id: string; text: string } | null
 }
 
 export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>

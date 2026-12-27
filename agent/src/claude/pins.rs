@@ -1,4 +1,4 @@
-use super::history::{message, transcript, transcripts};
+use super::history::{Entry, message, transcript, transcripts};
 use crate::turn::Session;
 use anyhow::{Context, Result, ensure};
 use std::{
@@ -23,10 +23,10 @@ async fn inspect(path: PathBuf, mut session: Session) -> Result<(Session, String
                 || line.contains("\"aiTitle\"")
                 || (session.title.is_empty() || session.cwd.is_empty())
                     && line.contains("\"user\""))
-                && let Ok(entry) = serde_json::from_str::<serde_json::Value>(&line)
+                && let Ok(entry) = serde_json::from_str::<Entry>(&line)
             {
-                if entry["type"] == "tag" {
-                    tag = entry["tag"].as_str().unwrap_or_default().to_owned();
+                if entry.kind == "tag" {
+                    tag = entry.tag.unwrap_or_default();
                 } else {
                     message(&entry, &mut session.title, &mut session.cwd);
                 }

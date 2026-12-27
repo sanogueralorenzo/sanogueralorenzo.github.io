@@ -11,9 +11,9 @@ use std::{collections::HashMap, path::Path, sync::Arc};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Kind {
+pub(super) struct Kind {
     #[serde(rename = "type")]
-    kind: String,
+    pub(super) kind: String,
 }
 
 #[derive(Deserialize)]
@@ -193,17 +193,31 @@ impl Listed {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Read<T> {
+    thread: T,
+    read_state: Option<ReadState>,
+}
+
 impl Codex {
+    async fn read_thread<T: serde::de::DeserializeOwned>(
+        self: &Arc<Self>,
+        id: &str,
+    ) -> Result<Read<T>> {
+        self.request("thread/read", json!({"threadId":id,"includeTurns":false}))
+            .await
+    }
+
+    pub(super) async fn thread<T: serde::de::DeserializeOwned>(
+        self: &Arc<Self>,
+        id: &str,
+    ) -> Result<T> {
+        Ok(self.read_thread(id).await?.thread)
+    }
+
     pub async fn session(self: &Arc<Self>, id: &str) -> Result<Session> {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Reply {
-            thread: Listed,
-            read_state: Option<ReadState>,
-        }
-        let reply: Reply = self
-            .request("thread/read", json!({"threadId":id,"includeTurns":false}))
-            .await?;
+        let reply: Read<Listed> = self.read_thread(id).await?;
         ensure!(
             reply.thread.parent_thread_id.is_none(),
             "Conversation unavailable."

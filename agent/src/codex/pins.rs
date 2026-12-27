@@ -1,8 +1,8 @@
 use super::{Codex, rpc::Page};
 use crate::turn::Session;
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Result, bail, ensure};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::sync::Arc;
 
 #[derive(Deserialize)]
@@ -35,18 +35,22 @@ impl Codex {
 
     pub async fn pin(self: &Arc<Self>, id: &str, add: bool) -> Result<()> {
         let section = self.pinned_section().await?;
-        let reply: Value = self
-            .request("thread/read", json!({"threadId":id,"includeTurns":false}))
-            .await?;
-        let current = reply["thread"]
-            .get("section")
-            .context("Codex did not return a thread section.")?;
-        let pinned = current["id"] == section;
+        #[derive(Deserialize)]
+        struct Membership {
+            #[serde(deserialize_with = "Deserialize::deserialize")]
+            section: Option<SectionId>,
+        }
+        #[derive(Deserialize)]
+        struct SectionId {
+            id: String,
+        }
+        let current: Membership = self.thread(id).await?;
+        let pinned = current.section.as_ref().is_some_and(|s| s.id == section);
         if pinned == add {
             return Ok(());
         }
         ensure!(
-            pinned || current.is_null(),
+            pinned || current.section.is_none(),
             "This thread belongs to another Codex section. Move it in Codex first."
         );
         self.execute(

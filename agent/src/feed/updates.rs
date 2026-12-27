@@ -1,9 +1,14 @@
-use super::{PAGE, viewing::View};
-use crate::{Host, sessions::Store};
+use super::{PAGE, State, message::Message, viewing::View};
+use crate::{
+    Host,
+    codex::{goals::Goal, messages::Queued},
+    config::Destinations,
+    pins::Shortcut,
+    sessions::Store,
+};
 use anyhow::Result;
 use futures_util::Stream;
 use serde::Serialize;
-use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 use tokio::time::interval;
 
@@ -12,7 +17,7 @@ struct Recent {
     id: String,
     session: String,
     created: u64,
-    state: String,
+    state: State,
     unread: Option<String>,
 }
 
@@ -37,7 +42,7 @@ impl Store {
                         id: row.id.clone(),
                         session: row.key.clone(),
                         created: row.created,
-                        state: row.state.clone(),
+                        state: row.state,
                         unread: unread.clone(),
                     }
                 })
@@ -46,66 +51,117 @@ impl Store {
     }
 }
 
+#[derive(Serialize)]
+struct Progress<'a> {
+    text: Option<&'a String>,
+    count: usize,
+}
+
+#[derive(Serialize)]
+struct Activity<'a> {
+    goal: Option<&'a Goal>,
+    queue: Option<&'a [Queued]>,
+}
+
+#[derive(Serialize)]
+struct Update<'a> {
+    active: bool,
+    problem: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    computer: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    destinations: Option<Destinations<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recent: Option<&'a [Recent]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pins: Option<Vec<Shortcut>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    current: Option<Message<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    progress: Option<Progress<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    activity: Option<Activity<'a>>,
+}
+
 impl Cursor {
-    fn update(&mut self, store: &Store, view: &View, host: &Host) -> Option<Value> {
+    fn update(&mut self, store: &Store, view: &View, host: &Host) -> Result<Option<String>> {
         let since = self.since;
-        let mut data = serde_json::Map::new();
+        let initial = since == 0;
         let previous_active = self.active;
-        if since == 0 || store.feed.summary_revision > since {
-            let recent = store.recent_chats();
-            if since == 0 || self.recent != recent {
-                data.insert("recent".into(), json!(recent));
-                self.recent = recent;
+        let mut recent = None;
+        if initial || store.feed.summary_revision > since {
+            let rows = store.recent_chats();
+            if initial || self.recent != rows {
+                self.recent = rows;
+                recent = Some(self.recent.as_slice());
             }
             self.active = store.threads.values().any(|t| t.watching());
         }
         let problem = match view {
-            View::Unavailable => Some("Could not open this chat. Select it again to retry.".into()),
-            _ => store.feed.failure.clone(),
+            View::Unavailable => Some("Could not open this chat. Select it again to retry."),
+            _ => store.feed.failure.as_deref(),
         };
-        if since == 0 {
-            data.insert("computer".into(), json!(host.computer));
-            data.insert("destinations".into(), host.config.destinations());
-        }
-        if since < store.pins_changed {
-            data.insert("pins".into(), Value::Array(store.shortcuts(&host.config)));
-        }
+        let pins = (since < store.pins_changed).then(|| store.shortcuts(&host.config));
+        let mut current = None;
+        let mut progress = None;
+        let mut activity = None;
         if let View::Open(open) = view
             && let Some(id) = store.feed.latest.get(&open.key)
         {
             let row = &store.feed.rows[id];
             let thread = &store.threads[&open.key];
-            let message = since == 0 || row.revision > since;
-            if message {
-                data.insert("current".into(), store.view(row, since, &host.config));
+            if initial || row.revision > since {
+                let earlier = row.previous.is_some()
+                    || store.feed.cursors.contains_key(&open.key)
+                    || store
+                        .feed
+                        .rows
+                        .values()
+                        .rev()
+                        .any(|r| r.key == open.key && r.id != *id);
+                current =
+                    Some(row.view(&host.config, &thread.session, Some(thread), earlier, since));
             } else if thread.progress_revision > since
                 && let Some(turn) = thread.turn.as_ref().filter(|turn| turn.busy)
             {
-                data.insert(
-                    "progress".into(),
-                    json!({
-                        "text": turn.progress.last(), "count": turn.progress_count(),
-                    }),
-                );
+                progress = Some(Progress {
+                    text: turn.progress.last(),
+                    count: turn.progress_count(),
+                });
             }
-            if message || thread.activity_revision > since {
-                data.insert(
-                    "activity".into(),
-                    json!({
-                        "goal":thread.goal.as_ref().filter(|g| g.status != "complete"),
-                        "queue":thread.turn.as_ref().and_then(|t| t.queue.as_ref()),
-                    }),
-                );
+            if current.is_some() || thread.activity_revision > since {
+                activity = Some(Activity {
+                    goal: thread.goal.as_ref().filter(|g| g.status != "complete"),
+                    queue: thread.turn.as_ref().and_then(|t| t.queue.as_deref()),
+                });
             }
         }
-        let changed = self.active != previous_active || self.problem != problem || !data.is_empty();
         self.since = store.version;
-        self.problem = problem;
-        changed.then(|| {
-            data.insert("active".into(), json!(self.active));
-            data.insert("problem".into(), json!(self.problem));
-            Value::Object(data)
-        })
+        if self.active == previous_active
+            && self.problem.as_deref() == problem
+            && recent.is_none()
+            && pins.is_none()
+            && current.is_none()
+            && activity.is_none()
+            && progress.is_none()
+        {
+            return Ok(None);
+        }
+        self.problem = problem.map(str::to_owned);
+        let data = Update {
+            active: self.active,
+            problem,
+            recent,
+            pins,
+            current,
+            progress,
+            activity,
+            computer: initial.then_some(&host.computer),
+            destinations: initial.then(|| host.config.destinations()),
+        };
+        let mut line = serde_json::to_string(&data)?;
+        line.push('\n');
+        Ok(Some(line))
     }
 }
 
@@ -128,9 +184,9 @@ impl Host {
                     let key = self.store.lock().feed.recent().next().map(|row| row.key.clone());
                     view = View::select(&self, key.as_deref()).await;
                 }
-                let update = cursor.update(&self.store.lock(), &view, &self);
-                if let Some(data) = update {
-                    yield data.to_string() + "\n";
+                let update = { let store = self.store.lock(); cursor.update(&store, &view, &self) };
+                if let Some(data) = update? {
+                    yield data;
                     heartbeat.reset();
                 }
                 tokio::select! {

@@ -10,10 +10,10 @@ export async function sharedFile(file: File) {
   return { name: file.name, type: file.type || 'text/plain', data }
 }
 
-export async function deliver(action: string, fields: object, id = crypto.randomUUID() as string) {
+export async function deliver(fields: object, id = crypto.randomUUID() as string) {
   const body = { ...fields, request: id }
   try {
-    return await api(action, body)
+    return await api('send', body)
   } catch (e) {
     if (e instanceof TypeError || e instanceof DOMException)
       return await api('receipt', { request: id })

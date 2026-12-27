@@ -20,11 +20,10 @@ export type Chats = Readonly<{
 }>
 export type ChangePin = (key: string, allow: boolean) => Promise<void>
 
-function updatedRow({ current, progress }: Partial<Updates>, previous?: Row) {
+function updatedRow({ current, progress }: Partial<Updates>, previous?: Row): Row | undefined {
   if (progress && previous) return { ...previous, progress: progress.text, progressCount: progress.count }
   if (!current) return previous
-  if (current.answer !== undefined) return current
-  return { ...current, answer: previous?.id === current.id ? previous.answer : '' }
+  return { ...current, answer: current.answer ?? (previous?.id === current.id ? previous.answer : '') }
 }
 
 export function startChats(params: URLSearchParams) {

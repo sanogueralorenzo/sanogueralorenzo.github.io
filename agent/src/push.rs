@@ -1,8 +1,16 @@
 use crate::access::{Access, Device};
+use crate::server::Reply;
 use anyhow::{Result, ensure};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use reqwest::{Client, StatusCode, Url};
-use serde_json::{Value, json};
+use serde::Serialize;
+
+#[derive(Serialize)]
+pub struct Alert {
+    pub id: String,
+    pub status: &'static str,
+    pub title: String,
+}
 use std::{collections::HashMap, time::Duration};
 use tokio::sync::mpsc;
 use web_push::{
@@ -24,12 +32,13 @@ impl Access {
         Ok(key)
     }
 
-    pub fn push_settings(&self, device: &Device) -> Result<Value> {
+    pub fn push_settings(&self, device: &Device) -> Result<Reply> {
         let key = VapidSignatureBuilder::from_base64_no_sub(&self.signing_key()?)?;
         let entries: Subscribers = self.read(FILE)?;
-        Ok(
-            json!({"publicKey":URL_SAFE_NO_PAD.encode(key.get_public_key()),"enabled":entries.contains_key(&device.id)}),
-        )
+        Ok(Reply::Notifications {
+            public_key: URL_SAFE_NO_PAD.encode(key.get_public_key()),
+            enabled: entries.contains_key(&device.id),
+        })
     }
 
     pub fn subscribe(&self, device: &mut Device, mut sub: Option<SubscriptionInfo>) -> Result<()> {
@@ -102,8 +111,8 @@ fn request(key: &str, info: &SubscriptionInfo, content: &[u8]) -> Result<reqwest
     Ok(req)
 }
 
-pub fn start(access: Access, isolated: bool) -> mpsc::UnboundedSender<Value> {
-    let (tx, mut rx) = mpsc::unbounded_channel::<Value>();
+pub fn start(access: Access, isolated: bool) -> mpsc::Sender<Alert> {
+    let (tx, mut rx) = mpsc::channel::<Alert>(128);
     tokio::spawn(async move {
         let mut client = None;
         while let Some(event) = rx.recv().await {
@@ -124,9 +133,11 @@ pub fn start(access: Access, isolated: bool) -> mpsc::UnboundedSender<Value> {
                     .ok();
             }
             let Some(client) = &client else { continue };
-            let content = event.to_string();
+            let Ok(content) = serde_json::to_vec(&event) else {
+                continue;
+            };
             for (id, info) in entries {
-                let Ok(req) = request(&key, &info, content.as_bytes()) else {
+                let Ok(req) = request(&key, &info, &content) else {
                     continue;
                 };
                 let Ok(response) = client.execute(req).await else {

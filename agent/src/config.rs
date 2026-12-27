@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+
 use std::{
     collections::HashSet,
     env, fs,
@@ -23,7 +23,15 @@ pub struct Provider {
     pub codex: bool,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Serialize)]
+pub struct Destinations<'a> {
+    providers: Vec<&'a String>,
+    projects: Vec<&'a str>,
+    provider: &'a str,
+    project: &'a str,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Route {
     provider: String,
     project: String,
@@ -207,7 +215,7 @@ impl Config {
         (name, &self.folder)
     }
 
-    pub fn destinations(&self) -> Value {
+    pub fn destinations(&self) -> Destinations<'_> {
         let projects = self
             .projects
             .keys()
@@ -219,12 +227,12 @@ impl Config {
             .iter()
             .find(|(_, path)| **path == self.folder)
             .map_or("~", |(name, _)| name.as_str());
-        json!({
-            "providers": self.providers.keys().collect::<Vec<_>>(),
-            "projects": projects,
-            "provider": self.default,
-            "project": project
-        })
+        Destinations {
+            providers: self.providers.keys().collect(),
+            projects,
+            provider: &self.default,
+            project,
+        }
     }
 
     pub fn resolve(&self, route: &Route) -> Result<(&str, &Path)> {

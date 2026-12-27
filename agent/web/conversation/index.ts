@@ -48,8 +48,7 @@ async function loadEarlier(limit?: number) {
   if (!page?.more || page.loading) return
   page.loading = true
   try {
-    const { items, more }: { items: Row[]; more: boolean } =
-      await api('history', { before: page.before, limit })
+    const { items, more } = await api('history', { before: page.before, limit })
     if (page !== history) return
     const parents = new Map(items.map(row => [row.id, row]))
     const nodes = items.map(row => message(row, parents.get(row.parent)))

@@ -1,7 +1,16 @@
 use crate::{Host, claude, sessions::Store, turn::Session};
 use anyhow::{Context, Result, ensure};
 use indexmap::IndexMap;
-use serde_json::{Value, json};
+use serde::Serialize;
+
+#[derive(Serialize)]
+pub struct Shortcut {
+    key: String,
+    title: String,
+    updated: u64,
+    unread: Option<String>,
+    project: String,
+}
 
 pub type Pins = IndexMap<String, Session>;
 
@@ -23,10 +32,17 @@ impl Store {
         }
     }
 
-    pub fn shortcuts(&self, config: &crate::Config) -> Vec<Value> {
-        self.pins.values().map(|pin| {
-            json!({"key":pin.key,"title":pin.title,"updated":pin.updated,"unread":pin.unread,"project":config.project_label(&pin.cwd).0})
-        }).collect()
+    pub fn shortcuts(&self, config: &crate::Config) -> Vec<Shortcut> {
+        self.pins
+            .values()
+            .map(|pin| Shortcut {
+                key: pin.key.clone(),
+                title: pin.title.clone(),
+                updated: pin.updated,
+                unread: pin.unread.clone(),
+                project: config.project_label(&pin.cwd).0.into(),
+            })
+            .collect()
     }
 }
 
@@ -80,7 +96,7 @@ impl Host {
         Ok(())
     }
 
-    pub async fn pin(&self, id: &str, add: bool) -> Result<Value> {
+    pub async fn pin(&self, id: &str, add: bool) -> Result<Vec<Shortcut>> {
         let key = {
             let store = self.store.lock();
             if add {
@@ -100,6 +116,6 @@ impl Host {
             store.pins.contains_key(&key) == add,
             "Pin change not confirmed by the provider."
         );
-        Ok(json!({"pins":store.shortcuts(&self.config)}))
+        Ok(store.shortcuts(&self.config))
     }
 }

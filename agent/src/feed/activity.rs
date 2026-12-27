@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 impl Host {
     pub fn observe(self: &Arc<Self>) {
-        let (tx, mut rx) = mpsc::unbounded_channel();
+        let (tx, mut rx) = mpsc::channel(256);
         let mut watchers = vec![];
         for (name, provider) in &self.config.providers {
             let folder = provider.home.join(if provider.codex {
@@ -49,7 +49,7 @@ impl Host {
                         {
                             continue;
                         }
-                        let _ = sender.send(format!("{provider}:{id}"));
+                        let _ = sender.blocking_send(format!("{provider}:{id}"));
                     }
                 })
             else {
@@ -65,8 +65,10 @@ impl Host {
             while let Some(first) = rx.recv().await {
                 tokio::time::sleep(Duration::from_millis(240)).await;
                 let mut keys = HashSet::from([first]);
-                while let Ok(key) = rx.try_recv() {
-                    keys.insert(key);
+                for _ in 0..rx.len() {
+                    if let Ok(key) = rx.try_recv() {
+                        keys.insert(key);
+                    }
                 }
                 if host.store.lock().has_clients() {
                     let providers = keys

@@ -72,7 +72,7 @@ async function submit() {
   const fields = { text: prompt.trim(), route, session }
   try {
     const shared = file ? await sharedFile(file) : undefined
-    const result = await deliver('send', { ...fields, shared }, request)
+    const result = await deliver({ ...fields, shared }, request)
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
     const edited = owner.request !== request
     if (edited && result.route) return

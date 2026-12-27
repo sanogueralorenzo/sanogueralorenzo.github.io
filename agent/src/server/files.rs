@@ -1,3 +1,4 @@
+use super::Reply;
 use super::{Action, Input};
 use crate::{Host, Missing, access::Device, feed::Row};
 use anyhow::{Context, Result, ensure};
@@ -9,7 +10,6 @@ use axum::{
 use indexmap::IndexMap;
 use parking_lot::Mutex;
 use percent_encoding::percent_decode_str;
-use serde_json::{Value, json};
 use std::{
     os::unix::fs::PermissionsExt,
     path::{Component, Path, PathBuf},
@@ -66,9 +66,10 @@ async fn resolve(host: &Host, row: &Row, target: &str) -> Result<PathBuf> {
     } else {
         let decoded = percent_decode_str(target).decode_utf8()?;
         ensure!(
-            linked(&row.answer, target)
-                || linked(&row.answer, &decoded)
-                || (decoded.starts_with('/') && linked(&row.answer, &format!("file://{decoded}"))),
+            linked(&row.body().answer, target)
+                || linked(&row.body().answer, &decoded)
+                || (decoded.starts_with('/')
+                    && linked(&row.body().answer, &format!("file://{decoded}"))),
             Missing("File unavailable.")
         );
         let path = decoded.strip_prefix("file://").unwrap_or(&decoded);
@@ -136,7 +137,7 @@ impl Files {
         input: &Input,
         local: bool,
         mut device: Device,
-    ) -> Result<Value> {
+    ) -> Result<Reply> {
         let path = resolve(host, row, &input.text).await?;
         ensure!(device.allowed(), "Device disconnected.");
         if input.action == Action::OpenFile {
@@ -152,7 +153,7 @@ impl Files {
             };
             let status = Command::new(app).arg(&path).status().await?;
             ensure!(status.success(), "No application could open this file.");
-            return Ok(json!({}));
+            return Ok(Reply::Empty {});
         }
         let file = path.file_name().context("Missing file name.")?;
         let name = Path::new(&row.file);
@@ -162,8 +163,13 @@ impl Files {
             file
         };
         let id = Uuid::new_v4();
-        let result = json!({"url":format!("/files/{id}"),"name":name.to_string_lossy(),"local":local,
-            "mac":cfg!(target_os="macos"),"size":fs::metadata(&path).await?.len()});
+        let result = Reply::File {
+            url: format!("/files/{id}"),
+            name: name.to_string_lossy().into_owned(),
+            local,
+            mac: cfg!(target_os = "macos"),
+            size: fs::metadata(&path).await?.len(),
+        };
         let mut grants = self.0.lock();
         grants.retain(|_, g| g.created.elapsed() < LIFE);
         if grants.len() >= 128 {

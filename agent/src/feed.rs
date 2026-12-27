@@ -1,18 +1,21 @@
 mod activity;
 mod history;
+mod message;
 mod updates;
 mod viewing;
 use crate::{
     codex::goals::Goal,
     now,
-    sessions::Store,
+    push::Alert,
     turn::{Image, Session, Thread, Turn},
 };
 use anyhow::{Context, Result};
 pub use history::History;
 use indexmap::IndexMap;
-use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock},
+};
 
 const PAGE: usize = 10;
 
@@ -20,20 +23,15 @@ const PAGE: usize = 10;
 pub struct Row {
     pub id: String,
     previous: Option<String>,
-    pub text: String,
-    pub images: Vec<Image>,
-    unloaded: bool,
+    body: Option<Arc<Body>>,
     approval: Option<String>,
-    pub quote: String,
     pub file: String,
     pub upload: String,
-    pub state: String,
+    state: State,
     pub key: String,
     pub cwd: String,
     pub turn: String,
-    pub answer: String,
     pub error: String,
-    pub steers: Vec<String>,
     pub parent: String,
     pub created: u64,
     duration_ms: Option<u64>,
@@ -43,11 +41,32 @@ pub struct Row {
     answered: u64,
 }
 
+#[derive(Default, Clone)]
+pub struct Body {
+    pub text: String,
+    pub answer: String,
+    pub images: Vec<Image>,
+    quote: String,
+    steers: Vec<String>,
+}
+
 impl Row {
+    pub fn body(&self) -> &Body {
+        static EMPTY: LazyLock<Body> = LazyLock::new(Body::default);
+        self.body.as_deref().unwrap_or(&EMPTY)
+    }
+
+    fn body_mut(&mut self) -> &mut Body {
+        Arc::make_mut(self.body.get_or_insert_default())
+    }
+
     pub fn new(id: String, text: String) -> Self {
         Self {
             id,
-            text,
+            body: Some(Arc::new(Body {
+                text,
+                ..Body::default()
+            })),
             created: now(),
             ..Self::default()
         }
@@ -58,7 +77,7 @@ impl Row {
             self.upload = file.into();
         }
         let mut text = path.map_or(question, |(body, _)| body);
-        if (path.is_some() || self.images.iter().any(|image| !image.generated))
+        if (path.is_some() || self.body().images.iter().any(|image| !image.generated))
             && let Some((body, file)) = text.rsplit_once("\n\n")
         {
             self.file = file.into();
@@ -72,33 +91,31 @@ impl Row {
             .strip_prefix("Quoted passage:\n")
             .and_then(|rest| rest.rsplit_once("\n\n"))
         {
-            self.quote = quote.into();
+            self.body_mut().quote = quote.into();
             text = body;
         }
-        self.text = text.into();
+        self.body_mut().text = text.into();
     }
 
     fn unload(&mut self) {
-        if self.state != "ready" || self.unloaded || self.turn.is_empty() {
-            return;
+        if self.state == State::Ready && !self.turn.is_empty() {
+            self.body = None;
         }
-        self.text = String::new();
-        self.answer = String::new();
-        self.quote = String::new();
-        self.images = vec![];
-        self.steers = vec![];
-        self.unloaded = true;
     }
 
-    fn content(&mut self, turn: Turn) {
+    fn load(&mut self, turn: Turn) {
         self.progress_count = turn.progress_count();
-        self.steers = turn.steers;
-        self.images = turn.images;
+        self.body = Some(Arc::new(Body {
+            steers: turn.steers,
+            images: turn.images,
+            answer: if self.state == State::Ready {
+                turn.answer
+            } else {
+                String::new()
+            },
+            ..Body::default()
+        }));
         self.prompt(&turn.question);
-        if self.state == "ready" {
-            self.answer = turn.answer;
-        }
-        self.unloaded = false;
     }
 
     fn from_turn(key: &str, cwd: &str, turn: Turn) -> Self {
@@ -117,11 +134,11 @@ impl Row {
             created: turn.created,
             duration_ms: turn.duration_ms,
             seq: turn.created * 1000,
-            state: state(&turn).into(),
+            state: state(&turn),
             error: turn.error.clone(),
             ..Self::default()
         };
-        row.content(turn);
+        row.load(turn);
         row
     }
     fn thread(&self, local: bool, session: &Session, goal: Option<Goal>) -> Thread {
@@ -129,7 +146,7 @@ impl Row {
         Thread {
             session: Session {
                 title: if session.title.is_empty() {
-                    crate::turn::title(&self.text)
+                    crate::turn::title(&self.body().text)
                 } else {
                     session.title.clone()
                 },
@@ -139,7 +156,7 @@ impl Row {
             },
             disconnected: local
                 && (busy
-                    || self.state == "stopped"
+                    || self.state == State::Stopped
                     || goal.as_ref().is_some_and(|g| g.status == "active")),
             goal_status: goal.as_ref().map(|g| g.status.clone()),
             goal,
@@ -149,7 +166,7 @@ impl Row {
                 saved_progress: self.progress_count,
                 local,
                 error: self.error.clone(),
-                stopped: self.state == "stopped",
+                stopped: self.state == State::Stopped,
                 busy,
                 ..Default::default()
             }),
@@ -158,19 +175,30 @@ impl Row {
     }
 
     pub fn active(&self) -> bool {
-        self.state == "working"
+        self.state == State::Working
     }
 }
 
-fn state(turn: &Turn) -> &'static str {
+#[derive(Clone, Copy, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+enum State {
+    #[default]
+    Working,
+    Ready,
+    Stopped,
+    Failed,
+    Reconnecting,
+}
+
+fn state(turn: &Turn) -> State {
     if turn.busy {
-        "working"
+        State::Working
     } else if turn.stopped {
-        "stopped"
+        State::Stopped
     } else if !turn.error.is_empty() {
-        "failed"
+        State::Failed
     } else {
-        "ready"
+        State::Ready
     }
 }
 
@@ -178,7 +206,7 @@ fn state(turn: &Turn) -> &'static str {
 pub struct Feed {
     pub summary_revision: u64,
     pub rows: IndexMap<String, Row>,
-    pub latest: HashMap<String, String>,
+    pub latest: IndexMap<String, String>,
     pub viewers: HashMap<String, usize>,
     cursors: HashMap<String, String>,
     pub failure: Option<String>,
@@ -192,18 +220,20 @@ impl Feed {
     pub fn track(&mut self, mut row: Row, key: &str, cwd: &str) {
         row.key = key.into();
         row.cwd = cwd.into();
-        row.state = "working".into();
         row.seq = (row.created * 1000).max(self.rows.values().last().map_or(0, |r| r.seq + 1));
-        row.previous = self.latest.insert(key.into(), row.id.clone());
+        row.previous = self.latest.shift_remove(key);
+        self.latest.insert(key.into(), row.id.clone());
+        if let Some(id) = &row.previous {
+            self.rows[id].unload();
+        }
         self.rows.insert(row.id.clone(), row);
-        self.trim();
     }
 
     pub fn sync(
         &mut self,
         thread: &mut Thread,
         revision: u64,
-        alerts: &tokio::sync::mpsc::UnboundedSender<Value>,
+        alerts: &tokio::sync::mpsc::Sender<Alert>,
     ) {
         let key = &thread.session.key;
         let Some(mut id) = self.latest.get(key).cloned() else {
@@ -232,28 +262,34 @@ impl Feed {
         } else {
             None
         };
-        if let Some(event) = event {
-            let _ = alerts.send(json!({"id":id,"status":event,"title":thread.session.title}));
+        if let Some(event) = event
+            && let Err(tokio::sync::mpsc::error::TrySendError::Full(_)) = alerts.try_send(Alert {
+                id: id.clone(),
+                status: event,
+                title: thread.session.title.clone(),
+            })
+        {
+            eprintln!("Push notification backlog full.");
         }
         row.approval = approval;
         row.revision = revision;
         row.duration_ms = turn.duration_ms;
         row.progress_count = turn.progress_count();
-        row.state = state(turn).into();
+        row.state = state(turn);
         row.turn.clone_from(&turn.id);
         row.error.clone_from(&turn.error);
-        if row.text.is_empty() && !row.unloaded {
+        if row.body.as_ref().is_some_and(|body| body.text.is_empty()) {
             row.prompt(&turn.question);
         }
         if turn.busy || !turn.steers.is_empty() {
-            row.steers.clone_from(&turn.steers);
+            row.body_mut().steers.clone_from(&turn.steers);
         }
-        if row.state == "ready" {
+        if row.state == State::Ready {
             if !turn.images.is_empty() {
-                row.images = std::mem::take(&mut turn.images);
+                row.body_mut().images = std::mem::take(&mut turn.images);
             }
             if !turn.answer.is_empty() {
-                row.answer = std::mem::take(&mut turn.answer);
+                row.body_mut().answer = std::mem::take(&mut turn.answer);
                 row.answered = revision;
             }
             turn.question = String::new();
@@ -265,74 +301,6 @@ impl Feed {
     }
 
     pub fn recent(&self) -> impl Iterator<Item = &Row> {
-        self.rows
-            .values()
-            .rev()
-            .filter(|row| self.latest.get(&row.key) == Some(&row.id))
-    }
-
-    fn trim(&mut self) {
-        for row in self.rows.values_mut() {
-            if self.latest.get(&row.key) != Some(&row.id) || !self.viewers.contains_key(&row.key) {
-                row.unload();
-            }
-        }
-    }
-}
-
-impl Store {
-    pub fn view(&self, row: &Row, since: u64, config: &crate::Config) -> Value {
-        let current = self.feed.latest.get(&row.key) == Some(&row.id);
-        let session = self.threads.get(&row.key);
-        let thread = session.filter(|_| current);
-        let turn = thread.and_then(|t| t.turn.as_ref());
-        let state = if thread.is_some_and(|t| t.needs_sync()) {
-            "reconnecting"
-        } else {
-            &row.state
-        };
-        let earlier = current
-            && (self.feed.cursors.contains_key(&row.key)
-                || self
-                    .feed
-                    .rows
-                    .values()
-                    .rev()
-                    .any(|r| r.key == row.key && r.id != row.id));
-        let (project, configured) = config.project_label(&row.cwd);
-        let mut data = json!({
-            "id": row.id,
-            "earlier": earlier,
-            "previous": row.previous,
-            "session": row.key,
-            "unread": session.and_then(|s| s.session.unread.as_deref()),
-            "project": project,
-            "configuredProject": configured,
-            "title": session.map(|t| &t.session.title),
-            "model": thread.and_then(|t| t.session.settings.model.as_deref()),
-            "effort": thread.and_then(|t| t.session.settings.effort.as_deref()),
-            "progress": turn.filter(|t| t.busy).and_then(|t| t.progress.last()),
-            "progressCount": turn.map_or(row.progress_count, Turn::progress_count),
-            "durationMs": row.duration_ms,
-            "text": row.text,
-            "quote": row.quote,
-            "file": row.file,
-            "uploaded": !row.upload.is_empty(),
-            "state": state,
-            "error": row.error,
-            "images": row.images.iter().map(|i| if i.generated { "generated" } else { "upload" }).collect::<Vec<_>>(),
-            "steers": row.steers,
-            "turn": turn.map(|r| &r.id),
-            "approval": turn.and_then(|r| r.approvals.front()).map(|a| json!({"id": a.id, "text": a.text})),
-            "recovery": thread.and_then(|t| t.recovery.as_ref()),
-            "codex": row.key.starts_with("codex"),
-            "canStop": turn.is_some_and(Turn::can_stop),
-            "parent": row.parent,
-            "created": row.created,
-        });
-        if since == 0 || row.answered > since || row.answer.is_empty() {
-            data["answer"] = json!(row.answer);
-        }
-        data
+        self.latest.values().rev().map(|id| &self.rows[id])
     }
 }

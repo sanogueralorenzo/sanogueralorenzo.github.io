@@ -1,6 +1,7 @@
+use super::{Content, Message, Part};
 use crate::turn::{Session, Turn};
 use anyhow::{Context, Result};
-use serde_json::Value;
+use serde::Deserialize;
 use std::{
     collections::{HashMap, VecDeque},
     fs,
@@ -67,43 +68,55 @@ pub(super) fn transcript(home: &Path, id: &str) -> Result<PathBuf> {
         .context("Missing Claude transcript.")
 }
 
-pub(super) fn message(entry: &Value, title: &mut String, cwd: &mut String) -> Option<String> {
-    if let Some(name) = entry["customTitle"]
-        .as_str()
-        .or_else(|| entry["aiTitle"].as_str())
-    {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Entry {
+    #[serde(rename = "type")]
+    pub(super) kind: String,
+    pub(super) tag: Option<String>,
+    uuid: Option<String>,
+    custom_title: Option<String>,
+    ai_title: Option<String>,
+    is_sidechain: Option<bool>,
+    is_meta: Option<bool>,
+    message: Option<Message>,
+    cwd: Option<String>,
+    timestamp: Option<String>,
+    per_turn_effort: Option<String>,
+    effort: Option<String>,
+}
+
+pub(super) fn message(entry: &Entry, title: &mut String, cwd: &mut String) -> Option<String> {
+    if let Some(name) = entry.custom_title.as_ref().or(entry.ai_title.as_ref()) {
         *title = crate::turn::title(name);
     }
-    if entry["isSidechain"] == true || entry["isMeta"] == true {
+    if entry.is_sidechain == Some(true) || entry.is_meta == Some(true) {
         return None;
     }
-    let content = &entry["message"]["content"];
-    let text = match content {
-        Value::String(text) => text.clone(),
-        Value::Array(parts) => parts
+    let text = match &entry.message.as_ref()?.content {
+        Content::Text(text) => text.clone(),
+        Content::Parts(parts) => parts
             .iter()
-            .filter(|p| p["type"] == "text")
-            .filter_map(|p| p["text"].as_str())
+            .filter_map(Part::text)
             .collect::<Vec<_>>()
             .join("\n"),
-        _ => return None,
     };
     if text.is_empty() {
         return None;
     }
-    if entry["type"] == "user" {
+    if entry.kind == "user" {
         if title.is_empty() {
             *title = crate::turn::title(&text);
         }
-        if let Some(folder) = entry["cwd"].as_str() {
+        if let Some(folder) = entry.cwd.as_deref() {
             *cwd = folder.to_owned();
         }
     }
     Some(text)
 }
 
-fn timestamp(entry: &Value) -> Option<u64> {
-    let time = OffsetDateTime::parse(entry["timestamp"].as_str()?, &Rfc3339).ok()?;
+fn timestamp(entry: &Entry) -> Option<u64> {
+    let time = OffsetDateTime::parse(entry.timestamp.as_deref()?, &Rfc3339).ok()?;
     u64::try_from(time.unix_timestamp_nanos() / 1_000_000).ok()
 }
 
@@ -131,13 +144,13 @@ async fn read(
             if reader.read_line(&mut line)? == 0 {
                 break;
             }
-            let Ok(entry) = serde_json::from_str::<Value>(&line) else {
+            let Ok(entry) = serde_json::from_str::<Entry>(&line) else {
                 continue;
             };
             let Some(text) = message(&entry, &mut session.title, &mut session.cwd) else {
                 continue;
             };
-            if entry["type"] == "user" {
+            if entry.kind == "user" {
                 if !current.id.is_empty() {
                     turns.push_front(current);
                     turns.truncate(limit + 1);
@@ -147,17 +160,16 @@ async fn read(
                     created: timestamp(&entry).context("Missing timestamp.")?,
                     ..Default::default()
                 };
-            } else if entry["type"] == "assistant"
+            } else if entry.kind == "assistant"
                 && !current.question.is_empty()
-                && let Some(uuid) = entry["uuid"].as_str()
+                && let Some(uuid) = entry.uuid.as_deref()
+                && let Some(message) = entry.message.as_ref()
             {
-                let effort = entry["perTurnEffort"]
-                    .as_str()
-                    .or_else(|| entry["effort"].as_str());
-                if let Some(settings) = super::settings(&entry["message"], effort) {
+                let effort = entry.per_turn_effort.as_deref().or(entry.effort.as_deref());
+                if let Some(settings) = super::settings(message, effort) {
                     session.settings = settings;
                 }
-                if entry["message"]["stop_reason"] == "tool_use" {
+                if message.stop_reason.as_deref() == Some("tool_use") {
                     current.progress.push(text);
                     continue;
                 }

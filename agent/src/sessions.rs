@@ -34,7 +34,7 @@ pub struct Store {
     pub feed: Feed,
     pub pins: Pins,
     pub pins_changed: u64,
-    pub alerts: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
+    pub alerts: tokio::sync::mpsc::Sender<crate::push::Alert>,
     pub threads: HashMap<String, Thread>,
     pub version: u64,
     changes: watch::Sender<()>,

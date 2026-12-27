@@ -50,10 +50,16 @@ impl std::fmt::Display for Rejected {
 }
 impl std::error::Error for Rejected {}
 
+#[derive(Deserialize, serde::Serialize)]
+#[serde(untagged)]
+pub enum Id {
+    Number(i64),
+    Text(String),
+}
+
 #[derive(Deserialize)]
 struct Frame<'a> {
-    #[serde(default)]
-    id: Value,
+    id: Option<Id>,
     method: Option<String>,
     #[serde(borrow)]
     params: Option<&'a RawValue>,
@@ -75,6 +81,17 @@ impl Frame<'_> {
 }
 
 impl Codex {
+    pub async fn chatgpt_account(self: &Arc<Self>) -> Result<bool> {
+        #[derive(Deserialize)]
+        struct Account {
+            account: Option<super::history::Kind>,
+        }
+        let result: Account = self
+            .request("account/read", json!({"refreshToken":false}))
+            .await?;
+        Ok(result.account.is_some_and(|a| a.kind == "chatgpt"))
+    }
+
     async fn open(&self) -> Result<Socket> {
         let path = if let Some(path) = &self.socket {
             path.clone()
@@ -113,7 +130,7 @@ impl Codex {
             }
             let bytes = frame.into_data();
             let message: Frame = serde_json::from_slice(&bytes)?;
-            if message.id == 0 && message.method.is_none() {
+            if matches!(message.id, Some(Id::Number(0))) && message.method.is_none() {
                 message.result(&bytes)?;
                 ws.send(Message::text(r#"{"method":"initialized"}"#))
                     .await?;
@@ -170,8 +187,8 @@ impl Codex {
     }
 
     async fn drive(self: Arc<Self>, mut ws: Socket, mut rx: mpsc::Receiver<Call>, tx: Channel) {
-        let mut next = 0u64;
-        let mut pending = HashMap::<u64, Reply>::new();
+        let mut next = 0i64;
+        let mut pending = HashMap::<i64, Reply>::new();
         loop {
             tokio::select! {
                 call = rx.recv() => {
@@ -209,10 +226,10 @@ impl Codex {
                                 continue;
                             }
                         }
-                        if !message.id.is_null() {
-                            respond(tx.clone(), message.id, None);
+                        if let Some(id) = message.id {
+                            respond(tx.clone(), id, None);
                         }
-                    } else if let Some(reply) = message.id.as_u64().and_then(|id| pending.remove(&id)) {
+                    } else if let Some(Id::Number(id)) = message.id && let Some(reply) = pending.remove(&id) {
                         let _ = reply.send(message.result(&bytes));
                     }
                 }
@@ -226,7 +243,7 @@ impl Codex {
     }
 }
 
-pub fn respond(tx: Channel, id: Value, answer: Option<oneshot::Receiver<bool>>) {
+pub fn respond(tx: Channel, id: Id, answer: Option<oneshot::Receiver<bool>>) {
     tokio::spawn(async move {
         let message = if let Some(answer) = answer {
             let Ok(allow) = answer.await else { return };

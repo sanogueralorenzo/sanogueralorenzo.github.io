@@ -7,8 +7,36 @@ use crate::{
     turn::{Session, Turn},
 };
 use anyhow::{Context, Result};
+use axum::{
+    Json,
+    response::{IntoResponse, Response},
+};
 use futures_util::future::{join_all, try_join_all};
-use serde_json::{Value, json};
+use serde::Serialize;
+
+#[derive(Serialize)]
+struct Page<T> {
+    items: Vec<T>,
+    more: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectoryEntry {
+    key: String,
+    title: String,
+    project: String,
+    configured_project: bool,
+    updated: u64,
+    unread: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct Directory {
+    items: Vec<DirectoryEntry>,
+    incomplete: bool,
+}
+
 use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
@@ -57,6 +85,7 @@ impl Store {
             row.seq = row.seq.max(previous + 1);
             previous = row.seq;
         }
+        self.feed.latest.sort_by_key(|_, id| self.feed.rows[id].seq);
     }
 
     fn import(
@@ -104,9 +133,12 @@ impl Store {
             let mut thread = row.thread(local, &session, goal.clone());
             if !self.feed.viewers.contains_key(key) {
                 thread.release_activity();
+                row.unload();
             }
             self.threads.insert(key.clone(), thread);
-            self.feed.latest.insert(key.clone(), row.id.clone());
+            if let Some(previous) = self.feed.latest.insert(key.clone(), row.id.clone()) {
+                self.feed.rows[&previous].unload();
+            }
             row.revision = self.notify();
             row.answered = row.revision;
             self.feed.rows.insert(row.id.clone(), row);
@@ -240,7 +272,6 @@ impl Host {
                 }
             }
             store.sort_rows();
-            store.feed.trim();
         }
         let mut store = self.store.lock();
         let problem = failed.then(|| "Some CLI history is unavailable.".into());
@@ -250,7 +281,7 @@ impl Host {
         }
     }
 
-    pub async fn directory(&self, since: u64) -> Value {
+    pub async fn directory(&self, since: u64) -> Directory {
         let lists = join_all(
             self.config
                 .providers
@@ -265,7 +296,7 @@ impl Host {
                 }),
         )
         .await;
-        let mut data = json!({"incomplete":lists.iter().any(Result::is_err)});
+        let incomplete = lists.iter().any(Result::is_err);
         let mut sessions: HashMap<_, _> = lists
             .into_iter()
             .flatten()
@@ -283,11 +314,21 @@ impl Host {
                 }
             }
         }
-        data["items"] = Value::Array(sessions.into_values().map(|s| {
-            let (project, configured) = self.config.project_label(&s.cwd);
-            json!({"key":s.key, "title":s.title, "project":project, "configuredProject":configured, "updated":s.updated, "unread":s.unread})
-        }).collect());
-        data
+        let items = sessions
+            .into_values()
+            .map(|s| {
+                let (project, configured_project) = self.config.project_label(&s.cwd);
+                DirectoryEntry {
+                    key: s.key,
+                    title: s.title,
+                    project: project.into(),
+                    configured_project,
+                    updated: s.updated,
+                    unread: s.unread,
+                }
+            })
+            .collect();
+        Directory { items, incomplete }
     }
 
     pub(super) async fn open_chat(&self, key: &str) -> Result<()> {
@@ -331,7 +372,7 @@ impl Host {
                 .latest
                 .get(key)
                 .map(|id| &store.feed.rows[id])
-                .filter(|row| row.unloaded)
+                .filter(|row| row.body.is_none())
                 .map(|row| (row.id.clone(), row.turn.clone()))
         };
         if let Some((id, turn)) = unloaded {
@@ -339,8 +380,8 @@ impl Host {
             let mut store = self.store.lock();
             if store.feed.latest.get(key) == Some(&id) {
                 let row = &mut store.feed.rows[&id];
-                if row.unloaded && row.turn == turn {
-                    row.content(content);
+                if row.body.is_none() && row.turn == turn {
+                    row.load(content);
                 }
             }
         }
@@ -423,18 +464,18 @@ impl Host {
 
     pub async fn message(&self, id: &str) -> Result<Row> {
         let mut row = self.store.lock().feed.row(id)?.clone();
-        if row.unloaded {
-            row.content(self.exchange(&row.key, &row.turn).await?);
+        if row.body.is_none() {
+            row.load(self.exchange(&row.key, &row.turn).await?);
         }
         Ok(row)
     }
 
-    pub async fn history(&self, before: &str, limit: Option<usize>) -> Result<Value> {
+    pub async fn history(&self, before: &str, limit: Option<usize>) -> Result<Response> {
         let limit = limit.unwrap_or(PAGE).clamp(1, PAGE);
         let paging = self.paging.lock().await;
-        let (mut rows, more) = loop {
+        let (mut rows, more, session) = loop {
             let (mut session, cursor) = {
-                let store = self.store.lock();
+                let mut store = self.store.lock();
                 let feed = &store.feed;
                 let key = &feed.row(before)?.key;
                 let end = feed.rows.get_index_of(before).unwrap();
@@ -448,7 +489,12 @@ impl Host {
                 if rows.len() >= limit || cursor.is_none() {
                     let more = rows.len() > limit || cursor.is_some();
                     rows.truncate(limit);
-                    break (rows.into_iter().rev().cloned().collect::<Vec<_>>(), more);
+                    let session = store.threads[key].session.clone();
+                    let rows = rows.into_iter().rev().cloned().collect::<Vec<_>>();
+                    for row in &rows {
+                        store.feed.rows[&row.id].unload();
+                    }
+                    break (rows, more, session);
                 }
                 (store.threads[key].session.clone(), cursor.cloned())
             };
@@ -461,23 +507,19 @@ impl Host {
         drop(paging);
         let missing: Vec<_> = rows
             .iter()
-            .filter(|r| r.unloaded)
+            .filter(|r| r.body.is_none())
             .map(|r| r.turn.as_str())
             .collect();
         if !missing.is_empty() {
             let turns = self.exchanges(&rows[0].key, &missing).await?;
-            for (row, turn) in rows.iter_mut().filter(|r| r.unloaded).zip(turns) {
-                row.content(turn);
+            for (row, turn) in rows.iter_mut().filter(|r| r.body.is_none()).zip(turns) {
+                row.load(turn);
             }
         }
-        let mut store = self.store.lock();
         let items = rows
             .iter()
-            .map(|row| store.view(row, 0, &self.config))
+            .map(|row| row.view(&self.config, &session, None, false, 0))
             .collect();
-        store.feed.trim();
-        let mut data = json!({"more":more});
-        data["items"] = Value::Array(items);
-        Ok(data)
+        Ok(Json(Page { items, more }).into_response())
     }
 }
