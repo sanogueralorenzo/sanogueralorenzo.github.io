@@ -1,4 +1,4 @@
-import { ChevronUp, Clock3, Pause, Play, Target, Trash2, X, createElement } from 'lucide'
+import { ChevronUp, Clock3, Pause, Play, Target, X, createElement } from 'lucide'
 import { api, type Row, type Goal } from '../connection'
 import { selectChat } from '../composer'
 import { $, button, confirmAction, edit, el, threadButton } from '../ui'
@@ -31,12 +31,12 @@ function goalControls(id: string, goal: Goal) {
     () => change(active ? 'pauseGoal' : 'resumeGoal'),
     active ? Pause : Play,
   )
-  const clear = button('Clear goal', () =>
-    confirmAction('Clear goal', 'Codex will stop pursuing this goal. The current turn can still finish.', () => change('clearGoal')),
-    Trash2,
+  const remove = button('Remove goal', () =>
+    confirmAction('Remove goal', 'Codex will stop pursuing this goal. The current turn can still finish.', () => change('clearGoal')),
+    X,
   )
   const row = el('div', 'goal')
-  row.append(objective, toggle, clear)
+  row.append(objective, toggle, remove)
   return row
 }
 

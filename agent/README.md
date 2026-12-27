@@ -29,7 +29,7 @@ Background replies leave your current chat open. A dot on the composer menu mark
 
 Tap a long prompt to expand its three-line preview. The activity indicator opens work in other chats. Each progress update replaces the previous one until the final reply arrives. Tap the update or reply to see the updates for that turn. Use **Stop** at the bottom right of the progress message to interrupt the turn, even while drafting a follow-up.
 
-Type `/goal` followed by an objective to set a goal. Expand the row above the message box to edit, pause, resume or clear the goal. Completed goals remain available through `/goal`.
+Type `/goal` followed by an objective to set a goal. Expand the row above the message box to edit, pause or resume the goal. Tap **×** and confirm to remove it. Completed goals remain available through `/goal`.
 
 Tap a queued message to edit it in the composer. **✓** saves the edit and **×** cancels it. Both bring back your draft and attachment. Outside edit mode, the gold arrow steers the running Codex task and **×** dismisses the message. Expand the row to manage multiple messages.
 
