@@ -5,16 +5,11 @@
 @import './voice/voice.css';
 
 @media (max-width: 599px) {
-  #compose {
-    gap: 0;
-  }
   header,
   footer {
     padding-inline: 12px;
   }
   header {
-    gap: 0;
-    padding-block: calc(9px + env(safe-area-inset-top)) 7px;
     padding-left: 16px;
   }
   #conversation {
@@ -22,28 +17,6 @@
   }
   footer {
     padding-bottom: calc(10px + env(safe-area-inset-bottom));
-  }
-}
-@media (max-width: 599px), (pointer: coarse) {
-  dialog {
-    margin: auto auto max(12px, env(safe-area-inset-bottom));
-  }
-  .title button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .title:has(.chat-search) {
-    order: 1;
-    margin: 6px 0 0;
-  }
-  #attach {
-    display: none;
-  }
-  #composer {
-    --hit: 44px;
-  }
-  #compose textarea {
-    padding-block: 10px;
   }
 }
 

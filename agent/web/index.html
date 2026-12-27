@@ -14,11 +14,7 @@
   </head>
   <body>
     <header>
-      <button type="button" id="cancel-new" hidden></button>
       <div id="thread" hidden></div>
-      <button id="active" hidden></button>
-      <button type="button" id="voice" hidden></button>
-      <button id="settings" hidden aria-label="Settings"></button>
     </header>
     <section id="pair" hidden>
       <h1>Connect to Agent</h1>
@@ -55,19 +51,19 @@
         <form id="composer">
           <div id="file" hidden></div>
           <div id="compose">
-            <button type="button" id="switch-chat" aria-haspopup="dialog"></button>
+            <button type="button" id="switch-chat" popovertarget="chat-actions" aria-keyshortcuts="Control+k Meta+k"></button>
             <textarea
               rows="1"
               placeholder="Message…"
               aria-label="Message Agent"
               maxlength="32000"
             ></textarea>
-            <button type="button" id="attach" popovertarget="chat-actions"></button>
             <button type="button" class="primary" id="mic" aria-label="Dictate"></button>
             <button class="primary" id="send" aria-label="Send" hidden></button>
           </div>
           <div id="record" hidden></div>
         </form>
+        <button id="active" hidden></button>
       </div>
     </footer>
     <div id="chat-actions" popover role="group" aria-label="Chat actions"></div>

@@ -130,6 +130,7 @@
   padding-bottom: 5px;
 }
 #composer {
+  --hit: 44px;
   anchor-name: --composer;
   order: -1;
   border: 1px solid var(--edge);
@@ -148,6 +149,7 @@
   gap: 6px;
 }
 #compose {
+  gap: 0;
   align-items: flex-end;
 }
 #compose textarea {
@@ -157,7 +159,7 @@
   resize: none;
   max-height: clamp(40px, calc(var(--screen) * 0.24), 220px);
   border: 0;
-  padding: 8px 0;
+  padding: 10px 0;
   background: none;
   outline: none;
 }

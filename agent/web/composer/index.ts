@@ -1,16 +1,18 @@
-import { ArrowUp, Mic, Phone } from 'lucide'
+import { ArrowLeft, ArrowUp, Mic, Phone } from 'lucide'
 import { attachments, sharedDraft } from './attachments'
 import { bindInput, touch } from './input'
 import { api, type Route, type Row } from '../connection'
 import { deliver, sharedFile } from '../delivery'
 import { currentDraft, finishSend, restoreDraft, restoreFile, saveDraft, switchDraft } from './drafts'
 import { capture, endCall, type Mode } from '../voice'
-import { $, el, icon, toast, dialog } from '../ui'
+import { $, button, icon, toast, dialog } from '../ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
-export const cancel = $('#cancel-new')
-export const call = $<HTMLButtonElement>('#voice')
+export const cancel = button('Cancel new chat', cancelNewChat, ArrowLeft)
+cancel.append('Back')
+export const call = button('Start voice call', () => void voice('call'), Phone)
+call.append('Call')
 const mic = $<HTMLButtonElement>('#mic'),
   send = $<HTMLButtonElement>('#send')
 const files = attachments(changed)
@@ -134,10 +136,6 @@ async function voice(mode: Mode) {
 }
 export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
   targetChanged = onTarget
-  cancel.onclick = cancelNewChat
-  icon(call, 'Start voice call', Phone)
-  call.append(el('span', '', 'Call'))
-  call.onclick = () => voice('call')
   icon(mic, 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
   showDraft()

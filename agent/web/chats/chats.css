@@ -1,37 +1,10 @@
 header {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px;
-  padding-block: calc(12px + env(safe-area-inset-top)) 10px;
-}
-header button {
-  color: var(--ink);
-  min-width: var(--hit);
-  min-height: var(--hit);
-}
-header #cancel-new {
-  margin-left: -6px;
-  padding: 6px;
-}
-header #voice span {
-  display: none;
-}
-header #voice svg,
-header #settings svg {
-  width: 22px;
-  height: 22px;
-}
-body:has(#record:not([hidden])) #voice {
-  visibility: hidden;
+  padding-block: calc(9px + env(safe-area-inset-top)) 7px;
 }
 #thread {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 11px;
-  min-width: 0;
-  padding-right: 6px;
   font-weight: 600;
 }
 #thread .provider-icon {
@@ -50,15 +23,8 @@ body:has(#record:not([hidden])) #voice {
   margin-top: 0;
 }
 #active {
-  gap: 5px;
   color: var(--accent);
-}
-#dock #active {
   min-height: 44px;
-  gap: 8px;
-}
-header #settings {
-  margin-right: -8px;
 }
 #choose-project {
   margin-top: 18px;
@@ -133,9 +99,10 @@ dialog:has(.chat-list) {
 }
 #chat-actions {
   position-anchor: --composer;
-  inset: auto 0 calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom));
+  inset: auto auto calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom)) 12px;
+  left: anchor(left);
   bottom: calc(anchor(top) + 8px);
-  margin: 0 auto;
+  margin: 0;
   width: min(360px, calc(100% - 24px));
   padding: 5px;
   background: var(--paper);
@@ -160,27 +127,14 @@ dialog:has(.chat-list) {
   flex: none;
   width: 44px;
 }
-@media (min-width: 600px) and (pointer: fine) {
-  #chat-actions {
-    width: 164px;
-    margin-right: max(24px, (100% - var(--width)) / 2 + 24px);
-  }
-  dialog:has(.chat-search) {
-    margin-top: calc(var(--top) + min(14vh, 90px));
-    max-height: calc(var(--screen) - min(14vh, 90px) - 16px);
-  }
-}
 .title:has(.chat-search) {
+  order: 1;
   padding: 0;
-  margin: 0 0 6px;
+  margin: 6px 0 0;
   gap: 2px;
 }
 .title:has(.chat-search) h2 {
   display: none;
-}
-.title:has(.chat-search) button {
-  min-width: 44px;
-  min-height: 44px;
 }
 .title:has(.chat-search) button:first-of-type {
   color: var(--ink);

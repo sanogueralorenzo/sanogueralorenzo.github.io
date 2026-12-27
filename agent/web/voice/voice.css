@@ -46,7 +46,6 @@
   display: none;
 }
 #record:has(.hangup) {
-  --hit: 44px;
   display: grid;
   grid-template-columns: repeat(4, var(--hit));
   gap: 12px;

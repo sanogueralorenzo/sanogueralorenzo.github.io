@@ -17,9 +17,9 @@ After installing a new build, restart the host. Open tabs automatically reload c
 
 For a phone, connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link in your phone browser. For an installed web app, add the site to your home screen and paste a fresh link inside it.
 
-Chats open on the latest three exchanges. Scroll up to load earlier messages. Tap the microphone to dictate. Typing or attaching a file replaces the microphone with **Send**. To call Codex, choose **Call** in the mobile menu or use the phone in the desktop header. Speak over a reply to interrupt it. Use the image button to preview and send a photo to the call’s chat. The mic mutes while you pick a photo and returns to its previous state. Mute the speaker to read replies in the current chat view while keeping the mic on. Hang up with the red button or Escape. Switching chats or leaving the page ends the call.
+Chats open on the latest three exchanges. Scroll up to load earlier messages. Tap the microphone to dictate. Typing or attaching a file replaces the microphone with **Send**. To call Codex, choose **Call** in the four-square menu beside the message box. Speak over a reply to interrupt it. Use the image button to preview and send a photo to the call’s chat. The mic mutes while you pick a photo and returns to its previous state. Mute the speaker to read replies in the current chat view while keeping the mic on. Hang up with the red button or Escape. Switching chats or leaving the page ends the call.
 
-On desktop, start typing to focus the message box. Open **Chats** from the composer, the four-square menu on mobile, or Cmd/Ctrl+K. Use the arrow keys and Enter to select a result. Choose **New chat** to pick a project, then a provider if you have more than one. Choose **Settings → Latest chat** to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
+On desktop, start typing to focus the message box. Open **Chats** from the four-square menu or press Cmd/Ctrl+K. Use the arrow keys and Enter to select a result. Choose **New chat** to pick a project, then a provider if you have more than one. Choose **Settings → Latest chat** to return to the latest chat. Switching chats keeps drafts separate in this tab. Only the visible draft is saved for reload.
 
 Agent automatically names new Codex chats from the first message, goal or voice transcript. Codex saves the title.
 
@@ -39,7 +39,7 @@ Calls use the experimental Codex WebRTC protocol and require ChatGPT sign-in. On
 
 Enable result and approval notifications in Settings on each device. On iPhone or iPad, open Agent from the Home Screen first.
 
-Use the paperclip beside the message box or **Attach** in the mobile menu to add a photo, video, file or audio recording. The mic dictates through ChatGPT with your Codex login. Tap the arrow to send or **×** to cancel. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
+Choose **Attach** in the four-square menu to add a photo, video, file or audio recording. On desktop you can also drag a file into the conversation. The mic dictates through ChatGPT with your Codex login. Tap the arrow to send or **×** to cancel. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
 
 Tap a video attachment or local video link to play it inline. File links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. Use **Open on Mac** in the local browser, or download and share on supported devices. Playback links expire after an hour. Reopen the file to renew one.
 

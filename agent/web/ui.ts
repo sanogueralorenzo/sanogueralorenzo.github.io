@@ -2,7 +2,6 @@ import type { Thread } from './connection'
 import { createElement, X, type IconNode } from 'lucide'
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
-export const mobile = matchMedia('(max-width: 599px), (pointer: coarse)')
 export function el<K extends keyof HTMLElementTagNameMap>(name: K, cls = '', text = '') {
   const element = document.createElement(name)
   element.className = cls

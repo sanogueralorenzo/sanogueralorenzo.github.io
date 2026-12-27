@@ -204,6 +204,7 @@ input::placeholder {
   padding-bottom: 6px;
 }
 dialog {
+  margin: auto auto max(12px, env(safe-area-inset-bottom));
   inset-block: var(--top) calc(100% - var(--screen) - var(--top));
   color: inherit;
   background: var(--paper);
@@ -239,8 +240,8 @@ dialog::backdrop {
   margin: 4px auto 4px 0;
 }
 .title button {
-  min-height: var(--hit);
-  min-width: var(--hit);
+  min-height: 44px;
+  min-width: 44px;
   border-radius: 24px;
 }
 #sheet p {
