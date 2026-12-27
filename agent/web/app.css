@@ -898,12 +898,12 @@ input::placeholder {
 #record:has(.hangup) {
   --hit: 44px;
   display: grid;
-  grid-template-columns: repeat(3, var(--hit));
+  grid-template-columns: repeat(4, var(--hit));
   gap: 12px;
   padding-inline: 4px;
 }
 #record [role=status] {
-  grid-column: span 2;
+  grid-column: 1 / -2;
   display: grid;
   place-items: center;
 }

@@ -1,7 +1,7 @@
 import { ArrowDown } from 'lucide'
 import { api, type Row } from './connection'
 import { message } from './messages'
-import { $, dialog, icon, toast } from './ui'
+import { $, dialog, el, icon, toast } from './ui'
 
 const main = $('main')
 const conversation = $('#conversation')
@@ -23,6 +23,20 @@ function updateScroll() {
 export function bottom() {
   main.scrollTop = main.scrollHeight
   updateScroll()
+}
+
+export function voiceReply(reply: HTMLElement | undefined, text: string) {
+  const follow = nearBottom()
+  if (!reply?.isConnected) {
+    $('#empty').hidden = true
+    conversation.hidden = false
+    reply = el('p', 'answer')
+    current.append(reply)
+  }
+  reply.append(text)
+  if (follow) bottom()
+  else updateScroll()
+  return reply
 }
 
 async function loadEarlier(limit?: number) {
@@ -50,6 +64,10 @@ async function loadEarlier(limit?: number) {
 }
 
 export function renderConversation(row: Row | undefined, previous: Row | undefined, force: boolean) {
+  if (!row && !previous && !force && current.childElementCount) {
+    $('#empty').hidden = true
+    return
+  }
   conversation.hidden = !row
   if (!row) {
     history = undefined
@@ -66,7 +84,7 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
   const follow = switched || force || nearBottom()
   if (changed) {
     if (!switched && previous?.state === 'ready' && row.previous === previous.id && current.firstElementChild) {
-      past.append(current.firstElementChild)
+      past.append(...current.children)
     } else {
       past.replaceChildren()
       history = { before: row.id, more: row.earlier, loading: false }
@@ -77,7 +95,9 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
   if (previous !== row) {
     const old = changed ? undefined : current.querySelector('article') || undefined
     const parent = previous?.id === row.parent ? previous : undefined
-    current.replaceChildren(message(row, parent, old, !updated))
+    const article = message(row, parent, old, !updated)
+    if (old) old.replaceWith(article)
+    else current.replaceChildren(article)
   }
   if (follow && (previous !== row || force)) {
     bottom()
