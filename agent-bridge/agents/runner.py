@@ -25,11 +25,6 @@ def diagnostics(stream: BinaryIO, tail: bytearray) -> None:
 
 
 def stop(process: subprocess.Popen[bytes]) -> None:
-    if process.stdin:
-        try:
-            process.stdin.close()
-        except BrokenPipeError:
-            pass
     if process.stdout:
         process.stdout.close()
     if process.returncode is not None:
@@ -46,12 +41,9 @@ def stop(process: subprocess.Popen[bytes]) -> None:
 
 
 @contextmanager
-def runner(provider: str, command: list[str], *, interactive: bool = False) -> Iterator[subprocess.Popen[bytes]]:
+def runner(provider: str, command: list[str]) -> Iterator[subprocess.Popen[bytes]]:
     try:
-        process = subprocess.Popen(
-            command, stdin=subprocess.PIPE if interactive else None,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        )
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except FileNotFoundError:
         raise HookError("missing_cli", provider) from None
     tail = bytearray()
@@ -60,7 +52,7 @@ def runner(provider: str, command: list[str], *, interactive: bool = False) -> I
     failed = False
     try:
         yield process
-    except (EOFError, BrokenPipeError):
+    except EOFError:
         failed = True
     except HookError as error:
         if error.code != "command_failed":
@@ -73,6 +65,13 @@ def runner(provider: str, command: list[str], *, interactive: bool = False) -> I
             process.stderr.close()
     if failed or process.returncode:
         raise classify(tail.decode(errors="replace"), provider)
+
+
+def is_uuid(value: str) -> bool:
+    try:
+        return str(UUID(value)) == value.lower()
+    except ValueError:
+        return False
 
 
 def validate_session(provider: str, session: str, expected: str | None) -> None:
@@ -90,12 +89,9 @@ def reply(provider: str, response: Reply, expected: str | None) -> None:
     if len(answer) > ANSWER_LIMIT:
         raise HookError("output_limit", provider)
     result = {"session_id": session, "answer": answer}
-    try:
-        if str(UUID(session)) == session.lower():
-            prefix = "codex://threads/" if provider == "Codex" else "claude://resume?session="
-            result["chat_url"] = prefix + session
-    except ValueError:
-        pass
+    if is_uuid(session):
+        prefix = "codex://threads/" if provider == "Codex" else "claude://resume?session="
+        result["chat_url"] = prefix + session
     print(json.dumps(result))
 
 

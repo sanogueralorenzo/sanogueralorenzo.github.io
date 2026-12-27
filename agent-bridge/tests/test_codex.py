@@ -17,35 +17,23 @@ session = "00000000-0000-4000-8000-000000000001"
 mode = (root / "mode").read_text()
 def send(value):
     print(json.dumps(value), flush=True)
-for line in sys.stdin:
-    message = json.loads(line)
-    with (root / "requests.jsonl").open("a") as log:
-        log.write(json.dumps(message) + "\n")
-    method = message["method"]
-    if "id" not in message:
-        continue
-    if method == "initialize":
-        result = {}
-    elif method in ("thread/start", "thread/resume"):
-        if mode == "busy":
-            send({"id": message["id"], "error": {"code": -32600, "message": "thread already has an active writer fixture-private-secret"}})
-            continue
-        result = {"thread": {"id": session}}
-    elif method == "turn/start":
-        if mode == "slow":
-            while not (root / "release").exists():
-                time.sleep(.01)
-        result = {"turn": {"id": "test-turn"}}
-        send({"id": message["id"], "result": result})
-        if mode == "approval":
-            send({"id": "approval-request", "method": "item/commandExecution/requestApproval", "params": {"threadId": session}})
-            continue
+(root / "request").write_text(json.dumps([sys.argv[1:], os.getcwd(), sys.stdin.read()]))
+if mode == "busy":
+    print("thread already has an active writer fixture-private-secret", file=sys.stderr)
+else:
+    send({"type": "thread.started", "thread_id": session})
+    if mode == "slow":
+        while not (root / "release").exists():
+            time.sleep(.01)
+    send({"type": "turn.started"})
+    if mode == "approval":
+        send({"type": "turn.failed", "error": {"message": "approval required fixture-private-secret"}})
+    else:
         for phase, text in [("commentary", "Do not post progress"), ("final_answer", "fixture answer")]:
-            send({"method": "item/completed", "params": {"threadId": session, "turnId": "test-turn", "item": {"type": "agentMessage", "phase": phase, "text": text}}})
-        send({"method": "turn/completed", "params": {"threadId": session, "turn": {"id": "test-turn", "status": "completed"}}})
-        continue
-    send({"id": message["id"], "result": result})
+            send({"type": "item.completed", "item": {"type": "agent_message", "phase": phase, "text": text}})
+        send({"type": "turn.completed"})
 (root / "closed").write_text(str(os.getpid()))
+sys.exit(int(mode in ("busy", "approval")))
 '''
 
 
@@ -82,27 +70,22 @@ class CodexTests(unittest.TestCase):
     def test_start_and_resume_keep_cwd_identity_and_only_the_final_answer(self):
         for session in (None, SESSION):
             with self.subTest(session=session):
-                (self.root / "requests.jsonl").unlink(missing_ok=True)
                 result, reply = self.run_adapter(session=session)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(reply, {"session_id": SESSION, "answer": "fixture answer", "chat_url": f"codex://threads/{SESSION}"})
-                requests = [json.loads(line) for line in (self.root / "requests.jsonl").read_text().splitlines()]
-                self.assertEqual(requests[0]["params"]["clientInfo"]["name"], "agent_bridge")
-                start = requests[2]
-                self.assertEqual(start["method"], "thread/resume" if session else "thread/start")
-                expected = {"cwd": str(self.workspace)}
+                args, cwd, prompt = json.loads((self.root / "request").read_text())
+                expected = ["exec", "-C", str(self.workspace), "--json"]
                 if session:
-                    expected.update(threadId=SESSION, excludeTurns=True)
-                self.assertEqual(start["params"], expected)
-                self.assertEqual(requests[3]["params"]["cwd"], str(self.workspace))
-                self.assertEqual(requests[3]["params"]["threadId"], SESSION)
+                    expected.extend(["resume", SESSION])
+                self.assertEqual(args, expected + ["-"])
+                self.assertEqual(cwd, str(self.workspace))
+                self.assertEqual(prompt, "fixture request")
 
     def test_busy_session_reports_actionable_error_without_starting_another_turn(self):
         result, reply = self.run_adapter(mode="busy", session=SESSION)
         self.assertEqual(result.returncode, 1)
         self.assertEqual(reply["error"], {"code": "session_busy", "provider": "Codex"})
-        requests = (self.root / "requests.jsonl").read_text().splitlines()
-        self.assertNotIn("turn/start", [json.loads(line)["method"] for line in requests])
+        self.assertEqual(len(result.stdout.splitlines()), 1)
 
     def test_session_is_flushed_while_turn_start_is_still_pending(self):
         import select
@@ -130,12 +113,12 @@ class CodexTests(unittest.TestCase):
                 process.kill()
             process.communicate(timeout=10)
 
-    def test_approval_request_stops_runner_without_auto_approving(self):
+    def test_explicit_approval_failure_is_reported_without_auto_approving(self):
         result, reply = self.run_adapter(mode="approval")
         self.assertEqual(result.returncode, 1)
         self.assertEqual(reply["error"]["code"], "permission_required")
-        requests = [json.loads(line) for line in (self.root / "requests.jsonl").read_text().splitlines()]
-        self.assertTrue(all("approval-request" != item.get("id") for item in requests))
+        args, _, _ = json.loads((self.root / "request").read_text())
+        self.assertEqual(args, ["exec", "-C", str(self.workspace), "--json", "-"])
 
 
 if __name__ == "__main__":

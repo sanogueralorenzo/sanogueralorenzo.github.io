@@ -35,8 +35,8 @@ exit nonzero and optionally emit a final JSON error such as
 The bridge uses known error codes to produce safe, actionable messages and never
 posts raw process output. See [error codes](../bridge/src/agent/errors.rs).
 
-The included Codex adapter runs one turn through a private stdio app-server and
-closes it before returning so you can continue in the Codex app. It skips
-streaming deltas, returns only the final answer and sets the selected directory
-on both the chat and turn. Claude uses its native CLI with
-`--resume` for follow-ups. Both preserve native model and permission settings.
+The Codex adapter runs `codex exec --json` in the selected Git checkout and uses
+`codex exec resume` with the saved thread ID for follow-ups. It forwards only
+the final answer. Use the reply link to open the thread in the desktop app.
+Exec can report a successful turn even when a tool was denied approval.
+Claude uses `claude -p --output-format json` with `--resume` for follow-ups.

@@ -15,6 +15,7 @@ def classify(output: str, provider: str) -> HookError:
     text = output.lower()
     text = re.sub(r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", "", text)
     for code, markers in [
+        ("repository_required", ("not inside a trusted directory",)),
         (
             "session_busy",
             ("already has an active writer", "conversation is open in another"),

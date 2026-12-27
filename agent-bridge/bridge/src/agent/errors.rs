@@ -19,6 +19,7 @@ impl HookError {
         let message = match code {
             "auth_required" => format!("{provider} login expired or is missing. Run `{login}` on your computer, then send a new request."),
             "usage_limit" => format!("{provider} reached a usage or rate limit. Check your CLI account and retry later."),
+            "repository_required" => format!("{provider} requires a Git repository. Choose a project inside a Git checkout."),
             "permission_required" => format!("{provider} needs approval. Open the CLI on your computer to approve the operation, then send a new request."),
             "missing_cli" => format!("{provider} CLI was not found. Install it and run `agent-bridge setup`."),
             "timeout" => format!("{provider} did not respond to a control request. Check the CLI and local bridge, then retry."),
