@@ -1,10 +1,10 @@
-import { ArrowUp, Mic, Phone } from 'lucide'
+import { ArrowUp, Mic, Paperclip, Phone } from 'lucide'
 import { attachments, sharedDraft } from './attachments'
 import { bindInput, touch } from './input'
 import { api } from '../connection'
 import type { Route, Row } from '../chats/types'
 import { deliver, sharedFile } from '../delivery'
-import { bindSession, currentDraft, finishSend, followSession, restoreFile, saveDraft, switchDraft } from './drafts'
+import { bindSession, changeRoute, currentDraft, finishSend, followSession, restoreFile, saveDraft, switchDraft } from './drafts'
 import { capture, endCall, type Mode } from '../voice'
 import { $, button, icon, toast, dialog } from '../ui'
 
@@ -62,6 +62,12 @@ export function newChat(route: Route) {
   openDraft(route)
   text.focus({ preventScroll: true })
 }
+export function changeProject(route: Route) {
+  changeRoute(route)
+  showDraft()
+  targetChanged()
+  text.focus({ preventScroll: true })
+}
 async function submit() {
   const owner = currentDraft()
   if (owner.sending || (!owner.text.trim() && !owner.file)) return
@@ -97,10 +103,6 @@ async function submit() {
     }
   }
 }
-export function attachmentBar() {
-  return files.bar(() => voice('attach'))
-}
-
 async function voice(mode: Mode) {
   const owner = currentDraft()
   if (owner.sending) return
@@ -132,6 +134,12 @@ async function voice(mode: Mode) {
 }
 export async function initComposer(share: string | null, onTarget: () => void) {
   targetChanged = onTarget
+  icon($('#attach'), 'Attach', Paperclip)
+  const tray = $('#attachment-actions')
+  tray.append(files.bar(() => voice('attach')))
+  tray.onclick = event => {
+    if (event.target instanceof Element && event.target.closest('button')) tray.hidePopover()
+  }
   icon(mic, 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)
   showDraft()

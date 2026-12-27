@@ -1,12 +1,12 @@
 #thread {
   --icon-size: var(--icon-small);
-  flex: 0 0 100%;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-width: 0;
   border-bottom: 1px solid var(--edge);
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 #thread > * {
   display: flex;
@@ -27,9 +27,10 @@
   font-size: 13px;
   font-weight: 600;
 }
-#thread .provider-icon {
-  width: var(--icon-size);
-  height: var(--icon-size);
+#thread .provider-icon,
+.recents .provider-icon {
+  width: var(--icon-small);
+  height: var(--icon-small);
 }
 .model-setting {
   display: flex;
@@ -61,6 +62,8 @@
   scale: 1.25;
 }
 #choose-project {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   margin-top: 18px;
   color: var(--accent);
   background: var(--soft-accent);
@@ -112,7 +115,8 @@
   left: calc(50% + 5px);
   box-shadow: 0 0 0 2px var(--paper);
 }
-body:has(#chat-actions:popover-open) #compose [popovertarget] {
+body:has(#chat-actions:popover-open) #switch-chat,
+body:has(#attachment-actions:popover-open) #attach {
   color: var(--accent);
   background-color: var(--soft-accent);
 }
@@ -126,36 +130,52 @@ dialog:has(.chat-list) {
   max-height: calc(var(--screen) - 34px);
   padding: 10px;
 }
-#chat-actions {
-  position-anchor: --dock;
-  inset: auto auto calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom)) 12px;
-  left: anchor(left);
-  bottom: min(calc(anchor(top) + 8px), calc(100% - var(--top) - 128px - env(safe-area-inset-top)));
-  margin: 0;
-  width: min(360px, calc(100% - 24px));
-  padding: 5px;
-  background: var(--paper);
-  border: 1px solid var(--edge);
-  border-radius: 22px;
-  box-shadow: 0 4px 22px #16130f1f;
-}
 #chat-actions:popover-open {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  width: min(366px, calc(100% - 24px));
+  padding-inline: 7px;
 }
-#chat-actions > button {
+.chat-list.recents {
+  max-height: 132px;
+}
+.recents > button {
+  height: 44px;
+  gap: 9px;
+  padding-inline: 10px;
+}
+.recents .thread-label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex: 1;
+}
+.recents .thread-info {
+  margin: 0;
+  flex-shrink: 0;
+  max-width: 36%;
+}
+.chat-tools {
+  display: flex;
+  flex: none;
+  padding-top: 3px;
+}
+.recents:not(:empty) + .chat-tools {
+  border-top: 1px solid var(--edge);
+  margin-top: 2px;
+}
+.short .chat-tools button {
+  min-height: 46px;
+  gap: 0;
+}
+.chat-tools button {
   flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-height: 52px;
   padding: 4px 0;
   font-size: var(--caption);
   color: var(--ink);
-}
-#chat-actions:has(.attachments) > button {
-  flex: none;
-  width: 44px;
 }
 .title:has(.chat-search) {
   order: 1;

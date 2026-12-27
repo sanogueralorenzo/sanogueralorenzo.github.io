@@ -19,8 +19,12 @@ export function currentDraft() {
   return draft
 }
 
+function routeKey(route: Route) {
+  return `new:${route.provider}/${route.project}`
+}
+
 function destination({ route, session }: Draft) {
-  return route ? `new:${route.provider}/${route.project}` : session
+  return route ? routeKey(route) : session
 }
 
 function unsent(d: Draft) {
@@ -51,6 +55,22 @@ function draftFor(session: string) {
 export function hasDraft(session: string) {
   const entry = draftFor(session)
   return !!(entry?.text || entry?.file)
+}
+
+export function newDrafts() {
+  return Array.from(parked.values()).flatMap(({ route, text, file }) => {
+    const label = text.trim().slice(0, 100) || file?.name
+    return route && label ? [{ route, label }] : []
+  })
+}
+
+export function changeRoute(route: Route) {
+  if (!draft.route || draft.sending) throw Error('Wait for the message to finish sending.')
+  if (!unsent(draft)) return switchDraft(route)
+  if (parked.has(routeKey(route)))
+    throw Error('That destination already has a draft. Open it in Chats.')
+  draft.route = route
+  draft.request = undefined
 }
 
 export function hasParkedDrafts() {

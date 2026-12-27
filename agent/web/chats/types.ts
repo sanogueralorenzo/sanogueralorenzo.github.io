@@ -31,4 +31,6 @@ export type Row = Thread & {
   recovery: { id: string; text: string } | null
 }
 
-export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>
+export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'> & {
+  preview?: Pick<Thread, 'title' | 'project'>
+}

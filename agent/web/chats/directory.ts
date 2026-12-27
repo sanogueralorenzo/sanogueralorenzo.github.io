@@ -1,58 +1,15 @@
-import { ChevronRight, Clock3, Pencil, PinOff, Plus, Search, SquarePen, createElement } from 'lucide'
+import { ChevronRight, PinOff, Plus, Search, SquarePen, createElement } from 'lucide'
 import { api } from '../connection'
-import type { Row, Shortcut } from './types'
-import { selectChat } from '../composer'
-import { hasDraft } from '../composer/drafts'
+import { newChat } from '../composer'
+import type { Shortcut } from './types'
+import { age, shortcut, type Chat } from './shortcuts'
 import { $, button, dialog, el, sheet, toast } from '../ui'
-import { projectLabel, threadButton } from './labels'
+import { projectLabel } from './labels'
 import { isUnread } from './unread'
 import { pickDestination } from './newChat'
 import type { Chats, ChangePin } from './index'
 
-type Chat = Shortcut & { configuredProject?: boolean; working?: boolean }
 export type Directory = { items: Chat[]; incomplete: boolean }
-
-function age(updated: number) {
-  const minutes = Math.floor((Date.now() - updated) / 60000)
-  if (minutes < 1) return 'now'
-  if (minutes < 60) return minutes + 'm'
-  if (minutes < 1440) return Math.floor(minutes / 60) + 'h'
-  return Math.floor(minutes / 1440) + 'd'
-}
-
-function shortcut(item: Chat, current?: Row) {
-  const open = threadButton(item.key, item, () => {
-    dialog.close()
-    selectChat(item.key)
-  })
-  open.dataset.focusKey = 'chat:' + item.key
-  if (item.key === current?.session) open.setAttribute('aria-current', 'true')
-  const meta = el('small', 'chat-meta')
-  if (current?.session !== item.key && isUnread(item.key, item.unread)) {
-    const dot = el('span', 'unread-dot')
-    dot.setAttribute('role', 'img')
-    dot.setAttribute('aria-label', 'Unread')
-    meta.append(dot)
-  }
-  const state = item.working ? 'Working' : hasDraft(item.key) ? 'Draft' : ''
-  if (state) {
-    const mark = createElement(state === 'Working' ? Clock3 : Pencil)
-    mark.removeAttribute('aria-hidden')
-    mark.setAttribute('role', 'img')
-    mark.setAttribute('aria-label', state)
-    meta.title = state
-    meta.append(mark)
-  }
-  if (item.updated) {
-    const time = el('time', '', age(item.updated))
-    const date = new Date(item.updated)
-    time.dateTime = date.toISOString()
-    time.title = date.toLocaleString()
-    meta.append(time)
-  }
-  open.append(meta)
-  return open
-}
 
 function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number, items: Chat[] = []) {
   const chats = new Map(items.map(item => [item.key, item]))
@@ -139,7 +96,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
     if (!destinations) return toast('Waiting for Agent to connect.')
     const scroll = list.scrollTop
     const trigger = document.activeElement
-    pickDestination(destinations, () => {
+    pickDestination(destinations, newChat, () => {
       show()
       list.scrollTop = scroll
       if (trigger instanceof HTMLButtonElement && trigger.isConnected) trigger.focus({ preventScroll: true })
@@ -228,10 +185,10 @@ export function openChats(read: () => Chats, change: ChangePin) {
     if (focused) list.querySelector<HTMLElement>('[data-focus-key="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true })
   }
 
-  const newChat = button('New chat', () => create(), SquarePen)
+  const createChat = button('New chat', () => create(), SquarePen)
   function show() {
     const title = sheet('Chats', list)
-    title.lastElementChild!.before(field, newChat)
+    title.lastElementChild!.before(field, createChat)
     if (matchMedia('(pointer: fine)').matches) search.focus({ preventScroll: true })
   }
   function refreshList() {

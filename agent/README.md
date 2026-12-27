@@ -41,7 +41,8 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Chat
 
-- Open the four-square menu and tap the title to switch chats, or press Cmd/Ctrl+K. Tap the model to change Codex settings for that chat. Claude details are read-only.
+- Tap **Chats** for recent conversations, drafts and call controls. Use **All chats** or Cmd/Ctrl+K to search. Tap the model to change Codex settings for that chat. Claude details are read-only.
+- With an empty input, tap **New chat** to reuse the current project and provider. Tap the project on the blank screen to change either. Unconfigured folders open the project picker.
 - Use **Settings** to pin a chat. Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag.
 - Tap a reply for progress updates. **Stop** interrupts the turn. Tap a queued message to edit it, use the gold arrow to steer, or **×** to dismiss.
 - Send `/goal` followed by an objective. Edit, pause or remove the goal above the composer. Use `/goal` alone to check its status.
@@ -49,7 +50,7 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Voice
 
-Tap the microphone to dictate or choose **Call** in the four-square menu. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
+Tap the microphone to dictate or choose **Call** in **Chats**. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
 
 Run `agent voice` for the latest Codex chat in the current folder or `agent voice <thread-id>` for a specific chat. Press Ctrl+C to hang up. CLI audio requires macOS 14+ with Xcode Command Line Tools or Linux with `pacat` (PulseAudio or PipeWire).
 

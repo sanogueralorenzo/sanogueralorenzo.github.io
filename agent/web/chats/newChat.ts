@@ -1,10 +1,50 @@
-import { ArrowLeft, ChevronRight, Folder, House, createElement } from 'lucide'
-import type { Destinations } from './types'
-import { newChat } from '../composer'
-import { button, dialog, el, sheet } from '../ui'
+import { ArrowLeft, ChevronRight, Folder, House, SquarePen, createElement } from 'lucide'
+import type { Chats } from './index'
+import type { Destinations, Route, Row } from './types'
+import { changeProject, newChat, newChatRoute } from '../composer'
+import { $, button, dialog, el, icon, sheet, toast } from '../ui'
 import { projectLabel, providerBadge } from './labels'
 
-export function pickDestination(options: Destinations, back?: () => void, folder?: string) {
+export function newChatControls(read: () => Chats) {
+  const choose = $('#choose-project')
+  const quick = $('#new-chat')
+  function chooseProject() {
+    const { destinations } = read()
+    if (!destinations) return toast('Waiting for Agent to connect.')
+    pickDestination(destinations, newChatRoute() ? changeProject : newChat)
+  }
+  function start() {
+    const { current } = read()
+    if (!current || (!current.configuredProject && current.project !== '~')) return chooseProject()
+    newChat({ provider: current.session.split(':')[0], project: current.project })
+  }
+
+  choose.onclick = chooseProject
+  icon(quick, 'New chat', SquarePen)
+  quick.onclick = start
+  const create = button('New chat', start, SquarePen, true)
+  const change = button('Change', chooseProject, Folder, true)
+  change.ariaLabel = change.title = 'Change project or provider'
+
+  function render(current?: Row, route?: Route, destinations?: Destinations) {
+    quick.hidden = !current
+    change.hidden = !route
+    create.hidden = !!route
+    choose.hidden = !!current || !destinations
+    if (choose.hidden) return
+    if (route) {
+      const { icon: logo, label } = providerBadge(route.provider)
+      choose.replaceChildren(logo, projectLabel(route.project) + ' · ' + label)
+      choose.ariaLabel = choose.title = 'Change project or provider · ' + choose.textContent
+    } else {
+      icon(choose, 'Choose a project', Folder)
+      choose.append('Choose a project')
+    }
+  }
+  return { create, change, render }
+}
+
+export function pickDestination(options: Destinations, select: (route: Route) => void, back?: () => void, folder?: string) {
   function show(title: string, list: HTMLElement, previous?: () => void) {
     const header = sheet(title, list)
     if (previous) header.prepend(button('Back', previous, ArrowLeft))
@@ -13,7 +53,7 @@ export function pickDestination(options: Destinations, back?: () => void, folder
   function providers(project: string, previous?: () => void) {
     function start(provider: string) {
       dialog.close()
-      newChat({ provider, project })
+      select({ provider, project })
     }
     if (options.providers.length === 1) return start(options.provider)
     const list = el('div', 'chat-list destinations')

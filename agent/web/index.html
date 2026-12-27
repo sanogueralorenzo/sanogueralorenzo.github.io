@@ -54,6 +54,8 @@
               aria-label="Message Agent"
               maxlength="32000"
             ></textarea>
+            <button type="button" id="new-chat" hidden></button>
+            <button type="button" id="attach" popovertarget="attachment-actions"></button>
             <button type="button" class="primary" id="mic" aria-label="Dictate"></button>
             <button class="primary" id="send" aria-label="Send" hidden></button>
           </div>
@@ -61,7 +63,8 @@
         </form>
       </div>
     </footer>
-    <div id="chat-actions" popover role="group" aria-label="Chat actions"></div>
+    <div id="chat-actions" class="composer-menu" popover role="group" aria-label="Chat actions"></div>
+    <div id="attachment-actions" class="composer-menu" popover></div>
     <dialog aria-labelledby="sheet-title"><div id="sheet"></div><div id="notice" role="alert" hidden></div></dialog>
     <div id="toast" role="alert" hidden></div>
   </body>
