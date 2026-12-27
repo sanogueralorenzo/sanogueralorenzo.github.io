@@ -17,7 +17,9 @@ export function toast(error: unknown) {
   timer = window.setTimeout(() => (t.hidden = true), 5000)
 }
 export function icon(node: HTMLElement, label: string, symbol: IconNode) {
-  node.replaceChildren(createElement(symbol))
+  const svg = createElement(symbol)
+  if (symbol === X) svg.setAttribute('viewBox', '2 2 20 20')
+  node.replaceChildren(svg)
   node.setAttribute('aria-label', label)
   node.title = label
 }

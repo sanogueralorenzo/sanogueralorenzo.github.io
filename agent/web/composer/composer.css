@@ -74,7 +74,10 @@
 }
 .activity-text + button:not(:last-child) {
   justify-content: flex-end;
-  padding-inline-end: 7px;
+  padding-inline-end: calc(17px - var(--icon-size) / 2);
+}
+.goal-toggle {
+  --icon-size: var(--icon-small);
 }
 #activity .steer svg {
   color: light-dark(#996600, #f5c451);

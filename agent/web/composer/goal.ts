@@ -1,7 +1,8 @@
-import { Pause, Play, Target, X, createElement } from 'lucide'
+import { Play, Target, X, createElement, type IconNode } from 'lucide'
 import { api, type Goal } from '../connection'
 import { button, confirmAction, dialog, el, sheet } from '../ui'
 
+const pause: IconNode = [['path', { d: 'M7 3v18M17 3v18' }]]
 const labels: Record<string, string> = {
   paused: 'Paused',
   blocked: 'Blocked',
@@ -22,8 +23,9 @@ export function goalControls(id: string, goal: Goal) {
   const toggle = button(
     active ? 'Pause goal' : 'Resume goal',
     () => change(active ? 'pauseGoal' : 'resumeGoal'),
-    active ? Pause : Play,
+    active ? pause : Play,
   )
+  toggle.className = 'goal-toggle'
   const remove = button('Remove goal', () =>
     confirmAction('Remove goal', 'Codex will stop pursuing this goal. The current turn can still finish.', () => change('clearGoal')),
     X,
