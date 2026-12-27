@@ -126,9 +126,11 @@ document.addEventListener('keydown', event => {
   if (event.target !== document.body && event.target !== main) return
   if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) void loadEarlier()
 })
-new ResizeObserver(() => {
+const resize = new ResizeObserver(() => {
   if (jump.hidden && history) bottom()
   else updateScroll()
-}).observe(main)
+})
+resize.observe(main)
+resize.observe(conversation)
 icon(jump, 'Latest messages', ArrowDown)
 jump.onclick = bottom

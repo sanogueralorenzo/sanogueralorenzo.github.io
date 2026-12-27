@@ -30,6 +30,12 @@ function mediaFrame(kind: Kind) {
   return frame
 }
 
+function sizeFrame(frame: HTMLElement, width: number, height: number) {
+  if (width <= 0 || height <= 0 || !Number.isSafeInteger(width) || !Number.isSafeInteger(height)) return
+  frame.style.setProperty('--ratio', String(width / height))
+  frame.style.setProperty('--image-width', width + 'px')
+}
+
 function player(media: HTMLMediaElement, label: string, frame: HTMLElement) {
   media.preload = 'metadata'
   media.setAttribute('aria-label', label)
@@ -54,6 +60,7 @@ export function inlineMedia(kind: Kind, url: string, label: string, frame = medi
     media.alt = label
     media.loading = 'lazy'
     media.referrerPolicy = 'no-referrer'
+    media.onload = () => sizeFrame(frame, media.naturalWidth, media.naturalHeight)
     const preview = button('', () => expand(media))
     preview.className = 'thumbnail'
     preview.setAttribute('aria-label', label ? 'Open image: ' + label : 'Open image')
@@ -82,8 +89,7 @@ export function mediaLink(path: string, label = '', embedded = false) {
   const frame = mediaFrame(kind)
   const width = Number(url.searchParams.get('width') || url.searchParams.get('w'))
   const height = Number(url.searchParams.get('height') || url.searchParams.get('h'))
-  if (width > 0 && height > 0 && Number.isSafeInteger(width) && Number.isSafeInteger(height))
-    frame.style.setProperty('--ratio', String(width / height))
+  sizeFrame(frame, width, height)
   const load = button('', () => inlineMedia(kind, url.href, label || kind, frame))
   load.className = 'load-media'
   load.title = label || url.href
