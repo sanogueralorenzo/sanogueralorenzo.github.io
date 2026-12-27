@@ -4,14 +4,14 @@ import {
 } from 'lucide'
 import type { Row } from '../connection'
 import { attachmentBar, call, cancel, newChatRoute, selectChat } from '../composer'
-import { $, button, dialog, icon, sheet, threadButton, threadLabel, toast } from '../ui'
+import { $, button, dialog, icon, sheet, threadButton, toast } from '../ui'
+import { renderHeader } from './header'
 import { isUnread } from './unread'
 import { pickDestination } from './newChat'
 import { openSettings } from './settings'
 import type { Chats, ChangePin } from './index'
 
 const active = $('#active')
-const thread = $('#thread')
 const switchChat = $<HTMLButtonElement>('#switch-chat')
 const menu = $('#chat-actions')
 const choose = $('#choose-project')
@@ -98,13 +98,7 @@ export function navigation(read: () => Chats, openChats: () => void, change: Cha
       target.ariaDescription = unread ? 'Unread replies' : null
     }
     const route = newChatRoute()
-    if (selected) {
-      if (selected.session !== previous?.session || selected.title !== previous.title || selected.project !== previous.project)
-        thread.replaceChildren(...threadLabel(selected.session, selected))
-    } else if (route) {
-      thread.replaceChildren(...threadLabel(route.provider, { title: 'New chat', project: route.project }))
-    } else thread.replaceChildren()
+    renderHeader(selected, previous, route)
     choose.hidden = !!selected || !!route || !destinations
-    thread.hidden = !selected && !route
   }
 }

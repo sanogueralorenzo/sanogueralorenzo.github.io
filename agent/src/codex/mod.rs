@@ -7,7 +7,10 @@ mod rpc;
 mod titles;
 pub use rpc::Rejected;
 
-use crate::{Host, now, turn::Approval};
+use crate::{
+    Host, now,
+    turn::{Approval, ModelSettings},
+};
 use history::{Failure, Item};
 
 use serde::Deserialize;
@@ -31,6 +34,7 @@ struct EventTurn {
 struct Event {
     thread_id: String,
     thread_name: Option<String>,
+    thread_settings: Option<ModelSettings>,
     read_state: Option<read::ReadState>,
     goal: Option<goals::Goal>,
     turn: Option<EventTurn>,
@@ -95,6 +99,12 @@ impl Codex {
                 return;
             }
             "thread/queue/changed" => return host.refresh_queue(&key),
+            "thread/settings/updated" => {
+                if let Some(settings) = p.thread_settings {
+                    host.store.lock().set_model(&key, &settings);
+                }
+                return;
+            }
             _ => {}
         }
         let mut store = host.store.lock();

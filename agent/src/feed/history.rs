@@ -93,21 +93,17 @@ impl Store {
                 && prev.turn == row.turn
             {
                 if !prev.active() || row.active() {
+                    if session.settings.model.is_some() {
+                        self.set_model(key, &session.settings);
+                    }
                     return;
                 }
                 row.id.clone_from(&prev.id);
                 row.seq = prev.seq;
             }
             row.goal = goal.clone();
-            let title = if session.title.is_empty() {
-                crate::turn::title(&row.text)
-            } else {
-                session.title.clone()
-            };
-            self.threads.insert(
-                key.clone(),
-                row.thread(local, title, session.unread.clone()),
-            );
+            self.threads
+                .insert(key.clone(), row.thread(local, &session));
             self.feed.latest.insert(key.clone(), row.id.clone());
             row.revision = self.notify();
             row.answered = row.revision;
@@ -151,10 +147,11 @@ impl Host {
             Ok((turns, next, goal))
         } else {
             let config = &self.config.providers[provider];
-            let (turns, next, cwd, title) = claude::turns(&config.home, id, cursor, limit).await?;
-            session.title = title;
-            if !cwd.is_empty() {
-                session.cwd = cwd;
+            let (turns, next, details) = claude::turns(&config.home, id, cursor, limit).await?;
+            session.title = details.title;
+            session.settings = details.settings;
+            if !details.cwd.is_empty() {
+                session.cwd = details.cwd;
             }
             Ok((turns, next, None))
         }

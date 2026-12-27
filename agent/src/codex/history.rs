@@ -3,7 +3,7 @@ use super::{
     read::ReadState,
     rpc::{Page, Rejected},
 };
-use crate::turn::{Image, Session, Turn};
+use crate::turn::{Image, ModelSettings, Session, Turn};
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 use serde_json::json;
@@ -26,6 +26,8 @@ struct Summary {
 #[derive(Deserialize)]
 struct ThreadReply {
     thread: Summary,
+    #[serde(flatten)]
+    settings: ModelSettings,
 }
 
 #[derive(Deserialize)]
@@ -155,6 +157,8 @@ struct Listed {
     cwd: String,
     updated_at: u64,
     parent_thread_id: Option<String>,
+    #[serde(flatten)]
+    settings: ModelSettings,
 }
 
 impl Listed {
@@ -166,6 +170,7 @@ impl Listed {
             key: format!("{provider}:{}", self.id),
             title: crate::turn::title(&title),
             cwd: self.cwd,
+            settings: self.settings,
             updated: self.updated_at * 1000 + 999,
             unread: state.and_then(ReadState::unread),
             ..Default::default()
@@ -316,27 +321,28 @@ impl Codex {
         })
     }
 
-    pub async fn start(self: &Arc<Self>, cwd: &Path) -> Result<String> {
+    pub async fn start(self: &Arc<Self>, cwd: &Path) -> Result<(String, ModelSettings)> {
         let reply: ThreadReply = self
             .request("thread/start", json!({"cwd":cwd,"ephemeral":false}))
             .await?;
-        Ok(reply.thread.id)
+        Ok((reply.thread.id, reply.settings))
     }
 
-    pub async fn resume(self: &Arc<Self>, id: &str) -> Result<()> {
-        ensure!(
-            !self.reattach(id).await?,
-            "This request is active in another window."
-        );
-        Ok(())
+    pub async fn resume(self: &Arc<Self>, id: &str) -> Result<ModelSettings> {
+        let (active, settings) = self.reattach(id).await?;
+        ensure!(!active, "This request is active in another window.");
+        Ok(settings)
     }
 
-    pub async fn reattach(self: &Arc<Self>, id: &str) -> Result<bool> {
+    pub async fn reattach(self: &Arc<Self>, id: &str) -> Result<(bool, ModelSettings)> {
         match self
             .request::<ThreadReply>("thread/resume", json!({"threadId":id,"excludeTurns":true}))
             .await
         {
-            Ok(r) => Ok(r.thread.status.is_some_and(|s| s.kind == "active")),
+            Ok(r) => Ok((
+                r.thread.status.is_some_and(|s| s.kind == "active"),
+                r.settings,
+            )),
             Err(e)
                 if e.downcast_ref::<Rejected>().is_some_and(|r| {
                     r.code == -32600 && r.message.contains("already has an active writer")

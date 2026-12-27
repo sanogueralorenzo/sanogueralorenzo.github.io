@@ -121,20 +121,20 @@ export function projectLabel(project: string) {
   return project === '~' ? 'Home folder' : project
 }
 
-export function threadLabel(key: string, { title, project }: Thread) {
-  const label = el('span', 'thread-label')
+export function threadName(title: string) {
   const name = el('span', 'thread-name', title || 'Untitled conversation')
   name.title = title
-  const provider = providerBadge(key, false)
-  const detail = [provider.label, projectLabel(project)].filter(Boolean).join(' · ')
-  label.append(name)
-  if (detail) label.append(el('small', 'thread-info', detail))
-  return [provider.icon, label]
+  return name
 }
 
-export function threadButton(key: string, thread: Thread, action: () => unknown) {
+export function threadButton(key: string, { title, project }: Thread, action: () => unknown) {
+  const label = el('span', 'thread-label')
+  const provider = providerBadge(key, false)
+  const detail = [provider.label, projectLabel(project)].filter(Boolean).join(' · ')
+  label.append(threadName(title))
+  if (detail) label.append(el('small', 'thread-info', detail))
   const b = button('', action)
   b.className = 'thread-button'
-  b.append(...threadLabel(key, thread))
+  b.append(provider.icon, label)
   return b
 }

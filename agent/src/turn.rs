@@ -14,10 +14,18 @@ use std::collections::VecDeque;
 use tokio::sync::oneshot;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct ModelSettings {
+    pub model: Option<String>,
+    #[serde(alias = "reasoningEffort")]
+    pub effort: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Session {
     pub title: String,
     pub key: String,
     pub cwd: String,
+    pub settings: ModelSettings,
     pub updated: u64,
     pub unread: Option<String>,
     pub busy: bool,

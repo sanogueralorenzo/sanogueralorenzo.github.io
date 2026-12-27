@@ -108,17 +108,18 @@ impl Row {
         row.content(turn);
         row
     }
-    fn thread(&self, local: bool, title: String, unread: Option<String>) -> Thread {
+    fn thread(&self, local: bool, session: &Session) -> Thread {
         let busy = self.active();
         Thread {
             session: Session {
-                title,
-                unread,
-                key: self.key.clone(),
-                cwd: self.cwd.clone(),
+                title: if session.title.is_empty() {
+                    crate::turn::title(&self.text)
+                } else {
+                    session.title.clone()
+                },
                 busy,
                 updated: self.created,
-                ..Default::default()
+                ..session.clone()
             },
             goal: self.goal.clone(),
             disconnected: local
@@ -288,6 +289,7 @@ impl Store {
                     .any(|r| r.key == row.key && r.id != row.id));
         let (project, configured) = config.project_label(&row.cwd);
         let mut data = json!({"id":row.id,"earlier":earlier,"previous":row.previous,"session":row.key,"unread":session.and_then(|s| s.session.unread.as_deref()),"project":project,"configuredProject":configured,"title":session.map(|t|&t.session.title),
+            "model":thread.and_then(|t|t.session.settings.model.as_deref()),"effort":thread.and_then(|t|t.session.settings.effort.as_deref()),
             "progress":turn.filter(|t|t.busy).and_then(|t|t.progress.last()),"text":row.text,"quote":row.quote,"file":row.file,"uploaded":!row.upload.is_empty(),"state":state,
             "error":row.error, "images":row.images.iter().map(|i|if i.generated {"generated"} else {"upload"}).collect::<Vec<_>>(),
             "steers":row.steers,"turn":turn.map(|r|&r.id),

@@ -1,4 +1,11 @@
-use crate::{access::Access, codex::Codex, config::Config, delivery::Receipts, now, turn::Thread};
+use crate::{
+    access::Access,
+    codex::Codex,
+    config::Config,
+    delivery::Receipts,
+    now,
+    turn::{ModelSettings, Thread},
+};
 use anyhow::{Context, Result};
 
 use crate::{
@@ -36,6 +43,22 @@ pub struct Store {
 }
 
 impl Store {
+    pub fn set_model(&mut self, key: &str, settings: &ModelSettings) {
+        if let Some(thread) = self.threads.get_mut(key)
+            && thread.session.settings != *settings
+        {
+            thread.session.settings.clone_from(settings);
+            self.notify_latest(key);
+        }
+    }
+
+    pub fn notify_latest(&mut self, key: &str) {
+        let revision = self.notify();
+        if let Some(id) = self.feed.latest.get(key) {
+            self.feed.rows[id].revision = revision;
+        }
+    }
+
     pub fn notify(&mut self) -> u64 {
         let mut revision = 0;
         self.revision.send_modify(|v| {
@@ -158,7 +181,7 @@ impl Host {
             self.load_queue(api, key, id, revision).await?;
             return Ok(false);
         }
-        let active = api.reattach(id).await?;
+        let (active, settings) = api.reattach(id).await?;
         let version = self
             .store
             .lock()
@@ -182,6 +205,7 @@ impl Host {
             store.changed(key, true);
             return Ok(false);
         }
+        t.session.settings = settings;
         if let Some(mut run) = latest {
             run.local = true;
             if let Some(old) = &mut t.turn

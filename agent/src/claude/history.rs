@@ -108,7 +108,7 @@ async fn read(
     before: Option<&str>,
     limit: usize,
     target: Option<&str>,
-) -> Result<(Vec<Turn>, Option<String>, String, String)> {
+) -> Result<(Vec<Turn>, Option<String>, Session)> {
     let home = home.to_owned();
     let id = id.to_owned();
     let before = before.map(String::from);
@@ -116,14 +116,13 @@ async fn read(
     tokio::task::spawn_blocking(move || {
         let path = transcript(&home, &id)?;
         let mut turns = VecDeque::new();
-        let mut cwd = String::new();
-        let mut title = String::new();
+        let mut session = Session::default();
         let mut current = Turn::default();
         for line in BufReader::new(fs::File::open(path)?).lines() {
             let Ok(entry) = serde_json::from_str::<Value>(&line?) else {
                 continue;
             };
-            let Some(text) = message(&entry, &mut title, &mut cwd) else {
+            let Some(text) = message(&entry, &mut session.title, &mut session.cwd) else {
                 continue;
             };
             if entry["type"] == "user" {
@@ -146,6 +145,12 @@ async fn read(
                 && !current.question.is_empty()
                 && let Some(uuid) = entry["uuid"].as_str()
             {
+                let effort = entry["perTurnEffort"]
+                    .as_str()
+                    .or_else(|| entry["effort"].as_str());
+                if let Some(settings) = super::settings(&entry["message"], effort) {
+                    session.settings = settings;
+                }
                 if entry["message"]["stop_reason"] == "tool_use" {
                     current.progress.push(text);
                     continue;
@@ -157,7 +162,7 @@ async fn read(
                 current.id = uuid.into();
                 current.answer = text;
                 if target.as_deref() == Some(uuid) {
-                    return Ok((vec![current], None, cwd, title));
+                    return Ok((vec![current], None, session));
                 }
             }
         }
@@ -168,7 +173,7 @@ async fn read(
         let more = turns.len() > limit;
         turns.truncate(limit);
         let cursor = more.then(|| turns.back().unwrap().id.clone());
-        Ok((turns.into(), cursor, cwd, title))
+        Ok((turns.into(), cursor, session))
     })
     .await?
 }
@@ -178,7 +183,7 @@ pub async fn turns(
     id: &str,
     before: Option<&str>,
     limit: usize,
-) -> Result<(Vec<Turn>, Option<String>, String, String)> {
+) -> Result<(Vec<Turn>, Option<String>, Session)> {
     read(home, id, before, limit, None).await
 }
 

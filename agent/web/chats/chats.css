@@ -2,14 +2,11 @@ header {
   padding-block: calc(9px + env(safe-area-inset-top)) 7px;
 }
 #thread {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   font-weight: 600;
 }
 #thread .provider-icon {
-  width: 28px;
-  height: 28px;
+  width: 16px;
+  height: 16px;
 }
 .provider-icon {
   flex-shrink: 0;
@@ -20,7 +17,10 @@ header {
   scale: 1.25;
 }
 #thread .thread-info {
-  margin-top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: visible;
 }
 #active {
   color: var(--accent);
@@ -45,6 +45,7 @@ header {
 }
 .thread-name,
 .thread-info,
+#thread .thread-info span,
 .folder-header span,
 .queue-text span {
   display: block;

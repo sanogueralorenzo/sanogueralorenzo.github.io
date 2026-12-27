@@ -141,7 +141,7 @@ impl Call {
             api.resume(id).await?;
             id.to_owned()
         } else {
-            api.start(cwd).await?
+            api.start(cwd).await?.0
         };
         let (tx, mut events) = mpsc::channel(2);
         let request = json!({

@@ -1,6 +1,6 @@
 mod history;
 mod pins;
-use crate::Host;
+use crate::{Host, turn::ModelSettings};
 use anyhow::{Context, Result, ensure};
 pub use history::{exchange, sessions, turns};
 pub use pins::{Catalog, directory, pin, pins};
@@ -26,6 +26,9 @@ enum Output {
     Assistant {
         uuid: String,
         message: serde_json::Value,
+        effort: Option<String>,
+        #[serde(rename = "perTurnEffort")]
+        per_turn_effort: Option<String>,
     },
     Result {
         is_error: Option<bool>,
@@ -33,6 +36,14 @@ enum Output {
     },
     #[serde(other)]
     Other,
+}
+
+fn settings(message: &serde_json::Value, effort: Option<&str>) -> Option<ModelSettings> {
+    let model = message["model"].as_str().filter(|m| *m != "<synthetic>")?;
+    Some(ModelSettings {
+        model: Some(model.into()),
+        effort: effort.map(String::from),
+    })
 }
 
 pub async fn send(
@@ -126,9 +137,14 @@ pub async fn send(
             if let Output::Assistant {
                 uuid: value,
                 message,
+                effort,
+                per_turn_effort,
             } = v
             {
                 uuid = value;
+                if let Some(settings) = settings(&message, per_turn_effort.or(effort).as_deref()) {
+                    host.store.lock().set_model(&key, &settings);
+                }
                 let Some(items) = message["content"].as_array() else {
                     continue;
                 };

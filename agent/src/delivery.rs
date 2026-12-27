@@ -202,17 +202,18 @@ impl Host {
             api.execute("thread/queue/add", params).await?;
             return Ok(None);
         }
-        let session = if let Some(s) = current {
+        let mut session = if let Some(s) = current {
             s
         } else {
             ensure!(folder.is_dir(), "Folder unavailable. Check config.json");
-            let id = if let Some(api) = api {
+            let (id, settings) = if let Some(api) = api {
                 api.start(folder).await?
             } else {
-                Uuid::new_v4().to_string()
+                (Uuid::new_v4().to_string(), Default::default())
             };
             Session {
                 key: format!("{name}:{id}"),
+                settings,
                 title: crate::turn::title(display),
                 cwd: folder.to_string_lossy().into_owned(),
                 ..Default::default()
@@ -226,7 +227,7 @@ impl Host {
             && let Some(api) = api
             && !api.voice.connected_to(id)
         {
-            api.resume(id).await?;
+            session.settings = api.resume(id).await?;
         }
         {
             let mut store = self.store.lock();

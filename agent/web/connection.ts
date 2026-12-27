@@ -5,6 +5,8 @@ export type Route = { provider: string; project: string }
 export type Destinations = Route & { providers: string[]; projects: string[] }
 export type Row = Thread & {
   session: string
+  model?: string | null
+  effort?: string | null
   configuredProject: boolean
   progress?: string | null
   earlier: boolean

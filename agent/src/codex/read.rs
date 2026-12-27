@@ -28,10 +28,7 @@ impl Store {
             && thread.session.unread != revision
         {
             thread.session.unread = revision;
-            let changed = self.notify();
-            if let Some(id) = self.feed.latest.get(key) {
-                self.feed.rows[id].revision = changed;
-            }
+            self.notify_latest(key);
         }
     }
 }
