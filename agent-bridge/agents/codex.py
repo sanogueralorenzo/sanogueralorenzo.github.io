@@ -81,7 +81,7 @@ class Turn:
     def __init__(self, thread: str):
         self.thread = thread
         self.id: str | None = None
-        self.answers: dict[str, str] = {}
+        self.answers: dict[str, str | None] = {}
         self.completed: dict[str, HookError | None] = {}
 
     def consume(self, event: dict) -> None:
@@ -92,9 +92,7 @@ class Turn:
             case "item/completed", {"turnId": turn, "item": {"type": "agentMessage", "text": str(text)} as item}:
                 if item.get("phase") not in (None, "final_answer") or self.id and turn != self.id:
                     return
-                if len(text) > 12000:
-                    raise HookError("output_limit", "Codex")
-                self.answers[identifier(turn)] = text
+                self.answers[identifier(turn)] = text if len(text) <= 12000 else None
             case "turn/completed", {"turn": {"id": turn, "status": status} as result}:
                 if self.id and turn != self.id:
                     return
@@ -117,7 +115,10 @@ class Turn:
             self.consume(server.receive())
         if error := self.completed[self.id]:
             raise error
-        return self.answers[self.id]
+        answer = self.answers[self.id]
+        if answer is None:
+            raise HookError("output_limit", "Codex")
+        return answer
 
 
 def run() -> None:

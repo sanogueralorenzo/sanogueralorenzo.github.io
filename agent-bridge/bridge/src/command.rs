@@ -1,7 +1,7 @@
 use std::{io, process::Stdio, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    process::Command,
+    process::{ChildStdout, Command},
     time::timeout,
 };
 
@@ -66,6 +66,28 @@ pub async fn output(
     input: Option<Vec<u8>>,
     limit: u64,
 ) -> io::Result<Vec<u8>> {
+    run(command, input, async |stdout| {
+        let mut output = Vec::new();
+        if stdout.take(limit + 1).read_to_end(&mut output).await? as u64 > limit {
+            return Err(io::Error::other("Command output too large"));
+        }
+        Ok(output)
+    })
+    .await
+}
+
+pub async fn has_output(command: &mut Command) -> io::Result<bool> {
+    run(command, None, async |mut stdout| {
+        Ok(tokio::io::copy(&mut stdout, &mut tokio::io::sink()).await? > 0)
+    })
+    .await
+}
+
+async fn run<T>(
+    command: &mut Command,
+    input: Option<Vec<u8>>,
+    read: impl AsyncFnOnce(ChildStdout) -> io::Result<T>,
+) -> io::Result<T> {
     let mut child = command
         .env("GIT_TERMINAL_PROMPT", "0")
         .process_group(0)
@@ -82,7 +104,7 @@ pub async fn output(
         pid: child.id(),
         agent: false,
     };
-    let mut stdout = child.stdout.take().unwrap().take(limit + 1);
+    let stdout = child.stdout.take().unwrap();
     let stdin = child.stdin.take();
     let work = async {
         let write = async move {
@@ -91,14 +113,7 @@ pub async fn output(
             }
             Ok::<_, io::Error>(())
         };
-        let mut output = Vec::new();
-        let read = async {
-            if stdout.read_to_end(&mut output).await? as u64 > limit {
-                return Err(io::Error::other("Command output too large"));
-            }
-            Ok(())
-        };
-        let (_, _, status) = tokio::try_join!(write, read, child.wait())?;
+        let (_, output, status) = tokio::try_join!(write, read(stdout), child.wait())?;
         if !status.success() {
             return Err(io::Error::other("Command failed"));
         }

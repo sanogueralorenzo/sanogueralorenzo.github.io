@@ -125,17 +125,17 @@ async fn update_blocker(worktree: &Path, sha: &str) -> Result<Option<&'static st
     if branch.trim() != "HEAD" {
         return Ok(Some("a local branch is checked out"));
     }
-    let changes = run(
-        worktree,
-        &[
-            "status",
-            "--porcelain",
-            "--untracked-files=normal",
-            "--ignore-submodules=none",
-        ],
-    )
-    .await?;
-    if !changes.is_empty() {
+    let mut status = Command::new("git");
+    status.current_dir(worktree).args([
+        "status",
+        "--porcelain",
+        "--untracked-files=normal",
+        "--ignore-submodules=none",
+    ]);
+    if crate::command::has_output(&mut status)
+        .await
+        .map_err(|_| "Git status failed")?
+    {
         return Ok(Some("the worktree has local changes"));
     }
     let local = run(worktree, &["rev-list", "-1", "HEAD", "--not", sha]).await?;

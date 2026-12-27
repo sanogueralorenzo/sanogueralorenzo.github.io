@@ -39,15 +39,15 @@ enum Checkpoint {
 
 #[derive(Deserialize)]
 struct Failure {
+    #[serde(default)]
     code: String,
     #[serde(default)]
     provider: String,
 }
 
 #[derive(Deserialize)]
-#[serde(untagged, deny_unknown_fields)]
+#[serde(untagged)]
 enum Frame {
-    Answer(Reply),
     Session {
         #[serde(rename = "type")]
         _kind: Checkpoint,
@@ -56,6 +56,7 @@ enum Frame {
     Error {
         error: Failure,
     },
+    Answer(Reply),
 }
 
 fn validate_session(session: &str, expected: Option<&str>) -> WorkResult<()> {

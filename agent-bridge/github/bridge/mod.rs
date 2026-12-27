@@ -155,22 +155,22 @@ impl Runner {
             let mut history = api::comments(&endpoint).await?;
             let mut requests = history
                 .iter()
-                .filter(|comment| event.matches(comment, &viewer.login));
+                .filter(|comment| event.matches(comment, &viewer.login))
+                .peekable();
+            if !is_review && requests.peek().is_none() {
+                continue;
+            }
             let mut threads = HashSet::new();
-            if is_review {
-                for comment in requests {
-                    if batch.accept(self, event, comment)? {
-                        threads.insert(event.thread(comment));
+            for comment in requests {
+                if batch.accept(self, event, comment)? {
+                    threads.insert(event.thread(comment));
+                    if !is_review {
+                        break;
                     }
                 }
-            } else {
-                let Some(comment) = requests.next_back() else {
-                    continue;
-                };
-                if !batch.accept(self, event, comment)? {
-                    return Ok(Vec::new());
-                }
-                threads.insert(event.thread(comment));
+            }
+            if !is_review && threads.is_empty() {
+                return Ok(Vec::new());
             }
             if !event.timeline() {
                 history.retain(|comment| threads.contains(&event.thread(comment)));
