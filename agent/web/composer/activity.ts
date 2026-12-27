@@ -3,7 +3,8 @@ import { api, type Row, type Goal } from '../connection'
 import { selectChat } from '../composer'
 import { $, button, confirmAction, edit, el, threadButton } from '../ui'
 
-const panel = $<HTMLDetailsElement>('#activity')
+const panel = $('#activity')
+const details = $<HTMLDetailsElement>('#activity details')
 const summary = $('#activity summary')
 const tasks = $('#tasks')
 const labels: Record<string, string> = {
@@ -38,6 +39,21 @@ function goalControls(id: string, goal: Goal) {
   return row
 }
 
+type Queued = NonNullable<Row['queue']>[number]
+
+function queueTarget(row: Row, item: Queued) {
+  return { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
+}
+
+function steer(row: Row, item: Queued) {
+  const action = button('Steer', () => api('steer', queueTarget(row, item)), [
+    ['path', { d: 'M7 4h14M7 20h14M3 12h15m-4-4 4 4-4 4' }],
+  ])
+  action.className = 'steer'
+  action.ariaDescription = item.text
+  return action
+}
+
 function group(row: Row, showTitle: boolean) {
   const list = el('div', 'queue')
   if (showTitle) {
@@ -46,10 +62,9 @@ function group(row: Row, showTitle: boolean) {
     list.append(title)
   }
   for (const item of row.queue || []) {
-    const target = { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
     const line = el('div', 'queued')
     const label = item.editable
-      ? button('', () => edit('Edit queued message', item.text, (text) => api('editQueued', { ...target, text })))
+      ? button('', () => edit('Edit queued message', item.text, text => api('editQueued', { ...queueTarget(row, item), text })))
       : el('div')
     label.className = 'queue-text'
     label.title = item.text
@@ -59,8 +74,8 @@ function group(row: Row, showTitle: boolean) {
     }
     label.append(createElement(Clock3), el('span', '', item.text))
     line.append(label)
-    if (row.canStop) line.append(button('Steer', () => api('steer', target)))
-    line.append(button('Remove queued message', () => api('removeQueued', target), X))
+    if (row.canStop) line.append(steer(row, item))
+    line.append(button('Remove queued message', () => api('removeQueued', queueTarget(row, item)), X))
     list.append(line)
   }
   return list
@@ -79,28 +94,33 @@ export function renderActivity(rows: readonly Row[], current?: Row) {
   ])
   if (signature === previous) return
   previous = signature
-  if (hidden || panel.dataset.session !== session) panel.open = false
+  if (hidden || panel.dataset.session !== session) details.open = false
   panel.hidden = hidden
   panel.dataset.session = session
   tasks.replaceChildren()
   summary.replaceChildren()
+  panel.querySelector(':scope > .steer')?.remove()
   if (hidden) return
 
   const count = queued.reduce((total, row) => total + (row.queue?.length || 0), 0)
-  const next = current?.queue?.length ? current : queued[0]
-  const other = next && next.session !== session
-  const message = next?.queue?.[0]?.text
-  const preview = goal ? goal.status === 'active' && goal.objective
-    : other ? next.title + ' · ' + message : message
+  const next = queued[0]
+  const other = next?.session !== session
+  const single = !goal && count === 1 && next.queue?.[0]
   const label = goal ? labels[goal.status] || goal.status : count + ' queued'
   summary.classList.toggle('has-goal', !!goal)
   summary.append(createElement(goal ? Target : Clock3))
-  if (goal && current) tasks.append(goalControls(current.id, goal))
-  if (preview) summary.append(el('span', 'activity-preview', preview))
+  if (goal && current) {
+    tasks.append(goalControls(current.id, goal))
+    if (goal.status === 'active') summary.append(el('span', 'activity-preview', goal.objective))
+  } else if (single) {
+    const preview = other ? next.title + ' · ' + single.text : single.text
+    summary.append(el('span', 'activity-preview', preview))
+    if (next.canStop) panel.append(steer(next, single))
+  }
   summary.append(el('span', 'activity-label', label))
-  if (count && (goal || count > 1)) {
+  if (goal && count) {
     const total = el('span', 'queue-count', count + ' queued')
-    if (goal) total.prepend(createElement(Clock3))
+    total.prepend(createElement(Clock3))
     summary.append(total)
   }
   summary.append(createElement(ChevronUp))
