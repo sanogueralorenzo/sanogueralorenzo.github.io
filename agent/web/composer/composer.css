@@ -13,136 +13,66 @@
 }
 #dock:has(#record:not([hidden])) #activity,
 #dock:has(#queue-edit) :is(#file, #active),
-#activity[inert] .queued button:not(.queue-text),
-#activity[inert] .goal button:not(.objective),
-#activity[inert] summary > svg:last-child {
+#activity[inert] .activity-text ~ button {
   display: none;
 }
-#activity[inert] .queued[aria-current] .queue-text,
-#activity[inert] .queued[aria-current] svg {
-  color: var(--accent);
-}
-#activity summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 17px;
-  cursor: pointer;
-  font-size: var(--label);
-  border-radius: 22px;
-}
-#activity summary::-webkit-details-marker {
-  display: none;
-}
-#activity summary,
-.queue-text {
-  --icon-size: var(--icon-small);
-}
-#activity svg {
-  color: var(--sub);
-}
-#activity .has-goal > svg:first-child,
-.has-goal .activity-label {
-  color: var(--accent);
-}
-#activity summary > svg:last-child {
-  margin-left: auto;
-}
-#activity details[open] summary > svg:last-child {
-  transform: rotate(180deg);
-}
-.activity-preview,
-.queue-text span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.activity-preview,
-.activity-label {
-  flex: 1;
-}
-#activity details[open] .activity-preview,
-#activity details:not([open]) .activity-preview + .activity-label {
-  display: none;
-}
-.queue-count {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  font-size: 13px;
-  color: var(--sub);
-}
-#tasks {
-  max-height: min(calc(var(--screen) * 0.3), 260px);
+#activity {
+  --hit: 44px;
+  max-height: round(down, clamp(var(--hit), var(--screen) * 0.3, 220px), var(--hit));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: 0 7px 5px;
-}
-.goal {
-  display: flex;
-  align-items: flex-start;
-}
-.goal .objective {
-  flex: 1;
-  color: var(--ink);
-  justify-content: flex-start;
-  text-align: left;
-  padding-inline: 10px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.goal + .queue,
-.queue + .queue {
-  border-top: 1px solid var(--edge);
-  margin-top: 4px;
-  padding-top: 4px;
-}
-.queue-title {
-  max-width: 100%;
-  min-height: 30px;
-  padding: 0 11px;
-}
-.queue-title .thread-info {
-  display: none;
-}
-.queued,
-.queue-text {
-  display: flex;
-  align-items: center;
   font-size: var(--label);
 }
-.goal button,
-.queued button {
-  min-height: var(--hit);
-  min-width: var(--hit);
+#activity > div,
+.activity-text {
+  display: flex;
+  align-items: center;
 }
-#activity > .queued {
-  --hit: 44px;
+#activity > div {
   padding-inline: 6px 3px;
 }
-.goal .objective + button,
-.queued .steer {
-  justify-content: flex-end;
-  padding-inline-end: 7px;
+#activity button,
+.activity-text {
+  min-height: var(--hit);
 }
-.goal button:last-child,
-.queued .steer + button {
-  justify-content: flex-start;
-  padding-inline-start: 7px;
-}
-#activity .steer svg {
-  color: light-dark(#996600, #f5c451);
-}
-.queued .queue-text {
+.activity-text {
+  --icon-size: var(--icon-small);
   justify-content: flex-start;
   gap: 8px;
   padding-inline: 11px 4px;
   min-width: 0;
   flex: 1;
   color: var(--ink);
+}
+.activity-text span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.queue-source {
+  max-width: 35%;
+  padding-inline: 11px 0;
+}
+.activity-text svg {
+  color: var(--sub);
+}
+.goal .activity-text svg,
+.queued[aria-current] .activity-text,
+.queued[aria-current] svg {
+  color: var(--accent);
+}
+.activity-text ~ button {
+  min-width: var(--hit);
+  justify-content: flex-start;
+  padding-inline-start: 7px;
+}
+.activity-text + button:not(:last-child) {
+  justify-content: flex-end;
+  padding-inline-end: 7px;
+}
+#activity .steer svg {
+  color: light-dark(#996600, #f5c451);
 }
 #composer {
   --hit: 44px;
