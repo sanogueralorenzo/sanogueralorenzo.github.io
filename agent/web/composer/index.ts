@@ -3,7 +3,7 @@ import { attachments, sharedDraft } from './attachments'
 import { bindInput, touch } from './input'
 import { api, type Route, type Row } from '../connection'
 import { deliver, sharedFile } from '../delivery'
-import { currentDraft, discard, restoreDraft, restoreFile, saveDraft, switchDraft } from './drafts'
+import { currentDraft, finishSend, restoreDraft, restoreFile, saveDraft, switchDraft } from './drafts'
 import { capture, endCall, type Mode } from '../voice'
 import { $, el, icon, toast, dialog } from '../ui'
 
@@ -89,12 +89,12 @@ async function submit() {
     const shared = file ? await sharedFile(file) : undefined
     const result = await deliver('send', { ...fields, shared }, request)
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
-    if (owner.request !== request) return
-    const visible = currentDraft() === owner
-    discard(owner, result.session || session)
+    const edited = owner.request !== request
+    if (edited && result.route) return
+    const visible = finishSend(owner, result.session || session, { text: prompt, file })
     if (!visible) return
     if (result.route) return newChat(result.route)
-    if (touch.matches) text.blur()
+    if (!edited && touch.matches) text.blur()
     showDraft()
     targetChanged()
   } catch (e) {

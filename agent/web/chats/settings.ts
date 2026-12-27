@@ -20,8 +20,10 @@ function pinAction({ session, id }: Row, pinned: boolean, change: ChangePin) {
   )
 }
 
-export function openSettings({ rows, current, computer, pins }: Chats, change: ChangePin) {
+export function openSettings(read: () => Chats, change: ChangePin) {
+  const { rows, current, computer, pins } = read()
   function latestChat() {
+    const { rows, current } = read()
     dialog.close()
     if (rows[0] && current?.session !== rows[0].session) selectChat(rows[0])
     else bottom()

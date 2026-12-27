@@ -4,8 +4,9 @@ import { playback } from './playback'
 import { events, post } from '../connection'
 import { button, el, icon, toast } from '../ui'
 
-export async function call(key: string | undefined, bar: HTMLElement, controller: AbortController) {
+export async function call(context: { session?: string; controller: AbortController }, bar: HTMLElement) {
   if (!window.RTCPeerConnection) throw Error('Voice calls require WebRTC.')
+  const { session: key, controller } = context
   const { signal } = controller
   const peer = new RTCPeerConnection()
   const channel = peer.createDataChannel('oai-events')
@@ -58,6 +59,7 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
   const response = await post('voice', { key, sdp: offer.sdp }, signal)
   for await (const event of events<{ error?: string; sdp: string; session: string }>(response, () => ready && deadline())) {
     if (event.error) throw Error(event.error)
+    context.session = event.session
     channel.onopen = () => connected(event.session)
     await peer.setRemoteDescription({ type: 'answer', sdp: event.sdp })
   }

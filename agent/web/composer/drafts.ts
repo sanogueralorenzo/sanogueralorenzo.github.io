@@ -55,13 +55,28 @@ export function restoreDraft(session: string) {
   return true
 }
 
-export function discard(sent: Draft, session?: string) {
-  const key = destination(sent)
-  if (key && parked.get(key) === sent) parked.delete(key)
-  if (draft === sent) draft = { text: '', session }
+export function finishSend(owner: Draft, session: string | undefined, sent: Pick<Draft, 'text' | 'file'>) {
+  const key = destination(owner)
+  if (owner.text === sent.text) owner.text = ''
+  if (owner.file === sent.file) owner.file = undefined
+  owner.request = undefined
+  owner.sending = false
+  const existing = session && session !== key && (draft.session === session ? draft : parked.get(session))
+  if (existing && unsent(existing) && unsent(owner)) return draft === owner
+  if (key && parked.get(key) === owner) parked.delete(key)
+  owner.route = undefined
+  owner.origin = undefined
+  owner.session = session
+  if (draft === owner || (draft === existing && !unsent(draft))) {
+    draft = existing && unsent(existing) ? existing : owner
+    if (session) parked.delete(session)
+    return true
+  }
+  if (session && unsent(owner)) parked.set(session, owner)
+  return false
 }
 
-let cached: File | undefined
+let cached: { file: File; chat: string } | undefined
 let saving = Promise.resolve()
 export async function restoreFile() {
   if (!window.caches) return
@@ -69,25 +84,28 @@ export async function restoreFile() {
   const response = await (await caches.open('draft')).match('/file')
   if (!response || response.headers.get('X-Chat') !== (destination(owner) || '')) return
   const blob = await response.blob()
-  if (draft === owner && !owner.file)
-    cached = draft.file = new File([blob], decodeURIComponent(response.headers.get('X-Name')!), { type: blob.type })
+  if (draft === owner && !owner.file) {
+    owner.file = new File([blob], decodeURIComponent(response.headers.get('X-Name')!), { type: blob.type })
+    cached = { file: owner.file, chat: destination(owner) || '' }
+  }
 }
 
 export function saveDraft() {
   const { text, session, route, request, file } = draft
   localStorage.draft = JSON.stringify({ text, session, route, request })
-  if (!window.caches || cached === file) return
-  cached = file
   const chat = destination() || ''
+  if (!window.caches || (cached?.file === file && (!file || cached?.chat === chat))) return
+  const pending = file ? { file, chat } : undefined
+  cached = pending
   saving = saving.then(async () => {
     const cache = await caches.open('draft')
-    if (cached !== file) return
+    if (cached !== pending) return
     if (file)
       await cache.put('/file', new Response(file, {
         headers: { 'Content-Type': file.type, 'X-Name': encodeURIComponent(file.name), 'X-Chat': chat },
       }))
     else await cache.delete('/file')
   }).catch(() => {
-    if (file && cached === file) toast('Keep this tab open. The attachment could not be saved.')
+    if (file && cached === pending) toast('Keep this tab open. The attachment could not be saved.')
   })
 }

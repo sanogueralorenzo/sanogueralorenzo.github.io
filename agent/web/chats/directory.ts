@@ -18,15 +18,9 @@ function age(updated: number) {
   return Math.floor(minutes / 1440) + 'd'
 }
 
-function shortcut(item: Chat, current?: Row) {
+function shortcut(item: Chat, current: Row | undefined, select: (item: Chat) => Promise<void>) {
   const { live } = item
-  const open = threadButton(item.key, item, async () => {
-    const list = open.closest('.chat-list')
-    const chat = live || await api('chat', { key: item.key })
-    if (!dialog.open || !list?.isConnected) return
-    dialog.close()
-    selectChat(chat)
-  })
+  const open = threadButton(item.key, item, () => select(item))
   open.dataset.focusKey = 'chat:' + item.key
   if (item.key === current?.session) open.setAttribute('aria-current', 'true')
   const meta = el('small', 'chat-meta')
@@ -69,8 +63,24 @@ export function openChats(read: () => Chats, change: ChangePin) {
   const expanded = new Set<string>()
   const limits = new Map<string, number>()
   const requests = new AbortController()
+  let opening: AbortController | undefined
   let directory: (Directory & { full: boolean }) | undefined
   let fullRequest: Promise<void> | undefined
+
+  async function select({ key, live }: Chat) {
+    opening?.abort()
+    const controller = new AbortController()
+    opening = controller
+    const { signal } = controller
+    try {
+      const chat = live || await api('chat', { key }, signal)
+      if (signal.aborted || !dialog.open || !list.isConnected) return
+      dialog.close()
+      selectChat(chat)
+    } catch (error) {
+      if (!signal.aborted) throw error
+    }
+  }
 
   async function load(since: number) {
     const data: Directory = await api('directory', { since }, requests.signal)
@@ -83,6 +93,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
     fullRequest ??= load(0)
   }
   search.oninput = () => {
+    opening?.abort()
     limits.clear()
     if (search.value.trim()) loadAll()
     render()
@@ -104,6 +115,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
   }
 
   function create(project?: string) {
+    opening?.abort()
     const { destinations } = read()
     if (!destinations) return toast('Waiting for Agent to connect.')
     const scroll = list.scrollTop
@@ -150,7 +162,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
     }
     group.append(header)
     for (const chat of items.slice(0, limit)) {
-      group.append(shortcut(project ? { ...chat, project: '' } : chat, current))
+      group.append(shortcut(project ? { ...chat, project: '' } : chat, current, select))
     }
     if ((open || searching) && items.length > limit) {
       group.append(button('Show more', () => {
@@ -183,7 +195,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
       if (!matches(chat)) continue
       if (!list.childElementCount) list.append(el('h3', '', 'Pinned'))
       const row = el('div', 'pinned')
-      row.append(shortcut(chat, current), button('Unpin conversation', () => change(pin.key, false), PinOff))
+      row.append(shortcut(chat, current, select), button('Unpin conversation', () => change(pin.key, false), PinOff))
       list.append(row)
     }
     const groups = new Map<string, Chat[]>()
@@ -230,6 +242,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
     for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
   }, 30000)
   dialog.addEventListener('close', () => {
+    opening?.abort()
     requests.abort()
     clearInterval(timer)
   }, { once: true })

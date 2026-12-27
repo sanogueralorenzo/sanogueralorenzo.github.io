@@ -49,7 +49,7 @@ function renderActivity(rows: readonly Row[], focused?: Row) {
 export function navigation(read: () => Chats, openChats: () => void, change: ChangePin) {
   const chatsAction = button('Chats', openChats, MessagesSquare, true)
   settings.hidden = false
-  settings.onclick = () => openSettings(read(), change)
+  settings.onclick = () => openSettings(read, change)
   icon(choose, 'Choose a project', Folder)
   choose.append('Choose a project')
   function chooseProject() {

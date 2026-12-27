@@ -5,6 +5,7 @@ import { renderQueues } from '../composer/queue'
 import { renderConversation } from '../conversation'
 import { showReference } from '../conversation/messages'
 import { $, dialog, toast } from '../ui'
+import { activeCall } from '../voice'
 import { openChats } from './directory'
 import { navigation } from './navigation'
 import { markVisibleRead, updateUnread } from './unread'
@@ -79,11 +80,12 @@ export function startChats(params: URLSearchParams) {
   function focus(force: boolean, extra?: Row) {
     const { current: previous, rows } = state
     const route = newChatRoute()
-    const target = selectedSession()
+    const call = activeCall()
+    const target = selectedSession() || call?.session
     const current = target
       ? rows.find(r => r.session === target) || extra || (previous?.session === target ? previous : undefined)
-      : route ? undefined : rows[0]
-    if (current || !target) restoring = undefined
+      : route || call ? undefined : rows[0]
+    if (current || !target || call) restoring = undefined
     else if (loaded && restoring !== target) void restore(target)
     state = { ...state, current }
     followChat(current)

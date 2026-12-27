@@ -39,7 +39,9 @@ export function previewImage(file: File, session: string, signal: AbortSignal) {
   }, ArrowUp, true)
   send.className = 'primary'
   sheet('Share with Codex?', preview, send)
-  const close = () => dialog.close()
+  const close = () => {
+    if (preview.isConnected) dialog.close()
+  }
   signal.addEventListener('abort', close)
   dialog.addEventListener('close', () => {
     signal.removeEventListener('abort', close)
