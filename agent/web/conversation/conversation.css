@@ -7,10 +7,10 @@
   justify-content: flex-end;
 }
 #past article {
-  padding-bottom: 10px;
+  padding-bottom: 8px;
 }
 article {
-  padding-block: 12px;
+  padding-block: 10px 12px;
   overflow-wrap: anywhere;
 }
 article:has(> :is(.answer, .state, .stop):last-child) {
@@ -118,7 +118,7 @@ article > .stop {
   min-height: var(--hit);
 }
 article > .bubble + :is(.answer, .state) {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 .state > button {
   margin-left: auto;
@@ -153,7 +153,7 @@ article > .bubble + :is(.answer, .state) {
 .progress {
   color: var(--sub);
   font-size: var(--label);
-  margin-block: 6px 2px;
+  margin-block: 2px 0;
 }
 .progress summary {
   --icon-size: var(--icon-small);

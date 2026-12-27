@@ -194,7 +194,7 @@ footer {
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  padding-block: 7px calc(21px + env(safe-area-inset-bottom));
+  padding-block: 7px calc(14px + env(safe-area-inset-bottom));
 }
 textarea::placeholder,
 input::placeholder {
@@ -238,7 +238,7 @@ dialog::backdrop {
   border-radius: 24px;
 }
 #sheet {
-  padding: 12px;
+  padding: 8px 12px;
 }
 .title {
   outline: none;
@@ -246,7 +246,7 @@ dialog::backdrop {
   align-items: center;
   gap: 5px;
   padding-left: 10px;
-  margin-bottom: 6px;
+  margin-bottom: 2px;
 }
 .title:has(> button:first-child) {
   padding-left: 0;
@@ -258,8 +258,8 @@ dialog::backdrop {
   margin: 10px;
 }
 #sheet .connection {
-  margin: 0 11px 10px;
-  padding-bottom: 14px;
+  margin: 0 11px 6px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--edge);
   font-size: var(--label);
 }

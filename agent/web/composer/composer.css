@@ -100,7 +100,7 @@
   order: -1;
   border: 1px solid var(--edge);
   border-radius: 27px;
-  padding: 6px;
+  padding: 4px 6px;
   background: var(--paper);
 }
 #composer:focus-within {
@@ -173,13 +173,11 @@
   display: none;
 }
 .composer-menu {
-  --menu-space: 42px;
   position-anchor: --dock;
   inset: auto auto calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom)) 12px;
   left: anchor(left);
-  bottom: min(calc(anchor(top) + 8px), calc(100% - var(--top) - 175px - env(safe-area-inset-top)));
+  bottom: min(calc(anchor(top) + 8px), calc(100% - var(--top) - var(--menu-min, 56px) - 4px - env(safe-area-inset-top)));
   max-height: calc(var(--screen) - 85px);
-  max-height: max(165px, calc(var(--screen) - anchor-size(height) - var(--menu-space) - env(safe-area-inset-bottom) - env(safe-area-inset-top)));
   margin: 0;
   padding: 5px;
   background: var(--paper);
@@ -187,9 +185,6 @@
   border-radius: 22px;
   box-shadow: 0 4px 22px #16130f1f;
   overscroll-behavior: contain;
-}
-.short .composer-menu {
-  --menu-space: 24px;
 }
 #attachment-actions {
   width: min(252px, calc(100% - 24px));

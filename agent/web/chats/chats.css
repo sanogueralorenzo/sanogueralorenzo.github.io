@@ -6,13 +6,12 @@
   justify-content: space-between;
   min-width: 0;
   border-bottom: 1px solid var(--edge);
-  margin-bottom: 2px;
 }
 #thread > * {
   display: flex;
   align-items: center;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--row);
   padding: 0 9px;
 }
 #thread > :first-child {
@@ -130,19 +129,36 @@ dialog:has(.chat-list) {
   display: flex;
   flex-direction: column;
   max-height: calc(var(--screen) - 34px);
-  padding: 10px;
+  padding: 8px;
+}
+#chat-actions {
+  --row: 44px;
+  --tools-gap: 2px;
+  --menu-space: 32px;
+}
+.short #chat-actions {
+  --tools-gap: 0px;
+  --menu-space: 16px;
 }
 #chat-actions:popover-open {
+  --tools: max(var(--row), var(--icon-size) + var(--tools-gap) + 1.5 * var(--caption) + 8px);
+  --fixed: calc(var(--row) + var(--tools) + 11px);
+  --menu-min: calc(var(--fixed) + var(--row));
+  --available: calc(var(--screen) - anchor-size(height) - var(--menu-space) - env(safe-area-inset-bottom) - env(safe-area-inset-top));
   display: flex;
   flex-direction: column;
   width: min(366px, calc(100% - 24px));
-  padding-inline: 7px;
+  max-height: calc(var(--fixed) + round(down, max(var(--row), var(--available) - var(--fixed)), var(--row)));
+  padding: 3px 7px;
 }
 .chat-list.recents {
-  max-height: 132px;
+  max-height: calc(3 * var(--row));
+  scroll-padding: 0;
+  scroll-snap-type: y mandatory;
 }
 .recents > button {
-  height: 44px;
+  height: var(--row);
+  scroll-snap-align: start;
   gap: 9px;
   padding-inline: 10px;
 }
@@ -160,29 +176,25 @@ dialog:has(.chat-list) {
 .chat-tools {
   display: flex;
   flex: none;
-  padding-top: 3px;
+  padding-top: 1px;
 }
 .recents:not(:empty) + .chat-tools {
   border-top: 1px solid var(--edge);
-  margin-top: 2px;
-}
-.short .chat-tools button {
-  min-height: 46px;
-  gap: 0;
 }
 .chat-tools button {
   flex: 1;
   flex-direction: column;
-  gap: 3px;
-  min-height: 52px;
-  padding: 4px 0;
+  gap: var(--tools-gap);
+  min-width: max-content;
+  min-height: var(--tools);
+  padding: 4px 3px;
   font-size: var(--caption);
   color: var(--ink);
 }
 .title:has(.chat-search) {
   order: 1;
   padding: 0;
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   gap: 2px;
 }
 .title:has(.chat-search) h2 {
@@ -217,7 +229,7 @@ dialog:has(.chat-list) {
 }
 .chat-list h3 {
   margin: 0;
-  padding: 12px 11px 5px;
+  padding: 6px 11px 3px;
   font-size: var(--label);
   color: var(--sub);
 }
@@ -232,9 +244,6 @@ dialog:has(.chat-list) {
   font-size: var(--label);
   text-align: center;
   padding-block: 14px;
-}
-.chat-folder:not(:first-child) {
-  margin-top: 4px;
 }
 .folder-header {
   display: flex;
