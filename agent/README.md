@@ -43,7 +43,7 @@ Choose **Attach** in the four-square menu to add a photo, video, file or audio r
 
 Replies support Markdown headings, emphasis, strikethrough, lists, read-only checklists, quotes, tables, links, images and code. Each code block has **Copy**, even when the language has no syntax highlighting. Raw HTML appears as text.
 
-Photos, GIFs, video and audio appear in messages. Tap an image to enlarge it or tap again to close. Remote media loads only when you choose **Load image**, **Load video** or **Load audio**. Playback depends on browser codecs.
+Photos, GIFs, video and audio appear in messages. Tap an image to enlarge it or tap again to close. Remote media loads only when you choose **Load Image**, **Load Video** or **Load Audio**. Playback depends on browser codecs.
 
 Local file links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. For documents, use **Open on Mac** in the local browser, or download and share on supported devices. Local links expire after an hour. Reload the chat to renew them.
 

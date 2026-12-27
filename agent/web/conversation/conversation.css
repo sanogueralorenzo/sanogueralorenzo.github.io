@@ -263,21 +263,25 @@ article .answer:focus-visible {
   gap: 5px;
 }
 .load-media {
-  color: var(--accent);
-  padding: 8px 12px;
+  padding: 4px 10px;
   white-space: nowrap;
-}
-.load-media > svg:only-child {
-  color: var(--sub);
 }
 .inline-media:not([data-kind=audio]) .load-media {
-  flex-wrap: wrap;
-  align-content: center;
-  row-gap: 2px;
+  flex-direction: column;
+  gap: 4px;
+}
+.load-media span {
+  padding: 6px 16px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  text-transform: capitalize;
 }
 .load-media small {
+  max-width: 100%;
   color: var(--sub);
-  white-space: nowrap;
+  font-size: var(--caption);
   overflow: hidden;
   text-overflow: ellipsis;
 }

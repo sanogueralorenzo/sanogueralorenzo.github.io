@@ -84,11 +84,10 @@ export function mediaLink(path: string, label = '', embedded = false) {
   const height = Number(url.searchParams.get('height') || url.searchParams.get('h'))
   if (width > 0 && height > 0 && Number.isSafeInteger(width) && Number.isSafeInteger(height))
     frame.style.setProperty('--ratio', String(width / height))
-  const load = button('Load ' + kind, () => inlineMedia(kind, url.href, label || kind, frame), icons[kind], true)
+  const load = button('', () => inlineMedia(kind, url.href, label || kind, frame))
   load.className = 'load-media'
   load.title = label || url.href
-  load.removeAttribute('aria-label')
-  load.append(el('small', '', url.hostname))
+  load.append(el('span', '', 'Load ' + kind), el('small', '', url.hostname))
   frame.append(load)
   return frame
 }
