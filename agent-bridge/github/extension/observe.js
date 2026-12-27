@@ -22,7 +22,7 @@
   }
 
   async function published(response, payload, repo, pull, operation, sentAt) {
-    if (!response.ok) return;
+    if (!active || !response.ok || !Number.isSafeInteger(pull)) return;
     const result = await response.clone().json();
     if (!result || result.error || result.errors?.length) return;
     let data = { repo, pull };
@@ -40,7 +40,7 @@
         .toISOString().replace(/\.\d{3}Z$/, "Z");
       data = { ...data, kind: inline ? "inline" : "timeline", id: commentId(result), text: body.text, since };
     }
-    window.postMessage({ source: "agent-bridge-github-observer", data }, location.origin);
+    if (active) window.postMessage({ source: "agent-bridge-github-observer", data }, location.origin);
   }
 
   function bodyOf(input, init) {

@@ -1,23 +1,77 @@
 pub mod config;
 mod conversation;
+pub(crate) mod events;
 mod runtime;
 mod storage;
 mod worktree;
 
-use crate::agent::Commands;
-use crate::server::{ApiResult, fail};
-use axum::http::{Method, StatusCode};
-use config::Config;
-use regex::Regex;
-use runtime::Runtime;
-use serde_json::{Value, json};
-use std::{
-    fs,
-    os::unix::fs::PermissionsExt,
-    path::Path,
-    sync::{Arc, LazyLock},
+use crate::{
+    agent::{Commands, errors::HookError},
+    server::{Ack, ApiResult, decode, fail, ok},
 };
+use axum::{
+    http::{Method, StatusCode},
+    response::Response,
+};
+use config::Config;
+use runtime::Runtime;
+use serde::{Deserialize, Serialize};
+use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Arc};
+use storage::{Status, Submission};
 use tokio::sync::broadcast;
+
+#[derive(Serialize)]
+pub struct Health {
+    error: Option<HookError>,
+}
+#[derive(Serialize)]
+struct History {
+    after: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Scope {
+    team: String,
+    user: String,
+}
+#[derive(Serialize)]
+struct Recovery {
+    requests: Vec<Submission>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Claim {
+    job: String,
+}
+#[derive(Serialize)]
+struct Claimed {
+    claimed: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    cancelled: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Delivery {
+    job: String,
+    ts: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cleanup {
+    submission: String,
+}
+
+fn id(value: &str) -> ApiResult<&str> {
+    if value.len() == 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        Ok(value)
+    } else {
+        Err(fail("Invalid ID"))
+    }
+}
 
 pub struct Slack {
     runtime: Arc<Runtime>,
@@ -35,61 +89,78 @@ impl Slack {
         }
         Ok(Some(Self { runtime }))
     }
-    pub fn settings(&self) -> Value {
-        json!({"type":"settings","keywords":self.runtime.config.commands.keys().collect::<Vec<_>>()})
+    pub fn keywords(&self) -> Vec<&String> {
+        self.runtime.config.commands.keys().collect()
     }
-    pub fn error(&self) -> Value {
-        self.runtime.last_error()
+    pub fn health(&self) -> Health {
+        Health {
+            error: self.runtime.last_error(),
+        }
     }
-    pub fn events(&self) -> broadcast::Receiver<Value> {
+    pub fn events(&self) -> broadcast::Receiver<String> {
         self.runtime.events.subscribe()
     }
     pub async fn close(&self) {
         self.runtime.close().await;
     }
-    pub fn request(&self, method: Method, path: &str, body: Value) -> ApiResult<Value> {
-        let action = if method == Method::GET && path.starts_with("/jobs/") {
-            return self
-                .runtime
-                .status(path.strip_prefix("/jobs/").unwrap())
+    pub fn request(&self, method: Method, path: &str, body: &[u8]) -> ApiResult<Response> {
+        let runtime = &self.runtime;
+        if method == Method::GET
+            && let Some(job) = path.strip_prefix("/jobs/")
+        {
+            #[derive(Serialize)]
+            struct Snapshot<'a> {
+                job: &'a str,
+                #[serde(flatten)]
+                state: Status,
+            }
+            let state = runtime
+                .status(id(job)?)
                 .map_err(|_| {
                     (
                         StatusCode::INTERNAL_SERVER_ERROR,
                         "Local bridge storage failed",
                     )
                 })?
-                .ok_or((StatusCode::NOT_FOUND, "Unknown job"));
-        } else if method == Method::POST && path == "/run" {
-            self.runtime.submit(body).map(|receipt| json!(receipt))
-        } else if method == Method::POST && path == "/recover" {
-            self.runtime
-                .recover(body)
-                .map(|requests| json!({"requests": requests}))
-        } else if method == Method::POST && path == "/history" {
-            self.runtime.history(body)
-        } else if method == Method::POST && ["/claim", "/delivered", "/cleaned"].contains(&path) {
-            static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\A[a-f0-9]{64}\z").unwrap());
-            let field = if path == "/cleaned" {
-                "submission"
-            } else {
-                "job"
-            };
-            let id = body[field]
-                .as_str()
-                .filter(|id| ID.is_match(id))
-                .ok_or(fail("Invalid ID"))?;
-            match path {
-                "/claim" => self.runtime.claim(id),
-                "/cleaned" => self.runtime.cleaned(id),
-                _ => self.runtime.delivered(
-                    id,
-                    body["ts"].as_str().ok_or(fail("Invalid reply timestamp"))?,
-                ),
-            }
-        } else {
+                .ok_or((StatusCode::NOT_FOUND, "Unknown job"))?;
+            return Ok(ok(Snapshot { job, state }));
+        }
+        if method != Method::POST {
             return Err((StatusCode::NOT_FOUND, "Unknown endpoint"));
-        };
-        action.map_err(|message| {
+        }
+        match path {
+            "/run" => runtime.submit(decode(body)?).map(ok),
+            "/history" => runtime
+                .history(decode(body)?)
+                .map(|after| ok(History { after })),
+            "/recover" => {
+                let Scope { team, user } = decode(body)?;
+                runtime
+                    .recover(&team, &user)
+                    .map(|requests| ok(Recovery { requests }))
+            }
+            "/claim" => {
+                let Claim { job } = decode(body)?;
+                runtime.claim(id(&job)?).map(ok)
+            }
+            "/delivered" => {
+                let Delivery { job, ts } = decode(body)?;
+                if !config::timestamp(&ts) {
+                    return Err(fail("Invalid reply timestamp"));
+                }
+                runtime
+                    .delivered(id(&job)?, &ts)
+                    .map(|accepted| ok(Ack { ok: accepted }))
+            }
+            "/cleaned" => {
+                let Cleanup { submission } = decode(body)?;
+                runtime
+                    .cleaned(id(&submission)?)
+                    .map(|accepted| ok(Ack { ok: accepted }))
+            }
+            _ => return Err((StatusCode::NOT_FOUND, "Unknown endpoint")),
+        }
+        .map_err(|message| {
             if message.starts_with("Local bridge") || message == "Bridge is stopping" {
                 (StatusCode::INTERNAL_SERVER_ERROR, "Local bridge failed")
             } else {

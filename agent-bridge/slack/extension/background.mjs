@@ -1,6 +1,50 @@
 import { ADDRESS, readToken, request } from "../../bridge.mjs";
 
 const clients = new Set();
+const waiters = new Map();
+const validId = id => typeof id === "string" && /^[a-f0-9]{64}$/.test(id);
+const timestamp = ts => typeof ts === "string" && /^\d{1,15}\.\d{1,6}$/.test(ts);
+const keyword = key => typeof key === "string" && /^[!-~]{1,40}$/.test(key);
+
+function submission(value) {
+  const event = value?.event;
+  return validId(value?.id) && Array.isArray(value.jobs) && value.jobs.length >= 1 && value.jobs.length <= 2
+    && value.jobs.every(validId) && value.jobs[0] !== value.jobs[1]
+    && typeof value.pending === "boolean" && typeof value.stop === "boolean"
+    && typeof event?.channel === "string" && /^[CDG][A-Z0-9]{1,30}$/.test(event.channel)
+    && timestamp(event.ts) && timestamp(event.thread_ts);
+}
+function validResponse(action, value) {
+  switch (action) {
+    case "run": return submission(value);
+    case "recover": return Array.isArray(value?.requests) && value.requests.every(submission);
+    case "history": return value?.after === null || timestamp(value?.after);
+    case "claim": return typeof value?.claimed === "boolean" && (value.cancelled === undefined || typeof value.cancelled === "boolean");
+    case "delivered":
+    case "cleaned": return typeof value?.ok === "boolean";
+    default: return false;
+  }
+}
+function snapshot(job, value) {
+  if (value?.job !== job) throw new Error("Invalid Slack job.");
+  switch (value.status) {
+    case "queued":
+    case "running": return;
+    case "ready":
+      if (typeof value.answer === "string" && value.answer.trim() && value.answer.length <= 12000) return { job, answer: value.answer };
+      break;
+    case "failed":
+      if (keyword(value.keyword) && typeof value.error?.message === "string" && value.error.message) {
+        return { job, keyword: value.keyword, error: value.error };
+      }
+      break;
+    case "cancelled": return { cancelled: true };
+    case "sending":
+    case "delivered": return { skip: true };
+  }
+  throw new Error("Invalid Slack job status.");
+}
+
 const connecting = { keywords: [], error: "Connecting to the local bridge…" };
 let config = connecting;
 let disconnect;
@@ -32,28 +76,21 @@ export async function slackStatus() {
 function publish() {
   for (const client of clients) post(client, { type: "settings", settings: config });
 }
-function pendingRequests() {
-  return [...clients].flatMap(client => [...client.requests.values()]);
-}
 function finish(entry, value, error) {
   const { client, id } = entry;
   if (client.requests.get(id) !== entry) return;
-  client.requests.delete(id);
+  cancel(client, id);
   post(client, { type: "response", id, ok: !error, ...(error ? { error } : { value }) });
 }
 async function update(job) {
-  const waiting = pendingRequests().filter(entry => entry.job === job);
-  if (!waiting.length) return;
+  const waiting = waiters.get(job);
+  if (!waiting) return;
   const connection = config;
   try {
-    const value = await request(`/slack/jobs/${job}`);
-    if (["queued", "running"].includes(value.status)) return;
-    const answer = value.status === "ready" ? { job, answer: value.answer }
-      : value.status === "failed" && value.error ? { job, keyword: value.keyword, error: value.error }
-      : value.status === "cancelled" ? { cancelled: true } : { skip: true };
+    const answer = snapshot(job, await request(`/slack/jobs/${job}`));
+    if (!answer || config !== connection) return;
     for (const entry of waiting) finish(entry, answer);
   } catch (error) {
-    // A reconnect takes a fresh snapshot; never replay the original run request.
     if (config.error || config !== connection) return;
     for (const entry of waiting) {
       if (error.status === 404) finish(entry, { cancelled: true });
@@ -62,12 +99,12 @@ async function update(job) {
   }
 }
 function configure(keywords) {
-  if (!Array.isArray(keywords) || !keywords.every(k => typeof k === "string" && /^[!-~]{1,40}$/.test(k))) {
+  if (!Array.isArray(keywords) || !keywords.every(keyword)) {
     throw new Error("Invalid Slack settings");
   }
   config = { keywords };
   publish();
-  for (const id of new Set(pendingRequests().map(entry => entry.job).filter(Boolean))) void update(id);
+  for (const id of waiters.keys()) void update(id);
 }
 function connect() {
   config = connecting;
@@ -102,7 +139,7 @@ function connect() {
       lastMessage = Date.now();
       try {
         const { type, keywords, job } = JSON.parse(event.data);
-        if (type === "job" && /^[a-f0-9]{64}$/.test(job)) void update(job);
+        if (type === "job" && validId(job)) void update(job);
         if (type !== "settings") return;
         configure(keywords);
         clearTimeout(handshake);
@@ -132,7 +169,10 @@ function connect() {
   };
 }
 function cancel(client, id) {
+  const entry = client.requests.get(id);
   client.requests.delete(id);
+  const waiting = waiters.get(entry?.job);
+  if (waiting?.delete(entry) && !waiting.size) waiters.delete(entry.job);
 }
 async function dispatch(client, message) {
   if (message?.type === "ready") { post(client, { type: "settings", settings: config }); return; }
@@ -142,22 +182,30 @@ async function dispatch(client, message) {
   }
   if (typeof message?.id !== "string" || message.id.length > 100) return;
   if (message.type === "cancel") { cancel(client, message.id); return; }
-  if (message.type !== "request" || client.requests.has(message.id) || client.requests.size >= 128) return;
+  if (message.type !== "request" || client.requests.has(message.id)) return;
+  if (client.requests.size >= 128) {
+    post(client, { type: "response", id: message.id, ok: false, error: "Too many pending Slack requests." });
+    return;
+  }
   const entry = { client, id: message.id, job: null };
   client.requests.set(message.id, entry);
   try {
     const { action, payload } = message;
-    const id = /^[a-f0-9]{64}$/;
     if (!["run", "wait", "recover", "history", "claim", "delivered", "cleaned"].includes(action)
-      || ["wait", "claim", "delivered"].includes(action) && !id.test(payload?.job)
-      || action === "cleaned" && !id.test(payload?.submission)) throw new Error("Invalid Slack operation");
-    if (action === "wait") { entry.job = payload.job; void update(entry.job); return; }
-    const value = await request(`/slack/${action}`, payload);
-    if (action === "run" && !(Array.isArray(value.jobs) && value.jobs.length >= 1 && value.jobs.length <= 2
-      && id.test(value.id) && value.jobs.every(job => id.test(job)) && value.jobs[0] !== value.jobs[1]
-      && typeof value.pending === "boolean" && typeof value.stop === "boolean" && value.event)) {
-      throw new Error("Invalid Slack submission");
+      || ["wait", "claim", "delivered"].includes(action) && !validId(payload?.job)
+      || action === "cleaned" && !validId(payload?.submission)) throw new Error("Invalid Slack operation");
+    if (action === "wait") {
+      entry.job = payload.job;
+      const waiting = waiters.get(entry.job);
+      if (waiting) waiting.add(entry);
+      else {
+        waiters.set(entry.job, new Set([entry]));
+        void update(entry.job);
+      }
+      return;
     }
+    const value = await request(`/slack/${action}`, payload);
+    if (!validResponse(action, value)) throw new Error("Invalid Slack response.");
     finish(entry, value);
   } catch (error) { finish(entry, undefined, error.message || "Bridge request failed."); }
 }

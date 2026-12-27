@@ -38,7 +38,11 @@
     if (data.type === "ready") { if (port) port.postMessage({ type: "ready" }); else connect(); }
     if (data.type === "status") { status = data.status; port?.postMessage({ type: "status", status }); }
     if (data.type === "request" && typeof data.id === "string" && data.id.length <= 100 && !active.has(data.id)
-      && active.size < 128 && ["run", "wait", "recover", "history", "claim", "delivered", "cleaned"].includes(data.action)) {
+      && ["run", "wait", "recover", "history", "claim", "delivered", "cleaned"].includes(data.action)) {
+      if (active.size >= 128) {
+        send("response", { id: data.id, ok: false, error: "Too many pending Slack requests." });
+        return;
+      }
       if (!port) { send("response", { id: data.id, ok: false, error: "Extension disconnected. Reconnecting automatically…" }); return; }
       active.add(data.id);
       port.postMessage({ type: "request", id: data.id, action: data.action, payload: data.payload });

@@ -101,7 +101,8 @@ class CodexTests(unittest.TestCase):
         result, reply = self.run_adapter(mode="busy", session=SESSION)
         self.assertEqual(result.returncode, 1)
         self.assertEqual(reply["error"], {"code": "session_busy", "provider": "Codex"})
-        self.assertNotIn("turn/start", (self.root / "requests.jsonl").read_text())
+        requests = (self.root / "requests.jsonl").read_text().splitlines()
+        self.assertNotIn("turn/start", [json.loads(line)["method"] for line in requests])
 
     def test_session_is_flushed_while_turn_start_is_still_pending(self):
         import select

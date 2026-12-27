@@ -1,6 +1,5 @@
-use super::{Event, PullKey, Runner, api, session};
+use super::{Event, Kind, PullKey, Runner, api, session};
 use crate::agent::{self, process};
-use serde_json::json;
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -15,11 +14,28 @@ pub(super) struct Queue {
     pub error: Option<String>,
 }
 
+#[derive(PartialEq, Eq, Hash, Copy, Clone)]
+enum Publication {
+    Review(u64),
+    Timeline(u64),
+    Inline(u64),
+}
+impl Event {
+    fn publication(&self) -> Option<Publication> {
+        Some(match &self.kind {
+            Kind::Review { id } => Publication::Review(id.get()),
+            Kind::Timeline(post) => Publication::Timeline(post.id?.get()),
+            Kind::Inline(post) => Publication::Inline(post.id?.get()),
+        })
+    }
+}
+
 #[derive(Default)]
 struct Pull {
     validating: Option<oneshot::Receiver<()>>,
     running: Option<oneshot::Receiver<()>>,
     pending: usize,
+    publications: HashSet<Publication>,
     active: HashSet<(bool, i64)>,
 }
 
@@ -51,7 +67,7 @@ impl Batch {
         let id = comment.request_id()?;
         let mut agents = Vec::new();
         for (keyword, command) in routes {
-            let key = json!([event.repo, event.pull, command]).to_string();
+            let key = serde_json::to_string(&(&event.repo, event.pull, command)).unwrap();
             if !session::handled(&runner.db.lock().unwrap(), &key, event.thread(comment), id)
                 .map_err(|_| "Cannot check GitHub request")?
             {
@@ -87,11 +103,21 @@ impl Batch {
 }
 
 impl Queue {
+    pub fn contains(&self, event: &Event) -> bool {
+        event.publication().is_some_and(|id| {
+            self.pulls
+                .get(&event.pull_key())
+                .is_some_and(|pull| pull.publications.contains(&id))
+        })
+    }
     pub fn submit(&mut self, runner: Arc<Runner>, event: Event) {
         self.pending += 1;
         let key = event.pull_key();
         let pull = self.pulls.entry(key.clone()).or_default();
         pull.pending += 1;
+        if let Some(id) = event.publication() {
+            pull.publications.insert(id);
+        }
         let (validated, validating) = oneshot::channel();
         let (finished, running) = oneshot::channel();
         let prior_validation = pull.validating.replace(validating);
@@ -102,11 +128,12 @@ impl Queue {
                 if let Some(prior) = prior_validation {
                     let _ = prior.await;
                 }
+                let _permit = runner.limit.acquire().await.unwrap();
                 let accepted = runner.prepare(&event, &mut batch).await;
-                drop(validated);
                 if let Some(prior) = prior_run {
                     let _ = prior.await;
                 }
+                drop(validated);
                 runner.process(&event, accepted?, &mut batch).await
             };
             let outcome = tokio::select! {
@@ -118,15 +145,20 @@ impl Queue {
             let comments = batch.reactions.join_all().await;
             let mut queue = runner.queue.lock().unwrap();
             let pull = queue.pulls.get_mut(&key).unwrap();
-            for id in comments {
+            for &id in &comments {
                 pull.active.remove(&(event.timeline(), id));
+            }
+            if let Some(id) = event.publication() {
+                pull.publications.remove(&id);
             }
             pull.pending -= 1;
             if pull.pending == 0 {
                 queue.pulls.remove(&key);
             }
             queue.pending -= 1;
-            queue.error = outcome.err();
+            if outcome.is_err() || !comments.is_empty() {
+                queue.error = outcome.err();
+            }
             drop(finished);
             runner.idle.notify_one();
         });

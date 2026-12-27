@@ -29,12 +29,14 @@ This saves the native ID immediately without advancing completed thread context.
 The final result and resumed requests must keep that ID. Only a successful turn
 advances context; failures can resume the saved session.
 
-Diagnostics belong on stderr. On failure, exit nonzero; optionally emit a final
-JSON error such as `{"error":{"code":"auth_required","provider":"Codex"}}`.
+Limit stdout and stderr to 1 MiB each. Send diagnostics to stderr. On failure,
+exit nonzero and optionally emit a final JSON error such as
+`{"error":{"code":"auth_required","provider":"Codex"}}`.
 The bridge uses known error codes to produce safe, actionable messages and never
 posts raw process output. See [error codes](../bridge/src/agent/errors.rs).
 
 The included Codex adapter runs one turn through a private stdio app-server and
-closes it before returning, allowing continuation in the Codex app. It sets the
-selected directory on both the chat and turn. Claude uses its native CLI with
+closes it before returning so you can continue in the Codex app. It skips
+streaming deltas, returns only the final answer and sets the selected directory
+on both the chat and turn. Claude uses its native CLI with
 `--resume` for follow-ups. Both preserve native model and permission settings.

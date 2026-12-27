@@ -72,11 +72,21 @@ impl Conversation {
             .or_else(|| latest.as_ref().map(|s| s.workspace.clone()))
             .unwrap_or_else(|| default.to_path_buf());
         let command_key = serde_json::to_string(command).unwrap();
+        let answered = latest.as_ref().is_some_and(|session| session.answered);
+        let saved = match latest {
+            None => None,
+            Some(session)
+                if session.command_key == command_key && session.workspace == workspace =>
+            {
+                Some(session)
+            }
+            _ => storage.session(thread, &command_key, &workspace)?,
+        };
         Ok(Self {
-            saved: storage.session(thread, &command_key, &workspace)?,
+            saved,
             workspace,
             command_key,
-            answered: latest.is_some_and(|session| session.answered),
+            answered,
         })
     }
     pub fn resume(&self) -> Option<&Session> {
@@ -142,7 +152,7 @@ impl Conversation {
         if checkpoint.is_none() {
             prompt.push_str("You’re replying in a Slack thread. Answer the latest request. Use any quoted messages as background. Reply in concise Markdown, up to 12,000 characters.\n\n");
         }
-        let prompt = format_prompt(prompt, "Slack thread context:", context, &input.request);
+        let prompt = format_prompt(prompt, "Slack thread context:", context, &input.event.text);
         if prompt.len() > 256 * 1024 {
             return Err(HookError::new("context_limit"));
         }
@@ -173,30 +183,31 @@ impl Conversation {
         session
     }
     pub fn answer(&self, reply: Reply) -> String {
-        let author = reply.author();
-        let Some(url) = reply.chat_url else {
-            return reply.answer;
-        };
-        if let Some(name) = author {
-            let mut quoted = quote_reply(&format!("[{name} ↗]({url})"), &reply.answer);
-            let mut units = 0;
-            if let Some((end, _)) = quoted.char_indices().find(|(_, ch)| {
-                units += ch.len_utf16();
-                units > 12000
-            }) {
-                quoted.truncate(end);
+        let mut answer = match (reply.author(), reply.chat_url) {
+            (Some(name), Some(url)) => quote_reply(&format!("[{name} ↗]({url})"), &reply.answer),
+            (None, Some(url)) if !self.answered => {
+                let link = format!("\n\n[chat]({url})");
+                let mut answer = reply.answer;
+                truncate(&mut answer, 12000 - link.encode_utf16().count());
+                answer.push_str(&link);
+                return answer;
             }
-            return quoted;
-        }
-        if self.answered {
-            return reply.answer;
-        }
-        let link = format!("[chat]({url})");
-        let answer: String = reply
-            .answer
-            .chars()
-            .take(12000 - link.chars().count() - 2)
-            .collect();
-        format!("{}\n\n{link}", answer.trim_end())
+            _ => reply.answer,
+        };
+        truncate(&mut answer, 12000);
+        answer
+    }
+}
+
+fn truncate(answer: &mut String, limit: usize) {
+    if answer.len() <= limit {
+        return;
+    }
+    let mut units = 0;
+    if let Some((end, _)) = answer.char_indices().find(|(_, ch)| {
+        units += ch.len_utf16();
+        units > limit
+    }) {
+        answer.truncate(end);
     }
 }

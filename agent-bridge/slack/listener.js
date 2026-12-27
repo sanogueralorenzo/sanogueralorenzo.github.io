@@ -7,6 +7,13 @@
   let settings = { keywords: [] };
   let session, waiting, retry, disposed = false;
   const pending = new Map();
+  const timestamp = ts => typeof ts === "string" && /^\d{1,15}\.\d{1,6}$/.test(ts);
+  function compare(a, b) {
+    if (a.length === b.length && a.indexOf(".") === b.indexOf(".")) return a === b ? 0 : a < b ? -1 : 1;
+    const [seconds, micros] = a.split(".");
+    const [other, fraction] = b.split(".");
+    return Number(seconds) - Number(other) || Number(micros.padEnd(6, "0")) - Number(fraction.padEnd(6, "0"));
+  }
 
   function emit(type, payload) {
     page.postMessage({ source: "agent-bridge-slack-listener", type, ...payload }, page.location.origin);
@@ -24,13 +31,13 @@
     const team = page.location.pathname.match(/^\/client\/([A-Z0-9]+)(?:\/|$)/)?.[1];
     let config;
     try { config = JSON.parse(page.localStorage.getItem("localConfig_v2") || "{}"); } catch { return null; }
-    const token = config.teams?.[team]?.token;
+    const token = config?.teams?.[team]?.token;
     return team && typeof token === "string" && token.startsWith("xoxc-") ? { team, token } : null;
   }
   function current(s) {
+    if (disposed || session !== s || s.abort.signal.aborted) return false;
     const auth = credential();
-    return !disposed && session === s && !s.abort.signal.aborted
-      && auth?.team === s.team && auth.token === s.token;
+    return auth?.team === s.team && auth.token === s.token;
   }
   function assertCurrent(s) {
     if (!current(s)) throw failure("Listener stopped or Slack account changed.");
@@ -45,7 +52,8 @@
     assertCurrent(s);
     if (!response.ok) throw failure(response.status === 429 ? "Slack rate limited. Try later." : `Slack HTTP ${response.status}.`);
     const result = await response.json();
-    if (!result.ok) {
+    assertCurrent(s);
+    if (result?.ok !== true) {
       const messages = {
         invalid_auth: "Slack sign-in expired. Sign in again in this browser.",
         not_authed: "Sign in to Slack in this browser.", token_revoked: "Slack sign-in expired. Sign in again in this browser.",
@@ -53,8 +61,9 @@
         is_archived: "This Slack conversation is archived. Use an active conversation.",
         ratelimited: "Slack rate limited requests. Retry later.",
       };
-      const error = failure(messages[result.error] || `Slack ${method}: ${/^[a-z_]+$/.test(result.error) ? result.error : "request_failed"}`);
-      throw Object.assign(error, { slackCode: result.error });
+      const code = typeof result?.error === "string" && /^[a-z_]+$/.test(result.error) ? result.error : "request_failed";
+      const error = failure(Object.hasOwn(messages, code) ? messages[code] : `Slack ${method}: ${code}`);
+      throw Object.assign(error, { slackCode: code });
     }
     return result;
   }
@@ -82,7 +91,7 @@
   }
   async function history(s, event, after) {
     if (!event.thread_ts || event.thread_ts === event.ts) return [];
-    if (after && Number(after) >= Number(event.ts)) return [];
+    if (after && compare(after, event.ts) >= 0) return [];
     const messages = new Map(), visited = new Set();
     let cursor = "";
     do {
@@ -90,25 +99,25 @@
         channel: event.channel, ts: event.thread_ts, latest: event.ts, inclusive: "true", limit: "200",
         ...(after ? { oldest: after } : {}), ...(cursor ? { cursor } : {}),
       });
-      for (const m of result.messages || []) {
-        if (typeof m.ts === "string" && Number(m.ts) <= Number(event.ts) && (!after || Number(m.ts) > Number(after))) {
+      if (!Array.isArray(result.messages)) throw failure("Slack returned invalid thread history.");
+      for (const m of result.messages) {
+        if (timestamp(m?.ts) && compare(m.ts, event.ts) < 0 && (!after || compare(m.ts, after) > 0)) {
           messages.set(m.ts, { ts: m.ts, user: m.user || m.bot_id || "unknown", text: (m.text || "").slice(0, 12000) });
         }
       }
       cursor = result.response_metadata?.next_cursor || "";
-      if (messages.size > 1000 || visited.has(cursor) && cursor) throw failure("Thread too large. Start a new thread.");
+      if (messages.size > 1000 || visited.size >= 1000 || typeof cursor !== "string" || visited.has(cursor) && cursor) throw failure("Thread too large. Start a new thread.");
       visited.add(cursor);
     } while (cursor);
-    return [...messages.values()].sort((a, b) => Number(a.ts) - Number(b.ts));
+    return [...messages.values()].sort((a, b) => compare(a.ts, b.ts));
   }
   function acceptedKeyword(event, s) {
-    if (!current(s) || event.type !== "message" || event.user !== s.user
-      || event.subtype && event.subtype !== "thread_broadcast" || event.bot_id || event.app_id
-      || !/^[CDG][A-Z0-9]+$/.test(event.channel || "") || !/^\d+\.\d+$/.test(event.ts || "")
+    if (event.subtype && event.subtype !== "thread_broadcast" || event.bot_id || event.app_id
+      || !/^[CDG][A-Z0-9]+$/.test(event.channel || "") || !timestamp(event.ts) || event.thread_ts && !timestamp(event.thread_ts)
       || Number(event.ts) < s.started || typeof event.text !== "string" || event.text.length > 12000
       || s.sent.has(event.client_msg_id) || s.seen.has(`${event.channel}:${event.ts}`)) return;
-    const keyword = event.text.match(/^([!-~]{1,40})\s+[\s\S]*\S\s*$/)?.[1].toLowerCase();
-    if (settings.keywords.includes(keyword)) return keyword;
+    const keyword = event.text.match(/^([!-~]{1,40})\s+\S/)?.[1].toLowerCase();
+    if (keyword && settings.keywords.includes(keyword) && current(s)) return keyword;
   }
   async function deliver(s, event, job) {
     const result = await bridge(s, "wait", { job });
@@ -118,21 +127,22 @@
     const answer = diagnostic ? `⚠️ **${result.keyword.replace(/[^\w]/g, "\\$&")}** ${diagnostic}` : result.answer;
     if (typeof answer !== "string" || !answer.trim() || answer.length > 12000) throw failure("Command returned an invalid answer.");
     const claim = await bridge(s, "claim", { job });
-    if (!claim.claimed) return claim.cancelled === true;
+    if (claim?.claimed !== true) return claim?.cancelled === true;
     assertCurrent(s);
     const clientId = page.crypto.randomUUID();
     remember(s.sent, clientId);
-    let posted;
     try {
-      posted = await api(s, "chat.postMessage", {
+      const posted = await api(s, "chat.postMessage", {
         channel: event.channel, thread_ts: event.thread_ts || event.ts, markdown_text: answer,
         client_msg_id: clientId, unfurl_links: "false", unfurl_media: "false",
       });
+      if (!timestamp(posted.ts)) throw failure("Slack delivery could not be verified.");
+      remember(s.seen, `${event.channel}:${posted.ts}`);
+      const receipt = await bridge(s, "delivered", { job, ts: posted.ts });
+      if (!receipt.ok) throw failure("Slack delivery could not be recorded.");
     } catch (error) {
       throw Object.assign(error, { sendUncertain: true });
     }
-    remember(s.seen, `${event.channel}:${posted.ts}`);
-    await bridge(s, "delivered", { job, ts: posted.ts });
     state.replies++;
     state.error = diagnostic ? `${result.keyword}: ${diagnostic}` : null;
     return true;
@@ -170,7 +180,16 @@
       const receipt = await accepted;
       if (receipt) await deliverSubmission(s, receipt, acknowledged);
     })
-      .catch(error => { if (current(s)) state.error = errorMessage(error); })
+      .catch(error => {
+        if (!current(s)) return;
+        state.error = errorMessage(error);
+        if (!recovering && !error?.sendUncertain && !s.recovery) {
+          s.recovery = page.setTimeout(() => {
+            s.recovery = undefined;
+            if (current(s)) void recover(s);
+          }, 1000);
+        }
+      })
       .finally(() => {
         s.jobs.delete(tracked);
         if (session === s) state.pending--;
@@ -194,7 +213,6 @@
     } catch (error) { if (current(s)) { state.error = errorMessage(error); publishStatus(); } }
   }
   function receive(s, event) {
-    sync();
     const keyword = acceptedKeyword(event, s);
     if (!keyword) return;
     const [, second, request] = event.text.trimEnd().split(/\s+/, 3);
@@ -211,12 +229,12 @@
     };
     const scope = `${event.channel}:${payload.thread_ts}:${keyword}`;
     if (stop) {
-      s.stops.set(scope, Math.max(s.stops.get(scope) || 0, Number(event.ts)));
+      if (!s.stops.has(scope) || compare(s.stops.get(scope), event.ts) < 0) s.stops.set(scope, event.ts);
       if (s.stops.size > 1024) s.stops.delete(s.stops.keys().next().value);
       track(s, event, () => bridge(s, "run", payload), { stop: true });
       return;
     }
-    const stopped = () => !paired && Number(event.ts) < (s.stops.get(scope) || 0);
+    const stopped = () => !paired && s.stops.has(scope) && compare(event.ts, s.stops.get(scope)) < 0;
     track(s, event, async () => {
       if (stopped()) return;
       const after = payload.thread_ts !== event.ts ? (await bridge(s, "history", payload)).after : null;
@@ -239,13 +257,12 @@
       const query = new URLSearchParams({ token: s.token, gateway_server: `${s.gateway}-1`, slack_client: "desktop", batch_presence_aware: "1" });
       const socket = s.socket = new page.WebSocket(`wss://wss-primary.slack.com/?${query}`);
       socket.onmessage = ({ data }) => {
-        if (!current(s) || s.socket !== socket) return;
+        if (session !== s || s.socket !== socket) return;
         let event; try { event = JSON.parse(data); } catch { return; }
-        if (event.type === "hello") {
+        if (event?.type === "hello") {
           page.clearTimeout(s.helloTimeout); s.attempts = 0; state.connected = true; state.error = null; publishStatus();
-        } else if (event.type === "reconnect_url") { /* Always reconnect to the fixed Slack origin. */ }
-        else if (event.type === "goodbye") socket.close();
-        else receive(s, event);
+        } else if (event?.type === "goodbye") socket.close();
+        else if (event?.type === "message" && event.user === s.user) receive(s, event);
       };
       socket.onerror = () => { if (current(s)) { state.error = "Slack disconnected; reconnecting"; publishStatus(); socket.close(); } };
       socket.onclose = () => {
@@ -266,6 +283,7 @@
     waiting?.abort.abort(); waiting = null;
     if (session) {
       const old = session; session = null;
+      page.clearTimeout(old.recovery);
       old.abort.abort(); disconnect(old); old.release?.();
     }
     state.running = state.connected = state.standby = false; state.pending = 0;
@@ -309,10 +327,10 @@
     if (!session && !waiting && auth && !retry) attach(auth);
   }
   function configure(value) {
-    if (!Array.isArray(value.keywords) || !value.keywords.every(k => typeof k === "string" && /^[!-~]{1,40}$/.test(k))) throw failure("Invalid hook keywords.");
+    if (!Array.isArray(value?.keywords) || !value.keywords.every(k => typeof k === "string" && /^[!-~]{1,40}$/.test(k))) throw failure("Invalid hook keywords.");
     const next = { keywords: [...value.keywords], error: value.error || null };
-    if (JSON.stringify(next) === JSON.stringify(settings)) return;
-    const changed = JSON.stringify(next.keywords) !== JSON.stringify(settings.keywords);
+    const changed = next.keywords.length !== settings.keywords.length || next.keywords.some((key, i) => key !== settings.keywords[i]);
+    if (!changed && next.error === settings.error) return;
     const reconnected = settings.error && !next.error;
     if (changed) end();
     settings = next; state.error = next.error;
@@ -326,7 +344,7 @@
     if (data.type === "configure") { try { configure(data.settings); } catch { state.error = "Invalid hook settings."; publishStatus(); } }
     if (data.type === "response") {
       const entry = pending.get(data.id); if (!entry) return;
-      pending.delete(data.id); data.ok ? entry.resolve(data.value) : entry.reject(data.error);
+      pending.delete(data.id); data.ok === true ? entry.resolve(data.value) : entry.reject(data.error);
     }
   }
   function dispose() {

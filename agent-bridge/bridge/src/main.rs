@@ -1,4 +1,5 @@
 mod agent;
+mod command;
 mod git;
 #[path = "../../github/bridge/mod.rs"]
 mod github;
@@ -72,13 +73,16 @@ async fn run() -> Result<(), String> {
         let commands = agent::load_commands(&home)?;
         slack::config::Config::load(&home, commands.clone())?;
         github::Config::load(&home)?;
-        println!(
-            "{}",
-            serde_json::json!({
-                "keywords": commands.keys().collect::<Vec<_>>(),
-                "providers": agent::providers(&commands),
-            })
-        );
+        #[derive(serde::Serialize)]
+        struct Settings<'a> {
+            keywords: Vec<&'a String>,
+            providers: Vec<&'static str>,
+        }
+        let settings = Settings {
+            keywords: commands.keys().collect(),
+            providers: agent::providers(&commands),
+        };
+        println!("{}", serde_json::to_string(&settings).unwrap());
         Ok(())
     } else {
         server::serve(home, port, Duration::from_secs(600)).await

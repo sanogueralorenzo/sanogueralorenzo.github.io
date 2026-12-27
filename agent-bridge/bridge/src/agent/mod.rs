@@ -6,9 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     borrow::Cow,
     collections::BTreeMap,
-    env,
-    fmt::Write,
-    fs,
+    env, fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::Arc,
@@ -109,12 +107,12 @@ pub fn route<'a, 't>(
     }
     let key = key.to_ascii_lowercase();
     let command = configured.get(&key).ok_or("Unknown keyword")?;
-    let mut commands = vec![(key.clone(), command)];
+    let mut commands = vec![(key, command)];
     let (second, rest) = request
         .split_once(char::is_whitespace)
         .unwrap_or((request, ""));
     let second = second.to_ascii_lowercase();
-    if second != key
+    if second != commands[0].0
         && let Some(other) = configured.get(&second)
     {
         request = rest.trim();
@@ -140,9 +138,11 @@ pub fn format_prompt<'a>(
         prompt.push_str(heading);
         prompt.push('\n');
         for (author, body) in messages {
-            let author = author.replace('\n', "\n> ");
-            let body = body.replace('\n', "\n> ");
-            writeln!(prompt, "> {author}: {body}").unwrap();
+            prompt.push_str("> ");
+            push_quoted(&mut prompt, author);
+            prompt.push_str(": ");
+            push_quoted(&mut prompt, &body);
+            prompt.push('\n');
         }
         prompt.push('\n');
     }
@@ -151,4 +151,13 @@ pub fn format_prompt<'a>(
     }
     prompt.push_str(request);
     prompt
+}
+
+fn push_quoted(output: &mut String, text: &str) {
+    let mut lines = text.split('\n');
+    output.push_str(lines.next().unwrap());
+    for line in lines {
+        output.push_str("\n> ");
+        output.push_str(line);
+    }
 }

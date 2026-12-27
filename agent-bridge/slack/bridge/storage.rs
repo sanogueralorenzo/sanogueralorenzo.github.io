@@ -1,8 +1,7 @@
-use super::config::{Event, Message};
+use super::config::Event;
 use crate::agent::errors::HookError;
 use rusqlite::{Connection, OptionalExtension, Params, params};
 use serde::Serialize;
-use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
@@ -14,17 +13,18 @@ fn error(_: rusqlite::Error) -> String {
     "Local bridge storage failed".into()
 }
 
-pub(super) fn timestamp_key(ts: &str) -> String {
-    // Pad validated Slack timestamps so text comparisons preserve microsecond order.
+pub(super) fn timestamp_key(ts: &str) -> [u8; 21] {
     let (seconds, fraction) = ts.split_once('.').unwrap();
-    format!("{seconds:0>15}.{fraction:0<6}")
+    let mut key = [b'0'; 21];
+    key[15 - seconds.len()..15].copy_from_slice(seconds.as_bytes());
+    key[15..15 + fraction.len()].copy_from_slice(fraction.as_bytes());
+    key
 }
 
 pub struct Request {
     pub event: Event,
     pub thread: String,
     pub project: Option<PathBuf>,
-    pub request: String,
 }
 pub struct Session {
     pub command_key: String,
@@ -56,6 +56,17 @@ pub struct ReplyReceipt {
     pub session: String,
     pub author: Option<String>,
 }
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "lowercase")]
+pub enum Status {
+    Queued,
+    Running,
+    Ready { answer: String },
+    Failed { keyword: String, error: HookError },
+    Sending,
+    Delivered,
+    Cancelled,
+}
 pub struct Storage {
     db: Connection,
 }
@@ -72,21 +83,24 @@ impl Storage {
              );
              CREATE TEMP TABLE submissions (
                  id TEXT PRIMARY KEY, thread TEXT NOT NULL, channel TEXT NOT NULL, ts TEXT NOT NULL,
-                 ts_key TEXT NOT NULL, thread_ts TEXT NOT NULL, stop INTEGER NOT NULL, pending INTEGER NOT NULL
+                 ts_key BLOB NOT NULL, thread_ts TEXT NOT NULL, stop INTEGER NOT NULL, pending INTEGER NOT NULL
              );
+             CREATE INDEX temp.submissions_by_thread ON submissions(thread,ts_key);
+             CREATE INDEX temp.pending ON submissions(pending) WHERE pending=1;
              CREATE TEMP TABLE jobs (
                  id TEXT PRIMARY KEY, submission TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
                  keyword TEXT NOT NULL, status TEXT NOT NULL, project TEXT, answer TEXT,
                  error_code TEXT, error_provider TEXT, session TEXT, author TEXT, claimed_at INTEGER
              );
              CREATE INDEX temp.jobs_by_submission ON jobs(submission);
+             CREATE INDEX temp.active_jobs ON jobs(status) WHERE status IN ('queued','running','ready','failed');
              CREATE TEMP TABLE replies (thread TEXT, ts TEXT, session TEXT, author TEXT, PRIMARY KEY(thread, ts));
-             CREATE TEMP TABLE stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY(thread, keyword));",
+             CREATE TEMP TABLE stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts BLOB NOT NULL, PRIMARY KEY(thread, keyword));",
         ).map_err(error)?;
         Ok(Self { db })
     }
     fn submissions(&self, condition: &str, args: impl Params) -> Result<Vec<Submission>, String> {
-        let mut statement = self.db.prepare(&format!(
+        let mut statement = self.db.prepare_cached(&format!(
             "SELECT s.id,s.channel,s.ts,s.thread_ts,s.stop,s.pending,group_concat(j.id ORDER BY j.rowid)
              FROM submissions s JOIN jobs j ON j.submission=s.id
              WHERE {condition} GROUP BY s.rowid ORDER BY s.rowid"
@@ -135,7 +149,9 @@ impl Storage {
 
     fn read_session(&self, sql: &str, args: impl Params) -> Result<Option<Session>, String> {
         self.db
-            .query_row(sql, args, |r| {
+            .prepare_cached(sql)
+            .map_err(error)?
+            .query_row(args, |r| {
                 Ok(Session {
                     command_key: r.get(0)?,
                     workspace: PathBuf::from(r.get::<_, String>(1)?),
@@ -167,7 +183,7 @@ impl Storage {
     pub fn session_ids(&self, thread: &str) -> Result<HashSet<String>, String> {
         let mut statement = self
             .db
-            .prepare("SELECT session FROM sessions WHERE thread=?1 AND session IS NOT NULL")
+            .prepare_cached("SELECT session FROM sessions WHERE thread=?1 AND session IS NOT NULL")
             .map_err(error)?;
         statement
             .query_map([thread], |row| row.get(0))
@@ -175,26 +191,16 @@ impl Storage {
             .collect::<Result<_, _>>()
             .map_err(error)
     }
-    pub fn reply_receipts(
-        &self,
-        thread: &str,
-        messages: &[Message],
-    ) -> Result<HashMap<String, ReplyReceipt>, String> {
-        let timestamps = json!(
-            messages
-                .iter()
-                .map(|message| &message.ts)
-                .collect::<Vec<_>>()
-        );
+    pub fn reply_receipts(&self, thread: &str) -> Result<HashMap<String, ReplyReceipt>, String> {
         let mut statement = self
             .db
-            .prepare(
+            .prepare_cached(
                 "SELECT ts,session,author FROM replies
-                 WHERE thread=?1 AND session IS NOT NULL AND ts IN (SELECT value FROM json_each(?2))",
+                 WHERE thread=?1 AND session IS NOT NULL",
             )
             .map_err(error)?;
         statement
-            .query_map(params![thread, timestamps.to_string()], |r| {
+            .query_map([thread], |r| {
                 Ok((
                     r.get(0)?,
                     ReplyReceipt {
@@ -207,28 +213,32 @@ impl Storage {
             .collect::<Result<_, _>>()
             .map_err(error)
     }
-    pub fn status(&self, job: &str) -> Result<Option<Value>, String> {
+    pub fn status(&self, job: &str) -> Result<Option<Status>, String> {
         self.db
-            .query_row(
+            .prepare_cached(
                 "SELECT status,answer,keyword,error_code,error_provider FROM jobs WHERE id=?1",
-                [job],
-                |row| {
-                    let status: String = row.get(0)?;
-                    let mut value = json!({"job":job,"status":status});
-                    match status.as_str() {
-                        "ready" => value["answer"] = json!(row.get::<_, String>(1)?),
-                        "failed" => {
-                            value["keyword"] = json!(row.get::<_, String>(2)?);
-                            value["error"] = json!(HookError::from_parts(
-                                row.get_ref(3)?.as_str()?,
-                                row.get_ref(4)?.as_str()?,
-                            ));
-                        }
-                        _ => {}
-                    }
-                    Ok(value)
-                },
             )
+            .map_err(error)?
+            .query_row([job], |row| {
+                Ok(match row.get_ref(0)?.as_str()? {
+                    "queued" => Status::Queued,
+                    "running" => Status::Running,
+                    "sending" => Status::Sending,
+                    "delivered" => Status::Delivered,
+                    "cancelled" => Status::Cancelled,
+                    "ready" => Status::Ready {
+                        answer: row.get(1)?,
+                    },
+                    "failed" => Status::Failed {
+                        keyword: row.get(2)?,
+                        error: HookError::from_parts(
+                            row.get_ref(3)?.as_str()?,
+                            row.get_ref(4)?.as_str()?,
+                        ),
+                    },
+                    _ => return Err(rusqlite::Error::InvalidQuery),
+                })
+            })
             .optional()
             .map_err(error)
     }
@@ -243,7 +253,7 @@ impl Storage {
     fn prune(db: &Connection) -> Result<(), String> {
         db.execute_batch(
             "DELETE FROM submissions WHERE rowid IN (
-                 SELECT rowid FROM submissions s WHERE NOT EXISTS (
+                 SELECT rowid FROM submissions s WHERE rowid < (SELECT max(rowid) FROM submissions) AND NOT EXISTS (
                      SELECT 1 FROM jobs j WHERE j.submission=s.id
                      AND (j.status IN ('queued','running','ready','failed') OR j.claimed_at > unixepoch()-60)
                  ) ORDER BY rowid DESC LIMIT -1 OFFSET 512
@@ -257,13 +267,15 @@ impl Storage {
         db: &Connection,
         thread: &str,
         submission: &Submission,
-    ) -> Result<String, String> {
-        Self::prune(db)?;
+    ) -> Result<[u8; 21], String> {
         let key = timestamp_key(&submission.event.ts);
         db.execute(
             "INSERT INTO submissions (id,thread,channel,ts,thread_ts,stop,ts_key,pending) VALUES (?1,?2,?3,?4,?5,?6,?7,1)",
             params![submission.id,thread,submission.event.channel,submission.event.ts,submission.event.thread_ts,submission.stop,key],
         ).map_err(error)?;
+        if db.last_insert_rowid() % 64 == 0 {
+            Self::prune(db)?;
+        }
         Ok(key)
     }
 
@@ -327,7 +339,7 @@ impl Storage {
         thread: &str,
         submission: &Submission,
         command: &str,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<HashSet<String>, String> {
         let tx = self.db.transaction().map_err(error)?;
         let cutoff = Self::insert_submission(&tx, thread, submission)?;
         tx.execute(
@@ -337,8 +349,8 @@ impl Storage {
         )
         .map_err(error)?;
         let stopped = tx
-            .prepare(
-                "UPDATE jobs SET status='cancelled',answer=NULL,error_code=NULL,error_provider=NULL,author=NULL
+            .prepare_cached(
+                "UPDATE jobs SET status='cancelled',answer=NULL,error_code=NULL,error_provider=NULL,author=NULL,session=NULL,project=NULL
                  WHERE keyword=?2 AND status IN ('queued','running','ready','failed')
                  AND submission IN (SELECT id FROM submissions WHERE thread=?1 AND ts_key<?3)
                  RETURNING id",
@@ -346,7 +358,7 @@ impl Storage {
             .map_err(error)?
             .query_map(params![thread, command, cutoff], |row| row.get(0))
             .map_err(error)?
-            .collect::<Result<Vec<_>, _>>()
+            .collect::<Result<HashSet<_>, _>>()
             .map_err(error)?;
         let answer = if stopped.is_empty() {
             format!("No pending {command} requests in this thread.")
@@ -373,7 +385,7 @@ impl Storage {
     pub fn fail(&self, job: &str, failure: &HookError) -> Result<(), String> {
         self.db
             .execute(
-                "UPDATE jobs SET status='failed',error_code=?1,error_provider=?2 WHERE id=?3 AND status='running'",
+                "UPDATE jobs SET status='failed',project=NULL,error_code=?1,error_provider=?2 WHERE id=?3 AND status='running'",
                 params![failure.code, failure.provider, job],
             )
             .map_err(error)?;
@@ -407,8 +419,8 @@ impl Storage {
         let tx = self.db.transaction().map_err(error)?;
         Self::save_session(&tx, thread, session).map_err(error)?;
         tx.execute(
-            "UPDATE jobs SET status='ready',answer=?1,author=?2 WHERE id=?3",
-            params![answer, author, job],
+            "UPDATE jobs SET status='ready',project=NULL,answer=?1,author=?2,session=?3 WHERE id=?4 AND status='running'",
+            params![answer, author, session.session_id, job],
         )
         .map_err(error)?;
         tx.commit().map_err(error)
@@ -432,7 +444,7 @@ impl Storage {
             params![job, ts],
         ).map_err(error)?;
         let delivered = tx.execute(
-            "UPDATE jobs SET status='delivered',author=NULL,claimed_at=NULL WHERE id=?1 AND status='sending'",
+            "UPDATE jobs SET status='delivered',session=NULL,author=NULL,claimed_at=NULL WHERE id=?1 AND status='sending'",
             [job],
         ).map_err(error)?;
         tx.commit().map_err(error)?;
@@ -440,18 +452,17 @@ impl Storage {
     }
 }
 pub fn thread_key(event: &Event) -> String {
-    json!([event.team, event.user, event.channel, event.thread_ts]).to_string()
+    serde_json::to_string(&[&event.team, &event.user, &event.channel, &event.thread_ts]).unwrap()
 }
 pub fn job_id(event: &Event) -> String {
-    format!(
-        "{:x}",
-        Sha256::digest(
-            json!([event.team, event.user, event.channel, event.ts])
-                .to_string()
-                .as_bytes()
-        )
-    )
+    let key = serde_json::to_vec(&[&event.team, &event.user, &event.channel, &event.ts]).unwrap();
+    format!("{:x}", Sha256::digest(key))
 }
 pub fn paired_job_id(id: &str, keyword: &str) -> String {
-    format!("{:x}", Sha256::digest(format!("{id}:{keyword}")))
+    let hash = Sha256::new()
+        .chain_update(id)
+        .chain_update(":")
+        .chain_update(keyword)
+        .finalize();
+    format!("{hash:x}")
 }

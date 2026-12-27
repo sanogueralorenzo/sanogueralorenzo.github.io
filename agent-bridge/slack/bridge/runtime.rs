@@ -1,34 +1,30 @@
 use super::{
+    Claimed,
     config::{Config, Event},
     conversation::Conversation,
     storage::{
-        Job, ReplyTarget, Request, Storage, Submission, job_id, paired_job_id, thread_key,
+        Job, ReplyTarget, Request, Status, Storage, Submission, job_id, paired_job_id, thread_key,
         timestamp_key,
     },
     worktree::Worktrees,
 };
 use crate::agent::{
+    Command,
     errors::{HookError, WorkResult},
     process::{self, Cancel},
 };
 use crate::git::Worktree;
-use serde::Deserialize;
-use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
-use tokio::sync::{Notify, OnceCell, Semaphore, broadcast, watch};
+use tokio::sync::{Notify, OnceCell, broadcast, watch};
 
-struct Item {
-    job: Job,
-    cancel: Cancel,
-}
 struct Inner {
     storage: Storage,
-    queues: HashMap<String, VecDeque<Vec<Item>>>,
-    cancels: HashMap<String, Cancel>,
+    queue: VecDeque<Vec<Job>>,
+    running: HashMap<String, (String, Cancel)>,
     closed: bool,
     last_error: Option<HookError>,
 }
@@ -36,8 +32,7 @@ pub struct Runtime {
     pub config: Config,
     worktrees: Worktrees,
     inner: Mutex<Inner>,
-    pub events: broadcast::Sender<Value>,
-    limit: Semaphore,
+    pub events: broadcast::Sender<String>,
     idle: Notify,
 }
 impl Runtime {
@@ -49,63 +44,24 @@ impl Runtime {
             worktrees: Worktrees::new(worktrees),
             inner: Mutex::new(Inner {
                 storage,
-                queues: HashMap::new(),
-                cancels: HashMap::new(),
+                queue: VecDeque::new(),
                 closed: false,
+                running: HashMap::new(),
                 last_error: None,
             }),
             events,
-            limit: Semaphore::new(8),
             idle: Notify::new(),
         }))
     }
-    fn queue(inner: &mut Inner, thread: &str, jobs: Vec<Job>) -> bool {
-        if jobs.is_empty() {
-            return false;
-        }
-        let items = jobs
-            .into_iter()
-            .map(|job| {
-                let (cancel, _) = watch::channel(false);
-                inner.cancels.insert(job.id.clone(), cancel.clone());
-                Item { job, cancel }
-            })
-            .collect();
-        let new = !inner.queues.contains_key(thread);
-        inner
-            .queues
-            .entry(thread.into())
-            .or_default()
-            .push_back(items);
-        new
+    pub fn recover(&self, team: &str, user: &str) -> Result<Vec<Submission>, String> {
+        self.inner.lock().unwrap().storage.recover(team, user)
     }
-    fn spawn(self: &Arc<Self>, thread: String) {
-        let runtime = self.clone();
-        tokio::spawn(async move {
-            runtime.drain(thread).await;
-        });
-    }
-    pub fn recover(&self, value: Value) -> Result<Vec<Submission>, String> {
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Scope {
-            team: String,
-            user: String,
-        }
-        let scope: Scope = serde_json::from_value(value).map_err(|_| "Invalid recovery scope")?;
-        self.inner
-            .lock()
-            .unwrap()
-            .storage
-            .recover(&scope.team, &scope.user)
-    }
-    pub fn history(&self, value: Value) -> Result<Value, String> {
-        let event: Event = serde_json::from_value(value).map_err(|_| "Invalid message envelope")?;
+    pub fn history(&self, event: Event) -> Result<Option<String>, String> {
         event.validate()?;
         let route = self.config.route(&event.text)?;
         let thread = thread_key(&event);
         let inner = self.inner.lock().unwrap();
-        let mut checkpoints = Vec::new();
+        let mut earliest: Option<String> = None;
         for (_, command) in route.commands {
             let conversation = Conversation::select(
                 &inner.storage,
@@ -115,27 +71,31 @@ impl Runtime {
                 &self.config.workspace,
             )?;
             let Some(after) = conversation.history_after() else {
-                return Ok(json!({"after":null}));
+                return Ok(None);
             };
             if route.project.is_none()
                 && inner
                     .storage
                     .pending_project_switch(&thread, &conversation.workspace)?
             {
-                return Ok(json!({"after":null}));
+                return Ok(None);
             }
-            checkpoints.push(after.to_owned());
+            if earliest
+                .as_deref()
+                .is_none_or(|ts| timestamp_key(after) < timestamp_key(ts))
+            {
+                earliest = Some(after.to_owned());
+            }
         }
-        Ok(json!({"after":checkpoints.into_iter().min_by_key(|ts| timestamp_key(ts))}))
+        Ok(earliest)
     }
-    pub fn status(&self, job: &str) -> Result<Option<Value>, String> {
+    pub fn status(&self, job: &str) -> Result<Option<Status>, String> {
         self.inner.lock().unwrap().storage.status(job)
     }
-    pub fn last_error(&self) -> Value {
-        json!(self.inner.lock().unwrap().last_error)
+    pub fn last_error(&self) -> Option<HookError> {
+        self.inner.lock().unwrap().last_error.clone()
     }
-    pub fn submit(self: &Arc<Self>, value: Value) -> Result<Submission, String> {
-        let event: Event = serde_json::from_value(value).map_err(|_| "Invalid message envelope")?;
+    pub fn submit(self: &Arc<Self>, mut event: Event) -> Result<Submission, String> {
         event.validate()?;
         let id = job_id(&event);
         let thread = thread_key(&event);
@@ -153,11 +113,11 @@ impl Runtime {
             ts: event.ts.clone(),
             thread_ts: event.thread_ts.clone(),
         };
+        event.text = route.request;
         let input = Arc::new(Request {
             event,
             thread: thread.clone(),
             project: route.project,
-            request: route.request,
         });
         let jobs: Vec<_> = route
             .commands
@@ -181,82 +141,108 @@ impl Runtime {
             pending: true,
         };
         if stop {
-            for job in inner.storage.stop(&thread, &submission, &jobs[0].keyword)? {
-                if let Some(cancel) = inner.cancels.get(&job) {
+            let stopped = inner.storage.stop(&thread, &submission, &jobs[0].keyword)?;
+            inner.queue.retain_mut(|batch| {
+                batch.retain(|job| !stopped.contains(&job.id));
+                !batch.is_empty()
+            });
+            for id in stopped {
+                if let Some((_, cancel)) = inner.running.get(&id) {
                     cancel.send_replace(true);
                 }
-                let _ = self.events.send(json!({"type":"job","job":job}));
+                let _ = self.events.send(id);
             }
-            return Ok(submission);
+        } else {
+            let queued = inner.storage.admit(&thread, &mut submission, jobs)?;
+            if !queued.is_empty() {
+                inner.queue.push_back(queued);
+            }
         }
-        let queued = inner.storage.admit(&thread, &mut submission, jobs)?;
-        let spawn = Self::queue(&mut inner, &thread, queued);
-        drop(inner);
-        if spawn {
-            self.spawn(thread);
-        }
+        self.schedule(&mut inner);
         Ok(submission)
     }
-    async fn drain(self: Arc<Self>, thread: String) {
-        loop {
-            let items = {
-                let mut inner = self.inner.lock().unwrap();
-                let queue = inner.queues.get_mut(&thread).unwrap();
-                let Some(items) = queue.pop_front() else {
-                    inner.queues.remove(&thread);
-                    return;
-                };
-                items
+
+    fn schedule(self: &Arc<Self>, inner: &mut Inner) {
+        const LIMIT: usize = 8;
+        while inner.running.len() < LIMIT {
+            let Some(index) = inner.queue.iter().position(|jobs| {
+                !inner
+                    .running
+                    .values()
+                    .any(|(thread, _)| thread == &jobs[0].input.thread)
+            }) else {
+                return;
             };
-            let _permit = self.limit.acquire_many(items.len() as u32).await.unwrap();
-            let worktree = OnceCell::new();
-            let mut items = items.into_iter();
-            let first = items.next().unwrap();
-            if let Some(second) = items.next() {
-                tokio::join!(
-                    self.finish(first, &worktree),
-                    self.finish(second, &worktree)
-                );
-            } else {
-                self.finish(first, &worktree).await;
+            if inner.running.len() + inner.queue[index].len() > LIMIT {
+                return;
             }
+            let mut jobs = inner.queue.remove(index).unwrap().into_iter().map(|job| {
+                let (cancel, _) = watch::channel(false);
+                inner
+                    .running
+                    .insert(job.id.clone(), (job.input.thread.clone(), cancel.clone()));
+                (job, cancel)
+            });
+            let first = jobs.next().unwrap();
+            let second = jobs.next();
+            let runtime = self.clone();
+            tokio::spawn(async move {
+                let worktree = OnceCell::new();
+                if let Some(second) = second {
+                    tokio::join!(
+                        runtime.finish(first, &worktree),
+                        runtime.finish(second, &worktree)
+                    );
+                } else {
+                    runtime.finish(first, &worktree).await;
+                }
+            });
         }
     }
-    async fn finish(&self, item: Item, worktree: &OnceCell<Worktree>) {
-        if let Err(error) = self.run(&item, worktree).await {
-            let mut inner = self.inner.lock().unwrap();
-            let error = if inner.closed {
-                HookError::new("interrupted")
-            } else {
-                error
-            };
-            if !*item.cancel.borrow() || inner.closed {
+
+    async fn finish(self: &Arc<Self>, (job, cancel): (Job, Cancel), worktree: &OnceCell<Worktree>) {
+        let result = self
+            .run(
+                &job.id,
+                &self.config.commands[&job.keyword],
+                job.input,
+                &cancel,
+                worktree,
+            )
+            .await;
+        let mut inner = self.inner.lock().unwrap();
+        inner.running.remove(&job.id);
+        if !*cancel.borrow() {
+            if let Err(error) = result {
                 eprintln!("{}", error.message);
-                if let Err(message) = inner.storage.fail(&item.job.id, &error) {
+                if let Err(message) = inner.storage.fail(&job.id, &error) {
                     eprintln!("{message}");
                 }
                 inner.last_error = Some(error);
             }
+            let _ = self.events.send(job.id);
         }
-        self.inner.lock().unwrap().cancels.remove(&item.job.id);
-        let _ = self.events.send(json!({"type":"job","job":item.job.id}));
-        self.idle.notify_one();
+        self.schedule(&mut inner);
+        if inner.running.is_empty() {
+            self.idle.notify_one();
+        }
     }
-    async fn run(&self, item: &Item, worktree: &OnceCell<Worktree>) -> WorkResult<()> {
-        if *item.cancel.borrow() {
-            return Ok(());
-        }
-        let job = &item.job;
-        let input = &job.input;
-        let command = &self.config.commands[&job.keyword];
-        let (conversation, receipts, sessions) = {
+    async fn run(
+        &self,
+        id: &str,
+        command: &Command,
+        input: Arc<Request>,
+        cancel: &Cancel,
+        worktree: &OnceCell<Worktree>,
+    ) -> WorkResult<()> {
+        let (conversation, prompt) = {
             let inner = self.inner.lock().unwrap();
             if inner.closed {
                 return Ok(());
             }
             if !inner
                 .storage
-                .start(&job.id)
+                .start(id)
                 .map_err(|_| HookError::new("command_failed"))?
             {
                 return Ok(());
@@ -269,90 +255,94 @@ impl Runtime {
                 &self.config.workspace,
             )
             .map_err(|_| HookError::new("command_failed"))?;
-            let receipts = inner
-                .storage
-                .reply_receipts(&input.thread, &input.event.messages)
-                .map_err(|_| HookError::new("command_failed"))?;
-            let sessions = inner
-                .storage
-                .session_ids(&input.thread)
-                .map_err(|_| HookError::new("command_failed"))?;
-            (conversation, receipts, sessions)
+            let (receipts, sessions) = if input.event.messages.is_empty() {
+                Default::default()
+            } else {
+                (
+                    inner
+                        .storage
+                        .reply_receipts(&input.thread)
+                        .map_err(|_| HookError::new("command_failed"))?,
+                    inner
+                        .storage
+                        .session_ids(&input.thread)
+                        .map_err(|_| HookError::new("command_failed"))?,
+                )
+            };
+            let prompt = conversation.prompt(&input, &receipts, &sessions)?;
+            (conversation, prompt)
         };
-        let prompt = conversation.prompt(input, &receipts, &sessions)?;
-        let worktree = worktree
-            .get_or_try_init(|| {
-                self.worktrees
-                    .prepare(&conversation.workspace, &input.thread, &item.cancel)
-            })
-            .await?;
-        if *item.cancel.borrow() {
+        let thread = input.thread.clone();
+        let ts = input.event.ts.clone();
+        drop(input);
+        let worktree = tokio::select! {
+            biased;
+            _=process::cancelled(cancel)=>return Ok(()),
+            result=worktree.get_or_try_init(||self.worktrees.prepare(&conversation.workspace,&thread))=>result?,
+        };
+        if *cancel.borrow() {
             return Ok(());
         }
         let mut reply = process::execute(
             command,
-            &worktree.prompt(prompt),
+            worktree.prompt(prompt),
             &worktree.directory,
             conversation.resume().map(|s| s.session_id.as_str()),
-            &item.cancel,
+            cancel,
             |returned| {
                 self.inner
                     .lock()
                     .unwrap()
                     .storage
-                    .checkpoint(&job.id, &input.thread, &conversation.checkpoint(returned))
+                    .checkpoint(id, &thread, &conversation.checkpoint(returned))
                     .map_err(|_| HookError::new("command_failed"))
             },
         )
         .await?;
-        let session = conversation.completed(&reply.session, &input.event.ts);
+        let session = conversation.completed(&reply.session, &ts);
         let author = reply.author();
         worktree.warn(&mut reply.answer);
         let answer = conversation.answer(reply);
         let mut inner = self.inner.lock().unwrap();
-        if *item.cancel.borrow() {
+        if *cancel.borrow() {
             return Ok(());
         }
         inner
             .storage
-            .complete(&job.id, &input.thread, &session, &answer, author)
+            .complete(id, &thread, &session, &answer, author)
             .map_err(|_| HookError::new("command_failed"))?;
         inner.last_error = None;
         Ok(())
     }
-    pub fn claim(&self, job: &str) -> Result<Value, String> {
+    pub fn claim(&self, job: &str) -> Result<Claimed, String> {
         let inner = self.inner.lock().unwrap();
         let claimed = inner.storage.claim(job)?;
-        if !claimed
-            && inner
-                .storage
-                .status(job)?
-                .is_none_or(|job| job["status"] == "cancelled")
-        {
-            return Ok(json!({"claimed":false,"cancelled":true}));
-        }
-        Ok(json!({"claimed":claimed}))
+        let cancelled =
+            !claimed && matches!(inner.storage.status(job)?, None | Some(Status::Cancelled));
+        Ok(Claimed { claimed, cancelled })
     }
-    pub fn delivered(&self, job: &str, ts: &str) -> Result<Value, String> {
-        if !super::config::timestamp(ts) {
-            return Err("Invalid reply timestamp".into());
-        }
-        Ok(json!({"ok":self.inner.lock().unwrap().storage.delivered(job,ts)?}))
+    pub fn delivered(&self, job: &str, ts: &str) -> Result<bool, String> {
+        self.inner.lock().unwrap().storage.delivered(job, ts)
     }
-    pub fn cleaned(&self, submission: &str) -> Result<Value, String> {
-        Ok(json!({"ok":self.inner.lock().unwrap().storage.clean_reaction(submission)?}))
+    pub fn cleaned(&self, submission: &str) -> Result<bool, String> {
+        self.inner
+            .lock()
+            .unwrap()
+            .storage
+            .clean_reaction(submission)
     }
     pub async fn close(&self) {
         {
             let mut inner = self.inner.lock().unwrap();
             inner.closed = true;
-            for cancel in inner.cancels.values() {
+            inner.queue.clear();
+            for (_, cancel) in inner.running.values() {
                 cancel.send_replace(true);
             }
         }
         loop {
             let notified = self.idle.notified();
-            if self.inner.lock().unwrap().cancels.is_empty() {
+            if self.inner.lock().unwrap().running.is_empty() {
                 break;
             }
             notified.await;

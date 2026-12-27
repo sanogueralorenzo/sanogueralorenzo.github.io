@@ -5,7 +5,10 @@ use std::sync::LazyLock;
 static SESSION_UUID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z").unwrap());
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Reply {
+    #[serde(rename = "session_id")]
     pub session: String,
     pub answer: String,
     pub chat_url: Option<String>,
@@ -13,16 +16,12 @@ pub struct Reply {
 
 impl Reply {
     pub fn author(&self) -> Option<&'static str> {
-        match self.chat_url.as_deref()?.split_once("://")?.0 {
-            "codex" => Some("Codex"),
-            "claude" => Some("Claude"),
-            _ => None,
-        }
+        parse_native_session_url(self.chat_url.as_deref()?).map(|(name, _)| name)
     }
 
     pub fn native_session(&self) -> Option<&str> {
         let (_, id) = parse_native_session_url(self.chat_url.as_deref()?)?;
-        (id == self.session && SESSION_UUID.is_match(id)).then_some(id)
+        (id == self.session).then_some(id)
     }
 }
 
@@ -41,15 +40,19 @@ pub(super) fn valid_chat_url(url: &str, session: &str) -> bool {
             .chars()
             .any(|c| c.is_whitespace() || c.is_control() || "()[]<>\\\"".contains(c))
         && match parse_native_session_url(url) {
-            Some(("Claude", id)) => id == session && SESSION_UUID.is_match(id),
+            Some(("Codex", id)) => SESSION_UUID.is_match(id),
+            Some((_, id)) => id == session && SESSION_UUID.is_match(id),
             _ => url.parse::<Uri>().is_ok_and(|uri| {
-                matches!(uri.scheme_str(), Some("http" | "https" | "codex"))
-                    && uri.authority().is_some()
+                matches!(uri.scheme_str(), Some("http" | "https")) && uri.authority().is_some()
             }),
         }
 }
 
 pub fn quote_reply(header: &str, answer: &str) -> String {
-    let body = answer.replace('\n', "\n> ");
-    format!("> {header}\n>\n> {body}")
+    let mut body = String::with_capacity(header.len() + answer.len() + 16);
+    body.push_str("> ");
+    body.push_str(header);
+    body.push_str("\n>\n> ");
+    super::push_quoted(&mut body, answer);
+    body
 }

@@ -4,13 +4,13 @@ import json
 
 
 class HookError(RuntimeError):
-    def __init__(self, code, provider="Command"):
+    def __init__(self, code: str, provider: str) -> None:
         self.code = code
         self.provider = provider
         super().__init__(code)
 
 
-def classify(output, provider):
+def classify(output: str, provider: str) -> HookError:
     text = output.lower()
     for code, markers in [
         (
@@ -66,7 +66,7 @@ def classify(output, provider):
     return HookError("command_failed", provider)
 
 
-def report(error):
-    safe = error if isinstance(error, HookError) else HookError("invalid_response")
+def report(error: Exception, provider: str) -> int:
+    safe = error if isinstance(error, HookError) else HookError("invalid_response", provider)
     print(json.dumps({"error": {"code": safe.code, "provider": safe.provider}}))
     return 1

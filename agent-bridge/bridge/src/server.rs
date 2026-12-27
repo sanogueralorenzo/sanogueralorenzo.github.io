@@ -1,22 +1,19 @@
 use crate::{
     agent,
     github::Github,
-    pairing::{Pairing, equal, valid_origin},
+    pairing::{Pairing, valid_origin},
     slack::Slack,
 };
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
-    extract::{
-        State, WebSocketUpgrade,
-        ws::{Message, WebSocket},
-    },
+    extract::{State, WebSocketUpgrade},
     http::{HeaderMap, Method, Request, StatusCode},
     response::{IntoResponse, Response},
     routing::get,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fs::File, io::Write, path::PathBuf, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::watch, time::timeout};
 
@@ -31,7 +28,44 @@ pub(crate) type ApiResult<T> = Result<T, (StatusCode, &'static str)>;
 pub(crate) fn fail(message: &'static str) -> (StatusCode, &'static str) {
     (StatusCode::BAD_REQUEST, message)
 }
-fn response(status: StatusCode, value: Value) -> Response {
+#[derive(Serialize)]
+struct Failure {
+    error: &'static str,
+}
+#[derive(Serialize)]
+struct Health {
+    service: &'static str,
+    pid: u32,
+    paired: bool,
+    integrations: Integrations,
+}
+#[derive(Serialize)]
+struct Integrations {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    slack: Option<crate::slack::Health>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    github: Option<crate::github::Health>,
+}
+#[derive(Serialize)]
+pub(crate) struct Ack {
+    pub ok: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pair {
+    code: String,
+}
+
+pub(crate) fn decode<T: DeserializeOwned>(bytes: &[u8]) -> ApiResult<T> {
+    if bytes.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
+        return Err(fail("Object required"));
+    }
+    serde_json::from_slice(bytes).map_err(|_| fail("Invalid request"))
+}
+pub(crate) fn ok(value: impl Serialize) -> Response {
+    response(StatusCode::OK, value)
+}
+fn response(status: StatusCode, value: impl Serialize) -> Response {
     let mut r = (status, Json(value)).into_response();
     r.headers_mut()
         .insert("cache-control", "no-store".parse().unwrap());
@@ -80,15 +114,16 @@ impl App {
         }
         Ok(())
     }
-    fn health(&self) -> Value {
-        let mut integrations = json!({});
-        if let Some(slack) = &self.slack {
-            integrations["slack"] = json!({"error":slack.error()});
+    fn health(&self) -> Health {
+        Health {
+            service: "agent-bridge",
+            pid: std::process::id(),
+            paired: self.pairing.is_paired(),
+            integrations: Integrations {
+                slack: self.slack.as_ref().map(Slack::health),
+                github: self.github.as_ref().map(Github::health),
+            },
         }
-        if let Some(github) = &self.github {
-            integrations["github"] = github.health();
-        }
-        json!({"service":"agent-bridge","pid":std::process::id(),"paired":self.pairing.is_paired(),"integrations":integrations})
     }
     pub fn address(&self) -> &str {
         &self.host
@@ -111,29 +146,44 @@ impl App {
 }
 async fn api(State(app): State<Arc<App>>, request: Request<Body>) -> Response {
     match dispatch(&app, request).await {
-        Ok(value) => response(StatusCode::OK, value),
-        Err((status, message)) => response(status, json!({"error":message})),
+        Ok(value) => value,
+        Err((status, message)) => response(status, Failure { error: message }),
     }
 }
-async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
-    let (headers, method, path) = (
-        request.headers().clone(),
-        request.method().clone(),
-        request.uri().to_string(),
-    );
-    app.check_host(&headers)?;
-    if path == "/health" && method == Method::GET {
-        return Ok(app.health());
+async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Response> {
+    let (parts, input) = request.into_parts();
+    let headers = &parts.headers;
+    let method = parts.method;
+    let path = parts.uri.path();
+    app.check_host(headers)?;
+    if parts.uri.query().is_some() {
+        return Err(fail("Unexpected query"));
     }
-    let origin = header(&headers, "x-agent-bridge-origin");
-    if headers.contains_key("origin") && header(&headers, "origin") != origin {
+    if path == "/health" && method == Method::GET {
+        return Ok(ok(app.health()));
+    }
+    let origin = header(headers, "x-agent-bridge-origin");
+    if headers.contains_key("origin") && header(headers, "origin") != origin {
         return Err((StatusCode::FORBIDDEN, "Origin mismatch"));
     }
     if !valid_origin(origin) {
         return Err((StatusCode::FORBIDDEN, "Extension origin required"));
     }
+    let pairing = path == "/pair" && method == Method::POST;
+    let authorized = || {
+        pairing
+            || app
+                .pairing
+                .authenticated(origin, header(headers, "authorization"))
+    };
+    if !authorized() {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Extension pairing expired. Run agent-bridge stop, then agent-bridge start, then open the extension popup.",
+        ));
+    }
     let body = if method == Method::POST {
-        if header(&headers, "content-type")
+        if header(headers, "content-type")
             .split(';')
             .next()
             .unwrap_or("")
@@ -142,41 +192,29 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
         {
             return Err((StatusCode::UNSUPPORTED_MEDIA_TYPE, "JSON required"));
         }
-        let length: usize = header(&headers, "content-length")
+        let length: usize = header(headers, "content-length")
             .parse()
             .map_err(|_| (StatusCode::PAYLOAD_TOO_LARGE, "Invalid request size"))?;
         if !(1..=2 * 1024 * 1024).contains(&length) {
             return Err((StatusCode::PAYLOAD_TOO_LARGE, "Invalid request size"));
         }
-        let bytes = timeout(
-            Duration::from_secs(5),
-            to_bytes(request.into_body(), 2 * 1024 * 1024),
-        )
-        .await
-        .map_err(|_| fail("Request timed out"))?
-        .map_err(|_| fail("Invalid body"))?;
+        let bytes = timeout(Duration::from_secs(5), to_bytes(input, 2 * 1024 * 1024))
+            .await
+            .map_err(|_| fail("Request timed out"))?
+            .map_err(|_| fail("Invalid body"))?;
+        if !authorized() {
+            return Err((StatusCode::FORBIDDEN, "Pairing changed"));
+        }
         if bytes.len() != length {
             return Err(fail("Invalid body length"));
         }
-        let body: Value = serde_json::from_slice(&bytes).map_err(|_| fail("Invalid JSON"))?;
-        if !body.is_object() {
-            return Err(fail("Object required"));
-        }
-        body
+        bytes
     } else {
-        Value::Null
+        Default::default()
     };
-    if path == "/pair" && method == Method::POST {
-        return app.pairing.redeem(origin.into(), &body);
-    }
-    if !app
-        .pairing
-        .authenticated(origin, header(&headers, "authorization"))
-    {
-        return Err((
-            StatusCode::FORBIDDEN,
-            "Extension pairing expired. Run agent-bridge stop, then agent-bridge start, then open the extension popup.",
-        ));
+    if pairing {
+        let pair: Pair = decode(&body)?;
+        return app.pairing.redeem(origin.into(), &pair.code).map(ok);
     }
     if method == Method::GET && path == "/github/status" {
         let (ready, detail) = match &app.github {
@@ -187,25 +225,37 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Value> {
             ),
             None => (false, "Configure a GitHub repository to get started."),
         };
-        return Ok(json!({"ready":ready,"detail":detail}));
+        #[derive(Serialize)]
+        struct Status {
+            ready: bool,
+            detail: &'static str,
+        }
+        return Ok(ok(Status { ready, detail }));
     }
     if method == Method::POST && path == "/github/published" {
-        return if let Some(github) = &app.github {
-            github.submit(body)
-        } else {
-            Ok(json!({"accepted":false}))
+        #[derive(Serialize)]
+        struct Publication {
+            accepted: bool,
+        }
+        let accepted = match &app.github {
+            Some(github) => github.submit(&body)?,
+            None => false,
         };
+        return Ok(ok(Publication { accepted }));
     }
     let path = path
-        .strip_prefix("/slack/")
+        .strip_prefix("/slack")
+        .filter(|p| p.starts_with('/'))
         .ok_or((StatusCode::NOT_FOUND, "Unknown hook"))?;
-    if method == Method::GET && path == "status" {
-        return Ok(json!({"ok":app.slack.is_some()}));
+    if method == Method::GET && path == "/status" {
+        return Ok(ok(Ack {
+            ok: app.slack.is_some(),
+        }));
     }
     app.slack
         .as_ref()
         .ok_or((StatusCode::NOT_FOUND, "Slack is not configured"))?
-        .request(method, &format!("/{path}"), body)
+        .request(method, path, &body)
 }
 
 async fn events(
@@ -214,13 +264,15 @@ async fn events(
     upgrade: Result<WebSocketUpgrade, axum::extract::ws::rejection::WebSocketUpgradeRejection>,
 ) -> Response {
     if let Err((status, message)) = app.check_host(&headers) {
-        return response(status, json!({"error":message}));
+        return response(status, Failure { error: message });
     }
     let origin = header(&headers, "origin");
     let Some((token, rotated)) = app.pairing.stream(origin) else {
         return response(
             StatusCode::FORBIDDEN,
-            json!({"error":"Paired extension required"}),
+            Failure {
+                error: "Paired extension required",
+            },
         );
     };
     if !STANDARD
@@ -229,77 +281,34 @@ async fn events(
     {
         return response(
             StatusCode::BAD_REQUEST,
-            json!({"error":"Invalid event upgrade"}),
+            Failure {
+                error: "Invalid event upgrade",
+            },
         );
     }
     let Ok(upgrade) = upgrade else {
         return response(
             StatusCode::BAD_REQUEST,
-            json!({"error":"Invalid event upgrade"}),
+            Failure {
+                error: "Invalid event upgrade",
+            },
         );
     };
     upgrade
         .max_frame_size(4096)
         .max_message_size(4096)
-        .on_upgrade(move |socket| stream(socket, app, token, rotated))
-}
-async fn send(socket: &mut WebSocket, value: Value) -> bool {
-    timeout(
-        Duration::from_secs(5),
-        socket.send(Message::Text(value.to_string().into())),
-    )
-    .await
-    .is_ok_and(|v| v.is_ok())
-}
-async fn stream(
-    mut socket: WebSocket,
-    app: Arc<App>,
-    token: String,
-    mut rotated: watch::Receiver<u64>,
-) {
-    let Ok(Some(Ok(Message::Text(auth)))) = timeout(Duration::from_secs(5), socket.recv()).await
-    else {
-        return;
-    };
-    let Ok(auth) = serde_json::from_str::<Value>(&auth) else {
-        return;
-    };
-    if auth["type"] != "authenticate" || !auth["token"].as_str().is_some_and(|t| equal(t, &token)) {
-        return;
-    }
-    let mut closing = app.closing.subscribe();
-    if rotated.has_changed().unwrap_or(true) || *closing.borrow() {
-        return;
-    }
-    let Some(slack) = &app.slack else { return };
-    let mut events = slack.events();
-    if !send(&mut socket, slack.settings()).await {
-        return;
-    }
-    loop {
-        tokio::select! {
-            biased;
-            _=closing.changed()=>break,
-            _=rotated.changed()=>break,
-            message=timeout(Duration::from_secs(45),socket.recv())=>{
-                match message{
-                    Ok(Some(Ok(Message::Text(text))))=>{
-                        if serde_json::from_str::<Value>(&text).ok()!=Some(json!({"type":"ping"})){break;}
-                        if !send(&mut socket,json!({"type":"pong"})).await{break;}
-                    }
-                    Ok(Some(Ok(Message::Ping(data))))=>{
-                        if !timeout(Duration::from_secs(5),socket.send(Message::Pong(data))).await.is_ok_and(|v|v.is_ok()){break;}
-                    }
-                    Ok(Some(Ok(Message::Pong(_))))=>{},
-                    _=>break,
-                }
+        .on_upgrade(move |socket| async move {
+            if let Some(slack) = &app.slack {
+                crate::slack::events::stream(
+                    socket,
+                    slack,
+                    app.closing.subscribe(),
+                    token,
+                    rotated,
+                )
+                .await;
             }
-            event=events.recv()=>{
-                let Ok(event)=event else{break;};
-                if !send(&mut socket,event).await{break;}
-            }
-        }
-    }
+        })
 }
 pub async fn serve(home: PathBuf, port: u16, ttl: Duration) -> Result<(), String> {
     let owner = File::options()

@@ -1,173 +1,157 @@
-"""Run one Codex turn, releasing its app-server before returning the reply."""
-
-from collections import deque
 import json
 import os
-import queue
+import signal
 import subprocess
 import sys
-import tempfile
-import threading
 from uuid import UUID
 
 from errors import HookError, classify, report
+from runner import LIMIT, reply, runner
+
+
+SKIP = [
+    "thread/started", "thread/status/changed", "thread/tokenUsage/updated",
+    "thread/name/updated", "thread/readState/changed", "thread/settings/updated",
+    "thread/goal/updated", "thread/prediction/updated", "thread/queue/changed",
+    "turn/started", "turn/diff/updated", "turn/plan/updated",
+    "item/started", "item/agentMessage/delta", "item/plan/delta",
+    "item/reasoning/summaryTextDelta", "item/reasoning/summaryPartAdded",
+    "item/reasoning/textDelta", "item/commandExecution/outputDelta",
+    "item/commandExecution/terminalInteraction", "item/fileChange/outputDelta",
+    "item/fileChange/patchUpdated", "item/mcpToolCall/progress",
+    "command/exec/outputDelta", "process/outputDelta", "hook/started", "hook/completed",
+    "mcpServer/startupStatus/updated", "mcpServer/event/stream/notification",
+    "account/rateLimits/updated", "serverRequest/resolved",
+]
+
+
+def timeout(*_) -> None:
+    raise HookError("timeout", "Codex")
+
+
+def identifier(value: object) -> str:
+    if not isinstance(value, str) or not value or len(value) > 200:
+        raise HookError("invalid_response", "Codex")
+    return value
 
 
 class AppServer:
-    def __init__(self):
-        self.stderr = tempfile.TemporaryFile(mode="w+")
-        try:
-            self.process = subprocess.Popen(
-                ["codex", "app-server", "--listen", "stdio://"],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=self.stderr,
-                text=True,
-            )
-        except OSError as error:
-            self.stderr.close()
-            raise HookError(
-                "missing_cli" if isinstance(error, FileNotFoundError) else "command_failed",
-                "Codex",
-            ) from None
-        self.incoming = queue.Queue(maxsize=128)
-        self.events = deque()
+    def __init__(self, process: subprocess.Popen):
+        self.process = process
         self.serial = 0
-        self.reader = threading.Thread(target=self.read, daemon=True)
-        self.reader.start()
 
-    def read(self):
-        try:
-            while line := self.process.stdout.readline(1024 * 1024 + 1):
-                if len(line) > 1024 * 1024:
-                    raise HookError("output_limit", "Codex")
-                message = json.loads(line)
-                if not isinstance(message, dict):
-                    raise ValueError("Invalid RPC message")
-                if "id" in message or message.get("method") in (
-                    "item/completed",
-                    "turn/completed",
-                ):
-                    self.incoming.put(message)
-        except (OSError, ValueError, HookError) as error:
-            self.incoming.put(error)
-        finally:
-            self.incoming.put(None)
-
-    def send(self, message):
-        self.process.stdin.write(json.dumps(message) + "\n")
+    def send(self, message: dict) -> None:
+        self.process.stdin.write(json.dumps(message).encode() + b"\n")
         self.process.stdin.flush()
 
-    def receive(self, timeout=None):
-        try:
-            message = self.incoming.get(timeout=timeout)
-        except queue.Empty:
-            raise HookError("timeout", "Codex") from None
-        if message is None:
-            self.stderr.seek(0, os.SEEK_END)
-            self.stderr.seek(max(0, self.stderr.tell() - 65536))
-            raise classify(self.stderr.read(), "Codex")
-        if isinstance(message, Exception):
-            raise message
+    def receive(self) -> dict:
+        line = self.process.stdout.readline(LIMIT + 1)
+        if not line:
+            raise EOFError
+        if len(line) > LIMIT:
+            raise HookError("output_limit", "Codex")
+        message = json.loads(line)
+        if not isinstance(message, dict):
+            raise HookError("invalid_response", "Codex")
         if "id" in message and "method" in message:
             raise HookError("permission_required", "Codex")
         return message
 
-    def request(self, method, params):
+    def request(self, method: str, params: dict, turn: "Turn | None" = None) -> dict:
         self.serial += 1
-        request_id = self.serial
-        self.send({"id": request_id, "method": method, "params": params})
-        while True:
-            message = self.receive(timeout=30)
-            if message.get("id") == request_id:
-                if "error" in message:
-                    raise classify(json.dumps(message["error"]), "Codex")
-                return message["result"]
-            self.events.append(message)
-
-    def close(self):
+        signal.alarm(30)
         try:
-            try:
-                self.process.stdin.close()
-            except BrokenPipeError:
-                pass
-            try:
-                self.process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self.process.terminate()
-                try:
-                    self.process.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    self.process.kill()
-                    self.process.wait()
+            self.send({"id": self.serial, "method": method, "params": params})
+            while True:
+                message = self.receive()
+                if type(message.get("id")) is int and message["id"] == self.serial:
+                    if "error" in message:
+                        raise classify(str(message["error"]), "Codex")
+                    result = message["result"]
+                    if not isinstance(result, dict):
+                        raise HookError("invalid_response", "Codex")
+                    return result
+                if turn is not None:
+                    turn.consume(message)
         finally:
-            self.process.stdout.close()
-            self.stderr.close()
+            signal.alarm(0)
 
 
-def run():
+class Turn:
+    def __init__(self, thread: str):
+        self.thread = thread
+        self.id: str | None = None
+        self.answers: dict[str, str] = {}
+        self.completed: dict[str, HookError | None] = {}
+
+    def consume(self, event: dict) -> None:
+        params = event.get("params")
+        if not isinstance(params, dict) or params.get("threadId") != self.thread:
+            return
+        match event.get("method"), params:
+            case "item/completed", {"turnId": turn, "item": {"type": "agentMessage", "text": str(text)} as item}:
+                if item.get("phase") not in (None, "final_answer") or self.id and turn != self.id:
+                    return
+                if len(text) > 12000:
+                    raise HookError("output_limit", "Codex")
+                self.answers[identifier(turn)] = text
+            case "turn/completed", {"turn": {"id": turn, "status": status} as result}:
+                if self.id and turn != self.id:
+                    return
+                error = None
+                if status == "interrupted":
+                    error = HookError("cancelled", "Codex")
+                elif status != "completed":
+                    error = classify(str(result.get("error")), "Codex")
+                self.completed[identifier(turn)] = error
+        if len(self.answers) + len(self.completed) > 16:
+            raise HookError("output_limit", "Codex")
+
+    def run(self, server: AppServer, cwd: str, prompt: str) -> str:
+        response = server.request("turn/start", {
+            "threadId": self.thread, "cwd": cwd,
+            "input": [{"type": "text", "text": prompt}],
+        }, self)
+        self.id = identifier(response["turn"]["id"])
+        while self.id not in self.completed:
+            self.consume(server.receive())
+        if error := self.completed[self.id]:
+            raise error
+        return self.answers[self.id]
+
+
+def run() -> None:
     if len(sys.argv) > 2:
         raise HookError("invalid_response", "Codex")
     prompt = sys.stdin.read()
-    server = AppServer()
-    try:
-        server.request(
-            "initialize",
-            {
-                "clientInfo": {
-                    "name": "agent_bridge", "title": "Agent Bridge", "version": "1"
-                }
-            },
-        )
+    cwd = os.getcwd()
+    signal.signal(signal.SIGALRM, timeout)
+    with runner("Codex", ["codex", "app-server", "--listen", "stdio://"], subprocess.PIPE) as process:
+        server = AppServer(process)
+        server.request("initialize", {
+            "clientInfo": {"name": "agent_bridge", "title": "Agent Bridge", "version": "1"},
+            "capabilities": {"optOutNotificationMethods": SKIP},
+        })
         server.send({"method": "initialized", "params": {}})
-        params = {"cwd": os.getcwd()}
         if len(sys.argv) == 2:
-            params.update(threadId=sys.argv[1], excludeTurns=True)
-            result = server.request("thread/resume", params)
+            result = server.request("thread/resume", {
+                "cwd": cwd, "threadId": sys.argv[1], "excludeTurns": True,
+            })
         else:
-            result = server.request("thread/start", params)
-        thread = result["thread"]["id"]
-        UUID(thread)
+            result = server.request("thread/start", {"cwd": cwd})
+        thread = identifier(result["thread"]["id"])
+        if str(UUID(thread)) != thread.lower():
+            raise HookError("invalid_response", "Codex")
         if len(sys.argv) == 2 and thread != sys.argv[1]:
             raise HookError("session_invalid", "Codex")
         print(json.dumps({"type": "session", "session_id": thread}), flush=True)
-        turn = server.request(
-            "turn/start",
-            {
-                "threadId": thread,
-                "cwd": os.getcwd(),
-                "input": [{"type": "text", "text": prompt}],
-            },
-        )["turn"]["id"]
-        answer = ""
-        while True:
-            event = server.events.popleft() if server.events else server.receive()
-            params = event.get("params", {})
-            if params.get("threadId") != thread:
-                continue
-            if event.get("method") == "item/completed" and params.get("turnId") == turn:
-                item = params.get("item", {})
-                if item.get("type") == "agentMessage" and item.get("phase") != "commentary":
-                    answer = item.get("text", "")
-            if event.get("method") == "turn/completed" and params["turn"]["id"] == turn:
-                completed = params["turn"]
-                if completed["status"] == "interrupted":
-                    raise HookError("cancelled", "Codex")
-                if completed["status"] != "completed":
-                    raise classify(json.dumps(completed.get("error")), "Codex")
-                break
-        if not isinstance(answer, str) or not answer.strip():
-            raise HookError("invalid_response", "Codex")
-    finally:
-        server.close()
-    print(json.dumps({
-        "session_id": thread, "answer": answer, "chat_url": f"codex://threads/{thread}"
-    }))
+        del result
+        answer = Turn(thread).run(server, cwd, prompt)
+    reply("Codex", thread, answer)
 
 
 if __name__ == "__main__":
     try:
         run()
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
-        safe = error if isinstance(error, HookError) else HookError("invalid_response", "Codex")
-        raise SystemExit(report(safe))
+        raise SystemExit(report(error, "Codex"))

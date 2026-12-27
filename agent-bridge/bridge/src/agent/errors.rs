@@ -1,7 +1,6 @@
 use serde::Serialize;
-use serde_json::Value;
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct HookError {
     pub code: String,
     pub provider: &'static str,
@@ -10,13 +9,6 @@ pub struct HookError {
 impl HookError {
     pub fn new(code: &str) -> Self {
         Self::from_parts(code, "Command")
-    }
-    pub fn from_value(value: &Value) -> Option<Self> {
-        let error = value.get("error")?.as_object()?;
-        Some(Self::from_parts(
-            error.get("code").and_then(Value::as_str).unwrap_or(""),
-            error.get("provider").and_then(Value::as_str).unwrap_or(""),
-        ))
     }
     pub fn from_parts(mut code: &str, provider: &str) -> Self {
         let (provider, login) = match provider {

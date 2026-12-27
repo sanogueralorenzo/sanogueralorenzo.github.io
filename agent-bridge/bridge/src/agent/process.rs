@@ -3,14 +3,11 @@ use super::{
     errors::{HookError, WorkResult},
     reply::{Reply, valid_chat_url},
 };
-use serde_json::Value;
-use std::{
-    io::{Seek, Write},
-    path::Path,
-    process::Stdio,
-};
+use crate::command::Group;
+use serde::Deserialize;
+use std::{path::Path, process::Stdio};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader},
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader},
     process::Command as Process,
     sync::watch,
 };
@@ -22,82 +19,58 @@ pub async fn cancelled(cancel: &Cancel) {
         let _ = receiver.changed().await;
     }
 }
-struct Group(Option<u32>);
-impl Group {
-    fn kill(&mut self) {
-        if let Some(pid) = self.0.take() {
-            // CLI tools can create their own sessions, outside our process group.
-            if let Ok(output) = std::process::Command::new("ps")
-                .args(["-axo", "pid=,ppid="])
-                .output()
-            {
-                let parents: Vec<(u32, u32)> = String::from_utf8_lossy(&output.stdout)
-                    .lines()
-                    .filter_map(|line| {
-                        let mut fields = line.split_whitespace();
-                        Some((fields.next()?.parse().ok()?, fields.next()?.parse().ok()?))
-                    })
-                    .collect();
-                let mut descendants = vec![pid];
-                let mut index = 0;
-                while index < descendants.len() {
-                    let parent = descendants[index];
-                    descendants.extend(
-                        parents
-                            .iter()
-                            .filter(|(_, p)| *p == parent)
-                            .map(|(p, _)| *p),
-                    );
-                    index += 1;
-                }
-                for child in descendants.into_iter().skip(1).rev() {
-                    unsafe {
-                        libc::kill(child as i32, libc::SIGKILL);
-                    }
-                }
-            }
-            unsafe {
-                libc::kill(-(pid as i32), libc::SIGKILL);
-            }
-        }
+const LIMIT: u64 = 1024 * 1024;
+
+async fn drain_stderr(stream: impl AsyncRead + Unpin) -> WorkResult<()> {
+    let size = tokio::io::copy(&mut stream.take(LIMIT + 1), &mut tokio::io::sink())
+        .await
+        .map_err(|_| HookError::new("command_failed"))?;
+    if size > LIMIT {
+        return Err(HookError::new("output_limit"));
     }
+    Ok(())
 }
-impl Drop for Group {
-    fn drop(&mut self) {
-        self.kill();
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Checkpoint {
+    Session,
+}
+
+#[derive(Deserialize)]
+struct Failure {
+    code: String,
+    #[serde(default)]
+    provider: String,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Frame {
+    Answer(Reply),
+    Session {
+        #[serde(rename = "type")]
+        _kind: Checkpoint,
+        session_id: String,
+    },
+    Error {
+        error: Failure,
+    },
+}
+
+fn validate_session(session: &str, expected: Option<&str>) -> WorkResult<()> {
+    if session.trim().is_empty() || session.contains('\0') || session.chars().count() > 200 {
+        return Err(HookError::new("invalid_response"));
     }
-}
-async fn bounded(mut stream: impl AsyncRead + Unpin) -> WorkResult<Vec<u8>> {
-    let mut bytes = Vec::new();
-    let mut chunk = [0u8; 8192];
-    loop {
-        let n = stream
-            .read(&mut chunk)
-            .await
-            .map_err(|_| HookError::new("command_failed"))?;
-        if n == 0 {
-            return Ok(bytes);
-        }
-        if bytes.len() + n > 1024 * 1024 {
-            return Err(HookError::new("output_limit"));
-        }
-        bytes.extend_from_slice(&chunk[..n]);
-    }
-}
-fn session_id(value: &Value, expected: Option<&str>) -> WorkResult<String> {
-    let session = value["session_id"]
-        .as_str()
-        .filter(|s| (1..=200).contains(&s.chars().count()) && !s.trim().is_empty())
-        .ok_or_else(|| HookError::new("invalid_response"))?;
     if expected.is_some_and(|s| s != session) {
         return Err(HookError::new("session_invalid"));
     }
-    Ok(session.into())
+    Ok(())
 }
 enum Output {
     Empty,
-    Reply(Reply),
-    Error(HookError),
+    Answer(Reply),
+    Failure(HookError),
 }
 
 async fn output(
@@ -105,12 +78,13 @@ async fn output(
     expected: Option<&str>,
     checkpoint: &mut impl FnMut(&str) -> WorkResult<()>,
 ) -> WorkResult<Output> {
-    let mut reader = BufReader::new(stream.take(1024 * 1024 + 1));
+    let mut reader = BufReader::new(stream.take(LIMIT + 1));
     let mut total = 0;
-    let mut announced = expected.map(str::to_owned);
+    let mut announced = None;
     let mut result = Output::Empty;
+    let mut line = Vec::new();
     loop {
-        let mut line = Vec::new();
+        line.clear();
         let n = reader
             .read_until(b'\n', &mut line)
             .await
@@ -119,30 +93,48 @@ async fn output(
             return Ok(result);
         }
         total += n;
-        if total > 1024 * 1024 {
+        if total as u64 > LIMIT {
             return Err(HookError::new("output_limit"));
         }
-        let value: Value =
-            serde_json::from_slice(&line).map_err(|_| HookError::new("invalid_response"))?;
-        if !matches!(result, Output::Empty) {
-            return Err(HookError::new("invalid_response"));
+        let invalid = || HookError::new("invalid_response");
+        if !matches!(result, Output::Empty)
+            || line.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{')
+        {
+            return Err(invalid());
         }
-        if value["type"] == "session" {
-            let session = session_id(&value, announced.as_deref())?;
-            checkpoint(&session)?;
-            announced = Some(session);
-        } else if let Some(error) = HookError::from_value(&value) {
-            result = Output::Error(error);
-        } else {
-            let reply = parse_reply(&value, announced.as_deref())?;
-            checkpoint(&reply.session)?;
-            result = Output::Reply(reply);
+        let frame: Frame = serde_json::from_slice(&line).map_err(|_| invalid())?;
+        match frame {
+            Frame::Session { session_id, .. } if announced.is_none() => {
+                validate_session(&session_id, expected)?;
+                checkpoint(&session_id)?;
+                announced = Some(session_id);
+            }
+            Frame::Session { .. } => return Err(invalid()),
+            Frame::Error { error } => {
+                result = Output::Failure(HookError::from_parts(&error.code, &error.provider))
+            }
+            Frame::Answer(mut reply) => {
+                validate_session(&reply.session, announced.as_deref().or(expected))?;
+                if reply.answer.trim().is_empty()
+                    || reply.answer.chars().count() > 12000
+                    || reply
+                        .chat_url
+                        .as_ref()
+                        .is_some_and(|url| !valid_chat_url(url, &reply.session))
+                {
+                    return Err(invalid());
+                }
+                if reply.answer.len() != reply.answer.trim().len() {
+                    reply.answer = reply.answer.trim().into();
+                }
+                result = Output::Answer(reply);
+            }
         }
     }
 }
 pub async fn execute(
     command: &Command,
-    prompt: &str,
+    prompt: String,
     workspace: &Path,
     session: Option<&str>,
     cancel: &Cancel,
@@ -153,30 +145,22 @@ pub async fn execute(
     } else {
         &command.start
     };
-    let args: Vec<_> = args
-        .iter()
-        .map(|a| {
-            if a == "{session_id}" {
-                session.unwrap_or("")
-            } else {
-                a.as_str()
-            }
-        })
-        .collect();
-    let mut input = tempfile::tempfile().map_err(|_| HookError::new("command_failed"))?;
-    input
-        .write_all(prompt.as_bytes())
-        .map_err(|_| HookError::new("command_failed"))?;
-    input
-        .rewind()
-        .map_err(|_| HookError::new("command_failed"))?;
-    let mut cmd = Process::new(args[0]);
-    cmd.args(&args[1..])
-        .current_dir(workspace)
-        .stdin(Stdio::from(input))
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+    if *cancel.borrow() {
+        return Err(HookError::new("cancelled"));
+    }
+    let mut cmd = Process::new(&args[0]);
+    cmd.args(args[1..].iter().map(|a| {
+        if a == "{session_id}" {
+            session.unwrap_or("")
+        } else {
+            a
+        }
+    }))
+    .current_dir(workspace)
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .kill_on_drop(true);
     for (key, _) in std::env::vars_os() {
         if key.to_str().is_some_and(|k| {
             k.starts_with("SLACK_")
@@ -202,9 +186,15 @@ pub async fn execute(
             "command_failed"
         })
     })?;
-    let mut group = Group(Some(
-        child.id().ok_or_else(|| HookError::new("command_failed"))?,
-    ));
+    let mut group = Group::agent(child.id().unwrap());
+    let mut stdin = child.stdin.take().unwrap();
+    let write = async move {
+        match stdin.write_all(prompt.as_bytes()).await {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+            Err(_) => Err(HookError::new("command_failed")),
+        }
+    };
     let stdout = child.stdout.take().unwrap();
     let stderr = child.stderr.take().unwrap();
     let result = {
@@ -214,13 +204,16 @@ pub async fn execute(
                     .wait()
                     .await
                     .map_err(|_| HookError::new("command_failed"));
-                group.kill();
+                if result.is_ok() {
+                    group.exited();
+                }
                 result
             };
-            let (stdout, _stderr, status) = tokio::try_join!(
+            let (stdout, (), status, ()) = tokio::try_join!(
                 output(stdout, session, &mut checkpoint),
-                bounded(stderr),
-                wait
+                drain_stderr(stderr),
+                wait,
+                write
             )?;
             Ok::<_, HookError>((stdout, status))
         };
@@ -235,28 +228,9 @@ pub async fn execute(
     let _ = child.wait().await;
     let (stdout, status) = result?;
     match (stdout, status.success()) {
-        (Output::Error(error), _) => Err(error),
+        (Output::Failure(error), _) => Err(error),
         (_, false) => Err(HookError::new("command_failed")),
         (Output::Empty, true) => Err(HookError::new("invalid_response")),
-        (Output::Reply(reply), true) => Ok(reply),
+        (Output::Answer(reply), true) => Ok(reply),
     }
-}
-fn parse_reply(value: &Value, expected: Option<&str>) -> WorkResult<Reply> {
-    let returned = session_id(value, expected)?;
-    let answer = value["answer"]
-        .as_str()
-        .ok_or_else(|| HookError::new("invalid_response"))?;
-    if answer.trim().is_empty() || answer.chars().count() > 12000 {
-        return Err(HookError::new("invalid_response"));
-    }
-    let chat_url = match value.get("chat_url") {
-        None => None,
-        Some(Value::String(url)) if valid_chat_url(url, &returned) => Some(url.clone()),
-        _ => return Err(HookError::new("invalid_response")),
-    };
-    Ok(Reply {
-        session: returned,
-        answer: answer.trim().into(),
-        chat_url,
-    })
 }

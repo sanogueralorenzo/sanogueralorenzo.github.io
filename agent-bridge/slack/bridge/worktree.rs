@@ -1,8 +1,5 @@
 use crate::{
-    agent::{
-        errors::{HookError, WorkResult},
-        process::{Cancel, cancelled},
-    },
+    agent::errors::{HookError, WorkResult},
     git,
 };
 use sha2::{Digest, Sha256};
@@ -22,12 +19,7 @@ impl Worktrees {
         }
     }
 
-    pub async fn prepare(
-        &self,
-        workspace: &Path,
-        thread: &str,
-        cancel: &Cancel,
-    ) -> WorkResult<git::Worktree> {
+    pub async fn prepare(&self, workspace: &Path, thread: &str) -> WorkResult<git::Worktree> {
         let Some((checkout, relative)) = git::checkout_paths(workspace) else {
             return Ok(git::Worktree::unchanged(workspace.to_path_buf()));
         };
@@ -40,11 +32,10 @@ impl Worktrees {
             .file_name()
             .ok_or_else(|| HookError::new("worktree_failed"))?;
         let worktree = self.root.join(format!("{key:x}")).join(name);
-        let sha = tokio::select! {
-            biased;
-            _ = cancelled(cancel) => return Err(HookError::new("cancelled")),
-            result = self.main_head(checkout) => result.map_err(|_| HookError::new("worktree_main_unavailable"))?,
-        };
+        let sha = self
+            .main_head(checkout)
+            .await
+            .map_err(|_| HookError::new("worktree_main_unavailable"))?;
         let head = git::worktree_head(checkout, &worktree)
             .await
             .map_err(|_| HookError::new("worktree_failed"))?;

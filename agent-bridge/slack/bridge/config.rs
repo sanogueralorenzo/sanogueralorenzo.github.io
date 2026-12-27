@@ -66,10 +66,13 @@ impl Config {
     pub fn route(&self, text: &str) -> Result<Route<'_>, String> {
         let (commands, request) = agent::route(&self.commands, text)?;
         static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\w-]+").unwrap());
-        let project = WORD
-            .find_iter(request)
-            .find_map(|word| self.projects.get(&word.as_str().to_ascii_lowercase()))
-            .cloned();
+        let project = if self.projects.is_empty() {
+            None
+        } else {
+            WORD.find_iter(request)
+                .find_map(|word| self.projects.get(&word.as_str().to_ascii_lowercase()))
+                .cloned()
+        };
         Ok(Route {
             commands,
             project,

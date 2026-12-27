@@ -16,7 +16,8 @@ pub fn open(path: &Path) -> Result<Connection, String> {
         CREATE TABLE IF NOT EXISTS pr_comments (
             scope TEXT NOT NULL, thread INTEGER NOT NULL, comment INTEGER NOT NULL,
             handled INTEGER NOT NULL, PRIMARY KEY (scope, thread, comment)
-        );",
+        );
+        CREATE INDEX IF NOT EXISTS latest_handled ON pr_comments(scope) WHERE handled=1;",
     )
     .map_err(|_| "Cannot initialize GitHub sessions")?;
     Ok(db)
@@ -36,7 +37,7 @@ pub fn load(db: &Connection, scope: &str, thread: u64) -> rusqlite::Result<Sessi
         |row| row.get::<_, i64>(0),
     ).optional()?.map(|id| id as u64);
     let seen = db
-        .prepare("SELECT comment FROM pr_comments WHERE scope=?1 AND thread=?2 AND comment>0")?
+        .prepare("SELECT comment FROM pr_comments WHERE scope=?1 AND thread=?2 AND comment>0 AND handled<>-1")?
         .query_map(params![scope, sql_id(thread)?], |row| {
             Ok(row.get::<_, i64>(0)? as u64)
         })?
@@ -50,7 +51,7 @@ pub fn load(db: &Connection, scope: &str, thread: u64) -> rusqlite::Result<Sessi
 
 pub fn handled(db: &Connection, scope: &str, thread: u64, comment: i64) -> rusqlite::Result<bool> {
     db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM pr_comments WHERE scope=?1 AND thread=?2 AND comment=?3 AND handled=1)",
+        "SELECT EXISTS(SELECT 1 FROM pr_comments WHERE scope=?1 AND thread=?2 AND comment=?3 AND handled<>0)",
         params![scope, sql_id(thread)?, comment],
         |row| row.get(0),
     )
@@ -59,35 +60,40 @@ pub fn handled(db: &Connection, scope: &str, thread: u64, comment: i64) -> rusql
 pub fn checkpoint(db: &Connection, scope: &str, id: &str) -> rusqlite::Result<()> {
     db.execute(
         "INSERT INTO pr_sessions (scope, session) VALUES (?1, ?2)
-        ON CONFLICT(scope) DO UPDATE SET session=excluded.session",
+        ON CONFLICT(scope) DO UPDATE SET session=excluded.session WHERE session<>excluded.session",
         params![scope, id],
     )?;
     Ok(())
 }
 
-pub fn complete(
+pub fn record(
     db: &mut Connection,
     scope: &str,
     thread: u64,
     comment: i64,
     context: &[u64],
+    session: Option<&str>,
 ) -> rusqlite::Result<()> {
     let tx = db.transaction()?;
-    for &id in context {
-        remember(&tx, scope, thread, id)?;
+    if let Some(session) = session {
+        checkpoint(&tx, scope, session)?;
+        for &id in context {
+            remember(&tx, scope, thread, id)?;
+        }
     }
     tx.execute(
-        "INSERT OR REPLACE INTO pr_comments (scope, thread, comment, handled) VALUES (?1, ?2, ?3, 1)",
-        params![scope, sql_id(thread)?, comment],
+        "INSERT OR REPLACE INTO pr_comments (scope, thread, comment, handled) VALUES (?1, ?2, ?3, ?4)",
+        params![scope, sql_id(thread)?, comment, if session.is_some(){1}else{-1}],
     )?;
     tx.commit()
 }
 
 pub fn remember(db: &Connection, scope: &str, thread: u64, comment: u64) -> rusqlite::Result<()> {
-    db.execute(
-        "INSERT OR IGNORE INTO pr_comments (scope, thread, comment, handled) VALUES (?1, ?2, ?3, 0)",
-        params![scope, sql_id(thread)?, sql_id(comment)?],
-    )?;
+    db.prepare_cached(
+        "INSERT INTO pr_comments (scope, thread, comment, handled) VALUES (?1, ?2, ?3, 0)
+         ON CONFLICT(scope,thread,comment) DO UPDATE SET handled=2 WHERE handled=-1",
+    )?
+    .execute(params![scope, sql_id(thread)?, sql_id(comment)?])?;
     Ok(())
 }
 

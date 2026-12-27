@@ -1,11 +1,6 @@
-use serde::Deserialize;
-use serde_json::{Value, json};
-use std::{
-    io::{Seek, Write},
-    process::Stdio,
-    time::Duration,
-};
-use tokio::{process::Command, time::timeout};
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+use tokio::{process::Command, sync::Semaphore, time::timeout};
 
 #[derive(Deserialize)]
 pub struct User {
@@ -91,61 +86,74 @@ pub struct Head {
     pub sha: String,
 }
 
-async fn gh(args: &[&str], endpoint: &str, body: Option<&Value>) -> Result<String, String> {
+async fn gh(args: &[&str], endpoint: &str, body: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
     let mut command = Command::new("gh");
     command
         .args(["api", "--hostname", "github.com"])
         .args(args)
         .arg(endpoint)
-        .kill_on_drop(true)
-        .env("GH_PROMPT_DISABLED", "1")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::null());
-    if let Some(input) = body {
-        let mut file = tempfile::tempfile().map_err(|_| "Cannot prepare GitHub reply")?;
-        file.write_all(input.to_string().as_bytes())
-            .map_err(|_| "Cannot prepare GitHub reply")?;
-        file.rewind().map_err(|_| "Cannot prepare GitHub reply")?;
-        command.stdin(Stdio::from(file));
-    }
-    let failure = "GitHub API request failed. Check `gh auth status` and repository access.";
-    let output = timeout(Duration::from_secs(90), command.output())
+        .env("GH_PROMPT_DISABLED", "1");
+    crate::command::output(&mut command, body, 32 * 1024 * 1024)
         .await
-        .map_err(|_| failure)?
-        .map_err(|_| failure)?;
-    if !output.status.success() {
-        return Err(failure.into());
-    }
-    String::from_utf8(output.stdout).map_err(|_| failure.into())
+        .map_err(|_| {
+            "GitHub API request failed. Check `gh auth status` and repository access.".into()
+        })
 }
 
 pub async fn get<T: serde::de::DeserializeOwned>(endpoint: &str) -> Result<T, String> {
     let output = gh(&[], endpoint, None).await?;
-    serde_json::from_str(&output).map_err(|_| "Invalid GitHub API response".into())
+    serde_json::from_slice(&output).map_err(|_| "Invalid GitHub API response".into())
 }
 
 pub async fn comments(endpoint: &str) -> Result<Vec<Comment>, String> {
     let output = gh(&["--paginate", "--slurp"], endpoint, None).await?;
     let pages: Vec<Vec<Comment>> =
-        serde_json::from_str(&output).map_err(|_| "Invalid GitHub comments response")?;
-    Ok(pages.into_iter().flatten().collect())
+        serde_json::from_slice(&output).map_err(|_| "Invalid GitHub comments response")?;
+    let mut comments: Vec<_> = pages.into_iter().flatten().collect();
+    comments.sort_unstable_by_key(|comment| comment.id);
+    comments.dedup_by_key(|comment| comment.id);
+    Ok(comments)
 }
 
-pub async fn post(endpoint: &str, body: Value) -> Result<u64, String> {
-    let output = gh(&["--method", "POST", "--input", "-"], endpoint, Some(&body)).await?;
-    serde_json::from_str::<Value>(&output)
-        .ok()
-        .and_then(|value| value["id"].as_u64())
-        .filter(|id| *id > 0)
-        .ok_or_else(|| "GitHub did not return an ID".into())
+pub async fn post(endpoint: &str, body: &str) -> Result<u64, String> {
+    #[derive(Serialize)]
+    struct Post<'a> {
+        body: &'a str,
+    }
+    #[derive(Deserialize)]
+    struct Posted {
+        id: std::num::NonZeroU64,
+    }
+    let input = serde_json::to_vec(&Post { body }).unwrap();
+    let output = gh(&["--method", "POST", "--input", "-"], endpoint, Some(input)).await?;
+    let posted: Posted =
+        serde_json::from_slice(&output).map_err(|_| "GitHub did not return an ID")?;
+    Ok(posted.id.get())
 }
 
 async fn react(node: &str, action: &str) -> bool {
     let query = format!(
         "mutation($node: ID!) {{ {action}Reaction(input: {{subjectId: $node, content: EYES}}) {{ clientMutationId }} }}"
     );
-    let body = json!({"query":query, "variables":{"node":node}});
-    let call = gh(&["--input", "-"], "graphql", Some(&body));
+    #[derive(Serialize)]
+    struct Mutation<'a> {
+        query: String,
+        variables: Variables<'a>,
+    }
+    #[derive(Serialize)]
+    struct Variables<'a> {
+        node: &'a str,
+    }
+    let body = serde_json::to_vec(&Mutation {
+        query,
+        variables: Variables { node },
+    })
+    .unwrap();
+    static LIMIT: Semaphore = Semaphore::const_new(8);
+    let call = async {
+        let _permit = LIMIT.acquire().await.unwrap();
+        gh(&["--input", "-"], "graphql", Some(body)).await
+    };
     matches!(timeout(Duration::from_secs(4), call).await, Ok(Ok(_)))
 }
 

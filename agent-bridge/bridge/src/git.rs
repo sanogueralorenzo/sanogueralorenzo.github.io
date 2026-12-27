@@ -1,10 +1,8 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::Stdio,
-    time::Duration,
 };
-use tokio::{process::Command, time::timeout};
+use tokio::process::Command;
 
 pub fn checkout_paths(workspace: &Path) -> Option<(&Path, &Path)> {
     let root = workspace
@@ -20,20 +18,11 @@ fn worktree_directory(worktree: &Path, relative: &Path) -> Option<PathBuf> {
 
 pub async fn run(checkout: &Path, args: &[&str]) -> Result<String, String> {
     let mut command = Command::new("git");
-    command
-        .current_dir(checkout)
-        .args(args)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::null())
-        .kill_on_drop(true);
-    let output = timeout(Duration::from_secs(90), command.output())
+    command.current_dir(checkout).args(args);
+    let output = crate::command::output(&mut command, None, 1024 * 1024)
         .await
-        .map_err(|_| "Git command timed out")?
-        .map_err(|_| "Cannot run Git")?;
-    if !output.status.success() {
-        return Err("Git command failed".into());
-    }
-    String::from_utf8(output.stdout).map_err(|_| "Git returned invalid output".into())
+        .map_err(|_| "Git command failed")?;
+    String::from_utf8(output).map_err(|_| "Git returned invalid output".into())
 }
 
 async fn add_worktree(checkout: &Path, worktree: &Path, revision: &str) -> Result<(), String> {

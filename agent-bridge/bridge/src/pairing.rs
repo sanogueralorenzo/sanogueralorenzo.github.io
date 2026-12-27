@@ -2,10 +2,8 @@ use axum::http::StatusCode;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use std::{
     fs,
-    io::Write,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{Arc, LazyLock, Mutex},
@@ -20,8 +18,15 @@ pub(crate) fn valid_origin(origin: &str) -> bool {
     ORIGIN.is_match(origin)
 }
 
-#[derive(Deserialize, Serialize)]
-struct Credentials {
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Bootstrap<'a> {
+    code: &'a str,
+    expires_at: u128,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+pub(crate) struct Credentials {
     origin: String,
     token: String,
 }
@@ -55,13 +60,12 @@ fn private_dir(path: &Path) -> Result<(), String> {
         .map_err(|_| "Cannot secure private directory".into())
 }
 
-fn private_json(path: &Path, value: &Value) -> Result<(), String> {
+fn private_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
     let parent = path.parent().unwrap();
     private_dir(parent)?;
     let mut file =
         tempfile::NamedTempFile::new_in(parent).map_err(|_| "Cannot create private file")?;
-    file.write_all(value.to_string().as_bytes())
-        .map_err(|_| "Cannot write private file")?;
+    serde_json::to_writer(&mut file, value).map_err(|_| "Cannot write private file")?;
     file.as_file()
         .sync_all()
         .map_err(|_| "Cannot save private file")?;
@@ -99,7 +103,13 @@ impl Pairing {
             .map_err(|_| "Invalid clock")?
             .as_millis()
             + ttl.as_millis();
-        private_json(&bootstrap, &json!({ "code": code, "expiresAt": expires }))?;
+        private_json(
+            &bootstrap,
+            &Bootstrap {
+                code: &code,
+                expires_at: expires,
+            },
+        )?;
         let (rotated, _) = watch::channel(0);
         let pairing = Arc::new(Self {
             credentials,
@@ -141,7 +151,10 @@ impl Pairing {
             .saved
             .as_ref()
             .is_some_and(|saved| {
-                saved.origin == origin && equal(authorization, &format!("Bearer {}", saved.token))
+                saved.origin == origin
+                    && authorization
+                        .strip_prefix("Bearer ")
+                        .is_some_and(|token| equal(token, &saved.token))
             })
     }
 
@@ -157,10 +170,9 @@ impl Pairing {
     pub(crate) fn redeem(
         &self,
         origin: String,
-        body: &Value,
-    ) -> Result<Value, (StatusCode, &'static str)> {
+        code: &str,
+    ) -> Result<Credentials, (StatusCode, &'static str)> {
         let mut state = self.state.lock().unwrap();
-        let code = body["code"].as_str().unwrap_or("");
         if !state
             .code
             .as_ref()
@@ -175,13 +187,12 @@ impl Pairing {
             origin,
             token: random(32).map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Pairing failed"))?,
         };
-        let value = serde_json::to_value(&saved).unwrap();
-        private_json(&self.credentials, &value)
+        private_json(&self.credentials, &saved)
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Cannot save pairing"))?;
-        state.saved = Some(saved);
+        state.saved = Some(saved.clone());
         self.clear_locked(&mut state);
         self.rotated.send_modify(|version| *version += 1);
-        Ok(value)
+        Ok(saved)
     }
 }
 
@@ -193,7 +204,10 @@ mod tests {
     async fn pairing_expires_without_requests_and_preserves_saved_credentials() {
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path();
-        let saved = json!({"origin":format!("chrome-extension://{}", "a".repeat(32)),"token":"synthetic-saved-token"});
+        let saved = Credentials {
+            origin: format!("chrome-extension://{}", "a".repeat(32)),
+            token: "synthetic-saved-token".into(),
+        };
         private_json(&home.join("pairing.json"), &saved).unwrap();
         let bytes = fs::read(home.join("pairing.json")).unwrap();
         let (_closing, shutdown) = watch::channel(false);

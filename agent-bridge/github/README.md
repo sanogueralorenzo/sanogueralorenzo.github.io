@@ -35,7 +35,9 @@ Before each request, the bridge fast-forwards the PR’s worktree if it’s clea
 and detached. If local work or diverging history prevents that, the reply
 shows both commits and the reason.
 Requests run in order. Each agent keeps one session across the PR conversation
-and inline threads. Answers are posted as you.
+and inline threads. Answers are posted as you. The bridge records each attempt
+before posting, including error replies. If a send is uncertain, check the
+thread before making a new request.
 Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
 from the browser running the extension. In the PR conversation, **Request**
 links to the original comment or review.

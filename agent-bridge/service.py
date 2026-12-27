@@ -105,6 +105,8 @@ def start(home):
         logs.mkdir(parents=True, exist_ok=True, mode=0o700)
         logs.chmod(0o700)
         log = logs / "bridge.log"
+        if log.exists() and log.stat().st_size >= 1024 * 1024:
+            log.replace(logs / "bridge.previous.log")
         with log.open("a") as output:
             log.chmod(0o600)
             process = subprocess.Popen(

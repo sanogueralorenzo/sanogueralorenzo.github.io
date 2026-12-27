@@ -1,4 +1,6 @@
 mod api;
+mod config;
+mod event;
 mod prompt;
 mod queue;
 mod session;
@@ -12,167 +14,35 @@ use crate::{
         reply::quote_reply,
     },
     git,
-    server::{ApiResult, fail},
+    server::{ApiResult, decode, fail},
 };
 use axum::http::StatusCode;
+pub use config::Config;
+use event::{Event, Kind, PullKey};
 use queue::{Batch, Queue};
 use regex::Regex;
 use rusqlite::Connection;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::Serialize;
 use std::{
-    collections::BTreeMap,
-    env, fs,
-    num::NonZeroU64,
+    collections::{BTreeMap, HashSet},
     path::{Path, PathBuf},
     sync::{Arc, LazyLock, Mutex},
     time::Duration,
 };
 use tokio::{
-    sync::{Notify, watch},
+    sync::{Notify, Semaphore, watch},
     time::timeout,
 };
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Config {
-    repos: BTreeMap<String, PathBuf>,
-}
-
-#[derive(Deserialize)]
-struct Event {
-    repo: String,
-    pull: NonZeroU64,
-    #[serde(flatten)]
-    kind: Kind,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-enum Kind {
-    Timeline(Comment),
-    Inline(Comment),
-    Review { id: NonZeroU64 },
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Comment {
-    id: Option<NonZeroU64>,
-    text: String,
-    since: String,
-}
-
-impl Event {
-    fn pull_key(&self) -> PullKey {
-        (self.repo.clone(), self.pull)
-    }
-
-    fn pull_endpoint(&self) -> String {
-        format!("repos/{}/pulls/{}", self.repo, self.pull)
-    }
-
-    fn timeline(&self) -> bool {
-        matches!(self.kind, Kind::Timeline(_))
-    }
-
-    fn timeline_endpoint(&self) -> String {
-        format!("repos/{}/issues/{}/comments", self.repo, self.pull)
-    }
-
-    fn comment_endpoint(&self) -> String {
-        if self.timeline() {
-            self.timeline_endpoint()
-        } else {
-            format!("{}/comments", self.pull_endpoint())
-        }
-    }
-
-    fn thread(&self, comment: &api::Comment) -> u64 {
-        if self.timeline() || comment.summary {
-            0
-        } else {
-            comment.in_reply_to_id.unwrap_or(comment.id)
-        }
-    }
-
-    fn matches(&self, comment: &api::Comment, viewer: &str) -> bool {
-        if comment
-            .user
-            .as_ref()
-            .is_none_or(|user| user.login != viewer)
-        {
-            return false;
-        }
-        match &self.kind {
-            Kind::Review { id } => comment.pull_request_review_id == Some(id.get()),
-            Kind::Timeline(post) | Kind::Inline(post) => {
-                comment.updated_at > post.since
-                    && post.id.map_or_else(
-                        || comment.created_at >= post.since,
-                        |id| comment.id == id.get(),
-                    )
-                    && comment.body.as_deref().is_some_and(|body| {
-                        body.trim_end().lines().eq(post.text.trim_end().lines())
-                    })
-            }
-        }
-    }
+#[derive(Serialize)]
+pub struct Health {
+    pending: usize,
+    replies: u64,
+    error: Option<String>,
 }
 
 pub struct Github {
     runner: Arc<Runner>,
-}
-
-impl Config {
-    pub fn load(home: &Path) -> Result<Option<Self>, String> {
-        let folder = home.join("integrations/github");
-        let source = match fs::read(folder.join("config.json")) {
-            Ok(source) => source,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(_) => return Err("Cannot read GitHub configuration".into()),
-        };
-        let config: Config =
-            serde_json::from_slice(&source).map_err(|_| "Invalid GitHub configuration")?;
-        if config.repos.is_empty() {
-            return Ok(None);
-        }
-        let local_home = PathBuf::from(env::var_os("HOME").ok_or("HOME is missing")?);
-        let mut repos = BTreeMap::new();
-        for (repo, path) in config.repos {
-            let valid_part = |part: &str| {
-                !part.is_empty()
-                    && !matches!(part, "." | "..")
-                    && part
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
-            };
-            if !repo
-                .split_once('/')
-                .is_some_and(|(owner, name)| valid_part(owner) && valid_part(name))
-                || repo.len() > 140
-            {
-                return Err("GitHub repository keys must use owner/repo".into());
-            }
-            let path = path
-                .strip_prefix("~")
-                .map(|rest| local_home.join(rest))
-                .unwrap_or(path);
-            let workspace = path
-                .canonicalize()
-                .map_err(|_| "Configured GitHub directory is missing")?;
-            if !path.is_absolute()
-                || !workspace.is_dir()
-                || git::checkout_paths(&workspace).is_none()
-            {
-                return Err("Configure an absolute directory within a Git checkout".into());
-            }
-            if repos.insert(repo.to_ascii_lowercase(), workspace).is_some() {
-                return Err("Duplicate GitHub repository".into());
-            }
-        }
-        Ok(Some(Self { repos }))
-    }
 }
 
 impl Github {
@@ -192,6 +62,7 @@ impl Github {
                 cancel,
                 queue: Mutex::new(Queue::default()),
                 idle: Notify::new(),
+                limit: Semaphore::new(8),
             }),
         }))
     }
@@ -203,21 +74,24 @@ impl Github {
         )
     }
 
-    pub fn health(&self) -> Value {
+    pub fn health(&self) -> Health {
         let queue = self.runner.queue.lock().unwrap();
-        json!({"pending":queue.pending,"replies":queue.replies,"error":queue.error})
+        Health {
+            pending: queue.pending,
+            replies: queue.replies,
+            error: queue.error.clone(),
+        }
     }
 
-    pub fn submit(&self, value: Value) -> ApiResult<Value> {
-        let mut event: Event =
-            serde_json::from_value(value).map_err(|_| fail("Invalid GitHub event"))?;
+    pub fn submit(&self, body: &[u8]) -> ApiResult<bool> {
+        let mut event: Event = decode(body)?;
         event.repo.make_ascii_lowercase();
         if !self.runner.repos.contains_key(&event.repo) {
-            return Ok(json!({"accepted":false}));
+            return Ok(false);
         }
         if let Kind::Timeline(comment) | Kind::Inline(comment) = &event.kind {
             if agent::route(&self.runner.commands, &comment.text).is_err() {
-                return Ok(json!({"accepted":false}));
+                return Ok(false);
             }
             static SINCE: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z").unwrap()
@@ -227,11 +101,14 @@ impl Github {
             }
         }
         let mut queue = self.runner.queue.lock().unwrap();
+        if queue.contains(&event) {
+            return Ok(true);
+        }
         if *self.runner.cancel.borrow() || queue.pending >= 100 {
             return Err((StatusCode::SERVICE_UNAVAILABLE, "GitHub queue unavailable"));
         }
         queue.submit(self.runner.clone(), event);
-        Ok(json!({"accepted":true}))
+        Ok(true)
     }
 
     pub async fn close(&self) {
@@ -246,8 +123,6 @@ impl Github {
     }
 }
 
-type PullKey = (String, NonZeroU64);
-
 struct Runner {
     worktrees: PathBuf,
     commands: Commands,
@@ -256,6 +131,7 @@ struct Runner {
     cancel: Cancel,
     queue: Mutex<Queue>,
     idle: Notify,
+    limit: Semaphore,
 }
 
 impl Runner {
@@ -277,18 +153,27 @@ impl Runner {
                 tokio::time::sleep(Duration::from_secs(delay)).await;
             }
             let mut history = api::comments(&endpoint).await?;
-            history.sort_unstable_by_key(|comment| comment.id);
             let mut requests = history
                 .iter()
-                .filter(|comment| event.matches(comment, &viewer.login))
-                .peekable();
-            if !is_review && requests.peek().is_none() {
-                continue;
-            }
-            for comment in requests {
-                if batch.accept(self, event, comment)? && !is_review {
-                    break;
+                .filter(|comment| event.matches(comment, &viewer.login));
+            let mut threads = HashSet::new();
+            if is_review {
+                for comment in requests {
+                    if batch.accept(self, event, comment)? {
+                        threads.insert(event.thread(comment));
+                    }
                 }
+            } else {
+                let Some(comment) = requests.next_back() else {
+                    continue;
+                };
+                if !batch.accept(self, event, comment)? {
+                    return Ok(Vec::new());
+                }
+                threads.insert(event.thread(comment));
+            }
+            if !event.timeline() {
+                history.retain(|comment| threads.contains(&event.thread(comment)));
             }
             if let Some(comment) = summary
                 && batch.accept(self, event, &comment)?
@@ -309,11 +194,11 @@ impl Runner {
         history: Vec<api::Comment>,
         batch: &mut Batch,
     ) -> Result<(), String> {
-        if batch.requests.is_empty() {
-            return Ok(());
-        }
         let mut error = None;
         for comment in &history {
+            if batch.requests.is_empty() {
+                break;
+            }
             let Some(pending) = batch.requests.remove(&comment.request_id()?) else {
                 continue;
             };
@@ -365,7 +250,7 @@ impl Runner {
         let (prompt, context) = job.prompt(&previous);
         let result = process::execute(
             command,
-            &job.worktree.prompt(prompt),
+            job.worktree.prompt(prompt),
             &job.worktree.directory,
             previous.id.as_deref(),
             &self.cancel,
@@ -406,21 +291,21 @@ impl Runner {
             Err(error) => format!("{header}\n\n⚠️ {}", error.message),
         };
         job.worktree.warn(&mut body);
-        if result.is_ok() {
-            session::complete(
-                &mut self.db.lock().unwrap(),
-                key,
-                root,
-                comment.request_id()?,
-                &context,
-            )
-            .map_err(|_| "Cannot record GitHub request")?;
+        if *self.cancel.borrow() {
+            return Err("GitHub queue stopped".into());
         }
-        let sent = api::post(&destination, json!({"body":body}))
-            .await
-            .map_err(
-                |_| "GitHub reply could not be confirmed. Check the thread before retrying.",
-            )?;
+        session::record(
+            &mut self.db.lock().unwrap(),
+            key,
+            root,
+            comment.request_id()?,
+            &context,
+            reply.map(|r| r.session.as_str()),
+        )
+        .map_err(|_| "Cannot record GitHub request")?;
+        let sent = api::post(&destination, &body).await.map_err(
+            |_| "GitHub reply could not be confirmed. Check the thread before retrying.",
+        )?;
         self.queue.lock().unwrap().replies += 1;
         session::remember(&self.db.lock().unwrap(), key, root, sent)
             .map_err(|_| "Cannot record GitHub reply")?;
