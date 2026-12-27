@@ -21,6 +21,7 @@ hljs.registerLanguage('css', css)
 hljs.registerLanguage('xml', xml)
 hljs.registerAliases(['ts', 'typescript'], { languageName: 'javascript' })
 
-export function highlight(code: HTMLElement, language: string, text: string) {
-  if (hljs.getLanguage(language)) code.innerHTML = hljs.highlight(text, { language }).value
+export function highlight(code: HTMLElement) {
+  const language = code.className.replace('language-', '')
+  if (code.isConnected && hljs.getLanguage(language)) code.innerHTML = hljs.highlight(code.textContent, { language }).value
 }

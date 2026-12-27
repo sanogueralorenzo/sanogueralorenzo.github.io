@@ -1,4 +1,5 @@
 import { AudioLines, Image as Picture, Play } from 'lucide'
+import { whenVisible } from './visible'
 import { api } from '../connection'
 import { button, el } from '../ui'
 
@@ -98,15 +99,7 @@ export function mediaLink(path: string, label = '', embedded = false) {
   return frame
 }
 
-const visible = new IntersectionObserver(
-  (entries) => {
-    for (const { target, isIntersecting } of entries) {
-      if (!target.isConnected || isIntersecting) visible.unobserve(target)
-      if (isIntersecting && target instanceof HTMLButtonElement) target.click()
-    }
-  },
-  { rootMargin: '200px' },
-)
+const loadMedia = whenVisible(button => button.click())
 
 export function lazyMedia(kind: Kind, source: () => Promise<HTMLElement>) {
   const frame = mediaFrame(kind)
@@ -120,7 +113,7 @@ export function lazyMedia(kind: Kind, source: () => Promise<HTMLElement>) {
   }, icons[kind])
   load.className = 'load-media'
   frame.append(load)
-  visible.observe(load)
+  loadMedia(load)
   return frame
 }
 

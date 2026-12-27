@@ -26,16 +26,22 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
   details.replaceChildren(summary, list)
   article.append(details)
 
+  let request: Promise<string[]> | undefined
   async function load() {
-    if (!details.open || list.childElementCount >= count) return
+    if (!details.open) {
+      list.replaceChildren()
+      return
+    }
+    if (list.childElementCount >= count) return
     details.ariaBusy = 'true'
     try {
-      const updates: string[] = await api('progress', { key: id })
+      const updates = await (request ??= api('progress', { key: id }))
       if (!details.isConnected || !details.open) return
       if (!list.childElementCount) list.textContent = updates.length ? '' : 'No updates available.'
       for (const update of updates.slice(list.childElementCount, working ? count : undefined))
         list.append(markdown(update, ''))
     } catch {
+      request = undefined
       if (!list.childElementCount) list.textContent = 'Couldn’t load updates. Reopen to retry.'
     } finally {
       details.ariaBusy = 'false'

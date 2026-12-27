@@ -122,8 +122,8 @@ export function openChats(read: () => Chats, change: ChangePin) {
     opening?.abort()
     limits.clear()
     if (search.value.trim()) loadAll()
-    render()
     list.scrollTop = 0
+    render(true)
   }
 
   search.onkeydown = list.onkeydown = event => {
@@ -153,7 +153,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
     }, project)
   }
 
-  function folder(project: string, items: Chat[], searching: boolean) {
+  function folder(project: string, items: Chat[], searching: boolean, reuse?: Map<string, HTMLButtonElement>) {
     const { current } = read()
     const group = el('section', 'chat-folder')
     const header = el('div', 'folder-header')
@@ -188,7 +188,8 @@ export function openChats(read: () => Chats, change: ChangePin) {
     }
     group.append(header)
     for (const chat of items.slice(0, limit)) {
-      group.append(shortcut(project ? { ...chat, project: '' } : chat, current, select))
+      const row = reuse?.get('chat:' + chat.key)
+      group.append(row ?? shortcut(project ? { ...chat, project: '' } : chat, current, select))
     }
     if ((open || searching) && items.length > limit) {
       group.append(button('Show more', () => {
@@ -201,13 +202,17 @@ export function openChats(read: () => Chats, change: ChangePin) {
     list.append(group)
   }
 
-  function render() {
+  function render(filtering = false) {
     const { current } = read()
-    const scroll = list.scrollTop
+    const scroll = filtering ? 0 : list.scrollTop
     const focused = list.querySelector<HTMLElement>(':focus')?.dataset.focusKey
     const query = search.value.trim().toLowerCase()
     const matches = (item: Shortcut) =>
       !query || (item.title + ' ' + projectLabel(item.project)).toLowerCase().includes(query)
+    const reuse = filtering && query
+      ? new Map(Array.from(list.querySelectorAll<HTMLButtonElement>('.chat-folder .thread-button'),
+          button => [button.dataset.focusKey!, button]))
+      : undefined
     list.replaceChildren()
     for (const chat of index.pinned) {
       if (!matches(chat)) continue
@@ -221,12 +226,12 @@ export function openChats(read: () => Chats, change: ChangePin) {
       const chats = index.groups.get(project) || []
       if (query) {
         const results = chats.filter(matches)
-        if (results.length) folder(project, results, true)
+        if (results.length) folder(project, results, true, reuse)
       } else folder(project, expanded.has(project) ? chats : chats.filter(recent), false)
     }
     if (directory?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
     else if (directory?.full && !list.childElementCount) list.append(el('p', '', 'No matching chats'))
-    list.scrollTop = scroll
+    if (scroll) list.scrollTop = scroll
     if (focused) list.querySelector<HTMLElement>('[data-focus-key="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true })
   }
 

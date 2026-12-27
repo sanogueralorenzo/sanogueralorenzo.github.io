@@ -1,8 +1,13 @@
 import { Copy } from 'lucide'
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
+import { whenVisible } from './visible'
 import { embeddedMedia, linkFiles } from './files'
 import { button, el, toast } from '../ui'
+
+const highlight = whenVisible(code => {
+  void import('./highlight.js').then(m => m.highlight(code)).catch(() => {})
+})
 
 function copy(value: string) {
   return button(
@@ -83,8 +88,7 @@ export function markdown(value: string, key: string) {
   for (const code of answer.querySelectorAll<HTMLElement>('pre code')) {
     const text = code.textContent || ''
     const language = code.className.replace('language-', '')
-    if (language && text.length < 30000)
-      void import('./highlight.js').then((m) => m.highlight(code, language, text)).catch(() => {})
+    if (language && text.length < 30000) highlight(code)
     const head = el('div', 'language', language || 'Code')
     head.append(copy(text))
     code.parentElement!.prepend(head)
