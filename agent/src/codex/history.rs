@@ -94,7 +94,10 @@ impl Turn {
                         self.created = ms;
                     }
                 } else if !self.local {
-                    self.steers.push(message(&content));
+                    let text = message(&content);
+                    if !text.is_empty() {
+                        self.steers.push(text);
+                    }
                 }
                 for (index, part) in content.iter().enumerate() {
                     if part.kind == "image" {
@@ -156,9 +159,12 @@ struct Listed {
 
 impl Listed {
     fn session(self, provider: &str, state: Option<ReadState>) -> Session {
+        let title = self
+            .name
+            .unwrap_or_else(|| voice_prompt(&self.preview).unwrap_or(self.preview));
         Session {
             key: format!("{provider}:{}", self.id),
-            title: crate::turn::title(self.name.as_deref().unwrap_or(&self.preview)),
+            title: crate::turn::title(&title),
             cwd: self.cwd,
             updated: self.updated_at * 1000 + 999,
             unread: state.and_then(ReadState::unread),
@@ -344,5 +350,39 @@ impl Codex {
 }
 
 fn message(content: &[Part]) -> String {
-    super::messages::message(content.iter().filter_map(|p| p.text.as_deref()))
+    let text = super::messages::message(content.iter().filter_map(|p| p.text.as_deref()));
+    voice_prompt(&text).unwrap_or(text)
+}
+
+fn voice_prompt(text: &str) -> Option<String> {
+    let body = text
+        .trim()
+        .strip_prefix("<realtime_delegation>")?
+        .strip_suffix("</realtime_delegation>")?;
+    let (source, rest) = body.split_once("<input>")?;
+    let (input, rest) = rest.split_once("</input>")?;
+    let spoken = if source.trim() == "<source>transcript_tail_flush</source>" {
+        rest.trim()
+            .strip_prefix("<transcript_delta>")
+            .and_then(|s| s.strip_suffix("</transcript_delta>"))
+            .unwrap_or_default()
+    } else {
+        input
+    };
+    let spoken = if spoken.starts_with("user:") || spoken.starts_with("assistant:") {
+        spoken
+            .lines()
+            .rev()
+            .find_map(|line| line.strip_prefix("user:"))
+            .unwrap_or_default()
+    } else {
+        spoken
+    };
+    Some(
+        spoken
+            .trim()
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&"),
+    )
 }

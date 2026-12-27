@@ -1,4 +1,4 @@
-use crate::{Host, access::Device};
+use crate::{Host, access::Device, turn::Thread};
 use anyhow::{Context, Result, ensure};
 use axum::{
     body::Body,
@@ -31,12 +31,23 @@ pub async fn web(
         .get(provider)
         .context("Live voice requires a Codex chat.")?;
     let mut call = super::Call::new(api, &host.access)?;
-    let (answer, mut events) =
+    let (id, answer, mut events) =
         super::connecting(call.connect(thread, &host.config.folder, offer)).await?;
     ensure!(device.allowed(), "Device disconnected.");
+    let session = format!("{provider}:{id}");
+    if thread.is_none() {
+        let mut chat = Thread::default();
+        chat.session.key = session.clone();
+        chat.session.cwd = host.config.folder.to_string_lossy().into_owned();
+        host.store
+            .lock()
+            .threads
+            .entry(session.clone())
+            .or_insert(chat);
+    }
     let body = async_stream::stream! {
         let _call = call;
-        yield Ok::<_,std::convert::Infallible>(json!({"sdp":answer}).to_string() + "\n");
+        yield Ok::<_,std::convert::Infallible>(json!({"sdp":answer,"session":session}).to_string() + "\n");
         loop {
             tokio::select! {
                 event = events.recv() => {

@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide'
 import { api, type Route, type Row } from './connection'
+import { deliver, sharedFile } from './delivery'
 import { draft, discard, restoreDraft, restoreFile, saveDraft, switchDraft, type Draft } from './drafts'
 import { capture, endCall, type Mode, voiceTarget } from './voice'
 import { $, button, el, icon, toast, dialog } from './ui'
@@ -86,14 +87,6 @@ export function newChat(route: Route) {
   targetChanged()
   text.focus({ preventScroll: true })
 }
-async function encode(file: File) {
-  const reader = new FileReader()
-  return await new Promise<string>((resolve, reject) => {
-    reader.onload = () => resolve(String(reader.result).split(',')[1])
-    reader.onerror = () => reject(Error('Could not read the file.'))
-    reader.readAsDataURL(file)
-  })
-}
 async function attach(file?: File, owner: Draft = draft) {
   if (file) {
     const limit = /^(video|audio)\//.test(file.type) ? 24 : 6
@@ -129,16 +122,6 @@ function renderFile() {
   }
 }
 
-export async function deliver(action: string, fields: object, id = crypto.randomUUID() as string) {
-  const body = { ...fields, request: id }
-  try {
-    return await api(action, body)
-  } catch (e) {
-    if (e instanceof TypeError || e instanceof DOMException)
-      return await api('receipt', { request: id })
-    throw e
-  }
-}
 async function submit() {
   if (draft.sending || (!draft.text.trim() && !draft.file)) return
   const owner = draft
@@ -152,9 +135,7 @@ async function submit() {
     session: route ? undefined : session || currentSession(),
   }
   try {
-    const shared = file
-      ? { name: file.name, type: file.type || 'text/plain', data: await encode(file) }
-      : undefined
+    const shared = file ? await sharedFile(file) : undefined
     const result = await deliver('send', { ...fields, shared }, request)
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
     if (owner.request !== request) return

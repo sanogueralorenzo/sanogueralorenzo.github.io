@@ -387,7 +387,7 @@ article > .stop {
   margin-right: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #record span:not(.voice-status):before {
+  #record span:before {
     animation: pulse 1.5s infinite;
   }
 }
@@ -885,15 +885,34 @@ input::placeholder {
   height: 26px;
   color: var(--accent);
 }
-#record .voice-status {
-  font-weight: 500;
+#dock:has(.hangup) {
+  background: transparent;
+  box-shadow: none;
 }
-#record .voice-status + time {
-  color: var(--sub);
-  margin-right: 8px;
+#composer:has(.hangup) {
+  align-self: center;
+}
+#composer:has(.hangup) #file {
+  display: none;
+}
+#record:has(.hangup) {
+  --hit: 44px;
+  gap: 12px;
+  padding-inline: 4px;
+}
+#record [aria-pressed=true] {
+  color: var(--accent);
+  background-color: var(--soft-accent);
+}
+.call-image {
+  display: block;
+  width: 100%;
+  max-height: min(48dvh, 420px);
+  object-fit: contain;
+  margin-block: 12px;
+  border-radius: 14px;
 }
 #record .hangup {
-  --hit: 44px;
   background-color: #be321f;
   color: white;
 }
@@ -1086,7 +1105,7 @@ dialog:has(.chat-list) {
   font-size: 15px;
   color: var(--ink);
 }
-#sheet > button svg,
+#sheet > button:not(.primary) svg,
 .projects button svg {
   color: var(--sub);
 }

@@ -40,7 +40,7 @@ export async function capture(mode: Mode, key?: string) {
     if (event.key === 'Escape' && !dialog.open) hide()
   }, { signal })
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) hide()
+    if (document.hidden && mode !== 'call') hide()
   }, { signal })
   window.addEventListener('pagehide', hide, { signal })
   try {

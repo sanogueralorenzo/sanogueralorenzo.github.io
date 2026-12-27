@@ -66,7 +66,7 @@ pub async fn cli(home: PathBuf, target: Option<&str>) -> Result<()> {
         let mut events = connecting(async {
             let line = output.next_line().await?.context("Cannot start audio. Check microphone permission.")?;
             let offer = serde_json::from_str(&line)?;
-            let (answer, mut events) = call.connect(thread.as_deref(), &cwd, offer).await?;
+            let (_, answer, mut events) = call.connect(thread.as_deref(), &cwd, offer).await?;
             input.write_all(format!("{}\n", json!(answer)).as_bytes()).await?;
             tokio::select! {
                 line = output.next_line() => ensure!(line?.as_deref() == Some("ready"), "Audio connection failed."),

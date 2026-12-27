@@ -24,6 +24,10 @@ struct Listener {
 }
 
 impl Signals {
+    pub fn connected_to(&self, id: &str) -> bool {
+        self.0.lock().as_ref().is_some_and(|call| call.thread == id)
+    }
+
     pub fn notify(&self, api: &Arc<Codex>, method: &str, params: &RawValue) {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
@@ -115,7 +119,7 @@ impl Call {
         thread: Option<&str>,
         cwd: &Path,
         offer: String,
-    ) -> Result<(String, mpsc::Receiver<Result<String>>)> {
+    ) -> Result<(String, String, mpsc::Receiver<Result<String>>)> {
         ensure!(
             offer.starts_with("v=0") && offer.len() <= 65536 && offer.contains("m=audio "),
             "Invalid voice offer."
@@ -140,7 +144,7 @@ impl Call {
             "includeStartupContext":true, "transport":{"type":"webrtc","sdp":offer}
         });
         *api.voice.0.lock() = Some(Listener {
-            thread: id,
+            thread: id.clone(),
             title_folder: thread.is_none().then(|| cwd.to_owned()),
             events: tx,
         });
@@ -152,7 +156,7 @@ impl Call {
             .recv()
             .await
             .context("Voice ended before connecting.")??;
-        Ok((answer, events))
+        Ok((id, answer, events))
     }
 
     fn stop(&mut self) -> Option<tokio::task::JoinHandle<()>> {

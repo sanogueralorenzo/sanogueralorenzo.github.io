@@ -1,6 +1,6 @@
 import { Play, Square } from 'lucide'
 import { button, el, sheet, previewText } from './ui'
-import { deliver } from './composer'
+import { deliver } from './delivery'
 import { api, type Row } from './connection'
 import { fileLink } from './files'
 import { enableProgress } from './progress'

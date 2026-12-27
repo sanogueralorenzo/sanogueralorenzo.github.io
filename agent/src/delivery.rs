@@ -222,7 +222,10 @@ impl Host {
         let _guard = self.lock(key.clone())?;
         let id = key.split_once(':').context("Missing thread.")?.1;
         ensure!(!session.busy, "This request is already running.");
-        if !fresh && let Some(api) = api {
+        if !fresh
+            && let Some(api) = api
+            && !api.voice.connected_to(id)
+        {
             api.resume(id).await?;
         }
         {

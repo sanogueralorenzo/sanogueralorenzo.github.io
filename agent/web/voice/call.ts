@@ -1,5 +1,5 @@
-import { Mic, MicOff, PhoneOff } from 'lucide'
-import { clock } from './clock'
+import { ImagePlus, Mic, MicOff, PhoneOff } from 'lucide'
+import { chooseImage, previewImage } from './image'
 import { events, post } from '../connection'
 import { button, el, icon, toast } from '../ui'
 
@@ -15,13 +15,12 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
   playback.gain.value = 0.5
   playback.connect(audio.destination)
   let incoming: MediaStreamAudioSourceNode | undefined
-  const duration = el('time')
-  const status = el('span', 'voice-status', 'Connecting…')
+  const status = el('span', '', 'Connecting…')
   status.setAttribute('role', 'status')
   let track: MediaStreamTrack | undefined
-  let elapsed = 0
   let timer = 0
   let ready = false
+  let choosing = false
   function end(message?: string) {
     if (signal.aborted) return
     controller.abort()
@@ -36,18 +35,33 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
   const mute = button('Mute microphone', () => {
     if (!track) return
     track.enabled = !track.enabled
-    status.textContent = track.enabled ? 'Listening' : 'Muted'
+    mute.ariaPressed = String(!track.enabled)
     if (track.enabled) icon(mute, 'Mute microphone', Mic)
     else icon(mute, 'Unmute microphone', MicOff)
   }, Mic)
-  mute.disabled = true
+  mute.ariaPressed = 'false'
+  const photo = button('Share image', async () => {
+    if (!track || !key || signal.aborted) return
+    const enabled = track.enabled
+    choosing = true
+    track.enabled = false
+    try {
+      const file = await chooseImage(signal)
+      if (file && !signal.aborted) previewImage(file, key, signal)
+    } finally {
+      choosing = false
+      if (!signal.aborted) track.enabled = enabled
+    }
+  }, ImagePlus)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !choosing) end()
+  }, { signal })
   const hangup = button('End call', () => end(), PhoneOff)
   hangup.className = 'hangup'
-  bar.replaceChildren(mute, status, duration, hangup)
+  bar.replaceChildren(status, hangup)
   hangup.focus({ preventScroll: true })
   signal.addEventListener('abort', () => {
     clearTimeout(timer)
-    clearInterval(elapsed)
     track?.stop()
     peer.close()
     receiver.pause()
@@ -81,17 +95,16 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
     if (signal.aborted) return
     ready = true
     deadline()
-    status.textContent = 'Listening'
-    mute.disabled = false
-    elapsed = clock(duration)
+    status.replaceWith(mute, photo)
   }
   channel.onclose = () => end()
   channel.onerror = () => end('Voice connection lost.')
   const offer = await peer.createOffer()
   await peer.setLocalDescription(offer)
   const response = await post('voice', { key, sdp: offer.sdp }, signal)
-  for await (const event of events<{ error?: string; sdp: string }>(response, () => ready && deadline())) {
+  for await (const event of events<{ error?: string; sdp: string; session: string }>(response, () => ready && deadline())) {
     if (event.error) throw Error(event.error)
+    key = event.session
     await peer.setRemoteDescription({ type: 'answer', sdp: event.sdp })
   }
   if (!ready) throw Error('Voice ended before connecting.')
