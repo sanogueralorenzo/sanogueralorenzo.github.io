@@ -99,6 +99,6 @@ pub(super) fn serve(path: &str, request: &HeaderMap) -> Response {
     if asset.brotli.is_some() {
         headers.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
     }
-    headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"));
+    headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob: https:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"));
     response
 }

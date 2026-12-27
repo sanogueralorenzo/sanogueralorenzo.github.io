@@ -22,17 +22,25 @@ pub struct Shared {
 
 pub const MEDIA_MB: usize = 24;
 const TYPES: &[(&str, &str)] = &[
+    ("image/gif", "gif"),
+    ("image/apng", "apng"),
+    ("image/avif", "avif"),
+    ("image/bmp", "bmp"),
+    ("image/svg+xml", "svg"),
     ("audio/mpeg", "mp3"),
     ("audio/mp4", "m4a"),
+    ("audio/x-m4a", "m4a"),
     ("audio/wav", "wav"),
+    ("audio/x-wav", "wav"),
     ("audio/ogg", "ogg"),
     ("audio/aac", "aac"),
     ("audio/flac", "flac"),
     ("audio/opus", "opus"),
-    ("audio/webm", "webm"),
+    ("audio/webm", "weba"),
     ("video/mp4", "mp4"),
     ("video/quicktime", "mov"),
     ("video/webm", "webm"),
+    ("video/ogg", "ogv"),
     ("video/3gpp", "3gp"),
     ("video/x-matroska", "mkv"),
 ];
@@ -89,7 +97,11 @@ pub async fn attach(
         return Ok((prompt, None));
     }
     let media = TYPES.iter().find(|(t, _)| *t == mime);
-    let limit = if media.is_some() { MEDIA_MB } else { 6 };
+    let limit = if mime.starts_with("audio/") || mime.starts_with("video/") {
+        MEDIA_MB
+    } else {
+        6
+    };
     let bytes = if data.len().is_multiple_of(4) {
         STANDARD.decode(data)?
     } else {

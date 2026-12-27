@@ -4,7 +4,8 @@ import { deliver } from '../delivery'
 import { api, type Row } from '../connection'
 import { fileLink } from './files'
 import { enableProgress } from './progress'
-import { markdown, nativeImage } from './format'
+import { markdown } from './format'
+import { mediaLink, nativeImage } from './media'
 
 export async function showReference(id: string, quote = '') {
   const original = document.getElementById('m-' + id)
@@ -69,8 +70,8 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     if (kind === 'upload') bubble.append(nativeImage(id, index, previous))
   })
   const previousPrompt = previous?.querySelector<HTMLElement>('.prompt')
-  if (text) bubble.append(previousPrompt?.textContent === text ? previousPrompt : promptText(text))
-  if (text || row.file) article.append(bubble)
+  if (text) bubble.append(previousPrompt?.textContent === text ? previousPrompt : mediaLink(text.trim()) || promptText(text))
+  if (bubble.childElementCount) article.append(bubble)
   for (const steer of row.steers) article.append(el('div', 'bubble steer', steer))
   const working = row.state === 'working' && (!approval || !!row.progress)
   if (working || answer || row.images.includes('generated')) {

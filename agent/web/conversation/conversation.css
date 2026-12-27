@@ -160,14 +160,20 @@ article .answer:focus-visible {
 #sheet .progress-list p:last-child {
   margin-bottom: 0;
 }
-.answer img,
-.bubble img {
+.thumbnail {
   display: block;
   max-width: 100%;
-  max-height: 60vh;
-  object-fit: contain;
-  border-radius: 12px;
   margin-block: 8px;
+  padding: 0;
+  cursor: zoom-in;
+  border-radius: 12px;
+}
+.thumbnail img {
+  display: block;
+  max-width: 100%;
+  max-height: 50dvh;
+  object-fit: contain;
+  border-radius: inherit;
 }
 .file-link {
   color: var(--accent);
@@ -180,23 +186,38 @@ article .answer:focus-visible {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
-.attachment svg {
+.file-link svg,
+.file-actions svg {
   width: 16px;
   height: 16px;
 }
-.file-view {
-  display: block;
-  margin-block: 8px;
-  font-size: var(--label);
-  white-space: normal;
+dialog:has(.media-view) {
+  margin: auto;
+  width: min(960px, calc(100% - 24px));
 }
-.file-view video,
-.file-view audio {
+dialog:has(.media-view audio) {
+  max-width: 460px;
+}
+#sheet:has(.media-view) h2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.media-view :is(img, video, audio) {
   display: block;
-  width: min(100%, 560px);
-  max-height: 60vh;
+  width: 100%;
+  max-height: max(100px, var(--screen) - 170px);
+  object-fit: contain;
   border-radius: 12px;
+}
+.media-view video {
   background: #141414;
+}
+.media-view > a {
+  display: inline-flex;
+  padding: 12px 8px 4px;
+  color: var(--accent);
+  font-size: var(--label);
 }
 .file-actions {
   display: flex;
@@ -231,6 +252,13 @@ article .answer:focus-visible {
 .answer li {
   margin: 5px 0;
 }
+.answer li:has(> input[type=checkbox]) {
+  list-style: none;
+}
+.answer input[type=checkbox] {
+  margin: 0 0.4em 0 -1.3em;
+  accent-color: var(--accent);
+}
 .answer a {
   color: var(--accent);
   text-underline-offset: 3px;
@@ -246,6 +274,12 @@ article .answer:focus-visible {
   padding: 6px 10px;
   border-bottom: 1px solid var(--edge);
   text-align: left;
+}
+.answer :is(td, th)[align=center] {
+  text-align: center;
+}
+.answer :is(td, th)[align=right] {
+  text-align: right;
 }
 .answer hr {
   border: none;
@@ -286,6 +320,10 @@ pre code {
   font: 500 var(--caption)/1.5 var(--font);
   color: var(--sub);
   margin: -6px -6px 5px 0;
+}
+.language button {
+  font: inherit;
+  gap: 5px;
 }
 .language svg {
   width: 16px;

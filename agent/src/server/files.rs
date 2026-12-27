@@ -108,9 +108,9 @@ async fn resolve(host: &Host, row: &Row, target: &str) -> Result<PathBuf> {
         .unwrap_or_default()
         .to_ascii_lowercase();
     let allowed = [
-        "mp4", "m4v", "webm", "mov", "mkv", "3gp", "mp3", "wav", "m4a", "ogg", "aac", "flac",
-        "opus", "png", "jpg", "jpeg", "webp", "gif", "avif", "pdf", "txt", "docx", "xlsx", "pptx",
-        "csv", "md",
+        "mp4", "m4v", "webm", "mov", "mkv", "3gp", "ogv", "mp3", "wav", "m4a", "ogg", "aac",
+        "flac", "opus", "oga", "weba", "png", "jpg", "jpeg", "webp", "gif", "avif", "bmp", "apng",
+        "jfif", "svg", "pdf", "txt", "docx", "xlsx", "pptx", "csv", "md",
     ];
     ensure!(
         allowed.contains(&ext.as_str()),

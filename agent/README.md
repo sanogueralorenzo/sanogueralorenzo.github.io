@@ -41,7 +41,11 @@ Enable result and approval notifications in Settings on each device. On iPhone o
 
 Choose **Attach** in the four-square menu to add a photo, video, file or audio recording. On desktop you can also drag a file into the conversation. The mic dictates through ChatGPT with your Codex login. Tap the arrow to send or **×** to cancel. Codex accepts one attachment per message, up to 24 MB for audio or video and 6 MB otherwise.
 
-Tap a video attachment or local video link to play it inline. File links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. Use **Open on Mac** in the local browser, or download and share on supported devices. Playback links expire after an hour. Reopen the file to renew one.
+Replies support Markdown headings, emphasis, strikethrough, lists, read-only checklists, quotes, tables, links, images and code. Each code block has **Copy**, even when the language has no syntax highlighting. Raw HTML appears as text.
+
+Tap a photo, video or audio attachment, Markdown media link or thumbnail to open the viewer. Direct HTTPS media links load only on request. Playback depends on browser codecs. Use **Open original** for remote media or **Download** for local files if playback fails.
+
+Local file links can point into Downloads, Desktop, the conversation’s project or Codex’s generated images folder. Use **Open on Mac** in the local browser, or download and share on supported devices. Playback links expire after an hour. Reopen the file to renew one.
 
 Start a fresh chat with a configured provider and project. Send `chat mobile` to open a blank chat, or `claude mobile fix login` to send only “fix login” as the first message. For a separate provider account, use `chat-work mobile`. Other messages stay in the current chat, even when they mention a project or include a command as an example. With no current chat, Agent uses the configured defaults. Restart Agent after editing `~/.agent/config.json`.
 

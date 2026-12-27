@@ -56,8 +56,10 @@ export async function record(
   }
   if (send === undefined || signal.aborted) return
   const mime = type.split(';')[0]
-  if (mode === 'attach')
-    return new File(parts, 'Recording.' + (mime === 'audio/mp4' ? 'm4a' : mime.slice(6)), { type: mime })
+  if (mode === 'attach') {
+    const extension = mime === 'audio/mp4' ? 'm4a' : mime === 'audio/webm' ? 'weba' : 'ogg'
+    return new File(parts, 'Recording.' + extension, { type: mime })
+  }
   bar.replaceChildren(el('span', '', 'Transcribing…'))
   const response = await api('dictate', new Blob(parts, { type: mime }))
   const text = response.text?.trim()
