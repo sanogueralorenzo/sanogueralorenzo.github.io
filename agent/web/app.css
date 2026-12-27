@@ -897,8 +897,18 @@ input::placeholder {
 }
 #record:has(.hangup) {
   --hit: 44px;
+  display: grid;
+  grid-template-columns: repeat(3, var(--hit));
   gap: 12px;
   padding-inline: 4px;
+}
+#record [role=status] {
+  grid-column: span 2;
+  display: grid;
+  place-items: center;
+}
+#record [role=status]::before {
+  margin: 0;
 }
 #record [aria-pressed=true] {
   color: var(--accent);

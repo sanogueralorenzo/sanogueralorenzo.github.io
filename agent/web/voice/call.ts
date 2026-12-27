@@ -15,8 +15,9 @@ export async function call(key: string | undefined, bar: HTMLElement, controller
   playback.gain.value = 0.5
   playback.connect(audio.destination)
   let incoming: MediaStreamAudioSourceNode | undefined
-  const status = el('span', '', 'Connecting…')
+  const status = el('span')
   status.setAttribute('role', 'status')
+  status.setAttribute('aria-label', 'Connecting')
   let track: MediaStreamTrack | undefined
   let timer = 0
   let ready = false
