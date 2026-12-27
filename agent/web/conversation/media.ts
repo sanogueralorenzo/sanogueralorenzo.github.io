@@ -24,27 +24,32 @@ function expand(image: HTMLImageElement) {
   full.showPopover()
 }
 
-function player(media: HTMLMediaElement, label: string) {
+function mediaFrame(kind: Kind) {
+  const frame = el('span', 'inline-media')
+  frame.dataset.kind = kind
+  return frame
+}
+
+function player(media: HTMLMediaElement, label: string, frame: HTMLElement) {
   media.preload = 'metadata'
   media.setAttribute('aria-label', label)
+  frame.replaceChildren(media)
   if (!(media instanceof HTMLVideoElement)) {
     media.controls = true
-    return media
+    return
   }
   media.playsInline = true
-  const frame = el('span', 'video-preview')
   const play = button('Play video', () => media.play(), Play)
+  play.className = 'play-video'
   media.onplay = () => {
     media.controls = true
     play.remove()
   }
-  frame.append(media, play)
-  return frame
+  frame.append(play)
 }
 
-export function inlineMedia(kind: Kind, url: string, label: string) {
+export function inlineMedia(kind: Kind, url: string, label: string, frame = mediaFrame(kind)) {
   const media = kind === 'image' ? el('img') : el(kind)
-  const container = el('span', 'inline-media')
   if (media instanceof HTMLImageElement) {
     media.alt = label
     media.loading = 'lazy'
@@ -53,17 +58,17 @@ export function inlineMedia(kind: Kind, url: string, label: string) {
     preview.className = 'thumbnail'
     preview.setAttribute('aria-label', label ? 'Open image: ' + label : 'Open image')
     preview.append(media)
-    container.append(preview)
-  } else container.append(player(media, label))
+    frame.replaceChildren(preview)
+  } else player(media, label, frame)
   media.onerror = () => {
     const original = el('a', 'file-link', 'Open original ' + kind)
     original.href = url
     original.target = '_blank'
     original.rel = 'noopener noreferrer'
-    container.replaceChildren(original)
+    frame.replaceChildren(original)
   }
   media.src = kind === 'video' && !url.includes('#') ? url + '#t=0.01' : url
-  return container
+  return frame
 }
 
 const icons = { image: Picture, video: Play, audio: AudioLines }
@@ -74,14 +79,18 @@ export function mediaLink(path: string, label = '', embedded = false) {
   if (!url) return
   const kind = mediaKind(url.pathname) || (embedded ? 'image' : undefined)
   if (!kind) return
-  const load = button('Load ' + kind, () => {
-    load.replaceWith(inlineMedia(kind, url.href, label || kind))
-  }, icons[kind], true)
+  const frame = mediaFrame(kind)
+  const width = Number(url.searchParams.get('width') || url.searchParams.get('w'))
+  const height = Number(url.searchParams.get('height') || url.searchParams.get('h'))
+  if (width > 0 && height > 0 && Number.isSafeInteger(width) && Number.isSafeInteger(height))
+    frame.style.setProperty('--ratio', String(width / height))
+  const load = button('Load ' + kind, () => inlineMedia(kind, url.href, label || kind, frame), icons[kind], true)
   load.className = 'load-media'
   load.title = label || url.href
   load.removeAttribute('aria-label')
   load.append(el('small', '', url.hostname))
-  return load
+  frame.append(load)
+  return frame
 }
 
 const visible = new IntersectionObserver(
@@ -95,17 +104,19 @@ const visible = new IntersectionObserver(
 )
 
 export function lazyMedia(kind: Kind, source: () => Promise<HTMLElement>) {
+  const frame = mediaFrame(kind)
   const load = button('Load ' + kind, async () => {
     try {
-      load.replaceWith(await source())
+      frame.replaceWith(await source())
     } catch {
       load.textContent = 'Retry ' + kind
       load.removeAttribute('aria-label')
     }
-  }, icons[kind], true)
+  }, icons[kind])
   load.className = 'load-media'
+  frame.append(load)
   visible.observe(load)
-  return load
+  return frame
 }
 
 export const raster = /^data:image\/(png|jpeg|webp|gif|avif|bmp|apng);base64,/i
