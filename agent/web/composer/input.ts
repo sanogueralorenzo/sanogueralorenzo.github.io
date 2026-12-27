@@ -36,7 +36,7 @@ export function bindInput(
       e.preventDefault()
   })
   text.onkeydown = (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && canCompose()) {
       if (currentDraft().route) cancelNewChat()
       text.blur()
     }

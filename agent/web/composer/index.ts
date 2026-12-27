@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUp, Mic, Phone } from 'lucide'
+import { ArrowUp, Mic, Phone } from 'lucide'
 import { attachments, sharedDraft } from './attachments'
 import { bindInput, touch } from './input'
 import { api, type Route, type Row } from '../connection'
@@ -9,8 +9,6 @@ import { $, button, icon, toast, dialog } from '../ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
-export const cancel = button('Cancel new chat', cancelNewChat, ArrowLeft)
-cancel.append('Back')
 export const call = button('Start voice call', () => void voice('call'), Phone)
 call.append('Call')
 const mic = $<HTMLButtonElement>('#mic'),
@@ -44,13 +42,12 @@ function cancelNewChat() {
 function showDraft() {
   const draft = currentDraft()
   text.value = draft.text
-  cancel.hidden = !draft.route
   files.renderFile()
   refresh()
 }
 export function followChat(row?: Row) {
   const draft = currentDraft()
-  call.hidden = !!draft.route || row?.codex === false
+  call.hidden = draft.route ? !draft.route.provider.startsWith('codex') : row?.codex === false
   call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
   text.placeholder = row?.canStop && row.codex ? 'Queue reply…' : 'Message…'
@@ -119,7 +116,17 @@ async function voice(mode: Mode) {
   dialog.close()
   if (mode !== 'call') owner.recording = true
   try {
-    const result = await capture(mode, owner.session)
+    const result = await capture(mode, {
+      session: owner.session,
+      route: owner.route,
+      onStart(session) {
+        owner.session = session
+        owner.route = undefined
+        owner.origin = undefined
+        saveDraft()
+        targetChanged()
+      },
+    })
     if (!result) return
     if (result instanceof File) return files.attach(result, owner)
     owner.text = [owner.text.trimEnd(), result.text].filter(Boolean).join(' ')

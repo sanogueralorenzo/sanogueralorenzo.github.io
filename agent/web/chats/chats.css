@@ -60,10 +60,6 @@
 .provider-icon[src="/codex.png"] {
   scale: 1.25;
 }
-#active {
-  color: var(--accent);
-  min-height: 44px;
-}
 #choose-project {
   margin-top: 18px;
   color: var(--accent);

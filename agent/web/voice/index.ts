@@ -1,9 +1,9 @@
 import { $, dialog } from '../ui'
-import { call } from './call'
+import { call, type CallTarget } from './call'
 import { record } from './record'
 
 export type Mode = 'call' | 'dictate' | 'attach'
-let active: { mode: Mode; controller: AbortController; session?: string } | undefined
+let active: { mode: Mode; controller: AbortController } | undefined
 
 export function activeCall() {
   return active?.mode === 'call' ? active : undefined
@@ -13,15 +13,16 @@ export function endCall() {
   activeCall()?.controller.abort()
 }
 
-export async function capture(mode: Mode, key?: string) {
+export async function capture(mode: Mode, target: CallTarget) {
   if (active) return
   if (!navigator.mediaDevices?.getUserMedia)
     throw Error('Voice requires HTTPS and microphone access.')
+  const key = target.session
   if (mode === 'call' && key && !key.startsWith('codex:') && !key.startsWith('codex-'))
     throw Error('Select a Codex chat for live voice.')
   const controller = new AbortController()
   const { signal } = controller
-  active = { mode, controller, session: key }
+  active = { mode, controller }
   const bar = $('#record')
   const compose = $('#compose')
   compose.hidden = true
@@ -44,7 +45,7 @@ export async function capture(mode: Mode, key?: string) {
   }, { signal })
   window.addEventListener('pagehide', hide, { signal })
   try {
-    if (mode === 'call') return await call(active, bar)
+    if (mode === 'call') return await call(target, bar, controller)
     return await record(mode, bar, controller, () => {
       capturing = false
     })

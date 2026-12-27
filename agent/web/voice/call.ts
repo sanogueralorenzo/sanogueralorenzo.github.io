@@ -1,12 +1,13 @@
 import { ImagePlus, Mic, MicOff, PhoneOff } from 'lucide'
 import { chooseImage, previewImage } from './image'
 import { playback } from './playback'
-import { events, post } from '../connection'
+import { events, post, type Route } from '../connection'
 import { button, el, icon, toast } from '../ui'
 
-export async function call(context: { session?: string; controller: AbortController }, bar: HTMLElement) {
+export type CallTarget = { session?: string; route?: Route; onStart: (session: string) => void }
+
+export async function call({ session: key, route, onStart }: CallTarget, bar: HTMLElement, controller: AbortController) {
   if (!window.RTCPeerConnection) throw Error('Voice calls require WebRTC.')
-  const { session: key, controller } = context
   const { signal } = controller
   const peer = new RTCPeerConnection()
   const channel = peer.createDataChannel('oai-events')
@@ -56,10 +57,9 @@ export async function call(context: { session?: string; controller: AbortControl
   channel.onerror = () => end('Voice connection lost.')
   const offer = await peer.createOffer()
   await peer.setLocalDescription(offer)
-  const response = await post('voice', { key, sdp: offer.sdp }, signal)
+  const response = await post('voice', { key, route, sdp: offer.sdp }, signal)
   for await (const event of events<{ error?: string; sdp: string; session: string }>(response, () => ready && deadline())) {
     if (event.error) throw Error(event.error)
-    context.session = event.session
     channel.onopen = () => connected(event.session)
     await peer.setRemoteDescription({ type: 'answer', sdp: event.sdp })
   }
@@ -69,6 +69,7 @@ export async function call(context: { session?: string; controller: AbortControl
     if (signal.aborted) return
     ready = true
     deadline()
+    if (!key) onStart(session)
     const mute = button('Mute microphone', () => {
       track.enabled = !track.enabled
       mute.ariaPressed = String(!track.enabled)

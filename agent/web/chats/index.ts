@@ -93,7 +93,7 @@ export function startChats(params: URLSearchParams) {
     const { current: previous, rows } = state
     const route = newChatRoute()
     const call = activeCall()
-    const target = selectedSession() || call?.session
+    const target = selectedSession()
     const current = target
       ? rows.find(r => r.session === target) || extra || (previous?.session === target ? previous : undefined)
       : route || call ? undefined : rows[0]

@@ -1,4 +1,4 @@
-use crate::{Host, access::Device, turn::Thread};
+use crate::{Host, access::Device, config::Route, turn::Thread};
 use anyhow::{Context, Result, ensure};
 use axum::{
     body::Body,
@@ -12,10 +12,15 @@ pub async fn web(
     host: Arc<Host>,
     mut device: Device,
     key: String,
+    route: Option<Route>,
     offer: String,
 ) -> Result<Response> {
-    let (provider, thread) = if key.is_empty() {
-        ("codex", None)
+    let (provider, folder, thread) = if key.is_empty() {
+        let (provider, folder) = match route {
+            Some(route) => host.config.resolve(&route)?,
+            None => ("codex", host.config.folder.as_path()),
+        };
+        (provider, folder, None)
     } else {
         let (provider, id) = key.split_once(':').context("Select a Codex chat.")?;
         let store = host.store.lock();
@@ -24,21 +29,20 @@ pub async fn web(
             !chat.session.busy,
             "Wait for the current turn to finish before calling."
         );
-        (provider, Some(id))
+        (provider, host.config.folder.as_path(), Some(id))
     };
     let api = host
         .codex
         .get(provider)
         .context("Live voice requires a Codex chat.")?;
     let mut call = super::Call::new(api, &host.access)?;
-    let (id, answer, mut events) =
-        super::connecting(call.connect(thread, &host.config.folder, offer)).await?;
+    let (id, answer, mut events) = super::connecting(call.connect(thread, folder, offer)).await?;
     ensure!(device.allowed(), "Device disconnected.");
     let session = format!("{provider}:{id}");
     if thread.is_none() {
         let mut chat = Thread::default();
         chat.session.key = session.clone();
-        chat.session.cwd = host.config.folder.to_string_lossy().into_owned();
+        chat.session.cwd = folder.to_string_lossy().into_owned();
         host.store
             .lock()
             .threads

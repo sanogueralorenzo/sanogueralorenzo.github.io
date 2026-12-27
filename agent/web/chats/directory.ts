@@ -1,4 +1,4 @@
-import { ChevronRight, CircleAlert, Clock3, Pencil, PinOff, Plus, Search, SquarePen, createElement } from 'lucide'
+import { ChevronRight, Clock3, Pencil, PinOff, Plus, Search, SquarePen, createElement } from 'lucide'
 import { api, type Row, type Shortcut } from '../connection'
 import { selectChat } from '../composer'
 import { hasDraft } from '../composer/drafts'
@@ -31,9 +31,9 @@ function shortcut(item: Chat, current: Row | undefined, select: (item: Chat) => 
     dot.setAttribute('aria-label', 'Unread')
     meta.append(dot)
   }
-  const state = live?.approval ? 'Needs approval' : live?.state === 'working' ? 'Working' : hasDraft(item.key) ? 'Draft' : ''
+  const state = live?.state === 'working' ? 'Working' : hasDraft(item.key) ? 'Draft' : ''
   if (state) {
-    const mark = createElement(state === 'Working' ? Clock3 : state === 'Draft' ? Pencil : CircleAlert)
+    const mark = createElement(state === 'Working' ? Clock3 : Pencil)
     mark.removeAttribute('aria-hidden')
     mark.setAttribute('role', 'img')
     mark.setAttribute('aria-label', state)
@@ -245,7 +245,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
   function refreshList() {
     const state = read()
     const { rows, current, pins, destinations } = state
-    const activity = rows.map(r => [r.id, r.title, r.project, r.state, !!r.approval, isUnread(r.session, r.unread), hasDraft(r.session)])
+    const activity = rows.map(r => [r.id, r.title, r.project, r.state, isUnread(r.session, r.unread), hasDraft(r.session)])
     const signature = JSON.stringify([directory?.full, destinations?.projects, pins, current?.session, activity])
     if (signature === previous) return
     previous = signature
