@@ -101,9 +101,11 @@ impl Store {
                 row.id.clone_from(&prev.id);
                 row.seq = prev.seq;
             }
-            row.goal = goal.clone();
-            self.threads
-                .insert(key.clone(), row.thread(local, &session));
+            let mut thread = row.thread(local, &session, goal.clone());
+            if !self.feed.viewers.contains_key(key) {
+                thread.release_activity();
+            }
+            self.threads.insert(key.clone(), thread);
             self.feed.latest.insert(key.clone(), row.id.clone());
             row.revision = self.notify();
             row.answered = row.revision;
@@ -264,16 +266,33 @@ impl Host {
         )
         .await;
         let mut data = json!({"incomplete":lists.iter().any(Result::is_err)});
-        data["items"] = Value::Array(lists.into_iter().flatten().flatten().map(|s| {
+        let mut sessions: HashMap<_, _> = lists
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|s| (s.key.clone(), s))
+            .collect();
+        {
+            let store = self.store.lock();
+            for row in store.feed.recent() {
+                let session = &store.threads[&row.key].session;
+                if (row.created >= since || row.active() || session.unread.is_some())
+                    && !sessions.contains_key(&row.key)
+                {
+                    sessions.insert(row.key.clone(), session.clone());
+                }
+            }
+        }
+        data["items"] = Value::Array(sessions.into_values().map(|s| {
             let (project, configured) = self.config.project_label(&s.cwd);
             json!({"key":s.key, "title":s.title, "project":project, "configuredProject":configured, "updated":s.updated, "unread":s.unread})
         }).collect());
         data
     }
 
-    pub async fn chat(&self, key: &str) -> Result<Value> {
+    pub(super) async fn open_chat(&self, key: &str) -> Result<()> {
         let mut history = self.paging.lock().await;
-        let cached = self.store.lock().feed.latest.contains_key(key);
+        let cached = self.store.lock().threads.contains_key(key);
         if !cached || history.pending.contains_key(key) {
             let known = history
                 .pending
@@ -302,21 +321,30 @@ impl Host {
             store.import(session, turns, next, goal, true);
             store.sort_rows();
             history.pending.remove(key);
+            anyhow::ensure!(store.threads.contains_key(key), "Conversation unavailable.");
         }
         drop(history);
-        let id = self
-            .store
-            .lock()
-            .feed
-            .latest
-            .get(key)
-            .cloned()
-            .context("Conversation unavailable.")?;
-        let row = self.message(&id).await?;
-        let mut store = self.store.lock();
-        let data = store.view(&row, 0, &self.config);
-        store.feed.trim();
-        Ok(data)
+        let unloaded = {
+            let store = self.store.lock();
+            store
+                .feed
+                .latest
+                .get(key)
+                .map(|id| &store.feed.rows[id])
+                .filter(|row| row.unloaded)
+                .map(|row| (row.id.clone(), row.turn.clone()))
+        };
+        if let Some((id, turn)) = unloaded {
+            let content = self.exchange(key, &turn).await?;
+            let mut store = self.store.lock();
+            if store.feed.latest.get(key) == Some(&id) {
+                let row = &mut store.feed.rows[&id];
+                if row.unloaded && row.turn == turn {
+                    row.content(content);
+                }
+            }
+        }
+        Ok(())
     }
 
     pub async fn reference(&self, id: &str) -> Result<Row> {

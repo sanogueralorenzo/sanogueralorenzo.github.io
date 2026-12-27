@@ -14,7 +14,7 @@ call.append('Call')
 const mic = $<HTMLButtonElement>('#mic'),
   send = $<HTMLButtonElement>('#send')
 const files = attachments(changed)
-let targetChanged: (row?: Row) => void
+let targetChanged: () => void
 export function newChatRoute() {
   return currentDraft().route
 }
@@ -56,11 +56,11 @@ export function followChat(row?: Row) {
   draft.session = row.session
   if (draft.text || draft.file) saveDraft()
 }
-export function selectChat(row: Row) {
+export function selectChat(session: string) {
   endCall()
-  switchDraft({ session: row.session, text: '' })
+  switchDraft({ session, text: '' })
   showDraft()
-  targetChanged(row)
+  targetChanged()
 }
 export function newChat(route: Route) {
   endCall()
@@ -141,7 +141,7 @@ async function voice(mode: Mode) {
     owner.recording = false
   }
 }
-export async function initComposer(share: string | null, onTarget: (row?: Row) => void) {
+export async function initComposer(share: string | null, onTarget: () => void) {
   targetChanged = onTarget
   icon(mic, 'Dictate', Mic)
   icon(send, 'Send', ArrowUp)

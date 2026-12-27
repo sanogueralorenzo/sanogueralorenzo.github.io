@@ -1,6 +1,7 @@
 mod activity;
 mod history;
 mod updates;
+mod viewing;
 use crate::{
     codex::goals::Goal,
     now,
@@ -33,7 +34,6 @@ pub struct Row {
     pub answer: String,
     pub error: String,
     pub steers: Vec<String>,
-    pub goal: Option<Goal>,
     pub parent: String,
     pub created: u64,
     duration_ms: Option<u64>,
@@ -41,7 +41,6 @@ pub struct Row {
     pub revision: u64,
     pub seq: u64,
     answered: u64,
-    queued: bool,
 }
 
 impl Row {
@@ -79,6 +78,18 @@ impl Row {
         self.text = text.into();
     }
 
+    fn unload(&mut self) {
+        if self.state != "ready" || self.unloaded || self.turn.is_empty() {
+            return;
+        }
+        self.text = String::new();
+        self.answer = String::new();
+        self.quote = String::new();
+        self.images = vec![];
+        self.steers = vec![];
+        self.unloaded = true;
+    }
+
     fn content(&mut self, turn: Turn) {
         self.progress_count = turn.progress_count();
         self.steers = turn.steers;
@@ -113,7 +124,7 @@ impl Row {
         row.content(turn);
         row
     }
-    fn thread(&self, local: bool, session: &Session) -> Thread {
+    fn thread(&self, local: bool, session: &Session, goal: Option<Goal>) -> Thread {
         let busy = self.active();
         Thread {
             session: Session {
@@ -126,11 +137,12 @@ impl Row {
                 updated: self.created,
                 ..session.clone()
             },
-            goal: self.goal.clone(),
             disconnected: local
                 && (busy
                     || self.state == "stopped"
-                    || self.goal.as_ref().is_some_and(|g| g.status == "active")),
+                    || goal.as_ref().is_some_and(|g| g.status == "active")),
+            goal_status: goal.as_ref().map(|g| g.status.clone()),
+            goal,
             turn: Some(Turn {
                 id: self.turn.clone(),
                 duration_ms: self.duration_ms,
@@ -166,6 +178,7 @@ fn state(turn: &Turn) -> &'static str {
 pub struct Feed {
     pub rows: IndexMap<String, Row>,
     pub latest: HashMap<String, String>,
+    pub viewers: HashMap<String, usize>,
     cursors: HashMap<String, String>,
     pub failure: Option<String>,
 }
@@ -222,14 +235,12 @@ impl Feed {
             let _ = alerts.send(json!({"id":id,"status":event,"title":thread.session.title}));
         }
         row.approval = approval;
-        row.queued = turn.queue.as_ref().is_some_and(|q| !q.is_empty());
         row.revision = revision;
         row.duration_ms = turn.duration_ms;
         row.progress_count = turn.progress_count();
         row.state = state(turn).into();
         row.turn.clone_from(&turn.id);
         row.error.clone_from(&turn.error);
-        row.goal.clone_from(&thread.goal);
         if row.text.is_empty() && !row.unloaded {
             row.prompt(&turn.question);
         }
@@ -244,6 +255,11 @@ impl Feed {
                 row.answer = std::mem::take(&mut turn.answer);
                 row.answered = revision;
             }
+            turn.question = String::new();
+            turn.steers = Vec::new();
+            if !self.viewers.contains_key(key) {
+                row.unload();
+            }
         }
     }
 
@@ -255,21 +271,10 @@ impl Feed {
     }
 
     fn trim(&mut self) {
-        let mut remaining = PAGE;
-        for row in self.rows.values_mut().rev() {
-            if remaining > 0 && self.latest.get(&row.key) == Some(&row.id) {
-                remaining -= 1;
-                continue;
+        for row in self.rows.values_mut() {
+            if self.latest.get(&row.key) != Some(&row.id) || !self.viewers.contains_key(&row.key) {
+                row.unload();
             }
-            if row.state != "ready" || row.unloaded || row.goal.is_some() || row.queued {
-                continue;
-            }
-            row.text = String::new();
-            row.answer = String::new();
-            row.quote = String::new();
-            row.images = vec![];
-            row.steers = vec![];
-            row.unloaded = true;
         }
     }
 }

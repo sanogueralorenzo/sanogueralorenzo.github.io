@@ -15,7 +15,6 @@ pub enum Action {
     Draft,
     History,
     Directory,
-    Chat,
     Models,
     SetModel,
     MarkRead,

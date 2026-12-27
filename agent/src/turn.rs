@@ -60,6 +60,7 @@ pub struct Turn {
     pub error: String,
     pub local: bool,
     pub queue: Option<Vec<Queued>>,
+    pub queued: bool,
     pub approvals: VecDeque<Approval>,
     pub interrupt: Option<oneshot::Sender<()>>,
     pub interruptible: bool,
@@ -76,6 +77,11 @@ pub fn title(text: &str) -> String {
 }
 
 impl Turn {
+    pub fn set_queue(&mut self, items: Vec<Queued>) {
+        self.queued = !items.is_empty();
+        self.queue = Some(items);
+    }
+
     pub fn progress_count(&self) -> usize {
         self.saved_progress.max(self.progress.len())
     }
@@ -90,6 +96,7 @@ pub struct Thread {
     pub session: Session,
     pub turn: Option<Turn>,
     pub goal: Option<Goal>,
+    pub goal_status: Option<String>,
     pub version: u64,
     pub queue: Queue,
     pub recovery: Option<Recovery>,
@@ -97,6 +104,18 @@ pub struct Thread {
 }
 
 impl Thread {
+    pub fn set_goal(&mut self, goal: Option<Goal>) {
+        self.goal_status = goal.as_ref().map(|g| g.status.clone());
+        self.goal = goal;
+    }
+
+    pub fn release_activity(&mut self) {
+        self.goal = None;
+        if let Some(run) = &mut self.turn {
+            run.queue = None;
+        }
+    }
+
     pub fn managed(&self) -> bool {
         self.turn.as_ref().is_some_and(|t| t.local) && self.watching()
     }
@@ -123,8 +142,8 @@ impl Thread {
             return false;
         }
         self.queue.pending
-            || turn.queue.as_ref().is_some_and(|q| !q.is_empty())
-            || turn.error.is_empty() && self.goal.as_ref().is_some_and(|g| g.status == "active")
+            || turn.queued
+            || turn.error.is_empty() && self.goal_status.as_deref() == Some("active")
     }
 
     pub fn begin(&mut self, id: &str, question: &str) -> Option<Turn> {
@@ -150,6 +169,7 @@ impl Thread {
             t.error = error.into();
             if stopped {
                 t.queue = None;
+                t.queued = false;
             }
             t.interrupt = None;
             t.approvals.clear();

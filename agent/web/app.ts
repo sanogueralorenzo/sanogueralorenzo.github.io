@@ -1,4 +1,4 @@
-import { api, watch } from './connection'
+import { api } from './connection'
 import { startChats } from './chats'
 import { $, toast } from './ui'
 
@@ -22,7 +22,7 @@ function start() {
     window.addEventListener('pageshow', fit)
     document.addEventListener('visibilitychange', fit)
   }
-  watch(startChats(params), value => {
+  startChats(params, value => {
     const status = $('#status')
     status.textContent = value
     status.hidden = !value

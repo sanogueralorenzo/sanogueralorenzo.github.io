@@ -33,9 +33,10 @@ export type Row = Thread & {
   queue?: { id: string; text: string; editable: boolean }[]
   recovery?: { id: string; text: string }
 }
+export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>
 export type Updates = {
-  items: Row[]
-  recent: string[]
+  current?: Row
+  recent?: Recent[]
   problem?: string
   pins?: Shortcut[]
   active: boolean
@@ -86,7 +87,7 @@ export async function* events<T>(response: Response, heartbeat: () => void): Asy
     for (const line of lines) if (line) yield JSON.parse(line)
   }
 }
-export function watch(update: (changes: Updates) => void, status: (s: string) => void) {
+export function watch(session: string | undefined, update: (changes: Updates) => void, status: (s: string) => void) {
   let controller: AbortController | undefined
   let tries = 0
   let retry = 0
@@ -107,7 +108,7 @@ export function watch(update: (changes: Updates) => void, status: (s: string) =>
     }
     try {
       heartbeat()
-      const response = await post('watch', {}, active.signal)
+      const response = await post('watch', { session }, active.signal)
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
       if (version && version !== document.documentElement.dataset.version) {
@@ -120,6 +121,7 @@ export function watch(update: (changes: Updates) => void, status: (s: string) =>
         tries = 0
         if (!data.active) clearTimeout(timer)
         status(data.problem || '')
+        session ??= data.current?.session
         update(data)
       }
     } catch (e) {
@@ -140,5 +142,10 @@ export function watch(update: (changes: Updates) => void, status: (s: string) =>
     if (e.persisted) connect()
   })
   document.addEventListener('visibilitychange', connect)
-  connect()
+  void connect()
+  return (next?: string) => {
+    session = next
+    tries = 0
+    void connect()
+  }
 }

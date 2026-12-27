@@ -183,7 +183,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         .await;
     }
     if matches!(input.action, Action::Watch) {
-        let updates = host.clone().updates();
+        let updates = host.clone().updates(input.session);
         let mut connection = app.panel.map(|p| p.connect());
         let body = async_stream::stream! {
             tokio::pin!(updates);
@@ -236,7 +236,6 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         }
         Action::History => host.history(&input.before, input.limit).await?,
         Action::Directory => host.directory(input.since).await,
-        Action::Chat => host.chat(&input.key).await?,
         Action::Pin => host.pin(&input.key, input.allow).await?,
         _ => host.handle(input).await?,
     };

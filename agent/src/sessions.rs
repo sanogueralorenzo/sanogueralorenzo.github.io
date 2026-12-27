@@ -68,6 +68,9 @@ impl Store {
         if let Some(thread) = self.threads.get_mut(key) {
             thread.version = revision;
             self.feed.sync(thread, revision, &self.alerts);
+            if !self.feed.viewers.contains_key(key) {
+                thread.release_activity();
+            }
         }
     }
 
@@ -195,7 +198,7 @@ impl Host {
         if t.version != version {
             t.disconnected = false;
             if let Some(run) = &mut t.turn {
-                run.queue = Some(queue);
+                run.set_queue(queue);
             }
             store.changed(key);
             return Ok(false);
@@ -224,10 +227,10 @@ impl Host {
             t.finish("Delivery interrupted. Check before sending again.", false);
         }
         t.disconnected = false;
-        t.goal = goal;
+        t.set_goal(goal);
         t.queue.invalidate();
         if let Some(run) = &mut t.turn {
-            run.queue = Some(queue);
+            run.set_queue(queue);
         }
         store.changed(key);
         Ok(true)

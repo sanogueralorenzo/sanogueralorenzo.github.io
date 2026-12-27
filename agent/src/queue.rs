@@ -80,7 +80,7 @@ impl Host {
         t.queue.retry = queue.is_err();
         let result = queue.map(|items| {
             if let Some(run) = &mut t.turn {
-                run.queue = Some(items);
+                run.set_queue(items);
             }
         });
         store.changed(key);

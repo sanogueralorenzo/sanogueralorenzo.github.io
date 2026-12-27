@@ -1,17 +1,16 @@
-import { api, type Destinations, type Row, type Shortcut, type Updates } from '../connection'
+import { api, watch, type Recent, type Destinations, type Row, type Shortcut, type Updates } from '../connection'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from '../composer'
 import { renderActivity } from '../composer/activity'
 import { renderConversation } from '../conversation'
 import { showReference } from '../conversation/messages'
 import { $, dialog, toast } from '../ui'
-import { activeCall } from '../voice'
 import { openChats } from './directory'
 import { navigation } from './navigation'
 import { openModels } from './models'
 import { markVisibleRead, updateUnread } from './unread'
 
 export type Chats = Readonly<{
-  rows: readonly Row[]
+  rows: readonly Recent[]
   current?: Row
   pins: readonly Shortcut[]
   destinations?: Destinations
@@ -19,19 +18,9 @@ export type Chats = Readonly<{
 }>
 export type ChangePin = (key: string, allow: boolean) => Promise<void>
 
-function mergeRows(rows: readonly Row[], { items, recent }: Updates) {
-  const updated = new Map(rows.map(row => [row.id, row]))
-  for (const row of items) {
-    const answer = row.answer ?? updated.get(row.id)?.answer ?? ''
-    updated.set(row.id, { ...row, answer })
-  }
-  return recent.flatMap(id => updated.get(id) || [])
-}
-
-export function startChats(params: URLSearchParams) {
+export function startChats(params: URLSearchParams, status: (value: string) => void) {
   let state: Chats = { rows: [], pins: [] }
   let loaded = false
-  let restoring: string | undefined
   let attention = params.get('message')
   let refreshList: (() => void) | undefined
   const read = () => state
@@ -60,7 +49,7 @@ export function startChats(params: URLSearchParams) {
       const previous = state.current
       if (previous?.session !== current.session) return
       const updated = { ...previous, ...settings }
-      state = { ...state, current: updated, rows: state.rows.map(r => r === previous ? updated : r) }
+      state = { ...state, current: updated }
       renderNavigation(previous)
     })
   }
@@ -68,7 +57,7 @@ export function startChats(params: URLSearchParams) {
   function locate() {
     if (!loaded || !attention || document.hidden) return
     const row = state.rows.find(r => r.id === attention)
-    if (row && row !== state.current && !newChatRoute() && !$('#compose').hidden) selectChat(row)
+    if (row && row.session !== state.current?.session && !newChatRoute() && !$('#compose').hidden) selectChat(row.session)
     else void showReference(attention).catch(toast)
     attention = null
   }
@@ -77,28 +66,15 @@ export function startChats(params: URLSearchParams) {
     locate()
   })
 
-  async function restore(key: string) {
-    restoring = key
-    try {
-      const row: Row = await api('chat', { key })
-      if (restoring === key && selectedSession() === key) focus(true, row)
-    } catch (error) {
-      if (restoring === key) toast(error)
-    } finally {
-      if (restoring === key) restoring = undefined
-    }
+  function selection() {
+    return selectedSession() ?? (newChatRoute() ? '' : undefined)
   }
 
-  function focus(force: boolean, extra?: Row) {
-    const { current: previous, rows } = state
-    const route = newChatRoute()
-    const call = activeCall()
+  function focus(force: boolean, row?: Row) {
+    const previous = state.current
     const target = selectedSession()
-    const current = target
-      ? rows.find(r => r.session === target) || extra || (previous?.session === target ? previous : undefined)
-      : route || call ? undefined : rows[0]
-    if (current || !target || call) restoring = undefined
-    else if (loaded && restoring !== target) void restore(target)
+    const retained = previous?.session === target ? previous : undefined
+    const current = row ? { ...row, answer: row.answer ?? (retained?.id === row.id ? retained.answer : '') } : retained
     state = { ...state, current }
     markVisibleRead(current)
     renderNavigation(previous)
@@ -111,8 +87,8 @@ export function startChats(params: URLSearchParams) {
   }
 
   function render(data: Updates) {
-    const rows = mergeRows(state.rows, data)
-    updateUnread(state.rows, rows)
+    const rows = data.recent ?? state.rows
+    if (data.recent) updateUnread(state.rows, rows)
     state = {
       rows,
       current: state.current,
@@ -122,10 +98,14 @@ export function startChats(params: URLSearchParams) {
     }
     const first = !loaded
     loaded = true
-    focus(first)
+    focus(first, data.current)
     locate()
   }
 
-  void initComposer(params.get('share'), row => focus(true, row)).catch(toast)
-  return render
+  const subscribe = watch(selection(), render, status)
+  void initComposer(params.get('share'), () => {
+    const next = selection()
+    if (!state.current || state.current.session !== next) subscribe(next)
+    focus(true)
+  }).catch(toast)
 }

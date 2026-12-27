@@ -1,14 +1,14 @@
-import { api, type Row } from '../connection'
+import { api, type Recent, type Row } from '../connection'
 import { dialog } from '../ui'
 
 const local = new Set<string>()
 const opened = Date.now()
 let reading = ''
 
-export function updateUnread(previous: readonly Row[], rows: readonly Row[]) {
+export function updateUnread(previous: readonly Recent[], rows: readonly Recent[]) {
   const bySession = new Map(previous.map(row => [row.session, row]))
   for (const row of rows) {
-    if (row.codex || row.state !== 'ready' || !row.answer) continue
+    if (!row.session.startsWith('claude') || row.state !== 'ready') continue
     const before = bySession.get(row.session)
     if (before ? before.id !== row.id || before.state === 'working' : row.created >= opened)
       local.add(row.session)

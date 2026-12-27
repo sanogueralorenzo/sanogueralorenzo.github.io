@@ -25,7 +25,7 @@ export function openSettings(read: () => Chats, change: ChangePin) {
   function latestChat() {
     const { rows, current } = read()
     dialog.close()
-    if (rows[0] && current?.session !== rows[0].session) selectChat(rows[0])
+    if (rows[0] && current?.session !== rows[0].session) selectChat(rows[0].session)
     else bottom()
   }
   const disconnect = button(

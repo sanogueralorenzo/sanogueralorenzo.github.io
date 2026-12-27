@@ -8,7 +8,7 @@ import { isUnread } from './unread'
 import { pickDestination } from './newChat'
 import type { Chats, ChangePin } from './index'
 
-type Chat = Shortcut & { configuredProject?: boolean; live?: Row }
+type Chat = Shortcut & { configuredProject?: boolean; working?: boolean }
 type Directory = { items: Chat[]; incomplete: boolean }
 
 function age(updated: number) {
@@ -19,9 +19,11 @@ function age(updated: number) {
   return Math.floor(minutes / 1440) + 'd'
 }
 
-function shortcut(item: Chat, current: Row | undefined, select: (item: Chat) => Promise<void>) {
-  const { live } = item
-  const open = threadButton(item.key, item, () => select(item))
+function shortcut(item: Chat, current?: Row) {
+  const open = threadButton(item.key, item, () => {
+    dialog.close()
+    selectChat(item.key)
+  })
   open.dataset.focusKey = 'chat:' + item.key
   if (item.key === current?.session) open.setAttribute('aria-current', 'true')
   const meta = el('small', 'chat-meta')
@@ -31,7 +33,7 @@ function shortcut(item: Chat, current: Row | undefined, select: (item: Chat) => 
     dot.setAttribute('aria-label', 'Unread')
     meta.append(dot)
   }
-  const state = live?.state === 'working' ? 'Working' : hasDraft(item.key) ? 'Draft' : ''
+  const state = item.working ? 'Working' : hasDraft(item.key) ? 'Draft' : ''
   if (state) {
     const mark = createElement(state === 'Working' ? Clock3 : Pencil)
     mark.removeAttribute('aria-hidden')
@@ -51,14 +53,20 @@ function shortcut(item: Chat, current: Row | undefined, select: (item: Chat) => 
   return open
 }
 
-function indexChats({ rows, pins, destinations }: Chats, cutoff: number, items: Chat[] = []) {
+function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number, items: Chat[] = []) {
   const chats = new Map(items.map(item => [item.key, item]))
-  for (const row of rows) {
-    const updated = Math.max(row.created, chats.get(row.session)?.updated || 0)
-    const { session: key, title, project, configuredProject, unread } = row
-    chats.set(key, { key, title, project, configuredProject, unread, updated, live: row })
+  for (const pin of pins) if (!chats.has(pin.key)) chats.set(pin.key, pin)
+  if (current) {
+    const { session: key, title, project, configuredProject, created, unread } = current
+    chats.set(key, { key, title, project, configuredProject, updated: created, unread })
   }
-  const pinned = pins.map(pin => chats.get(pin.key) || pin)
+  for (const row of rows) {
+    const chat = chats.get(row.session)
+    if (chat) chats.set(row.session, {
+      ...chat, updated: Math.max(row.created, chat.updated), unread: row.unread, working: row.state === 'working',
+    })
+  }
+  const pinned = pins.map(pin => chats.get(pin.key)!)
   for (const pin of pins) chats.delete(pin.key)
   const groups = new Map<string, Chat[]>()
   const projects = new Set<string>()
@@ -88,25 +96,9 @@ export function openChats(read: () => Chats, change: ChangePin) {
   const expanded = new Set<string>()
   const limits = new Map<string, number>()
   const requests = new AbortController()
-  let opening: AbortController | undefined
   let index: ReturnType<typeof indexChats>
   let directory: (Directory & { full: boolean }) | undefined
   let fullRequest: Promise<void> | undefined
-
-  async function select({ key, live }: Chat) {
-    opening?.abort()
-    const controller = new AbortController()
-    opening = controller
-    const { signal } = controller
-    try {
-      const chat = live || await api('chat', { key }, signal)
-      if (signal.aborted || !dialog.open || !list.isConnected) return
-      dialog.close()
-      selectChat(chat)
-    } catch (error) {
-      if (!signal.aborted) throw error
-    }
-  }
 
   async function load(since: number) {
     const data: Directory = await api('directory', { since }, requests.signal)
@@ -119,7 +111,6 @@ export function openChats(read: () => Chats, change: ChangePin) {
     fullRequest ??= load(0)
   }
   search.oninput = () => {
-    opening?.abort()
     limits.clear()
     if (search.value.trim()) loadAll()
     list.scrollTop = 0
@@ -141,7 +132,6 @@ export function openChats(read: () => Chats, change: ChangePin) {
   }
 
   function create(project?: string) {
-    opening?.abort()
     const { destinations } = read()
     if (!destinations) return toast('Waiting for Agent to connect.')
     const scroll = list.scrollTop
@@ -189,7 +179,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
     group.append(header)
     for (const chat of items.slice(0, limit)) {
       const row = reuse?.get('chat:' + chat.key)
-      group.append(row ?? shortcut(project ? { ...chat, project: '' } : chat, current, select))
+      group.append(row ?? shortcut(project ? { ...chat, project: '' } : chat, current))
     }
     if ((open || searching) && items.length > limit) {
       group.append(button('Show more', () => {
@@ -218,7 +208,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
       if (!matches(chat)) continue
       if (!list.childElementCount) list.append(el('h3', '', 'Pinned'))
       const row = el('div', 'pinned')
-      row.append(shortcut(chat, current, select), button('Unpin conversation', () => change(chat.key, false), PinOff))
+      row.append(shortcut(chat, current), button('Unpin conversation', () => change(chat.key, false), PinOff))
       list.append(row)
     }
     const recent = (chat: Chat) => chat.updated > cutoff || chat.key === current?.session || isUnread(chat.key, chat.unread)
@@ -245,8 +235,8 @@ export function openChats(read: () => Chats, change: ChangePin) {
   function refreshList() {
     const state = read()
     const { rows, current, pins, destinations } = state
-    const activity = rows.map(r => [r.id, r.title, r.project, r.state, isUnread(r.session, r.unread), hasDraft(r.session)])
-    const signature = JSON.stringify([directory?.full, destinations?.projects, pins, current?.session, activity])
+    const activity = rows.map(r => [r.id, r.state, isUnread(r.session, r.unread), hasDraft(r.session)])
+    const signature = JSON.stringify([directory?.full, destinations?.projects, pins, current?.session, current?.title, activity])
     if (signature === previous) return
     previous = signature
     index = indexChats(state, cutoff, directory?.items)
@@ -258,7 +248,6 @@ export function openChats(read: () => Chats, change: ChangePin) {
     for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
   }, 30000)
   dialog.addEventListener('close', () => {
-    opening?.abort()
     requests.abort()
     clearInterval(timer)
   }, { once: true })

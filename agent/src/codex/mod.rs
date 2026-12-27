@@ -128,7 +128,7 @@ impl Codex {
                     thread.turn.as_mut().unwrap().interruptible = true;
                     store.changed(&key);
                     drop(store);
-                    if previous.is_some_and(|t| t.queue.is_some()) {
+                    if previous.is_some_and(|t| t.queued || t.queue.is_some()) {
                         host.refresh_queue(&key);
                     }
                 }

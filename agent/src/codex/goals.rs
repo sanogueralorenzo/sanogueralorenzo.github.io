@@ -131,9 +131,9 @@ impl Host {
     pub fn update_goal(&self, key: &str, goal: Option<Goal>) {
         let mut store = self.store.lock();
         if let Some(t) = store.threads.get_mut(key)
-            && t.goal != goal
+            && (t.goal != goal || goal.is_none() && t.goal_status.is_some())
         {
-            t.goal = goal;
+            t.set_goal(goal);
             store.changed(key);
         }
     }
