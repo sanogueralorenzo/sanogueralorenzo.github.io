@@ -151,6 +151,7 @@
   align-items: flex-end;
 }
 #compose textarea {
+  field-sizing: content;
   flex: 1;
   width: 0;
   resize: none;

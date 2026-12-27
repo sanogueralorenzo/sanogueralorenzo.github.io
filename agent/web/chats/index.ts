@@ -88,12 +88,13 @@ export function startChats(params: URLSearchParams) {
     if (current || !target || call) restoring = undefined
     else if (loaded && restoring !== target) void restore(target)
     state = { ...state, current }
-    followChat(current)
     markVisibleRead(current)
     renderNavigation(previous)
     refreshList?.()
-    renderGoal(current)
     renderQueues(rows, current)
+    if (!force && current === previous) return
+    followChat(current)
+    renderGoal(current)
     $('#empty').hidden = !!current || !!target
     renderConversation(current, previous, force)
   }

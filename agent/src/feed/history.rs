@@ -266,12 +266,12 @@ impl Host {
                 }),
         )
         .await;
-        let incomplete = lists.iter().any(Result::is_err);
-        let items = lists.into_iter().flatten().flatten().map(|s| {
+        let mut data = json!({"incomplete":lists.iter().any(Result::is_err)});
+        data["items"] = Value::Array(lists.into_iter().flatten().flatten().map(|s| {
             let (project, configured) = self.config.project_label(&s.cwd);
             json!({"key":s.key, "title":s.title, "project":project, "configuredProject":configured, "updated":s.updated, "unread":s.unread})
-        }).collect::<Vec<_>>();
-        json!({"items":items,"incomplete":incomplete})
+        }).collect());
+        data
     }
 
     pub async fn chat(&self, key: &str) -> Result<Value> {
@@ -435,6 +435,8 @@ impl Host {
             .map(|row| Ok(store.view(&row?, 0, &self.config)))
             .collect::<Result<Vec<_>>>()?;
         store.feed.trim();
-        Ok(json!({"items":items,"more":more}))
+        let mut data = json!({"more":more});
+        data["items"] = Value::Array(items);
+        Ok(data)
     }
 }

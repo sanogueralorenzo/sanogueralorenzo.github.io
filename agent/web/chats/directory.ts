@@ -50,6 +50,30 @@ function shortcut(item: Chat, current: Row | undefined, select: (item: Chat) => 
   return open
 }
 
+function indexChats({ rows, pins, destinations }: Chats, cutoff: number, items: Chat[] = []) {
+  const chats = new Map(items.map(item => [item.key, item]))
+  for (const row of rows) {
+    const updated = Math.max(row.created, chats.get(row.session)?.updated || 0)
+    const { session: key, title, project, configuredProject, unread } = row
+    chats.set(key, { key, title, project, configuredProject, unread, updated, live: row })
+  }
+  const pinned = pins.map(pin => chats.get(pin.key) || pin)
+  for (const pin of pins) chats.delete(pin.key)
+  const groups = new Map<string, Chat[]>()
+  const projects = new Set<string>()
+  const sorted = [...chats.values()].sort((a, b) => b.updated - a.updated)
+  for (const chat of sorted) {
+    const project = chat.configuredProject || chat.project === '~' ? chat.project : ''
+    if (project && chat.updated > cutoff) projects.add(project)
+    const group = groups.get(project)
+    if (group) group.push(chat)
+    else groups.set(project, [chat])
+  }
+  for (const project of destinations?.projects || []) projects.add(project)
+  projects.add('')
+  return { pinned, groups, projects }
+}
+
 export function openChats(read: () => Chats, change: ChangePin) {
   $('#switch-chat').focus({ preventScroll: true })
   const list = el('div', 'chat-list')
@@ -64,6 +88,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
   const limits = new Map<string, number>()
   const requests = new AbortController()
   let opening: AbortController | undefined
+  let index: ReturnType<typeof indexChats>
   let directory: (Directory & { full: boolean }) | undefined
   let fullRequest: Promise<void> | undefined
 
@@ -87,7 +112,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
       .catch(() => ({ items: [], incomplete: true }))
     if (requests.signal.aborted || directory?.full) return
     directory = { ...data, full: since === 0 }
-    render()
+    refreshList()
   }
   function loadAll() {
     fullRequest ??= load(0)
@@ -176,46 +201,28 @@ export function openChats(read: () => Chats, change: ChangePin) {
   }
 
   function render() {
-    const { rows, current, pins, destinations } = read()
+    const { current } = read()
     const scroll = list.scrollTop
     const focused = list.querySelector<HTMLElement>(':focus')?.dataset.focusKey
     const query = search.value.trim().toLowerCase()
     const matches = (item: Shortcut) =>
       !query || (item.title + ' ' + projectLabel(item.project)).toLowerCase().includes(query)
-    const chats = new Map((directory?.items || []).map(item => [item.key, item]))
-    for (const row of rows) {
-      const updated = Math.max(row.created, chats.get(row.session)?.updated || 0)
-      const { session: key, title, project, configuredProject, unread } = row
-      chats.set(key, { key, title, project, configuredProject, unread, updated, live: row })
-    }
     list.replaceChildren()
-    for (const pin of pins) {
-      const chat = chats.get(pin.key) || pin
-      chats.delete(pin.key)
+    for (const chat of index.pinned) {
       if (!matches(chat)) continue
       if (!list.childElementCount) list.append(el('h3', '', 'Pinned'))
       const row = el('div', 'pinned')
-      row.append(shortcut(chat, current, select), button('Unpin conversation', () => change(pin.key, false), PinOff))
+      row.append(shortcut(chat, current, select), button('Unpin conversation', () => change(chat.key, false), PinOff))
       list.append(row)
     }
-    const groups = new Map<string, Chat[]>()
-    const projects = new Set<string>()
-    const sorted = [...chats.values()].sort((a, b) => b.updated - a.updated)
-    for (const chat of sorted) {
-      const project = chat.configuredProject || chat.project === '~' ? chat.project : ''
-      if (project && chat.updated > cutoff) projects.add(project)
-      if (!matches(chat)) continue
-      if (!query && chat.key !== current?.session && !expanded.has(project) && chat.updated <= cutoff && !isUnread(chat.key, chat.unread)) continue
-      const group = groups.get(project)
-      if (group) group.push(chat)
-      else groups.set(project, [chat])
+    const recent = (chat: Chat) => chat.updated > cutoff || chat.key === current?.session || isUnread(chat.key, chat.unread)
+    for (const project of index.projects) {
+      const chats = index.groups.get(project) || []
+      if (query) {
+        const results = chats.filter(matches)
+        if (results.length) folder(project, results, true)
+      } else folder(project, expanded.has(project) ? chats : chats.filter(recent), false)
     }
-    for (const project of destinations?.projects || []) projects.add(project)
-    for (const project of projects) {
-      const items = groups.get(project)
-      if (!query || items) folder(project, items || [], !!query)
-    }
-    if (!query || groups.has('')) folder('', groups.get('') || [], !!query)
     if (directory?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
     else if (directory?.full && !list.childElementCount) list.append(el('p', '', 'No matching chats'))
     list.scrollTop = scroll
@@ -230,11 +237,14 @@ export function openChats(read: () => Chats, change: ChangePin) {
   }
   let previous = ''
   function refreshList() {
-    const { rows, current, pins, destinations } = read()
+    const state = read()
+    const { rows, current, pins, destinations } = state
     const activity = rows.map(r => [r.id, r.title, r.project, r.state, !!r.approval, isUnread(r.session, r.unread), hasDraft(r.session)])
-    const signature = JSON.stringify([destinations?.projects, pins, current?.session, activity])
-    if (signature !== previous) render()
+    const signature = JSON.stringify([directory?.full, destinations?.projects, pins, current?.session, activity])
+    if (signature === previous) return
     previous = signature
+    index = indexChats(state, cutoff, directory?.items)
+    render()
   }
   refreshList()
   show()

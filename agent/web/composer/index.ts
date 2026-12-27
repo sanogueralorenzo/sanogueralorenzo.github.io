@@ -21,16 +21,11 @@ export function newChatRoute() {
 export function selectedSession() {
   return currentDraft().session
 }
-function resizeInput() {
-  text.style.height = 'auto'
-  if (text.value) text.style.height = text.scrollHeight + 'px'
-}
 function refresh() {
   const draft = currentDraft()
-  send.hidden = !text.value.trim() && !draft.file
+  send.hidden = !draft.text.trim() && !draft.file
   mic.hidden = !send.hidden
   send.disabled = !!draft.sending
-  resizeInput()
   saveDraft()
 }
 function changed() {
@@ -106,8 +101,10 @@ async function submit() {
     )
       owner.request = undefined
   } finally {
-    owner.sending = false
-    refresh()
+    if (owner.sending) {
+      owner.sending = false
+      if (owner === currentDraft()) refresh()
+    }
   }
 }
 export function attachmentBar() {
@@ -151,12 +148,6 @@ export async function initComposer(share: string | null, onTarget: (row?: Row) =
   }
   text.oninput = changed
   bindInput(text, submit, cancelNewChat, files.attach)
-  let width = 0
-  new ResizeObserver(([entry]) => {
-    if (entry.contentRect.width === width) return
-    width = entry.contentRect.width
-    if (width && text.value) resizeInput()
-  }).observe(text)
   const owner = currentDraft()
   await restoreFile()
   if (owner !== currentDraft()) return

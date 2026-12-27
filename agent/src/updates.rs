@@ -1,7 +1,7 @@
 use crate::{Host, feed::PAGE};
 use anyhow::Result;
 use futures_util::Stream;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 use tokio::time::timeout;
 
@@ -20,23 +20,24 @@ impl Host {
                     let rows = store.feed.recent().enumerate()
                         .filter(|(index, row)| *index < PAGE || row.active() || store.threads[&row.key].watching())
                         .map(|(_, row)| row).collect::<Vec<_>>();
-                    let items = rows.iter().filter(|row| since == 0 || row.revision > since)
-                        .map(|row| store.view(row, since, &self.config))
-                        .collect::<Vec<_>>();
                     let active = store.threads.values().any(|t| t.watching());
                     let mut data = json!({
-                        "active":active,
-                        "items": items, "problem": store.feed.failure,
+                        "active":active, "problem": store.feed.failure,
                         "recent": rows.iter().map(|row| &row.id).collect::<Vec<_>>()
                     });
+                    data["items"] = Value::Array(rows.into_iter()
+                        .filter(|row| since == 0 || row.revision > since)
+                        .map(|row| store.view(row, since, &self.config))
+                        .collect());
                     if since == 0 {
                         data["computer"] = json!(self.computer);
                         data["destinations"] = self.config.destinations();
                     }
                     if since < store.pins_changed {
-                        data["pins"] = json!(store.shortcuts(&self.config));
+                        data["pins"] = Value::Array(store.shortcuts(&self.config));
                     }
                     since = store.version;
+                    drop(store);
                     (data.to_string() + "\n", active)
                 };
                 yield message;

@@ -26,8 +26,10 @@ function renderActivity(rows: readonly Row[], focused?: Row) {
   }
   const approval = working.some((r) => r.approval)
   const label = approval ? 'Approval needed' : working.length + ' working'
-  icon(active, label, approval ? CircleAlert : Activity)
-  active.append(label)
+  if (active.title !== label) {
+    icon(active, label, approval ? CircleAlert : Activity)
+    active.append(label)
+  }
   active.onclick = () => {
     if (working.length === 1) return selectChat(working[0])
     sheet(

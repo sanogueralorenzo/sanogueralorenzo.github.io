@@ -64,10 +64,6 @@ async function loadEarlier(limit?: number) {
 }
 
 export function renderConversation(row: Row | undefined, previous: Row | undefined, force: boolean) {
-  if (!row && !previous && !force && current.childElementCount) {
-    $('#empty').hidden = true
-    return
-  }
   conversation.hidden = !row
   if (!row) {
     history = undefined
@@ -97,7 +93,7 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
     if (old) old.replaceWith(article)
     else current.replaceChildren(article)
   }
-  if (follow && (previous !== row || force)) {
+  if (follow) {
     bottom()
     const answer = current.querySelector('.answer')
     if (answer && updated && row.state !== 'working') {
