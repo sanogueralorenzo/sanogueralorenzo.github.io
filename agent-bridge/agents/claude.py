@@ -1,38 +1,35 @@
 import json
-import sys
 
-from errors import HookError, classify, report
-from runner import LIMIT, reply, runner
+from errors import HookError, classify
+from runner import LIMIT, Reply, main, runner
 
 
-def run() -> None:
-    if len(sys.argv) > 2:
-        raise HookError("invalid_response", "Claude")
+def run(session: str | None) -> Reply:
     command = ["claude", "-p", "--output-format", "json"]
-    if len(sys.argv) == 2:
-        command.extend(["--resume", sys.argv[1]])
-    with runner("Claude", command, sys.stdin) as process:
+    if session is not None:
+        command.extend(["--resume", session])
+    with runner("Claude", command) as process:
+        assert process.stdout is not None
         data = process.stdout.read(LIMIT + 1)
         if len(data) > LIMIT:
             raise HookError("output_limit", "Claude")
+        failed = process.wait() != 0
         try:
             response = json.loads(data)
         except ValueError:
-            if not process.wait():
-                raise HookError("invalid_response", "Claude") from None
-            response = {"result": data.decode(errors="replace")}
-        if not isinstance(response, dict):
-            raise HookError("invalid_response", "Claude")
-        if process.wait() or response.get("is_error"):
-            error = classify(str(response.get("result", "")), "Claude")
-            if error.code == "command_failed":
-                raise EOFError
-            raise error
-    reply("Claude", response.get("session_id"), response.get("result"))
+            if failed:
+                raise classify(data.decode(errors="replace"), "Claude") from None
+            raise
+        match response:
+            case {"result": str(text)} if failed or response.get("is_error") is True:
+                raise classify(text, "Claude")
+            case {"session_id": str(thread), "result": str(text)} if response.get("is_error", False) is False:
+                return Reply(thread, text)
+            case _:
+                if failed:
+                    raise EOFError
+                raise HookError("invalid_response", "Claude")
 
 
 if __name__ == "__main__":
-    try:
-        run()
-    except (OSError, ValueError, RuntimeError) as error:
-        raise SystemExit(report(error, "Claude"))
+    main("Claude", run)
