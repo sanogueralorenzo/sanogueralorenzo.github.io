@@ -1,7 +1,10 @@
 # CLI adapters
 
-Each `commands` entry in [config.json](../README.md#commands-and-files) has
-`start` and `resume` argument arrays. Use `{session_id}` as a complete
+Slack and GitHub share the `commands` in `~/.local/share/agent-bridge/config.json`.
+Setup adds `chat` for Codex and `claude` for Claude when installed. Keywords are
+case-insensitive. Changing a command starts a new session.
+
+Each command has `start` and `resume` argument arrays. Use `{session_id}` as a complete
 argument in `resume` only. Arguments run directly,
 without a shell, in the selected project directory. The prompt arrives on stdin
 for both new and resumed requests.
@@ -35,8 +38,9 @@ exit nonzero and optionally emit a final JSON error such as
 The bridge uses known error codes to produce safe, actionable messages and never
 posts raw process output. See [error codes](../bridge/src/agent/errors.rs).
 
-The Codex adapter runs `codex exec --json` in the selected Git checkout and uses
-`codex exec resume` with the saved thread ID for follow-ups. It forwards only
-the final answer. Use the reply link to open the thread in the desktop app.
+The Codex adapter uses `codex exec` and `codex exec resume` with the saved thread ID.
+Both pass `--json --skip-git-repo-check` so Codex can run outside Git with its
+configured permissions. Only the final answer is posted. Use the reply link to
+open the thread in the desktop app.
 Exec can report a successful turn even when a tool was denied approval.
 Claude uses `claude -p --output-format json` with `--resume` for follow-ups.

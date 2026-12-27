@@ -57,7 +57,7 @@ def read_turn(stream: IO[bytes], session: str | None) -> Reply:
 
 
 def run(session: str | None) -> Reply:
-    command = ["codex", "exec", "-C", os.getcwd(), "--json"]
+    command = ["codex", "exec", "-C", os.getcwd(), "--json", "--skip-git-repo-check"]
     if session is not None:
         if not is_uuid(session):
             raise HookError("session_invalid", "Codex")

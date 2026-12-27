@@ -2,7 +2,7 @@
 
 ![GitHub inline review with a quoted Codex reply](banner.png)
 
-Follow [Agent Bridge setup](../README.md#setup-or-update) and sign in with
+Follow [Agent Bridge setup](../README.md#setup) and sign in with
 `gh auth login`. Create `~/.local/share/agent-bridge/integrations/github/config.json`
 with each repository mapped to its local checkout or a subdirectory. Agents
 start in the matching directory inside each PR worktree.

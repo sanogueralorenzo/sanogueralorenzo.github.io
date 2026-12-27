@@ -2,7 +2,7 @@
 
 ![Slack thread with a quoted Codex reply](banner.png)
 
-After [setup](../README.md#setup-or-update), start a request in a channel or DM
+After [setup](../README.md#setup), start a request in a channel or DM
 with one or two command keywords, a project, and a prompt. Only your own
 messages trigger work, including those sent from your phone.
 
@@ -42,7 +42,10 @@ agent replies. Mentions retain their Slack IDs and quoted messages omit
 timestamps. Native models and permissions are preserved. Requests have no
 overall time limit.
 
-Each Slack thread reuses one worktree per Git project. Before each request,
+Outside Git, agents work directly in the selected folder. Changes affect the
+original files.
+
+For Git projects, each Slack thread gets its own worktree. Before each request,
 the bridge fetches `origin/main` and fast-forwards a clean, detached worktree.
 When local work or diverging history prevents an update, the reply shows
 both revisions and the reason. Paired agents share one refresh.

@@ -74,7 +74,7 @@ class CodexTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(reply, {"session_id": SESSION, "answer": "fixture answer", "chat_url": f"codex://threads/{SESSION}"})
                 args, cwd, prompt = json.loads((self.root / "request").read_text())
-                expected = ["exec", "-C", str(self.workspace), "--json"]
+                expected = ["exec", "-C", str(self.workspace), "--json", "--skip-git-repo-check"]
                 if session:
                     expected.extend(["resume", SESSION])
                 self.assertEqual(args, expected + ["-"])
@@ -118,7 +118,7 @@ class CodexTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(reply["error"]["code"], "permission_required")
         args, _, _ = json.loads((self.root / "request").read_text())
-        self.assertEqual(args, ["exec", "-C", str(self.workspace), "--json", "-"])
+        self.assertEqual(args, ["exec", "-C", str(self.workspace), "--json", "--skip-git-repo-check", "-"])
 
 
 if __name__ == "__main__":

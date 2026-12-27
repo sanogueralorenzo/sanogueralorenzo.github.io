@@ -6,44 +6,36 @@ Start a Codex or Claude session from Slack or GitHub and continue it in the desk
 
 [![GitHub integration](github/banner.png)](github/README.md)
 
-## Setup or update
+## Setup
 
-On macOS or Linux, install Chrome 120+ or Edge, Git, Python 3.11+, Rust/Cargo, and a C
-compiler. Install and sign in to Codex or Claude.
+On macOS or Linux, install Chrome 120+ or Edge, Git, Python 3.11+, Rust with Cargo,
+and a C compiler. Install and sign in to Codex or Claude Code.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/sanogueralorenzo/sanogueralorenzo.github.io/main/agent-bridge/install.sh | sh
-```
+1. Run the installer from the folder you want to use as your default Slack
+   workspace. This folder can be outside Git.
 
-Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, and choose **Load unpacked**.
-Select the extension folder printed during setup. Run `agent-bridge start` and
-open the extension popup within ten minutes to pair.
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/sanogueralorenzo/sanogueralorenzo.github.io/main/agent-bridge/install.sh | sh
+   ```
 
-With the default [Slack setup](slack/README.md), try `chat workspace say hello`
-or `claude workspace say hello` in a self-DM. For pull requests, [configure GitHub](github/README.md).
-
-Keep Developer mode enabled. `agent-bridge start` pulls updates for installer-managed
-copies and uses local files for development checkouts. The extension stays at
-`1.0.0`. A changed build hash triggers an automatic reload and reconnects open
-Slack and GitHub PR tabs.
-A running bridge picks up native binary changes on its next restart.
-Upgrading from before 0.6.0 requires running the installer and reloading the extension once.
+2. Open `chrome://extensions` or `edge://extensions`. Enable **Developer mode**,
+   select **Load unpacked**, and choose the extension folder the installer printed.
+   Keep Developer mode enabled.
+3. Run `agent-bridge start` and open the extension popup within ten minutes to pair.
+4. In [Slack](slack/README.md), send yourself `chat workspace say hello` for Codex
+   or `claude workspace say hello` for Claude. For pull requests, [set up GitHub](github/README.md).
 
 ## Commands and files
 
 ```sh
-agent-bridge start   # Start listening
-agent-bridge stop    # Stop and cancel pending work
+agent-bridge start   # Start the bridge and check for updates
 agent-bridge status  # Check the bridge and extension pairing
+agent-bridge stop    # Stop the bridge and cancel pending work
 ```
 
-Start the bridge manually after login. The launcher is installed in
-`~/.local/bin` and app data lives in `~/.local/share/agent-bridge`.
+Start the bridge after login. To update a running bridge, wait for requests to
+finish, then stop and start it. The installer puts the launcher in `~/.local/bin`.
+Add that directory to your `PATH` if needed.
 
-Both integrations use `commands` in `~/.local/share/agent-bridge/config.json`.
-Setup adds `chat` for Codex and `claude` for Claude when installed. Keywords are
-case-insensitive ASCII. See [CLI adapters](agents/README.md) for custom commands.
-
-If your Slack config still contains `commands`, move that field into the top-level
-`config.json` and change bundled adapter paths from `slack/agents/` to `agents/`
-before updating. Changing a command starts a new session.
+Settings and sessions live in `~/.local/share/agent-bridge`. Both integrations
+use [commands](agents/README.md) from `config.json` in that folder.
