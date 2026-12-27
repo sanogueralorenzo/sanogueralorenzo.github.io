@@ -2,7 +2,7 @@ import { api } from '../connection'
 import type { Destinations, Recent, Row, Shortcut } from './types'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from '../composer'
 import { renderActivity } from '../composer/activity'
-import { renderConversation } from '../conversation'
+import { renderConversation, renderProgress } from '../conversation'
 import { showReference } from '../conversation/messages'
 import { $, dialog, toast } from '../ui'
 import { watch, type Updates } from './watch'
@@ -20,6 +20,13 @@ export type Chats = Readonly<{
 }>
 export type ChangePin = (key: string, allow: boolean) => Promise<void>
 
+function updatedRow({ current, progress }: Partial<Updates>, previous?: Row) {
+  if (progress && previous) return { ...previous, progress: progress.text, progressCount: progress.count }
+  if (!current) return previous
+  if (current.answer !== undefined) return current
+  return { ...current, answer: previous?.id === current.id ? previous.answer : '' }
+}
+
 export function startChats(params: URLSearchParams) {
   let state: Chats = { rows: [], pins: [] }
   let attention = params.get('message')
@@ -36,11 +43,8 @@ export function startChats(params: URLSearchParams) {
   }
 
   function showChats() {
-    const refresh = openChats(read, changePin)
-    refreshList = refresh
-    dialog.addEventListener('close', () => {
-      if (refreshList === refresh) refreshList = undefined
-    }, { once: true })
+    refreshList = openChats(read, changePin)
+    dialog.addEventListener('beforetoggle', () => { refreshList = undefined }, { once: true })
   }
 
   function showModels() {
@@ -71,10 +75,7 @@ export function startChats(params: URLSearchParams) {
     const previous = state.current
     const target = selectedSession()
     const retained = previous?.session === target ? previous : undefined
-    const row = data.current
-    const current = row && row.answer === undefined
-      ? { ...row, answer: retained?.id === row.id ? retained.answer : '' }
-      : row ?? retained
+    const current = updatedRow(data, retained)
     if (data.recent) updateUnread(state.rows, data.recent)
     state = {
       current,
@@ -84,7 +85,7 @@ export function startChats(params: URLSearchParams) {
       computer: data.computer ?? state.computer,
     }
     if (data.activity || !current) renderActivity(current, data.activity)
-    const changed = force || current !== previous
+    const changed = force || !!data.current || current?.session !== previous?.session
     const directoryChanged = data.recent || data.pins || data.destinations ||
       current?.session !== previous?.session || current?.title !== previous?.title
     if (changed) markVisibleRead(current)
@@ -94,7 +95,7 @@ export function startChats(params: URLSearchParams) {
       followChat(current)
       $('#empty').hidden = !!current || !!target
       renderConversation(current, previous, force)
-    }
+    } else if (data.progress && current && retained) renderProgress(current, retained)
     locate()
   }
 

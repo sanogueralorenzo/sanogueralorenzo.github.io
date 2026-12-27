@@ -4,7 +4,7 @@ import { bindInput, touch } from './input'
 import { api } from '../connection'
 import type { Route, Row } from '../chats/types'
 import { deliver, sharedFile } from '../delivery'
-import { currentDraft, finishSend, restoreDraft, restoreFile, saveDraft, switchDraft } from './drafts'
+import { bindSession, currentDraft, finishSend, followSession, restoreFile, saveDraft, switchDraft } from './drafts'
 import { capture, endCall, type Mode } from '../voice'
 import { $, button, icon, toast, dialog } from '../ui'
 
@@ -35,8 +35,9 @@ function changed() {
   draft.text = text.value
   refresh()
 }
-function cancelNewChat() {
-  switchDraft({ text: '', session: currentDraft().origin })
+function openDraft(target: string | Route | undefined) {
+  endCall()
+  switchDraft(target)
   showDraft()
   targetChanged()
 }
@@ -52,24 +53,13 @@ export function followChat(row?: Row) {
   call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
   text.placeholder = row?.canStop && row.codex ? 'Queue reply…' : 'Message…'
-  if (!row || draft.session || draft.route) return
-  if (!draft.text && !draft.file && restoreDraft(row.session)) return showDraft()
-  draft.session = row.session
-  if (draft.text || draft.file) saveDraft()
+  if (row && followSession(row.session)) showDraft()
 }
 export function selectChat(session: string) {
-  endCall()
-  switchDraft({ session, text: '' })
-  showDraft()
-  targetChanged()
+  openDraft(session)
 }
 export function newChat(route: Route) {
-  endCall()
-  const draft = currentDraft()
-  const origin = draft.route ? draft.origin : draft.session
-  switchDraft({ route, origin, text: '' })
-  showDraft()
-  targetChanged()
+  openDraft(route)
   text.focus({ preventScroll: true })
 }
 async function submit() {
@@ -121,9 +111,7 @@ async function voice(mode: Mode) {
       session: owner.session,
       route: owner.route,
       onStart(session) {
-        owner.session = session
-        owner.route = undefined
-        owner.origin = undefined
+        bindSession(owner, session)
         saveDraft()
         targetChanged()
       },
@@ -134,7 +122,7 @@ async function voice(mode: Mode) {
     owner.request = undefined
     if (currentDraft() !== owner) return toast('Dictation saved in the original chat.')
     text.value = owner.text
-    changed()
+    refresh()
     if (result.send) await submit()
   } catch (error) {
     toast(error)
@@ -153,7 +141,7 @@ export async function initComposer(share: string | null, onTarget: () => void) {
     if (!$('#compose').hidden) void submit()
   }
   text.oninput = changed
-  bindInput(text, submit, cancelNewChat, files.attach)
+  bindInput(text, submit, () => openDraft(currentDraft().origin), files.attach)
   const owner = currentDraft()
   await restoreFile()
   if (owner !== currentDraft()) return

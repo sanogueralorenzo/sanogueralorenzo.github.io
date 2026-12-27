@@ -6,6 +6,7 @@ import type { Activity } from '../composer/activity'
 
 export type Updates = {
   current?: Row
+  progress?: { text: string; count: number }
   activity?: Activity
   recent?: Recent[]
   problem?: string

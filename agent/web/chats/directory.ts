@@ -243,7 +243,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
   const timer = window.setInterval(() => {
     for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
   }, 30000)
-  dialog.addEventListener('close', () => {
+  dialog.addEventListener('beforetoggle', () => {
     requests.abort()
     clearInterval(timer)
   }, { once: true })

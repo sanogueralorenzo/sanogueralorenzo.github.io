@@ -2,6 +2,8 @@ import { ArrowDown } from 'lucide'
 import { api } from '../connection'
 import type { Row } from '../chats/types'
 import { message } from './messages'
+import { appendProgress } from './progress'
+import { markdown } from './format'
 import { $, dialog, el, icon, toast } from '../ui'
 
 const main = $('main')
@@ -13,7 +15,7 @@ let history: { before: string; more: boolean; loading: boolean } | undefined
 let top = 0
 
 function nearBottom() {
-  return main.scrollHeight - main.scrollTop - main.clientHeight < 90
+  return main.scrollHeight - main.scrollTop - main.clientHeight <= 2
 }
 
 function updateScroll() {
@@ -63,6 +65,14 @@ async function loadEarlier(limit?: number) {
   } finally {
     page.loading = false
   }
+}
+
+export function renderProgress(row: Row, previous: Row) {
+  const article = current.querySelector('article')
+  const working = article?.querySelector(':scope > .working')
+  if (!article || !working) return renderConversation(row, previous, false)
+  appendProgress(article, row, article)
+  working.replaceChildren(...markdown(row.progress || 'Working', '').childNodes)
 }
 
 export function renderConversation(row: Row | undefined, previous: Row | undefined, force: boolean) {

@@ -58,15 +58,27 @@ impl Store {
     }
 
     pub fn notify(&mut self) -> u64 {
+        self.feed.summary_revision = self.signal();
+        self.version
+    }
+
+    fn signal(&mut self) -> u64 {
         self.version += 1;
         self.changes.send_replace(());
         self.version
     }
 
+    pub fn progress_changed(&mut self, key: &str) {
+        let revision = self.signal();
+        if let Some(thread) = self.threads.get_mut(key) {
+            thread.progress_revision = revision;
+        }
+    }
+
     pub fn activity_changed(&mut self, key: &str) {
         let revision = self.notify();
         if let Some(thread) = self.threads.get_mut(key) {
-            thread.version = revision;
+            thread.activity_revision = revision;
             if !self.feed.viewers.contains_key(key) {
                 thread.release_activity();
             }
@@ -192,7 +204,7 @@ impl Host {
             .threads
             .get(key)
             .context("Request no longer available.")?
-            .version;
+            .version();
         let (goal, latest, queue) = tokio::try_join!(api.goal(id), api.read(id), api.queue(id))?;
         let mut store = self.store.lock();
         let Some(t) = store.threads.get_mut(key) else {
@@ -201,7 +213,7 @@ impl Host {
         if !t.disconnected || t.queue.revision != revision {
             return Ok(true);
         }
-        if t.version != version {
+        if t.version() != version {
             t.disconnected = false;
             if let Some(run) = &mut t.turn {
                 run.set_queue(queue);

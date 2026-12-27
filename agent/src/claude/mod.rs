@@ -162,7 +162,7 @@ pub async fn send(
                     let mut store = host.store.lock();
                     if let Some(turn) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut()) {
                         turn.progress.push(std::mem::take(&mut pending));
-                        store.changed(&key);
+                        store.progress_changed(&key);
                     }
                 }
             } else if let Output::Result {

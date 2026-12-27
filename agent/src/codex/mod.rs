@@ -181,9 +181,10 @@ impl Codex {
                 ) => {
                     let commentary = matches!(&item, Item::AgentMessage { phase: Some(phase), .. } if phase == "commentary");
                     run.append(item);
-                    if !commentary {
-                        return;
+                    if commentary {
+                        store.progress_changed(&key);
                     }
+                    return;
                 }
                 ("turn/completed", _) if run.id == turn_id => {
                     let Some(turn) = p.turn else { return };

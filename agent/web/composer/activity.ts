@@ -36,21 +36,15 @@ function queueLine(row: Row, item: Queued) {
   return line
 }
 
-let previous = ''
-
 export function renderActivity(current?: Row, activity?: Activity) {
   const { goal, queue } = activity ?? {}
   if (!current || (!goal && !queue?.length)) {
     if (panel.hidden) return
     panel.hidden = true
     panel.replaceChildren()
-    previous = ''
     return
   }
-  const { session, id, turn, canStop } = current
-  const signature = JSON.stringify([session, id, goal, turn, canStop, queue])
-  if (signature === previous) return
-  previous = signature
+  const { session, id } = current
   const lines = goal ? [goalControls(id, goal)] : []
   for (const item of queue || []) lines.push(queueLine(current, item))
   if (panel.dataset.session !== session) panel.scrollTop = 0

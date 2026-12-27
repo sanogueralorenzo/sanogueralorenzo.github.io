@@ -19,7 +19,7 @@ export function currentDraft() {
   return draft
 }
 
-function destination({ route, session }: Draft = draft) {
+function destination({ route, session }: Draft) {
   return route ? `new:${route.provider}/${route.project}` : session
 }
 
@@ -27,13 +27,21 @@ function unsent(d: Draft) {
   return !!(d.text || d.file || d.recording || d.sending)
 }
 
-export function switchDraft(next: Draft) {
-  const from = destination()
+export function switchDraft(target: string | Route | undefined) {
+  const from = destination(draft)
+  const next = typeof target === 'object' ? { route: target, text: '' } : { session: target, text: '' }
   const to = destination(next)
+  const origin = draft.origin ?? draft.session
   if (from && unsent(draft)) parked.set(from, draft)
   draft = (to && parked.get(to)) || next
-  if (next.route) draft.origin = next.origin
   if (to) parked.delete(to)
+  if (draft.route) draft.origin = origin
+}
+
+export function bindSession(owner: Draft, session?: string) {
+  owner.session = session
+  owner.route = undefined
+  owner.origin = undefined
 }
 
 function draftFor(session: string) {
@@ -49,10 +57,16 @@ export function hasParkedDrafts() {
   return [...parked.values()].some(unsent)
 }
 
-export function restoreDraft(session: string) {
-  if (!parked.has(session)) return false
-  switchDraft({ session, text: '' })
-  return true
+export function followSession(session: string) {
+  if (draft.session || draft.route) return false
+  const pending = unsent(draft)
+  if (!pending && parked.has(session)) {
+    switchDraft(session)
+    return true
+  }
+  draft.session = session
+  if (pending) saveDraft()
+  return false
 }
 
 export function finishSend(owner: Draft, session: string | undefined, sent: Pick<Draft, 'text' | 'file'>) {
@@ -66,9 +80,7 @@ export function finishSend(owner: Draft, session: string | undefined, sent: Pick
   const followUp = unsent(owner)
   if (occupied && followUp) return draft === owner
   if (key && parked.get(key) === owner) parked.delete(key)
-  owner.route = undefined
-  owner.origin = undefined
-  owner.session = session
+  bindSession(owner, session)
   if (draft === owner || (draft === existing && !occupied)) {
     draft = occupied ? existing : owner
     if (session) parked.delete(session)
@@ -95,8 +107,10 @@ export async function restoreFile() {
 export function saveDraft() {
   const { text, session, route, request, file } = draft
   localStorage.draft = JSON.stringify({ text, session, route, request })
-  const pending = file && { file, chat: destination() || '' }
-  if (!window.caches || (cached?.file === file && cached?.chat === pending?.chat)) return
+  if (!window.caches) return
+  const chat = destination(draft) || ''
+  if (cached?.file === file && (!file || cached?.chat === chat)) return
+  const pending = file && { file, chat }
   cached = pending
   saving = saving.then(async () => {
     const cache = await caches.open('draft')

@@ -176,6 +176,7 @@ fn state(turn: &Turn) -> &'static str {
 
 #[derive(Default)]
 pub struct Feed {
+    pub summary_revision: u64,
     pub rows: IndexMap<String, Row>,
     pub latest: HashMap<String, String>,
     pub viewers: HashMap<String, usize>,
@@ -311,7 +312,7 @@ impl Store {
             "model": thread.and_then(|t| t.session.settings.model.as_deref()),
             "effort": thread.and_then(|t| t.session.settings.effort.as_deref()),
             "progress": turn.filter(|t| t.busy).and_then(|t| t.progress.last()),
-            "progressCount": row.progress_count,
+            "progressCount": turn.map_or(row.progress_count, Turn::progress_count),
             "durationMs": row.duration_ms,
             "text": row.text,
             "quote": row.quote,

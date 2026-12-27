@@ -97,13 +97,18 @@ pub struct Thread {
     pub turn: Option<Turn>,
     pub goal: Option<Goal>,
     pub goal_status: Option<String>,
-    pub version: u64,
+    pub activity_revision: u64,
+    pub progress_revision: u64,
     pub queue: Queue,
     pub recovery: Option<Recovery>,
     pub disconnected: bool,
 }
 
 impl Thread {
+    pub fn version(&self) -> u64 {
+        self.activity_revision.max(self.progress_revision)
+    }
+
     pub fn set_goal(&mut self, goal: Option<Goal>) {
         self.goal_status = goal.as_ref().map(|g| g.status.clone());
         self.goal = goal;

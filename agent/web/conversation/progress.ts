@@ -22,10 +22,12 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
   if (!count) return
   const details = previous?.querySelector<HTMLDetailsElement>('.progress') || el('details', 'progress')
   const list = details.querySelector('.progress-list') || el('div', 'progress-list')
-  const summary = el('summary', '', label(working, durationMs))
-  summary.append(createElement(ChevronRight))
-  details.replaceChildren(summary, list)
-  article.append(details)
+  if (details.parentElement !== article) {
+    const summary = el('summary', '', label(working, durationMs))
+    summary.append(createElement(ChevronRight))
+    details.replaceChildren(summary, list)
+    article.insertBefore(details, article.querySelector(':scope > .answer'))
+  }
 
   let request: Promise<string[]> | undefined
   async function load() {
