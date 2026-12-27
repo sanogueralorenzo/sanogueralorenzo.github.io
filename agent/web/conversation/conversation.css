@@ -54,9 +54,11 @@ article:has(> :is(.answer, .state, .stop):last-child) {
   width: 100%;
   white-space: normal;
 }
-.state svg {
-  width: 17px;
-  height: 17px;
+.state,
+.file-link,
+.file-actions,
+.language {
+  --icon-size: var(--icon-small);
 }
 .working {
   color: var(--sub);
@@ -212,11 +214,6 @@ article .answer:focus-visible {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
-.file-link svg,
-.file-actions svg {
-  width: 16px;
-  height: 16px;
-}
 .full-image:popover-open {
   position: fixed;
   inset: 0;
@@ -246,9 +243,7 @@ article .answer:focus-visible {
 }
 .play-video svg {
   box-sizing: content-box;
-  width: 22px;
-  height: 22px;
-  padding: 14px;
+  padding: 15px;
   color: white;
   fill: currentColor;
   background: #141414a8;
@@ -375,9 +370,6 @@ pre code {
 .language button {
   font: inherit;
   gap: 5px;
-}
-.language svg {
-  width: 16px;
 }
 .hljs-keyword,
 .hljs-number,

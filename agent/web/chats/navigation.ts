@@ -1,5 +1,5 @@
 import {
-  Activity, ArrowLeft, CircleAlert, Folder, LayoutGrid, Paperclip, Plus, Settings,
+  Activity, ArrowLeft, CircleAlert, Folder, LayoutGrid, Paperclip, Settings, SquarePen,
 } from 'lucide'
 import type { Row } from '../connection'
 import { attachmentBar, call, cancel, newChatRoute, selectChat } from '../composer'
@@ -57,7 +57,7 @@ export function navigation(read: () => Chats, openChats: () => void, openModels:
     pickDestination(destinations)
   }
   choose.onclick = chooseProject
-  const start = button('New chat', chooseProject, Plus, true)
+  const start = button('New chat', chooseProject, SquarePen, true)
   icon(switchChat, 'Chats and actions', LayoutGrid)
   switchChat.onclick = event => {
     controls.title.autofocus = event.detail === 0

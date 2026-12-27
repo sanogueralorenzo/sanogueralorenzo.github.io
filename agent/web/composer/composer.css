@@ -35,9 +35,11 @@
 #activity summary::-webkit-details-marker {
   display: none;
 }
+#activity summary,
+.queue-text {
+  --icon-size: var(--icon-small);
+}
 #activity svg {
-  width: 16px;
-  height: 16px;
   color: var(--sub);
 }
 #activity .has-goal > svg:first-child,
@@ -46,7 +48,6 @@
 }
 #activity summary > svg:last-child {
   margin-left: auto;
-  width: 14px;
 }
 #activity details[open] summary > svg:last-child {
   transform: rotate(180deg);
@@ -84,10 +85,6 @@
   display: flex;
   align-items: flex-start;
 }
-.goal button {
-  min-height: 40px;
-  min-width: 40px;
-}
 .goal .objective {
   flex: 1;
   color: var(--ink);
@@ -117,6 +114,7 @@
   align-items: center;
   font-size: var(--label);
 }
+.goal button,
 .queued button {
   min-height: var(--hit);
   min-width: var(--hit);
@@ -125,16 +123,17 @@
   --hit: 44px;
   padding-inline: 6px 3px;
 }
+.goal .objective + button,
 .queued .steer {
   justify-content: flex-end;
+  padding-inline-end: 7px;
 }
+.goal button:last-child,
 .queued .steer + button {
   justify-content: flex-start;
+  padding-inline-start: 7px;
 }
 #activity .steer svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2;
   color: light-dark(#996600, #f5c451);
 }
 .queued .queue-text {
@@ -186,10 +185,6 @@
   border: calc((var(--hit) - 32px) / 2) solid transparent;
   border-radius: 50%;
   background-clip: padding-box;
-}
-:is(.message-input, #record, .attachments) button svg {
-  width: 18px;
-  height: 18px;
 }
 #record span,
 #file span {

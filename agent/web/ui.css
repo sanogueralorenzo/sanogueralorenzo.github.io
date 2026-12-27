@@ -17,6 +17,8 @@
   --width: 720px;
   --soft-accent: color-mix(in srgb, var(--accent) 10%, var(--paper));
   --hit: 40px;
+  --icon-size: 20px;
+  --icon-small: 16px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -85,10 +87,13 @@ button:disabled {
   opacity: 0.5;
 }
 svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 1.75;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  stroke-width: 1.6;
   flex-shrink: 0;
+}
+svg > * {
+  vector-effect: non-scaling-stroke;
 }
 @media (hover: hover) {
   button:hover {

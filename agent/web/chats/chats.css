@@ -1,4 +1,5 @@
 #thread {
+  --icon-size: var(--icon-small);
   flex: 0 0 100%;
   display: flex;
   align-items: center;
@@ -28,13 +29,11 @@
   font-weight: 500;
 }
 #thread .provider-icon {
-  width: 16px;
-  height: 16px;
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 #thread svg {
   color: var(--sub);
-  width: 14px;
-  height: 14px;
 }
 .model-setting {
   display: flex;
@@ -50,8 +49,12 @@
   text-align: right;
   color: var(--sub);
 }
-.model-setting svg:last-child {
-  width: 16px;
+.model-setting svg:last-child,
+.destinations button svg:last-child,
+.folder-header [aria-expanded],
+.chat-search,
+.chat-meta {
+  --icon-size: var(--icon-small);
 }
 .provider-icon {
   flex-shrink: 0;
@@ -72,9 +75,6 @@
   padding-inline: 16px;
   min-height: var(--hit);
   border-radius: 24px;
-}
-#choose-project svg {
-  width: 17px;
 }
 .thread-label {
   display: block;
@@ -188,10 +188,6 @@ dialog:has(.chat-list) {
   flex: 1;
   color: var(--sub);
 }
-.chat-search svg {
-  width: 17px;
-  flex: none;
-}
 .chat-search:focus-within {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 36%, transparent);
 }
@@ -240,10 +236,6 @@ dialog:has(.chat-list) {
 .folder-header svg {
   color: var(--sub);
 }
-.folder-header [aria-expanded] svg {
-  width: 16px;
-  flex: none;
-}
 .folder-header [aria-expanded=true] svg {
   transform: rotate(90deg);
 }
@@ -256,9 +248,6 @@ dialog:has(.chat-list) {
 }
 .pinned button:last-child {
   flex: 0 0 44px;
-}
-.pinned svg {
-  width: 17px;
 }
 .chat-list [aria-current] {
   background: var(--soft-accent);
@@ -276,8 +265,6 @@ dialog:has(.chat-list) {
   font-variant-numeric: tabular-nums;
 }
 .chat-meta svg {
-  width: 16px;
-  height: 16px;
   color: var(--accent);
 }
 .chat-meta svg[aria-label=Draft] {
@@ -287,12 +274,8 @@ dialog:has(.chat-list) {
   color: var(--sub);
   margin-left: auto;
 }
-.destinations button svg {
-  flex: none;
-}
 .destinations button svg:last-child {
   margin-left: auto;
-  width: 16px;
 }
 .destinations small + svg:last-child {
   margin-left: 0;
