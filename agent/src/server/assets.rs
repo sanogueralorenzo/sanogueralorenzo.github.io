@@ -27,7 +27,6 @@ const FILES: &[(&str, &str, &[u8])] = &[
         "manifest.webmanifest",
         "application/manifest+json"
     ),
-    file!("/serif.ttf", "serif.ttf", "font/ttf"),
     file!("/icon.svg", "icon.svg", "image/svg+xml"),
     file!("/codex.png", "codex.png", "image/png"),
     file!("/claude.png", "claude.png", "image/png"),

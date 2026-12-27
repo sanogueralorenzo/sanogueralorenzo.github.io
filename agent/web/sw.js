@@ -3,7 +3,6 @@ const shell = [
   '/app.js',
   '/app.css',
   '/manifest.webmanifest',
-  '/serif.ttf',
   '/icon.svg',
   '/codex.png',
   '/claude.png',

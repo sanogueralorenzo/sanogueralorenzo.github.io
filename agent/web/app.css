@@ -1,8 +1,3 @@
-@font-face {
-  font-family: Source;
-  src: url(/serif.ttf);
-  font-display: swap;
-}
 :root {
   color-scheme: light dark;
   -webkit-tap-highlight-color: transparent;
@@ -13,7 +8,11 @@
   --edge: #e6e4db;
   --accent: #c84324;
   --lift: #1e20100d;
-  --serif: Source, Georgia, serif;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --caption: 0.75rem;
+  --label: 0.875rem;
+  --heading: 1.125rem;
+  --display: 1.375rem;
   --width: 720px;
   --soft-accent: color-mix(in srgb, var(--accent) 10%, var(--paper));
   --hit: 40px;
@@ -44,11 +43,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font:
-    16px/1.55 -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
+  font: 1rem/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
 }
 body:has(> main:not([hidden])) {
@@ -74,7 +69,8 @@ button {
   padding: 8px;
   border: 0;
   border-radius: 18px;
-  font-size: 14px;
+  font-size: var(--label);
+  font-weight: 500;
   min-height: 36px;
   color: var(--sub);
   touch-action: manipulation;
@@ -107,7 +103,6 @@ svg {
 button.primary {
   background: var(--accent);
   color: var(--paper);
-  font-weight: 550;
   padding: 8px 16px;
 }
 header,
@@ -169,17 +164,14 @@ body:has(#record:not([hidden])) #voice {
 }
 #thread .thread-info {
   margin-top: 0;
-  font-size: 13px;
 }
 #active {
   gap: 5px;
-  font-size: 13px;
   color: var(--accent);
 }
 #dock #active {
   min-height: 44px;
   gap: 8px;
-  font-weight: 550;
 }
 header #settings {
   margin-right: -8px;
@@ -211,7 +203,6 @@ main:focus-visible {
   padding-inline: 16px;
   min-height: var(--hit);
   border-radius: 24px;
-  font-weight: 500;
 }
 #choose-project svg {
   width: 17px;
@@ -242,16 +233,28 @@ dialog textarea {
   border-radius: 18px;
   padding: 9px 14px;
 }
-h1,
-h2,
-h3 {
-  font: 550 22px/1.3 var(--serif);
-  letter-spacing: -0.4px;
+:is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1.25em 0 0.5em;
+}
+strong,
+th {
+  font-weight: 600;
+}
+h1 {
+  font-size: var(--display);
+}
+h2 {
+  font-size: var(--heading);
+}
+small {
+  font-size: var(--caption);
+  font-weight: 400;
 }
 #empty h1,
 #pair h1 {
-  font: 500 clamp(27px, 5.5vw, 36px)/1.24 var(--serif);
-  letter-spacing: -1px;
   margin: 0;
 }
 #conversation {
@@ -276,9 +279,7 @@ h3 {
   text-overflow: ellipsis;
 }
 .thread-info {
-  font-size: 12.5px;
   color: var(--sub);
-  font-weight: 400;
   margin-top: 2px;
 }
 .thread-button {
@@ -304,7 +305,6 @@ article:has(> :is(.answer, .state, .stop):last-child) {
   background: var(--muted);
   border-radius: 19px;
   white-space: pre-wrap;
-  line-height: 1.5;
   min-width: 0;
 }
 .prompt:not([aria-expanded=true]) {
@@ -319,8 +319,6 @@ article:has(> :is(.answer, .state, .stop):last-child) {
 .bubble small {
   color: var(--sub);
   display: block;
-  font-weight: 500;
-  font-size: 13px;
 }
 .bubble.steer {
   margin: 10px 0 10px auto;
@@ -334,7 +332,6 @@ article:has(> :is(.answer, .state, .stop):last-child) {
   border-radius: 0;
   padding: 0 0 0 10px;
   text-align: left;
-  font-size: 13px;
   min-height: 0;
   margin: 1px 0 7px;
   width: 100%;
@@ -387,7 +384,7 @@ article > .stop {
   display: flex;
   align-items: center;
   color: var(--sub);
-  font-size: 14px;
+  font-size: var(--label);
   gap: 8px;
   min-height: var(--hit);
 }
@@ -399,7 +396,6 @@ article > .bubble + :is(.answer, .state) {
   color: var(--ink);
   background: var(--muted);
   padding-inline: 14px;
-  font-weight: 500;
 }
 .panel {
   background: var(--muted);
@@ -407,16 +403,11 @@ article > .bubble + :is(.answer, .state) {
   border-radius: 16px;
   margin: 16px 0;
 }
-.panel strong {
-  font-size: 15px;
-  font-weight: 600;
-}
 .approval {
   margin-bottom: 0;
 }
 .approval pre {
   background: var(--paper);
-  font-size: 13px;
   padding: 10px 12px;
   margin: 10px 0;
   border-radius: 10px;
@@ -454,7 +445,6 @@ article .answer:focus-visible {
   padding: 0 10px 0 32px;
   max-height: min(60dvh, 540px);
   overflow-y: auto;
-  font-size: 15px;
 }
 .progress-list li {
   padding-block: 10px;
@@ -501,10 +491,7 @@ article .answer:focus-visible {
 .file-view {
   display: block;
   margin-block: 8px;
-  font:
-    14px/1.4 -apple-system,
-    system-ui,
-    sans-serif;
+  font-size: var(--label);
   white-space: normal;
 }
 .file-view video,
@@ -525,7 +512,6 @@ article .answer:focus-visible {
 }
 .load-image {
   color: var(--accent);
-  font-size: 14px;
   background: var(--muted);
   padding: 8px 12px;
   white-space: normal;
@@ -536,12 +522,6 @@ article .answer:focus-visible {
 }
 .answer > :last-child {
   margin-bottom: 0;
-}
-.answer h1 {
-  font-size: 26px;
-}
-.answer h3 {
-  font-size: 19px;
 }
 .answer p,
 .answer ul,
@@ -563,7 +543,7 @@ article .answer:focus-visible {
   display: block;
   overflow: auto;
   border-collapse: collapse;
-  font-size: 15px;
+  font-size: var(--label);
 }
 .answer td,
 .answer th {
@@ -584,7 +564,7 @@ article .answer:focus-visible {
 code,
 pre {
   font:
-    0.88em/1.6 ui-monospace,
+    0.875em/1.5 ui-monospace,
     Menlo,
     monospace;
   background: var(--muted);
@@ -607,7 +587,7 @@ pre code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font: 13px system-ui;
+  font: 500 var(--caption)/1.5 var(--font);
   color: var(--sub);
   margin: -6px -6px 5px 0;
 }
@@ -692,7 +672,6 @@ footer {
   color: var(--accent);
 }
 .objective strong {
-  font-size: 13px;
   white-space: nowrap;
 }
 .objective span {
@@ -743,7 +722,6 @@ footer {
   max-width: 100%;
   min-height: 30px;
   padding: 0 11px;
-  font-size: 13px;
 }
 .queue-title .thread-info {
   display: none;
@@ -752,7 +730,7 @@ footer {
 .queue-text {
   display: flex;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--label);
 }
 .queued button {
   min-height: var(--hit);
@@ -760,7 +738,6 @@ footer {
 }
 .queued button:not(.queue-text, [aria-label]) {
   color: var(--accent);
-  font-weight: 550;
 }
 .queued .queue-text {
   justify-content: flex-start;
@@ -836,7 +813,6 @@ body:has(#chat-actions:popover-open) #compose [popovertarget] {
   padding: 8px 0;
   background: none;
   outline: none;
-  line-height: 24px;
 }
 textarea::placeholder,
 input::placeholder {
@@ -847,7 +823,6 @@ input::placeholder {
   background: var(--muted);
   color: var(--ink);
   padding-inline: 13px;
-  font-weight: 500;
 }
 :is(#compose, #record, .attachments) button:not(.attach) {
   flex: none;
@@ -914,7 +889,7 @@ input::placeholder {
   color: white;
 }
 #record time {
-  font-size: 14px;
+  font-size: var(--label);
   font-variant-numeric: tabular-nums;
 }
 #record span,
@@ -924,7 +899,7 @@ input::placeholder {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 14px;
+  font-size: var(--label);
 }
 #file {
   background: var(--muted);
@@ -946,7 +921,7 @@ input::placeholder {
 }
 #status {
   grid-column: 1 / -1;
-  font-size: 13px;
+  font-size: var(--label);
   text-align: center;
   color: var(--sub);
   padding-bottom: 6px;
@@ -1004,8 +979,7 @@ dialog:has(.chat-list) {
   gap: 4px;
   min-height: 52px;
   padding: 4px 0;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--caption);
   color: var(--ink);
 }
 #chat-actions:has(.attachments) > button {
@@ -1050,7 +1024,6 @@ dialog:has(.chat-list) {
 }
 .title h2 {
   margin: 4px auto 4px 0;
-  font-size: 22px;
 }
 .title button {
   min-height: var(--hit);
@@ -1107,7 +1080,7 @@ dialog:has(.chat-list) {
   margin: 0 11px 10px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--edge);
-  font-size: 14px;
+  font-size: var(--label);
 }
 #sheet > button,
 .chat-list button {
@@ -1125,7 +1098,6 @@ dialog:has(.chat-list) {
   justify-content: flex-start;
   gap: 10px;
   padding: 8px 11px;
-  font-size: 15px;
   color: var(--ink);
 }
 #sheet > button:not(.primary) svg,
@@ -1143,11 +1115,10 @@ dialog:has(.chat-list) {
 #sheet > button.danger {
   margin-top: 6px;
 }
-#sheet h3 {
+.chat-list h3 {
   margin: 0;
   padding: 12px 11px 5px;
-  font: 600 13px/1.5 system-ui;
-  letter-spacing: 0;
+  font-size: var(--label);
   color: var(--sub);
 }
 .chat-list {
@@ -1158,7 +1129,7 @@ dialog:has(.chat-list) {
   scroll-padding: 5px;
 }
 .chat-list p {
-  font-size: 14px;
+  font-size: var(--label);
   text-align: center;
   padding-block: 14px;
 }
@@ -1175,7 +1146,6 @@ dialog:has(.chat-list) {
   min-width: 0;
   font-weight: 600;
   color: var(--sub);
-  font-size: 14px;
 }
 .folder-header svg {
   color: var(--sub);
@@ -1204,7 +1174,7 @@ dialog:has(.chat-list) {
   background: var(--soft-accent);
 }
 .chat-list [aria-current] .thread-name {
-  font-weight: 500;
+  font-weight: 600;
 }
 .chat-meta {
   display: flex;
@@ -1213,7 +1183,6 @@ dialog:has(.chat-list) {
   gap: 7px;
   margin-left: auto;
   color: var(--sub);
-  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .chat-meta svg {
@@ -1247,7 +1216,7 @@ dialog textarea {
 #notice {
   margin: 0 12px 12px;
   color: var(--accent);
-  font-size: 14px;
+  font-size: var(--label);
   padding: 10px;
   background: var(--soft-accent);
   border-radius: 12px;
@@ -1267,7 +1236,7 @@ dialog textarea {
   overflow-wrap: anywhere;
   padding: 10px 16px;
   border-radius: 20px;
-  font-size: 14px;
+  font-size: var(--label);
 }
 footer #toast {
   position: absolute;
