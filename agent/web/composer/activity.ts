@@ -44,15 +44,14 @@ type Queued = NonNullable<Row['queue']>[number]
 function queueLine(row: Row, item: Queued, preview?: string) {
   const target = { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
   const line = el('div', 'queued')
-  const editable = preview === undefined && item.editable
-  const label = editable
+  const label = item.editable
     ? button('', () => edit('Edit queued message', item.text, text => api('editQueued', { ...target, text })))
     : el('div')
   label.className = 'queue-text'
   label.title = preview ?? item.text
-  if (editable) {
+  if (item.editable) {
     label.ariaLabel = 'Edit queued message'
-    label.ariaDescription = item.text
+    label.ariaDescription = label.title
   }
   label.append(createElement(Clock3), el('span', '', label.title))
   line.append(label)
