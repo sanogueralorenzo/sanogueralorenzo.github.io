@@ -1,6 +1,6 @@
 use super::{
-    Claimed,
-    config::{Config, Event},
+    Claimed, History,
+    config::{Config, Event, Route},
     conversation::Conversation,
     storage::{
         Job, ReplyTarget, Request, Status, Storage, Submission, job_id, paired_job_id, thread_key,
@@ -56,29 +56,46 @@ impl Runtime {
     pub fn recover(&self, team: &str, user: &str) -> Result<Vec<Submission>, String> {
         self.inner.lock().unwrap().storage.recover(team, user)
     }
-    pub fn history(&self, event: Event) -> Result<Option<String>, String> {
+    fn route(
+        &self,
+        event: &Event,
+        thread: &str,
+        storage: &Storage,
+    ) -> Result<Option<Route<'_>>, String> {
+        let Some(route) = self.config.route(&event.text) else {
+            return Ok(None);
+        };
+        if !route.stop
+            && route.project.is_none()
+            && (event.ts == event.thread_ts || !storage.has_session(thread)?)
+        {
+            return Ok(None);
+        }
+        Ok(Some(route))
+    }
+    pub fn history(&self, event: Event) -> Result<Option<History>, String> {
         event.validate()?;
-        let route = self.config.route(&event.text)?;
         let thread = thread_key(&event);
         let inner = self.inner.lock().unwrap();
+        let Some(route) = self.route(&event, &thread, &inner.storage)? else {
+            return Ok(None);
+        };
+        if route.stop {
+            return Ok(None);
+        }
         let mut earliest: Option<String> = None;
         for (_, command) in route.commands {
-            let conversation = Conversation::select(
-                &inner.storage,
-                &thread,
-                command,
-                route.project.as_deref(),
-                &self.config.workspace,
-            )?;
+            let conversation =
+                Conversation::select(&inner.storage, &thread, command, route.project.as_deref())?;
             let Some(after) = conversation.history_after() else {
-                return Ok(None);
+                return Ok(Some(History { after: None }));
             };
             if route.project.is_none()
                 && inner
                     .storage
                     .pending_project_switch(&thread, &conversation.workspace)?
             {
-                return Ok(None);
+                return Ok(Some(History { after: None }));
             }
             if earliest
                 .as_deref()
@@ -87,7 +104,7 @@ impl Runtime {
                 earliest = Some(after.to_owned());
             }
         }
-        Ok(earliest)
+        Ok(Some(History { after: earliest }))
     }
     pub fn status(&self, job: &str) -> Result<Option<Status>, String> {
         self.inner.lock().unwrap().storage.status(job)
@@ -95,19 +112,21 @@ impl Runtime {
     pub fn last_error(&self) -> Option<HookError> {
         self.inner.lock().unwrap().last_error.clone()
     }
-    pub fn submit(self: &Arc<Self>, mut event: Event) -> Result<Submission, String> {
+    pub fn submit(self: &Arc<Self>, mut event: Event) -> Result<Option<Submission>, String> {
         event.validate()?;
-        let id = job_id(&event);
         let thread = thread_key(&event);
         let mut inner = self.inner.lock().unwrap();
         if inner.closed {
             return Err("Bridge is stopping".into());
         }
+        let Some(route) = self.route(&event, &thread, &inner.storage)? else {
+            return Ok(None);
+        };
+        let id = job_id(&event);
         if let Some(submission) = inner.storage.submission(&id)? {
-            return Ok(submission);
+            return Ok(Some(submission));
         }
-        let route = self.config.route(&event.text)?;
-        let stop = route.commands.len() == 1 && route.request.eq_ignore_ascii_case("stop");
+        let stop = route.stop;
         let target = ReplyTarget {
             channel: event.channel.clone(),
             ts: event.ts.clone(),
@@ -159,7 +178,7 @@ impl Runtime {
             }
         }
         self.schedule(&mut inner);
-        Ok(submission)
+        Ok(Some(submission))
     }
 
     fn schedule(self: &Arc<Self>, inner: &mut Inner) {
@@ -252,7 +271,6 @@ impl Runtime {
                 &input.thread,
                 command,
                 input.project.as_deref(),
-                &self.config.workspace,
             )
             .map_err(|_| HookError::new("command_failed"))?;
             let (receipts, sessions) = if input.event.messages.is_empty() {

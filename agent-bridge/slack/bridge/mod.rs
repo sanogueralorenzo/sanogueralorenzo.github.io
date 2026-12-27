@@ -89,9 +89,6 @@ impl Slack {
         }
         Ok(Some(Self { runtime }))
     }
-    pub fn keywords(&self) -> Vec<&String> {
-        self.runtime.config.commands.keys().collect()
-    }
     pub fn health(&self) -> Health {
         Health {
             error: self.runtime.last_error(),
@@ -130,9 +127,7 @@ impl Slack {
         }
         match path {
             "/run" => runtime.submit(decode(body)?).map(ok),
-            "/history" => runtime
-                .history(decode(body)?)
-                .map(|after| ok(History { after })),
+            "/history" => runtime.history(decode(body)?).map(ok),
             "/recover" => {
                 let Scope { team, user } = decode(body)?;
                 runtime

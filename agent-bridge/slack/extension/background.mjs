@@ -16,9 +16,9 @@ function submission(value) {
 }
 function validResponse(action, value) {
   switch (action) {
-    case "run": return submission(value);
+    case "run": return value === null || submission(value);
     case "recover": return Array.isArray(value?.requests) && value.requests.every(submission);
-    case "history": return value?.after === null || timestamp(value?.after);
+    case "history": return value === null || value?.after === null || timestamp(value?.after);
     case "claim": return typeof value?.claimed === "boolean" && (value.cancelled === undefined || typeof value.cancelled === "boolean");
     case "delivered":
     case "cleaned": return typeof value?.ok === "boolean";
@@ -45,7 +45,7 @@ function snapshot(job, value) {
   throw new Error("Invalid Slack job status.");
 }
 
-const connecting = { keywords: [], error: "Connecting to the local bridge…" };
+const connecting = { keywords: [], projects: [], error: "Connecting to the local bridge…" };
 let config = connecting;
 let disconnect;
 
@@ -60,7 +60,7 @@ async function slackEnabled() {
 function disableSlack() {
   disconnect?.();
   disconnect = undefined;
-  config = { keywords: [], error: "Slack is not configured." };
+  config = { keywords: [], projects: [], error: "Slack is not configured." };
   publish();
   return { ready: false, detail: config.error };
 }
@@ -98,11 +98,12 @@ async function update(job) {
     }
   }
 }
-function configure(keywords) {
-  if (!Array.isArray(keywords) || !keywords.every(keyword)) {
+function configure(keywords, projects) {
+  if (!Array.isArray(keywords) || !keywords.every(keyword)
+    || !Array.isArray(projects) || !projects.every(key => typeof key === "string" && /^[a-z][a-z0-9_-]*$/.test(key))) {
     throw new Error("Invalid Slack settings");
   }
-  config = { keywords };
+  config = { keywords, projects };
   publish();
   for (const id of waiters.keys()) void update(id);
 }
@@ -138,10 +139,10 @@ function connect() {
       if (stopped) return;
       lastMessage = Date.now();
       try {
-        const { type, keywords, job } = JSON.parse(event.data);
+        const { type, keywords, projects, job } = JSON.parse(event.data);
         if (type === "job" && validId(job)) void update(job);
         if (type !== "settings") return;
-        configure(keywords);
+        configure(keywords, projects);
         clearTimeout(handshake);
         clearInterval(heartbeat);
         attempts = 0;

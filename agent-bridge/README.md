@@ -19,8 +19,8 @@ Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, an
 Select the extension folder printed during setup. Run `agent-bridge start` and
 open the extension popup within ten minutes to pair.
 
-Try `Chat Reply with hello` or `claude Reply with hello` in a [Slack](slack/README.md)
-self-DM, or [configure GitHub](github/README.md) to use pull requests.
+With the default [Slack setup](slack/README.md), try `chat workspace say hello`
+or `claude workspace say hello` in a self-DM. For pull requests, [configure GitHub](github/README.md).
 
 Keep Developer mode enabled. `agent-bridge start` pulls updates for installer-managed
 copies and uses local files for development checkouts. The extension stays at

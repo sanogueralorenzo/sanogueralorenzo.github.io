@@ -64,13 +64,12 @@ impl Conversation {
         thread: &str,
         command: &Command,
         project: Option<&Path>,
-        default: &Path,
     ) -> Result<Self, String> {
         let latest = storage.latest_session(thread)?;
         let workspace = project
             .map(Path::to_path_buf)
             .or_else(|| latest.as_ref().map(|s| s.workspace.clone()))
-            .unwrap_or_else(|| default.to_path_buf());
+            .ok_or("Missing Slack project")?;
         let command_key = serde_json::to_string(command).unwrap();
         let answered = latest.as_ref().is_some_and(|session| session.answered);
         let saved = match latest {

@@ -13,8 +13,13 @@ enum Incoming {
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 enum Outgoing<'a> {
-    Settings { keywords: Vec<&'a String> },
-    Job { job: &'a str },
+    Settings {
+        keywords: Vec<&'a String>,
+        projects: Vec<&'a String>,
+    },
+    Job {
+        job: &'a str,
+    },
     Pong,
 }
 async fn send(socket: &mut WebSocket, value: Outgoing<'_>) -> bool {
@@ -49,7 +54,8 @@ pub(crate) async fn stream(
     if !send(
         &mut socket,
         Outgoing::Settings {
-            keywords: slack.keywords(),
+            keywords: slack.runtime.config.commands.keys().collect(),
+            projects: slack.runtime.config.projects.keys().collect(),
         },
     )
     .await

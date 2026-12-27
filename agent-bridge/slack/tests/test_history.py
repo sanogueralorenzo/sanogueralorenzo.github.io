@@ -60,19 +60,19 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         return [json.loads(line) for line in (self.home/'runs.jsonl').read_text().splitlines()]
 
     def test_checkpoint_requires_same_command_and_project_and_only_advances_on_success(self):
-        self.assertIsNone(self.history())
+        self.assertIsNone(self.history('hook one next'))
         self.seed()
         self.assertEqual(
             self.runs()[0]['prompt'],
             'You’re replying in a Slack thread. Answer the latest request. Use any quoted messages as background. '
-            'Reply in concise Markdown, up to 12,000 characters.\n\nRequest:\none first',
+            'Reply in concise Markdown, up to 12,000 characters.\n\nRequest:\nfirst',
         )
         self.assertEqual(self.history(), '2000000001.000001')
         self.assertEqual(self.history('alias next'), '2000000001.000001')
         self.assertIsNone(self.history('claude next'))
         self.assertIsNone(self.history('hook two next'))
-        self.assertIsNone(self.history(channel='COTHER'))
-        self.assertIsNone(self.history(thread_ts='2000000002.000001'))
+        self.assertIsNone(self.history('hook one next',channel='COTHER'))
+        self.assertIsNone(self.history('hook one next',thread_ts='2000000002.000001'))
         self.backend.wait(self.submit('hook fail'), 'failed')
         self.assertEqual(self.runs()[-1]['prompt'], 'fail')
         self.assertEqual(self.history(ts='2000000003.000001'), '2000000001.000001')
@@ -133,7 +133,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         self.assertEqual(self.history('hook one back','2000000005.000001'), '2000000003.000001')
         self.backend.wait(self.submit('hook one back','2000000005.000001'))
         self.assertEqual(self.runs()[-1]['session'], original)
-        self.assertEqual(self.runs()[-1]['prompt'], 'one back')
+        self.assertEqual(self.runs()[-1]['prompt'], 'back')
         self.assertEqual(self.history('claude back','2000000006.000001'), '2000000002.000001')
         self.backend.wait(self.submit('claude back','2000000006.000001',messages=messages))
         self.assertEqual(self.runs()[-1]['session'], assistant['session'])
@@ -161,7 +161,7 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
         marker = self.home / 'must-not-exist'
         for scope in ({'channel': 'COTHER'}, {'user': 'UOTHER'}, {'team': 'EOTHER'}):
             with self.subTest(scope=scope):
-                self.backend.wait(self.submit(f'hook $(touch {marker})', **scope))
+                self.backend.wait(self.submit(f'hook one $(touch {marker})', **scope))
                 self.assertEqual(self.runs()[-1]['mode'], 'start')
                 self.assertIn(f'$(touch {marker})', self.runs()[-1]['prompt'])
         self.assertFalse(marker.exists())

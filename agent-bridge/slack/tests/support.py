@@ -180,6 +180,7 @@ class Backend:
         assert c.receive() == {
             "type": "settings",
             "keywords": sorted(self.config["commands"]),
+            "projects": sorted(self.config["projects"]) or ["workspace"],
         }
         return c
 
@@ -213,7 +214,7 @@ def event(**extra):
         "channel": "CTEST",
         "ts": "2000000001.000001",
         "thread_ts": "2000000001.000001",
-        "text": "hook ping",
+        "text": "hook workspace ping",
         "messages": [],
         **extra,
     }

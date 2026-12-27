@@ -113,9 +113,9 @@ print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+pro
             config['commands']['claude'] = {'start':[sys.executable,str(claude)],'resume':[sys.executable,str(claude),'{session_id}']}
             backend = Backend(home, config)
             try:
-                first = backend.request('POST', '/slack/run', event(text='hook one'))['jobs'][0]
+                first = backend.request('POST', '/slack/run', event(text='hook one first'))['jobs'][0]
                 backend.wait(first)
-                second = backend.request('POST', '/slack/run', event(ts='2000000002.000001',text='hook two'))['jobs'][0]
+                second = backend.request('POST', '/slack/run', event(ts='2000000002.000001',text='hook two second'))['jobs'][0]
                 backend.wait(second)
                 self.assertTrue(backend.request('POST', '/slack/claim', {'job':first})['claimed'])
                 scope = {'team':'ETEST','user':'UTEST'}
@@ -138,7 +138,7 @@ print(json.dumps({'session_id':'claude-session','answer':Path.cwd().name+' '+pro
                 self.assertEqual(backend.request('POST', '/slack/run', pair_event), pair)
                 self.assertFalse(backend.request('POST', '/slack/claim', {'job':codex_job})['claimed'])
                 (home/'release').touch()
-                self.assertEqual(backend.wait(claude_job)['answer'], 'one one compare')
+                self.assertEqual(backend.wait(claude_job)['answer'], 'one compare')
                 self.assertTrue(backend.request('POST', '/slack/claim', {'job':claude_job})['claimed'])
                 self.assertTrue(backend.request('POST', '/slack/delivered', {'job':claude_job,'ts':'2000000007.000001'})['ok'])
                 self.assertEqual(backend.request('POST', '/slack/recover', scope)['requests'], [pair])

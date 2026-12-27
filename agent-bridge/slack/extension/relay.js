@@ -23,7 +23,7 @@
         if (!chrome.runtime?.id) return dispose();
         for (const id of active) send("response", { id, ok: false, error: "Extension disconnected. Reconnecting automatically…" });
         active.clear();
-        send("configure", { settings: { keywords: [], error: "Extension disconnected. Reconnecting automatically…" } });
+        send("configure", { settings: { keywords: [], projects: [], error: "Extension disconnected. Reconnecting automatically…" } });
         if (!stopped) retry = setTimeout(connect, Math.min(30000, 1000 * 2 ** Math.min(attempts++, 5)));
       });
       if (status) current.postMessage({ type: "status", status });

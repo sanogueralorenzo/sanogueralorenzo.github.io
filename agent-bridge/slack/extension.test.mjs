@@ -65,7 +65,7 @@ function worker({ token } = {}) {
   });
   return { connectPort, slackStatus, stored, calls, levels, sockets, timers,
     state: value => { state = { job, ...value }; }, override: fn => { fetchOverride = fn; },
-    async ready() { await settle(); const socket = sockets.at(-1); socket.open(); socket.event({ type: 'settings', keywords: ['chat', 'claude'] }); await settle(); return socket; },
+    async ready() { await settle(); const socket = sockets.at(-1); socket.open(); socket.event({ type: 'settings', keywords: ['chat', 'claude'], projects: ['mobile'] }); await settle(); return socket; },
     retry() { const [id, timer] = [...timers].find(([, timer]) => !timer.interval); timers.delete(id); timer.fn(); },
   };
 }
@@ -142,7 +142,7 @@ test('idle connections only send keepalives and Slack status is checked on deman
 test('admission is acknowledged before completion and wait receives pushed results', async () => {
   for (const result of [{ status: 'ready', answer: 'answer' }, { status: 'failed', keyword: 'claude', error: { code: 'auth_required', message: 'Run claude auth login.' } }, { status: 'cancelled' }]) {
     const w = worker(), page = port(); w.connectPort(page); const socket = await w.ready();
-    page.send({ type: 'request', id: 'admit', action: 'run', payload: { text: 'chat ping' } }); await settle();
+    page.send({ type: 'request', id: 'admit', action: 'run', payload: { text: 'chat mobile ping' } }); await settle();
     assert.deepEqual(page.sent.find(value => value.id === 'admit').value, receipt);
     assert.equal(w.calls.filter(c => c.url.includes('/slack/jobs/')).length, 0);
     page.send({ type: 'request', id: 'request', action: 'wait', payload: { job } }); await settle();

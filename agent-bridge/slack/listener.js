@@ -4,7 +4,7 @@
   const page = window;
   page.agentBridgeSlack?.dispose?.();
   const state = { running: false, connected: false, received: 0, replies: 0, pending: 0, error: null, standby: false };
-  let settings = { keywords: [] };
+  let settings = { keywords: [], projects: [] };
   let session, waiting, retry, disposed = false;
   const pending = new Map();
   const timestamp = ts => typeof ts === "string" && /^\d{1,15}\.\d{1,6}$/.test(ts);
@@ -111,13 +111,25 @@
     } while (cursor);
     return [...messages.values()].sort((a, b) => compare(a.ts, b.ts));
   }
-  function acceptedKeyword(event, s) {
+  const prefixKey = word => word && /^[!-~]+$/.test(word) ? word.toLowerCase() : null;
+  function route(event, s) {
     if (event.subtype && event.subtype !== "thread_broadcast" || event.bot_id || event.app_id
       || !/^[CDG][A-Z0-9]+$/.test(event.channel || "") || !timestamp(event.ts) || event.thread_ts && !timestamp(event.thread_ts)
       || Number(event.ts) < s.started || typeof event.text !== "string" || event.text.length > 12000
       || s.sent.has(event.client_msg_id) || s.seen.has(`${event.channel}:${event.ts}`)) return;
     const keyword = event.text.match(/^([!-~]{1,40})\s+\S/)?.[1].toLowerCase();
-    if (keyword && settings.keywords.includes(keyword) && current(s)) return keyword;
+    if (!keyword || !settings.keywords.includes(keyword)) return;
+    const [, second, third, fourth] = event.text.trimEnd().split(/\s+/, 4);
+    const next = prefixKey(second);
+    if (next === "stop" && !third) return { keyword, stop: true };
+    const paired = settings.keywords.includes(next);
+    if (paired && (next === keyword || !third)) return;
+    const project = paired ? prefixKey(third) : next;
+    if (settings.keywords.includes(project)) return;
+    if (settings.projects.includes(project)) {
+      if (!(paired ? fourth : third)) return;
+    } else if (!event.thread_ts || event.thread_ts === event.ts) return;
+    return { keyword, paired };
   }
   async function deliver(s, event, job) {
     const result = await bridge(s, "wait", { job });
@@ -163,6 +175,7 @@
     const submit = async () => {
       const receipt = await admit();
       if (!receipt?.pending || s.jobs.has(receipt.id)) return;
+      if (!recovering) state.received++;
       const { id } = receipt;
       s.jobs.add(id);
       tracked = id;
@@ -213,16 +226,11 @@
     } catch (error) { if (current(s)) { state.error = errorMessage(error); publishStatus(); } }
   }
   function receive(s, event) {
-    const keyword = acceptedKeyword(event, s);
-    if (!keyword) return;
-    const [, second, request] = event.text.trimEnd().split(/\s+/, 3);
-    const paired = /^[!-~]{1,40}$/.test(second || "") && second.toLowerCase() !== keyword
-      && settings.keywords.includes(second.toLowerCase());
-    if (paired && !request) return;
+    const command = route(event, s);
+    if (!command || !current(s)) return;
+    const { keyword, paired, stop } = command;
     remember(s.seen, `${event.channel}:${event.ts}`);
-    const stop = /^\S+\s+stop\s*$/i.test(event.text);
     if (!stop && state.pending >= 100) { state.error = "Queue full. Send the command again later."; publishStatus(); return; }
-    state.received++;
     const payload = {
       team: s.team, user: s.user, channel: event.channel, ts: event.ts,
       thread_ts: event.thread_ts || event.ts, text: event.text, messages: [],
@@ -237,8 +245,12 @@
     const stopped = () => !paired && s.stops.has(scope) && compare(event.ts, s.stops.get(scope)) < 0;
     track(s, event, async () => {
       if (stopped()) return;
-      const after = payload.thread_ts !== event.ts ? (await bridge(s, "history", payload)).after : null;
-      if (stopped()) return;
+      let after = null;
+      if (payload.thread_ts !== event.ts) {
+        const result = await bridge(s, "history", payload);
+        if (!result || stopped()) return;
+        after = result.after;
+      }
       const messages = await history(s, event, after);
       if (stopped()) return;
       return bridge(s, "run", { ...payload, messages, history_after: after });
@@ -328,8 +340,10 @@
   }
   function configure(value) {
     if (!Array.isArray(value?.keywords) || !value.keywords.every(k => typeof k === "string" && /^[!-~]{1,40}$/.test(k))) throw failure("Invalid hook keywords.");
-    const next = { keywords: [...value.keywords], error: value.error || null };
-    const changed = next.keywords.length !== settings.keywords.length || next.keywords.some((key, i) => key !== settings.keywords[i]);
+    if (!Array.isArray(value.projects) || !value.projects.every(key => typeof key === "string" && /^[a-z][a-z0-9_-]*$/.test(key))) throw failure("Invalid Slack projects.");
+    const next = { keywords: [...value.keywords], projects: [...value.projects], error: value.error || null };
+    const changed = ["keywords", "projects"].some(field => next[field].length !== settings[field].length
+      || next[field].some((key, i) => key !== settings[field][i]));
     if (!changed && next.error === settings.error) return;
     const reconnected = settings.error && !next.error;
     if (changed) end();

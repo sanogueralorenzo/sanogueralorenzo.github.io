@@ -82,13 +82,13 @@ function fixture({ manager = locks(), action, failPost = false, recovery = [], t
   vm.runInNewContext(source, { window: page, URLSearchParams, AbortController, AbortSignal, Date: { now: () => 2000000000000 } });
   return { page, calls, sockets, messages, timers, intervals, respond,
     event: (name, value = {}) => { for (const fn of listeners.get(name) || []) fn(value); },
-    configure: (options = {}) => page.agentBridgeSlack.configure({ keywords: ['hook'], ...options }),
+    configure: (options = {}) => page.agentBridgeSlack.configure({ keywords: ['hook'], projects: ['mobile'], ...options }),
     tick: () => { for (const fn of [...timers.values()]) fn(); },
     elapse: ms => { for (const [id, delay] of [...timeouts]) if (delay <= ms) { const fn = timers.get(id); timers.delete(id); timeouts.delete(id); fn(); } },
     token: value => { token = value; },
     posts: () => calls.filter(c => c.method === 'chat.postMessage') };
 }
-const message = (extra = {}) => ({ type: 'message', channel: 'DSELF', user: 'UTEST', ts: '2000000002.000001', text: 'hook ping', ...extra });
+const message = (extra = {}) => ({ type: 'message', channel: 'DSELF', user: 'UTEST', ts: '2000000002.000001', text: 'hook mobile ping', ...extra });
 function receipt(id, { channel, ts, thread_ts = ts } = message(), extra = {}) {
   return { id, jobs: [id], event: { channel, ts, thread_ts }, stop: false, pending: true, ...extra };
 }
@@ -120,7 +120,7 @@ test('a checkpoint allows continuation in a thread too large for full context', 
   assert.equal(calls[0].values.oldest, after);
   const accepted = f.messages.find(m => m.action === 'run').payload;
   assert.equal(accepted.history_after, after);
-  assert.deepEqual(Array.from(accepted.messages, m => m.text), ['Fresh context', 'hook ping']);
+  assert.deepEqual(Array.from(accepted.messages, m => m.text), ['Fresh context', 'hook mobile ping']);
   assert.equal(f.posts().length, 1);
   f.page.agentBridgeSlack.dispose();
 });
@@ -208,10 +208,10 @@ test('only new commands from the signed-in user get a single threaded reply', as
   socket.event({ type: 'hello' });
   for (const extra of [{ user: 'UOTHER' }, { ts: '1999999999.000001' },
     { subtype: 'message_changed' }, { bot_id: 'BTEST' }, { app_id: 'ATEST' },
-    { text: 'unknown ping' }, { text: ' chat ping' }, { text: 'chat ' }]) {
-    socket.event(message({ text: 'chat ping', ...extra }));
+    { text: 'unknown mobile ping' }, { text: ' chat mobile ping' }, { text: 'chat ' }]) {
+    socket.event(message({ text: 'chat mobile ping', ...extra }));
   }
-  const requests = { DSELF: 'Chat\tréponds', CPUBLIC: 'claude ping', GPRIVATE: 'CHAT ping' };
+  const requests = { DSELF: 'Chat\tMobile réponds', CPUBLIC: 'claude mobile ping', GPRIVATE: 'CHAT mobile ping' };
   const channels = Object.keys(requests);
   for (const channel of channels) {
     const command = message({ channel, text: requests[channel] });
@@ -368,7 +368,7 @@ test('paired CLI failures identify each command and clear the eyes acknowledgeme
     if (d.action === 'wait') return { job: d.payload.job, keyword: d.payload.job, error: { code: 'command_failed', message: messageText } };
   } });
   f.configure({ keywords: ['chat', 'claude'] }); await settle();
-  const request = message({ text: 'chat claude review this' });
+  const request = message({ text: 'chat claude mobile review this' });
   f.sockets[0].event(request); f.sockets[0].event(request); await settle();
   assert.deepEqual(f.posts().map(post => post.values.markdown_text), [`⚠️ **chat** ${messageText}`, `⚠️ **claude** ${messageText}`]);
   assert.equal(f.page.agentBridgeSlack.status().error, `claude: ${messageText}`);
