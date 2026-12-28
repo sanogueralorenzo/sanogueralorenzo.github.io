@@ -8,10 +8,23 @@ import { appendProgress, workingReply } from './progress'
 import { markdown } from './format'
 import { appendImages } from './media'
 
-export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnswer = false) {
+type Options = {
+  parent?: Row
+  previous?: HTMLElement
+  sameAnswer?: boolean
+  readOnly?: boolean
+}
+
+export function sameAnswer(row: Row, other: Row) {
+  return row.state === other.state && row.answer === other.answer && row.progress === other.progress &&
+    row.uploadExtension === other.uploadExtension && row.images.length === other.images.length &&
+    row.images.every((kind, i) => kind === other.images[i])
+}
+
+export function message(row: Row, { parent, previous, sameAnswer, readOnly }: Options) {
   const { id, answer, approval } = row
   const article = el('article')
-  article.id = 'm-' + id
+  article.id = (readOnly ? 'h-' : 'm-') + id
   const call = (action: 'stop' | 'approve' | 'dismissSteer', fields: object = {}) =>
     api(action, { key: id, turn: row.turn, ...fields })
   appendPrompt(article, row, parent, previous)
@@ -23,7 +36,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     appendImages(body, row, 'generated')
     article.append(body)
   }
-  const stop = row.canStop && row.state === 'working' ? button('Stop', () => call('stop'), Square) : null
+  const stop = !readOnly && row.canStop && row.state === 'working' ? button('Stop', () => call('stop'), Square) : null
   if (stop) {
     stop.className = 'stop'
     if (!approval) article.append(stop)
@@ -31,25 +44,28 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   if (row.error) article.append(el('p', 'error', row.error))
   if (approval) {
     const panel = el('div', 'panel approval')
-    const allow = button('Allow', () => call('approve', { approvalId: approval.id, allow: true }))
-    allow.className = 'primary'
-    const choices = el('div', 'choices')
-    if (stop) choices.append(stop)
-    choices.append(button('Decline', () => call('approve', { approvalId: approval.id, allow: false })), allow)
-    panel.append(el('strong', '', 'Allow this action?'), el('pre', '', approval.text), choices)
+    panel.append(el('strong', '', readOnly ? 'Waiting for approval' : 'Allow this action?'), el('pre', '', approval.text))
+    if (!readOnly) {
+      const allow = button('Allow', () => call('approve', { approvalId: approval.id, allow: true }))
+      allow.className = 'primary'
+      const choices = el('div', 'choices')
+      if (stop) choices.append(stop)
+      choices.append(button('Decline', () => call('approve', { approvalId: approval.id, allow: false })), allow)
+      panel.append(choices)
+    }
     article.append(panel)
   } else if (!working && row.state !== 'ready') {
     const state = el('div', 'state')
     state.setAttribute('role', 'status')
     const label = row.state === 'stopped' ? 'Stopped' : row.state === 'reconnecting' ? 'Reconnecting' : 'Couldn’t finish'
     state.append(el('span', row.state, label))
-    if (row.state === 'stopped' && row.turn)
+    if (!readOnly && row.state === 'stopped' && row.turn)
       state.append(
         button('Continue', () => deliver({ key: id, text: 'Continue.' }), Play, true),
       )
     article.append(state)
   }
-  if (row.recovery) {
+  if (!readOnly && row.recovery) {
     const data = { key: id, recoveryId: row.recovery.id }
     const panel = el('div', 'panel')
     panel.append(

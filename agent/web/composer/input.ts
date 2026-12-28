@@ -6,7 +6,7 @@ export function submits(event: KeyboardEvent) {
 }
 
 function canCompose() {
-  return !dialog.open && !document.querySelector(':popover-open') && !$('#compose').hidden
+  return !document.querySelector(':modal, :popover-open') && !$('#compose').hidden
 }
 
 function focusOnTyping(event: KeyboardEvent, text: HTMLTextAreaElement) {

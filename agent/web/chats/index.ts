@@ -1,3 +1,4 @@
+import { historyDialog, openHistory, renderHistory } from '../conversation/history'
 import { inTimeline, locked } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { destination } from './destination'
@@ -5,16 +6,16 @@ import { suggestions } from './suggestions'
 import { api } from '../connection'
 import type { Chats, Row } from './types'
 import { withProgress } from '../conversation/progress'
-import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from '../composer'
+import { followChat, initComposer, newChatRoute, selectedSession } from '../composer'
 import { renderActivity } from '../conversation/activity'
-import { renderConversation, renderProgress, renderSending } from '../conversation'
+import { renderSending, showConversation } from '../conversation'
 import { showReference } from '../conversation/prompt'
 import { $, dialog, toast } from '../ui'
 import { watch, type Updates } from './watch'
 import { openChats } from './directory'
 import { navigation } from './navigation'
 import { openModels } from './models'
-import { markVisibleRead, updateUnread } from './unread'
+import { updateUnread } from './unread'
 
 function updatedRow({ current, progress }: Partial<Updates>, previous?: Row): Row | undefined {
   if (progress && previous?.id === progress.id) return withProgress(previous, progress)
@@ -33,9 +34,6 @@ export function startChats(params: URLSearchParams) {
   const showDestination = () => display(state.current, feed.thread(selectedSession()))
   const suggest = suggestions(read)
   let all = inTimeline()
-  dialog.addEventListener('close', () => {
-    if (!all) markVisibleRead(state.current)
-  })
 
   function draftChanged() {
     renderSending()
@@ -71,7 +69,7 @@ export function startChats(params: URLSearchParams) {
   function locate() {
     if (!state.destinations || !attention || document.hidden) return
     const row = state.rows.find(r => r.id === attention)
-    if (row && row.session !== state.current?.session && !newChatRoute() && !$('#compose').hidden) selectChat(row.session)
+    if (row && row.session !== state.current?.session && !newChatRoute() && !$('#compose').hidden) openHistory(row.session)
     else void showReference(attention).catch(toast)
     attention = null
   }
@@ -96,7 +94,6 @@ export function startChats(params: URLSearchParams) {
     const changed = force || !!data.current || current?.session !== previous?.session
     const directoryChanged = data.recent || data.pins || data.destinations ||
       current?.session !== previous?.session || current?.title !== previous?.title
-    if (changed && !all) markVisibleRead(current)
     if (changed || directoryChanged) renderNavigation(previous)
     if (directoryChanged) refreshList?.()
     if (changed) {
@@ -105,19 +102,31 @@ export function startChats(params: URLSearchParams) {
       void suggest()
     }
     if (all) feed.render(data, current)
-    else if (changed) renderConversation(current, previous, force)
-    else if (data.progress && current && retained) renderProgress(current, retained)
+    else showConversation()
     if (data.activity || !current) renderActivity(current, data.activity)
     locate()
   }
 
-  const subscribe = watch(render)
+  let reading: Row | undefined
+  const subscribe = watch(data => {
+    if (!historyDialog.open) return render(data)
+    if (!data.current && !data.progress && !data.destinations) return
+    const previous = reading
+    reading = updatedRow(data, previous)
+    renderHistory(reading, previous, !!data.progress)
+  })
+  historyDialog.ontoggle = () => {
+    reading = undefined
+    subscribe()
+    if (!historyDialog.open) feed.schedule()
+  }
   void initComposer(params.get('share'), () => {
     const switched = all !== inTimeline()
     all = inTimeline()
     if (switched) {
       feed.clear()
-      renderConversation(undefined, state.current, true)
+      $('#transcript').replaceChildren()
+      $('#jump').hidden = true
       state = { ...state, current: undefined }
     }
     if (switched || !state.current || state.current.session !== selectedSession()) subscribe()

@@ -12,7 +12,7 @@
 .source button:first-child, .reply-target {
   min-width: 0;
 }
-.source button:last-child, #destination button:last-child {
+.source button:last-child, #destination button:last-child:not(:only-child) {
   width: var(--hit);
   flex: none;
 }
@@ -26,10 +26,6 @@
 #destination > :first-child {
   color: var(--ink);
   flex: none;
-}
-#destination > .thread-name {
-  color: var(--sub);
-  font-size: 13px;
 }
 #destination .reply-target {
   margin-left: auto;

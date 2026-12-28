@@ -1,4 +1,4 @@
-import { inTimeline } from '../composer/drafts'
+import { historySession } from '../conversation/history'
 import { events, post } from '../connection'
 import type { Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
@@ -24,7 +24,9 @@ export type Updates = {
 }
 
 function selection() {
-  return selectedSession() ?? (newChatRoute() ? '' : undefined)
+  const reading = historySession()
+  const session = reading ?? selectedSession() ?? (newChatRoute() ? '' : undefined)
+  return { session, timeline: !reading && session !== '' }
 }
 
 export function watch(update: (changes: Updates) => void) {
@@ -35,6 +37,7 @@ export function watch(update: (changes: Updates) => void) {
     banner.hidden = !value
   }
   let controller: AbortController | undefined
+  let target = selection()
   let tries = 0
   let retry = 0
   function sleep() {
@@ -45,6 +48,8 @@ export function watch(update: (changes: Updates) => void) {
   async function connect() {
     sleep()
     if (document.hidden || !navigator.onLine) return
+    target = selection()
+    const reading = historySession()
     const active = new AbortController()
     controller = active
     let timer = 0
@@ -54,7 +59,7 @@ export function watch(update: (changes: Updates) => void) {
     }
     try {
       heartbeat()
-      const response = await post('watch', { session: selection(), timeline: inTimeline() }, active.signal)
+      const response = await post('watch', target, active.signal)
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
       if (version && version !== document.documentElement.dataset.version) {
@@ -64,6 +69,7 @@ export function watch(update: (changes: Updates) => void) {
       }
       for await (const data of events<Updates>(response, heartbeat)) {
         if (active.signal.aborted) return
+        if (reading !== historySession()) continue
         tries = 0
         if (!data.active) clearTimeout(timer)
         status(data.problem || '')
@@ -89,6 +95,8 @@ export function watch(update: (changes: Updates) => void) {
   document.addEventListener('visibilitychange', connect)
   void connect()
   return () => {
+    const next = selection()
+    if (controller && target.timeline === next.timeline && target.session === next.session) return
     tries = 0
     void connect()
   }

@@ -1,4 +1,4 @@
-import { $, dialog } from '../ui'
+import { $ } from '../ui'
 import { call, type CallTarget } from './call'
 import { record } from './record'
 
@@ -34,7 +34,7 @@ export async function capture(mode: Mode, target: CallTarget) {
     if (capturing) controller.abort()
   }
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !dialog.open) hide()
+    if (event.key === 'Escape' && !document.querySelector(':modal')) hide()
   }, { signal })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && mode !== 'call') hide()

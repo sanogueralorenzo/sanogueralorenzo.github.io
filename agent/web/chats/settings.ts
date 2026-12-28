@@ -1,9 +1,8 @@
+import { openHistory } from '../conversation/history'
 import { Clock3, LogOut, Pin, PinOff, RefreshCw } from 'lucide'
 import { api, forget } from '../connection'
 import type { Chats, ChangePin, Row } from './types'
-import { selectChat } from '../composer'
 import { hasParkedDrafts } from '../composer/drafts'
-import { bottom } from '../conversation/scroll'
 import { button, confirmAction, dialog, el, sheet, toast } from '../ui'
 import { notifications } from './notifications'
 
@@ -23,10 +22,9 @@ function pinAction({ session, id }: Row, pinned: boolean, change: ChangePin) {
 export function openSettings(read: () => Chats, change: ChangePin) {
   const { rows, current, computer, pins } = read()
   function latestChat() {
-    const { rows, current } = read()
+    const { rows } = read()
     dialog.close()
-    if (rows[0] && current?.session !== rows[0].session) selectChat(rows[0].session)
-    else bottom()
+    if (rows[0]) openHistory(rows[0].session)
   }
   const disconnect = button(
     'Disconnect this device',

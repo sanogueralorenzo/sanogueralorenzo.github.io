@@ -1,5 +1,6 @@
+import { openHistory } from '../conversation/history'
 import { Clock3, Pencil, createElement } from 'lucide'
-import { newChat, selectChat } from '../composer'
+import { newChat } from '../composer'
 import { hasDraft, newDrafts } from '../composer/drafts'
 import { button, dialog, el } from '../ui'
 import { projectLabel, threadButton } from './labels'
@@ -19,8 +20,9 @@ export function age(updated: number) {
 export function shortcut(item: Chat, current?: Row) {
   const open = threadButton(item.key, item, () => {
     dialog.close()
-    selectChat(item.key)
+    openHistory(item.key)
   })
+  open.ariaHasPopup = 'dialog'
   open.dataset.focusKey = 'chat:' + item.key
   if (item.key === current?.session) open.setAttribute('aria-current', 'true')
   const meta = el('small', 'chat-meta')

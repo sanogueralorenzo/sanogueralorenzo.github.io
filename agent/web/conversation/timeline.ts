@@ -9,7 +9,7 @@ import { compactReplies } from './replies'
 import { showConversation } from './index'
 import { followLatest, updateScroll } from './scroll'
 import { updateProgress, withProgress, type Progress } from './progress'
-import { message } from './messages'
+import { message, sameAnswer } from './messages'
 import { groupTurns, heading, type Entry } from './bubbles'
 
 function content(row: Row, body: Row) {
@@ -27,7 +27,7 @@ export function timeline() {
 
   function visible() {
     frame = 0
-    if (document.hidden || dialog.open || !inTimeline()) return
+    if (document.hidden || document.querySelector(':modal') || !inTimeline()) return
     const bounds = main.getBoundingClientRect()
     let incoming: Row | undefined
     for (const { row, response } of entries.values()) {
@@ -81,16 +81,14 @@ export function timeline() {
         return
       }
     }
-    const same = old && old.row.state === row.state && old.row.answer === row.answer &&
-      old.row.progress === row.progress && old.row.uploadExtension === row.uploadExtension &&
-      old.row.images.length === row.images.length && row.images.every((kind, i) => kind === old.row.images[i])
+    const same = old && sameAnswer(row, old.row)
     if (same && old.row.state === 'ready' && old.row.title === row.title &&
         old.row.project === row.project && old.row.recovery?.id === row.recovery?.id &&
         old.row.progressCount === row.progressCount && old.row.deferred === row.deferred) {
       old.row = row
       return
     }
-    const response = message(row, entries.get(row.parent)?.row, old?.response, same)
+    const response = message(row, { parent: entries.get(row.parent)?.row, previous: old?.response, sameAnswer: same })
     if (old?.row.deferred) nearby.unobserve(response)
     const entry = { row, response, header: heading(row) }
     entries.set(row.id, entry)

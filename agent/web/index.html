@@ -34,10 +34,9 @@
         <h1>What can I do for you?</h1>
         <button id="choose-project" hidden></button>
       </section>
-      <section id="conversation" aria-label="Current chat" hidden>
+      <section id="conversation" aria-label="All chats" hidden>
         <div id="timeline" hidden></div>
-        <div id="past"></div>
-        <div id="current"></div>
+        <div id="transcript"></div>
         <div id="sending" role="status" hidden><div class="waiting">Sending…</div></div>
       </section>
     </main>
@@ -69,7 +68,19 @@
     </footer>
     <div id="chat-actions" class="composer-menu" popover role="group" aria-label="Chat actions"></div>
     <div id="attachment-actions" class="composer-menu" popover></div>
-    <dialog aria-labelledby="sheet-title"><div id="sheet"></div><div id="notice" role="alert" hidden></div></dialog>
+    <dialog id="sheet-dialog" aria-labelledby="sheet-title"><div id="sheet"></div><div id="notice" role="alert" hidden></div></dialog>
+    <dialog id="history" aria-labelledby="history-title">
+      <div id="exchanges" tabindex="0" autofocus aria-label="Chat history">
+        <button id="earlier" hidden>Earlier messages</button>
+        <div id="past"></div>
+        <div id="latest"></div>
+      </div>
+      <div id="history-bar">
+        <button id="close-history" aria-label="Close"></button>
+        <h2 id="history-title"></h2>
+        <button id="reply-history">Reply</button>
+      </div>
+    </dialog>
     <div id="toast" role="alert" hidden></div>
   </body>
 </html>

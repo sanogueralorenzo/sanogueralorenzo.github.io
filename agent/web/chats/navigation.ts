@@ -1,7 +1,7 @@
 import { MessagesSquare, Search, Settings } from 'lucide'
 import type { Chats, ChangePin, Row, Shortcut } from './types'
 import { call, newChatRoute, selectedSession } from '../composer'
-import { $, button, dialog, el, icon } from '../ui'
+import { $, button, el, icon } from '../ui'
 import { threadControls } from './thread'
 import { isUnread } from './unread'
 import { newChatControls } from './newChat'
@@ -39,7 +39,7 @@ export function navigation(read: () => Chats, openChats: (search?: boolean) => v
   }
   document.addEventListener('keydown', event => {
     if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return
-    if (dialog.open || !switchChat.getClientRects().length) return
+    if (document.querySelector(':modal') || !switchChat.getClientRects().length) return
     event.preventDefault()
     document.querySelector<HTMLElement>('.composer-menu:popover-open')?.hidePopover()
     openChats(true)

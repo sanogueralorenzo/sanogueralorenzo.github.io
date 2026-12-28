@@ -1,7 +1,8 @@
+import { openHistory } from './history'
 import { ArrowUpRight, History, Reply, createElement } from 'lucide'
 import { identity } from '../chats/labels'
 import type { Row } from '../chats/types'
-import { replyTo, selectChat } from '../composer'
+import { replyTo } from '../composer'
 import { button, el } from '../ui'
 
 export type Entry = {
@@ -12,9 +13,10 @@ export type Entry = {
 
 export function heading(row: Row) {
   const header = el('div', 'source')
-  const open = button('', () => selectChat(row.session))
+  const open = button('', () => openHistory(row.session))
   open.append(...identity(row.session, row, row.text), createElement(ArrowUpRight))
-  open.title = 'Open chat · ' + (row.title || open.textContent)
+  open.ariaHasPopup = 'dialog'
+  open.title = 'Chat history · ' + (row.title || open.textContent)
   const reply = button('Reply', () => replyTo(row.session), Reply)
   reply.ariaDescription = open.textContent
   header.append(open, reply)

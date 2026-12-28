@@ -5,9 +5,7 @@ type Draft = {
   text: string
   session?: string
   route?: Route
-  detail?: boolean
   reply?: boolean
-  origin?: string
   picking?: boolean
   file?: File
   request?: string
@@ -30,12 +28,12 @@ function destination({ route, session }: Draft) {
   return route ? routeKey(route) : session
 }
 
-export function inTimeline(d = draft) {
-  return !d.route && !d.detail
+export function inTimeline() {
+  return !draft.route
 }
 
-function slot(d: Draft) {
-  return inTimeline(d) ? 'all' : destination(d)
+function slot(route?: Route) {
+  return route ? routeKey(route) : 'all'
 }
 
 export function locked(d = draft) {
@@ -46,31 +44,21 @@ function unsent(d: Draft) {
   return !!(d.text || d.file || d.picking || d.recording || d.sending)
 }
 
-export function switchDraft(target: string | Route | undefined) {
-  const from = slot(draft)
-  const next = typeof target === 'object' ? { route: target, text: '' } : { session: target, detail: !!target, text: '' }
-  const to = slot(next)
-  const origin = draft.origin ?? (draft.detail ? draft.session : undefined)
-  if (from && unsent(draft)) parked.set(from, draft)
-  draft = (to && parked.get(to)) || next
-  if (to) parked.delete(to)
-  if (draft.route) draft.origin = origin
+export function switchDraft(route?: Route) {
+  if (unsent(draft)) parked.set(slot(draft.route), draft)
+  const key = slot(route)
+  draft = parked.get(key) ?? { route, text: '' }
+  parked.delete(key)
 }
 
 export function bindSession(owner: Draft, session?: string) {
-  if (owner.route) owner.detail = true
   owner.session = session
   owner.route = undefined
-  owner.origin = undefined
-}
-
-function draftFor(session: string) {
-  return draft.session === session ? draft : parked.get(session)
 }
 
 export function hasDraft(session: string) {
-  const entry = draftFor(session)
-  return !!(entry?.text || entry?.file)
+  const entry = draft.session === session ? draft : parked.get('all')
+  return entry?.session === session && !!(entry.text || entry.file)
 }
 
 export function newDrafts() {
@@ -94,36 +82,23 @@ export function hasParkedDrafts() {
 }
 
 export function finishSend(owner: Draft, session: string | undefined, sent: Pick<Draft, 'text' | 'file'>) {
-  const key = slot(owner)
+  const visible = owner === draft
+  const key = slot(owner.route)
   if (owner.text === sent.text) owner.text = ''
   if (owner.file === sent.file) owner.file = undefined
   owner.request = undefined
   owner.sending = undefined
-  if (inTimeline(owner)) {
-    if (!owner.text && !owner.file) {
-      owner.reply = false
-      if (parked.get('all') === owner) parked.delete('all')
-    }
-    owner.session ??= session
-    return draft === owner
+  if (!unsent(owner)) {
+    owner.reply = false
+    if (parked.get(key) === owner) parked.delete(key)
+    if (visible && (owner.route || parked.has('all'))) switchDraft()
+  } else if (owner.route && session) {
+    if (parked.get(key) === owner) parked.delete(key)
+    bindSession(owner, session)
+    if (!visible) parked.set('all', owner)
   }
-  if (owner.route && !owner.origin && draft === owner && !unsent(owner)) {
-    switchDraft(undefined)
-    return true
-  }
-  const existing = session && session !== key ? draftFor(session) : undefined
-  const occupied = existing && unsent(existing)
-  const followUp = unsent(owner)
-  if (occupied && followUp) return draft === owner
-  if (key && parked.get(key) === owner) parked.delete(key)
-  bindSession(owner, session)
-  if (draft === owner || (draft === existing && !occupied)) {
-    draft = occupied ? existing : owner
-    if (session) parked.delete(session)
-    return true
-  }
-  if (session && followUp) parked.set(session, owner)
-  return false
+  owner.session ??= session
+  return visible
 }
 
 let cached: { file: File; chat: string } | undefined
@@ -141,8 +116,8 @@ export async function restoreFile() {
 }
 
 export function saveDraft() {
-  const { text, session, route, request, file, detail, reply, origin } = draft
-  localStorage.draft = JSON.stringify({ text, session, route, request, detail, reply, origin })
+  const { text, session, route, request, file, reply } = draft
+  localStorage.draft = JSON.stringify({ text, session, route, request, reply })
   if (!window.caches) return
   const chat = destination(draft) || ''
   if (cached?.file === file && (!file || cached?.chat === chat)) return

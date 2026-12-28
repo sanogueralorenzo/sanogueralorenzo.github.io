@@ -148,7 +148,7 @@ main:focus-visible {
   max-width: 430px;
 }
 #pair p,
-dialog p {
+dialog:not(#history) p {
   color: var(--sub);
 }
 #pair form {

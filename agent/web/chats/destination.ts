@@ -1,7 +1,8 @@
 import { ArrowLeft, Reply, X, createElement } from 'lucide'
-import { allChats, clearReply, selectChat } from '../composer'
+import { allChats, clearReply } from '../composer'
+import { openHistory } from '../conversation/history'
 import { currentDraft, inTimeline, locked } from '../composer/drafts'
-import { $, button, el } from '../ui'
+import { $, button } from '../ui'
 import { identity } from './labels'
 import type { Row, Thread } from './types'
 
@@ -10,9 +11,9 @@ export function destination(openChats: () => void) {
   const back = button('All chats', allChats, ArrowLeft, true)
   const browse = button('All chats', openChats)
   const clear = button('Cancel reply', clearReply, X)
-  const target = button('', () => selectChat(currentDraft().session!))
+  const target = button('', () => openHistory(currentDraft().session!))
+  target.ariaHasPopup = 'dialog'
   target.className = 'reply-target'
-  const name = el('span', 'thread-name')
   const direction = createElement(Reply)
   let previous: Thread | undefined
   let session: string | undefined
@@ -23,7 +24,7 @@ export function destination(openChats: () => void) {
     const all = inTimeline()
     if (all !== timeline) {
       timeline = all
-      bar.replaceChildren(...(all ? [browse, target, clear] : [back, name]))
+      bar.replaceChildren(...(all ? [browse, target, clear] : [back]))
     }
     const row = current?.session === draft.session ? current : fallback
     if (session !== draft.session || previous?.title !== row?.title || previous?.project !== row?.project) {
@@ -32,13 +33,12 @@ export function destination(openChats: () => void) {
       if (row && session) {
         target.replaceChildren(direction, ...identity(session, row))
         target.ariaLabel = target.title = 'Replying to ' + target.textContent
-        name.textContent = target.textContent
       }
     }
     bar.inert = !!draft.recording
     bar.hidden = all && !draft.session && !row
     bar.classList.toggle('locked', locked())
-    target.hidden = name.hidden = !row || !session
+    target.hidden = !row || !session
     clear.hidden = !draft.reply
   }
 }

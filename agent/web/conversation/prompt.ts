@@ -17,7 +17,7 @@ function previewText(text: string) {
 }
 
 export async function showReference(id: string, quote = '') {
-  const original = document.getElementById('m-' + id)
+  const original = document.getElementById((document.querySelector('#history:modal') ? 'h-' : 'm-') + id)
   if (original) {
     const earlier = original.closest<HTMLDetailsElement>('.earlier-turns')
     if (earlier) earlier.open = true

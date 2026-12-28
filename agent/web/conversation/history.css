@@ -1,0 +1,71 @@
+#history {
+  width: 100%;
+  max-width: none;
+  height: var(--screen);
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top);
+}
+#history[open] {
+  display: flex;
+  flex-direction: column;
+}
+#exchanges,
+#history-bar {
+  width: min(100%, var(--width));
+  margin-inline: auto;
+}
+#exchanges {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  outline: none;
+  padding: 8px 17px 20px;
+}
+#earlier {
+  display: block;
+  margin: 0 auto;
+}
+#past article {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+#history-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--edge);
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+#history-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  margin: 0 auto 0 0;
+  font-size: var(--label);
+}
+#history-title img {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+#close-history,
+#reply-history {
+  min-height: 44px;
+  flex: none;
+  border-radius: 24px;
+}
+#close-history {
+  width: 44px;
+}
+#reply-history {
+  background: var(--muted);
+  padding-inline: 14px;
+  color: var(--ink);
+  --icon-size: var(--icon-small);
+}

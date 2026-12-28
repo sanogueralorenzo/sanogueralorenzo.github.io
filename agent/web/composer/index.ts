@@ -37,7 +37,7 @@ function changed() {
   draft.text = text.value
   refresh()
 }
-function openDraft(target: string | Route | undefined) {
+function openDraft(target?: Route) {
   endCall()
   switchDraft(target)
   showDraft()
@@ -61,7 +61,7 @@ export function followChat(row?: Row) {
   }
 }
 export function allChats() {
-  openDraft(undefined)
+  openDraft()
 }
 export function followIncoming(session: string) {
   const draft = currentDraft()
@@ -71,8 +71,12 @@ export function followIncoming(session: string) {
   targetChanged()
 }
 export function replyTo(session: string, clearText = false) {
+  if (currentDraft().sending || $('#compose').hidden) return
+  if (!inTimeline()) {
+    switchDraft()
+    showDraft()
+  }
   const draft = currentDraft()
-  if (!inTimeline() || draft.sending || $('#compose').hidden) return
   draft.session = session
   draft.reply = true
   draft.request = undefined
@@ -84,9 +88,6 @@ export function replyTo(session: string, clearText = false) {
 export function clearReply() {
   currentDraft().reply = false
   refresh()
-}
-export function selectChat(session: string) {
-  openDraft(session)
 }
 export function newChat(route: Route) {
   openDraft(route)
@@ -180,7 +181,7 @@ export async function initComposer(share: string | null, onTarget: () => void, o
     if (!$('#compose').hidden) void submit()
   }
   text.oninput = changed
-  bindInput(text, submit, () => openDraft(currentDraft().origin), files.attach)
+  bindInput(text, submit, allChats, files.attach)
   const owner = currentDraft()
   owner.picking = true
   try {
