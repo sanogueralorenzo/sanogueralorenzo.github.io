@@ -156,7 +156,7 @@ impl Access {
             }
             _ => {
                 let origin = if target == Some("--tailscale") {
-                    crate::service::address().await?
+                    crate::tailscale::address().await?
                 } else {
                     "http://127.0.0.1:4188".into()
                 };

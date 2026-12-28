@@ -12,6 +12,7 @@ mod server;
 mod service;
 mod sessions;
 mod sharing;
+mod tailscale;
 mod turn;
 mod voice;
 
