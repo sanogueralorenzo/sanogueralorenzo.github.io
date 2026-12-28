@@ -1,14 +1,15 @@
 :root {
   color-scheme: light dark;
+  background: var(--paper);
   -webkit-tap-highlight-color: transparent;
-  --paper: #fffefa;
-  --ink: #25251f;
-  --sub: #706e65;
-  --muted: #f5f4ed;
-  --edge: #e6e4db;
+  --paper: #fff;
+  --ink: #1f2328;
+  --sub: #59636e;
+  --muted: #f6f8fa;
+  --edge: #d1d9e0;
   --accent: #0b57d0;
   --danger: light-dark(#be321f, #ffb4ab);
-  --lift: #1e20100d;
+  --lift: #1f23280d;
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --caption: 0.75rem;
   --label: 0.875rem;
@@ -22,11 +23,11 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #1d1d1a;
-    --ink: #f5f2e9;
-    --sub: #b8b6ab;
-    --muted: #292924;
-    --edge: #3e3d36;
+    --paper: #000;
+    --ink: #f0f6fc;
+    --sub: #9198a1;
+    --muted: #151b23;
+    --edge: #3d444d;
     --accent: #a8c7fa;
     --lift: #0003;
   }
@@ -244,12 +245,12 @@ dialog {
   width: min(420px, calc(100% - 24px));
   max-height: calc(var(--screen) - 32px);
   overflow-wrap: anywhere;
-  box-shadow: 0 16px 60px #16130f1c;
+  box-shadow: 0 16px 60px #0104091c;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 dialog::backdrop {
-  background: #14140f4d;
+  background: #0104094d;
   backdrop-filter: blur(3px);
 }
 .choices {

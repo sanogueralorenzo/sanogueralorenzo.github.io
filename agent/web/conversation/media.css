@@ -82,7 +82,7 @@
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: #101010f5;
+  background: #000;
   cursor: zoom-out;
 }
 .full-image img {
@@ -91,7 +91,7 @@
   object-fit: contain;
 }
 .inline-media video {
-  background: #141414;
+  background: #000;
 }
 .inline-media .play-video {
   position: relative;

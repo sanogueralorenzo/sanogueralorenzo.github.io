@@ -108,7 +108,7 @@
   background: var(--paper);
   border: 1px solid var(--edge);
   border-radius: 22px;
-  box-shadow: 0 4px 22px #16130f1f;
+  box-shadow: 0 4px 22px #0104091f;
   overscroll-behavior: contain;
 }
 #attachment-actions {
