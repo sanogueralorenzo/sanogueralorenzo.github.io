@@ -126,8 +126,9 @@ internal fun AppPickerScreen(
 @Composable
 private fun AppToggle(label: String, selected: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
-        headlineContent = { Text(label) },
         trailingContent = { Switch(checked = selected, onCheckedChange = null) },
         modifier = Modifier.toggleable(selected, role = Role.Switch, onValueChange = onChange),
-    )
+    ) {
+        Text(label)
+    }
 }

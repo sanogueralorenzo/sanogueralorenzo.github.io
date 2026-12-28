@@ -232,7 +232,6 @@ internal fun SettingsScreen(settings: AlertSettings, band: FitbitAir) {
             item {
                 AirSection("Incoming calls") {
                     ListItem(
-                        headlineContent = { Text("Phone calls") },
                         supportingContent = { Text("Default phone app") },
                         leadingContent = { Icon(Icons.Outlined.Call, contentDescription = null) },
                         trailingContent = { Switch(checked = preferences.phoneCalls, onCheckedChange = null) },
@@ -242,7 +241,9 @@ internal fun SettingsScreen(settings: AlertSettings, band: FitbitAir) {
                             onValueChange = settings::setPhoneCalls,
                         ),
                         colors = transparentListColors(),
-                    )
+                    ) {
+                        Text("Phone calls")
+                    }
                     AirDivider()
                     ActionRow(
                         title = "App calls",
@@ -288,11 +289,12 @@ internal fun SettingsScreen(settings: AlertSettings, band: FitbitAir) {
                         )
                     } else {
                         ListItem(
-                            headlineContent = { Text("Favorite callers only") },
                             supportingContent = { Text("Air follows your phone’s Do Not Disturb and silent channels.") },
                             leadingContent = { Icon(Icons.Outlined.StarOutline, contentDescription = null) },
                             colors = transparentListColors(),
-                        )
+                        ) {
+                            Text("Favorite callers only")
+                        }
                     }
                 }
             }
@@ -359,13 +361,14 @@ private fun AirSection(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun ActionRow(title: String, detail: String, icon: ImageVector, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(title) },
         supportingContent = { Text(detail) },
         leadingContent = { Icon(icon, contentDescription = null) },
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
         colors = transparentListColors(),
-    )
+    ) {
+        Text(title)
+    }
 }
 
 @Composable
