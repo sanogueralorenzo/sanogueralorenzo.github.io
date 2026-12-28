@@ -64,7 +64,7 @@ function promptText(text: string) {
   return node
 }
 
-export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnswer = false) {
+export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnswer = false, prompts = previous) {
   const { id, text, answer, approval } = row
   const article = el('article')
   article.id = 'm-' + id
@@ -81,13 +81,13 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     bubble.append(reference)
   }
   if (row.uploaded)
-    bubble.append(previous?.querySelector('.bubble .attachment') || fileLink(id, '', row.file))
+    bubble.append(prompts?.querySelector('.bubble .attachment') || fileLink(id, '', row.file))
   else if (row.file) bubble.append(el('small', '', row.file))
   for (const [index, kind] of row.images.entries()) {
-    if (kind === 'upload') bubble.append(nativeImage(id, index, previous))
+    if (kind === 'upload') bubble.append(nativeImage(id, index, prompts))
   }
   if (text) {
-    const prompt = previous?.querySelector<HTMLElement>('.prompt, .prompt-media')
+    const prompt = prompts?.querySelector<HTMLElement>('.prompt, .prompt-media')
     bubble.append(prompt && (prompt.dataset.url ?? prompt.textContent) === text ? prompt : promptText(text))
   }
   if (bubble.childElementCount) article.append(bubble)

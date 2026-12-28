@@ -5,7 +5,10 @@ type Draft = {
   text: string
   session?: string
   route?: Route
+  detail?: boolean
+  reply?: boolean
   origin?: string
+  picking?: boolean
   file?: File
   request?: string
   sending?: boolean
@@ -27,15 +30,27 @@ function destination({ route, session }: Draft) {
   return route ? routeKey(route) : session
 }
 
+export function inTimeline(d = draft) {
+  return !d.route && !d.detail
+}
+
+function slot(d: Draft) {
+  return inTimeline(d) ? 'all' : destination(d)
+}
+
+export function locked(d = draft) {
+  return !!(d.reply || unsent(d))
+}
+
 function unsent(d: Draft) {
-  return !!(d.text || d.file || d.recording || d.sending)
+  return !!(d.text || d.file || d.picking || d.recording || d.sending)
 }
 
 export function switchDraft(target: string | Route | undefined) {
-  const from = destination(draft)
-  const next = typeof target === 'object' ? { route: target, text: '' } : { session: target, text: '' }
-  const to = destination(next)
-  const origin = draft.origin ?? draft.session
+  const from = slot(draft)
+  const next = typeof target === 'object' ? { route: target, text: '' } : { session: target, detail: !!target, text: '' }
+  const to = slot(next)
+  const origin = draft.origin ?? (draft.detail ? draft.session : undefined)
   if (from && unsent(draft)) parked.set(from, draft)
   draft = (to && parked.get(to)) || next
   if (to) parked.delete(to)
@@ -43,6 +58,7 @@ export function switchDraft(target: string | Route | undefined) {
 }
 
 export function bindSession(owner: Draft, session?: string) {
+  if (owner.route) owner.detail = true
   owner.session = session
   owner.route = undefined
   owner.origin = undefined
@@ -77,24 +93,24 @@ export function hasParkedDrafts() {
   return [...parked.values()].some(unsent)
 }
 
-export function followSession(session: string) {
-  if (draft.session || draft.route) return false
-  const pending = unsent(draft)
-  if (!pending && parked.has(session)) {
-    switchDraft(session)
-    return true
-  }
-  draft.session = session
-  if (pending) saveDraft()
-  return false
-}
-
 export function finishSend(owner: Draft, session: string | undefined, sent: Pick<Draft, 'text' | 'file'>) {
-  const key = destination(owner)
+  const key = slot(owner)
   if (owner.text === sent.text) owner.text = ''
   if (owner.file === sent.file) owner.file = undefined
   owner.request = undefined
   owner.sending = false
+  if (inTimeline(owner)) {
+    if (!owner.text && !owner.file) {
+      owner.reply = false
+      if (parked.get('all') === owner) parked.delete('all')
+    }
+    owner.session ??= session
+    return draft === owner
+  }
+  if (owner.route && !owner.origin && draft === owner && !unsent(owner)) {
+    switchDraft(undefined)
+    return true
+  }
   const existing = session && session !== key ? draftFor(session) : undefined
   const occupied = existing && unsent(existing)
   const followUp = unsent(owner)
@@ -125,8 +141,8 @@ export async function restoreFile() {
 }
 
 export function saveDraft() {
-  const { text, session, route, request, file } = draft
-  localStorage.draft = JSON.stringify({ text, session, route, request })
+  const { text, session, route, request, file, detail, reply, origin } = draft
+  localStorage.draft = JSON.stringify({ text, session, route, request, detail, reply, origin })
   if (!window.caches) return
   const chat = destination(draft) || ''
   if (cached?.file === file && (!file || cached?.chat === chat)) return

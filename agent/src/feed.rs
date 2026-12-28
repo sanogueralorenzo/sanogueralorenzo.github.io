@@ -1,6 +1,7 @@
 mod activity;
 mod history;
 mod message;
+mod timeline;
 mod updates;
 mod viewing;
 use crate::{
@@ -34,6 +35,7 @@ pub struct Row {
     pub error: String,
     pub parent: String,
     pub created: u64,
+    completed: Option<u64>,
     duration_ms: Option<u64>,
     progress_count: usize,
     pub revision: u64,
@@ -132,6 +134,8 @@ impl Row {
             cwd: cwd.into(),
             turn: turn.id.clone(),
             created: turn.created,
+            completed: (!turn.busy)
+                .then(|| turn.created.saturating_add(turn.duration_ms.unwrap_or(0))),
             duration_ms: turn.duration_ms,
             seq: turn.created * 1000,
             state: state(&turn),
@@ -275,6 +279,9 @@ impl Feed {
         row.revision = revision;
         row.duration_ms = turn.duration_ms;
         row.progress_count = turn.progress_count();
+        if row.active() && !turn.busy {
+            row.completed = Some(now());
+        }
         row.state = state(turn);
         row.turn.clone_from(&turn.id);
         row.error.clone_from(&turn.error);

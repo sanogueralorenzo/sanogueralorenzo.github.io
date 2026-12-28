@@ -55,8 +55,11 @@ export function attachments(changed: () => void) {
         input.type = 'file'
         input.accept = accept
         if (capture) input.setAttribute('capture', 'environment')
-        input.onchange = () => {
-          if (input.files?.[0]) attach(input.files[0], owner)
+        owner.picking = true
+        input.oncancel = input.onchange = () => {
+          owner.picking = false
+          if (input.files?.[0] && attach(input.files[0], owner)) return
+          if (owner === currentDraft()) changed()
         }
         input.click()
       }, kind)
@@ -67,11 +70,15 @@ export function attachments(changed: () => void) {
         return picker('Files', 'image/*,video/*,audio/*,text/*,.pdf,.docx,.md,.json', FileText)
       return button('Files', async () => {
         const owner = currentDraft()
+        owner.picking = true
         try {
           const [handle] = await showOpenFilePicker()
           attach(await handle.getFile(), owner)
         } catch (error) {
           if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+        } finally {
+          owner.picking = false
+          if (owner === currentDraft()) changed()
         }
       }, FileText)
     }

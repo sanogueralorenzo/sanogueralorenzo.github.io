@@ -7,12 +7,6 @@ use crate::{
 use serde::Serialize;
 
 #[derive(Serialize)]
-pub(super) struct Message<'a> {
-    pub text: &'a str,
-    pub answer: &'a str,
-}
-
-#[derive(Serialize)]
 #[serde(untagged)]
 pub enum Reply {
     Empty {},

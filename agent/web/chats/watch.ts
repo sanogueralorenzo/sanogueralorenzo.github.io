@@ -1,3 +1,4 @@
+import { inTimeline } from '../composer/drafts'
 import { events, post } from '../connection'
 import type { Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
@@ -5,6 +6,11 @@ import { newChatRoute, selectedSession } from '../composer'
 import type { Activity } from '../composer/activity'
 
 export type Updates = {
+  timeline?: {
+    ids?: string[]
+    rows: Row[]
+    progress: { id: string; text: string | null; count: number }[]
+  }
   current?: Omit<Row, 'answer'> & { answer?: string }
   progress?: { text: string | null; count: number }
   activity?: Activity
@@ -47,7 +53,7 @@ export function watch(update: (changes: Updates) => void) {
     }
     try {
       heartbeat()
-      const response = await post('watch', { session: selection() }, active.signal)
+      const response = await post('watch', { session: selection(), timeline: inTimeline() }, active.signal)
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
       if (version && version !== document.documentElement.dataset.version) {

@@ -101,13 +101,16 @@ impl Store {
             return;
         }
         let cursor = next.filter(|s| !s.is_empty());
-        for turn in turns {
+        for (index, turn) in turns.into_iter().enumerate() {
             let local = turn
                 .client_id
                 .as_deref()
                 .is_some_and(|s| s.starts_with("agent-"));
             let mut row = Row::from_turn(key, &session.cwd, turn);
-            if !first {
+            if !first || index > 0 {
+                if first {
+                    row.unload();
+                }
                 if !self
                     .feed
                     .rows
@@ -129,6 +132,7 @@ impl Store {
                 }
                 row.id.clone_from(&prev.id);
                 row.seq = prev.seq;
+                row.completed = Some(now());
             }
             let mut thread = row.thread(local, &session, goal.clone());
             if !self.feed.viewers.contains_key(key) {
@@ -256,7 +260,12 @@ impl Host {
                 break;
             }
             let pages = join_all(sources.into_iter().take(4).map(|mut session| async move {
-                let page = self.turns(&mut session, None, 1).await;
+                let limit = if self.store.lock().feed.latest.contains_key(&session.key) {
+                    1
+                } else {
+                    3
+                };
+                let page = self.turns(&mut session, None, limit).await;
                 (session, page)
             }))
             .await;
@@ -460,6 +469,15 @@ impl Host {
             (row.key.clone(), row.turn.clone())
         };
         Ok(self.exchange(&key, &turn).await?.progress)
+    }
+
+    pub fn message_response(&self, row: &Row) -> Result<Response> {
+        let store = self.store.lock();
+        let thread = store
+            .threads
+            .get(&row.key)
+            .context("Conversation unavailable.")?;
+        Ok(Json(row.view(&self.config, &thread.session, None, false, 0)).into_response())
     }
 
     pub async fn message(&self, id: &str) -> Result<Row> {

@@ -15,7 +15,7 @@ const menu = $('#chat-actions')
 export function navigation(read: () => Chats, openChats: () => void, openModels: () => void, change: ChangePin) {
   const controls = threadControls(openChats, openModels)
   const settings = button('Settings', () => openSettings(read, change), Settings, true)
-  const all = button('All chats', openChats, Search, true)
+  const all = button('Search', openChats, Search, true)
   const recent = el('div', 'chat-list recents')
   recent.setAttribute('role', 'group')
   recent.ariaLabel = 'Recent chats and drafts'

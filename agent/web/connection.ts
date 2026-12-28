@@ -25,7 +25,7 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   draft: { text: string }
   dictate: { text: string }
   file: FileInfo
-  message: Pick<Row, 'text' | 'answer'>
+  message: Row
   progress: string[]
   image: { url: string }
 }

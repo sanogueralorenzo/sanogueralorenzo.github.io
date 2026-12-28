@@ -178,10 +178,8 @@ async fn read(
                     break;
                 }
                 if targets.is_empty() {
-                    if !current.progress.is_empty() {
-                        current.duration_ms =
-                            timestamp(&entry).and_then(|end| end.checked_sub(current.created));
-                    }
+                    current.duration_ms =
+                        timestamp(&entry).and_then(|end| end.checked_sub(current.created));
                     current.id = uuid.into();
                     current.answer = text;
                 } else if let Some(target) = targets.iter().find(|id| *id == uuid) {

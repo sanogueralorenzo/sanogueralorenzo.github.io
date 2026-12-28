@@ -14,7 +14,6 @@ use axum::{
 };
 use futures_util::StreamExt;
 pub use input::{Action, Input};
-use reply::Message;
 pub use reply::Reply;
 use std::{sync::Arc, time::Duration};
 
@@ -194,7 +193,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         .await;
     }
     if matches!(input.action, Action::Watch) {
-        let updates = host.clone().updates(input.session);
+        let updates = host.clone().updates(input.session, input.timeline);
         let mut connection = app.panel.map(|p| p.connect());
         let body = async_stream::stream! {
             tokio::pin!(updates);
@@ -239,12 +238,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         Action::Progress => Json(host.progress(&input.key).await?).into_response(),
         Action::Message => {
             let row = host.reference(&input.key).await?;
-            let body = row.body();
-            Json(Message {
-                text: &body.text,
-                answer: &body.answer,
-            })
-            .into_response()
+            host.message_response(&row)?
         }
         Action::Image => {
             let row = host.message(&input.key).await?;

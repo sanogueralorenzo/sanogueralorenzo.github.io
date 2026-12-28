@@ -4,7 +4,7 @@ import { dialog } from '../ui'
 
 const local = new Set<string>()
 const opened = Date.now()
-let reading = ''
+const reading = new Set<string>()
 
 export function updateUnread(previous: readonly Recent[], rows: readonly Recent[]) {
   const bySession = new Map(previous.map(row => [row.session, row]))
@@ -20,10 +20,10 @@ export function markVisibleRead(visible?: Row) {
   if (!visible || document.hidden || dialog.open) return
   local.delete(visible.session)
   const revision = visible.unread
-  if (!revision || reading === revision || visible.state === 'working' || visible.state === 'reconnecting') return
-  reading = revision
-  api('markRead', { key: visible.id, expectedRevision: revision }).catch(() => {
-    if (reading === revision) reading = ''
+  if (!revision || reading.has(visible.session) || visible.state === 'working' || visible.state === 'reconnecting') return
+  reading.add(visible.session)
+  api('markRead', { key: visible.id, expectedRevision: revision }).catch(() => {}).finally(() => {
+    reading.delete(visible.session)
   })
 }
 

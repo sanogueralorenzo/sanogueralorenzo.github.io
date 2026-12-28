@@ -39,14 +39,17 @@ Edit `~/.agent/config.json` and restart Agent. Sign in to each CLI account you c
 }
 ```
 
-Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with “fix login”, or `chat-work mobile` to use the work account. Other messages stay in the current chat. With no current chat, Agent uses the configured defaults.
+Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with “fix login”, or `chat-work mobile` to use the work account. Other messages go to the displayed reply destination. With no current chat, Agent uses the configured defaults.
 
 ## Chat
 
-- Tap **Chats** for recent conversations, drafts and call controls. Use **All chats** or Cmd/Ctrl+K to search. Tap the model to change Codex settings for that chat. Claude details are read-only.
+- **All chats** combines recent turns in time order. Each session keeps its own history. Tap a project and title to open that chat, then **All chats** to return.
+- The composer follows the latest visible reply until you type, dictate or attach a file. Tap the reply arrow or swipe right to pick a chat. Sending or clearing the draft resumes automatic routing. Use **×** to cancel an explicit reply.
+- Type a project name for recent chats or `@title` to search. Tap a suggestion or use the arrow keys and Enter to select a chat.
+- Tap **Chats** for recent conversations, drafts and call controls. Use **Search** or Cmd/Ctrl+K to search. Tap the model to change Codex settings for that chat. Claude details are read-only.
 - With an empty input, tap **New chat** to reuse the current project and provider. Tap the project on the blank screen to change either. Unconfigured folders open the project picker.
 - Use **Settings** to pin a chat. Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag.
-- Tap a reply for progress updates. **Stop** interrupts the turn. Tap a queued message to edit it, use the gold arrow to steer, or **×** to dismiss.
+- Expand **Worked for** to see progress updates. **Stop** interrupts the turn. Tap a queued message to edit it, use the arrow to steer, or **×** to dismiss.
 - Send `/goal` followed by an objective. Edit, pause or remove the goal above the composer. Use `/goal` alone to check its status.
 - **Attach** accepts one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. Remote media loads on request. Reload the chat to renew local file links after an hour.
 

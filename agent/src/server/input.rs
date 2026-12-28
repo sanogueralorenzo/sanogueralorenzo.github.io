@@ -61,6 +61,8 @@ pub struct Input {
     #[serde(default)]
     pub since: u64,
     pub session: Option<String>,
+    #[serde(default)]
+    pub timeline: bool,
     pub settings: Option<crate::turn::ModelSettings>,
     pub sdp: Option<String>,
     pub route: Option<crate::config::Route>,

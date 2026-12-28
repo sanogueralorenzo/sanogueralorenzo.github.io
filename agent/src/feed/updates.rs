@@ -1,3 +1,4 @@
+use super::timeline::{Timeline, Window};
 use super::{PAGE, State, message::Message, viewing::View};
 use crate::{
     Config, Host,
@@ -31,6 +32,7 @@ struct Recent {
 
 #[derive(Default)]
 struct Cursor {
+    window: Option<Window>,
     since: u64,
     recent: Vec<Recent>,
     active: bool,
@@ -88,6 +90,8 @@ struct Update<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pins: Option<Vec<Shortcut>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    timeline: Option<Timeline<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     current: Option<Message<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     progress: Option<Progress<'a>>,
@@ -114,12 +118,14 @@ impl Cursor {
             _ => store.feed.failure.as_deref(),
         };
         let pins = (since < store.pins_changed).then(|| store.shortcuts(&host.config));
+        let mut selected = None;
         let mut current = None;
         let mut progress = None;
         let mut activity = None;
         if let View::Open(open) = view
             && let Some(id) = store.feed.latest.get(&open.key)
         {
+            selected = Some(id.as_str());
             let row = &store.feed.rows[id];
             let thread = &store.threads[&open.key];
             if initial || row.revision > since {
@@ -148,11 +154,16 @@ impl Cursor {
                 });
             }
         }
+        let timeline = self
+            .window
+            .as_mut()
+            .and_then(|window| window.update(store, &host.config, since, selected));
         self.since = store.version;
         if self.active == previous_active
             && self.problem.as_deref() == problem
             && recent.is_none()
             && pins.is_none()
+            && timeline.is_none()
             && current.is_none()
             && activity.is_none()
             && progress.is_none()
@@ -165,6 +176,7 @@ impl Cursor {
             problem,
             recent,
             pins,
+            timeline,
             current,
             progress,
             activity,
@@ -181,6 +193,7 @@ impl Host {
     pub fn updates(
         self: Arc<Self>,
         session: Option<String>,
+        timeline: bool,
     ) -> impl Stream<Item = Result<String>> + Send + 'static {
         let mut changes = self.store.lock().subscribe();
         async_stream::try_stream! {
@@ -188,12 +201,17 @@ impl Host {
             tokio::spawn(async move { host.refresh_all_pins().await; });
             self.recent().await;
             let mut view = View::select(&self, session.as_deref()).await;
-            let mut cursor = Cursor::default();
+            let mut cursor = Cursor { window: timeline.then(Window::default), ..Cursor::default() };
             let mut heartbeat = interval(Duration::from_secs(45));
             loop {
                 changes.borrow_and_update();
                 if matches!(view, View::Latest) {
-                    let key = self.store.lock().feed.recent().next().map(|row| row.key.clone());
+                    let key = {
+                        let store = self.store.lock();
+                        let feed = &store.feed;
+                        if timeline { feed.timeline().into_iter().find(|r| r.state == State::Ready) } else { None }
+                            .or_else(|| feed.recent().next()).map(|row| row.key.clone())
+                    };
                     view = View::select(&self, key.as_deref()).await;
                 }
                 let update = { let store = self.store.lock(); cursor.update(&store, &view, &self) };

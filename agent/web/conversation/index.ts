@@ -18,7 +18,7 @@ function nearBottom() {
   return main.scrollHeight - main.scrollTop - main.clientHeight <= 2
 }
 
-function updateScroll() {
+export function updateScroll() {
   top = main.scrollTop
   const hide = nearBottom()
   if (jump.hidden !== hide) jump.hidden = hide
@@ -66,12 +66,17 @@ async function loadEarlier(limit?: number) {
   }
 }
 
-export function renderProgress(row: Row, previous: Row) {
-  const article = current.querySelector('article')
-  const working = article?.querySelector(':scope > .working')
-  if (!article || !working) return renderConversation(row, previous, false)
+export function updateProgress(article: HTMLElement, row: Row) {
+  const working = article.querySelector(':scope > .working')
+  if (!working) return false
   appendProgress(article, row, article)
   working.replaceChildren(...markdown(row.progress || 'Working', '').childNodes)
+  return true
+}
+
+export function renderProgress(row: Row, previous: Row) {
+  const article = current.querySelector('article')
+  if (!article || !updateProgress(article, row)) renderConversation(row, previous, false)
 }
 
 export function renderConversation(row: Row | undefined, previous: Row | undefined, force: boolean) {
@@ -142,7 +147,7 @@ document.addEventListener('keydown', event => {
   if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) void loadEarlier()
 })
 const resize = new ResizeObserver(() => {
-  if (jump.hidden && history && !conversation.querySelector('.progress[open]')) bottom()
+  if (jump.hidden && (history || !$('#timeline').hidden) && !conversation.querySelector('.progress[open]')) bottom()
   else updateScroll()
 })
 resize.observe(main)

@@ -43,6 +43,8 @@ pub(super) struct Message<'a> {
     can_stop: bool,
     parent: &'a str,
     created: u64,
+    completed: Option<u64>,
+    deferred: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     answer: Option<&'a str>,
 }
@@ -102,6 +104,8 @@ impl Row {
             can_stop: turn.is_some_and(Turn::can_stop),
             parent: &self.parent,
             created: self.created,
+            completed: self.completed,
+            deferred: self.body.is_none(),
             answer: (since == 0 || self.answered > since || body.answer.is_empty())
                 .then_some(&body.answer),
         }

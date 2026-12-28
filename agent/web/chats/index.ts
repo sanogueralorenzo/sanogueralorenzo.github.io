@@ -1,3 +1,7 @@
+import { inTimeline, locked } from '../composer/drafts'
+import { timeline } from '../conversation/timeline'
+import { destination } from './destination'
+import { suggestions } from './suggestions'
 import { api } from '../connection'
 import type { Destinations, Recent, Row, Shortcut } from './types'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from '../composer'
@@ -32,7 +36,20 @@ export function startChats(params: URLSearchParams) {
   let refreshList: (() => void) | undefined
   const read = () => state
   const renderNavigation = navigation(read, showChats, showModels, changePin)
-  dialog.addEventListener('close', () => markVisibleRead(state.current))
+  const feed = timeline()
+  const display = destination(showChats)
+  const showDestination = () => display(state.current, feed.thread(selectedSession()))
+  const suggest = suggestions(read)
+  let all = inTimeline()
+  dialog.addEventListener('close', () => {
+    if (!all) markVisibleRead(state.current)
+  })
+
+  function draftChanged() {
+    showDestination()
+    void suggest()
+    if (!locked()) feed.schedule()
+  }
 
   async function changePin(key: string, allow: boolean) {
     const { pins } = await api('pin', { key, allow })
@@ -87,11 +104,16 @@ export function startChats(params: URLSearchParams) {
     const changed = force || !!data.current || current?.session !== previous?.session
     const directoryChanged = data.recent || data.pins || data.destinations ||
       current?.session !== previous?.session || current?.title !== previous?.title
-    if (changed) markVisibleRead(current)
+    if (changed && !all) markVisibleRead(current)
     if (changed || directoryChanged) renderNavigation(previous)
     if (directoryChanged) refreshList?.()
     if (changed) {
       followChat(current)
+      showDestination()
+      void suggest()
+    }
+    if (all) feed.render(data, current)
+    else if (changed) {
       $('#empty').hidden = !!current || !!target
       renderConversation(current, previous, force)
     } else if (data.progress && current && retained) renderProgress(current, retained)
@@ -100,7 +122,14 @@ export function startChats(params: URLSearchParams) {
 
   const subscribe = watch(render)
   void initComposer(params.get('share'), () => {
-    if (!state.current || state.current.session !== selectedSession()) subscribe()
+    const switched = all !== inTimeline()
+    all = inTimeline()
+    if (switched) {
+      feed.clear()
+      renderConversation(undefined, state.current, true)
+      state = { ...state, current: undefined }
+    }
+    if (switched || !state.current || state.current.session !== selectedSession()) subscribe()
     render({}, true)
-  }).catch(toast)
+  }, draftChanged).catch(toast)
 }
