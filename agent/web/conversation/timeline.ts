@@ -13,8 +13,8 @@ import { message } from './messages'
 import { groupTurns, heading, type Entry } from './bubbles'
 
 function content(row: Row, body: Row) {
-  const { text, quote, answer, images, steers, deferred } = body
-  return { ...row, text, quote, answer, images, steers, deferred }
+  const { text, quote, answer, file, uploadExtension, images, steers, deferred } = body
+  return { ...row, text, quote, answer, file, uploadExtension, images, steers, deferred }
 }
 
 export function timeline() {
@@ -82,7 +82,8 @@ export function timeline() {
       }
     }
     const same = old && old.row.state === row.state && old.row.answer === row.answer &&
-      old.row.progress === row.progress
+      old.row.progress === row.progress && old.row.uploadExtension === row.uploadExtension &&
+      old.row.images.length === row.images.length && row.images.every((kind, i) => kind === old.row.images[i])
     if (same && old.row.state === 'ready' && old.row.title === row.title &&
         old.row.project === row.project && old.row.recovery?.id === row.recovery?.id &&
         old.row.progressCount === row.progressCount && old.row.deferred === row.deferred) {
@@ -113,7 +114,7 @@ export function timeline() {
     const follow = $('#jump').hidden
     const turns = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
-    groupTurns(root, turns)
+    groupTurns(root, turns, latest)
     compactReplies(root)
     showConversation()
     const last = turns.at(-1)?.response

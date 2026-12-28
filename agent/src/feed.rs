@@ -286,6 +286,9 @@ impl Feed {
         row.state = state(turn);
         row.turn.clone_from(&turn.id);
         row.error.clone_from(&turn.error);
+        if turn.busy && turn.images.len() > row.body().images.len() {
+            row.body_mut().images.clone_from(&turn.images);
+        }
         if row.body.as_ref().is_some_and(|body| body.text.is_empty()) {
             row.prompt(&turn.question);
         }

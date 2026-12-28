@@ -10,6 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use std::path::Path;
 
 #[derive(Serialize)]
 pub(super) struct Progress<'a> {
@@ -57,7 +58,7 @@ pub(super) struct Message<'a> {
     text: &'a str,
     quote: &'a str,
     file: &'a str,
-    uploaded: bool,
+    upload_extension: Option<&'a str>,
     state: State,
     error: &'a str,
     images: Vec<&'static str>,
@@ -107,7 +108,9 @@ impl Row {
             text: &body.text,
             quote: &body.quote,
             file: &self.file,
-            uploaded: !self.upload.is_empty(),
+            upload_extension: Path::new(&self.upload)
+                .extension()
+                .and_then(|ext| ext.to_str()),
             state: if current.is_some_and(Thread::needs_sync) {
                 State::Reconnecting
             } else {

@@ -46,10 +46,9 @@ function actions(file: FileInfo, target: object) {
   return bar
 }
 
-export function fileLink(key: string, path: string, label: string) {
+export function fileLink(key: string, path: string, label: string, kind = mediaKind(path)) {
   const target = { key, text: path }
   const holder = el('span', 'attachment')
-  const kind = mediaKind(path || label)
   if (kind) {
     holder.append(lazyMedia(kind, async () => {
       const file = await api('file', target)

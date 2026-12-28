@@ -23,7 +23,7 @@ export type Row = Thread & {
   state: 'working' | 'ready' | 'stopped' | 'failed' | 'reconnecting'
   error: string
   file: string
-  uploaded: boolean
+  uploadExtension: string | null
   parent: string
   created: number
   canStop: boolean

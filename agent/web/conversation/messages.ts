@@ -6,7 +6,7 @@ import type { Row } from '../chats/types'
 import { appendPrompt } from './prompt'
 import { appendProgress, workingReply } from './progress'
 import { markdown } from './format'
-import { nativeImage } from './media'
+import { appendImages } from './media'
 
 export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnswer = false) {
   const { id, answer, approval } = row
@@ -20,10 +20,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   if (working || answer || row.images.includes('generated')) {
     const cached = sameAnswer && previous?.querySelector<HTMLElement>(':scope > .answer, :scope > .earlier-reply')
     const body = cached || (working ? workingReply(row.progress) : markdown(answer, id))
-    for (const [index, kind] of row.images.entries()) {
-      if (kind === 'generated' && !body.querySelector('[data-image="' + index + '"]'))
-        body.append(nativeImage(id, index))
-    }
+    appendImages(body, row, 'generated')
     article.append(body)
   }
   const stop = row.canStop && row.state === 'working' ? button('Stop', () => call('stop'), Square) : null

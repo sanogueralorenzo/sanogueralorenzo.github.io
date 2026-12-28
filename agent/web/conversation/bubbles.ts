@@ -46,7 +46,7 @@ function bubble(session: string) {
   return node
 }
 
-export function groupTurns(root: HTMLElement, turns: Entry[]) {
+export function groupTurns(root: HTMLElement, turns: Entry[], latest: ReadonlyMap<string, string>) {
   const groups: Entry[][] = []
   for (const entry of turns) {
     const group = groups.at(-1)
@@ -56,6 +56,13 @@ export function groupTurns(root: HTMLElement, turns: Entry[]) {
   const unused = new Set(root.children)
   for (const [index, group] of groups.entries()) {
     const { row, header, response } = group.at(-1)!
+    const newest = latest.get(row.session)
+    const previous = !!newest && newest !== row.id
+    if (previous && !response.classList.contains('previous-turn')) {
+      response.querySelector('.prompt:has(+ .prompt-media)')?.removeAttribute('open')
+      for (const player of response.querySelectorAll<HTMLMediaElement>('audio, video')) player.pause()
+    }
+    response.classList.toggle('previous-turn', previous)
     const existing = group[0].response.closest('.bubble')
     const node = existing && unused.delete(existing) ? existing : bubble(row.session)
     const earlier = node.querySelector<HTMLDetailsElement>('.earlier-turns')!

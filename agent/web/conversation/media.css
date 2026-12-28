@@ -17,8 +17,14 @@
   background: var(--muted);
   border-radius: 12px;
 }
-.prompt .inline-media {
-  background: var(--paper);
+.prompt:not([open]) + .prompt-media {
+  display: none;
+}
+.bubble > article:not(.previous-turn) > .prompt-media {
+  display: block;
+}
+.prompt-media .inline-media {
+  margin-inline-start: auto;
 }
 .inline-media[data-kind=image] {
   --ratio: calc(4 / 3);

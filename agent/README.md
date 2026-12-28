@@ -51,7 +51,7 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 - Use **Settings** to pin a chat. Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag.
 - Expand **Worked for** to see progress updates. **Stop** interrupts the turn. Tap a queued message to edit it, use the arrow to steer, or **×** to dismiss.
 - Send `/goal` followed by an objective. Manage the goal and queue under the selected chat’s latest bubble title. Use `/goal` alone to check its status.
-- **Attach** accepts one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. Remote media loads on request. Reload the chat to renew local file links after an hour.
+- **Attach** accepts one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. Home cards show images, GIFs, video and audio from the latest turn in each chat. Remote media loads on request. Reload the chat to renew local file links after an hour.
 
 ## Voice
 

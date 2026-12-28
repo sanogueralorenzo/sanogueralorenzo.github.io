@@ -1,6 +1,7 @@
 import { AudioLines, Image as Picture, Play } from 'lucide'
 import { whenVisible } from './visible'
 import { api } from '../connection'
+import type { Row } from '../chats/types'
 import { button, el } from '../ui'
 
 type Kind = 'image' | 'video' | 'audio'
@@ -119,9 +120,14 @@ export function lazyMedia(kind: Kind, source: () => Promise<HTMLElement>) {
 
 export const raster = /^data:image\/(png|jpeg|webp|gif|avif|bmp|apng);base64,/i
 
-export function nativeImage(id: string, index: number, previous?: HTMLElement) {
-  const existing = previous?.querySelector('[data-image="' + index + '"]')
-  if (existing) return existing
+export function appendImages(parent: HTMLElement, { id, images }: Row, kind: Row['images'][number]) {
+  for (const [index, type] of images.entries()) {
+    if (type === kind && !parent.querySelector('[data-image="' + index + '"]'))
+      parent.append(nativeImage(id, index))
+  }
+}
+
+function nativeImage(id: string, index: number) {
   const holder = el('div')
   holder.dataset.image = String(index)
   holder.append(lazyMedia('image', async () => {

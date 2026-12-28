@@ -1,10 +1,11 @@
+import { marked } from 'marked'
 import { CornerDownRight, Paperclip, createElement } from 'lucide'
 import { api } from '../connection'
 import type { Row } from '../chats/types'
 import { button, el, sheet } from '../ui'
 import { fileLink } from './files'
 import { markdown } from './format'
-import { mediaLink, nativeImage } from './media'
+import { appendImages, mediaKind, mediaLink } from './media'
 
 function previewText(text: string) {
   const plain = text
@@ -34,15 +35,24 @@ function disclosure(text: string) {
   return details
 }
 
+function appendLinks(media: HTMLElement, text: string) {
+  marked.walkTokens(marked.lexer(text), token => {
+    if (token.type !== 'link' && token.type !== 'image') return
+    const frame = mediaLink(token.href, token.text, token.type === 'image')
+    if (frame) media.append(frame)
+  })
+}
+
 export function appendPrompt(article: HTMLElement, row: Row, parent?: Row, previous?: HTMLElement) {
-  const old = previous?.querySelectorAll<HTMLDetailsElement>(':scope > .prompt')
   if (row.deferred) {
-    if (old) article.append(...old)
+    if (previous) article.append(...previous.querySelectorAll(':scope > :is(.prompt, .prompt-media)'))
     return
   }
-  const { id, text, file, images, quote } = row
-  const attached = !!file || row.uploaded || images.includes('upload')
-  if (text || attached || quote || row.parent) {
+  const old = previous?.querySelectorAll<HTMLDetailsElement>(':scope > .prompt')
+  const { id, text, file, images, quote, uploadExtension } = row
+  const attached = !!file || !!uploadExtension || images.includes('upload')
+  const hasPrompt = !!(text || attached || quote || row.parent)
+  if (hasPrompt) {
     const prompt = disclosure(text || file || (attached ? 'Image' : 'Earlier message'))
     prompt.open = old?.[0]?.open ?? false
     if (attached) prompt.firstElementChild!.append(createElement(Paperclip))
@@ -55,19 +65,22 @@ export function appendPrompt(article: HTMLElement, row: Row, parent?: Row, previ
       reference.prepend(el('strong', '', quote === parent?.text ? 'You · ' : 'Agent · '))
       prompt.append(reference)
     }
-    if (row.uploaded)
-      prompt.append(old?.[0]?.querySelector('.attachment') || fileLink(id, '', file))
-    else if (text && file) prompt.append(el('small', '', file))
-    for (const [index, kind] of images.entries()) {
-      if (kind === 'upload') prompt.append(nativeImage(id, index, old?.[0]))
-    }
-    const media = old?.[0]?.querySelector(':scope > .inline-media') || mediaLink(text.trim())
-    if (media) prompt.append(media)
     article.append(prompt)
+    const existing = previous?.querySelector<HTMLElement>(':scope > .prompt-media')
+    const media = existing || el('div', 'prompt-media')
+    if (uploadExtension) {
+      const kind = mediaKind('.' + uploadExtension)
+      const target = kind ? media : prompt
+      if (!target.querySelector('.attachment'))
+        target.append(old?.[0]?.querySelector('.attachment') || fileLink(id, '', file, kind))
+    } else if (text && file) prompt.append(el('small', '', file))
+    appendImages(media, row, 'upload')
+    if (!existing && text.includes('https://')) appendLinks(media, text)
+    if (media.childElementCount) article.append(media)
   }
-  for (const steer of row.steers) {
+  for (const [index, steer] of row.steers.entries()) {
     const prompt = disclosure(steer)
-    prompt.open = old?.[article.childElementCount]?.open ?? false
+    prompt.open = old?.[hasPrompt ? index + 1 : index]?.open ?? false
     article.append(prompt)
   }
 }
