@@ -25,13 +25,14 @@ internal class AlertPolicy(private val context: Context) {
     fun allowsWristAlert(kind: AlertKind): Boolean {
         if (power.isInteractive && !keyguard.isKeyguardLocked) return false
         val cooldownUntil = when (kind) {
-            AlertKind.Call -> return true
+            AlertKind.Call -> 0L
             AlertKind.Calendar -> calendarCooldownUntil
             AlertKind.Email, AlertKind.App -> appCooldownUntil
         }
         if (SystemClock.elapsedRealtime() < cooldownUntil) return false
         return when (audio.mode) {
-            AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION,
+            AudioManager.MODE_RINGTONE -> kind == AlertKind.Call
+            AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION,
             AudioManager.MODE_CALL_REDIRECT, AudioManager.MODE_COMMUNICATION_REDIRECT -> false
             else -> true
         }

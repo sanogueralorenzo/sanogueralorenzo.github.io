@@ -9,6 +9,7 @@ import dev.airpulse.fitbit_air.FitbitAir as AirClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -16,10 +17,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class BandStatus { Unknown, Paired, NotPaired, BluetoothOff }
 
-internal enum class BuzzPattern(val pulses: Int, val deliveryMillis: Long = 10_000L) {
+internal enum class BuzzPattern(val pulses: Int, val bursts: Int = 1, val deliveryMillis: Long = 10_000L) {
     Alert(1),
-    Calendar(1),
-    Call(3, deliveryMillis = 30_000L),
+    Calendar(2),
+    Call(3, bursts = 3, deliveryMillis = 30_000L),
 }
 
 internal class FitbitAir(context: Context) {
@@ -27,6 +28,8 @@ internal class FitbitAir(context: Context) {
     private val power = context.getSystemService(PowerManager::class.java)
     private val client = AirClient(context)
     private val session = Mutex()
+    private var warmingForTests = false
+    private var warmingForCall = false
 
     @SuppressLint("MissingPermission")
     fun status(): BandStatus = runCatching {
@@ -38,7 +41,15 @@ internal class FitbitAir(context: Context) {
         }
     }.getOrDefault(BandStatus.Unknown)
 
-    fun keepTestConnectionWarm(enabled: Boolean) = client.keepLinkWarm(enabled)
+    fun keepTestConnectionWarm(enabled: Boolean) {
+        warmingForTests = enabled
+        if (!warmingForCall) client.keepLinkWarm(enabled)
+    }
+
+    private fun keepCallConnectionWarm(enabled: Boolean) {
+        warmingForCall = enabled
+        if (!warmingForTests) client.keepLinkWarm(enabled)
+    }
 
     @SuppressLint("WakelockTimeout")
     suspend fun buzz(
@@ -49,15 +60,27 @@ internal class FitbitAir(context: Context) {
     ) = withContext(Dispatchers.Main.immediate) {
         session.withLock {
             if (!mayPulse()) return@withLock
-            val remaining = minOf(pattern.deliveryMillis, expiresAt - SystemClock.elapsedRealtime())
-            if (remaining <= 0) return@withLock
+            val now = SystemClock.elapsedRealtime()
+            val deadline = minOf(now + pattern.deliveryMillis, expiresAt)
+            if (deadline <= now) return@withLock
             val wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "air:alert")
-            wakeLock?.acquire(remaining + HANDOFF_MILLIS)
+            wakeLock?.acquire(deadline - now + HANDOFF_MILLIS)
             try {
-                if (!ring(pattern.pulses, remaining)) return@withLock
-                val handoff = client.commandMetrics().lastOrNull()?.handoffMs ?: 0L
-                onDelivered(SystemClock.elapsedRealtime() - handoff)
+                if (pattern == BuzzPattern.Call) keepCallConnectionWarm(true)
+                for (burst in 1..pattern.bursts) {
+                    val remaining = deadline - SystemClock.elapsedRealtime()
+                    if (remaining <= 0 || !ring(pattern.pulses, remaining)) break
+                    val handoff = client.commandMetrics().lastOrNull()?.handoffMs ?: 0L
+                    val acknowledgedAt = SystemClock.elapsedRealtime() - handoff
+                    if (burst == 1) onDelivered(acknowledgedAt)
+                    if (burst == pattern.bursts) break
+                    val next = acknowledgedAt + BURST_PAUSE_MILLIS
+                    if (next >= deadline) break
+                    delay(next - SystemClock.elapsedRealtime())
+                    if (!mayPulse()) break
+                }
             } finally {
+                if (pattern == BuzzPattern.Call) keepCallConnectionWarm(false)
                 if (wakeLock?.isHeld == true) wakeLock.release()
             }
         }
@@ -81,6 +104,7 @@ internal class FitbitAir(context: Context) {
     }
 
     private companion object {
+        const val BURST_PAUSE_MILLIS = 3_000L
         const val HANDOFF_MILLIS = 12_000L
     }
 }
