@@ -6,7 +6,7 @@ Air is an unofficial Android app that makes your Fitbit Air buzz for incoming ca
 
 Pair the band in Google Health first. In Air, allow Nearby devices and notification access, try a pattern under **Test buzz**, then turn on the switch next to **Air**. Choose which apps can send each kind of alert.
 
-Incoming phone and app calls buzz in groups of three, with a three-second pause between groups. Air stops when it detects that ringing has ended or after nine buzzes. Calendar reminders buzz twice, and email and other notifications buzz once.
+Incoming phone and app calls buzz three times, pause for three seconds, buzz twice, pause for two seconds, then buzz once. Air stops early when it detects that ringing has ended. Calendar reminders buzz twice, and email and other notifications buzz once.
 
 Air skips wrist alerts while you’re using your phone and follows Android’s Do Not Disturb and silent channels. Allow contacts if you want calls from favorites to buzz during Do Not Disturb.
 

@@ -17,10 +17,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class BandStatus { Unknown, Paired, NotPaired, BluetoothOff }
 
-internal enum class BuzzPattern(val pulses: Int, val bursts: Int = 1, val deliveryMillis: Long = 10_000L) {
-    Alert(1),
-    Calendar(2),
-    Call(3, bursts = 3, deliveryMillis = 30_000L),
+internal class Burst(val pulses: Int, val pauseAfterMillis: Long = 0L)
+
+internal enum class BuzzPattern(vararg val bursts: Burst, val deliveryMillis: Long = 10_000L) {
+    Alert(Burst(1)),
+    Calendar(Burst(2)),
+    Call(Burst(3, 3_000L), Burst(2, 2_000L), Burst(1), deliveryMillis = 30_000L),
 }
 
 internal class FitbitAir(context: Context) {
@@ -67,14 +69,14 @@ internal class FitbitAir(context: Context) {
             wakeLock?.acquire(deadline - now + HANDOFF_MILLIS)
             try {
                 if (pattern == BuzzPattern.Call) keepCallConnectionWarm(true)
-                for (burst in 1..pattern.bursts) {
+                for ((index, burst) in pattern.bursts.withIndex()) {
                     val remaining = deadline - SystemClock.elapsedRealtime()
-                    if (remaining <= 0 || !ring(pattern.pulses, remaining)) break
+                    if (remaining <= 0 || !ring(burst.pulses, remaining)) break
                     val handoff = client.commandMetrics().lastOrNull()?.handoffMs ?: 0L
                     val acknowledgedAt = SystemClock.elapsedRealtime() - handoff
-                    if (burst == 1) onDelivered(acknowledgedAt)
-                    if (burst == pattern.bursts) break
-                    val next = acknowledgedAt + BURST_PAUSE_MILLIS
+                    if (index == 0) onDelivered(acknowledgedAt)
+                    if (index == pattern.bursts.lastIndex) break
+                    val next = acknowledgedAt + burst.pauseAfterMillis
                     if (next >= deadline) break
                     delay(next - SystemClock.elapsedRealtime())
                     if (!mayPulse()) break
@@ -104,7 +106,6 @@ internal class FitbitAir(context: Context) {
     }
 
     private companion object {
-        const val BURST_PAUSE_MILLIS = 3_000L
         const val HANDOFF_MILLIS = 12_000L
     }
 }
