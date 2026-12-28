@@ -1,5 +1,5 @@
 import { ArrowUpRight, History, Reply, createElement } from 'lucide'
-import { identity } from '../chats/destination'
+import { identity } from '../chats/labels'
 import type { Row } from '../chats/types'
 import { replyTo, selectChat } from '../composer'
 import { button, el } from '../ui'
@@ -55,8 +55,8 @@ export function groupTurns(root: HTMLElement, turns: Entry[]) {
   }
   const unused = new Set(root.children)
   for (const [index, group] of groups.entries()) {
-    const { row, header, response } = group.pop()!
-    const existing = (group[0]?.response ?? response).closest('.bubble')
+    const { row, header, response } = group.at(-1)!
+    const existing = group[0].response.closest('.bubble')
     const node = existing && unused.delete(existing) ? existing : bubble(row.session)
     const earlier = node.querySelector<HTMLDetailsElement>('.earlier-turns')!
     if (node.firstElementChild !== header) {
@@ -67,14 +67,15 @@ export function groupTurns(root: HTMLElement, turns: Entry[]) {
       earlier.open = false
       node.append(response)
     }
-    earlier.hidden = !group.length
+    const count = group.length - 1
+    earlier.hidden = !count
     const summary = earlier.querySelector('summary')!
-    const count = String(group.length)
-    if (summary.textContent !== count) {
-      summary.lastElementChild!.textContent = count
-      summary.ariaLabel = summary.title = count + (group.length === 1 ? ' earlier exchange' : ' earlier exchanges')
+    if (summary.textContent !== String(count)) {
+      summary.lastElementChild!.textContent = String(count)
+      summary.ariaLabel = summary.title = count + (count === 1 ? ' earlier exchange' : ' earlier exchanges')
     }
-    for (const [i, turn] of group.entries()) {
+    for (let i = 0; i < count; i++) {
+      const turn = group[i]
       const child = earlier.children[i + 1]
       if (child !== turn.response) earlier.insertBefore(turn.response, child ?? null)
     }

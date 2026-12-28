@@ -1,10 +1,36 @@
 use super::{Row, State};
 use crate::{
-    Config,
+    Config, Host,
     queue::Recovery,
     turn::{Session, Thread, Turn},
 };
+use anyhow::{Context, Result};
+use axum::{
+    Json,
+    response::{IntoResponse, Response},
+};
 use serde::Serialize;
+
+#[derive(Serialize)]
+pub(super) struct Progress<'a> {
+    id: &'a str,
+    text: Option<&'a String>,
+    count: usize,
+}
+
+impl<'a> Progress<'a> {
+    pub(super) fn since(row: &'a Row, thread: &'a Thread, since: u64) -> Option<Self> {
+        if thread.progress_revision <= since {
+            return None;
+        }
+        let turn = thread.turn.as_ref().filter(|turn| turn.busy)?;
+        Some(Self {
+            id: &row.id,
+            text: turn.progress.last(),
+            count: turn.progress_count(),
+        })
+    }
+}
 
 #[derive(Serialize)]
 struct Approval<'a> {
@@ -109,5 +135,16 @@ impl Row {
             answer: (since == 0 || self.answered > since || body.answer.is_empty())
                 .then_some(&body.answer),
         }
+    }
+}
+
+impl Host {
+    pub fn message_response(&self, row: &Row) -> Result<Response> {
+        let store = self.store.lock();
+        let thread = store
+            .threads
+            .get(&row.key)
+            .context("Conversation unavailable.")?;
+        Ok(Json(row.view(&self.config, &thread.session, None, false, 0)).into_response())
     }
 }

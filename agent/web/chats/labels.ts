@@ -25,6 +25,13 @@ export function threadName(title: string) {
   return name
 }
 
+export function identity(key: string, thread: Thread, prompt?: string) {
+  const { icon, label } = providerBadge(key, thread.project)
+  const title = thread.title || 'Untitled conversation'
+  const repeated = label && prompt?.trimStart().replace(/\s+/g, ' ').startsWith(title)
+  return [icon, threadName(repeated ? label : [label, title].filter(Boolean).join(' · '))]
+}
+
 export function threadButton(key: string, { title, project }: Thread, action: () => unknown) {
   const label = el('span', 'thread-label')
   const { icon, label: detail } = providerBadge(key, project)

@@ -1,12 +1,11 @@
 import { Clock3, LogOut, Pin, PinOff, RefreshCw } from 'lucide'
 import { api, forget } from '../connection'
-import type { Row } from './types'
+import type { Chats, ChangePin, Row } from './types'
 import { selectChat } from '../composer'
 import { hasParkedDrafts } from '../composer/drafts'
-import { bottom } from '../conversation'
+import { bottom } from '../conversation/scroll'
 import { button, confirmAction, dialog, el, sheet, toast } from '../ui'
 import { notifications } from './notifications'
-import type { Chats, ChangePin } from './index'
 
 function pinAction({ session, id }: Row, pinned: boolean, change: ChangePin) {
   return button(

@@ -1,13 +1,12 @@
 import { ChevronRight, PinOff, Plus, Search, SquarePen, createElement } from 'lucide'
 import { api } from '../connection'
 import { newChat } from '../composer'
-import type { Shortcut } from './types'
+import type { Chats, ChangePin, Shortcut } from './types'
 import { age, shortcut, type Chat } from './shortcuts'
 import { $, button, dialog, el, sheet, toast } from '../ui'
 import { projectLabel } from './labels'
 import { isUnread } from './unread'
 import { pickDestination } from './newChat'
-import type { Chats, ChangePin } from './index'
 
 export type Directory = { items: Chat[]; incomplete: boolean }
 

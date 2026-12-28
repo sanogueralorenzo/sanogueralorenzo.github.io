@@ -1,6 +1,5 @@
 import { ArrowLeft, ChevronRight, Folder, House, SquarePen, createElement } from 'lucide'
-import type { Chats } from './index'
-import type { Destinations, Route, Row } from './types'
+import type { Chats, Destinations, Route, Row } from './types'
 import { changeProject, newChat, newChatRoute } from '../composer'
 import { $, button, dialog, el, icon, sheet, toast } from '../ui'
 import { projectLabel, providerBadge } from './labels'

@@ -4,15 +4,16 @@ import type { Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
 import { newChatRoute, selectedSession } from '../composer'
 import type { Activity } from '../conversation/activity'
+import type { Progress } from '../conversation/progress'
 
 export type Updates = {
   timeline?: {
     ids?: string[]
     rows: Row[]
-    progress: { id: string; text: string | null; count: number }[]
+    progress: Progress[]
   }
   current?: Omit<Row, 'answer'> & { answer?: string }
-  progress?: { text: string | null; count: number }
+  progress?: Progress
   activity?: Activity
   recent?: Recent[]
   problem: string | null

@@ -1,5 +1,5 @@
 import { MessagesSquare, Search, Settings } from 'lucide'
-import type { Row, Shortcut } from './types'
+import type { Chats, ChangePin, Row, Shortcut } from './types'
 import { call, newChatRoute, selectedSession } from '../composer'
 import { $, button, dialog, el, icon } from '../ui'
 import { threadControls } from './thread'
@@ -7,7 +7,6 @@ import { isUnread } from './unread'
 import { newChatControls } from './newChat'
 import { recentChats } from './shortcuts'
 import { openSettings } from './settings'
-import type { Chats, ChangePin } from './index'
 
 const switchChat = $<HTMLButtonElement>('#switch-chat')
 const menu = $('#chat-actions')

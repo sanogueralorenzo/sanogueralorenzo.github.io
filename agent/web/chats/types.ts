@@ -36,3 +36,12 @@ export type Row = Thread & {
 export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'> & {
   preview?: Pick<Thread, 'title' | 'project'>
 }
+
+export type Chats = Readonly<{
+  rows: readonly Recent[]
+  current?: Row
+  pins: readonly Shortcut[]
+  destinations?: Destinations
+  computer?: string
+}>
+export type ChangePin = (key: string, allow: boolean) => Promise<void>

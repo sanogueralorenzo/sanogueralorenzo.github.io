@@ -1,4 +1,5 @@
-use crate::Host;
+use super::Row;
+use crate::{Host, sessions::Store, turn::Thread};
 use anyhow::Result;
 use std::sync::Arc;
 
@@ -10,6 +11,12 @@ pub(super) enum View {
 }
 
 impl View {
+    pub(super) fn selected<'a>(&self, store: &'a Store) -> Option<(&'a Row, &'a Thread)> {
+        let Self::Open(view) = self else { return None };
+        let id = store.feed.latest.get(&view.key)?;
+        Some((&store.feed.rows[id], &store.threads[&view.key]))
+    }
+
     pub(super) async fn select(host: &Arc<Host>, session: Option<&str>) -> Self {
         match session {
             None => Self::Latest,
@@ -24,7 +31,7 @@ impl View {
 
 pub(super) struct Viewing {
     host: Arc<Host>,
-    pub(super) key: String,
+    key: String,
 }
 
 impl Drop for Viewing {

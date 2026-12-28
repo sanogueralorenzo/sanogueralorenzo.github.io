@@ -1,4 +1,5 @@
 mod activity;
+mod directory;
 mod history;
 mod message;
 mod timeline;

@@ -3,7 +3,8 @@ import { timeline } from '../conversation/timeline'
 import { destination } from './destination'
 import { suggestions } from './suggestions'
 import { api } from '../connection'
-import type { Destinations, Recent, Row, Shortcut } from './types'
+import type { Chats, Row } from './types'
+import { withProgress } from '../conversation/progress'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from '../composer'
 import { renderActivity } from '../conversation/activity'
 import { renderConversation, renderProgress, renderSending } from '../conversation'
@@ -15,17 +16,8 @@ import { navigation } from './navigation'
 import { openModels } from './models'
 import { markVisibleRead, updateUnread } from './unread'
 
-export type Chats = Readonly<{
-  rows: readonly Recent[]
-  current?: Row
-  pins: readonly Shortcut[]
-  destinations?: Destinations
-  computer?: string
-}>
-export type ChangePin = (key: string, allow: boolean) => Promise<void>
-
 function updatedRow({ current, progress }: Partial<Updates>, previous?: Row): Row | undefined {
-  if (progress && previous) return { ...previous, progress: progress.text, progressCount: progress.count }
+  if (progress && previous?.id === progress.id) return withProgress(previous, progress)
   if (!current) return previous
   return { ...current, answer: current.answer ?? (previous?.id === current.id ? previous.answer : '') }
 }

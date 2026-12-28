@@ -1,3 +1,5 @@
+@import './destination.css';
+
 #thread {
   --icon-size: var(--icon-small);
   flex: none;

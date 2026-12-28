@@ -3,7 +3,7 @@ import { api } from '../connection'
 import { newChat, replyTo } from '../composer'
 import { inTimeline } from '../composer/drafts'
 import { $, button, el, toast } from '../ui'
-import type { Chats } from './index'
+import type { Chats } from './types'
 import type { Directory } from './directory'
 import { projectLabel, threadButton } from './labels'
 import { pickDestination } from './newChat'
@@ -27,8 +27,7 @@ export function suggestions(read: () => Chats) {
     if (event.key === 'Escape') close()
     else if (event.key === 'Enter') {
       if (!list.hidden && items.length) items[index].click()
-    }
-    else if (items.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    } else if (items.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       items[index].removeAttribute('aria-current')
       index = (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
       items[index].ariaCurrent = 'true'

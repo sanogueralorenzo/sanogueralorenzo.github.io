@@ -1,12 +1,11 @@
-import { ArrowDown } from 'lucide'
 import { api } from '../connection'
 import { currentDraft } from '../composer/drafts'
 import type { Row } from '../chats/types'
 import { compactReplies } from './replies'
 import { message } from './messages'
-import { appendProgress } from './progress'
-import { markdown } from './format'
-import { $, dialog, el, icon, toast } from '../ui'
+import { updateProgress } from './progress'
+import { bottom, followLatest, nearBottom, onReachTop, updateScroll } from './scroll'
+import { $, el, toast } from '../ui'
 
 const main = $('main')
 const conversation = $('#conversation')
@@ -15,7 +14,8 @@ const current = $('#current')
 const jump = $('#jump')
 const sending = $('#sending')
 let history: { before: string; more: boolean; loading: boolean } | undefined
-let top = 0
+
+onReachTop(loadEarlier)
 
 export function showConversation() {
   const { sending: request, session } = currentDraft()
@@ -29,21 +29,6 @@ export function renderSending() {
   const starting = sending.hidden
   showConversation()
   if (starting && !sending.hidden) bottom()
-}
-
-function nearBottom() {
-  return main.scrollHeight - main.scrollTop - main.clientHeight <= 2
-}
-
-export function updateScroll() {
-  top = main.scrollTop
-  const hide = nearBottom()
-  if (jump.hidden !== hide) jump.hidden = hide
-}
-
-export function bottom() {
-  main.scrollTop = main.scrollHeight
-  updateScroll()
 }
 
 export function voiceReply(reply: HTMLElement | undefined, text: string) {
@@ -81,15 +66,6 @@ async function loadEarlier(limit?: number) {
   } finally {
     page.loading = false
   }
-}
-
-export function updateProgress(article: HTMLElement, row: Row) {
-  const working = article.querySelector(':scope > .working')
-  if (!working) return false
-  appendProgress(article, row, article)
-  working.classList.toggle('waiting', !row.progress)
-  working.replaceChildren(...markdown(row.progress || 'Working…', '').childNodes)
-  return true
 }
 
 export function renderProgress(row: Row, previous: Row) {
@@ -133,47 +109,3 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
   if (follow) followLatest(updated && row.state !== 'working' ? current.querySelector('article') : null)
   else updateScroll()
 }
-
-export function followLatest(reply?: HTMLElement | null) {
-  bottom()
-  if (!reply) return
-  const start = reply.closest('.bubble') || reply.firstElementChild
-  if (!start) return
-  const offset = start.getBoundingClientRect().top - main.getBoundingClientRect().top
-  if (offset < 0) {
-    main.scrollTop += offset
-    updateScroll()
-  }
-}
-
-main.onscroll = () => {
-  if (main.scrollTop === top) return
-  if (main.scrollTop < top && main.scrollTop < 140) void loadEarlier()
-  updateScroll()
-}
-main.addEventListener('wheel', event => {
-  if (event.deltaY < 0 && main.scrollTop <= 0 && !event.ctrlKey) void loadEarlier()
-}, { passive: true })
-let touchY = 0
-main.addEventListener('touchstart', event => {
-  touchY = event.touches[0].clientY
-}, { passive: true })
-main.addEventListener('touchmove', event => {
-  if (event.touches.length === 1 && main.scrollTop <= 0 && event.touches[0].clientY > touchY + 16) {
-    touchY = Infinity
-    void loadEarlier()
-  }
-}, { passive: true })
-document.addEventListener('keydown', event => {
-  if (dialog.open || main.scrollTop > 0 || event.defaultPrevented) return
-  if (event.target !== document.body && event.target !== main) return
-  if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) void loadEarlier()
-})
-const resize = new ResizeObserver(() => {
-  if (jump.hidden && (history || !$('#timeline').hidden) && !conversation.querySelector('details[open]')) bottom()
-  else updateScroll()
-})
-resize.observe(main)
-resize.observe(conversation)
-icon(jump, 'Latest messages', ArrowDown)
-jump.onclick = bottom

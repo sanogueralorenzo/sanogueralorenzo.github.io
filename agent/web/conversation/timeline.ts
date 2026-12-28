@@ -6,7 +6,9 @@ import { inTimeline } from '../composer/drafts'
 import { api } from '../connection'
 import { $, button, dialog, el } from '../ui'
 import { compactReplies } from './replies'
-import { followLatest, showConversation, updateProgress, updateScroll } from './index'
+import { showConversation } from './index'
+import { followLatest, updateScroll } from './scroll'
+import { updateProgress, withProgress, type Progress } from './progress'
 import { message } from './messages'
 import { groupTurns, heading, type Entry } from './bubbles'
 
@@ -99,10 +101,10 @@ export function timeline() {
     }
   }
 
-  function progress(id: string, text: string | null, count: number) {
-    const entry = entries.get(id)
+  function progress(update: Progress) {
+    const entry = entries.get(update.id)
     if (!entry) return
-    const row = { ...entry.row, progress: text, progressCount: count }
+    const row = withProgress(entry.row, update)
     if (updateProgress(entry.response, row)) entry.row = row
     else put(row)
   }
@@ -140,8 +142,8 @@ export function timeline() {
     if (!timeline && !data.current && !data.progress) return
     root.hidden = false
     for (const row of timeline?.rows ?? []) put(row)
-    for (const { id, text, count } of timeline?.progress ?? []) progress(id, text, count)
-    if (current && data.progress) progress(current.id, data.progress.text, data.progress.count)
+    for (const update of timeline?.progress ?? []) progress(update)
+    if (data.progress) progress(data.progress)
     if (current && (timeline?.ids?.includes(current.id) || (data.current && entries.has(current.id)))) put(current)
     if (timeline?.ids || timeline?.rows.length || data.current) layout()
   }

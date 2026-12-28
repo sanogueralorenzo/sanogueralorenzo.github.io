@@ -4,6 +4,28 @@ import type { Row } from '../chats/types'
 import { el } from '../ui'
 import { markdown } from './format'
 
+export type Progress = { id: string; text: string | null; count: number }
+
+export function withProgress(row: Row, update: Progress): Row {
+  return { ...row, progress: update.text, progressCount: update.count }
+}
+
+export function workingReply(progress: Row['progress'], body = el('div', 'answer working')) {
+  if (progress) body.replaceChildren(...markdown(progress, '').childNodes)
+  else body.replaceChildren(el('p', '', 'Working…'))
+  body.classList.toggle('waiting', !progress)
+  body.setAttribute('role', 'status')
+  return body
+}
+
+export function updateProgress(article: HTMLElement, row: Row) {
+  const working = article.querySelector<HTMLDivElement>(':scope > .working')
+  if (!working) return false
+  appendProgress(article, row, article)
+  workingReply(row.progress, working)
+  return true
+}
+
 function label(working: boolean, ms: number | null) {
   if (working) return 'Earlier updates'
   if (ms == null) return 'Progress updates'
@@ -19,7 +41,10 @@ function label(working: boolean, ms: number | null) {
 export function appendProgress(article: HTMLElement, { id, state, durationMs, progressCount, progress }: Row, previous?: HTMLElement) {
   const working = state === 'working'
   const count = working && progress ? progressCount - 1 : progressCount
-  if (!count) return
+  if (count <= 0) {
+    if (previous === article) article.querySelector('.progress')?.remove()
+    return
+  }
   const details = previous?.querySelector<HTMLDetailsElement>('.progress') || el('details', 'progress')
   const list = details.querySelector('.progress-list') || el('div', 'progress-list')
   if (details.parentElement !== article) {
@@ -37,18 +62,18 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
     }
     if (list.childElementCount >= count) return
     details.ariaBusy = 'true'
-    try {
-      const updates = await (request ??= api('progress', { key: id }))
-      if (!details.isConnected || !details.open) return
-      if (!list.childElementCount) list.textContent = updates.length ? '' : 'No updates available.'
-      for (const update of updates.slice(list.childElementCount, working ? count : undefined))
-        list.append(markdown(update, ''))
-    } catch {
-      request = undefined
+    const updates = await (request ??= api('progress', { key: id })).catch(() => undefined)
+    if (details.ontoggle !== load) return
+    details.ariaBusy = 'false'
+    if (!updates) request = undefined
+    if (!details.isConnected || !details.open) return
+    if (!updates) {
       if (!list.childElementCount) list.textContent = 'Couldn’t load updates. Reopen to retry.'
-    } finally {
-      details.ariaBusy = 'false'
+      return
     }
+    if (!list.childElementCount) list.textContent = updates.length ? '' : 'No updates available.'
+    for (const update of updates.slice(list.childElementCount, working ? count : undefined))
+      list.append(markdown(update, ''))
   }
   details.ontoggle = load
   if (details.open) void load()

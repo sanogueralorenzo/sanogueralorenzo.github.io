@@ -4,7 +4,7 @@ import { deliver } from '../delivery'
 import { api } from '../connection'
 import type { Row } from '../chats/types'
 import { appendPrompt } from './prompt'
-import { appendProgress } from './progress'
+import { appendProgress, workingReply } from './progress'
 import { markdown } from './format'
 import { nativeImage } from './media'
 
@@ -19,12 +19,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   appendProgress(article, row, previous)
   if (working || answer || row.images.includes('generated')) {
     const cached = sameAnswer && previous?.querySelector<HTMLElement>(':scope > .answer, :scope > .earlier-reply')
-    const body = cached || (working ? markdown(row.progress || 'Working…', '') : markdown(answer, id))
-    if (working && !cached) {
-      body.classList.add('working')
-      body.classList.toggle('waiting', !row.progress)
-      body.setAttribute('role', 'status')
-    }
+    const body = cached || (working ? workingReply(row.progress) : markdown(answer, id))
     for (const [index, kind] of row.images.entries()) {
       if (kind === 'generated' && !body.querySelector('[data-image="' + index + '"]'))
         body.append(nativeImage(id, index))

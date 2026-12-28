@@ -1,5 +1,9 @@
 use super::timeline::{Timeline, Window};
-use super::{PAGE, State, message::Message, viewing::View};
+use super::{
+    PAGE, State,
+    message::{Message, Progress},
+    viewing::View,
+};
 use crate::{
     Config, Host,
     codex::{goals::Goal, messages::Queued},
@@ -66,12 +70,6 @@ impl Store {
 }
 
 #[derive(Serialize)]
-struct Progress<'a> {
-    text: Option<&'a String>,
-    count: usize,
-}
-
-#[derive(Serialize)]
 struct Activity<'a> {
     goal: Option<&'a Goal>,
     queue: Option<&'a [Queued]>,
@@ -118,46 +116,37 @@ impl Cursor {
             _ => store.feed.failure.as_deref(),
         };
         let pins = (since < store.pins_changed).then(|| store.shortcuts(&host.config));
-        let mut selected = None;
-        let mut current = None;
-        let mut progress = None;
-        let mut activity = None;
-        if let View::Open(open) = view
-            && let Some(id) = store.feed.latest.get(&open.key)
-        {
-            selected = Some(id.as_str());
-            let row = &store.feed.rows[id];
-            let thread = &store.threads[&open.key];
-            if initial || row.revision > since {
+        let selected = view.selected(store);
+        let current = selected
+            .filter(|(row, _)| initial || row.revision > since)
+            .map(|(row, thread)| {
                 let earlier = row.previous.is_some()
-                    || store.feed.cursors.contains_key(&open.key)
+                    || store.feed.cursors.contains_key(&row.key)
                     || store
                         .feed
                         .rows
                         .values()
                         .rev()
-                        .any(|r| r.key == open.key && r.id != *id);
-                current =
-                    Some(row.view(&host.config, &thread.session, Some(thread), earlier, since));
-            } else if thread.progress_revision > since
-                && let Some(turn) = thread.turn.as_ref().filter(|turn| turn.busy)
-            {
-                progress = Some(Progress {
-                    text: turn.progress.last(),
-                    count: turn.progress_count(),
-                });
-            }
-            if current.is_some() || thread.activity_revision > since {
-                activity = Some(Activity {
-                    goal: thread.goal.as_ref().filter(|g| g.status != "complete"),
-                    queue: thread.turn.as_ref().and_then(|t| t.queue.as_deref()),
-                });
-            }
-        }
-        let timeline = self
-            .window
-            .as_mut()
-            .and_then(|window| window.update(store, &host.config, since, selected));
+                        .any(|r| r.key == row.key && r.id != row.id);
+                row.view(&host.config, &thread.session, Some(thread), earlier, since)
+            });
+        let progress = selected
+            .filter(|_| current.is_none())
+            .and_then(|(row, thread)| Progress::since(row, thread, since));
+        let activity = selected
+            .filter(|(_, thread)| current.is_some() || thread.activity_revision > since)
+            .map(|(_, thread)| Activity {
+                goal: thread.goal.as_ref().filter(|g| g.status != "complete"),
+                queue: thread.turn.as_ref().and_then(|t| t.queue.as_deref()),
+            });
+        let timeline = self.window.as_mut().and_then(|window| {
+            window.update(
+                store,
+                &host.config,
+                since,
+                selected.map(|(row, _)| row.id.as_str()),
+            )
+        });
         self.since = store.version;
         if self.active == previous_active
             && self.problem.as_deref() == problem
