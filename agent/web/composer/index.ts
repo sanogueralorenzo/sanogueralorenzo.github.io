@@ -1,6 +1,6 @@
 import { ArrowUp, Mic, Paperclip, Phone } from 'lucide'
 import { attachments, sharedDraft } from './attachments'
-import { bindInput, touch } from './input'
+import { bindInput } from './input'
 import { api } from '../connection'
 import type { Route, Row } from '../chats/types'
 import { deliver, sharedFile } from '../delivery'
@@ -110,12 +110,10 @@ async function submit() {
     const shared = file ? await sharedFile(file) : undefined
     const result = await deliver({ ...fields, shared }, request)
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
-    const edited = owner.request !== request
-    if (edited && result.route) return
+    if (owner.request !== request && result.route) return
     const visible = finishSend(owner, result.session || session, { text: prompt, file })
     if (!visible) return
     if (result.route) return newChat(result.route)
-    if (!edited && touch.matches) text.blur()
     showDraft()
     targetChanged()
   } catch (e) {

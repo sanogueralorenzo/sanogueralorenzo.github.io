@@ -41,7 +41,7 @@ function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number
   return { pinned, groups, projects }
 }
 
-export function openChats(read: () => Chats, change: ChangePin) {
+export function openChats(read: () => Chats, change: ChangePin, focusSearch: boolean) {
   $('#switch-chat').focus({ preventScroll: true })
   const list = el('div', 'chat-list')
   const search = el('input', 'search')
@@ -189,7 +189,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
   function show() {
     const title = sheet('Chats', list)
     title.lastElementChild!.before(field, createChat)
-    if (matchMedia('(pointer: fine)').matches) search.focus({ preventScroll: true })
+    if (focusSearch) search.focus({ preventScroll: true })
   }
   function refreshList() {
     index = indexChats(read(), cutoff, directory?.items)

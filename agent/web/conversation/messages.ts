@@ -95,7 +95,7 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
   const working = row.state === 'working' && (!approval || !!row.progress)
   appendProgress(article, row, previous)
   if (working || answer || row.images.includes('generated')) {
-    const cached = sameAnswer && previous?.querySelector<HTMLElement>(':scope > .answer')
+    const cached = sameAnswer && previous?.querySelector<HTMLElement>(':scope > .answer, :scope > .earlier-reply')
     const body = cached || (working ? markdown(row.progress || 'Working', '') : markdown(answer, id))
     if (working && !cached) {
       body.classList.add('working')

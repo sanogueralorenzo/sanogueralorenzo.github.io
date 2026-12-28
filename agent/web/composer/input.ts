@@ -1,11 +1,8 @@
 import { $, dialog } from '../ui'
 import { currentDraft } from './drafts'
 
-export const touch = matchMedia('(pointer: coarse)')
-
 export function submits(event: KeyboardEvent) {
-  return event.key === 'Enter' && !event.isComposing && !event.shiftKey &&
-    (event.ctrlKey || event.metaKey || !touch.matches)
+  return event.key === 'Enter' && !event.isComposing && !event.shiftKey
 }
 
 function canCompose() {
@@ -29,7 +26,7 @@ export function bindInput(
 ) {
   document.addEventListener('keydown', event => focusOnTyping(event, text))
   dialog.addEventListener('click', () => {
-    if (text.value && !touch.matches && canCompose()) text.focus({ preventScroll: true })
+    if (text.value && canCompose()) text.focus({ preventScroll: true })
   })
   document.addEventListener('mousedown', (e) => {
     if (document.activeElement === text && e.target instanceof Element && e.target.closest('main button, main [role=button], #compose button'))

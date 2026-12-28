@@ -4,16 +4,6 @@
 @import './chats/chats.css';
 @import './voice/voice.css';
 
-@media (max-width: 599px) {
-  footer {
-    padding-inline: 12px;
-    padding-bottom: calc(10px + env(safe-area-inset-bottom));
-  }
-  #conversation {
-    padding-inline: 17px;
-  }
-}
-
 .short footer {
   padding-block: 4px;
 }

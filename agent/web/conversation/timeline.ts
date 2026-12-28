@@ -7,7 +7,8 @@ import { followIncoming, replyTo, selectChat } from '../composer'
 import { inTimeline } from '../composer/drafts'
 import { api } from '../connection'
 import { $, button, dialog, el } from '../ui'
-import { bottom, updateProgress, updateScroll } from './index'
+import { compactReplies } from './replies'
+import { followLatest, updateProgress, updateScroll } from './index'
 import { message } from './messages'
 
 type Entry = {
@@ -52,6 +53,7 @@ export function timeline() {
   const entries = new Map<string, Entry>()
   const latest = new Map<string, string>()
   let frame = 0
+  let lastReply: string | undefined
 
   function visible() {
     frame = 0
@@ -72,6 +74,7 @@ export function timeline() {
     if (!frame && inTimeline()) frame = requestAnimationFrame(visible)
   }
   main.addEventListener('scroll', schedule, { passive: true })
+  root.addEventListener('toggle', schedule, true)
   dialog.addEventListener('close', schedule)
   document.addEventListener('visibilitychange', schedule)
   new ResizeObserver(schedule).observe(main)
@@ -151,10 +154,13 @@ export function timeline() {
     for (const [index, { node }] of parts.entries()) {
       if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null)
     }
+    compactReplies(root)
     $('#empty').hidden = !!entries.size
     $('#conversation').hidden = !entries.size
-    if (follow) bottom()
+    const newest = root.querySelector<HTMLElement>('article:last-child:has(> .answer:not(.working))')
+    if (follow) followLatest(newest?.id !== lastReply ? newest : null)
     else updateScroll()
+    lastReply = newest?.id
     schedule()
   }
 
@@ -186,6 +192,7 @@ export function timeline() {
     nearby.disconnect()
     entries.clear()
     latest.clear()
+    lastReply = undefined
     root.replaceChildren()
     root.hidden = true
   }

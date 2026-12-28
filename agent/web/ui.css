@@ -116,7 +116,9 @@ footer,
 #pair {
   width: min(100%, var(--width));
   margin-inline: auto;
-  padding-inline: 20px;
+}
+#conversation {
+  padding-inline: 17px;
 }
 main {
   overflow-y: auto;
@@ -131,6 +133,7 @@ main:focus-visible {
 }
 #empty,
 #pair {
+  padding-inline: 20px;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -194,7 +197,7 @@ footer {
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  padding-block: 7px calc(14px + env(safe-area-inset-bottom));
+  padding: 7px 12px calc(10px + env(safe-area-inset-bottom));
 }
 textarea::placeholder,
 input::placeholder {

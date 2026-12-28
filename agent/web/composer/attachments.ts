@@ -1,7 +1,6 @@
 import { AudioLines, Camera, FileText, Images, X } from 'lucide'
 import { $, button, el, toast } from '../ui'
 import { currentDraft } from './drafts'
-import { touch } from './input'
 
 const fileBox = $('#file')
 
@@ -66,7 +65,7 @@ export function attachments(changed: () => void) {
     }
 
     function filesButton() {
-      if (!touch.matches || typeof showOpenFilePicker !== 'function')
+      if (typeof showOpenFilePicker !== 'function')
         return picker('Files', 'image/*,video/*,audio/*,text/*,.pdf,.docx,.md,.json', FileText)
       return button('Files', async () => {
         const owner = currentDraft()

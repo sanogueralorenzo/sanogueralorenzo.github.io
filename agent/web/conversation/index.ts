@@ -1,6 +1,7 @@
 import { ArrowDown } from 'lucide'
 import { api } from '../connection'
 import type { Row } from '../chats/types'
+import { compactReplies } from './replies'
 import { message } from './messages'
 import { appendProgress } from './progress'
 import { markdown } from './format'
@@ -55,6 +56,7 @@ async function loadEarlier(limit?: number) {
     const anchor = past.firstElementChild || current
     const offset = anchor.getBoundingClientRect().top
     past.prepend(...nodes)
+    compactReplies(conversation)
     main.scrollTop += anchor.getBoundingClientRect().top - offset
     page.more = more && items.length > 0
     if (items.length) page.before = items[0].id
@@ -108,19 +110,23 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
     const article = message(row, parent, old, !updated)
     if (old) old.replaceWith(article)
     else current.replaceChildren(article)
+    if (updated && row.state === 'ready') compactReplies(conversation)
   }
   if (!force && !changed && row.state === 'working') return
-  if (follow) {
-    bottom()
-    const answer = current.querySelector('article > .progress, article > .answer')
-    if (answer && updated && row.state !== 'working') {
-      const offset = answer.getBoundingClientRect().top - main.getBoundingClientRect().top
-      if (offset < 0) {
-        main.scrollTop += offset
-        updateScroll()
-      }
-    }
-  } else updateScroll()
+  if (follow) followLatest(updated && row.state !== 'working' ? current.querySelector('article') : null)
+  else updateScroll()
+}
+
+export function followLatest(reply?: HTMLElement | null) {
+  bottom()
+  if (!reply) return
+  const start = reply.querySelector(':scope > .source, :scope > .progress, :scope > .answer')
+  if (!start) return
+  const offset = start.getBoundingClientRect().top - main.getBoundingClientRect().top
+  if (offset < 0) {
+    main.scrollTop += offset
+    updateScroll()
+  }
 }
 
 main.onscroll = () => {
@@ -147,7 +153,7 @@ document.addEventListener('keydown', event => {
   if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) void loadEarlier()
 })
 const resize = new ResizeObserver(() => {
-  if (jump.hidden && (history || !$('#timeline').hidden) && !conversation.querySelector('.progress[open]')) bottom()
+  if (jump.hidden && (history || !$('#timeline').hidden) && !conversation.querySelector('details[open]')) bottom()
   else updateScroll()
 })
 resize.observe(main)

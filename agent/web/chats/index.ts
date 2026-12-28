@@ -58,8 +58,8 @@ export function startChats(params: URLSearchParams) {
     refreshList?.()
   }
 
-  function showChats() {
-    refreshList = openChats(read, changePin)
+  function showChats(search = false) {
+    refreshList = openChats(read, changePin, search)
     dialog.addEventListener('beforetoggle', () => { refreshList = undefined }, { once: true })
   }
 

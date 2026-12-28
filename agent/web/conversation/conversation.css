@@ -27,6 +27,10 @@ article:has(> :is(.answer, .state, .stop):last-child) {
   white-space: pre-wrap;
   min-width: 0;
 }
+.reply-preview {
+  white-space: pre-line;
+}
+.reply-preview,
 .prompt:not([aria-expanded=true]) {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -118,7 +122,7 @@ article > .stop {
   gap: 8px;
   min-height: var(--hit);
 }
-article > .bubble + :is(.answer, .state) {
+article > .bubble + :is(.answer, .earlier-reply, .state) {
   margin-top: 12px;
 }
 .state > button {
@@ -156,6 +160,23 @@ article > .bubble + :is(.answer, .state) {
   font-size: var(--label);
   margin-block: 2px 0;
 }
+.earlier-reply summary {
+  cursor: pointer;
+  list-style: none;
+}
+.earlier-reply[open] .reply-preview,
+.earlier-reply[open] .reply-toggle span:first-child,
+.earlier-reply:not([open]) .reply-toggle span:last-of-type {
+  display: none;
+}
+.earlier-reply[open] .reply-toggle svg {
+  transform: rotate(180deg);
+}
+.reply-toggle {
+  color: var(--sub);
+  font-size: var(--label);
+}
+.reply-toggle,
 .progress summary {
   --icon-size: var(--icon-small);
   display: flex;
@@ -166,7 +187,7 @@ article > .bubble + :is(.answer, .state) {
   cursor: pointer;
   font-weight: 500;
 }
-.progress summary::-webkit-details-marker {
+summary::-webkit-details-marker {
   display: none;
 }
 .progress[open] summary svg {

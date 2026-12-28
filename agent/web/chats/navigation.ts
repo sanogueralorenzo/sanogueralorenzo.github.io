@@ -12,10 +12,10 @@ import type { Chats, ChangePin } from './index'
 const switchChat = $<HTMLButtonElement>('#switch-chat')
 const menu = $('#chat-actions')
 
-export function navigation(read: () => Chats, openChats: () => void, openModels: () => void, change: ChangePin) {
+export function navigation(read: () => Chats, openChats: (search?: boolean) => void, openModels: () => void, change: ChangePin) {
   const controls = threadControls(openChats, openModels)
   const settings = button('Settings', () => openSettings(read, change), Settings, true)
-  const all = button('Search', openChats, Search, true)
+  const search = button('Search', () => openChats(true), Search, true)
   const recent = el('div', 'chat-list recents')
   recent.setAttribute('role', 'group')
   recent.ariaLabel = 'Recent chats and drafts'
@@ -23,7 +23,7 @@ export function navigation(read: () => Chats, openChats: () => void, openModels:
   let last: Shortcut | undefined
 
   const start = newChatControls(read)
-  actions.append(all, start.create, start.change, call, settings)
+  actions.append(search, start.create, start.change, call, settings)
   menu.append(controls.thread, recent, actions)
   icon(switchChat, 'Chats', MessagesSquare)
   switchChat.onclick = event => {
@@ -43,7 +43,7 @@ export function navigation(read: () => Chats, openChats: () => void, openModels:
     if (dialog.open || !switchChat.getClientRects().length) return
     event.preventDefault()
     document.querySelector<HTMLElement>('.composer-menu:popover-open')?.hidePopover()
-    openChats()
+    openChats(true)
   })
 
   return (previous?: Row) => {
