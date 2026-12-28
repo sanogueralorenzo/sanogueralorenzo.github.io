@@ -24,14 +24,8 @@
   width: 15px;
   height: 15px;
 }
-#timeline .outgoing:not(:empty) {
-  padding-top: 20px;
-}
 #timeline article {
-  padding-block: 8px 0;
-}
-#timeline .progress {
-  margin-top: 0;
+  padding-block: 16px 0;
 }
 .pending {
   height: 3lh;

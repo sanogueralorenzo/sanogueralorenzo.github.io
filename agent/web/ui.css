@@ -203,6 +203,29 @@ textarea::placeholder,
 input::placeholder {
   color: var(--sub);
 }
+#record span::before,
+.waiting::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  background: var(--accent);
+  border-radius: 100%;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #record span::before,
+  .waiting::before {
+    animation: pulse 1.5s infinite;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
 #status {
   grid-column: 1 / -1;
   font-size: var(--label);

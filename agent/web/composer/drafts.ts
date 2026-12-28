@@ -11,7 +11,7 @@ type Draft = {
   picking?: boolean
   file?: File
   request?: string
-  sending?: boolean
+  sending?: string
   recording?: boolean
 }
 
@@ -98,7 +98,7 @@ export function finishSend(owner: Draft, session: string | undefined, sent: Pick
   if (owner.text === sent.text) owner.text = ''
   if (owner.file === sent.file) owner.file = undefined
   owner.request = undefined
-  owner.sending = false
+  owner.sending = undefined
   if (inTimeline(owner)) {
     if (!owner.text && !owner.file) {
       owner.reply = false

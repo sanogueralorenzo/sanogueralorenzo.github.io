@@ -1,5 +1,6 @@
 import { ArrowDown } from 'lucide'
 import { api } from '../connection'
+import { currentDraft } from '../composer/drafts'
 import type { Row } from '../chats/types'
 import { compactReplies } from './replies'
 import { message } from './messages'
@@ -12,8 +13,23 @@ const conversation = $('#conversation')
 const past = $('#past')
 const current = $('#current')
 const jump = $('#jump')
+const sending = $('#sending')
 let history: { before: string; more: boolean; loading: boolean } | undefined
 let top = 0
+
+export function showConversation() {
+  const { sending: request, session } = currentDraft()
+  sending.hidden = !request || !!document.getElementById('m-' + request)
+  conversation.hidden = sending.hidden && !current.childElementCount && !$('#timeline').childElementCount
+  $('#empty').hidden = !conversation.hidden || !!session
+}
+
+export function renderSending() {
+  if (sending.hidden && !currentDraft().sending) return
+  const starting = sending.hidden
+  showConversation()
+  if (starting && !sending.hidden) bottom()
+}
 
 function nearBottom() {
   return main.scrollHeight - main.scrollTop - main.clientHeight <= 2
@@ -33,10 +49,9 @@ export function bottom() {
 export function voiceReply(reply: HTMLElement | undefined, text: string) {
   const follow = nearBottom()
   if (!reply?.isConnected) {
-    $('#empty').hidden = true
-    conversation.hidden = false
     reply = el('p', 'answer')
     current.append(reply)
+    showConversation()
   }
   reply.append(text)
   if (follow) bottom()
@@ -72,7 +87,8 @@ export function updateProgress(article: HTMLElement, row: Row) {
   const working = article.querySelector(':scope > .working')
   if (!working) return false
   appendProgress(article, row, article)
-  working.replaceChildren(...markdown(row.progress || 'Working', '').childNodes)
+  working.classList.toggle('waiting', !row.progress)
+  working.replaceChildren(...markdown(row.progress || 'Working…', '').childNodes)
   return true
 }
 
@@ -82,11 +98,11 @@ export function renderProgress(row: Row, previous: Row) {
 }
 
 export function renderConversation(row: Row | undefined, previous: Row | undefined, force: boolean) {
-  conversation.hidden = !row
   if (!row) {
     history = undefined
     past.replaceChildren()
     current.replaceChildren()
+    showConversation()
     jump.hidden = true
     return
   }
@@ -108,8 +124,8 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
     const old = changed ? undefined : current.querySelector('article') || undefined
     const parent = previous?.id === row.parent ? previous : undefined
     const article = message(row, parent, old, !updated)
-    if (old) old.replaceWith(article)
-    else current.replaceChildren(article)
+    if (!old) current.replaceChildren(article)
+    showConversation()
     if (updated && row.state === 'ready') compactReplies(conversation)
   }
   if (!force && !changed && row.state === 'working') return
@@ -120,7 +136,7 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
 export function followLatest(reply?: HTMLElement | null) {
   bottom()
   if (!reply) return
-  const start = reply.querySelector(':scope > .source, :scope > .progress, :scope > .answer')
+  const start = reply.querySelector(':scope > .source, :scope > .prompt, :scope > .progress, :scope > .answer')
   if (!start) return
   const offset = start.getBoundingClientRect().top - main.getBoundingClientRect().top
   if (offset < 0) {

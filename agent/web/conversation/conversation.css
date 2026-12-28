@@ -17,37 +17,41 @@ article {
 article:has(> :is(.answer, .state, .stop):last-child) {
   padding-bottom: 0;
 }
-.bubble {
-  margin-left: auto;
-  width: fit-content;
-  max-width: 80%;
-  padding: 10px 16px;
-  background: var(--muted);
-  border-radius: 19px;
-  white-space: pre-wrap;
-  min-width: 0;
+.prompt {
+  color: var(--sub);
+  font-size: var(--label);
+  margin-bottom: 4px;
 }
-.reply-preview {
-  white-space: pre-line;
-}
-.reply-preview,
-.prompt:not([aria-expanded=true]) {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.prompt[aria-expanded] {
+.prompt summary {
+  --icon-size: var(--icon-small);
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  min-height: 34px;
+  padding-block: 6px;
   cursor: pointer;
 }
-.bubble small {
-  color: var(--sub);
-  display: block;
+.prompt summary svg {
+  align-self: flex-start;
+  margin-top: 2px;
 }
-.bubble.steer {
-  margin: 10px 0 10px auto;
+.prompt summary span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.bubble .reference {
+.prompt[open] {
+  color: var(--ink);
+  background: var(--muted);
+  border-radius: 14px;
+  padding: 4px 12px;
+  margin-bottom: 10px;
+}
+.prompt[open] summary span {
+  white-space: pre-wrap;
+  user-select: text;
+}
+.prompt .reference {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -61,12 +65,45 @@ article:has(> :is(.answer, .state, .stop):last-child) {
   width: 100%;
   white-space: normal;
 }
+.reply-preview {
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .state,
 .language {
   --icon-size: var(--icon-small);
 }
-.working {
+.working,
+#sending {
   color: var(--sub);
+}
+#sending {
+  display: grid;
+  grid-template-rows: var(--hit) 38px auto;
+  align-items: center;
+  padding-top: 16px;
+}
+#sending::before,
+#sending::after {
+  content: '';
+  height: 10px;
+  background: var(--edge);
+  border-radius: 6px;
+}
+#sending::before {
+  width: min(40%, 170px);
+}
+#sending::after {
+  width: min(75%, 360px);
+}
+#sending .waiting {
+  grid-row: 3;
+}
+.waiting > p {
+  display: inline;
 }
 button.stop {
   --icon-size: var(--icon-small);
@@ -121,9 +158,6 @@ article > .stop {
   font-size: var(--label);
   gap: 8px;
   min-height: var(--hit);
-}
-article > .bubble + :is(.answer, .earlier-reply, .state) {
-  margin-top: 12px;
 }
 .state > button {
   margin-left: auto;

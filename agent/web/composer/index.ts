@@ -101,8 +101,8 @@ export function changeProject(route: Route) {
 async function submit() {
   const owner = currentDraft()
   if (owner.sending || (!owner.text.trim() && !owner.file)) return
-  owner.sending = true
   owner.request ??= crypto.randomUUID()
+  owner.sending = owner.request
   refresh()
   const { text: prompt, file, route, session, request } = owner
   const fields = { text: prompt.trim(), route, session }
@@ -126,7 +126,7 @@ async function submit() {
       owner.request = undefined
   } finally {
     if (owner.sending) {
-      owner.sending = false
+      owner.sending = undefined
       if (owner === currentDraft()) refresh()
     }
   }

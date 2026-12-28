@@ -6,8 +6,8 @@ import { api } from '../connection'
 import type { Destinations, Recent, Row, Shortcut } from './types'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from '../composer'
 import { renderActivity } from '../composer/activity'
-import { renderConversation, renderProgress } from '../conversation'
-import { showReference } from '../conversation/messages'
+import { renderConversation, renderProgress, renderSending } from '../conversation'
+import { showReference } from '../conversation/prompt'
 import { $, dialog, toast } from '../ui'
 import { watch, type Updates } from './watch'
 import { openChats } from './directory'
@@ -46,6 +46,7 @@ export function startChats(params: URLSearchParams) {
   })
 
   function draftChanged() {
+    renderSending()
     showDestination()
     void suggest()
     if (!locked()) feed.schedule()
@@ -113,10 +114,8 @@ export function startChats(params: URLSearchParams) {
       void suggest()
     }
     if (all) feed.render(data, current)
-    else if (changed) {
-      $('#empty').hidden = !!current || !!target
-      renderConversation(current, previous, force)
-    } else if (data.progress && current && retained) renderProgress(current, retained)
+    else if (changed) renderConversation(current, previous, force)
+    else if (data.progress && current && retained) renderProgress(current, retained)
     locate()
   }
 

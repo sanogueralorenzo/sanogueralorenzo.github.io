@@ -8,12 +8,11 @@ import { inTimeline } from '../composer/drafts'
 import { api } from '../connection'
 import { $, button, dialog, el } from '../ui'
 import { compactReplies } from './replies'
-import { followLatest, updateProgress, updateScroll } from './index'
+import { followLatest, showConversation, updateProgress, updateScroll } from './index'
 import { message } from './messages'
 
 type Entry = {
   row: Row
-  prompt: HTMLElement
   response: HTMLElement
 }
 
@@ -25,8 +24,8 @@ function content(row: Row, body: Row) {
 function heading(row: Row) {
   const header = el('div', 'source')
   const open = button('', () => selectChat(row.session))
-  open.append(...identity(row.session, row), createElement(ArrowUpRight))
-  open.title = 'Open chat · ' + open.textContent
+  open.append(...identity(row.session, row, row.text), createElement(ArrowUpRight))
+  open.title = 'Open chat · ' + (row.title || open.textContent)
   const reply = button('Reply', () => replyTo(row.session), Reply)
   reply.ariaDescription = open.textContent
   header.append(open, reply)
@@ -110,7 +109,6 @@ export function timeline() {
         return
       }
     }
-    const prompt = old?.prompt ?? el('div', 'outgoing')
     const same = old && old.row.state === row.state && old.row.answer === row.answer &&
       old.row.progress === row.progress
     if (same && old.row.state === 'ready' && old.row.title === row.title &&
@@ -119,15 +117,11 @@ export function timeline() {
       old.row = row
       return
     }
-    const response = message(row, entries.get(row.parent)?.row, old?.response, same, prompt)
-    if (!row.deferred) prompt.replaceChildren(...response.querySelectorAll(':scope > .bubble'))
+    const response = message(row, entries.get(row.parent)?.row, old?.response, same)
     response.prepend(heading(row))
-    swipe(response, row.session)
-    if (old) {
-      nearby.unobserve(old.response)
-      old.response.replaceWith(response)
-    } else swipe(prompt, row.session)
-    const entry = { row, prompt, response }
+    if (!old) swipe(response, row.session)
+    else if (old.row.deferred) nearby.unobserve(response)
+    const entry = { row, response }
     entries.set(row.id, entry)
     if (row.deferred) {
       const loading = el('div', 'pending')
@@ -147,16 +141,13 @@ export function timeline() {
 
   function layout() {
     const follow = $('#jump').hidden
-    const parts = Array.from(entries.values()).flatMap(({ row, prompt, response }) => [
-      { time: row.created, node: prompt },
-      { time: row.completed ?? row.created, node: response },
-    ]).sort((a, b) => a.time - b.time)
-    for (const [index, { node }] of parts.entries()) {
-      if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null)
+    const turns = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
+      (a.completed ?? a.created) - (b.completed ?? b.created))
+    for (const [index, { response }] of turns.entries()) {
+      if (root.children[index] !== response) root.insertBefore(response, root.children[index] ?? null)
     }
     compactReplies(root)
-    $('#empty').hidden = !!entries.size
-    $('#conversation').hidden = !entries.size
+    showConversation()
     const newest = root.querySelector<HTMLElement>('article:last-child:has(> .answer:not(.working))')
     if (follow) followLatest(newest?.id !== lastReply ? newest : null)
     else updateScroll()
@@ -175,7 +166,6 @@ export function timeline() {
       for (const [id, entry] of entries) {
         if (keep.has(id)) continue
         nearby.unobserve(entry.response)
-        entry.prompt.remove()
         entry.response.remove()
         entries.delete(id)
       }

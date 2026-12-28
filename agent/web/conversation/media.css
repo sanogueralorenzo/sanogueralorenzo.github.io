@@ -17,7 +17,7 @@
   background: var(--muted);
   border-radius: 12px;
 }
-.bubble .inline-media {
+.prompt .inline-media {
   background: var(--paper);
 }
 .inline-media[data-kind=image] {
@@ -30,17 +30,6 @@
 .inline-media:has(.thumbnail),
 .inline-media .thumbnail {
   min-height: 0;
-}
-.bubble .inline-media[data-kind=image] {
-  margin-left: auto;
-}
-.bubble:has(> :only-child > [data-kind=image]) {
-  background: none;
-  padding: 0;
-}
-.bubble > :only-child > .inline-media[data-kind=image] {
-  background: var(--muted);
-  margin-block: 0;
 }
 .inline-media[data-kind=audio] {
   width: 300px;

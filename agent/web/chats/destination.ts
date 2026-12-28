@@ -5,9 +5,11 @@ import { $, button, el } from '../ui'
 import { providerBadge, threadName } from './labels'
 import type { Row, Thread } from './types'
 
-export function identity(key: string, thread: Thread) {
+export function identity(key: string, thread: Thread, prompt?: string) {
   const { icon, label } = providerBadge(key, thread.project)
-  return [icon, threadName([label, thread.title || 'Untitled conversation'].filter(Boolean).join(' · '))]
+  const title = thread.title || 'Untitled conversation'
+  const repeated = label && prompt?.trimStart().replace(/\s+/g, ' ').startsWith(title)
+  return [icon, threadName(repeated ? label : [label, title].filter(Boolean).join(' · '))]
 }
 
 export function destination(openChats: () => void) {
