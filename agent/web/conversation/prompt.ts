@@ -17,7 +17,11 @@ function previewText(text: string) {
 
 export async function showReference(id: string, quote = '') {
   const original = document.getElementById('m-' + id)
-  if (original) return original.scrollIntoView({ block: 'center' })
+  if (original) {
+    const earlier = original.closest<HTMLDetailsElement>('.earlier-turns')
+    if (earlier) earlier.open = true
+    return original.scrollIntoView({ block: 'center' })
+  }
   const source = id ? await api('message', { key: id }) : { text: quote, answer: '' }
   sheet('Earlier message', el('p', '', source.text), markdown(source.answer, id))
 }

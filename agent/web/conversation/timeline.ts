@@ -1,49 +1,18 @@
-import { ArrowUpRight, Reply, createElement } from 'lucide'
-import { identity } from '../chats/destination'
 import type { Row } from '../chats/types'
 import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
-import { followIncoming, replyTo, selectChat } from '../composer'
+import { followIncoming } from '../composer'
 import { inTimeline } from '../composer/drafts'
 import { api } from '../connection'
 import { $, button, dialog, el } from '../ui'
 import { compactReplies } from './replies'
 import { followLatest, showConversation, updateProgress, updateScroll } from './index'
 import { message } from './messages'
-
-type Entry = {
-  row: Row
-  response: HTMLElement
-}
+import { groupTurns, heading, type Entry } from './bubbles'
 
 function content(row: Row, body: Row) {
   const { text, quote, answer, images, steers, deferred } = body
   return { ...row, text, quote, answer, images, steers, deferred }
-}
-
-function heading(row: Row) {
-  const header = el('div', 'source')
-  const open = button('', () => selectChat(row.session))
-  open.append(...identity(row.session, row, row.text), createElement(ArrowUpRight))
-  open.title = 'Open chat · ' + (row.title || open.textContent)
-  const reply = button('Reply', () => replyTo(row.session), Reply)
-  reply.ariaDescription = open.textContent
-  header.append(open, reply)
-  return header
-}
-
-function swipe(node: HTMLElement, session: string) {
-  node.addEventListener('touchstart', event => {
-    if (event.touches.length !== 1 || !(event.target instanceof Element) ||
-        event.target.closest('button, a, pre, video, audio, table, summary')) return
-    const start = event.touches[0]
-    node.ontouchend = end => {
-      node.ontouchend = null
-      const last = end.changedTouches[0]
-      if (!end.touches.length && last.clientX - start.clientX > 60 &&
-          Math.abs(last.clientY - start.clientY) < 32 && getSelection()?.isCollapsed) replyTo(session)
-    }
-  }, { passive: true })
 }
 
 export function timeline() {
@@ -61,9 +30,10 @@ export function timeline() {
     let incoming: Row | undefined
     for (const { row, response } of entries.values()) {
       if (row.deferred) continue
-      const rect = response.getBoundingClientRect()
-      if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue
-      if (latest.get(row.session) === row.id) markVisibleRead(row)
+      const collapsed = response.closest('.earlier-turns:not([open])')
+      const rect = (collapsed?.nextElementSibling ?? response).getBoundingClientRect()
+      if (!rect.height || rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue
+      if (!collapsed && latest.get(row.session) === row.id) markVisibleRead(row)
       if (row.state === 'ready' && (row.answer || row.images.includes('generated')) &&
           (!incoming || (row.completed ?? row.created) > (incoming.completed ?? incoming.created))) incoming = row
     }
@@ -118,10 +88,8 @@ export function timeline() {
       return
     }
     const response = message(row, entries.get(row.parent)?.row, old?.response, same)
-    response.prepend(heading(row))
-    if (!old) swipe(response, row.session)
-    else if (old.row.deferred) nearby.unobserve(response)
-    const entry = { row, response }
+    if (old?.row.deferred) nearby.unobserve(response)
+    const entry = { row, response, header: heading(row) }
     entries.set(row.id, entry)
     if (row.deferred) {
       const loading = el('div', 'pending')
@@ -143,12 +111,11 @@ export function timeline() {
     const follow = $('#jump').hidden
     const turns = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
-    for (const [index, { response }] of turns.entries()) {
-      if (root.children[index] !== response) root.insertBefore(response, root.children[index] ?? null)
-    }
+    groupTurns(root, turns)
     compactReplies(root)
     showConversation()
-    const newest = root.querySelector<HTMLElement>('article:last-child:has(> .answer:not(.working))')
+    const last = turns.at(-1)?.response
+    const newest = last?.querySelector(':scope > .answer:not(.working)') ? last : null
     if (follow) followLatest(newest?.id !== lastReply ? newest : null)
     else updateScroll()
     lastReply = newest?.id

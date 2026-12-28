@@ -102,6 +102,7 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
     history = undefined
     past.replaceChildren()
     current.replaceChildren()
+    compactReplies(conversation)
     showConversation()
     jump.hidden = true
     return
@@ -136,7 +137,7 @@ export function renderConversation(row: Row | undefined, previous: Row | undefin
 export function followLatest(reply?: HTMLElement | null) {
   bottom()
   if (!reply) return
-  const start = reply.querySelector(':scope > .source, :scope > .prompt, :scope > .progress, :scope > .answer')
+  const start = reply.closest('.bubble') || reply.firstElementChild
   if (!start) return
   const offset = start.getBoundingClientRect().top - main.getBoundingClientRect().top
   if (offset < 0) {

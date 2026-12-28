@@ -7,6 +7,10 @@
 .source {
   margin-inline: -8px;
   justify-content: space-between;
+  margin-bottom: -4px;
+}
+.source:has(+ .earlier-turns:not([hidden])) {
+  gap: 54px;
 }
 .source button, #destination button {
   min-height: var(--hit);
@@ -24,8 +28,43 @@
   width: 15px;
   height: 15px;
 }
+.bubble {
+  position: relative;
+  background: var(--muted);
+  border-radius: 20px;
+  padding: 4px 14px 14px;
+  margin: 10px -5px 0;
+}
+.bubble > * {
+  --muted: var(--paper);
+}
 #timeline article {
-  padding-block: 16px 0;
+  padding: 0;
+}
+.earlier-turns > summary {
+  --icon-size: var(--icon-small);
+  position: absolute;
+  right: 48px;
+  top: 4px;
+  width: 50px;
+  min-height: var(--hit);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sub);
+  cursor: pointer;
+}
+.earlier-turns[open] > summary,
+.earlier-turns > summary:hover {
+  color: var(--ink);
+  background: var(--paper);
+}
+.earlier-turns article {
+  margin-bottom: 14px;
 }
 .pending {
   height: 3lh;
