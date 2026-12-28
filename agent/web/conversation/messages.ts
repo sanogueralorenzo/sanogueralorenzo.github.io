@@ -68,6 +68,8 @@ export function message(row: Row, parent?: Row, previous?: HTMLElement, sameAnsw
     article.append(panel)
   }
   if (!previous) return article
+  const activity = previous.querySelector(':scope > #activity')
+  if (activity) article.prepend(activity)
   previous.replaceChildren(...article.childNodes)
   return previous
 }

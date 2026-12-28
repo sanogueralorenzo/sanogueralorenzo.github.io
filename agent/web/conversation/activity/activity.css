@@ -1,0 +1,70 @@
+#activity {
+  margin-inline: -8px;
+  font-size: var(--label);
+}
+body:has(#record:not([hidden])) #activity,
+#activity[inert] .activity-text ~ button {
+  display: none;
+}
+@media (hover: hover) {
+  #activity button.activity-text:enabled:hover {
+    background: var(--edge) padding-box;
+  }
+  .activity-text ~ button:enabled:hover svg {
+    background-color: var(--edge);
+  }
+}
+#activity > div,
+.activity-text {
+  display: flex;
+  align-items: center;
+}
+#activity button,
+.activity-text {
+  min-height: var(--hit);
+}
+.activity-text {
+  --icon-size: var(--icon-small);
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 4px 0 8px;
+  border-block: 4px solid transparent;
+  border-radius: 22px;
+  min-width: 0;
+  flex: 1;
+  color: var(--ink);
+}
+.activity-text span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.activity-text svg {
+  color: var(--sub);
+}
+.goal .activity-text svg,
+.queued[aria-current] .activity-text,
+.queued[aria-current] svg {
+  color: var(--accent);
+}
+.activity-text ~ button {
+  min-width: var(--hit);
+  padding: 0;
+  background: none;
+}
+.activity-text ~ button svg {
+  width: 32px;
+  height: 32px;
+  padding: calc((32px - var(--icon-size)) / 2);
+  border-radius: 50%;
+}
+.activity-text ~ button:focus-visible {
+  outline: none;
+}
+.activity-text ~ button:focus-visible svg {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.goal-toggle {
+  --icon-size: var(--icon-small);
+}

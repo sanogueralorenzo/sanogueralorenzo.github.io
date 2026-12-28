@@ -5,7 +5,7 @@ import { suggestions } from './suggestions'
 import { api } from '../connection'
 import type { Destinations, Recent, Row, Shortcut } from './types'
 import { followChat, initComposer, newChatRoute, selectedSession, selectChat } from '../composer'
-import { renderActivity } from '../composer/activity'
+import { renderActivity } from '../conversation/activity'
 import { renderConversation, renderProgress, renderSending } from '../conversation'
 import { showReference } from '../conversation/prompt'
 import { $, dialog, toast } from '../ui'
@@ -101,7 +101,6 @@ export function startChats(params: URLSearchParams) {
       pins: data.pins ?? state.pins,
       computer: data.computer ?? state.computer,
     }
-    if (data.activity || !current) renderActivity(current, data.activity)
     const changed = force || !!data.current || current?.session !== previous?.session
     const directoryChanged = data.recent || data.pins || data.destinations ||
       current?.session !== previous?.session || current?.title !== previous?.title
@@ -116,6 +115,7 @@ export function startChats(params: URLSearchParams) {
     if (all) feed.render(data, current)
     else if (changed) renderConversation(current, previous, force)
     else if (data.progress && current && retained) renderProgress(current, retained)
+    if (data.activity || !current) renderActivity(current, data.activity)
     locate()
   }
 

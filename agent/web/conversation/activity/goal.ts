@@ -1,6 +1,6 @@
 import { Play, Target, X, createElement, type IconNode } from 'lucide'
-import { api, type GoalAction } from '../connection'
-import { button, confirmAction, dialog, el, sheet } from '../ui'
+import { api, type GoalAction } from '../../connection'
+import { button, confirmAction, dialog, el, sheet } from '../../ui'
 
 export type Goal = { status: string; objective: string; createdAt: number }
 

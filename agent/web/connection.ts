@@ -1,7 +1,7 @@
 import type { Directory } from './chats/directory'
 import type { Model, Settings } from './chats/models'
 import type { Route, Row, Shortcut } from './chats/types'
-import type { Goal } from './composer/goal'
+import type { Goal } from './conversation/activity/goal'
 import type { FileInfo } from './conversation/files'
 
 type Delivery =

@@ -1,8 +1,8 @@
 import { Check, X } from 'lucide'
-import { api } from '../connection'
-import type { Row } from '../chats/types'
-import { $, button, el } from '../ui'
-import { submits } from './input'
+import { api } from '../../connection'
+import type { Row } from '../../chats/types'
+import { $, button, el } from '../../ui'
+import { submits } from '../../composer/input'
 
 type QueueTarget = { key: string; turn: Row['turn']; queuedId: string; expectedText: string }
 

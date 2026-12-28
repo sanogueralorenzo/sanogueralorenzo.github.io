@@ -1,11 +1,12 @@
 import { Clock3, X, createElement } from 'lucide'
-import { api } from '../connection'
-import type { Row } from '../chats/types'
-import { $, button, el } from '../ui'
+import { api } from '../../connection'
+import type { Row } from '../../chats/types'
+import { $, button, el } from '../../ui'
 import { goalControls, type Goal } from './goal'
 import { editQueued } from './queueEdit'
 
-const panel = $('#activity')
+const panel = el('div')
+panel.id = 'activity'
 
 type Queued = { id: string; text: string; editable: boolean }
 export type Activity = { goal: Goal | null; queue: Queued[] | null }
@@ -38,17 +39,14 @@ function queueLine(row: Row, item: Queued) {
 
 export function renderActivity(current?: Row, activity?: Activity) {
   const { goal, queue } = activity ?? {}
-  if (!current || (!goal && !queue?.length)) {
-    if (panel.hidden) return
-    panel.hidden = true
+  const article = current && document.getElementById('m-' + current.id)
+  if (!current || !article || (!goal && !queue?.length)) {
+    panel.remove()
     panel.replaceChildren()
     return
   }
-  const { session, id } = current
-  const lines = goal ? [goalControls(id, goal)] : []
+  const lines = goal ? [goalControls(current.id, goal)] : []
   for (const item of queue || []) lines.push(queueLine(current, item))
-  if (panel.dataset.session !== session) panel.scrollTop = 0
-  panel.dataset.session = session
-  panel.hidden = false
   panel.replaceChildren(...lines)
+  article.prepend(panel)
 }

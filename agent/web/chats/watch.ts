@@ -3,7 +3,7 @@ import { events, post } from '../connection'
 import type { Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
 import { newChatRoute, selectedSession } from '../composer'
-import type { Activity } from '../composer/activity'
+import type { Activity } from '../conversation/activity'
 
 export type Updates = {
   timeline?: {

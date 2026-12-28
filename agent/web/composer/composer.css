@@ -11,89 +11,14 @@
   border-radius: 27px;
   box-shadow: 0 3px 14px var(--lift);
 }
-#dock:has(#record:not([hidden])) #activity,
-#dock:has(#queue-edit) #file,
-#activity[inert] .activity-text ~ button {
+#dock:has(#queue-edit) #file {
   display: none;
 }
-#activity {
-  --hit: 44px;
-  max-height: round(down, clamp(var(--hit), var(--screen) * 0.3, 220px), var(--hit));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  font-size: var(--label);
-}
 @media (hover: hover) {
-  #activity button.activity-text:enabled:hover {
-    background: var(--edge) padding-box;
-  }
-  .activity-text ~ button:enabled:hover svg,
   #file button:enabled:hover,
   .attachments button:enabled:hover {
     background-color: var(--edge);
   }
-}
-#activity > div,
-.activity-text {
-  display: flex;
-  align-items: center;
-}
-#activity > div {
-  padding-inline: 6px 3px;
-}
-#activity button,
-.activity-text {
-  min-height: var(--hit);
-}
-.activity-text {
-  --icon-size: var(--icon-small);
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 0 4px 0 11px;
-  border-block: 6px solid transparent;
-  border-radius: 22px;
-  min-width: 0;
-  flex: 1;
-  color: var(--ink);
-}
-.activity-text span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.activity-text svg {
-  color: var(--sub);
-}
-.goal .activity-text svg,
-.queued[aria-current] .activity-text,
-.queued[aria-current] svg {
-  color: var(--accent);
-}
-.activity-text ~ button {
-  min-width: var(--hit);
-  justify-content: flex-start;
-  padding: 0 1px;
-  background: none;
-}
-.activity-text + button:not(:last-child) {
-  justify-content: flex-end;
-}
-.activity-text ~ button svg {
-  width: 32px;
-  height: 32px;
-  padding: calc((32px - var(--icon-size)) / 2);
-  border-radius: 50%;
-}
-.activity-text ~ button:focus-visible {
-  outline: none;
-}
-.activity-text ~ button:focus-visible svg {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.goal-toggle {
-  --icon-size: var(--icon-small);
 }
 #composer {
   --hit: 44px;
