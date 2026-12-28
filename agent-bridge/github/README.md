@@ -2,21 +2,24 @@
 
 ![GitHub inline review with a quoted Codex reply](banner.png)
 
-Follow [Agent Bridge setup](../README.md#setup) and sign in with
-`gh auth login`. Create `~/.local/share/agent-bridge/integrations/github/config.json`
+## Configure
+
+During [setup](../README.md#setup), sign in with `gh auth login`.
+Edit `~/.local/share/agent-bridge/integrations/github/config.json`
 with each repository mapped to its local checkout or a subdirectory. Agents
 start in the matching directory inside each PR worktree.
 
 ```json
 {
   "repos": {
-    "owner/repo": "/absolute/path/to/repo"
+    "example-org/demo": "~/Projects/demo"
   }
 }
 ```
 
-To use GitHub alone, move `integrations/slack/config.json` aside if it exists.
-Restart the bridge and open a pull request in Chrome. Try `Chat explain this`
+## Usage
+
+Open a pull request in Chrome or Edge. Try `chat explain this`
 or `claude review this` with your [configured keywords](../README.md#commands-and-files).
 A direct comment or reply runs when published.
 Start a review summary with a keyword when you choose **Approve**, **Comment**,

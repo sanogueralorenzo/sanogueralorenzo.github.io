@@ -163,13 +163,6 @@ impl Storage {
             .optional()
             .map_err(error)
     }
-    pub fn has_session(&self, thread: &str) -> Result<bool, String> {
-        self.db
-            .prepare_cached("SELECT EXISTS(SELECT 1 FROM sessions WHERE thread=?1)")
-            .map_err(error)?
-            .query_row([thread], |row| row.get(0))
-            .map_err(error)
-    }
     pub fn latest_session(&self, thread: &str) -> Result<Option<Session>, String> {
         self.read_session(
             "SELECT command,workspace,session,context_ts,answered FROM sessions WHERE thread=?1 ORDER BY rowid DESC LIMIT 1",

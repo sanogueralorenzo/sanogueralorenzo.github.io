@@ -26,7 +26,7 @@ def create_config(path, settings):
         file.write("\n")
 
 
-def configure(home, checkout, workspace, binary):
+def configure(home, checkout, binary):
     path = home / "config.json"
     if not path.exists():
         commands = {}
@@ -42,14 +42,10 @@ def configure(home, checkout, workspace, binary):
                 "Install and sign in to Codex or Claude first, then run agent-bridge setup."
             )
         create_config(path, {"commands": commands})
-    slack = home / "integrations/slack/config.json"
-    if not slack.exists() and not (home / "integrations/github/config.json").exists():
-        workspace = workspace.expanduser().resolve()
-        if not workspace.is_dir():
-            raise ValueError(
-                "Choose an existing directory with --workspace /path/to/project."
-            )
-        create_config(slack, {"workspace": str(workspace), "projects": {}})
+    for integration, key in (("slack", "projects"), ("github", "repos")):
+        path = home / "integrations" / integration / "config.json"
+        if not path.exists():
+            create_config(path, {key: {}})
     return validate(home, binary)["keywords"]
 
 

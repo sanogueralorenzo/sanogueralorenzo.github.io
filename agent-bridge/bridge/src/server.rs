@@ -88,6 +88,13 @@ impl App {
         let commands = agent::load_commands(&home)?;
         let slack = Slack::new(&home, commands.clone())?;
         let github = Github::new(&home, commands)?;
+        if slack.is_none() && github.is_none() {
+            return Err(format!(
+                "Configure at least one Slack project in {} or GitHub repository in {}.",
+                home.join("integrations/slack/config.json").display(),
+                home.join("integrations/github/config.json").display()
+            ));
+        }
         let listener = TcpListener::bind(("127.0.0.1", port))
             .await
             .map_err(|_| "Cannot bind loopback bridge")?;

@@ -27,15 +27,18 @@ def launcher(home, checkout):
     return target
 
 
-def setup(home, checkout, workspace):
+def setup(home, checkout):
     stop(home)
     binary = build(home, checkout)
-    keywords = configure(home, checkout, workspace, binary)
+    keywords = configure(home, checkout, binary)
     extension = prepare(checkout, home)
     executable = launcher(home, checkout)
     print("Agent Bridge installed with keywords " + " / ".join(keywords))
     print(f"Settings file: {home / 'config.json'}")
     print("1. Open chrome://extensions or edge://extensions and enable Developer mode.")
     print(f"2. Choose Load unpacked and select {extension}")
-    print(f"3. Run {shlex.quote(str(executable))} start")
-    print("4. Open the extension popup within ten minutes to pair.")
+    print("3. Configure at least one Slack project or GitHub repository:")
+    print(f"   Slack:  {home / 'integrations/slack/config.json'}")
+    print(f"   GitHub: {home / 'integrations/github/config.json'}")
+    print(f"4. Run {shlex.quote(str(executable))} start")
+    print("5. Open the extension popup within ten minutes to pair.")

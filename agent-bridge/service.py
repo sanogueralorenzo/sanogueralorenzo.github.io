@@ -107,7 +107,8 @@ def start(home):
         log = logs / "bridge.log"
         if log.exists() and log.stat().st_size >= 1024 * 1024:
             log.replace(logs / "bridge.previous.log")
-        with log.open("a") as output:
+        with log.open("ab") as output:
+            offset = output.tell()
             log.chmod(0o600)
             process = subprocess.Popen(
                 command(home), cwd=home, stdin=subprocess.DEVNULL,
@@ -124,6 +125,12 @@ def start(home):
                     print("Agent Bridge started. Run agent-bridge stop to turn it off.")
                     return
                 time.sleep(0.1)
+            if process.poll() is not None:
+                with log.open("rb") as output:
+                    output.seek(offset)
+                    message = output.readline().decode(errors="replace").strip()
+                if message.startswith("Agent Bridge: "):
+                    raise RuntimeError(message.removeprefix("Agent Bridge: "))
             raise RuntimeError(f"Bridge did not start. Check {log}, then run agent-bridge status.")
         except BaseException:
             if process.poll() is None:

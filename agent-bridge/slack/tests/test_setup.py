@@ -29,7 +29,7 @@ class SetupTests(unittest.TestCase):
 
     def configure(self):
         with patch("configuration.shutil.which", return_value=sys.executable):
-            return configure(self.home, self.checkout, self.root, self.binary)
+            return configure(self.home, self.checkout, self.binary)
 
     def test_install_and_update_prepare_the_extension_and_preserve_state(self):
         with (
@@ -39,7 +39,7 @@ class SetupTests(unittest.TestCase):
             patch("installation.stop"),
             contextlib.redirect_stdout(io.StringIO()),
         ):
-            setup(self.home, self.checkout, self.root)
+            setup(self.home, self.checkout)
         extension = self.home / "extension"
         manifest = json.loads((extension / "manifest.json").read_text())
         popup = extension / manifest["action"]["default_popup"]
@@ -72,7 +72,7 @@ class SetupTests(unittest.TestCase):
             patch("service.start") as start,
             contextlib.redirect_stdout(io.StringIO()),
         ):
-            setup(self.home, self.checkout, self.root)
+            setup(self.home, self.checkout)
         stop.assert_called_once_with(self.home)
         start.assert_not_called()
         self.assertEqual(pairing.read_bytes(), b"synthetic-saved-key")

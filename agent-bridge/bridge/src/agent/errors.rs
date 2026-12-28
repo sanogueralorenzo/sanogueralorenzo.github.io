@@ -30,7 +30,7 @@ impl HookError {
             "output_limit" => format!("{provider} produced too much output. Try a smaller request."),
             "context_limit" => "This thread is too large to send to the agent. Start a new thread.".into(),
             "context_changed" => "The agent session changed while thread history was loading. Send the request again to refresh its context.".into(),
-            "workspace_missing" => "The configured project directory no longer exists. Update workspace/projects and run `agent-bridge setup`.".into(),
+            "workspace_missing" => "The configured project directory no longer exists. Update the Slack project path and restart Agent Bridge.".into(),
             "worktree_failed" => "Agent Bridge could not prepare the worktree. Check the configured Git checkout and try again.".into(),
             "worktree_main_unavailable" => "Agent Bridge could not fetch origin/main. Check the project's Git remote and access, then try again.".into(),
             _ => {

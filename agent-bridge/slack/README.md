@@ -2,15 +2,34 @@
 
 ![Slack thread with a quoted Codex reply](banner.png)
 
-After [setup](../README.md#setup), start a request in a channel or DM
-with one or two command keywords, a project, and a prompt. Only your own
-messages trigger work, including those sent from your phone.
+## Configure
 
-- `chat workspace fix login` asks Codex to work in the setup directory.
-- `chat claude mobile fix login` runs both providers in parallel on the configured `mobile` project.
+During [setup](../README.md#setup), edit
+`~/.local/share/agent-bridge/integrations/slack/config.json`.
+Map each project name to an existing folder. Git is optional.
+
+```json
+{
+  "projects": {
+    "demo": "~/Projects/demo"
+  }
+}
+```
+
+Use lowercase project names distinct from [command keywords](../agents/README.md).
+Messages match both case-insensitively.
+
+## Usage
+
+Start a request in a channel or DM with one or two command keywords, a project,
+and a prompt. Only your own messages trigger work, including those sent from
+your phone.
+
+- `chat demo fix login` asks Codex to work on `demo`.
+- `chat claude demo fix login` runs both providers in parallel on `demo`.
 - `chat try again` reuses the last project once the thread has a saved session.
-- `chat fix mobile` is ignored in a new thread. In an established thread, it sends
-  “fix mobile” to the current project.
+- `chat fix login` is ignored in a new thread. In an established thread, it sends
+  “fix login” to the current project.
 
 Only the word immediately after the commands can select a project. The bridge
 removes the prefix from the current request and keeps earlier user messages
@@ -24,16 +43,6 @@ open the saved session on the computer running the bridge.
 Send `chat stop` or `claude stop` in the thread to cancel that command’s earlier
 requests, including queued work and unsent replies. Stopping preserves the
 session, project and changes already made.
-
-## Configure
-
-Edit `~/.local/share/agent-bridge/integrations/slack/config.json`, then run
-`agent-bridge stop` followed by `agent-bridge start`. Configure [agent commands](../README.md#commands-and-files)
-separately.
-
-When `projects` is empty, use `workspace` as the project name. Otherwise use
-an alias from `projects`, such as `mobile` in `{"mobile": "~/Projects/mobile"}`.
-Use distinct names for commands and projects. Both match case-insensitively.
 
 Each provider and project pair has its own native session in the thread.
 Follow-ups include unseen Slack messages. Quotes use **User** for your

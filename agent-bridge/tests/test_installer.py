@@ -27,7 +27,7 @@ if args[0]=='clone':
  (Path(args[-1])/'.git').mkdir(parents=True)
 if args[0]=='-C' and args[2:]==['sparse-checkout','set','agent-bridge']:
  bridge=Path(args[1])/'agent-bridge/cli.py';bridge.parent.mkdir(exist_ok=True)
- bridge.write_text('import os,sys\\nassert sys.argv[1:]==["setup","--home",os.environ["AGENT_BRIDGE_HOME"],"--workspace","/fixture/project"]\\nprint("INSTALL_OK")\\n')
+ bridge.write_text('import os,sys\\nassert sys.argv[1:]==["setup","--home",os.environ["AGENT_BRIDGE_HOME"]]\\nprint("INSTALL_OK")\\n')
 """
             )
             git.chmod(0o700)
@@ -42,7 +42,7 @@ if args[0]=='-C' and args[2:]==['sparse-checkout','set','agent-bridge']:
             installer = Path(__file__).resolve().parents[1] / "install.sh"
             for _ in range(2):
                 result = subprocess.run(
-                    ["sh", str(installer), "--workspace", "/fixture/project"],
+                    ["sh", str(installer)],
                     capture_output=True,
                     text=True,
                     env=env,

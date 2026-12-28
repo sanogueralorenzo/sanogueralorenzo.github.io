@@ -15,8 +15,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument("--home", type=Path, default=app_home(), help="Private Agent Bridge directory")
-    setup = commands.add_parser("setup", parents=[shared], help="Install/configure without starting")
-    setup.add_argument("--workspace", type=Path, default=Path.cwd())
+    commands.add_parser("setup", parents=[shared], help="Install/configure without starting")
     commands.add_parser("start", parents=[shared], help="Start the bridge in the background")
     commands.add_parser("stop", parents=[shared], help="Stop the bridge and active requests")
     commands.add_parser("status", parents=[shared], help="Show bridge and integration status")
@@ -33,7 +32,7 @@ def main():
     if args.command == "setup":
         from installation import setup
 
-        setup(home, checkout, args.workspace)
+        setup(home, checkout)
     elif args.command == "status":
         from service import status
         from configuration import report_status

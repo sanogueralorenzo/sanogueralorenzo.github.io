@@ -109,7 +109,7 @@ class NativeProtocolTests(unittest.TestCase):
         self.assertEqual(c.receive(), {"type": "pong"})
         c.send(b"heartbeat", opcode=9)
         self.assertEqual(c.receive(), (10, b"heartbeat"))
-        accepted = b.request("POST", "/slack/run", event(text="HoOk WoRkSpAcE ping"))
+        accepted = b.request("POST", "/slack/run", event(text="HoOk DeMo ping"))
         job, = accepted["jobs"]
         self.assertTrue(accepted["pending"])
         self.assertEqual(c.receive(), {"type": "job", "job": job})
@@ -119,7 +119,7 @@ class NativeProtocolTests(unittest.TestCase):
 
     def test_input_validation_and_http_limits(self):
         b = self.start()
-        for text in (" hook workspace test", "unknown workspace test", "hooK workspace test", "hook "):
+        for text in (" hook demo test", "unknown demo test", "hooK demo test", "hook "):
             self.assertIsNone(b.request("POST", "/slack/run", event(text=text)))
         invalid = [
             {"token": "forbidden"},

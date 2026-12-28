@@ -11,8 +11,6 @@ use std::{
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Raw {
-    workspace: String,
-    #[serde(default)]
     projects: BTreeMap<String, String>,
 }
 pub struct Config {
@@ -32,11 +30,12 @@ fn path(text: &str) -> Result<PathBuf, String> {
     } else {
         PathBuf::from(text)
     };
-    let p = fs::canonicalize(p).map_err(|_| "Configured directories must exist")?;
-    if !p.is_dir() {
-        return Err("Configured directories must exist".into());
+    if !p.is_absolute() || !p.is_dir() {
+        return Err(format!(
+            "Slack project must point to an existing absolute directory: {text}"
+        ));
     }
-    Ok(p)
+    fs::canonicalize(p).map_err(|_| format!("Cannot resolve Slack project directory: {text}"))
 }
 impl Config {
     pub fn load(home: &Path, commands: Commands) -> Result<Option<Self>, String> {
@@ -45,11 +44,11 @@ impl Config {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(_) => return Err("Cannot read Slack configuration".into()),
         };
-        let raw: Raw = serde_json::from_slice(&source)
-            .map_err(|_| "Invalid Slack config. Use workspace and projects only.")?;
+        let raw: Raw = serde_json::from_slice(&source).map_err(
+            |_| "Invalid Slack config. Provide a projects map in integrations/slack/config.json.",
+        )?;
         static ALIAS: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"\A[a-z][a-z0-9_-]*\z").unwrap());
-        let workspace = path(&raw.workspace)?;
         let mut projects = BTreeMap::new();
         for (alias, directory) in raw.projects {
             if !ALIAS.is_match(&alias) {
@@ -58,7 +57,7 @@ impl Config {
             projects.insert(alias, path(&directory)?);
         }
         if projects.is_empty() {
-            projects.insert("workspace".into(), workspace);
+            return Ok(None);
         }
         if projects.keys().any(|alias| commands.contains_key(alias)) {
             return Err("Slack project aliases must differ from command keywords".into());

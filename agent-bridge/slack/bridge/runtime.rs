@@ -65,11 +65,21 @@ impl Runtime {
         let Some(route) = self.config.route(&event.text) else {
             return Ok(None);
         };
-        if !route.stop
-            && route.project.is_none()
-            && (event.ts == event.thread_ts || !storage.has_session(thread)?)
-        {
-            return Ok(None);
+        if !route.stop && route.project.is_none() {
+            if event.ts == event.thread_ts {
+                return Ok(None);
+            }
+            let Some(session) = storage.latest_session(thread)? else {
+                return Ok(None);
+            };
+            if !self
+                .config
+                .projects
+                .values()
+                .any(|path| path == &session.workspace)
+            {
+                return Ok(None);
+            }
         }
         Ok(Some(route))
     }

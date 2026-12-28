@@ -180,7 +180,7 @@ class Backend:
         assert c.receive() == {
             "type": "settings",
             "keywords": sorted(self.config["commands"]),
-            "projects": sorted(self.config["projects"]) or ["workspace"],
+            "projects": sorted(self.config["projects"]),
         }
         return c
 
@@ -214,7 +214,7 @@ def event(**extra):
         "channel": "CTEST",
         "ts": "2000000001.000001",
         "thread_ts": "2000000001.000001",
-        "text": "hook workspace ping",
+        "text": "hook demo ping",
         "messages": [],
         **extra,
     }
@@ -227,7 +227,6 @@ def configuration(home, script=None):
     )
     args = [sys.executable, "-c", script]
     return {
-        "workspace": str(home),
-        "projects": {},
+        "projects": {"demo": str(home)},
         "commands": {"hook": {"start": args, "resume": args + ["{session_id}"]}},
     }
