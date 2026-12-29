@@ -34,6 +34,25 @@ button.bubble:focus-visible {
 button.bubble .source {
   gap: 8px;
 }
+.project-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-width: min(38vw, 240px);
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: color-mix(in srgb, var(--sub) 38%, var(--ink));
+  font-size: var(--caption);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.project-chip > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .reply-preview {
   margin-top: 3px;
   font-weight: 400;

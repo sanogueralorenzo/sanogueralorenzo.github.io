@@ -72,7 +72,13 @@ export function timeline() {
     const follow = $('#jump').hidden
     const cards = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
-    for (const [index, { node }] of cards.entries()) {
+    for (const [index, { row, node }] of cards.entries()) {
+      const account = node.querySelector<HTMLElement>('.project-account')
+      if (account) {
+        const provider = row.session.split(':')[0]
+        account.hidden = !cards.some(({ row: other }) =>
+          other.project === row.project && other.session.split(':')[0] !== provider)
+      }
       if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null)
     }
     root.hidden = false

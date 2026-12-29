@@ -12,7 +12,7 @@ export function providerBadge(key: string, project?: string) {
   img.title = img.alt
   img.width = img.height = 20
   const parts = project === undefined ? [name, account] : [account, projectLabel(project)]
-  return { icon: img, label: parts.filter(Boolean).join(' · ') }
+  return { icon: img, account, label: parts.filter(Boolean).join(' · ') }
 }
 
 export function projectLabel(project: string) {
@@ -25,11 +25,10 @@ export function threadName(title: string) {
   return name
 }
 
-export function identity(key: string, thread: Thread, prompt?: string) {
+export function identity(key: string, thread: Thread) {
   const { icon, label } = providerBadge(key, thread.project)
   const title = thread.title || 'Untitled conversation'
-  const repeated = label && prompt?.trimStart().replace(/\s+/g, ' ').startsWith(title)
-  return [icon, threadName(repeated ? label : [label, title].filter(Boolean).join(' · '))]
+  return [icon, threadName([label, title].filter(Boolean).join(' · '))]
 }
 
 export function threadButton(key: string, { title, project }: Thread, action: () => unknown) {
