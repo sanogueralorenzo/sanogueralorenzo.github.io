@@ -18,19 +18,19 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
   let target: string | undefined
   let query = ''
   let index = -1
-  let latest: Element | null = null
+  let observedCard: Element | null = null
   const visibility = new IntersectionObserver(entries => {
     for (const entry of entries) {
-      if (entry.target === latest) toggle.classList.toggle('in-view', entry.isIntersecting)
+      if (entry.target === observedCard) toggle.classList.toggle('in-view', entry.isIntersecting)
     }
   }, { root: $('main') })
 
-  function trackLatest() {
-    const card = document.querySelector('#timeline > .current:last-child')
-    if (card === latest) return
+  function trackSelection() {
+    const card = document.querySelector('#timeline > .current')
+    if (card === observedCard) return
     visibility.disconnect()
-    if (!card || !latest) toggle.classList.toggle('in-view', !!card)
-    latest = card
+    if (!card || !observedCard) toggle.classList.toggle('in-view', !!card)
+    observedCard = card
     if (card) visibility.observe(card)
   }
 
@@ -173,5 +173,5 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
       else close()
     } else if (!next && (message.text || sending || message.file) && !list.hidden) close()
   }
-  return { render, suggest, open, trackLatest }
+  return { render, suggest, open, trackSelection }
 }

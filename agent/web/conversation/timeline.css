@@ -24,7 +24,7 @@
 .bubble.compact {
   background: color-mix(in srgb, var(--muted) 64%, var(--paper));
   cursor: pointer;
-  opacity: 0.8;
+  opacity: 0.72;
   transition: opacity var(--feedback);
   padding: 4px 14px;
   text-align: left;
@@ -145,7 +145,7 @@
 .bubble.current {
   padding: 4px 14px 14px;
   background: light-dark(var(--muted), var(--paper));
-  box-shadow: inset 0 0 0 1px light-dark(var(--accent), #aaa);
+  box-shadow: inset 0 0 0 2px light-dark(var(--accent), #aaa);
 }
 @media (prefers-color-scheme: dark) {
   .bubble.current > * {

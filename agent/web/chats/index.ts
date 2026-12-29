@@ -116,7 +116,7 @@ export function startChats(params: URLSearchParams) {
       bar.render()
     }
     feed.render(data, current, previous, force)
-    if (changed || data.timeline) bar.trackLatest()
+    if (changed || data.timeline) bar.trackSelection()
     if (historyDialog.open && (data.current || data.progress)) renderHistory(current, previous, !!data.progress)
     if (data.activity || !current) renderActivity(current, data.activity)
     locate()
