@@ -1,3 +1,4 @@
+import { Archive, createElement } from 'lucide'
 import { threadButton } from '../chats/labels'
 import type { Card } from '../chats/types'
 import { replyTo, selectedSession } from '../composer'
@@ -31,22 +32,43 @@ export async function archive(row: Card, card: HTMLElement, duration: number) {
     card.inert = false
     throw error
   }
+  showUndo(row, selected)
+}
+
+function showUndo(row: Card, selected: boolean) {
+  const title = row.title || 'Chat'
   const notice = el('div', 'archive-notice')
   notice.setAttribute('role', 'status')
-  const label = el('span', '', row.title || 'Chat')
-  const target = selectedSession()
+  const timer = el('div', 'archive-timer')
+  timer.setAttribute('role', 'img')
+  timer.ariaLabel = 'Archived'
+  timer.append(createElement(Archive))
   const undo = button('Undo', async () => {
     await api('unarchive', { key: row.session })
-    notice.remove()
-    const { message } = currentDraft()
-    const switched = target && target !== row.session && message.session !== target
-    if (selected && !switched && !message.route && !message.text && !message.file)
+    dismiss()
+    if (selected && currentDraft().fallbackFor === row.session)
       replyTo(row.session, { focus: false })
   })
-  notice.append(label, 'archived', undo)
-  $('footer .archive-notice')?.remove()
-  $('footer').append(notice)
-  window.setTimeout(() => notice.remove(), 5000)
+  undo.ariaDescription = 'Restore ' + title
+  notice.append(timer, el('span', '', title), undo)
+
+  const animate = matchMedia('(prefers-reduced-motion: no-preference)').matches
+  const frames = [{ height: '0px', opacity: 0 }, { height: '44px', opacity: 1 }]
+  const previous = $('#dock .archive-notice')
+  if (previous) previous.replaceWith(notice)
+  else {
+    $('#dock').append(notice)
+    if (animate) notice.animate(frames, { duration: 180, easing: 'ease-out' })
+  }
+  const timeout = window.setTimeout(dismiss, 5000)
+  function dismiss() {
+    clearTimeout(timeout)
+    if (!notice.isConnected) return
+    notice.inert = true
+    if (!animate) return notice.remove()
+    notice.animate(frames, { duration: 160, direction: 'reverse', easing: 'ease-out', fill: 'forwards' })
+      .onfinish = () => notice.remove()
+  }
 }
 
 export async function archivedChats() {

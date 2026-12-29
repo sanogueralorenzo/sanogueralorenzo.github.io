@@ -84,7 +84,12 @@ export function startChats(params: URLSearchParams) {
       !data.timeline.ids.includes(previous.id)
     if (removed) {
       historyDialog.close()
-      if (!hasDraft(previous.session)) return allChats()
+      if (!hasDraft(previous.session)) {
+        feed.render(data, undefined, previous, false)
+        allChats()
+        currentDraft().fallbackFor = previous.session
+        return
+      }
       toast('Chat archived on another device. Select a chat for your draft.')
     }
     const retained = !removed && previous?.session === target ? previous : undefined
