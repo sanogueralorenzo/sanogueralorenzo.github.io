@@ -1,7 +1,7 @@
-import { ArrowLeft, Reply, X, createElement } from 'lucide'
-import { allChats, clearReply } from '../composer'
+import { ArrowLeft, Reply, createElement } from 'lucide'
+import { allChats } from '../composer'
 import { openHistory } from '../conversation/history'
-import { currentDraft, inTimeline, locked } from '../composer/drafts'
+import { currentDraft, inTimeline } from '../composer/drafts'
 import { $, button } from '../ui'
 import { identity } from './labels'
 import type { Row, Thread } from './types'
@@ -10,7 +10,6 @@ export function destination(openChats: () => void) {
   const bar = $('#destination')
   const back = button('All chats', allChats, ArrowLeft, true)
   const browse = button('All chats', openChats)
-  const clear = button('Cancel reply', clearReply, X)
   const target = button('', () => openHistory(currentDraft().session!))
   target.ariaHasPopup = 'dialog'
   target.className = 'reply-target'
@@ -24,7 +23,7 @@ export function destination(openChats: () => void) {
     const all = inTimeline()
     if (all !== timeline) {
       timeline = all
-      bar.replaceChildren(...(all ? [browse, target, clear] : [back]))
+      bar.replaceChildren(...(all ? [browse, target] : [back]))
     }
     const row = current?.session === draft.session ? current : fallback
     if (session !== draft.session || previous?.title !== row?.title || previous?.project !== row?.project) {
@@ -37,8 +36,6 @@ export function destination(openChats: () => void) {
     }
     bar.inert = !!draft.recording
     bar.hidden = all && !draft.session && !row
-    bar.classList.toggle('locked', locked())
     target.hidden = !row || !session
-    clear.hidden = !draft.reply
   }
 }

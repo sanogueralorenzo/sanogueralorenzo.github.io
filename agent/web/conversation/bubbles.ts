@@ -35,6 +35,7 @@ function showHeading(node: Element, entry: Entry, current: boolean, previous: bo
   if (!entry.header || node.classList.contains('current') !== current) entry.header = heading(row, current)
   const header = entry.header
   node.classList.toggle('current', current)
+  node.ariaCurrent = String(current)
   const status = header.querySelector<HTMLElement>('.card-status')!
   const working = row.state === 'working' || row.state === 'reconnecting'
   status.hidden = current || previous || (!working && !isUnread(row.session, row.unread))
@@ -46,10 +47,18 @@ function showHeading(node: Element, entry: Entry, current: boolean, previous: bo
   }
 }
 
-function swipe(node: HTMLElement, session: string) {
+function selectable(event: Event) {
+  return event.target instanceof Element &&
+    !event.target.closest('button, a, pre, video, audio, table, summary, input, [role=button], .inline-media')
+}
+
+function bindSelection(node: HTMLElement, session: string) {
+  node.onclick = event => {
+    if (selectedSession() === session || !selectable(event) || !getSelection()?.isCollapsed) return
+    replyTo(session, { focus: false })
+  }
   node.addEventListener('touchstart', event => {
-    if (event.touches.length !== 1 || !(event.target instanceof Element) ||
-        event.target.closest('button, a, pre, video, audio, table, summary')) return
+    if (event.touches.length !== 1 || !selectable(event)) return
     const start = event.touches[0]
     node.ontouchend = end => {
       node.ontouchend = null
@@ -67,7 +76,7 @@ function bubble(session: string) {
   summary.append(createElement(History), el('span'))
   earlier.append(summary)
   node.append(earlier)
-  swipe(node, session)
+  bindSelection(node, session)
   return node
 }
 

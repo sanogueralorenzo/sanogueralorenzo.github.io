@@ -43,9 +43,9 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Chat
 
-- **All chats** groups consecutive turns from each chat. The reply destination shows the full answer. Tap a two-line preview to expand another reply. A dot marks unread replies and a spinner marks ongoing work.
+- **All chats** groups consecutive turns from each chat. The reply destination shows the full answer. Use the chevron to expand a preview without changing the destination. A dot marks unread replies and a spinner marks ongoing work.
 - Tap a prompt to see the full message and attachments, the history count for earlier exchanges, or the title for full chat history. **Close** returns to your draft. **Reply** targets that chat in All chats.
-- The composer follows the latest visible reply until you type, dictate or attach a file. Tap the reply arrow or swipe right to pick a chat. Sending or clearing the draft resumes automatic routing. Use **×** to cancel an explicit reply. Enter sends and Shift+Enter starts a new line.
+- Tap a card to select its chat. The blue border stays on that chat as you scroll, send messages or receive other replies. Tap the reply arrow or swipe right to select and focus the composer. Enter sends and Shift+Enter starts a new line.
 - Type a project name for recent chats or `@title` to search. Tap a suggestion or use the arrow keys and Enter to select a chat.
 - Tap **Chats** for recent conversations, drafts and call controls. Use **Search** or Cmd/Ctrl+K to search. Tap the model to change Codex settings for that chat. Claude details are read-only.
 - With an empty input, tap **New chat** to reuse the current project and provider. Tap the project on the blank screen to change either. Unconfigured folders open the project picker.

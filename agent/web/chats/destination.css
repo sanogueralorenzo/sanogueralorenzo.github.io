@@ -12,7 +12,7 @@
 .source button:first-child, .reply-target {
   min-width: 0;
 }
-.source button:last-child, #destination button:last-child:not(:only-child) {
+.source button:last-child {
   width: var(--hit);
   flex: none;
 }
@@ -29,8 +29,6 @@
 }
 #destination .reply-target {
   margin-left: auto;
-}
-#destination.locked .reply-target {
   color: var(--accent);
 }
 #suggestions {

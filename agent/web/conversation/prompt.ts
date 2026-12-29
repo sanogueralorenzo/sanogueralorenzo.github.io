@@ -21,7 +21,7 @@ export async function showReference(id: string, quote = '') {
   if (original) {
     const earlier = original.closest<HTMLDetailsElement>('.earlier-turns')
     if (earlier) earlier.open = true
-    original.querySelector<HTMLButtonElement>(':scope > .reply-preview[aria-expanded=false]')?.click()
+    original.querySelector<HTMLButtonElement>(':scope > .reply-preview button[aria-expanded=false]')?.click()
     return original.scrollIntoView({ block: 'center' })
   }
   const source = id ? await api('message', { key: id }) : { text: quote, answer: '' }

@@ -1,5 +1,5 @@
 import { historyDialog, openHistory, renderHistory } from '../conversation/history'
-import { inTimeline, locked } from '../composer/drafts'
+import { inTimeline } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { destination } from './destination'
 import { suggestions } from './suggestions'
@@ -39,7 +39,6 @@ export function startChats(params: URLSearchParams) {
     renderSending()
     showDestination()
     void suggest()
-    if (!locked()) feed.schedule()
   }
 
   async function changePin(key: string, allow: boolean) {

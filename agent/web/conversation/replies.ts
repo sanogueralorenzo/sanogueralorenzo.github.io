@@ -1,4 +1,4 @@
-import { ChevronDown, createElement } from 'lucide'
+import { ChevronDown } from 'lucide'
 import type { Row } from '../chats/types'
 import { api } from '../connection'
 import { button, el } from '../ui'
@@ -46,14 +46,19 @@ export function previewReply(article: HTMLElement, current: boolean, previous: b
   const answer = article.querySelector(':scope > .answer:not(.working)')
   if (!answer) return
   const text = Array.from(answer.childNodes, node => preview(node).trim()).filter(Boolean).join(' ')
-  const label = text || (previous && answer.querySelector('.inline-media') ? 'Show media' : '')
-  if (!label) return
-  const toggle = button('', () => {
-    toggle.ariaExpanded = String(toggle.ariaExpanded !== 'true')
-  })
-  toggle.className = 'reply-preview'
+  if (!text && !(previous && answer.querySelector('.inline-media'))) return
+  const container = el('div', 'reply-preview')
+  const label = text ? 'Expand reply' : 'Show media'
+  const toggle = button(label, () => {
+    const expand = toggle.ariaExpanded !== 'true'
+    toggle.ariaExpanded = String(expand)
+    toggle.ariaLabel = toggle.title = expand ? 'Show less' : label
+    caption.textContent = expand ? 'Show less' : text ? '' : label
+  }, ChevronDown)
   toggle.ariaExpanded = 'false'
-  toggle.append(el('span', '', label.length > 300 ? label.slice(0, 300).trimEnd() + '…' : label),
-    el('span', '', 'Show less'), createElement(ChevronDown))
-  article.prepend(toggle)
+  const caption = el('span', '', text ? '' : label)
+  toggle.prepend(caption)
+  if (text) container.append(el('span', '', text.length > 300 ? text.slice(0, 300).trimEnd() + '…' : text))
+  container.append(toggle)
+  article.prepend(container)
 }

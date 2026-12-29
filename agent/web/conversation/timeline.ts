@@ -1,7 +1,6 @@
 import type { Row } from '../chats/types'
 import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
-import { followIncoming } from '../composer'
 import { inTimeline } from '../composer/drafts'
 import { api } from '../connection'
 import { $, button, dialog, el } from '../ui'
@@ -28,22 +27,15 @@ export function timeline() {
     frame = 0
     if (document.hidden || document.querySelector(':modal') || !inTimeline()) return
     const bounds = main.getBoundingClientRect()
-    let incoming: Row | undefined
     for (const { row, response, header } of entries.values()) {
-      if (row.deferred) continue
-      const collapsed = response.closest('.earlier-turns:not([open])')
-      const rect = (collapsed?.nextElementSibling ?? response).getBoundingClientRect()
+      if (row.deferred || latest.get(row.session) !== row.id ||
+          !response.matches('.current > article, .bubble > article:has(> .reply-preview button[aria-expanded=true])')) continue
+      const rect = response.getBoundingClientRect()
       if (!rect.height || rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue
-      if (!collapsed && latest.get(row.session) === row.id &&
-          !response.querySelector(':scope > .reply-preview[aria-expanded=false]')) {
-        markVisibleRead(row)
-        const unread = header?.querySelector<HTMLElement>('.card-status:not(.busy, [hidden])')
-        if (unread) unread.hidden = true
-      }
-      if (row.state === 'ready' && (row.answer || row.images.includes('generated')) &&
-          (!incoming || (row.completed ?? row.created) > (incoming.completed ?? incoming.created))) incoming = row
+      markVisibleRead(row)
+      const unread = header?.querySelector<HTMLElement>('.card-status:not(.busy, [hidden])')
+      if (unread) unread.hidden = true
     }
-    if (incoming) followIncoming(incoming.session)
   }
   function schedule() {
     if (!frame && inTimeline()) frame = requestAnimationFrame(visible)
@@ -51,7 +43,7 @@ export function timeline() {
   main.addEventListener('scroll', schedule, { passive: true })
   root.addEventListener('toggle', schedule, true)
   root.addEventListener('click', event => {
-    if (event.target instanceof Element && event.target.closest('.reply-preview')) {
+    if (event.target instanceof Element && event.target.closest('.reply-preview button')) {
       updateScroll()
       schedule()
     }
@@ -123,7 +115,7 @@ export function timeline() {
     else put(row)
   }
 
-  function layout() {
+  function layout(reveal = false) {
     const follow = $('#jump').hidden
     const turns = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
@@ -133,6 +125,10 @@ export function timeline() {
     const newest = last?.matches('.current > article:has(> .answer:not(.working))') ? last : null
     if (follow) followLatest(newest?.id !== lastReply ? newest : null)
     else updateScroll()
+    if (reveal) {
+      root.querySelector('.current > .source')?.scrollIntoView({ block: 'nearest' })
+      updateScroll()
+    }
     lastReply = newest?.id
     schedule()
   }
@@ -143,6 +139,7 @@ export function timeline() {
       latest.clear()
       for (const row of data.recent) latest.set(row.session, row.id)
     }
+    if (current) latest.set(current.session, current.id)
     if (timeline?.ids) {
       const keep = new Set(timeline.ids)
       for (const [id, entry] of entries) {
@@ -158,7 +155,7 @@ export function timeline() {
     for (const update of timeline?.progress ?? []) progress(update)
     if (data.progress) progress(data.progress)
     if (current && (timeline?.ids?.includes(current.id) || (data.current && entries.has(current.id)))) put(current)
-    if (force || timeline?.ids || timeline?.rows.length || data.current || data.recent) layout()
+    if (force || timeline?.ids || timeline?.rows.length || data.current || data.recent) layout(force && !current)
   }
   function clear() {
     nearby.disconnect()

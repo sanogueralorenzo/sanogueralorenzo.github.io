@@ -62,7 +62,10 @@
 }
 
 .bubble.current {
-  box-shadow: inset 0 0 0 1px var(--edge);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.bubble:not(.current) {
+  cursor: pointer;
 }
 .source button:first-child {
   font-size: var(--caption);
@@ -95,7 +98,7 @@
   display: none;
 }
 .bubble > article > .working,
-.reply-preview span:first-child {
+.reply-preview > span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -113,27 +116,36 @@
 }
 .reply-preview {
   --icon-size: var(--icon-small);
-  width: 100%;
-  min-height: var(--hit);
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  text-align: left;
-  padding: 0;
-  font-weight: 400;
-  border-radius: 8px;
+  gap: 6px;
 }
-.reply-preview span:first-child {
+.reply-preview > span {
   color: var(--ink);
   font-size: 1rem;
+  overflow-wrap: anywhere;
 }
-.reply-preview[aria-expanded=true] svg {
+.reply-preview button {
+  flex: none;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  margin-right: -8px;
+}
+.reply-preview button:has(span:not(:empty)) {
+  width: 100%;
+  justify-content: space-between;
+  padding-left: 0;
+}
+.reply-preview button[aria-expanded=true] svg {
   transform: rotate(180deg);
 }
-.reply-preview[aria-expanded=true] span:first-child,
-.reply-preview[aria-expanded=false] span:last-of-type,
+.reply-preview:has(button[aria-expanded=true]) > span,
+.reply-preview button span:empty,
 .earlier-turns .reply-preview {
   display: none;
 }
-.bubble > article:has(> .reply-preview[aria-expanded=false]) {
+.bubble > article:has(> .reply-preview button[aria-expanded=false]) {
   & > :is(.prompt, .progress, .answer:not(:has(.inline-media))),
   &.previous-turn > :is(.answer, .prompt-media),
   & > .answer > :not(.inline-media, :has(.inline-media)) {

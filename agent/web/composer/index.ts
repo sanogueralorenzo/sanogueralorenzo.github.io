@@ -4,7 +4,7 @@ import { bindInput } from './input'
 import { api } from '../connection'
 import type { Route, Row } from '../chats/types'
 import { deliver, sharedFile } from '../delivery'
-import { bindSession, changeRoute, currentDraft, finishSend, inTimeline, locked, restoreFile, saveDraft, switchDraft } from './drafts'
+import { bindSession, changeRoute, currentDraft, finishSend, inTimeline, restoreFile, saveDraft, switchDraft } from './drafts'
 import { capture, endCall, type Mode } from '../voice'
 import { $, button, icon, toast, dialog } from '../ui'
 
@@ -63,14 +63,7 @@ export function followChat(row?: Row) {
 export function allChats() {
   openDraft()
 }
-export function followIncoming(session: string) {
-  const draft = currentDraft()
-  if (!inTimeline() || locked() || session === draft.session || $('#compose').hidden) return
-  draft.session = session
-  saveDraft()
-  targetChanged()
-}
-export function replyTo(session: string, clearText = false) {
+export function replyTo(session: string, { clearText = false, focus = true } = {}) {
   if (currentDraft().sending || $('#compose').hidden) return
   if (!inTimeline()) {
     switchDraft()
@@ -78,16 +71,11 @@ export function replyTo(session: string, clearText = false) {
   }
   const draft = currentDraft()
   draft.session = session
-  draft.reply = true
   draft.request = undefined
   if (clearText) draft.text = text.value = ''
   refresh()
   targetChanged()
-  text.focus({ preventScroll: true })
-}
-export function clearReply() {
-  currentDraft().reply = false
-  refresh()
+  if (focus) text.focus({ preventScroll: true })
 }
 export function newChat(route: Route) {
   openDraft(route)

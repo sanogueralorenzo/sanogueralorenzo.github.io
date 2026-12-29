@@ -53,7 +53,12 @@ impl Window {
         let mut rows = Vec::new();
         let mut progress = Vec::new();
         let previous = if since == 0 || feed.summary_revision > since {
-            let turns = feed.timeline();
+            let mut turns = feed.timeline();
+            if let Some(id) = current
+                && !turns.iter().any(|row| row.id == id)
+            {
+                turns.push(&feed.rows[id]);
+            }
             let ids = turns.iter().map(|row| &row.id);
             (since == 0 || !self.0.iter().eq(ids.clone()))
                 .then(|| std::mem::replace(&mut self.0, ids.cloned().collect()))

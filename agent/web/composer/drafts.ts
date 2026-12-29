@@ -5,7 +5,6 @@ type Draft = {
   text: string
   session?: string
   route?: Route
-  reply?: boolean
   picking?: boolean
   file?: File
   request?: string
@@ -36,16 +35,12 @@ function slot(route?: Route) {
   return route ? routeKey(route) : 'all'
 }
 
-export function locked(d = draft) {
-  return !!(d.reply || unsent(d))
-}
-
 function unsent(d: Draft) {
   return !!(d.text || d.file || d.picking || d.recording || d.sending)
 }
 
 export function switchDraft(route?: Route) {
-  if (unsent(draft)) parked.set(slot(draft.route), draft)
+  if ((route && draft.session) || unsent(draft)) parked.set(slot(draft.route), draft)
   const key = slot(route)
   draft = parked.get(key) ?? { route, text: '' }
   parked.delete(key)
@@ -89,15 +84,18 @@ export function finishSend(owner: Draft, session: string | undefined, sent: Pick
   owner.request = undefined
   owner.sending = undefined
   if (!unsent(owner)) {
-    owner.reply = false
     if (parked.get(key) === owner) parked.delete(key)
-    if (visible && (owner.route || parked.has('all'))) switchDraft()
+    if (visible && (owner.route || parked.has('all'))) {
+      switchDraft()
+      if (!unsent(draft) && session) draft.session = session
+      return true
+    }
   } else if (owner.route && session) {
     if (parked.get(key) === owner) parked.delete(key)
-    bindSession(owner, session)
+    owner.route = undefined
     if (!visible) parked.set('all', owner)
   }
-  owner.session ??= session
+  if (session) owner.session = session
   return visible
 }
 
@@ -116,8 +114,8 @@ export async function restoreFile() {
 }
 
 export function saveDraft() {
-  const { text, session, route, request, file, reply } = draft
-  localStorage.draft = JSON.stringify({ text, session, route, request, reply })
+  const { text, session, route, request, file } = draft
+  localStorage.draft = JSON.stringify({ text, session, route, request })
   if (!window.caches) return
   const chat = destination(draft) || ''
   if (cached?.file === file && (!file || cached?.chat === chat)) return
