@@ -26,22 +26,41 @@ export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
 }
 
 function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElement) {
-  document.querySelector('.swipe-feedback')?.remove()
-  const viewport = $('main').getBoundingClientRect()
-  const bounds = card.getBoundingClientRect()
-  const top = Math.max(viewport.top, bounds.top)
   const layer = el('div', 'swipe-feedback')
   layer.setAttribute('aria-hidden', 'true')
-  layer.style.top = top + 'px'
-  layer.style.left = bounds.left + 'px'
-  layer.style.width = bounds.width + 'px'
-  layer.style.height = Math.min(viewport.bottom, bounds.bottom) - top + 'px'
   const overlay = el('div', 'swipe-action')
+  const badge = el('div', 'swipe-badge')
+  overlay.append(badge)
   layer.append(overlay)
-  document.body.append(layer)
+  card.append(layer)
+  if (motion.matches) overlay.animate({ opacity: [0, 1] }, { duration: 90, easing: 'ease-out' })
+
+  const main = $('main')
+  function fit() {
+    const viewport = main.getBoundingClientRect()
+    const bounds = layer.getBoundingClientRect()
+    overlay.style.top = Math.max(0, viewport.top - bounds.top) + 'px'
+    overlay.style.bottom = Math.max(0, bounds.bottom - viewport.bottom) + 'px'
+  }
+  const observer = new ResizeObserver(fit)
+  observer.observe(layer)
+  observer.observe(main)
+  main.addEventListener('scroll', fit)
+
+  function remove() {
+    observer.disconnect()
+    main.removeEventListener('scroll', fit)
+    layer.remove()
+  }
 
   function draw(travel: number) {
-    overlay.classList.toggle('ready', travel >= threshold)
+    const ready = travel >= threshold
+    if (overlay.classList.contains('ready') !== ready) {
+      overlay.classList.toggle('ready', ready)
+      for (const animation of badge.getAnimations()) animation.cancel()
+      if (ready && motion.matches)
+        badge.animate({ scale: [0.9, 1.12, 1] }, { duration: 210, easing: 'ease-out' })
+    }
     overlay.style.width = Math.min(1, travel / fullCover) * 100 + '%'
     overlay.style.setProperty('--swipe-progress', String(Math.min(1, travel / threshold)))
   }
@@ -49,30 +68,36 @@ function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElem
   let action: HTMLButtonElement | undefined
   function show(dx: number) {
     const target = dx > 0 ? mic : box
-    overlay.hidden = Math.abs(dx) < deadZone || target.disabled
-    card.classList.toggle('swiping', !overlay.hidden)
-    if (overlay.hidden) return
+    layer.hidden = Math.abs(dx) < deadZone || target.disabled
+    card.classList.toggle('swiping', !layer.hidden)
+    if (layer.hidden) return
     if (action !== target) {
       action = target
       overlay.classList.toggle('left', target === mic)
-      overlay.replaceChildren(createElement(target === mic ? Mic : Archive))
+      badge.replaceChildren(createElement(target === mic ? Mic : Archive))
     }
     draw(Math.abs(dx))
   }
 
   function finish(dx?: number) {
     card.classList.remove('swiping')
-    if (dx === undefined || !action || overlay.hidden) return layer.remove()
+    if (dx === undefined || !action || layer.hidden) return remove()
     const commit = (action === mic ? dx : -dx) >= threshold
-    if (motion.matches) {
-      if (commit) draw(threshold)
-      const exit = { duration: 150, easing: 'ease-out', fill: 'forwards' } as const
-      const animation = commit
-        ? layer.animate({ opacity: 0 }, { ...exit, delay: 90 })
-        : overlay.animate({ translate: action === mic ? '-100%' : '100%' }, exit)
-      animation.onfinish = () => layer.remove()
-    } else layer.remove()
-    if (commit) action.click()
+    if (!motion.matches) {
+      remove()
+      if (commit) action.click()
+      return
+    }
+    if (commit) draw(threshold)
+    const exit = { duration: 150, easing: 'ease-out', fill: 'forwards' } as const
+    const animation = commit
+      ? layer.animate({ opacity: 0 }, { ...exit, delay: 90 })
+      : overlay.animate({ translate: action === mic ? '-100%' : '100%' }, exit)
+    animation.onfinish = () => {
+      remove()
+      if (commit && action === box) box.click()
+    }
+    if (commit && action === mic) mic.click()
   }
   return { show, finish }
 }

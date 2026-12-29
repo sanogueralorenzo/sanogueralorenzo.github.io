@@ -29,15 +29,20 @@
 body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
   visibility: hidden;
 }
-.bubble.swiping,
-.bubble.compact.swiping {
+.bubble:has(> .swipe-feedback:not([hidden])) {
+  position: relative;
+  opacity: 1;
+}
+.swiping > :not(.swipe-feedback) {
   opacity: 0.35;
 }
-.swipe-feedback {
-  position: fixed;
+.bubble > .swipe-feedback {
+  --muted: inherit;
+  position: absolute;
+  inset: 0;
   pointer-events: none;
   overflow: clip;
-  border-radius: 20px;
+  border-radius: inherit;
 }
 .swipe-action {
   --icon-size: 26px;
@@ -56,45 +61,32 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
   left: 0;
   right: auto;
 }
-.swipe-action::before,
-.swipe-action svg {
-  grid-area: 1 / 1;
-  scale: calc(0.65 + 0.35 * var(--swipe-progress));
-}
-.swipe-action::before {
-  content: '';
+.swipe-badge {
+  display: grid;
+  place-items: center;
   width: 44px;
   height: 44px;
+  scale: calc(0.65 + 0.35 * var(--swipe-progress));
+}
+.swipe-badge::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   background: conic-gradient(currentColor calc(var(--swipe-progress) * 100%), color-mix(in srgb, currentColor 20%, transparent) 0);
   mask: radial-gradient(closest-side, transparent 89%, black 92%);
 }
-.swipe-action svg {
+.swipe-badge svg {
+  grid-area: 1 / 1;
   stroke-width: 2;
 }
-.swipe-action.ready::before {
+.swipe-action.ready .swipe-badge::before {
   background: currentColor;
   mask: none;
 }
 .swipe-action.ready svg {
   color: var(--paper);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .swipe-action {
-    animation: swipe-in 90ms ease-out;
-  }
-  .swipe-action.ready::before,
-  .swipe-action.ready svg {
-    animation: swipe-snap 210ms ease-out;
-  }
-}
-@keyframes swipe-in {
-  from { opacity: 0; }
-}
-@keyframes swipe-snap {
-  0% { scale: 0.9; }
-  45% { scale: 1.12; }
-  100% { scale: 1; }
 }
 .archive-notice {
   grid-area: 1 / 1;

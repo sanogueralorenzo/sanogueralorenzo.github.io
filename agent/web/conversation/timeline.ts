@@ -31,7 +31,11 @@ export function timeline(openHistory: () => void) {
 
   function put(row: Card, node: HTMLElement) {
     const old = entries.get(row.session)
-    if (old && old.node !== node) old.node.replaceWith(node)
+    if (old && old.node !== node) {
+      const feedback = old.node.querySelector(':scope > .swipe-feedback')
+      old.node.replaceWith(node)
+      if (feedback) node.append(feedback)
+    }
     entries.set(row.session, { row, node })
   }
 
