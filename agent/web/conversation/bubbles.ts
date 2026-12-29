@@ -1,4 +1,4 @@
-import { ArrowUpRight, Reply, createElement } from 'lucide'
+import { ArrowUpRight, createElement } from 'lucide'
 import { projectLabel, providerBadge, threadName } from '../chats/labels'
 import type { Card } from '../chats/types'
 import { isUnread } from '../chats/unread'
@@ -63,9 +63,7 @@ export function selectedCard(row: Card, prompt?: string) {
   open.append(...cardTitle(row, prompt), createElement(ArrowUpRight))
   open.ariaHasPopup = 'dialog'
   open.title = 'Chat history · ' + (row.title || projectLabel(row.project))
-  const reply = button('Reply', () => replyTo(row.session), Reply)
-  reply.ariaDescription = row.title || projectLabel(row.project)
-  header.append(open, reply)
+  header.append(open)
   card.append(header)
   return card
 }

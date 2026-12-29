@@ -1,7 +1,6 @@
 import { historyDialog, openHistory, renderHistory } from '../conversation/history'
 import { inTimeline } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
-import { destination } from './destination'
 import { suggestions } from './suggestions'
 import { api } from '../connection'
 import type { Chats, Row } from './types'
@@ -30,14 +29,11 @@ export function startChats(params: URLSearchParams) {
   const read = () => state
   const renderNavigation = navigation(read, showChats, showModels, changePin)
   const feed = timeline()
-  const display = destination(showChats)
-  const showDestination = () => display(state.current, feed.thread(selectedSession()))
   const suggest = suggestions(read)
   let all = inTimeline()
 
   function draftChanged() {
     renderSending()
-    showDestination()
     void suggest()
   }
 
@@ -96,8 +92,7 @@ export function startChats(params: URLSearchParams) {
     if (changed || directoryChanged) renderNavigation(previous)
     if (directoryChanged) refreshList?.()
     if (changed) {
-      followChat(current)
-      showDestination()
+      followChat(current, feed.thread(target))
       void suggest()
     }
     if (all) feed.render(data, current, force)

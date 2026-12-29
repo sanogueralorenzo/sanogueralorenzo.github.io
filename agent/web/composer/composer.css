@@ -54,6 +54,18 @@
   background: none;
   outline: none;
 }
+#compose textarea:placeholder-shown,
+#compose textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#compose textarea::placeholder {
+  font-size: var(--label);
+}
+#compose textarea:focus:placeholder-shown {
+  mask-image: linear-gradient(to right, black calc(100% - 18px), transparent);
+}
 .short .message-input textarea {
   max-height: 88px;
 }

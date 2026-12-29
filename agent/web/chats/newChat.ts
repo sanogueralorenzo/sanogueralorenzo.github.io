@@ -1,12 +1,13 @@
 import { ArrowLeft, ChevronRight, Folder, House, SquarePen, createElement } from 'lucide'
 import type { Chats, Destinations, Route, Row } from './types'
-import { changeProject, newChat, newChatRoute } from '../composer'
+import { allChats, changeProject, newChat, newChatRoute } from '../composer'
 import { $, button, dialog, el, icon, sheet, toast } from '../ui'
 import { projectLabel, providerBadge } from './labels'
 
 export function newChatControls(read: () => Chats) {
   const choose = $('#choose-project')
   const quick = $('#new-chat')
+  const back = $('#back-to-chats')
   function chooseProject() {
     const { destinations } = read()
     if (!destinations) return toast('Waiting for Agent to connect.')
@@ -21,12 +22,15 @@ export function newChatControls(read: () => Chats) {
   choose.onclick = chooseProject
   icon(quick, 'New chat', SquarePen)
   quick.onclick = start
+  icon(back, 'All chats', ArrowLeft)
+  back.onclick = allChats
   const create = button('New chat', start, SquarePen, true)
   const change = button('Change', chooseProject, Folder, true)
   change.ariaLabel = change.title = 'Change project or provider'
 
   function render(current?: Row, route?: Route, destinations?: Destinations) {
     quick.hidden = !current
+    back.hidden = !route
     change.hidden = !route
     create.hidden = !!route
     choose.hidden = !!current || !destinations

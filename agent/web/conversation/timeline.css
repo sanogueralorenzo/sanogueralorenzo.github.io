@@ -1,6 +1,21 @@
+.source {
+  --icon-size: var(--icon-small);
+  display: flex;
+  align-items: center;
+}
+.source .provider-icon {
+  width: 15px;
+  height: 15px;
+}
+.source button {
+  min-width: 0;
+  min-height: var(--hit);
+  gap: 6px;
+  font-size: var(--caption);
+  font-weight: 400;
+}
 .current > .source {
   margin-inline: -8px;
-  justify-content: space-between;
   margin-bottom: -4px;
 }
 .bubble {
@@ -86,10 +101,6 @@ button.bubble .source {
 .bubble.current {
   padding: 4px 14px 14px;
   box-shadow: inset 0 0 0 1px var(--accent);
-}
-.source button:first-child {
-  font-size: var(--caption);
-  font-weight: 400;
 }
 .card-status {
   margin-left: auto;

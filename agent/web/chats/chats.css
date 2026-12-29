@@ -1,5 +1,10 @@
-@import './destination.css';
-
+#suggestions {
+  max-height: min(32dvh, 240px);
+  margin: 6px;
+}
+#dock:has(#record:not([hidden]), #queue-edit) #suggestions {
+  display: none;
+}
 #thread {
   --icon-size: var(--icon-small);
   flex: none;

@@ -2,7 +2,8 @@ import { ArrowUp, Mic, Paperclip, Phone } from 'lucide'
 import { attachments, sharedDraft } from './attachments'
 import { bindInput } from './input'
 import { api } from '../connection'
-import type { Route, Row } from '../chats/types'
+import type { Route, Row, Thread } from '../chats/types'
+import { projectLabel } from '../chats/labels'
 import { deliver, sharedFile } from '../delivery'
 import { bindSession, changeRoute, currentDraft, finishSend, inTimeline, restoreFile, saveDraft, switchDraft } from './drafts'
 import { capture, endCall, type Mode } from '../voice'
@@ -49,12 +50,18 @@ function showDraft() {
   files.renderFile()
   refresh()
 }
-export function followChat(row?: Row) {
+export function followChat(row?: Row, fallback?: Thread) {
   const draft = currentDraft()
   call.hidden = draft.route ? !draft.route.provider.startsWith('codex') : row?.codex === false
   call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
-  text.placeholder = row?.canStop && row.codex ? 'Queue reply…' : 'Message…'
+  const chat = row ?? fallback
+  const project = chat?.project ?? draft.route?.project
+  const destination = [project && projectLabel(project), chat?.title].filter(Boolean).join(' · ')
+  const action = row?.canStop && row.codex ? 'Queue in' : 'Message'
+  const label = destination ? action + ' ' + destination : action
+  text.placeholder = label + '…'
+  text.ariaLabel = text.title = label
   if (row && !draft.session && !draft.route) {
     draft.session = row.session
     saveDraft()
