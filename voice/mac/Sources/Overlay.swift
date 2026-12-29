@@ -70,10 +70,9 @@ final class Overlay: NSPanel {
         message.isHidden = false
     }
 
-    func listen(_ mode: DictationMode) {
-        let width: CGFloat = mode == .ramble ? 126 : 72
+    func listen() {
+        let width: CGFloat = 72
         present(width: width)
-        if mode == .ramble { label("Ramble", x: 68) }
         meter.frame = NSRect(x: 8, y: 7, width: 56, height: 16)
         meter.isHidden = false
         meter.reset()

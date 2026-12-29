@@ -8,9 +8,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hotkey = Hotkey()
     private let menu = NSMenu()
     private var recorder: Recording?
-    private var mode: DictationMode = .regular
     private var timer: Timer?
-    private var audio: Data?
+    private var pendingClip: (audio: Data, mode: DictationMode)?
     private var pendingText: String?
     private var transcription: Task<Void, Never>?
     private var dismissal: Task<Void, Never>?
@@ -53,7 +52,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let image = NSImage(systemSymbolName: name, accessibilityDescription: "Voice")
         image?.isTemplate = true
         item.button?.image = image
-        item.button?.toolTip = "Fn to dictate · Fn + Control to ramble"
+        item.button?.toolTip = "Fn to start or finish · Fn + Control to finish and shorten"
     }
 
     private func add(_ title: String, _ action: Selector? = nil, key: String = "") {
@@ -71,7 +70,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         header.orientation = .horizontal
         header.alignment = .centerY
         header.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 4, right: 10)
-        header.frame = NSRect(x: 0, y: 0, width: 180, height: 28)
+        header.frame = NSRect(x: 0, y: 0, width: 240, height: 28)
         header.autoresizingMask = .width
         let row = NSMenuItem()
         row.view = header
@@ -80,11 +79,14 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        if loggingIn {
+        if recorder != nil {
+            add("Finish dictation", #selector(finishDictation))
+            add("Finish and shorten", #selector(finishAndShorten))
+        } else if loggingIn {
             add("Waiting for browser login…")
         } else if authenticated == true {
-            addShortcut("Voice", keys: "Fn")
-            addShortcut("Ramble", keys: "Fn + Control")
+            addShortcut("Start or finish", keys: "Fn")
+            addShortcut("Finish and shorten", keys: "Fn + Control")
         } else if let authError {
             add(authError)
             add("Check again", #selector(refreshAccount))
@@ -93,10 +95,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             add("Checking Codex…")
         }
-        if recorder != nil {
-            add("Finish dictation", #selector(finish))
-        }
-        if recorder != nil || transcription != nil || audio != nil {
+        if recorder != nil || transcription != nil || pendingClip != nil {
             add("Cancel", #selector(cancel))
         } else if authenticated == true {
             if !trusted { add("Allow Accessibility…", #selector(access)) }
@@ -160,8 +159,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func toggle(_ mode: DictationMode) {
         guard transcription == nil else { return }
-        if recorder != nil { finish(); return }
-        guard !chatGPTOpen && !loggingIn else { return }
+        if recorder != nil { finish(mode); return }
+        guard mode == .regular, !chatGPTOpen, !loggingIn else { return }
         cancel()
         guard authenticated == true else {
             refreshAccount()
@@ -177,14 +176,13 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard Insertion()?.secure == false else { notice("Private field · dictation paused"); return }
         do {
             recorder = try Recording()
-            self.mode = mode
-            overlay.listen(mode)
+            overlay.listen()
             icon("record.circle.fill")
             let tick = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
                 Task { @MainActor in
                     guard let self, let recorder = self.recorder else { return }
                     if !recorder.active { self.notice("Recording interrupted"); return }
-                    if recorder.elapsed >= 600 { self.finish(); return }
+                    if recorder.elapsed >= 600 { self.finish(.regular); return }
                     self.overlay.update(recorder.level)
                 }
             }
@@ -193,12 +191,15 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch { notice(error.localizedDescription) }
     }
 
-    @objc private func finish() {
+    @objc private func finishDictation() { finish(.regular) }
+    @objc private func finishAndShorten() { finish(.ramble) }
+
+    private func finish(_ mode: DictationMode) {
         guard let recording = recorder else { return }
         stopCapture()
         do {
             guard let clip = try recording.finish() else { cancel(); return }
-            audio = clip
+            pendingClip = (clip, mode)
             send()
         } catch { notice(error.localizedDescription) }
     }
@@ -210,12 +211,12 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func send(retrying: Bool = false) {
-        guard let audio, transcription == nil else { return }
+        guard let (audio, mode) = pendingClip, transcription == nil else { return }
         dismissal?.cancel()
         let target = Insertion()
         overlay.wait()
         icon("ellipsis.circle")
-        transcription = Task { [mode] in
+        transcription = Task {
             do {
                 let transcript = try await Codex.transcribe(audio)
                 guard !Task.isCancelled else { return }
@@ -257,7 +258,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func notice(_ text: String, retry: Bool = false, warning: Bool = true) {
         stopCapture()
-        if !retry { audio = nil }
+        if !retry { pendingClip = nil }
         dismissal?.cancel()
         icon("waveform")
         overlay.show(text, canRetry: retry, canCopy: pendingText != nil, warning: warning)
@@ -272,7 +273,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         transcription?.cancel()
         transcription = nil
         stopCapture()
-        audio = nil
+        pendingClip = nil
         overlay.hide()
         icon("waveform")
     }
