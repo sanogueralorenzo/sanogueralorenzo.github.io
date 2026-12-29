@@ -141,6 +141,7 @@ impl Runner {
         let mut summary = None;
         let is_review = matches!(event.kind, Kind::Review { .. });
         if let Kind::Review { id } = &event.kind {
+            tokio::time::sleep(Duration::from_secs(2)).await;
             let review: api::Review =
                 api::get(&format!("{}/reviews/{id}", event.pull_endpoint())).await?;
             if !review.published_by(&viewer.login) {
