@@ -3,6 +3,7 @@ mod archive;
 mod directory;
 mod history;
 mod message;
+mod older;
 mod timeline;
 mod updates;
 mod viewing;

@@ -26,7 +26,7 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
   }, { root: $('main') })
 
   function trackSelection() {
-    const card = document.querySelector('#timeline > .current')
+    const card = document.querySelector('#timeline .current')
     if (card === observedCard) return
     visibility.disconnect()
     if (!card || !observedCard) toggle.classList.toggle('in-view', !!card)

@@ -12,6 +12,7 @@ pub enum Action {
     Notifications,
     Subscribe,
     History,
+    Older,
     Directory,
     Archived,
     Archive,
@@ -58,6 +59,8 @@ pub struct Input {
     pub code: String,
     #[serde(default)]
     pub before: String,
+    #[serde(default)]
+    pub sessions: Vec<String>,
     pub limit: Option<usize>,
     #[serde(default)]
     pub since: u64,
@@ -102,7 +105,15 @@ impl Host {
         if matches!(input.action, Action::Archive | Action::Unarchive) {
             let archive = input.action == Action::Archive;
             let key = if archive {
-                self.active_session(&input.key)?
+                let session = input.session.context("Missing conversation.")?;
+                if !self.store.lock().feed.latest.contains_key(&session) {
+                    self.open_chat(&session).await?;
+                }
+                ensure!(
+                    self.active_session(&input.key)? == session,
+                    "Conversation changed."
+                );
+                session
             } else {
                 input.key
             };

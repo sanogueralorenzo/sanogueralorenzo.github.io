@@ -1,6 +1,9 @@
 body:has(#jump[hidden]) main {
   overflow-anchor: none;
 }
+.session-page {
+  display: flow-root;
+}
 .source {
   --icon-size: var(--icon-small);
   display: flex;

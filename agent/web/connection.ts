@@ -1,6 +1,6 @@
 import type { Directory } from './chats/directory'
 import type { Model, Settings } from './chats/models'
-import type { Route, Row, Shortcut } from './chats/types'
+import type { Card, Route, Row, Shortcut } from './chats/types'
 import type { Goal } from './conversation/activity/goal'
 import type { FileInfo } from './conversation/files'
 
@@ -16,6 +16,7 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   pair: { token: string }
   send: Delivery
   receipt: Delivery
+  older: { items: Card[]; next: string | null }
   history: { items: Row[]; more: boolean }
   directory: Directory
   archived: Directory

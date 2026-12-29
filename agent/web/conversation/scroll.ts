@@ -38,7 +38,7 @@ export function followLatest(reply?: HTMLElement | null) {
 
 const resize = new ResizeObserver(() => {
   if (!jump.hidden || conversation.hidden || conversation.querySelector('details[open]')) return updateScroll()
-  const card = conversation.querySelector('#timeline > .current')
+  const card = conversation.querySelector('#timeline .current')
   if (card && card.getBoundingClientRect().top >= main.getBoundingClientRect().top) revealCard(card)
   else bottom()
 })

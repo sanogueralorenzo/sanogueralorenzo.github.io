@@ -9,6 +9,7 @@ import type { Progress } from '../conversation/progress'
 export type Updates = {
   timeline?: {
     ids?: string[]
+    displaced?: string[]
     rows: Card[]
   }
   current?: Omit<Row, 'answer'> & { answer?: string }

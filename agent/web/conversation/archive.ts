@@ -29,15 +29,17 @@ export function archive(row: Card, card: HTMLElement, activate: () => number) {
   if (hasDraft(row.session)) return toast('Send or clear your draft before archiving.')
   const selected = selectedSession() === row.session
   const duration = activate()
-  const transition = api('archive', { key: row.id }).then(async () => {
+  const transition = api('archive', { key: row.id, session: row.session }).then(async () => {
     if (card.isConnected) await collapse(card, duration).finished
-    showUndo(row, selected)
+    const page = card.closest('.session-page')
+    if (page) card.dispatchEvent(new CustomEvent('archived', { bubbles: true, detail: row.session }))
+    showUndo(row, selected, !!page)
   }).finally(() => pending.delete(row.id))
   pending.set(row.id, transition)
   return transition
 }
 
-function showUndo(row: Card, selected: boolean) {
+function showUndo(row: Card, selected: boolean, older: boolean) {
   const title = row.title || 'Chat'
   const notice = el('div', 'archive-notice')
   notice.setAttribute('role', 'status')
@@ -49,6 +51,7 @@ function showUndo(row: Card, selected: boolean) {
   const undo = button('Undo', async () => {
     await api('unarchive', { key: row.session })
     dismiss()
+    if (older) $('#timeline').dispatchEvent(new CustomEvent('restored', { detail: row }))
     if (selected && !currentDraft().hasContent) replyTo(row.session, { focus: false })
   })
   undo.ariaDescription = 'Restore ' + title

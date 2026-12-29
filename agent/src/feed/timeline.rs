@@ -1,10 +1,10 @@
 use super::{Feed, PAGE, Row, State};
-use crate::{Config, sessions::Store};
+use crate::{Config, sessions::Store, turn::Thread};
 use serde::Serialize;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Card<'a> {
+pub(super) struct Card<'a> {
     id: &'a str,
     session: &'a str,
     title: &'a str,
@@ -21,10 +21,43 @@ struct Card<'a> {
     completed: Option<u64>,
 }
 
+impl<'a> Card<'a> {
+    pub(super) fn new(config: &'a Config, row: &'a Row, thread: &'a Thread) -> Self {
+        let turn = thread.turn.as_ref().filter(|turn| turn.can_stop());
+        let (project, configured_project) = config.project_label(&row.cwd);
+        Self {
+            id: &row.id,
+            session: &row.key,
+            title: &thread.session.title,
+            answer: if row.state == State::Ready {
+                &thread.reply_preview
+            } else {
+                ""
+            },
+            project,
+            configured_project,
+            unread: thread.session.unread.as_deref(),
+            state: row.display_state(Some(thread)),
+            progress: thread
+                .turn
+                .as_ref()
+                .filter(|t| t.busy)
+                .and_then(|t| t.progress.last())
+                .map(|text| &text[..text.floor_char_boundary(512)]),
+            turn: turn.map(|t| t.id.as_str()),
+            can_stop: turn.is_some(),
+            created: row.created,
+            completed: row.completed,
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub(super) struct Timeline<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     ids: Option<&'a [String]>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    displaced: Vec<&'a str>,
     rows: Vec<Card<'a>>,
 }
 
@@ -89,35 +122,18 @@ impl Window {
                 || thread.progress_revision > since
                 || previous.as_ref().is_some_and(|old| !old.contains(id))
             {
-                let turn = thread.turn.as_ref().filter(|turn| turn.can_stop());
-                let (project, configured_project) = config.project_label(&row.cwd);
-                rows.push(Card {
-                    id,
-                    session: &row.key,
-                    title: &thread.session.title,
-                    answer: if row.state == State::Ready {
-                        &thread.reply_preview
-                    } else {
-                        ""
-                    },
-                    project,
-                    configured_project,
-                    unread: thread.session.unread.as_deref(),
-                    state: row.display_state(Some(thread)),
-                    progress: thread
-                        .turn
-                        .as_ref()
-                        .filter(|t| t.busy)
-                        .and_then(|t| t.progress.last())
-                        .map(|text| &text[..text.floor_char_boundary(512)]),
-                    turn: turn.map(|t| t.id.as_str()),
-                    can_stop: turn.is_some(),
-                    created: row.created,
-                    completed: row.completed,
-                });
+                rows.push(Card::new(config, row, thread));
             }
         }
         (previous.is_some() || !rows.is_empty()).then_some(Timeline {
+            displaced: previous
+                .iter()
+                .flatten()
+                .filter(|id| !self.0.contains(id))
+                .filter_map(|id| feed.rows.get(id))
+                .filter(|row| feed.latest.get(&row.key) == Some(&row.id))
+                .map(|row| row.key.as_str())
+                .collect(),
             ids: previous.map(|_| self.0.as_slice()),
             rows,
         })

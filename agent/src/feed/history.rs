@@ -138,7 +138,7 @@ impl Store {
 }
 
 impl Host {
-    async fn list(
+    pub(super) async fn list(
         &self,
         name: &str,
         cursor: Option<&str>,
@@ -272,7 +272,7 @@ impl Host {
         }
     }
 
-    pub(super) async fn open_chat(&self, key: &str) -> Result<()> {
+    pub(crate) async fn open_chat(&self, key: &str) -> Result<()> {
         let mut history = self.paging.lock().await;
         let cached = self.store.lock().threads.contains_key(key);
         if !cached || history.pending.contains_key(key) {

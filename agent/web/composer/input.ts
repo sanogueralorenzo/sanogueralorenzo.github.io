@@ -9,16 +9,22 @@ function canCompose() {
   return !document.querySelector(':modal, :popover-open') && !$('#compose').hidden
 }
 
-function moveSelection(event: KeyboardEvent, text: HTMLTextAreaElement) {
-  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-  if (event.target !== text && event.target !== document.body && event.target !== $('main')) return
-  const session = selectedSession()
-  if (!session || hasDraft(session) || !canCompose() || $('#destination').ariaExpanded === 'true') return
-  const current = document.querySelector('#timeline > .current')
-  if (!current) return
-  event.preventDefault()
-  const next = event.key === 'ArrowUp' ? current.previousElementSibling : current.nextElementSibling
-  next?.querySelector<HTMLButtonElement>('.card-title')?.click()
+export function bindSelection(neighbor: (card: Element, up: boolean) => Element | null | Promise<Element | null>) {
+  const text = $('#compose textarea')
+  document.addEventListener('keydown', async event => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.target !== text && event.target !== document.body && event.target !== $('main')) return
+    const session = selectedSession()
+    const ready = () => session && !hasDraft(session) && canCompose() && $('#destination').ariaExpanded !== 'true'
+    if (!ready()) return
+    const current = document.querySelector('#timeline .current')
+    if (!current) return
+    event.preventDefault()
+    const next = neighbor(current, event.key === 'ArrowUp')
+    const card = next instanceof Promise ? await next : next
+    if (card && session === selectedSession() && ready()) card.querySelector<HTMLButtonElement>('.card-title')?.click()
+  })
 }
 
 function focusOnTyping(event: KeyboardEvent, text: HTMLTextAreaElement) {
@@ -37,10 +43,7 @@ export function bindInput(
   cancelNewChat: () => void,
   attach: (file: File) => void,
 ) {
-  document.addEventListener('keydown', event => {
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') moveSelection(event, text)
-    else focusOnTyping(event, text)
-  })
+  document.addEventListener('keydown', event => focusOnTyping(event, text))
   dialog.addEventListener('click', () => {
     if (text.value && canCompose()) text.focus({ preventScroll: true })
   })

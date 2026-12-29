@@ -12,7 +12,7 @@ sending.setAttribute('role', 'status')
 export function showConversation() {
   const { sending: request, message: { session } } = currentDraft()
   if (request && !document.getElementById('m-' + request)) {
-    const card = $('#timeline > .current') || outgoing
+    const card = $('#timeline .current') || outgoing
     const article = card.querySelector('article') || card
     const working = article.querySelector('.work-label, .working.waiting')
     const host = working || article
