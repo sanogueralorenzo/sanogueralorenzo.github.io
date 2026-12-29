@@ -28,11 +28,11 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --paper: #000;
-    --ink: #f0f6fc;
-    --sub: #9198a1;
-    --muted: #151b23;
-    --edge: #3d444d;
-    --accent: #a8c7fa;
+    --ink: #f4f4f4;
+    --sub: #999;
+    --muted: #191919;
+    --edge: #424242;
+    --accent: #fff;
     --lift: #0003;
   }
 }

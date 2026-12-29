@@ -43,7 +43,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .work-text {
-    background: linear-gradient(108deg, var(--accent) 28%, var(--ink) 50%, var(--accent) 72%) 100% 0 / 250% 100%;
+    background: linear-gradient(108deg, var(--accent) 28%, light-dark(var(--ink), #bbb) 50%, var(--accent) 72%) 100% 0 / 250% 100%;
     background-clip: text;
     color: transparent;
     animation: shimmer 2.4s linear infinite;

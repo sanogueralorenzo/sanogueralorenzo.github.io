@@ -43,7 +43,7 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Chat
 
-- Select a card to reply. The blue border marks the destination until you select another chat. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
+- Select a card to reply. Its outline marks the destination until you select another chat. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
 - Swipe left or use the top-right archive button to archive a finished chat. Archiving the selected chat selects the last remaining card. Undo within five seconds to restore it, or use **Chats → Archived chats** later.
 - Choose **Search** in the four-square menu or press Cmd/Ctrl+K to find chats. Type a project name or `@title` in the composer for suggestions. **New chat** reuses the current project and provider.
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn.
