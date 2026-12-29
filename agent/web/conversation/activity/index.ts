@@ -6,7 +6,9 @@ import { goalControls, type Goal } from './goal'
 import { editQueued } from './queueEdit'
 
 const panel = el('div')
-panel.id = 'activity'
+panel.id = 'queue'
+panel.setAttribute('role', 'group')
+panel.ariaLabel = 'Queued follow-ups'
 
 type Queued = { id: string; text: string; editable: boolean }
 export type Activity = { goal: Goal | null; queue: Queued[] | null }
@@ -40,15 +42,15 @@ function queueLine(row: Row, item: Queued) {
 export function renderActivity(current?: Row, activity?: Activity) {
   const { goal, queue } = activity ?? {}
   const article = current && document.getElementById('m-' + current.id)
-  if (!current || !article || (!goal && !queue?.length)) {
+  article?.querySelector(':scope > .goal')?.remove()
+  if (current && article && goal) {
+    article.insertBefore(goalControls(current.id, goal), article.querySelector(':scope > :not(.prior-reply, .prompt, .prompt-media)'))
+  }
+  if (!current || !article || !queue?.length) {
     panel.remove()
     panel.replaceChildren()
     return
   }
-  const lines = goal ? [goalControls(current.id, goal)] : []
-  for (const item of queue || []) lines.push(queueLine(current, item))
-  panel.replaceChildren(...lines)
-  if (panel.parentElement !== article) {
-    article.insertBefore(panel, article.querySelector(':scope > :not(.prior-reply, .prompt, .prompt-media)'))
-  }
+  panel.replaceChildren(...queue.map(item => queueLine(current, item)))
+  if (panel.parentElement !== article) article.append(panel)
 }

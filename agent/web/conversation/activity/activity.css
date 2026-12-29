@@ -1,29 +1,37 @@
-#activity {
+.goal {
   margin-inline: -8px;
-  font-size: var(--label);
 }
-body:has(#record:not([hidden])) #activity,
-#activity[inert] .activity-text ~ button {
+#queue {
+  margin: 12px -13px -13px;
+  padding: 3px 5px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 0 0 19px 19px;
+  background: var(--soft-accent);
+}
+body:has(#record:not([hidden])) :is(.goal, #queue),
+#queue[inert] .activity-text ~ button {
   display: none;
 }
 @media (hover: hover) {
-  #activity button.activity-text:enabled:hover {
+  button.activity-text:enabled:hover {
     background: var(--edge) padding-box;
   }
   .activity-text ~ button:enabled:hover svg {
     background-color: var(--edge);
   }
 }
-#activity > div,
+.goal,
+.queued,
 .activity-text {
   display: flex;
   align-items: center;
 }
-#activity button,
+:is(.goal, .queued) button,
 .activity-text {
   min-height: var(--hit);
 }
 .activity-text {
+  font-size: var(--label);
   --icon-size: var(--icon-small);
   justify-content: flex-start;
   gap: 8px;

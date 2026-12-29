@@ -51,7 +51,7 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 - With an empty input, tap **New chat** to reuse the current project and provider. Tap the project on the blank screen to change either or the back arrow to return to All chats. Unconfigured folders open the project picker.
 - Use **Settings** to pin a chat. Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag.
 - Expand **Worked for** to see progress updates. **Stop** sits beside the spinner on both compact and selected cards. It interrupts that chat without switching the reply destination. Tap a queued message to edit it, use the arrow to steer, or **×** to dismiss.
-- Send `/goal` followed by an objective. The selected card shows the goal and queued messages below your prompt, in that order. Use `/goal` alone to check its status.
+- Send `/goal` followed by an objective. The selected card shows the goal below your prompt and queued follow-ups in a footer beneath the reply. Use `/goal` alone to check its status.
 - **Attach** accepts one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. The selected card shows images, GIFs, video and audio from the latest turn. Remote media loads on request. Reload the chat to renew local file links after an hour.
 
 ## Voice
