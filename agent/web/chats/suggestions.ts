@@ -53,7 +53,7 @@ export function suggestions(read: () => Chats) {
         ? chat.project === project && (chat.configuredProject || project === '~')
         : chat.title.toLowerCase().includes(value.slice(1).trim()))
         .sort((a, b) => b.updated - a.updated).slice(0, 4)
-      const options = matches.map(chat => threadButton(chat.key, chat, () => replyTo(chat.key, { clearText: true })))
+      const options = matches.map(chat => threadButton(chat.key, chat, () => replyTo(chat.key, { clearText: true, focus: true })))
       if (project) options.push(button('New chat in ' + projectLabel(project), () => {
         pickDestination(destinations, route => {
           input.value = ''

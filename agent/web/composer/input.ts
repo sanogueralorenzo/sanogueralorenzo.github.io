@@ -14,6 +14,7 @@ function focusOnTyping(event: KeyboardEvent, text: HTMLTextAreaElement) {
   const paste = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v'
   if (!paste && (event.metaKey || event.ctrlKey || event.altKey) && !event.getModifierState('AltGraph')) return
   if (event.key.length !== 1 && event.key !== 'Dead') return
+  document.querySelector<HTMLElement>('.composer-menu:popover-open')?.hidePopover()
   if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], audio, video')) return
   if (canCompose()) text.focus({ preventScroll: true })
 }

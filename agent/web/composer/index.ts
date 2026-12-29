@@ -68,7 +68,7 @@ export function followChat(row?: Row, fallback?: Thread) {
 export function allChats() {
   openDraft()
 }
-export function replyTo(session: string, { clearText = false, focus = true } = {}) {
+export function replyTo(session: string, { clearText = false, focus = matchMedia('(pointer: fine)').matches } = {}) {
   if (currentDraft().sending || $('#compose').hidden) return
   if (!inTimeline()) {
     switchDraft()

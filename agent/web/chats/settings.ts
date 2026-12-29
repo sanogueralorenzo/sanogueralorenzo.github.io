@@ -24,7 +24,7 @@ export function openSettings(read: () => Chats, change: ChangePin) {
   function latestChat() {
     const { rows } = read()
     dialog.close()
-    if (rows[0]) replyTo(rows[0].session, { focus: false })
+    if (rows[0]) replyTo(rows[0].session)
   }
   const disconnect = button(
     'Disconnect this device',

@@ -19,7 +19,7 @@ export function age(updated: number) {
 export function shortcut(item: Chat, current?: Row) {
   const open = threadButton(item.key, item, () => {
     dialog.close()
-    replyTo(item.key, { focus: false })
+    replyTo(item.key)
   })
   open.dataset.focusKey = 'chat:' + item.key
   if (item.key === current?.session) open.setAttribute('aria-current', 'true')

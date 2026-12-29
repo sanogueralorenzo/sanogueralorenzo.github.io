@@ -43,7 +43,7 @@ function swipe(node: HTMLElement, session: string) {
       node.ontouchend = null
       const last = end.changedTouches[0]
       if (!end.touches.length && last.clientX - start.clientX > 60 &&
-          Math.abs(last.clientY - start.clientY) < 32 && getSelection()?.isCollapsed) replyTo(session)
+          Math.abs(last.clientY - start.clientY) < 32 && getSelection()?.isCollapsed) replyTo(session, { focus: true })
     }
   }, { passive: true })
 }
@@ -74,7 +74,7 @@ function heading(row: Card, title: HTMLElement, current: boolean, prompt?: strin
 export function compactCard(row: Card) {
   const { session } = row
   const card = el('section', 'bubble compact')
-  const select = () => replyTo(session, { focus: false })
+  const select = () => replyTo(session)
   const title = button('', select)
   card.append(heading(row, title, false))
   if (row.state === 'ready' && row.answer) {
