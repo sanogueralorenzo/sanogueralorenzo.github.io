@@ -9,16 +9,15 @@
   border-radius: 50%;
   background-clip: padding-box;
 }
-.card-mic,
+.card-mic:last-child,
 .card-archive {
   margin-right: -10px;
 }
 .card-status:has(.busy) + .card-archive,
-.current:has(> .pending, #sending) .card-archive {
-  display: none;
-}
+.current:has(> .pending, #sending) .card-archive,
+body:has(#compose[hidden]) :is(.card-mic, .card-archive),
 .compact:not(:focus-within) .card-mic {
-  visibility: hidden;
+  display: none;
 }
 @media (hover: hover) {
   .source:has(.unread-dot) {
@@ -38,7 +37,7 @@
     visibility: hidden;
   }
   .compact:hover:not(:focus-within) .card-mic {
-    visibility: visible;
+    display: inline-flex;
   }
   :is(.card-mic, .card-archive, .activity-text ~ button):enabled:hover {
     background: var(--edge) padding-box;
@@ -48,9 +47,6 @@
   .compact:not(:has(:focus-visible)) .card-mic {
     display: none;
   }
-}
-body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
-  visibility: hidden;
 }
 .bubble:has(> .swipe-feedback:not([hidden])) {
   position: relative;
