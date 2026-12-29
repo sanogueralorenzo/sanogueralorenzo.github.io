@@ -8,6 +8,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hotkey = Hotkey()
     private let menu = NSMenu()
     private var recorder: Recording?
+    private var mode: DictationMode = .regular
     private var timer: Timer?
     private var audio: Data?
     private var pendingText: String?
@@ -28,7 +29,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             if self.pendingText != nil { self.copyText() } else { self.send(retrying: true) }
         }
-        hotkey.toggle = { [weak self] in self?.toggle() }
+        hotkey.toggle = { [weak self] mode in self?.toggle(mode) }
         hotkey.cancel = { [weak self] in self?.cancel() }
         checkAccess()
         if !trusted { notice("Allow Accessibility in the Voice menu", warning: false) }
@@ -52,7 +53,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let image = NSImage(systemSymbolName: name, accessibilityDescription: "Voice")
         image?.isTemplate = true
         item.button?.image = image
-        item.button?.toolTip = "Voice · Tap Fn to dictate"
+        item.button?.toolTip = "Fn to dictate · Fn + Control to ramble"
     }
 
     private func add(_ title: String, _ action: Selector? = nil, key: String = "") {
@@ -60,18 +61,17 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         entry.target = self
     }
 
-    private func addHeader() {
-        let title = NSTextField(labelWithString: "Voice")
-        title.font = .systemFont(ofSize: 13, weight: .semibold)
-        let shortcut = NSTextField(labelWithString: "Fn")
+    private func addShortcut(_ name: String, keys: String) {
+        let title = NSTextField(labelWithString: name)
+        title.font = .systemFont(ofSize: 13, weight: .medium)
+        let shortcut = NSTextField(labelWithString: keys)
         shortcut.font = .systemFont(ofSize: 13)
         shortcut.textColor = .tertiaryLabelColor
-        shortcut.setAccessibilityLabel("Tap Fn to start or stop dictation")
         let header = NSStackView(views: [title, NSView(), shortcut])
         header.orientation = .horizontal
         header.alignment = .centerY
         header.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 4, right: 10)
-        header.frame = NSRect(x: 0, y: 0, width: 156, height: 30)
+        header.frame = NSRect(x: 0, y: 0, width: 180, height: 28)
         header.autoresizingMask = .width
         let row = NSMenuItem()
         row.view = header
@@ -83,7 +83,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if loggingIn {
             add("Waiting for browser login…")
         } else if authenticated == true {
-            addHeader()
+            addShortcut("Voice", keys: "Fn")
+            addShortcut("Ramble", keys: "Fn + Control")
         } else if let authError {
             add(authError)
             add("Check again", #selector(refreshAccount))
@@ -93,7 +94,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Checking Codex…")
         }
         if recorder != nil {
-            add("Finish dictation", #selector(toggle))
+            add("Finish dictation", #selector(finish))
         }
         if recorder != nil || transcription != nil || audio != nil {
             add("Cancel", #selector(cancel))
@@ -157,7 +158,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func toggle() {
+    private func toggle(_ mode: DictationMode) {
         guard transcription == nil else { return }
         if recorder != nil { finish(); return }
         guard !chatGPTOpen && !loggingIn else { return }
@@ -176,7 +177,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard Insertion()?.secure == false else { notice("Private field · dictation paused"); return }
         do {
             recorder = try Recording()
-            overlay.listen()
+            self.mode = mode
+            overlay.listen(mode)
             icon("record.circle.fill")
             let tick = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
                 Task { @MainActor in
@@ -191,7 +193,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch { notice(error.localizedDescription) }
     }
 
-    private func finish() {
+    @objc private func finish() {
         guard let recording = recorder else { return }
         stopCapture()
         do {
@@ -213,14 +215,23 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let target = Insertion()
         overlay.wait()
         icon("ellipsis.circle")
-        transcription = Task {
+        transcription = Task { [mode] in
             do {
-                let text = try await Codex.transcribe(audio)
+                let transcript = try await Codex.transcribe(audio)
                 guard !Task.isCancelled else { return }
-                guard !text.isEmpty else {
+                guard !transcript.isEmpty else {
                     if retrying { notice("No transcript was returned") } else { cancel() }
                     return
                 }
+                let rewrite: String?
+                if mode == .ramble {
+                    overlay.wait(shortening: true)
+                    rewrite = try? await Codex.shorten(transcript)
+                    guard !Task.isCancelled else { return }
+                } else {
+                    rewrite = nil
+                }
+                let text = rewrite ?? transcript
                 overlay.hide()
                 let inserted = await target?.insert(text) == true
                 guard !Task.isCancelled else { return }
@@ -228,6 +239,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if !inserted {
                     pendingText = text
                     notice("Couldn’t paste · Copy text", warning: false)
+                } else if mode == .ramble && rewrite == nil {
+                    notice("Couldn’t shorten · Pasted original", warning: false)
                 }
             } catch {
                 guard !Task.isCancelled else { return }

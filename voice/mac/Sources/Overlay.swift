@@ -26,7 +26,6 @@ final class Overlay: NSPanel {
         pill.layer?.cornerRadius = 15
         pill.layer?.borderColor = NSColor.white.withAlphaComponent(0.064).cgColor
         pill.layer?.borderWidth = 1
-        spinner.setAccessibilityLabel("Transcribing")
         spinner.wantsLayer = true
         message.font = .systemFont(ofSize: 12, weight: .medium)
         message.lineBreakMode = .byTruncatingTail
@@ -63,15 +62,25 @@ final class Overlay: NSPanel {
         orderOut(nil)
     }
 
-    func listen() {
-        present(width: 72)
+    private func label(_ text: String, x: CGFloat) {
+        message.stringValue = text
+        message.textColor = .white
+        message.sizeToFit()
+        message.setFrameOrigin(NSPoint(x: x, y: round((frame.height - message.frame.height) / 2)))
+        message.isHidden = false
+    }
+
+    func listen(_ mode: DictationMode) {
+        let width: CGFloat = mode == .ramble ? 126 : 72
+        present(width: width)
+        if mode == .ramble { label("Ramble", x: 68) }
         meter.frame = NSRect(x: 8, y: 7, width: 56, height: 16)
         meter.isHidden = false
         meter.reset()
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             let expand = CABasicAnimation(keyPath: "transform")
-            let origin = CATransform3DMakeTranslation(16, 0, 0)
-            expand.fromValue = CATransform3DScale(origin, 40.0 / 72, 8.0 / 30, 1)
+            let origin = CATransform3DMakeTranslation((width - 40) / 2, 0, 0)
+            expand.fromValue = CATransform3DScale(origin, 40 / width, 8.0 / 30, 1)
             expand.toValue = CATransform3DIdentity
             expand.duration = 0.16
             expand.timingFunction = CAMediaTimingFunction(controlPoints: 0.77, 0, 0.175, 1)
@@ -82,9 +91,11 @@ final class Overlay: NSPanel {
 
     func update(_ level: CGFloat) { meter.update(level) }
 
-    func wait() {
-        present(width: 72)
-        spinner.frame = NSRect(x: 28, y: 7, width: 16, height: 16)
+    func wait(shortening: Bool = false) {
+        present(width: shortening ? 126 : 72)
+        if shortening { label("Shortening…", x: 34) }
+        spinner.setAccessibilityLabel(shortening ? "Shortening" : "Transcribing")
+        spinner.frame = NSRect(x: shortening ? 12 : 28, y: 7, width: 16, height: 16)
         spinner.isHidden = false
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let turn = CABasicAnimation(keyPath: "transform.rotation.z")
@@ -93,7 +104,7 @@ final class Overlay: NSPanel {
         turn.duration = 1
         turn.repeatCount = .infinity
         spinner.layer?.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-        spinner.layer?.position = CGPoint(x: 36, y: 15)
+        spinner.layer?.position = CGPoint(x: spinner.frame.midX, y: 15)
         spinner.layer?.add(turn, forKey: "spin")
     }
 

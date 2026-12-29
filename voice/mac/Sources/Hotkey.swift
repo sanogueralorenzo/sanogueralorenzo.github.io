@@ -1,24 +1,40 @@
 import AppKit
 
+enum DictationMode {
+    case regular, ramble
+}
+
 final class Hotkey {
-    var toggle: (() -> Void)?
+    var toggle: ((DictationMode) -> Void)?
     var cancel: (() -> Void)?
     private var monitor: Any?
-    private var pending = false
+    private var pending: DictationMode?
 
     func listen() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-            guard let self else { return }
-            if event.type == .flagsChanged && event.keyCode == 63 {
-                let down = event.modifierFlags.contains(.function)
-                let tap = pending && !down
-                pending = down && event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
-                if tap { toggle?() }
-            } else {
-                pending = false
-                if event.type == .keyDown && event.keyCode == 53 { cancel?() }
+            self?.handle(event)
+        }
+    }
+
+    func handle(_ event: NSEvent) {
+        let flags = event.modifierFlags
+        if event.type == .keyDown {
+            pending = nil
+            if event.keyCode == 53 { cancel?() }
+        } else if !flags.intersection([.command, .option, .shift]).isEmpty {
+            pending = nil
+        } else if event.keyCode == 63 {
+            if flags.contains(.function) {
+                pending = flags.contains(.control) ? .ramble : .regular
+            } else if let mode = pending {
+                pending = nil
+                toggle?(mode)
             }
+        } else if (event.keyCode == 59 || event.keyCode == 62) && pending != nil {
+            pending = .ramble
+        } else {
+            pending = nil
         }
     }
 

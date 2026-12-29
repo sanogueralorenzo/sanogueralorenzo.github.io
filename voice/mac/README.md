@@ -1,6 +1,8 @@
 # Voice for Mac
 
-Tap **Fn** to dictate into the focused app. Tap again to transcribe and insert the text, or press **Esc** to cancel. Quit the ChatGPT desktop app first to free the shortcut. Voice pauses its Fn shortcut while ChatGPT is running.
+Tap **Fn** to dictate into the focused app or **Fn + Control** for Ramble mode. Tap **Fn** to finish and insert the text, or press **Esc** to cancel. Voice pauses both shortcuts while the ChatGPT desktop app is running.
+
+Ramble sends the transcript to GPT-6 Luna on Fast using your Codex login. It cuts filler and repetition while keeping your tone and meaning. Each rewrite runs in a temporary session with dedicated instructions, no project context and no tools. If the rewrite fails or takes over 30 seconds, Voice uses the original transcript.
 
 ## Setup
 

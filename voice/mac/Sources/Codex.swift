@@ -54,51 +54,81 @@ enum Codex {
         return task.terminationStatus == 0 && String(decoding: data, as: UTF8.self).contains("ChatGPT")
     }
 
-    private static func authorization(refresh: Bool) throws -> String {
-        let task = try process(["app-server", "--listen", "stdio://"])
-        let input = Pipe(), output = Pipe()
-        task.standardInput = input
-        task.standardOutput = output
-        try task.run()
-        defer {
-            try? input.fileHandleForWriting.close()
-            if task.isRunning { task.terminate() }
-        }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
-            if task.isRunning { task.terminate() }
-        }
+    final class Server {
+        let input = Pipe()
+        let output = Pipe()
+        private var buffer = Data()
+        private var id = 0
+
         func send(_ object: [String: Any]) throws {
+            try Task.checkCancellation()
             var data = try JSONSerialization.data(withJSONObject: object)
             data.append(10)
             try input.fileHandleForWriting.write(contentsOf: data)
         }
-        var buffer = Data()
-        func receive(_ id: Int) throws -> [String: Any] {
+
+        func receive() throws -> [String: Any] {
             while true {
+                try Task.checkCancellation()
                 if let newline = buffer.firstIndex(of: 10) {
                     let line = buffer[..<newline]
                     buffer.removeSubrange(...newline)
-                    guard let message = try JSONSerialization.jsonObject(with: line) as? [String: Any],
-                          message["id"] as? Int == id else { continue }
-                    guard let result = message["result"] as? [String: Any] else { throw VoiceError.unavailable }
-                    return result
+                    guard let message = try JSONSerialization.jsonObject(with: line) as? [String: Any]
+                    else { throw VoiceError.unavailable }
+                    return message
                 }
                 let bytes = output.fileHandleForReading.availableData
                 guard !bytes.isEmpty, buffer.count < 4_000_000 else { throw VoiceError.unavailable }
                 buffer.append(bytes)
             }
         }
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-        try send(["id": 1, "method": "initialize", "params": [
-            "clientInfo": ["name": "voice_mac", "title": "Voice", "version": version]]])
-        _ = try receive(1)
-        try send(["method": "initialized"])
-        try send(["id": 2, "method": "getAuthStatus",
-                  "params": ["includeToken": true, "refreshToken": refresh]])
-        let status = try receive(2)
-        guard status["authMethod"] as? String == "chatgpt",
-              let token = status["authToken"] as? String, !token.isEmpty else { throw VoiceError.login }
-        return token
+
+        func request(_ method: String, _ params: [String: Any]) throws -> [String: Any] {
+            id += 1
+            try send(["id": id, "method": method, "params": params])
+            while true {
+                let message = try receive()
+                guard message["id"] as? Int == id else { continue }
+                guard let result = message["result"] as? [String: Any] else { throw VoiceError.unavailable }
+                return result
+            }
+        }
+    }
+
+    static func withServer(timeout: TimeInterval, _ work: (Server) throws -> String) async throws -> String {
+        try Task.checkCancellation()
+        let task = try process(["app-server", "--listen", "stdio://"])
+        let server = Server()
+        task.standardInput = server.input
+        task.standardOutput = server.output
+        try task.run()
+        defer {
+            try? server.input.fileHandleForWriting.close()
+            if task.isRunning { task.terminate() }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+            if task.isRunning { task.terminate() }
+        }
+        return try await withTaskCancellationHandler {
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+            _ = try server.request("initialize", [
+                "clientInfo": ["name": "voice_mac", "title": "Voice", "version": version],
+                "capabilities": ["experimentalApi": true]
+            ])
+            try server.send(["method": "initialized"])
+            return try work(server)
+        } onCancel: {
+            if task.isRunning { task.terminate() }
+        }
+    }
+
+    private static func authorization(refresh: Bool) async throws -> String {
+        try await withServer(timeout: 15) { server in
+            let status = try server.request("getAuthStatus", ["includeToken": true, "refreshToken": refresh])
+            guard status["authMethod"] as? String == "chatgpt",
+                  let token = status["authToken"] as? String, !token.isEmpty else { throw VoiceError.login }
+            return token
+        }
     }
 
     static func transcribe(_ audio: Data) async throws -> String {
@@ -110,7 +140,7 @@ enum Codex {
         defer { session.invalidateAndCancel() }
         for refresh in [false, true] {
             try Task.checkCancellation()
-            let token = try authorization(refresh: refresh)
+            let token = try await authorization(refresh: refresh)
             try Task.checkCancellation()
             var request = URLRequest(url: URL(string: "https://chatgpt.com/backend-api/transcribe")!)
             request.httpMethod = "POST"
