@@ -43,14 +43,11 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .work-text {
-    background: linear-gradient(108deg, var(--accent) 28%, light-dark(var(--ink), #bbb) 50%, var(--accent) 72%) 100% 0 / 250% 100%;
-    background-clip: text;
-    color: transparent;
-    animation: shimmer 2.4s linear infinite;
+    animation: pulse 2.4s ease-in-out infinite;
   }
 }
-@keyframes shimmer {
-  to { background-position: 0 0; }
+@keyframes pulse {
+  50% { opacity: 0.72; }
 }
 .progress[open] summary svg {
   transform: rotate(90deg);

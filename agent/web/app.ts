@@ -5,15 +5,15 @@ import { $, toast } from './ui'
 const params = new URLSearchParams(location.search)
 
 function start() {
-  $('main').hidden = $('footer').hidden = false
-  $('#pair').hidden = true
   const viewport = window.visualViewport
   if (viewport) {
     const fit = () => {
-      if (document.hidden || !viewport.height || viewport.scale !== 1) return
-      document.body.classList.toggle('short', viewport.height < 500)
-      document.body.style.setProperty('--screen', viewport.height + 'px')
-      document.body.style.setProperty('--top', viewport.offsetTop + 'px')
+      if (document.hidden) return
+      const { height, offsetTop, scale } = viewport
+      if (!height || scale !== 1) return
+      document.body.classList.toggle('short', height < 500)
+      document.body.style.setProperty('--screen', height + 'px')
+      document.body.style.setProperty('--top', offsetTop + 'px')
     }
     fit()
     viewport.addEventListener('resize', fit)
@@ -21,6 +21,8 @@ function start() {
     window.addEventListener('pageshow', fit)
     document.addEventListener('visibilitychange', fit)
   }
+  $('main').hidden = $('footer').hidden = false
+  $('#pair').hidden = true
   startChats(params)
 }
 async function pair(code: string) {

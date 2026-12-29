@@ -41,13 +41,12 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
   const working = state === 'working'
   const live = working && !!progress
   const count = live ? progressCount - 1 : progressCount
-  const label = live ? el('span', 'work-text', 'Working') : durationLabel(durationMs)
   if (previous === article) article.querySelector(':scope > .work-label')?.remove()
   if (count <= 0) {
     if (previous === article) article.querySelector('.progress')?.remove()
     if (live) {
       const heading = el('div', 'work-label')
-      heading.append(label)
+      heading.append(el('span', 'work-text', 'Working'))
       article.insertBefore(heading, article.querySelector(':scope > .answer'))
     }
     return
@@ -57,9 +56,16 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
   if (details.parentElement !== article) {
     const summary = el('summary', live ? 'work-label' : '')
     if (working) summary.ariaDescription = 'Earlier updates'
-    summary.append(label, createElement(ChevronRight))
+    summary.append(live ? el('span', 'work-text', 'Working') : durationLabel(durationMs), createElement(ChevronRight))
     details.replaceChildren(summary, list)
     article.insertBefore(details, article.querySelector(':scope > .answer'))
+  } else if (details.open && live && list.childElementCount + 1 === count) {
+    const latest = article.querySelector(':scope > .working:not(.waiting)')
+    if (latest) {
+      const entry = el('div', 'answer')
+      entry.append(...latest.childNodes)
+      list.append(entry)
+    }
   }
 
   let request: Promise<string[]> | undefined
