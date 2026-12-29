@@ -106,9 +106,6 @@
   color: var(--ink);
   background-color: var(--muted);
 }
-#compose:has(#mic[hidden]) #new-chat {
-  display: none;
-}
 .composer-menu {
   position-anchor: --dock;
   inset: auto auto calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom)) 12px;
