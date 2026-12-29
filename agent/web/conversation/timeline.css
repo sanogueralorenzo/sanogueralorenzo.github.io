@@ -54,7 +54,7 @@
   background: none;
 }
 .source .stop {
-  --icon-size: 14px;
+  --icon-size: 12px;
   width: var(--hit);
   height: var(--hit);
   margin-right: -10px;
