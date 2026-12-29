@@ -17,22 +17,22 @@ article:has(> :is(.answer, .state):last-child) {
   padding-bottom: 0;
 }
 .prompt {
-  margin-top: 7px;
+  margin-block: 4px;
+  font-size: var(--label);
 }
 .prompt summary {
   --icon-size: var(--icon-small);
   display: flex;
   gap: 8px;
-  align-items: baseline;
-  font-weight: 500;
-  line-height: 1.4;
-  min-height: 34px;
-  padding-block: 5px;
+  align-items: center;
+  color: color-mix(in srgb, var(--sub) 35%, var(--ink));
+  min-height: var(--hit);
+  padding-block: 6px;
   cursor: pointer;
 }
-.prompt summary svg {
-  align-self: flex-start;
-  margin-top: 2px;
+.prompt summary span {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
 }
 .prompt:not([open]) summary span {
   display: -webkit-box;
