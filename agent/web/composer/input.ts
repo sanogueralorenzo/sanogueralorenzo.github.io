@@ -1,5 +1,4 @@
 import { $, dialog } from '../ui'
-import { currentDraft } from './drafts'
 
 export function submits(event: KeyboardEvent) {
   return event.key === 'Enter' && !event.isComposing && !event.shiftKey
@@ -21,7 +20,7 @@ function focusOnTyping(event: KeyboardEvent, text: HTMLTextAreaElement) {
 export function bindInput(
   text: HTMLTextAreaElement,
   submit: () => Promise<void>,
-  cancelNewChat: () => void,
+  back: () => void,
   attach: (file: File) => void,
 ) {
   document.addEventListener('keydown', event => focusOnTyping(event, text))
@@ -32,11 +31,12 @@ export function bindInput(
     if (document.activeElement === text && e.target instanceof Element && e.target.closest('main button, main [role=button], #compose button'))
       e.preventDefault()
   })
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !canCompose()) return
+    if (!$('#back-to-chats').hidden) back()
+    text.blur()
+  })
   text.onkeydown = (e) => {
-    if (e.key === 'Escape' && canCompose()) {
-      if (currentDraft().message.route) cancelNewChat()
-      text.blur()
-    }
     if (submits(e)) {
       e.preventDefault()
       void submit()

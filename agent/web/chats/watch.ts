@@ -1,4 +1,3 @@
-import { historySession } from '../conversation/history'
 import { events, post } from '../connection'
 import type { Card, Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
@@ -23,9 +22,8 @@ export type Updates = {
 }
 
 function selection() {
-  const reading = historySession()
-  const session = reading ?? selectedSession() ?? (newChatRoute() ? '' : undefined)
-  return { session, timeline: !reading && session !== '' }
+  const session = selectedSession() ?? (newChatRoute() ? '' : undefined)
+  return { session, timeline: session !== '' }
 }
 
 export function watch(update: (changes: Updates) => void) {
@@ -48,7 +46,6 @@ export function watch(update: (changes: Updates) => void) {
     sleep()
     if (document.hidden || !navigator.onLine) return
     target = selection()
-    const reading = historySession()
     const active = new AbortController()
     controller = active
     let timer = 0
@@ -68,7 +65,6 @@ export function watch(update: (changes: Updates) => void) {
       }
       for await (const data of events<Updates>(response, heartbeat)) {
         if (active.signal.aborted) return
-        if (reading !== historySession()) continue
         tries = 0
         if (!data.active) clearTimeout(timer)
         status(data.problem || '')

@@ -149,7 +149,7 @@ main:focus-visible {
   max-width: 430px;
 }
 #pair p,
-dialog:not(#history) p {
+dialog p {
   color: var(--sub);
 }
 #pair form {
@@ -205,7 +205,7 @@ input::placeholder {
   color: var(--sub);
 }
 #record span::before,
-:is(#sending, #history) .waiting::before {
+#sending .waiting::before {
   content: '';
   display: inline-block;
   width: 7px;
@@ -218,7 +218,7 @@ input::placeholder {
 }
 @media (prefers-reduced-motion: no-preference) {
   #record span::before,
-  :is(#sending, #history) .waiting::before {
+  #sending .waiting::before {
     animation: pulse 1.5s infinite;
   }
 }

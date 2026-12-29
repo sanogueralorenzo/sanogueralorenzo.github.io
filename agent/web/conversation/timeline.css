@@ -138,7 +138,7 @@
     animation: pulse 2.4s ease-in-out infinite;
   }
 }
-.bubble > article > .working,
+#past[hidden] + #timeline .bubble > article > .working,
 .reply-preview {
   display: -webkit-box;
   -webkit-line-clamp: 2;

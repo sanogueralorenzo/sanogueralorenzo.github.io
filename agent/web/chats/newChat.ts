@@ -28,9 +28,9 @@ export function newChatControls(read: () => Chats) {
   const change = button('Change', chooseProject, Folder, true)
   change.ariaLabel = change.title = 'Change project or provider'
 
-  function render(current?: Row, route?: Route, destinations?: Destinations) {
+  function render(current?: Row, route?: Route, destinations?: Destinations, focused = false) {
     quick.hidden = !current
-    back.hidden = !route
+    back.hidden = !route && !focused
     change.hidden = !route
     create.hidden = !!route
     choose.hidden = !!current || !destinations

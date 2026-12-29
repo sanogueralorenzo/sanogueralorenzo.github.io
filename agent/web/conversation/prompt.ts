@@ -8,7 +8,7 @@ import { markdown, previewText } from './format'
 import { appendImages, mediaKind, mediaLink } from './media'
 
 export async function showReference(id: string, quote = '') {
-  const original = document.getElementById((document.querySelector('#history:modal') ? 'h-' : 'm-') + id)
+  const original = document.getElementById('m-' + id)
   if (original) return original.scrollIntoView({ block: 'center' })
   const source = id ? await api('message', { key: id }) : { text: quote, answer: '' }
   sheet('Earlier message', el('p', '', source.text), markdown(source.answer, id))

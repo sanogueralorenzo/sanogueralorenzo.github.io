@@ -17,7 +17,8 @@ call.append('Call')
 const mic = $<HTMLButtonElement>('#mic'),
   send = $<HTMLButtonElement>('#send')
 const files = attachments(refresh)
-let targetChanged: () => void
+type TargetChanged = (history?: boolean) => void
+let targetChanged: TargetChanged
 let draftChanged: () => void
 export function newChatRoute() {
   return currentDraft().message.route
@@ -66,9 +67,15 @@ export function followChat(row?: Row, fallback?: Thread) {
   }
 }
 export function allChats() {
-  openDraft()
+  if (inTimeline()) targetChanged(false)
+  else openDraft()
 }
-export function replyTo(session: string, { clearText = false, focus = true } = {}) {
+
+export function openHistory(session: string) {
+  if (session === selectedSession()) return targetChanged(true)
+  replyTo(session, { focus: false, history: true })
+}
+export function replyTo(session: string, { clearText = false, focus = true, history = false } = {}) {
   if (currentDraft().sending || $('#compose').hidden) return
   if (!inTimeline()) {
     switchDraft()
@@ -77,7 +84,7 @@ export function replyTo(session: string, { clearText = false, focus = true } = {
   if (clearText) text.value = ''
   currentDraft().edit({ session, text: text.value })
   refresh()
-  targetChanged()
+  targetChanged(history)
   if (focus) text.focus({ preventScroll: true })
 }
 export function newChat(route: Route) {
@@ -152,7 +159,7 @@ async function voice(mode: Mode) {
     if (owner === currentDraft()) draftChanged()
   }
 }
-export async function initComposer(share: string | null, onTarget: () => void, onDraft: () => void) {
+export async function initComposer(share: string | null, onTarget: TargetChanged, onDraft: () => void) {
   targetChanged = onTarget
   draftChanged = onDraft
   icon($('#attach'), 'Attach', Paperclip)

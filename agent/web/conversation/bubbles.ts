@@ -2,11 +2,10 @@ import { Square } from 'lucide'
 import { projectLabel, providerBadge, threadName } from '../chats/labels'
 import type { Card } from '../chats/types'
 import { isUnread } from '../chats/unread'
-import { replyTo } from '../composer'
+import { allChats, openHistory, replyTo } from '../composer'
 import { api } from '../connection'
 import { button, el } from '../ui'
 import { previewText } from './format'
-import { openHistory } from './history'
 
 function projectInfo(row: Card) {
   const { icon, account, label } = providerBadge(row.session, row.project)
@@ -90,12 +89,13 @@ export function compactCard(row: Card) {
   return card
 }
 
-export function selectedCard(row: Card, prompt?: string) {
+export function selectedCard(row: Card, focused: boolean, prompt?: string) {
   const card = el('section', 'bubble current')
   card.ariaCurrent = 'true'
-  const open = button('', () => openHistory(row.session))
-  open.ariaHasPopup = 'dialog'
-  open.title = 'Chat history · ' + (row.title || projectLabel(row.project))
-  card.append(heading(row, open, true, prompt))
+  const open = button('', focused ? allChats : () => openHistory(row.session))
+  open.ariaExpanded = String(focused)
+  open.setAttribute('aria-controls', 'past')
+  open.title = focused ? 'Back to all chats' : 'Chat history · ' + (row.title || projectLabel(row.project))
+  card.append(heading(row, open, true, focused ? undefined : prompt))
   return card
 }

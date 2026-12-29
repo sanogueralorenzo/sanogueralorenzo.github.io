@@ -14,6 +14,7 @@ type Options = {
   previous?: Row
   article?: HTMLElement
   readOnly?: boolean
+  focused?: boolean
 }
 
 function isWorking(row: Row) {
@@ -27,15 +28,16 @@ function sameAnswer(row: Row, other: Row) {
     row.images.every((kind, i) => kind === other.images[i])
 }
 
-export function message(row: Row, { parent, previous, article: existing, readOnly }: Options) {
+export function message(row: Row, { parent, previous, article: existing, readOnly, focused }: Options) {
   const { id, answer, approval } = row
   const article = el('article')
-  article.id = (readOnly ? 'h-' : 'm-') + id
+  article.id = 'm-' + id
   const call = (action: 'approve' | 'dismissSteer', fields: object = {}) =>
     api(action, { key: id, turn: row.turn, ...fields })
   if (!readOnly && row.earlier && (row.state === 'working' || row.state === 'reconnecting')) {
-    const prior = previous?.id === row.previous ? previous : undefined
-    article.append(existing?.querySelector(':scope > .prior-reply') || previousReply(row, prior))
+    const context = existing?.querySelector(':scope > .prior-reply')
+    if (context) article.append(context)
+    else if (!focused) article.append(previousReply(row, previous?.id === row.previous ? previous : undefined))
   }
   appendPrompt(article, row, previous?.id === row.parent ? previous : parent, existing)
   const working = isWorking(row)
@@ -81,7 +83,7 @@ export function message(row: Row, { parent, previous, article: existing, readOnl
   }
   if (!existing) return article
   const activity = existing.querySelector(':scope > #activity')
-  if (activity) article.append(activity)
+  if (activity && !readOnly) article.append(activity)
   existing.replaceChildren(...article.childNodes)
   return existing
 }

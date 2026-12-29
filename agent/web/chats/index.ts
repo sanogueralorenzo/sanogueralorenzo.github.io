@@ -1,11 +1,11 @@
-import { historyDialog, openHistory, renderHistory } from '../conversation/history'
-import { inTimeline } from '../composer/drafts'
+import { historySession, setHistory } from '../conversation/history'
+import { currentDraft, inTimeline } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { suggestions } from './suggestions'
 import { api } from '../connection'
 import type { Chats, Row } from './types'
 import { withProgress } from '../conversation/progress'
-import { followChat, initComposer, newChatRoute, selectedSession } from '../composer'
+import { followChat, initComposer, openHistory, selectedSession } from '../composer'
 import { renderActivity } from '../conversation/activity'
 import { renderSending, showConversation } from '../conversation'
 import { showReference } from '../conversation/prompt'
@@ -63,10 +63,13 @@ export function startChats(params: URLSearchParams) {
 
   function locate() {
     if (!state.destinations || !attention || document.hidden) return
-    const row = state.rows.find(r => r.id === attention)
-    if (row && row.session !== state.current?.session && !newChatRoute() && !$('#compose').hidden) openHistory(row.session)
-    else void showReference(attention).catch(toast)
+    const id = attention
     attention = null
+    const row = state.rows.find(r => r.id === id)
+    const { message, sending } = currentDraft()
+    if (row && row.session !== state.current?.session && !message.route && !$('#compose').hidden &&
+        !message.text && !message.file && !sending) openHistory(row.session)
+    else void showReference(id).catch(toast)
   }
   navigator.serviceWorker?.addEventListener('message', event => {
     attention = event.data.message
@@ -101,20 +104,10 @@ export function startChats(params: URLSearchParams) {
     locate()
   }
 
-  let reading: Row | undefined
-  const subscribe = watch(data => {
-    if (!historyDialog.open) return render(data)
-    if (!data.current && !data.progress && !data.destinations) return
-    const previous = reading
-    reading = updatedRow(data, previous)
-    renderHistory(reading, previous, !!data.progress)
-  })
-  historyDialog.ontoggle = () => {
-    reading = undefined
-    subscribe()
-    if (!historyDialog.open) feed.read()
-  }
-  void initComposer(params.get('share'), () => {
+  const subscribe = watch(render)
+  void initComposer(params.get('share'), history => {
+    const session = selectedSession()
+    if (history !== undefined || historySession() !== session) setHistory(history ? session : undefined)
     const switched = all !== inTimeline()
     all = inTimeline()
     if (switched) {
@@ -123,7 +116,7 @@ export function startChats(params: URLSearchParams) {
       $('#jump').hidden = true
       state = { ...state, current: undefined }
     }
-    if (switched || !state.current || state.current.session !== selectedSession()) subscribe()
+    if (switched || !state.current || state.current.session !== session) subscribe()
     render({}, true)
   }, draftChanged).catch(toast)
 }

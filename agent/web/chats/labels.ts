@@ -25,12 +25,6 @@ export function threadName(title: string) {
   return name
 }
 
-export function identity(key: string, thread: Thread) {
-  const { icon, label } = providerBadge(key, thread.project)
-  const title = thread.title || 'Untitled conversation'
-  return [icon, threadName([label, title].filter(Boolean).join(' · '))]
-}
-
 export function threadButton(key: string, { title, project }: Thread, action: () => unknown) {
   const label = el('span', 'thread-label')
   const { icon, label: detail } = providerBadge(key, project)

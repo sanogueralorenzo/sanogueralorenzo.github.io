@@ -1,4 +1,4 @@
-import { openHistory } from '../conversation/history'
+import { openHistory } from '../composer'
 import { Clock3, LogOut, Pin, PinOff, RefreshCw } from 'lucide'
 import { api, forget } from '../connection'
 import type { Chats, ChangePin, Row } from './types'
