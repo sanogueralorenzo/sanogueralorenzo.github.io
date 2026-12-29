@@ -43,7 +43,7 @@ export function suggestions(read: () => Chats) {
     const value = inTimeline() && destinations ? input.value.toLowerCase() : ''
     if (value === query) return
     query = value
-    const project = destinations?.projects.find(name => name.toLowerCase() === value)
+    const project = destinations?.projects.find(name => name === value || projectLabel(name) === value)
     if (!destinations || (!project && !/^@[^\n]*$/.test(value))) return close()
     list.hidden = true
     try {

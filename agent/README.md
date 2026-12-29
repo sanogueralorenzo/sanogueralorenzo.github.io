@@ -39,7 +39,7 @@ Edit `~/.agent/config.json` and restart Agent. Sign in to each CLI account you c
 }
 ```
 
-Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with “fix login”, or `chat-work mobile` to use the work account. Other messages go to the displayed reply destination. With no current chat, Agent uses the configured defaults.
+Send `chat home` to open a blank chat in your home folder, `claude mobile fix login` to start with “fix login”, or `chat-work mobile` to use the work account. Other messages go to the displayed reply destination. With no current chat, Agent uses the configured defaults.
 
 ## Chat
 
