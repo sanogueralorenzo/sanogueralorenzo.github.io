@@ -16,7 +16,7 @@ export function providerBadge(key: string, project?: string) {
 }
 
 export function projectLabel(project: string) {
-  return project === '~' ? 'Home folder' : project
+  return project === '~' ? 'Home' : project
 }
 
 export function threadName(title: string) {
