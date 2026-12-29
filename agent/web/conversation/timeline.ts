@@ -37,7 +37,7 @@ export function timeline() {
     const old = entries.get(row.session)
     const same = old && old.node instanceof HTMLButtonElement && old.row.id === row.id &&
       old.row.project === row.project && old.row.title === row.title &&
-      old.row.state === row.state && old.row.unread === row.unread
+      old.row.state === row.state && old.row.unread === row.unread && old.row.answer === row.answer
     put(row, same ? old.node : compactCard(row))
   }
 

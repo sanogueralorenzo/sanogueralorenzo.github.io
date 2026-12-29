@@ -1,22 +1,11 @@
 import { ArrowUpRight, Reply, createElement } from 'lucide'
-import { identity, providerBadge, threadName } from '../chats/labels'
+import { identity } from '../chats/labels'
 import type { Card } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
-import { api } from '../connection'
 import { button, el } from '../ui'
 import { previewText } from './format'
 import { openHistory } from './history'
-import { whenVisible } from './visible'
-
-const loadPreview = whenVisible(async node => {
-  try {
-    const row = await api('message', { key: node.dataset.id })
-    node.textContent = previewText(row.answer, 300) || (row.images.includes('generated') ? 'Image' : 'New reply')
-  } catch {
-    node.textContent = 'New reply'
-  }
-})
 
 function swipe(node: HTMLElement, session: string) {
   node.addEventListener('touchstart', event => {
@@ -37,12 +26,7 @@ export function compactCard(row: Card) {
   card.className = 'bubble'
   swipe(card, session)
   const header = el('span', 'source')
-  const title = el('span', 'thread-label')
-  const { icon, label } = providerBadge(session, row.project)
-  const project = el('span', 'card-project')
-  project.append(icon, el('span', 'thread-info', label))
-  title.append(threadName(row.title), project)
-  header.append(title)
+  header.append(...identity(session, row))
   card.append(header)
   const working = row.state === 'working' || row.state === 'reconnecting'
   if (working || isUnread(session, row.unread)) {
@@ -51,12 +35,9 @@ export function compactCard(row: Card) {
     status.classList.toggle('busy', working)
     status.ariaLabel = status.title = working ? 'Working' : 'Unread'
     header.append(status)
-    if (!working) {
-      const preview = el('span', 'reply-preview')
-      preview.dataset.id = row.id
-      card.append(preview)
-      loadPreview(preview)
-    }
+  }
+  if (row.state === 'ready' && row.answer) {
+    card.append(el('span', 'reply-preview', previewText(row.answer, 300)))
   }
   return card
 }

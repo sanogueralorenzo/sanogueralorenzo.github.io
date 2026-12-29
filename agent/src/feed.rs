@@ -53,6 +53,16 @@ pub struct Body {
     steers: Vec<String>,
 }
 
+impl Body {
+    fn reply_preview(&self) -> &str {
+        let text = self.answer.trim_start();
+        if text.is_empty() && self.images.iter().any(|image| image.generated) {
+            return "Image";
+        }
+        &text[..text.floor_char_boundary(512)]
+    }
+}
+
 impl Row {
     pub fn body(&self) -> &Body {
         static EMPTY: LazyLock<Body> = LazyLock::new(Body::default);
@@ -149,6 +159,7 @@ impl Row {
     fn thread(&self, local: bool, session: &Session, goal: Option<Goal>) -> Thread {
         let busy = self.active();
         Thread {
+            reply_preview: self.body().reply_preview().into(),
             session: Session {
                 title: if session.title.is_empty() {
                     crate::turn::title(&self.body().text)
@@ -302,6 +313,9 @@ impl Feed {
             if !turn.answer.is_empty() {
                 row.body_mut().answer = std::mem::take(&mut turn.answer);
                 row.answered = revision;
+            }
+            if let Some(body) = &row.body {
+                body.reply_preview().clone_into(&mut thread.reply_preview);
             }
             turn.question = String::new();
             turn.steers = Vec::new();

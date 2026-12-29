@@ -94,6 +94,7 @@ impl Turn {
 #[derive(Default)]
 pub struct Thread {
     pub session: Session,
+    pub reply_preview: String,
     pub turn: Option<Turn>,
     pub goal: Option<Goal>,
     pub goal_status: Option<String>,

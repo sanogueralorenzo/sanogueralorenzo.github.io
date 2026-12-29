@@ -7,6 +7,7 @@ struct Card<'a> {
     id: &'a str,
     session: &'a str,
     title: &'a str,
+    answer: &'a str,
     project: &'a str,
     unread: Option<&'a str>,
     state: State,
@@ -83,6 +84,11 @@ impl Window {
                     id,
                     session: &row.key,
                     title: &thread.session.title,
+                    answer: if row.state == State::Ready {
+                        &thread.reply_preview
+                    } else {
+                        ""
+                    },
                     project: config.project_label(&row.cwd).0,
                     unread: thread.session.unread.as_deref(),
                     state: if thread.needs_sync() {
