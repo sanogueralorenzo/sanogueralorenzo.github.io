@@ -36,20 +36,6 @@ export function showAccounts(cards: readonly Entry[]) {
   }
 }
 
-function swipeToReply(node: HTMLElement, session: string) {
-  node.addEventListener('touchstart', event => {
-    node.ontouchend = null
-    if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('.stop, .card-mic'))) return
-    const start = event.touches[0]
-    node.ontouchend = end => {
-      node.ontouchend = null
-      const last = end.changedTouches[0]
-      if (end.touches.length || Math.abs(last.clientY - start.clientY) >= 32 || !getSelection()?.isCollapsed) return
-      if (last.clientX - start.clientX > 60) replyTo(session, { focus: true })
-    }
-  }, { passive: true })
-}
-
 function heading(row: Card, title: HTMLElement, current: boolean, prompt?: string) {
   const header = el('div', 'source')
   title.className = 'card-title'
@@ -76,9 +62,8 @@ function heading(row: Card, title: HTMLElement, current: boolean, prompt?: strin
 }
 
 export function compactCard(row: Card) {
-  const { session } = row
   const card = el('section', 'bubble compact')
-  const select = () => replyTo(session)
+  const select = () => replyTo(row.session)
   const title = button('', select)
   const header = heading(row, title, false)
   const mic = button('Dictate to ' + (row.title || projectLabel(row.project)), () => dictateTo(row), Mic)
@@ -93,7 +78,6 @@ export function compactCard(row: Card) {
   card.onclick = event => {
     if (event.target instanceof Element && !event.target.closest('button')) select()
   }
-  swipeToReply(card, session)
   return card
 }
 
