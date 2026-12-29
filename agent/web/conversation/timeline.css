@@ -2,12 +2,15 @@
   --icon-size: var(--icon-small);
   display: flex;
   align-items: center;
+  gap: 4px;
+  margin-left: -8px;
 }
 .source .provider-icon {
   width: 15px;
   height: 15px;
 }
-.source button {
+.card-title {
+  margin-right: auto;
   min-width: 0;
   min-height: var(--hit);
   gap: 6px;
@@ -15,7 +18,6 @@
   font-weight: 400;
 }
 .current > .source {
-  margin-inline: -8px;
   margin-bottom: -4px;
 }
 .bubble {
@@ -23,31 +25,57 @@
   border-radius: 20px;
   margin: 10px -5px 0;
 }
-button.bubble {
-  display: block;
-  width: calc(100% + 10px);
-  min-height: 48px;
+.bubble.compact {
+  cursor: pointer;
   opacity: 0.78;
-  padding: 10px 14px;
+  padding: 4px 14px;
   text-align: left;
   font-size: 13px;
   color: var(--ink);
 }
-button.bubble:focus-visible {
+.bubble.compact:focus-within {
   opacity: 1;
 }
 @media (hover: hover) {
-  button.bubble:hover {
+  .bubble.compact:hover {
     opacity: 1;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  button.bubble {
+  .bubble.compact {
     transition: opacity 120ms ease;
   }
 }
-button.bubble .source {
+.compact .card-title {
   gap: 8px;
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  justify-content: flex-start;
+  flex: 1;
+}
+.compact .card-title:hover {
+  background: none;
+}
+.source .stop {
+  --icon-size: 13px;
+  width: var(--hit);
+  height: var(--hit);
+  flex: none;
+  padding: 0;
+  border: 4px solid transparent;
+  border-radius: 50%;
+  background-clip: padding-box;
+  color: var(--ink);
+  background-image: radial-gradient(circle, var(--paper) 12.5px, transparent 13.5px);
+}
+.stop svg {
+  fill: currentColor;
+}
+@media (hover: hover) {
+  .source .stop:enabled:hover {
+    background: var(--edge) padding-box;
+  }
 }
 .project-chip {
   display: inline-flex;
@@ -69,7 +97,7 @@ button.bubble .source {
   text-overflow: ellipsis;
 }
 .reply-preview {
-  margin-top: 3px;
+  margin: -5px 0 6px;
   font-weight: 400;
   line-height: 1.4;
   color: color-mix(in srgb, var(--sub) 65%, var(--ink));
@@ -103,7 +131,6 @@ button.bubble .source {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 .card-status {
-  margin-left: auto;
   width: 7px;
   height: 7px;
   flex: none;
@@ -135,10 +162,4 @@ button.bubble .source {
 }
 .bubble > article > .working {
   font-size: var(--label);
-}
-.bubble > article > .working:has(+ .stop) {
-  padding-inline-end: 44px;
-}
-.working + .stop {
-  margin-top: calc(-0.5 * var(--hit) - 0.75 * var(--label));
 }

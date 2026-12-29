@@ -3,6 +3,7 @@ use crate::{Config, sessions::Store};
 use serde::Serialize;
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Card<'a> {
     id: &'a str,
     session: &'a str,
@@ -11,6 +12,8 @@ struct Card<'a> {
     project: &'a str,
     unread: Option<&'a str>,
     state: State,
+    turn: Option<&'a str>,
+    can_stop: bool,
     created: u64,
     completed: Option<u64>,
 }
@@ -80,6 +83,7 @@ impl Window {
             let row = &feed.rows[id];
             if row.revision > since || previous.as_ref().is_some_and(|old| !old.contains(id)) {
                 let thread = &store.threads[&row.key];
+                let turn = thread.turn.as_ref().filter(|turn| turn.can_stop());
                 rows.push(Card {
                     id,
                     session: &row.key,
@@ -96,6 +100,8 @@ impl Window {
                     } else {
                         row.state
                     },
+                    turn: turn.map(|t| t.id.as_str()),
+                    can_stop: turn.is_some(),
                     created: row.created,
                     completed: row.completed,
                 });

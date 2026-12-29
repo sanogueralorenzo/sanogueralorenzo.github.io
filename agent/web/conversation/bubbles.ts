@@ -1,8 +1,9 @@
-import { ArrowUpRight, createElement } from 'lucide'
+import { ArrowUpRight, Square, createElement } from 'lucide'
 import { projectLabel, providerBadge, threadName } from '../chats/labels'
 import type { Card } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
+import { api } from '../connection'
 import { button, el } from '../ui'
 import { previewText } from './format'
 import { openHistory } from './history'
@@ -22,7 +23,7 @@ function cardTitle(row: Card, prompt?: string) {
 
 function swipe(node: HTMLElement, session: string) {
   node.addEventListener('touchstart', event => {
-    if (event.touches.length !== 1) return
+    if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('.stop'))) return
     const start = event.touches[0]
     node.ontouchend = end => {
       node.ontouchend = null
@@ -33,37 +34,53 @@ function swipe(node: HTMLElement, session: string) {
   }, { passive: true })
 }
 
-export function compactCard(row: Card) {
-  const { session } = row
-  const card = button('', () => replyTo(session, { focus: false }))
-  card.className = 'bubble'
-  swipe(card, session)
-  const header = el('span', 'source')
-  header.append(...cardTitle(row))
-  card.append(header)
+function heading(row: Card, title: HTMLButtonElement, current: boolean) {
+  const header = el('div', 'source')
+  title.className = 'card-title'
+  header.append(title)
   const working = row.state === 'working' || row.state === 'reconnecting'
-  if (working || isUnread(session, row.unread)) {
+  if (row.state === 'working' && row.canStop && row.turn !== null) {
+    const stop = button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
+    stop.className = 'stop'
+    stop.ariaDescription = row.title || projectLabel(row.project)
+    header.append(stop)
+  }
+  if (working || (!current && isUnread(row.session, row.unread))) {
     const status = el('span', 'card-status')
     status.setAttribute('role', 'img')
     status.classList.toggle('busy', working)
     status.ariaLabel = status.title = working ? 'Working' : 'Unread'
     header.append(status)
   }
+  return header
+}
+
+export function compactCard(row: Card) {
+  const { session } = row
+  const card = el('section', 'bubble compact')
+  const select = () => replyTo(session, { focus: false })
+  const title = button('', select)
+  title.append(...cardTitle(row))
+  card.append(heading(row, title, false))
   if (row.state === 'ready' && row.answer) {
-    card.append(el('span', 'reply-preview', previewText(row.answer, 300)))
+    const preview = previewText(row.answer, 300)
+    title.ariaDescription = preview
+    card.append(el('span', 'reply-preview', preview))
   }
+  card.onclick = event => {
+    if (event.target instanceof Element && !event.target.closest('button')) select()
+  }
+  swipe(card, session)
   return card
 }
 
 export function selectedCard(row: Card, prompt?: string) {
   const card = el('section', 'bubble current')
   card.ariaCurrent = 'true'
-  const header = el('div', 'source')
   const open = button('', () => openHistory(row.session))
   open.append(...cardTitle(row, prompt), createElement(ArrowUpRight))
   open.ariaHasPopup = 'dialog'
   open.title = 'Chat history · ' + (row.title || projectLabel(row.project))
-  header.append(open)
-  card.append(header)
+  card.append(heading(row, open, true))
   return card
 }

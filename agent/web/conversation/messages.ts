@@ -1,4 +1,4 @@
-import { Play, Square } from 'lucide'
+import { Play } from 'lucide'
 import { button, el } from '../ui'
 import { deliver } from '../delivery'
 import { api } from '../connection'
@@ -27,7 +27,7 @@ export function message(row: Row, { parent, prior, previous, sameAnswer, readOnl
   const { id, answer, approval } = row
   const article = el('article')
   article.id = (readOnly ? 'h-' : 'm-') + id
-  const call = (action: 'stop' | 'approve' | 'dismissSteer', fields: object = {}) =>
+  const call = (action: 'approve' | 'dismissSteer', fields: object = {}) =>
     api(action, { key: id, turn: row.turn, ...fields })
   if (!readOnly && row.earlier && (row.state === 'working' || row.state === 'reconnecting')) {
     article.append(previous?.querySelector(':scope > .prior-reply') || previousReply(row, prior))
@@ -43,11 +43,6 @@ export function message(row: Row, { parent, prior, previous, sameAnswer, readOnl
     appendImages(body, row, 'generated')
     article.append(body)
   }
-  const stop = !readOnly && row.canStop && row.state === 'working' ? button('Stop', () => call('stop'), Square) : null
-  if (stop) {
-    stop.className = 'stop'
-    if (!approval) article.append(stop)
-  }
   if (row.error) article.append(el('p', 'error', row.error))
   if (approval) {
     const panel = el('div', 'panel approval')
@@ -56,7 +51,6 @@ export function message(row: Row, { parent, prior, previous, sameAnswer, readOnl
       const allow = button('Allow', () => call('approve', { approvalId: approval.id, allow: true }))
       allow.className = 'primary'
       const choices = el('div', 'choices')
-      if (stop) choices.append(stop)
       choices.append(button('Decline', () => call('approve', { approvalId: approval.id, allow: false })), allow)
       panel.append(choices)
     }

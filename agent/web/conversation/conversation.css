@@ -13,7 +13,7 @@ article {
   padding-block: 10px 12px;
   overflow-wrap: anywhere;
 }
-article:has(> :is(.answer, .state, .stop):last-child) {
+article:has(> :is(.answer, .state):last-child) {
   padding-bottom: 0;
 }
 .prompt {
@@ -97,37 +97,7 @@ article:has(> :is(.answer, .state, .stop):last-child) {
 .waiting > p {
   display: inline;
 }
-button.stop {
-  --icon-size: var(--icon-small);
-  width: var(--hit);
-  height: var(--hit);
-  flex: none;
-  padding: 0;
-  border: 4px solid transparent;
-  border-radius: 50%;
-  background-clip: padding-box;
-}
-.choices .stop {
-  margin-left: -10px;
-  margin-right: auto;
-  padding: 0;
-}
-.stop svg {
-  fill: currentColor;
-}
-article > .stop {
-  --icon-size: 13px;
-  display: flex;
-  position: relative;
-  margin: 0 4px 0 auto;
-  font-size: inherit;
-  color: var(--ink);
-  background-image: radial-gradient(circle, var(--muted) 12.5px, transparent 13.5px);
-}
 @media (hover: hover) {
-  button.stop:enabled:hover {
-    background: var(--edge) padding-box;
-  }
   .language button:enabled:hover,
   .state > button:enabled:hover {
     background-color: var(--edge);

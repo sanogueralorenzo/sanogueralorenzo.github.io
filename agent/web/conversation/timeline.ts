@@ -11,6 +11,11 @@ import { followLatest, updateScroll } from './scroll'
 
 type Entry = { row: Card; node: HTMLElement }
 
+function sameHeading(a: Card, b: Card) {
+  return a.id === b.id && a.project === b.project && a.title === b.title &&
+    a.state === b.state && a.turn === b.turn && a.canStop === b.canStop
+}
+
 export function timeline() {
   const root = $('#timeline')
   const entries = new Map<string, Entry>()
@@ -35,9 +40,8 @@ export function timeline() {
 
   function collapse(row: Card) {
     const old = entries.get(row.session)
-    const same = old && old.node instanceof HTMLButtonElement && old.row.id === row.id &&
-      old.row.project === row.project && old.row.title === row.title &&
-      old.row.state === row.state && old.row.unread === row.unread && old.row.answer === row.answer
+    const same = old && old.node.classList.contains('compact') && sameHeading(old.row, row) &&
+      old.row.unread === row.unread && old.row.answer === row.answer
     put(row, same ? old.node : compactCard(row))
   }
 
@@ -45,7 +49,7 @@ export function timeline() {
     const old = entries.get(row.session)
     const article = old?.row.id === row.id ? old.node.querySelector('article') : null
     if (progress && article && updateProgress(article, row)) return
-    const same = article && old && old.row.project === row.project && old.row.title === row.title && previous?.text === row.text
+    const same = article && old && sameHeading(old.row, row) && previous?.text === row.text
     const node = same ? old.node : selectedCard(row, row.text)
     const response = message(row, {
       prior: previous?.id === row.previous ? previous : undefined,
