@@ -8,17 +8,16 @@ import { button, el } from '../ui'
 import { previewText } from './format'
 import { openHistory } from './history'
 
-function cardTitle(row: Card, prompt?: string) {
+function projectInfo(row: Card) {
   const { icon, account, label } = providerBadge(row.session, row.project)
-  const chip = el('span', 'project-chip')
-  chip.title = icon.title = [icon.alt, label].filter(Boolean).join(' · ')
+  const info = el('span', 'project-info')
+  info.title = icon.title = [icon.alt, label].filter(Boolean).join(' · ')
   const project = projectLabel(row.project)
   const text = el('span')
   if (account && project) text.append(el('span', 'project-account', account + ' · '))
   text.append(project || account || icon.alt)
-  chip.append(icon, text)
-  const repeated = row.title && prompt?.trimStart().replace(/\s+/g, ' ').startsWith(row.title)
-  return repeated ? [chip] : [chip, threadName(row.title)]
+  info.append(icon, text)
+  return info
 }
 
 function swipe(node: HTMLElement, session: string) {
@@ -34,10 +33,11 @@ function swipe(node: HTMLElement, session: string) {
   }, { passive: true })
 }
 
-function heading(row: Card, title: HTMLButtonElement, current: boolean) {
+function heading(row: Card, title: HTMLButtonElement, current: boolean, prompt?: string) {
   const header = el('div', 'source')
   title.className = 'card-title'
-  header.append(title)
+  const repeated = row.title && prompt?.trimStart().replace(/\s+/g, ' ').startsWith(row.title)
+  if (!repeated) title.append(threadName(row.title))
   const working = row.state === 'working' || row.state === 'reconnecting'
   if (working || (!current && isUnread(row.session, row.unread))) {
     const status = el('span', working ? 'card-status busy' : 'card-status')
@@ -45,6 +45,8 @@ function heading(row: Card, title: HTMLButtonElement, current: boolean) {
     status.ariaLabel = status.title = working ? 'Working' : 'Unread'
     title.append(status)
   }
+  title.append(projectInfo(row))
+  header.append(title)
   if (row.state === 'working' && row.canStop && row.turn !== null) {
     const stop = button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
     stop.className = 'stop'
@@ -59,7 +61,6 @@ export function compactCard(row: Card) {
   const card = el('section', 'bubble compact')
   const select = () => replyTo(session, { focus: false })
   const title = button('', select)
-  title.append(...cardTitle(row))
   card.append(heading(row, title, false))
   if (row.state === 'ready' && row.answer) {
     const preview = previewText(row.answer, 300)
@@ -77,9 +78,8 @@ export function selectedCard(row: Card, prompt?: string) {
   const card = el('section', 'bubble current')
   card.ariaCurrent = 'true'
   const open = button('', () => openHistory(row.session))
-  open.append(...cardTitle(row, prompt))
   open.ariaHasPopup = 'dialog'
   open.title = 'Chat history · ' + (row.title || projectLabel(row.project))
-  card.append(heading(row, open, true))
+  card.append(heading(row, open, true, prompt))
   return card
 }
