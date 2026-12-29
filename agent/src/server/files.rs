@@ -83,11 +83,17 @@ async fn resolve(host: &Host, row: &Row, target: &str) -> Result<PathBuf> {
         if cwd.is_absolute() && cwd != home && cwd.parent().is_some() {
             roots.push(cwd.to_owned());
         }
-        if let Some((name, _)) = row.key.split_once(':')
+        if let Some((name, thread)) = row.key.split_once(':')
             && let Some(provider) = host.config.providers.get(name)
             && provider.codex
         {
             roots.push(provider.home.join("generated_images"));
+            let visualizations = provider.home.join("visualizations");
+            if let Ok(relative) = path.strip_prefix(&visualizations)
+                && relative.iter().nth(3) == Some(thread.as_ref())
+            {
+                roots.push(visualizations);
+            }
         }
         roots
             .into_iter()
