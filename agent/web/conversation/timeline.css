@@ -19,6 +19,14 @@
 #timeline article {
   padding: 0;
 }
+.prior-reply:not(:empty) {
+  padding: 6px 0 10px;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 4px;
+}
+.earlier-turns[open] + article > .prior-reply {
+  display: none;
+}
 .earlier-turns > summary {
   --icon-size: var(--icon-small);
   position: absolute;

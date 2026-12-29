@@ -7,9 +7,11 @@ import { appendPrompt } from './prompt'
 import { appendProgress, workingReply } from './progress'
 import { markdown } from './format'
 import { appendImages } from './media'
+import { previousReply } from './replies'
 
 type Options = {
   parent?: Row
+  prior?: Row
   previous?: HTMLElement
   sameAnswer?: boolean
   readOnly?: boolean
@@ -21,12 +23,15 @@ export function sameAnswer(row: Row, other: Row) {
     row.images.every((kind, i) => kind === other.images[i])
 }
 
-export function message(row: Row, { parent, previous, sameAnswer, readOnly }: Options) {
+export function message(row: Row, { parent, prior, previous, sameAnswer, readOnly }: Options) {
   const { id, answer, approval } = row
   const article = el('article')
   article.id = (readOnly ? 'h-' : 'm-') + id
   const call = (action: 'stop' | 'approve' | 'dismissSteer', fields: object = {}) =>
     api(action, { key: id, turn: row.turn, ...fields })
+  if (!readOnly && row.earlier && (row.state === 'working' || row.state === 'reconnecting')) {
+    article.append(previous?.querySelector(':scope > .prior-reply') || previousReply(row, prior))
+  }
   appendPrompt(article, row, parent, previous)
   const working = row.state === 'working' && (!approval || !!row.progress)
   appendProgress(article, row, previous)

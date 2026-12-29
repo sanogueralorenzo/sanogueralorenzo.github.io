@@ -120,15 +120,13 @@ impl Cursor {
         let current = selected
             .filter(|(row, _)| initial || row.revision > since)
             .map(|(row, thread)| {
-                let earlier = row.previous.is_some()
-                    || store.feed.cursors.contains_key(&row.key)
-                    || store
-                        .feed
-                        .rows
-                        .values()
-                        .rev()
-                        .any(|r| r.key == row.key && r.id != row.id);
-                row.view(&host.config, &thread.session, Some(thread), earlier, since)
+                row.view(
+                    &host.config,
+                    &thread.session,
+                    Some(thread),
+                    store.feed.has_earlier(row),
+                    since,
+                )
             });
         let progress = selected
             .filter(|_| current.is_none())

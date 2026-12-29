@@ -88,7 +88,12 @@ export function timeline() {
       old.row = row
       return
     }
-    const response = message(row, { parent: entries.get(row.parent)?.row, previous: old?.response, sameAnswer: same })
+    const response = message(row, {
+      parent: entries.get(row.parent)?.row,
+      prior: row.previous ? entries.get(row.previous)?.row : undefined,
+      previous: old?.response,
+      sameAnswer: same,
+    })
     if (old?.row.deferred) nearby.unobserve(response)
     const entry = { row, response, header: heading(row) }
     entries.set(row.id, entry)

@@ -14,6 +14,16 @@ pub(super) struct Timeline<'a> {
 }
 
 impl Feed {
+    pub(super) fn has_earlier(&self, row: &Row) -> bool {
+        row.previous.is_some()
+            || self.cursors.contains_key(&row.key)
+            || self
+                .rows
+                .values()
+                .rev()
+                .any(|r| r.key == row.key && r.id != row.id)
+    }
+
     pub(super) fn timeline(&self) -> Vec<&Row> {
         let (mut active, mut finished): (Vec<_>, Vec<_>) =
             self.rows.values().partition(|row| row.active());
@@ -58,7 +68,15 @@ impl Window {
             let latest = feed.latest.get(&row.key) == Some(id);
             let thread = &store.threads[&row.key];
             if row.revision > since || previous.as_ref().is_some_and(|old| !old.contains(id)) {
-                rows.push(row.view(config, &thread.session, latest.then_some(thread), false, 0));
+                let earlier =
+                    latest && (row.active() || thread.needs_sync()) && feed.has_earlier(row);
+                rows.push(row.view(
+                    config,
+                    &thread.session,
+                    latest.then_some(thread),
+                    earlier,
+                    0,
+                ));
             } else if latest {
                 progress.extend(Progress::since(row, thread, since));
             }
