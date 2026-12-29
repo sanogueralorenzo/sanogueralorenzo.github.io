@@ -10,7 +10,7 @@
   min-width: 0;
   min-height: var(--hit);
   font-size: var(--meta);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink);
 }
 .current > .source {
@@ -22,6 +22,7 @@
   margin: 10px -5px 0;
 }
 .bubble.compact {
+  background: color-mix(in srgb, var(--muted) 64%, var(--paper));
   cursor: pointer;
   opacity: 0.8;
   padding: 4px 14px;
@@ -129,14 +130,8 @@
 .reply-preview {
   color: color-mix(in srgb, var(--sub) 65%, var(--ink));
 }
-.source:has(.unread-dot) .thread-name {
-  font-weight: 600;
-}
 .source:has(.unread-dot) + .reply-preview {
   color: var(--ink);
-}
-.bubble + .bubble {
-  margin-top: 16px;
 }
 .bubble > * {
   --muted: var(--paper);
