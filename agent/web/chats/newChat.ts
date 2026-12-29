@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronRight, Folder, House, SquarePen, createElement } from
 import type { Chats, Destinations, Route, Row } from './types'
 import { allChats, changeProject, newChat } from '../composer'
 import { currentDraft } from '../composer/drafts'
-import { $, button, dialog, el, icon, sheet, toast } from '../ui'
+import { $, button, dialog, el, icon, nestedSheet, toast } from '../ui'
 import { projectLabel, providerBadge } from './labels'
 
 export function newChatControls(read: () => Chats) {
@@ -46,11 +46,6 @@ export function newChatControls(read: () => Chats) {
 }
 
 export function pickDestination(options: Destinations, select: (route: Route) => void, back?: () => void, folder?: string) {
-  function show(title: string, list: HTMLElement, previous?: () => void) {
-    const header = sheet(title, list)
-    if (previous) header.prepend(button('Back', previous, ArrowLeft))
-  }
-
   function providers(project: string, previous?: () => void) {
     function start(provider: string) {
       dialog.close()
@@ -65,13 +60,13 @@ export function pickDestination(options: Destinations, select: (route: Route) =>
       if (id === options.provider) choice.append(el('small', '', 'Default'))
       list.append(choice)
     }
-    show('New chat in ' + projectLabel(project), list, previous)
+    nestedSheet('New chat in ' + projectLabel(project), previous, list)
   }
 
   if (folder || options.projects.length === 1) return providers(folder || options.projects[0], back)
   const list = el('div', 'chat-list destinations')
   function projects() {
-    show('New chat', list, back)
+    nestedSheet('New chat', back, list)
   }
   for (const project of options.projects) {
     const choice = button(projectLabel(project), () => providers(project, projects), project === '~' ? House : Folder, true)

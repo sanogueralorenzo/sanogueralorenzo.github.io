@@ -1,9 +1,11 @@
 .card-mic,
-.card-archive {
+.card-archive,
+.activity-text ~ button {
   flex: none;
   width: var(--hit);
   height: var(--hit);
-  border: 4px solid transparent;
+  padding: 0;
+  border: calc((var(--hit) - var(--icon-face)) / 2) solid transparent;
   border-radius: 50%;
   background-clip: padding-box;
 }
@@ -17,7 +19,7 @@
   .compact:hover:not(:focus-within) :is(.card-mic, .card-archive) {
     visibility: visible;
   }
-  :is(.card-mic, .card-archive):enabled:hover {
+  :is(.card-mic, .card-archive, .activity-text ~ button):enabled:hover {
     background: var(--edge) padding-box;
   }
 }
@@ -100,10 +102,10 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
+  height: var(--control);
   overflow: hidden;
   padding-inline: 15px 10px;
-  font-size: 13px;
+  font-size: var(--meta);
   font-weight: 500;
 }
 .archive-notice span {
@@ -114,7 +116,7 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
 .archive-notice button {
   flex: none;
   margin-left: auto;
-  min-height: 44px;
+  min-height: var(--control);
   color: var(--accent);
   font-weight: 600;
 }

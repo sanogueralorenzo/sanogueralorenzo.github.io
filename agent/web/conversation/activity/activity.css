@@ -5,16 +5,15 @@
   border-radius: 0 0 19px 19px;
   background: var(--soft-accent);
 }
-body:has(#record:not([hidden])) #activity,
 #activity[inert] .activity-text ~ button {
+  visibility: hidden;
+}
+body:has(#queue-edit) #activity .activity-text ~ button {
   display: none;
 }
 @media (hover: hover) {
   button.activity-text:enabled:hover {
     background: var(--edge) padding-box;
-  }
-  .activity-text ~ button:enabled:hover svg {
-    background-color: var(--edge);
   }
 }
 #activity > div,
@@ -50,24 +49,6 @@ body:has(#record:not([hidden])) #activity,
 .queued[aria-current] .activity-text,
 .queued[aria-current] svg {
   color: var(--accent);
-}
-.activity-text ~ button {
-  min-width: var(--hit);
-  padding: 0;
-  background: none;
-}
-.activity-text ~ button svg {
-  width: 32px;
-  height: 32px;
-  padding: calc((32px - var(--icon-size)) / 2);
-  border-radius: 50%;
-}
-.activity-text ~ button:focus-visible {
-  outline: none;
-}
-.activity-text ~ button:focus-visible svg {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 .goal-toggle {
   --icon-size: var(--icon-small);

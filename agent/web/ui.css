@@ -8,16 +8,20 @@
   --muted: #f6f8fa;
   --edge: #d1d9e0;
   --accent: #0b57d0;
-  --danger: light-dark(#be321f, #ffb4ab);
+  --red: #be321f;
+  --danger: light-dark(var(--red), #ffb4ab);
   --lift: #1f23280d;
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --caption: 0.75rem;
+  --meta: 0.8125rem;
   --label: 0.875rem;
   --heading: 1.125rem;
   --display: 1.375rem;
   --width: 720px;
   --soft-accent: color-mix(in srgb, var(--accent) 10%, var(--paper));
   --hit: 40px;
+  --control: 44px;
+  --icon-face: 32px;
   --icon-size: 20px;
   --icon-small: 16px;
 }
@@ -222,6 +226,7 @@ dialog {
   padding: 0;
   border-radius: 24px;
   width: min(420px, calc(100% - 24px));
+  max-width: none;
   max-height: calc(var(--screen) - 32px);
   overflow-wrap: anywhere;
   box-shadow: 0 16px 60px #0104091c;
@@ -264,15 +269,17 @@ dialog::backdrop {
   margin: 10px;
 }
 #sheet .connection {
-  margin: 0 11px 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--edge);
+  margin: 0 11px 8px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-size: var(--label);
 }
 #sheet > button,
 .chat-list button {
   display: flex;
-  min-height: 44px;
+  min-height: var(--control);
   text-align: left;
   border-radius: 14px;
 }
@@ -282,10 +289,10 @@ dialog::backdrop {
 .folder-header button[aria-label],
 .pinned button:last-child {
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: var(--control);
+  height: var(--control);
   padding: 0;
-  border: 6px solid transparent;
+  border: calc((var(--control) - var(--icon-face)) / 2) solid transparent;
   border-radius: 50%;
   background-clip: padding-box;
 }
@@ -330,23 +337,19 @@ dialog textarea {
   border-radius: 12px;
 }
 #toast {
-  pointer-events: none;
-  position: fixed;
-  background: var(--ink);
-  color: var(--paper);
-  left: 50%;
-  bottom: calc(94px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: max-content;
+  flex: none;
+  align-self: center;
+  margin-top: 8px;
   max-width: min(90vw, 600px);
-  max-height: 40dvh;
+  max-height: min(22dvh, 6em);
   overflow-y: auto;
   overflow-wrap: anywhere;
-  padding: 10px 16px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 6px 14px;
   border-radius: 20px;
-  font-size: var(--label);
+  font-size: var(--meta);
 }
-footer #toast {
-  position: absolute;
-  bottom: calc(100% + 4px);
+#pair:not([hidden]) + #toast {
+  margin-bottom: max(12px, env(safe-area-inset-bottom));
 }

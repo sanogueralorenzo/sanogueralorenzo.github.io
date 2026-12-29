@@ -91,16 +91,20 @@ export function openChats(read: () => Chats, change: ChangePin) {
     choices[index + (event.key === 'ArrowUp' ? -1 : 1)]?.focus()
   }
 
-  function create(project?: string) {
-    const { destinations } = read()
-    if (!destinations) return toast('Waiting for Agent to connect.')
+  function backToChats() {
     const scroll = list.scrollTop
     const trigger = document.activeElement
-    pickDestination(destinations, newChat, () => {
+    return () => {
       show()
       list.scrollTop = scroll
       if (trigger instanceof HTMLButtonElement && trigger.isConnected) trigger.focus({ preventScroll: true })
-    }, project)
+    }
+  }
+
+  function create(project?: string) {
+    const { destinations } = read()
+    if (!destinations) return toast('Waiting for Agent to connect.')
+    pickDestination(destinations, newChat, backToChats(), project)
   }
 
   function folder(project: string, items: Chat[], searching: boolean, reuse?: Map<string, HTMLButtonElement>) {
@@ -165,9 +169,9 @@ export function openChats(read: () => Chats, change: ChangePin) {
       : undefined
     list.replaceChildren()
     if (!query) list.append(...draftShortcuts())
-    for (const chat of index.pinned) {
-      if (!matches(chat)) continue
-      if (!list.childElementCount) list.append(el('h3', '', 'Pinned'))
+    const pinned = index.pinned.filter(matches)
+    if (pinned.length) list.append(el('h3', '', 'Pinned'))
+    for (const chat of pinned) {
       const row = el('div', 'pinned')
       row.append(shortcut(chat, current), button('Unpin conversation', () => change(chat.key, false), PinOff))
       list.append(row)
@@ -180,7 +184,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
         if (results.length) folder(project, results, true, reuse)
       } else folder(project, expanded.has(project) ? chats : chats.filter(recent), false)
     }
-    if (!query) list.append(button('Archived chats', archivedChats, Archive, true))
+    if (!query) list.append(button('Archived chats', () => archivedChats(backToChats()), Archive, true))
     if (directory?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
     else if (directory?.full && !list.childElementCount) list.append(el('p', '', 'No matching chats'))
     if (scroll) list.scrollTop = scroll

@@ -26,7 +26,8 @@ export function suggestions(read: () => Chats) {
     const items = list.querySelectorAll('button')
     if (event.key === 'Escape') close()
     else if (event.key === 'Enter') {
-      if (!list.hidden && items.length) items[index].click()
+      if (!list.hidden && !items.length) return
+      if (!list.hidden) items[index].click()
     } else if (items.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       items[index].removeAttribute('aria-current')
       index = (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length

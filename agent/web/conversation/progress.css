@@ -23,7 +23,7 @@
   display: block;
   width: fit-content;
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--meta);
   font-weight: 500;
 }
 #sending {

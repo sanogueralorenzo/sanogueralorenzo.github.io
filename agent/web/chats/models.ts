@@ -1,7 +1,7 @@
-import { ArrowLeft, Brain, Check, ChevronRight, createElement } from 'lucide'
+import { Brain, Check, ChevronRight, createElement } from 'lucide'
 import { api } from '../connection'
 import type { Row } from './types'
-import { button, dialog, el, sheet } from '../ui'
+import { button, dialog, el, nestedSheet } from '../ui'
 import { providerBadge } from './labels'
 
 export type Model = {
@@ -24,12 +24,13 @@ function effortName(value?: string | null) {
   return value === 'xhigh' ? 'Extra high' : value?.replace(/^./, c => c.toUpperCase())
 }
 
-export function openModels(row: Row, changed: (settings: Settings) => void) {
+export function openModels(row: Row, back: () => void, changed: (settings: Settings) => void) {
   const { icon, label: project } = providerBadge(row.session, row.project)
   const show = () => {
     const model = option('Model', row.model ? modelName(row.model) : 'Default', icon)
     const effort = option('Reasoning', effortName(row.effort) || 'Default', createElement(Brain))
-    sheet(row.title || 'Untitled conversation', el('div', 'connection', project), model, effort)
+    const context = [project, row.title].filter(Boolean).join(' · ')
+    nestedSheet('Model settings', back, el('p', 'connection', context), model, effort)
   }
 
   function option(name: string, value: string, icon: Element) {
@@ -67,7 +68,7 @@ export function openModels(row: Row, changed: (settings: Settings) => void) {
       }
       list.append(choice)
     }
-    sheet(name, list).prepend(button('Back', show, ArrowLeft))
+    nestedSheet(name, show, list)
   }
   show()
 }

@@ -49,6 +49,7 @@ function editGoal(text: string, save: (value: string) => Promise<unknown>) {
   })
   submit.className = 'primary'
   sheet('Edit goal', field, submit)
+  field.oninput = () => { submit.disabled = !field.value.trim() }
   field.onkeydown = (event) => {
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) {
       event.preventDefault()

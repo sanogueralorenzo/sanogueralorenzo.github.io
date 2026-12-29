@@ -16,12 +16,13 @@
 }
 @media (hover: hover) {
   #file button:enabled:hover,
-  .attachments button:enabled:hover {
+  .attachments button:enabled:hover,
+  #suggestions button:enabled:hover {
     background-color: var(--edge);
   }
 }
 #composer {
-  --hit: 44px;
+  --hit: var(--control);
   order: -1;
   border: 1px solid var(--edge);
   border-radius: 27px;
@@ -63,7 +64,7 @@
 #compose textarea::placeholder {
   font-size: var(--label);
 }
-#compose textarea:focus:placeholder-shown {
+#compose textarea:placeholder-shown {
   mask-image: linear-gradient(to right, black calc(100% - 18px), transparent);
 }
 .short .message-input textarea {
@@ -98,9 +99,8 @@
   height: 40px;
 }
 .attachments {
-  display: flex;
-  flex: 1;
-  justify-content: space-evenly;
+  align-items: center;
+  justify-content: space-around;
 }
 .attachments button {
   color: var(--ink);

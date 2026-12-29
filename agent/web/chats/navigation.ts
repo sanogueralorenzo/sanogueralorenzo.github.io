@@ -1,16 +1,15 @@
 import { ArrowLeft, LayoutGrid, Paperclip, Search, Settings } from 'lucide'
-import type { Chats, ChangePin } from './types'
+import type { Chats } from './types'
 import { attachmentBar, call } from '../composer'
 import { $, button, el, icon } from '../ui'
 import { isUnread } from './unread'
 import { newChatControls } from './newChat'
-import { openSettings } from './settings'
 
 const switchChat = $<HTMLButtonElement>('#switch-chat')
 const menu = $('#chat-actions')
 
-export function navigation(read: () => Chats, openChats: () => void, openModels: () => void, change: ChangePin) {
-  const settings = button('Settings', () => openSettings(read, change, openModels), Settings, true)
+export function navigation(read: () => Chats, openChats: () => void, openSettings: () => void) {
+  const settings = button('Settings', openSettings, Settings, true)
   const search = button('Search', openChats, Search, true)
   const start = newChatControls(read)
   const actions = el('div', 'chat-tools')

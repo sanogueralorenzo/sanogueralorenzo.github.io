@@ -41,7 +41,7 @@ historyDialog.addEventListener('beforetoggle', event => {
   if (event.newState !== 'closed') return
   reset()
   latest.replaceChildren()
-  $('footer').prepend($('#toast'))
+  $('main').before($('#toast'))
 })
 
 async function loadEarlier() {

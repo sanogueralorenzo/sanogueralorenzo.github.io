@@ -1,4 +1,5 @@
 import { $ } from '../ui'
+import { suspendActivity } from '../conversation/activity'
 import { call, type CallTarget } from './call'
 import { record, type Recording } from './record'
 
@@ -22,6 +23,7 @@ export async function capture(target: Capture) {
   active = { mode, controller }
   const bar = $('#record')
   const compose = $('#compose')
+  suspendActivity(signal)
   compose.hidden = true
   bar.hidden = false
   signal.onabort = () => {

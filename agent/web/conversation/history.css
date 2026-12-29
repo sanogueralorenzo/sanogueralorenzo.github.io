@@ -52,7 +52,7 @@
 #close-history {
   flex: none;
   align-self: center;
-  min-height: 44px;
+  min-height: var(--control);
   margin: 8px 0 calc(10px + env(safe-area-inset-bottom));
   border-radius: 24px;
   padding-inline: 16px;

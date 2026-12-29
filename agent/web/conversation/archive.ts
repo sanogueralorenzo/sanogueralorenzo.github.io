@@ -4,7 +4,7 @@ import type { Card } from '../chats/types'
 import { replyTo } from '../composer'
 import { currentDraft, hasDraft, selectedSession } from '../composer/drafts'
 import { api } from '../connection'
-import { $, button, dialog, el, sheet, toast } from '../ui'
+import { $, button, dialog, el, nestedSheet, toast } from '../ui'
 
 function collapse(card: HTMLElement, duration: number) {
   const { height, marginTop, paddingTop, paddingBottom } = getComputedStyle(card)
@@ -69,9 +69,9 @@ function showUndo(row: Card, selected: boolean) {
   }
 }
 
-export async function archivedChats() {
+export async function archivedChats(back: () => void) {
   const list = el('div', 'chat-list')
-  sheet('Archived chats', list)
+  nestedSheet('Archived chats', back, list)
   const { items, incomplete } = await api('archived')
   if (!list.isConnected) return
   for (const chat of items.toSorted((a, b) => b.updated - a.updated)) {

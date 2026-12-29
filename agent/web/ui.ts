@@ -1,4 +1,4 @@
-import { createElement, X, type IconNode } from 'lucide'
+import { ArrowLeft, createElement, X, type IconNode } from 'lucide'
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
 export function el<K extends keyof HTMLElementTagNameMap>(name: K, cls = '', text = '') {
@@ -63,6 +63,11 @@ export function sheet(name: string, ...content: HTMLElement[]) {
   if (!dialog.open) dialog.showModal()
   else title.focus()
   return title
+}
+
+export function nestedSheet(name: string, back: (() => void) | undefined, ...content: HTMLElement[]) {
+  const header = sheet(name, ...content)
+  if (back) header.prepend(button('Back', back, ArrowLeft))
 }
 
 export function confirmAction(label: string, detail: string, action: () => unknown) {

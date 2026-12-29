@@ -13,6 +13,7 @@ import { $, dialog, toast } from '../ui'
 import { watch, type Updates } from './watch'
 import { openChats } from './directory'
 import { navigation } from './navigation'
+import { openSettings } from './settings'
 import { openModels } from './models'
 import { updateUnread } from './unread'
 
@@ -27,7 +28,7 @@ export function startChats(params: URLSearchParams) {
   let attention = params.get('message')
   let refreshList: (() => void) | undefined
   const read = () => state
-  const renderNavigation = navigation(read, showChats, showModels, changePin)
+  const renderNavigation = navigation(read, showChats, showSettings)
   const feed = timeline(() => {
     if (state.current) openHistory(state.current)
   })
@@ -52,10 +53,14 @@ export function startChats(params: URLSearchParams) {
     dialog.addEventListener('beforetoggle', () => { refreshList = undefined }, { once: true })
   }
 
+  function showSettings() {
+    openSettings(read, changePin, showModels)
+  }
+
   function showModels() {
     const { current } = state
     if (!current) return
-    openModels(current, settings => {
+    openModels(current, showSettings, settings => {
       const previous = state.current
       if (previous?.session !== current.session) return
       state = { ...state, current: { ...previous, ...settings } }

@@ -10,7 +10,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 11px;
-  min-height: 44px;
+  min-height: var(--control);
   color: var(--ink);
   font-size: var(--label);
   overflow-wrap: normal;
@@ -93,9 +93,8 @@ body:has(#chat-actions:popover-open) #switch-chat {
   color: var(--accent);
   background-color: var(--soft-accent);
 }
-dialog:has(.chat-list) {
+dialog:has(.chat-list:not(.destinations)) {
   width: min(500px, calc(100% - 24px));
-  max-width: none;
 }
 #sheet:has(.chat-list) {
   display: flex;
@@ -104,19 +103,34 @@ dialog:has(.chat-list) {
   padding: 8px;
 }
 #chat-actions {
-  width: min(330px, calc(100% - 24px));
+  width: min(max(330px, 19rem), calc(100% - 24px));
+}
+.chat-tools,
+.attachments {
+  display: flex;
+  min-height: 48px;
 }
 .chat-tools {
-  display: flex;
+  container-type: inline-size;
+  flex-wrap: wrap;
 }
 .chat-tools button {
-  flex: 1;
+  flex: 1 0 3.5rem;
+  min-height: 48px;
   flex-direction: column;
   gap: 2px;
-  min-height: 48px;
-  padding: 4px 2px;
+  padding: 4px 1px;
+  white-space: nowrap;
   font-size: var(--caption);
   color: var(--ink);
+}
+@container (width < 17.5em) {
+  .chat-tools button {
+    flex-basis: 40%;
+  }
+  .chat-tools:has(:nth-child(5 of :not([hidden]))) button {
+    flex-basis: 30%;
+  }
 }
 .title:has(.chat-search) {
   order: 1;

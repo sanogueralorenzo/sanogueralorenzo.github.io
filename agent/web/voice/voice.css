@@ -102,12 +102,12 @@
   border-radius: 14px;
 }
 #record .hangup {
-  background-color: #be321f;
+  background-color: var(--red);
   color: white;
 }
 #record time {
   color: var(--sub);
-  font-size: 13px;
+  font-size: var(--meta);
   margin-inline: 4px;
   font-variant-numeric: tabular-nums;
 }

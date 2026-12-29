@@ -10,6 +10,11 @@ panel.id = 'activity'
 panel.setAttribute('role', 'group')
 panel.ariaLabel = 'Goal and queued follow-ups'
 
+export function suspendActivity(signal: AbortSignal) {
+  panel.inert = true
+  signal.addEventListener('abort', () => { panel.inert = false }, { once: true })
+}
+
 type Queued = { id: string; text: string; editable: boolean }
 export type Activity = { goal: Goal | null; queue: Queued[] | null }
 

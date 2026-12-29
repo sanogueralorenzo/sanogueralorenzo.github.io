@@ -7,7 +7,6 @@ const params = new URLSearchParams(location.search)
 function start() {
   $('main').hidden = $('footer').hidden = false
   $('#pair').hidden = true
-  $('footer').prepend($('#toast'))
   const viewport = window.visualViewport
   if (viewport) {
     const fit = () => {
