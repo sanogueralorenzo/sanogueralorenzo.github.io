@@ -28,12 +28,12 @@ export function startChats(params: URLSearchParams) {
   let attention = params.get('message')
   let refreshList: (() => void) | undefined
   const read = () => state
-  const renderNavigation = navigation(read, showChats, showSettings)
   const feed = timeline(() => {
     if (state.current) openHistory(state.current)
   })
   historyDialog.addEventListener('close', feed.read)
   const bar = destinationBar(read, feed.thread)
+  const renderNavigation = navigation(read, showChats, showSettings, bar.open)
 
   function draftChanged() {
     renderSending()
@@ -116,6 +116,7 @@ export function startChats(params: URLSearchParams) {
       bar.render()
     }
     feed.render(data, current, previous, force)
+    if (changed || data.timeline) bar.trackLatest()
     if (historyDialog.open && (data.current || data.progress)) renderHistory(current, previous, !!data.progress)
     if (data.activity || !current) renderActivity(current, data.activity)
     locate()

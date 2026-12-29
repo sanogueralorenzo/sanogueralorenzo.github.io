@@ -1,4 +1,4 @@
-import { ArrowLeft, LayoutGrid, Paperclip, Search, Settings, SquarePen } from 'lucide'
+import { ArrowLeft, ArrowLeftRight, LayoutGrid, Paperclip, Search, Settings, SquarePen } from 'lucide'
 import type { Chats } from './types'
 import { attachmentBar, call, newChat } from '../composer'
 import { $, button, el, icon, toast } from '../ui'
@@ -8,9 +8,11 @@ import { currentDraft } from '../composer/drafts'
 const switchChat = $<HTMLButtonElement>('#switch-chat')
 const menu = $('#chat-actions')
 
-export function navigation(read: () => Chats, openChats: () => void, openSettings: () => void) {
+export function navigation(read: () => Chats, openChats: () => void, openSettings: () => void, switchDestination: () => void) {
   const settings = button('Settings', openSettings, Settings, true)
   const search = button('Search', openChats, Search, true)
+  const destination = button('Switch', switchDestination, ArrowLeftRight, true)
+  destination.ariaLabel = destination.title = 'Switch destination'
   const start = button('New chat', () => {
     const { destinations } = read()
     if (!destinations) return toast('Waiting for Agent to connect.')
@@ -27,7 +29,7 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
     attach.focus({ preventScroll: true })
   }, ArrowLeft)
   attachmentBar.prepend(back)
-  actions.append(search, start, attach, call, settings)
+  actions.append(search, destination, start, attach, call, settings)
   icon(switchChat, 'Chats and actions', LayoutGrid)
   switchChat.onclick = event => {
     search.autofocus = event.detail === 0

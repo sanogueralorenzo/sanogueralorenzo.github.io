@@ -31,6 +31,9 @@
 #destination svg {
   margin-left: auto;
 }
+#destination.in-view[aria-expanded=false] {
+  display: none;
+}
 #destination[aria-expanded=false] svg {
   rotate: 180deg;
 }
@@ -155,7 +158,7 @@ dialog:has(.chat-list:not(.destinations)) {
   padding: 8px;
 }
 #chat-actions {
-  width: min(max(330px, 19rem), calc(100% - 24px));
+  width: min(max(360px, 22rem), calc(100% - 24px));
 }
 .chat-tools,
 .attachments {
@@ -167,7 +170,7 @@ dialog:has(.chat-list:not(.destinations)) {
   flex-wrap: wrap;
 }
 .chat-tools button {
-  flex: 1 0 3.5rem;
+  flex: 1 0 3rem;
   min-height: 48px;
   flex-direction: column;
   gap: 2px;
@@ -175,6 +178,11 @@ dialog:has(.chat-list:not(.destinations)) {
   white-space: nowrap;
   font-size: var(--caption);
   color: var(--ink);
+}
+@container (width < 19em) {
+  .chat-tools:has(:nth-child(6 of :not([hidden]))) button {
+    flex-basis: 30%;
+  }
 }
 @container (width < 17.5em) {
   .chat-tools button {

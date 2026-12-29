@@ -18,6 +18,21 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
   let target: string | undefined
   let query = ''
   let index = -1
+  let latest: Element | null = null
+  const visibility = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.target === latest) toggle.classList.toggle('in-view', entry.isIntersecting)
+    }
+  }, { root: $('main') })
+
+  function trackLatest() {
+    const card = document.querySelector('#timeline > .current:last-child')
+    if (card === latest) return
+    visibility.disconnect()
+    if (!card || !latest) toggle.classList.toggle('in-view', !!card)
+    latest = card
+    if (card) visibility.observe(card)
+  }
 
   function close() {
     list.hidden = true
@@ -109,6 +124,15 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     event.stopImmediatePropagation()
   }, true)
 
+  function open() {
+    if (query.startsWith('@')) return show('', query)
+    const project = query || toggle.dataset.project
+    if (!project) return toast('Waiting for Agent to connect.')
+    show(project)
+  }
+
+  toggle.onclick = () => toggle.ariaExpanded === 'true' ? close() : open()
+
   function render() {
     const { current, destinations } = read()
     if (!destinations) return
@@ -121,13 +145,9 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     const { icon, label } = providerBadge(provider, active.project)
     const name = el('span', 'thread-name', title)
     toggle.replaceChildren(icon, el('span', 'destination-project', label), name, chevron)
+    toggle.dataset.project = active.project
     toggle.title = [label, title].join(' · ')
     toggle.hidden = !!session && !selected
-    toggle.onclick = () => {
-      if (toggle.ariaExpanded === 'true') return close()
-      if (query.startsWith('@')) show('', query)
-      else show(query || active.project)
-    }
     const key = destination(message)
     const switched = key !== target
     target = key
@@ -153,5 +173,5 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
       else close()
     } else if (!next && (message.text || sending || message.file) && !list.hidden) close()
   }
-  return { render, suggest }
+  return { render, suggest, open, trackLatest }
 }
