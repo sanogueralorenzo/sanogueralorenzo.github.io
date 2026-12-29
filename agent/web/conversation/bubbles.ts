@@ -1,5 +1,5 @@
 import { ArrowUpRight, Reply, createElement } from 'lucide'
-import { identity } from '../chats/labels'
+import { identity, providerBadge, threadName } from '../chats/labels'
 import type { Card } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
@@ -36,16 +36,21 @@ export function compactCard(row: Card) {
   const card = button('', () => replyTo(session, { focus: false }))
   card.className = 'bubble'
   swipe(card, session)
-  const title = el('span', 'source')
-  title.append(...identity(session, row))
-  card.append(title)
+  const header = el('span', 'source')
+  const title = el('span', 'thread-label')
+  const { icon, label } = providerBadge(session, row.project)
+  const project = el('span', 'card-project')
+  project.append(icon, el('span', 'thread-info', label))
+  title.append(threadName(row.title), project)
+  header.append(title)
+  card.append(header)
   const working = row.state === 'working' || row.state === 'reconnecting'
   if (working || isUnread(session, row.unread)) {
     const status = el('span', 'card-status')
     status.setAttribute('role', 'img')
     status.classList.toggle('busy', working)
     status.ariaLabel = status.title = working ? 'Working' : 'Unread'
-    title.append(status)
+    header.append(status)
     if (!working) {
       const preview = el('span', 'reply-preview')
       preview.dataset.id = row.id

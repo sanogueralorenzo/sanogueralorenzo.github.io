@@ -43,7 +43,7 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Chat
 
-- **All chats** shows one card per chat. Read chats show just the title, working chats add a spinner and unread replies show a dot and a two-line preview.
+- **All chats** shows one card per chat. Compact cards show the title above the provider and project. A spinner marks ongoing work and unread replies add a dot and a two-line preview.
 - Select a card to mark it read and see the latest exchange. Tap its title for full history or the prompt for the full request and attachments. **Close** returns to your draft.
 - The blue border marks the reply destination. Scrolling, sending and incoming replies keep it selected. Swipe right on a compact card or tap the reply arrow to focus the composer. Enter sends and Shift+Enter starts a new line.
 - Type a project name for recent chats or `@title` to search. Tap a suggestion or use the arrow keys and Enter to select a chat.
