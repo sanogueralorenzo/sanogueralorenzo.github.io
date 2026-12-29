@@ -1,5 +1,5 @@
 import { $, dialog } from '../ui'
-import { currentDraft } from './drafts'
+import { currentDraft, hasDraft, selectedSession } from './drafts'
 
 export function submits(event: KeyboardEvent) {
   return event.key === 'Enter' && !event.isComposing && !event.shiftKey
@@ -7,6 +7,18 @@ export function submits(event: KeyboardEvent) {
 
 function canCompose() {
   return !document.querySelector(':modal, :popover-open') && !$('#compose').hidden
+}
+
+function moveSelection(event: KeyboardEvent, text: HTMLTextAreaElement) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (event.target !== text && event.target !== document.body && event.target !== $('main')) return
+  const session = selectedSession()
+  if (!session || hasDraft(session) || !canCompose() || $('#destination').ariaExpanded === 'true') return
+  const current = document.querySelector('#timeline > .current')
+  if (!current) return
+  event.preventDefault()
+  const next = event.key === 'ArrowUp' ? current.previousElementSibling : current.nextElementSibling
+  next?.querySelector<HTMLButtonElement>('.card-title')?.click()
 }
 
 function focusOnTyping(event: KeyboardEvent, text: HTMLTextAreaElement) {
@@ -25,7 +37,10 @@ export function bindInput(
   cancelNewChat: () => void,
   attach: (file: File) => void,
 ) {
-  document.addEventListener('keydown', event => focusOnTyping(event, text))
+  document.addEventListener('keydown', event => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') moveSelection(event, text)
+    else focusOnTyping(event, text)
+  })
   dialog.addEventListener('click', () => {
     if (text.value && canCompose()) text.focus({ preventScroll: true })
   })

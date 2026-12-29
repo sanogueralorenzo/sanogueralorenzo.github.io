@@ -43,7 +43,7 @@ In the main composer, send `chat` to open Codex in your default project, `chat h
 
 ## Chat
 
-- Select a card to reply. Its outline marks the destination until you select another chat. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
+- Select a card to reply. Its outline marks the destination. With an empty composer, use ↑ and ↓ to select adjacent cards. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
 - Swipe left on a finished chat or select it and use the top-right archive button. Archiving the selected chat selects the last remaining card. Undo within five seconds to restore it, or use **Chats → Archived chats** later.
 - Choose **Search** in the four-square menu or press Cmd/Ctrl+K to find chats. Choose **Switch** to see recent chats or change project and provider. The destination row above the composer offers the same controls and hides while the selected card is in view. Type `@title` to search.
 - **New chat** uses **Settings → New chat defaults** and keeps the feed visible. Send a project name alone by typing or dictating to use the default provider there. The conversation starts with your first message.
