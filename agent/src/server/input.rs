@@ -71,6 +71,8 @@ pub struct Input {
     #[serde(default)]
     pub text: String,
     pub turn: Option<String>,
+    #[serde(skip)]
+    pub follow_up_to: Option<String>,
     pub recovery_id: Option<String>,
     pub queued_id: Option<String>,
     pub expected_text: Option<String>,
@@ -100,7 +102,28 @@ impl Host {
             .threads
             .get(&input.key)
             .context("Conversation unavailable. Select it again before sending.")?;
-        route(input, thread)
+        if input.text.split_whitespace().next() == Some("/goal") {
+            input.expected_goal = thread.goal.clone();
+            return Ok(());
+        }
+        ensure!(!thread.needs_sync(), "Reconnecting. Try again shortly.");
+        if thread.session.busy {
+            ensure!(
+                thread.owned(),
+                "Wait for the other client to finish this request."
+            );
+            ensure!(
+                input.key.starts_with("codex"),
+                "Wait for the answer or stop this request first."
+            );
+            let request = store
+                .feed
+                .latest
+                .get(&input.key)
+                .context("Request unavailable.")?;
+            input.follow_up_to = Some(request.clone());
+        }
+        Ok(())
     }
 
     pub async fn handle(self: &Arc<Self>, mut input: Input) -> Result<Reply> {
@@ -172,24 +195,4 @@ impl Host {
         }
         Ok(Reply::Empty {})
     }
-}
-fn route(input: &mut Input, t: &crate::turn::Thread) -> Result<()> {
-    if input.text.split_whitespace().next() == Some("/goal") {
-        input.expected_goal = t.goal.clone();
-    } else {
-        ensure!(!t.needs_sync(), "Reconnecting. Try again shortly.");
-        if t.session.busy {
-            ensure!(
-                t.owned(),
-                "Wait for the other client to finish this request."
-            );
-            ensure!(
-                input.key.starts_with("codex"),
-                "Wait for the answer or stop this request first."
-            );
-            input.action = Action::Queue;
-            input.turn = t.turn.as_ref().map(|r| r.id.clone());
-        }
-    }
-    Ok(())
 }

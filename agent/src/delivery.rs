@@ -143,6 +143,35 @@ impl Host {
         })
     }
 
+    async fn wait_for_turn(&self, key: &str, request: &str) -> Result<()> {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+        loop {
+            let mut changes = {
+                let store = self.store.lock();
+                let thread = store
+                    .threads
+                    .get(key)
+                    .context("Conversation unavailable.")?;
+                ensure!(!thread.needs_sync(), "Reconnecting. Try again shortly.");
+                let turn = thread.turn.as_ref().context("Request unavailable.")?;
+                ensure!(
+                    store.feed.latest.get(key).is_some_and(|id| id == request)
+                        && turn.local
+                        && !turn.stopped
+                        && turn.error.is_empty(),
+                    "The turn changed or stopped. Review your draft before sending."
+                );
+                if !turn.busy || turn.can_stop() {
+                    return Ok(());
+                }
+                store.subscribe()
+            };
+            tokio::time::timeout_at(deadline, changes.changed())
+                .await
+                .context("This turn is still starting. Your draft is saved.")??;
+        }
+    }
+
     async fn send_message(
         self: &Arc<Self>,
         input: Input,
@@ -154,7 +183,7 @@ impl Host {
         let shared = input.shared;
         let expected = input.expected_goal.as_ref();
         let fresh = key.is_empty();
-        let queue = input.action == Action::Queue;
+        let queue = input.follow_up_to.is_some() || input.action == Action::Queue;
         ensure!(!queue || !fresh, "Reply to an active request.");
         let display = input.text.trim();
         ensure!(
@@ -205,17 +234,21 @@ impl Host {
         let file = shared.as_ref().map(|s| s.name.clone()).unwrap_or_default();
         let (prompt, image) = sharing::attach(&self.access.0, display, shared).await?;
         if queue && goal.is_none() {
-            let allowed = self
-                .store
-                .lock()
-                .threads
-                .get(key)
-                .and_then(|t| t.turn.as_ref())
-                .is_some_and(|r| r.can_stop() && input.turn.as_deref() == Some(&r.id));
-            ensure!(
-                allowed,
-                "That turn ended. Review your draft before sending a new message."
-            );
+            if let Some(parent) = &input.follow_up_to {
+                self.wait_for_turn(key, parent).await?;
+            } else {
+                let allowed = self
+                    .store
+                    .lock()
+                    .threads
+                    .get(key)
+                    .and_then(|t| t.turn.as_ref())
+                    .is_some_and(|r| r.can_stop() && input.turn.as_deref() == Some(&r.id));
+                ensure!(
+                    allowed,
+                    "That turn ended. Review your draft before sending a new message."
+                );
+            }
             let api = api.context("Queuing requires Codex.")?;
             let id = key.split_once(':').context("Missing thread.")?.1;
             let params = recovery.unwrap_or_else(|| {
