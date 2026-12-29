@@ -110,7 +110,7 @@
   position-anchor: --dock;
   inset: auto auto calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom)) 12px;
   left: anchor(left);
-  bottom: min(calc(anchor(top) + 8px), calc(100% - var(--top) - var(--menu-min, 56px) - 4px - env(safe-area-inset-top)));
+  bottom: min(calc(anchor(top) + 8px), calc(100% - var(--top) - 56px - 4px - env(safe-area-inset-top)));
   max-height: calc(var(--screen) - 85px);
   margin: 0;
   padding: 5px;
@@ -119,9 +119,4 @@
   border-radius: 22px;
   box-shadow: 0 4px 22px #0104091f;
   overscroll-behavior: contain;
-}
-#attachment-actions {
-  width: min(252px, calc(100% - 24px));
-  inset-inline: auto 12px;
-  right: anchor(right);
 }

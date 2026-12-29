@@ -20,13 +20,7 @@ function modelName(model: string) {
   return model
 }
 
-export function shortModelName(model: string) {
-  return modelName(model)
-    .replace(/^GPT-[\d.]+[ -]/, '')
-    .replace(/^Claude (?:[\d.]+ )?([A-Za-z]+)(?: [\d.]+)?$/, '$1')
-}
-
-export function effortName(value?: string | null) {
+function effortName(value?: string | null) {
   return value === 'xhigh' ? 'Extra high' : value?.replace(/^./, c => c.toUpperCase())
 }
 

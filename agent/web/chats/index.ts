@@ -43,12 +43,12 @@ export function startChats(params: URLSearchParams) {
   async function changePin(key: string, allow: boolean) {
     const { pins } = await api('pin', { key, allow })
     state = { ...state, pins }
-    renderNavigation(state.current)
+    renderNavigation()
     refreshList?.()
   }
 
-  function showChats(search = false) {
-    refreshList = openChats(read, changePin, search)
+  function showChats() {
+    refreshList = openChats(read, changePin)
     dialog.addEventListener('beforetoggle', () => { refreshList = undefined }, { once: true })
   }
 
@@ -58,9 +58,7 @@ export function startChats(params: URLSearchParams) {
     openModels(current, settings => {
       const previous = state.current
       if (previous?.session !== current.session) return
-      const updated = { ...previous, ...settings }
-      state = { ...state, current: updated }
-      renderNavigation(previous)
+      state = { ...state, current: { ...previous, ...settings } }
     })
   }
 
@@ -102,7 +100,7 @@ export function startChats(params: URLSearchParams) {
     const changed = force || !!data.current || current?.session !== previous?.session
     const directoryChanged = data.recent || data.pins || data.destinations ||
       current?.session !== previous?.session || current?.title !== previous?.title
-    if (changed || directoryChanged) renderNavigation(previous)
+    if (changed || directoryChanged) renderNavigation()
     if (directoryChanged) refreshList?.()
     if (changed) {
       followChat(current, removed ? undefined : feed.thread(target))

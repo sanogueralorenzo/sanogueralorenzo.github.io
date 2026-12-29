@@ -36,9 +36,7 @@ export type Row = Thread & {
 export type Card = Pick<Row,
   'id' | 'session' | 'title' | 'answer' | 'project' | 'state' | 'turn' | 'canStop' | 'unread' | 'created' | 'completed'>
 
-export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'> & {
-  preview?: Pick<Thread, 'title' | 'project'>
-}
+export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>
 
 export type Chats = Readonly<{
   rows: readonly Recent[]

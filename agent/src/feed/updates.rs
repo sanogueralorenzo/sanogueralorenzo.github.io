@@ -5,7 +5,7 @@ use super::{
     viewing::View,
 };
 use crate::{
-    Config, Host,
+    Host,
     codex::{goals::Goal, messages::Queued},
     config::Destinations,
     pins::Shortcut,
@@ -18,20 +18,12 @@ use std::{sync::Arc, time::Duration};
 use tokio::time::interval;
 
 #[derive(PartialEq, Serialize)]
-struct Preview {
-    title: String,
-    project: String,
-}
-
-#[derive(PartialEq, Serialize)]
 struct Recent {
     id: String,
     session: String,
     created: u64,
     state: State,
     unread: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    preview: Option<Preview>,
 }
 
 #[derive(Default)]
@@ -44,7 +36,7 @@ struct Cursor {
 }
 
 impl Store {
-    fn recent_chats(&self, config: &Config) -> Vec<Recent> {
+    fn recent_chats(&self) -> Vec<Recent> {
         self.feed
             .recent()
             .enumerate()
@@ -58,10 +50,6 @@ impl Store {
                         created: row.created,
                         state: row.state,
                         unread: unread.clone(),
-                        preview: (index < 4).then(|| Preview {
-                            title: thread.session.title.clone(),
-                            project: config.project_label(&row.cwd).0.into(),
-                        }),
                     }
                 })
             })
@@ -104,7 +92,7 @@ impl Cursor {
         let previous_active = self.active;
         let mut recent = None;
         if initial || store.feed.summary_revision > since {
-            let rows = store.recent_chats(&host.config);
+            let rows = store.recent_chats();
             if initial || self.recent != rows {
                 self.recent = rows;
                 recent = Some(self.recent.as_slice());

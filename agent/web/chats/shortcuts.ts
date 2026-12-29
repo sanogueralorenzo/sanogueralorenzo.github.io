@@ -3,7 +3,7 @@ import { newChat, replyTo } from '../composer'
 import { hasDraft, newDrafts } from '../composer/drafts'
 import { button, dialog, el } from '../ui'
 import { projectLabel, threadButton } from './labels'
-import type { Recent, Row, Shortcut } from './types'
+import type { Row, Shortcut } from './types'
 import { isUnread } from './unread'
 
 export type Chat = Shortcut & { configuredProject?: boolean; working?: boolean }
@@ -50,19 +50,13 @@ export function shortcut(item: Chat, current?: Row) {
   return open
 }
 
-export function recentChats(rows: readonly Recent[], selected?: string, previous?: Shortcut) {
-  const chats = new Map<string, Chat>()
-  if (previous && previous.key !== selected) chats.set(previous.key, previous)
-  for (const { session, preview, created, state, unread } of rows) {
-    if (!preview) break
-    if (session === selected) continue
-    chats.set(session, { ...preview, key: session, updated: created, working: state === 'working', unread })
-  }
-
-  const drafts = newDrafts().map(({ route, label }) => {
-    const resume = button('', () => newChat(route), Pencil)
+export function draftShortcuts() {
+  return newDrafts().map(({ route, label }) => {
+    const resume = button('', () => {
+      dialog.close()
+      newChat(route)
+    }, Pencil)
     resume.append(el('span', 'thread-name', label), el('small', 'chat-meta', 'Draft · ' + projectLabel(route.project)))
     return resume
   })
-  return [...drafts, ...Array.from(chats.values()).slice(0, 3).map(item => shortcut(item))]
 }

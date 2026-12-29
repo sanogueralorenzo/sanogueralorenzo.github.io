@@ -1,5 +1,5 @@
 import { replyTo } from '../composer'
-import { Clock3, LogOut, Pin, PinOff, RefreshCw } from 'lucide'
+import { Clock3, LogOut, Pin, PinOff, RefreshCw, SlidersHorizontal } from 'lucide'
 import { api, forget } from '../connection'
 import type { Chats, ChangePin, Row } from './types'
 import { hasParkedDrafts } from '../composer/drafts'
@@ -19,7 +19,7 @@ function pinAction({ session, id }: Row, pinned: boolean, change: ChangePin) {
   )
 }
 
-export function openSettings(read: () => Chats, change: ChangePin) {
+export function openSettings(read: () => Chats, change: ChangePin, openModels: () => void) {
   const { rows, current, computer, pins } = read()
   function latestChat() {
     const { rows } = read()
@@ -40,7 +40,10 @@ export function openSettings(read: () => Chats, change: ChangePin) {
     'Settings',
     el('p', 'connection', 'Connected to ' + (computer || location.host)),
     ...(rows.length ? [button('Latest chat', latestChat, Clock3, true)] : []),
-    ...(current ? [pinAction(current, pins.some(p => p.key === current.session), change)] : []),
+    ...(current ? [
+      button('Model and reasoning', openModels, SlidersHorizontal, true),
+      pinAction(current, pins.some(p => p.key === current.session), change),
+    ] : []),
     notifications(),
     button('Refresh', () => {
       if (!hasParkedDrafts()) return location.reload()

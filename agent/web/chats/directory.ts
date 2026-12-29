@@ -3,7 +3,7 @@ import { archivedChats } from '../conversation/archive'
 import { api } from '../connection'
 import { newChat } from '../composer'
 import type { Chats, ChangePin, Shortcut } from './types'
-import { age, shortcut, type Chat } from './shortcuts'
+import { age, draftShortcuts, shortcut, type Chat } from './shortcuts'
 import { $, button, dialog, el, sheet, toast } from '../ui'
 import { projectLabel } from './labels'
 import { isUnread } from './unread'
@@ -41,7 +41,7 @@ function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number
   return { pinned, groups, projects }
 }
 
-export function openChats(read: () => Chats, change: ChangePin, focusSearch: boolean) {
+export function openChats(read: () => Chats, change: ChangePin) {
   $('#switch-chat').focus({ preventScroll: true })
   const list = el('div', 'chat-list')
   const search = el('input', 'search')
@@ -164,6 +164,7 @@ export function openChats(read: () => Chats, change: ChangePin, focusSearch: boo
           button => [button.dataset.focusKey!, button]))
       : undefined
     list.replaceChildren()
+    if (!query) list.append(...draftShortcuts())
     for (const chat of index.pinned) {
       if (!matches(chat)) continue
       if (!list.childElementCount) list.append(el('h3', '', 'Pinned'))
@@ -190,7 +191,7 @@ export function openChats(read: () => Chats, change: ChangePin, focusSearch: boo
   function show() {
     const title = sheet('Chats', list)
     title.lastElementChild!.before(field, createChat)
-    if (focusSearch) search.focus({ preventScroll: true })
+    search.focus({ preventScroll: true })
   }
   function refreshList() {
     index = indexChats(read(), cutoff, directory?.items)

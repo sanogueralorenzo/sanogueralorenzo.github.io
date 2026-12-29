@@ -5,39 +5,6 @@
 #dock:has(#record:not([hidden]), #queue-edit) #suggestions {
   display: none;
 }
-#thread {
-  --icon-size: var(--icon-small);
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-  border-bottom: 1px solid var(--edge);
-}
-#thread > * {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--row);
-  padding: 0 9px;
-}
-#thread > :first-child {
-  color: var(--ink);
-  font-weight: 700;
-}
-#thread .thread-info {
-  gap: 6px;
-  flex-shrink: 0;
-  max-width: 60%;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-#thread .provider-icon,
-.recents .provider-icon {
-  width: var(--icon-small);
-  height: var(--icon-small);
-}
 .model-setting {
   display: flex;
   align-items: center;
@@ -87,7 +54,6 @@
 }
 .thread-name,
 .thread-info,
-#thread .thread-info span,
 .folder-header span {
   display: block;
   white-space: nowrap;
@@ -123,8 +89,7 @@
   left: calc(50% + 5px);
   box-shadow: 0 0 0 2px var(--paper);
 }
-body:has(#chat-actions:popover-open) #switch-chat,
-body:has(#attachment-actions:popover-open) #attach {
+body:has(#chat-actions:popover-open) #switch-chat {
   color: var(--accent);
   background-color: var(--soft-accent);
 }
@@ -139,62 +104,17 @@ dialog:has(.chat-list) {
   padding: 8px;
 }
 #chat-actions {
-  --row: 44px;
-  --tools-gap: 2px;
-  --menu-space: 32px;
-}
-.short #chat-actions {
-  --tools-gap: 0px;
-  --menu-space: 16px;
-}
-#chat-actions:popover-open {
-  --tools: max(var(--row), var(--icon-size) + var(--tools-gap) + 1.5 * var(--caption) + 8px);
-  --fixed: calc(var(--row) + var(--tools) + 11px);
-  --menu-min: calc(var(--fixed) + var(--row));
-  --available: calc(var(--screen) - anchor-size(height) - var(--menu-space) - env(safe-area-inset-bottom) - env(safe-area-inset-top));
-  display: flex;
-  flex-direction: column;
-  width: min(366px, calc(100% - 24px));
-  max-height: calc(var(--fixed) + round(down, max(var(--row), var(--available) - var(--fixed)), var(--row)));
-  padding: 3px 7px;
-}
-.chat-list.recents {
-  max-height: calc(3 * var(--row));
-  scroll-padding: 0;
-  scroll-snap-type: y mandatory;
-}
-.recents > button {
-  height: var(--row);
-  scroll-snap-align: start;
-  gap: 9px;
-  padding-inline: 10px;
-}
-.recents .thread-label {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  flex: 1;
-}
-.recents .thread-info {
-  margin: 0;
-  flex-shrink: 0;
-  max-width: 36%;
+  width: min(330px, calc(100% - 24px));
 }
 .chat-tools {
   display: flex;
-  flex: none;
-  padding-top: 1px;
-}
-.recents:not(:empty) + .chat-tools {
-  border-top: 1px solid var(--edge);
 }
 .chat-tools button {
   flex: 1;
   flex-direction: column;
-  gap: var(--tools-gap);
-  min-width: max-content;
-  min-height: var(--tools);
-  padding: 4px 3px;
+  gap: 2px;
+  min-height: 48px;
+  padding: 4px 2px;
   font-size: var(--caption);
   color: var(--ink);
 }
