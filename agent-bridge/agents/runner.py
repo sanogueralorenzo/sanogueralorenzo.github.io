@@ -42,7 +42,7 @@ def stop(process: subprocess.Popen[bytes]) -> None:
 
 
 @contextmanager
-def runner(provider: str, command: list[str]) -> Iterator[subprocess.Popen[bytes]]:
+def runner(provider: str, command: tuple[str, ...]) -> Iterator[subprocess.Popen[bytes]]:
     try:
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except FileNotFoundError:

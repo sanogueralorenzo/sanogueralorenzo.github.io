@@ -21,60 +21,40 @@ Messages match both case-insensitively.
 
 ## Usage
 
-Start a request in a channel or DM with one or two command keywords, a project,
-and a prompt. Only your own messages trigger work, including those sent from
-your phone.
+Keep Slack open in the paired browser. Only your messages trigger work,
+including messages you send from your phone.
 
 - `chat demo fix login` asks Codex to work on `demo`.
-- `chat claude demo fix login` runs both providers in parallel on `demo`.
+- `chat claude demo fix login` runs both agents in parallel.
 - `chat try again` reuses the thread’s project, even while the first request is queued or running.
-- `chat fix login` is ignored in a new thread. In an established thread, it sends
-  “fix login” to the current project.
+- `chat stop` or `claude stop` cancels that command’s earlier requests in the thread,
+  including queued work and unsent replies. The session and local changes remain.
 
-Only the word immediately after the commands can select a project. The bridge
-removes the prefix from the current request and keeps earlier user messages
-as written in the quoted thread history. It silently ignores incomplete
-requests and new requests without a matching project.
+Put the project immediately after the command keywords. The bridge ignores
+incomplete prompts and new threads without a matching project.
 
-👀 stays on an accepted message until all requested agents finish or are canceled.
-Replies appear as you in the same thread. Click **Codex ↗** or **Claude ↗** to
-open the saved session on the computer running the bridge.
+👀 marks accepted messages until all requested agents finish or stop.
+Replies appear as you in the thread. Click **Codex ↗** or **Claude ↗** to
+open the saved session on the bridge computer.
 
-Send `chat stop` or `claude stop` in the thread to cancel that command’s earlier
-requests, including queued work and unsent replies. Stopping preserves the
-session, project and changes already made.
+Each agent gets one session per project in a thread. Titles use
+`Slack: <first sentence>` without URLs, capped at 80 characters.
+Link-only prompts use `Slack: Shared link`. Follow-ups include unseen
+thread messages with speaker labels. Agents keep their native permissions.
 
-Each provider and project pair has its own native session in the thread.
-New Codex and Claude sessions use `Slack: <first sentence>` from your request,
-excluding URLs. Titles are capped at 80 characters. Link-only requests use
-`Slack: Shared link`.
-Follow-ups include unseen Slack messages. Quotes use **User** for your
-messages, Slack IDs for other participants, and **Codex** or **Claude** for
-agent replies. Mentions retain their Slack IDs and quoted messages omit
-timestamps. Native models and permissions are preserved. Requests have no
-overall time limit.
+Git projects use a [worktree](../README.md#worktrees) per thread.
+Paired agents share one refresh. Outside Git, agents edit the original files.
 
-Outside Git, agents work directly in the selected folder. Changes affect the
-original files.
+## Recovery
 
-For Git projects, each Slack thread gets its own worktree. Before each request,
-the bridge fetches `origin/main` and fast-forwards a clean, detached worktree.
-When local work or diverging history prevents an update, the reply shows
-both revisions and the reason. Paired agents share one refresh.
+If Slack closes, accepted work continues while the bridge runs. Reopen the
+same workspace and account to receive pending replies. Check the thread before
+retrying an uncertain send. After a bridge restart, include the project again,
+for example `chat demo continue`.
 
-## Recovery and troubleshooting
+Check the extension popup and run `agent-bridge status` for the latest error.
+For expired logins, run `codex login` or `claude auth login`. If another Codex
+client owns the chat, finish its turn before retrying.
 
-Accepted work continues if Slack closes or reloads while the bridge is running.
-Reopening the same Slack workspace/account delivers pending replies. Stopping the
-bridge discards pending work, unsent replies, and thread mappings. After a restart,
-include the project again, even in an existing thread, for example `chat demo continue`.
-Uncertain sends are never retried automatically.
-
-Run `agent-bridge status` for connection details and the last error.
-Reopen the extension popup to check the current Slack connection. For an
-expired login, run `codex login` or `claude auth login`. If another Codex client
-owns the chat, finish or release its turn there before retrying from Slack.
-
-Configuration stays in the private [application folder](../README.md#commands-and-files).
-Slack authentication stays in the browser page. Its browser authentication and
-event protocol are unofficial and may change.
+Slack authentication stays in the browser page. The integration uses
+unofficial Slack APIs that may change.

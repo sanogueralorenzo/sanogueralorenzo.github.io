@@ -47,6 +47,13 @@ in Codex and Claude, and local worktrees stay on disk.
 Both integrations share [commands](agents/README.md) in `~/.local/share/agent-bridge/config.json`.
 Setup adds `chat` for Codex and `claude` for Claude Code when installed.
 
+## Worktrees
+
+Before each Git request, the bridge fast-forwards a clean, detached worktree
+to the PR head for GitHub or `origin/main` for Slack. If local changes, a
+checked-out branch or diverging history prevent the update, the bridge keeps
+the current files and reports both revisions and the reason in its reply.
+
 [![Slack integration](slack/banner.png)](slack/README.md)
 
 [![GitHub integration](github/banner.png)](github/README.md)

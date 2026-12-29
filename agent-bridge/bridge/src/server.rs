@@ -1,5 +1,5 @@
 use crate::{
-    agent,
+    config::Config,
     github::Github,
     pairing::{Pairing, valid_origin},
     slack::Slack,
@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fs::File, io::Write, path::PathBuf, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::watch, time::timeout};
 
-pub struct App {
+struct App {
     slack: Option<Slack>,
     github: Option<Github>,
     host: String,
@@ -46,10 +46,6 @@ struct Integrations {
     #[serde(skip_serializing_if = "Option::is_none")]
     github: Option<crate::github::Health>,
 }
-#[derive(Serialize)]
-pub(crate) struct Ack {
-    pub ok: bool,
-}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Pair {
@@ -66,12 +62,11 @@ pub(crate) fn ok(value: impl Serialize) -> Response {
     response(StatusCode::OK, value)
 }
 fn response(status: StatusCode, value: impl Serialize) -> Response {
-    let mut r = (status, Json(value)).into_response();
-    r.headers_mut()
-        .insert("cache-control", "no-store".parse().unwrap());
-    r.headers_mut()
-        .insert("x-content-type-options", "nosniff".parse().unwrap());
-    r
+    let headers = [
+        ("cache-control", "no-store"),
+        ("x-content-type-options", "nosniff"),
+    ];
+    (status, headers, Json(value)).into_response()
 }
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
     headers
@@ -80,14 +75,16 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
         .unwrap_or("")
 }
 impl App {
-    pub async fn start(
+    async fn start(
         home: PathBuf,
         port: u16,
         ttl: Duration,
     ) -> Result<(Arc<Self>, TcpListener), String> {
-        let commands = agent::load_commands(&home)?;
-        let slack = Slack::new(&home, commands.clone())?;
-        let github = Github::new(&home, commands)?;
+        let config = Config::load(&home)?;
+        let slack = config.slack.map(|settings| Slack::new(&home, settings));
+        let github = config
+            .github
+            .map(|settings| Github::new(&home, config.commands, settings));
         if slack.is_none() && github.is_none() {
             return Err(format!(
                 "Configure at least one Slack project in {} or GitHub repository in {}.",
@@ -132,10 +129,7 @@ impl App {
             },
         }
     }
-    pub fn address(&self) -> &str {
-        &self.host
-    }
-    pub async fn shutdown(&self) {
+    async fn shutdown(&self) {
         self.closing.send_replace(true);
         self.pairing.clear();
         let slack = async {
@@ -223,46 +217,15 @@ async fn dispatch(app: &Arc<App>, request: Request<Body>) -> ApiResult<Response>
         let pair: Pair = decode(&body)?;
         return app.pairing.redeem(origin.into(), &pair.code).map(ok);
     }
-    if method == Method::GET && path == "/github/status" {
-        let (ready, detail) = match &app.github {
-            Some(github) if github.login_ready().await => (true, "Ready"),
-            Some(_) => (
-                false,
-                "GitHub login could not be verified. Run gh auth status.",
-            ),
-            None => (false, "Configure a GitHub repository to get started."),
-        };
-        #[derive(Serialize)]
-        struct Status {
-            ready: bool,
-            detail: &'static str,
+    match path.strip_prefix('/').and_then(|path| path.split_once('/')) {
+        Some(("github", endpoint)) => {
+            crate::github::http::request(app.github.as_ref(), method, endpoint, &body).await
         }
-        return Ok(ok(Status { ready, detail }));
-    }
-    if method == Method::POST && path == "/github/published" {
-        #[derive(Serialize)]
-        struct Publication {
-            accepted: bool,
+        Some(("slack", endpoint)) => {
+            crate::slack::http::request(app.slack.as_ref(), method, endpoint, &body)
         }
-        let accepted = match &app.github {
-            Some(github) => github.submit(&body)?,
-            None => false,
-        };
-        return Ok(ok(Publication { accepted }));
+        _ => Err((StatusCode::NOT_FOUND, "Unknown hook")),
     }
-    let path = path
-        .strip_prefix("/slack")
-        .filter(|p| p.starts_with('/'))
-        .ok_or((StatusCode::NOT_FOUND, "Unknown hook"))?;
-    if method == Method::GET && path == "/status" {
-        return Ok(ok(Ack {
-            ok: app.slack.is_some(),
-        }));
-    }
-    app.slack
-        .as_ref()
-        .ok_or((StatusCode::NOT_FOUND, "Slack is not configured"))?
-        .request(method, path, &body)
 }
 
 async fn events(
@@ -331,7 +294,7 @@ pub async fn serve(home: PathBuf, port: u16, ttl: Duration) -> Result<(), String
         .route("/slack/events", get(events))
         .fallback(api)
         .with_state(app.clone());
-    println!("READY {}", app.address());
+    println!("READY {}", app.host);
     std::io::stdout()
         .flush()
         .map_err(|_| "Cannot report readiness")?;

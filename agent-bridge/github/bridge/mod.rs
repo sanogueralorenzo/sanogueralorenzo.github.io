@@ -1,6 +1,7 @@
 mod api;
 mod config;
 mod event;
+pub(crate) mod http;
 mod queue;
 mod request;
 mod session;
@@ -8,7 +9,7 @@ mod worktree;
 
 use crate::{
     agent::{Commands, process::Cancel},
-    server::{ApiResult, decode},
+    server::ApiResult,
 };
 use axum::http::StatusCode;
 pub use config::Config;
@@ -19,12 +20,8 @@ use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::Duration,
 };
-use tokio::{
-    sync::{Notify, Semaphore, watch},
-    time::timeout,
-};
+use tokio::sync::{Notify, Semaphore, watch};
 
 #[derive(Serialize)]
 pub struct Health {
@@ -38,12 +35,9 @@ pub struct Github {
 }
 
 impl Github {
-    pub fn new(home: &Path, commands: Commands) -> Result<Option<Self>, String> {
-        let Some(Config { repos }) = Config::load(home)? else {
-            return Ok(None);
-        };
+    pub fn new(home: &Path, commands: Commands, Config { repos }: Config) -> Self {
         let (cancel, _) = watch::channel(false);
-        Ok(Some(Self {
+        Self {
             runner: Arc::new(Runner {
                 worktrees: home.join("worktrees/github"),
                 commands,
@@ -53,14 +47,7 @@ impl Github {
                 idle: Notify::new(),
                 limit: Semaphore::new(8),
             }),
-        }))
-    }
-
-    pub async fn login_ready(&self) -> bool {
-        matches!(
-            timeout(Duration::from_secs(4), api::get::<api::User>("user")).await,
-            Ok(Ok(user)) if !user.login.is_empty()
-        )
+        }
     }
 
     pub fn health(&self) -> Health {
@@ -72,8 +59,7 @@ impl Github {
         }
     }
 
-    pub fn submit(&self, body: &[u8]) -> ApiResult<bool> {
-        let mut event: Event = decode(body)?;
+    fn submit(&self, mut event: Event) -> ApiResult<bool> {
         event.repo.make_ascii_lowercase();
         if !self.runner.repos.contains_key(&event.repo)
             || !event.is_request(&self.runner.commands)?

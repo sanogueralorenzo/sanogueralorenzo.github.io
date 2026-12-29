@@ -36,12 +36,8 @@ pub async fn prepare(
     .await
 }
 
-async fn fetch(checkout: &Path, event: &Event) -> Result<(), String> {
-    let repo = &event.repo;
-    let pr = event.pull;
-    let remotes = git::run(checkout, &["remote"]).await?;
-    let mut selected = None;
-    for remote in remotes.lines() {
+async fn matching_remote(checkout: &Path, repo: &str) -> Result<String, String> {
+    for remote in git::run(checkout, &["remote"]).await?.lines() {
         let key = format!("remote.{remote}.url");
         let Ok(url) = git::run(checkout, &["config", "--get", &key]).await else {
             continue;
@@ -57,12 +53,15 @@ async fn fetch(checkout: &Path, event: &Event) -> Result<(), String> {
             url.strip_prefix(prefix)
                 .is_some_and(|value| value.eq_ignore_ascii_case(repo))
         }) {
-            selected = Some(remote);
-            break;
+            return Ok(remote.to_owned());
         }
     }
-    let remote = selected.ok_or("Configured checkout has no remote for this GitHub repository")?;
-    let reference = format!("refs/pull/{pr}/head");
+    Err("Configured checkout has no remote for this GitHub repository".into())
+}
+
+async fn fetch(checkout: &Path, event: &Event) -> Result<(), String> {
+    let remote = matching_remote(checkout, &event.repo).await?;
+    let reference = format!("refs/pull/{}/head", event.pull);
     git::run(
         checkout,
         &[
@@ -70,7 +69,7 @@ async fn fetch(checkout: &Path, event: &Event) -> Result<(), String> {
             "--no-tags",
             "--no-write-fetch-head",
             "--",
-            remote,
+            &remote,
             &reference,
         ],
     )

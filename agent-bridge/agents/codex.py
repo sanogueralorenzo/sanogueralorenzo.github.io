@@ -98,12 +98,10 @@ def read_turn(stream: IO[bytes], session: str | None, title: str | None) -> Repl
 
 
 def run(session: str | None, title: str | None) -> Reply:
-    command = ["codex", "exec", "-C", os.getcwd(), "--json", "--skip-git-repo-check"]
-    if session is not None:
-        if not is_uuid(session):
-            raise HookError("session_invalid", "Codex")
-        command.extend(["resume", session])
-    command.append("-")
+    if session is not None and not is_uuid(session):
+        raise HookError("session_invalid", "Codex")
+    resume = ("resume", session) if session is not None else ()
+    command = ("codex", "exec", "-C", os.getcwd(), "--json", "--skip-git-repo-check", *resume, "-")
     signal.signal(signal.SIGALRM, timeout)
     with runner("Codex", command) as process:
         assert process.stdout is not None

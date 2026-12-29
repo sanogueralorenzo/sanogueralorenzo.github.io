@@ -13,9 +13,7 @@ from configuration import configure
 def launcher(home, checkout):
     target = Path.home() / ".local/bin/agent-bridge"
     target.parent.mkdir(parents=True, exist_ok=True)
-    command = " ".join(
-        shlex.quote(str(arg)) for arg in [sys.executable, checkout / "cli.py"]
-    )
+    command = shlex.join([sys.executable, str(checkout / "cli.py")])
     target.write_text(
         "#!/bin/sh\nexport AGENT_BRIDGE_HOME="
         + shlex.quote(str(home))

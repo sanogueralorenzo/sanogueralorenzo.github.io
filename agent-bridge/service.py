@@ -19,7 +19,7 @@ def command(home):
     ]
 
 
-def health():
+def health(expected_pid=None):
     connection = HTTPConnection("127.0.0.1", PORT, timeout=1)
     try:
         connection.request("GET", "/health")
@@ -30,6 +30,7 @@ def health():
             if response.status == 200
             and isinstance(value, dict)
             and value.get("service") == "agent-bridge"
+            and (expected_pid is None or value.get("pid") == expected_pid)
             else None
         )
     except (OSError, ValueError, HTTPException):
@@ -63,27 +64,6 @@ def running(home):
     if result.returncode == 0 and result.stdout.strip() == " ".join(command(home)).strip():
         return pid
     return None
-
-
-def status(home):
-    pid = running(home)
-    result = health() if pid else None
-    if result and result.get("pid") != pid:
-        result = None
-    if not pid:
-        bridge = "stopped. Run agent-bridge start"
-        extension = "unavailable while the bridge is stopped"
-    elif not result:
-        bridge = "running but unresponsive; check the log"
-        extension = "unavailable. Run agent-bridge stop, then agent-bridge start"
-    else:
-        bridge = "running"
-        extension = "paired" if result["paired"] else "not paired; open the extension popup"
-    print("Agent Bridge: " + bridge)
-    print("Extension: " + extension)
-    print(f"Logs: {home / 'logs/bridge.log'}")
-    print(f"Extension folder: {home / 'extension'}", flush=True)
-    return result
 
 
 def start(home):
@@ -120,8 +100,7 @@ def start(home):
             record.chmod(0o600)
             deadline = time.monotonic() + 8
             while process.poll() is None and time.monotonic() < deadline:
-                result = health()
-                if result and result.get("pid") == process.pid:
+                if health(process.pid):
                     print("Agent Bridge started. Run agent-bridge stop to turn it off.")
                     return
                 time.sleep(0.1)

@@ -35,35 +35,37 @@ async fn add_worktree(checkout: &Path, worktree: &Path, revision: &str) -> Resul
 
 pub struct Worktree {
     pub directory: PathBuf,
-    warning: Option<String>,
-    updated: bool,
+    update: Update,
+}
+
+enum Update {
+    Unchanged,
+    Updated,
+    Blocked(String),
 }
 
 impl Worktree {
     pub fn unchanged(directory: PathBuf) -> Self {
         Self {
             directory,
-            warning: None,
-            updated: false,
+            update: Update::Unchanged,
         }
     }
 
     pub fn prompt(&self, prompt: String) -> String {
-        if let Some(warning) = &self.warning {
-            format!(
+        match &self.update {
+            Update::Unchanged => prompt,
+            Update::Blocked(warning) => format!(
                 "{warning}\nPreserve local work. The bridge will include this warning in the reply.\n\n{prompt}"
-            )
-        } else if self.updated {
-            format!(
+            ),
+            Update::Updated => format!(
                 "The worktree has been updated. Recheck the current files before answering.\n\n{prompt}"
-            )
-        } else {
-            prompt
+            ),
         }
     }
 
     pub fn with_warning(&self, body: String) -> String {
-        if let Some(warning) = &self.warning {
+        if let Update::Blocked(warning) = &self.update {
             format!("{warning}\n\n{body}")
         } else {
             body
@@ -92,15 +94,16 @@ pub async fn prepare_worktree(
     sha: &str,
     target: &str,
 ) -> Result<Worktree, String> {
-    let mut warning = None;
-    let mut updated = false;
-    match head {
-        None => add_worktree(checkout, worktree, sha).await?,
+    let update = match head {
+        None => {
+            add_worktree(checkout, worktree, sha).await?;
+            Update::Unchanged
+        }
         Some(head) if head != sha => {
             if let Some(reason) = update_blocker(worktree, sha).await? {
-                warning = Some(format!(
+                Update::Blocked(format!(
                     "⚠️ **Outdated worktree.** Using `{head:.8}` because {reason}. {target} is at `{sha:.8}`."
-                ));
+                ))
             } else {
                 run(
                     worktree,
@@ -108,18 +111,14 @@ pub async fn prepare_worktree(
                 )
                 .await
                 .map_err(|_| "Could not safely update the worktree")?;
-                updated = true;
+                Update::Updated
             }
         }
-        Some(_) => {}
-    }
+        Some(_) => Update::Unchanged,
+    };
     let directory = worktree_directory(worktree, relative)
         .ok_or("Configured directory is unavailable in the worktree")?;
-    Ok(Worktree {
-        directory,
-        warning,
-        updated,
-    })
+    Ok(Worktree { directory, update })
 }
 
 async fn update_blocker(worktree: &Path, sha: &str) -> Result<Option<&'static str>, String> {

@@ -101,6 +101,13 @@ async fn gh(args: &[&str], endpoint: &str, body: Option<Vec<u8>>) -> Result<Vec<
         })
 }
 
+pub async fn login_ready() -> bool {
+    matches!(
+        timeout(Duration::from_secs(4), get::<User>("user")).await,
+        Ok(Ok(user)) if !user.login.is_empty()
+    )
+}
+
 pub async fn get<T: serde::de::DeserializeOwned>(endpoint: &str) -> Result<T, String> {
     let output = gh(&[], endpoint, None).await?;
     serde_json::from_slice(&output).map_err(|_| "Invalid GitHub API response".into())

@@ -12,8 +12,7 @@ class HookError(RuntimeError):
 
 
 def classify(output: str, provider: str) -> HookError:
-    text = output.lower()
-    text = re.sub(r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", "", text)
+    text = re.sub(r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", "", output.lower())
     for code, markers in [
         (
             "session_busy",

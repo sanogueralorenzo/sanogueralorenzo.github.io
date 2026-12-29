@@ -7,14 +7,13 @@ from pathlib import Path
 import subprocess
 import sys
 
-from paths import app_home
-
 
 def main():
     parser = argparse.ArgumentParser(prog="agent-bridge", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument("--home", type=Path, default=app_home(), help="Private Agent Bridge directory")
+    default_home = os.environ.get("AGENT_BRIDGE_HOME") or Path.home() / ".local/share/agent-bridge"
+    shared.add_argument("--home", type=Path, default=default_home, help="Private Agent Bridge directory")
     commands.add_parser("setup", parents=[shared], help="Install/configure without starting")
     commands.add_parser("start", parents=[shared], help="Start the bridge in the background")
     commands.add_parser("stop", parents=[shared], help="Stop the bridge and active requests")
@@ -34,12 +33,9 @@ def main():
 
         setup(home, checkout)
     elif args.command == "status":
-        from service import status
-        from configuration import report_status
+        from status import status
 
-        result = status(home)
-        report_status(home, (result or {}).get("integrations", {}))
-        raise SystemExit(0 if result and result["paired"] else 1)
+        raise SystemExit(0 if status(home) else 1)
     else:
         from service import start, stop
 

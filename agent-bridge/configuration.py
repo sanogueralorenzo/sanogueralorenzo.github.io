@@ -26,51 +26,26 @@ def create_config(path, settings):
         file.write("\n")
 
 
+def adapter(checkout, agent):
+    start = [sys.executable, str(checkout / "agents" / f"{agent}.py")]
+    return {"start": start, "resume": [*start, "{session_id}"]}
+
+
 def configure(home, checkout, binary):
-    path = home / "config.json"
-    if not path.exists():
-        commands = {}
-        for keyword, agent in [("chat", "codex"), ("claude", "claude")]:
-            if shutil.which(agent):
-                wrapper = str(checkout / "agents" / f"{agent}.py")
-                commands[keyword] = {
-                    "start": [sys.executable, wrapper],
-                    "resume": [sys.executable, wrapper, "{session_id}"],
-                }
+    config = home / "config.json"
+    if not config.exists():
+        commands = {
+            keyword: adapter(checkout, agent)
+            for keyword, agent in (("chat", "codex"), ("claude", "claude"))
+            if shutil.which(agent)
+        }
         if not commands:
             raise ValueError(
                 "Install and sign in to Codex or Claude first, then run agent-bridge setup."
             )
-        create_config(path, {"commands": commands})
+        create_config(config, {"commands": commands})
     for integration, key in (("slack", "projects"), ("github", "repos")):
         path = home / "integrations" / integration / "config.json"
         if not path.exists():
             create_config(path, {key: {}})
     return validate(home, binary)["keywords"]
-
-
-def report_status(home, integrations):
-    binary = home / "bin/agent-bridge"
-    if not binary.is_file():
-        raise ValueError("Rust bridge is missing. Run agent-bridge setup.")
-    path = home / "config.json"
-    if not path.is_file():
-        raise ValueError("Agent Bridge is not configured. Run agent-bridge setup.")
-    print(f"Configuration: {path}", flush=True)
-    config = validate(home, binary)
-    print("Keywords: " + " / ".join(config["keywords"]))
-    for name in config["providers"]:
-        detail = (
-            "installed (login checked when a request runs)"
-            if shutil.which(name)
-            else "not found. Install the CLI and run agent-bridge setup"
-        )
-        print(f"{name}: {detail}")
-    slack = integrations.get("slack", {})
-    if slack.get("error"):
-        print("Last Slack request: " + slack["error"]["message"])
-    github = integrations.get("github")
-    if github:
-        print(f"GitHub: {github['pending']} queued or running, {github['replies']} replies")
-        if github.get("error"):
-            print("Last GitHub request: " + github["error"])

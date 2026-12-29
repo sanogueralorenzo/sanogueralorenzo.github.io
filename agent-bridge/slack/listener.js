@@ -35,10 +35,11 @@
       return team && typeof token === "string" && token.startsWith("xoxc-") ? { team, token } : null;
     } catch { return null; }
   }
+  function sameAccount(s, auth) {
+    return auth !== null && auth.team === s.team && auth.token === s.token;
+  }
   function current(s) {
-    if (disposed || session !== s || s.abort.signal.aborted) return false;
-    const auth = credential();
-    return auth?.team === s.team && auth.token === s.token;
+    return !disposed && session === s && !s.abort.signal.aborted && sameAccount(s, credential());
   }
   function assertCurrent(s) {
     if (!current(s)) throw failure("Listener stopped or Slack account changed.");
@@ -308,7 +309,7 @@
     // Queue once. The browser grants ownership immediately when the leader releases it.
     void page.navigator.locks.request(`agent-bridge-slack:${auth.team}`, { signal: candidate.abort.signal }, async () => {
       if (disposed || candidate.abort.signal.aborted || !settings.keywords.length
-        || credential()?.team !== auth.team || credential()?.token !== auth.token) return;
+        || !sameAccount(auth, credential())) return;
       const s = session = { ...auth, abort: candidate.abort, started: Date.now() / 1000,
         seen: new Set(), sent: new Set(), jobs: new Set(), threads: new Map(), admissions: new Map(), stops: new Map(), attempts: 0, sequence: 0 };
       const held = new Promise(resolve => { s.release = resolve; });
@@ -335,7 +336,7 @@
     if (disposed) return;
     const auth = credential();
     const attached = session || waiting;
-    if (attached && (!auth || attached.token !== auth.token || attached.team !== auth.team)) end();
+    if (attached && !sameAccount(attached, auth)) end();
     if (!settings.keywords.length) { end(); publishStatus(); return; }
     if (!session && !waiting && auth && !retry) attach(auth);
   }

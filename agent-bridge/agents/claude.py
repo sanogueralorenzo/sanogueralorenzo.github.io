@@ -4,13 +4,15 @@ from errors import HookError, classify
 from runner import LIMIT, Reply, main, runner
 
 
-def run(session: str | None, title: str | None) -> Reply:
-    command = ["claude", "-p", "--output-format", "json"]
+def command(session: str | None, title: str | None) -> tuple[str, ...]:
+    base = ("claude", "-p", "--output-format", "json")
     if session is not None:
-        command.extend(["--resume", session])
-    elif title:
-        command.extend(["--name", title])
-    with runner("Claude", command) as process:
+        return (*base, "--resume", session)
+    return (*base, "--name", title) if title else base
+
+
+def run(session: str | None, title: str | None) -> Reply:
+    with runner("Claude", command(session, title)) as process:
         assert process.stdout is not None
         data = process.stdout.read(LIMIT + 1)
         if len(data) > LIMIT:

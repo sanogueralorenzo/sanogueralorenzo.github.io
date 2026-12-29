@@ -19,34 +19,27 @@ start in the matching directory inside each PR worktree.
 
 ## Usage
 
-Open a pull request in Chrome or Edge. Try `chat explain this`
-or `claude review this` with your [configured keywords](../README.md#commands-and-files).
-A direct comment or reply runs when published.
-Start a review summary with a keyword when you choose **Approve**, **Comment**,
-or **Request changes**. Inline requests run first, then the summary. The bridge
-posts the summary reply in the PR conversation with a link to the review.
+Open a pull request in Chrome or Edge. Publish a comment or reply starting
+with a [command](../agents/README.md), such as `chat explain this` or
+`claude review this`. You can also start a review summary with a command
+when approving, commenting or requesting changes. Inline requests run first.
+The summary reply links to the review in the PR conversation.
 
-👀 marks each accepted comment while it waits or runs. The bridge removes
-the reaction when all requested agents finish or the bridge stops.
+👀 marks queued and running requests. Replies appear as you.
+From the paired browser, click **Codex ↗** or **Claude ↗** to open the desktop session.
+In the PR conversation, **Request** links to the original comment or review.
 
-The first request includes the PR link. Each agent receives your request
-and any unseen comments from the same discussion, excluding its own replies.
-When entering an inline discussion, the agent also receives the file location
-and diff snippet when available.
-
-Before each request, the bridge fast-forwards the PR’s worktree if it’s clean
-and detached. If local work or diverging history prevents that, the reply
-shows both commits and the reason.
-
-Requests run in order. New Codex and Claude sessions use `PR: <pull request title>`.
+Requests run in order in the [PR worktree](../README.md#worktrees).
 Each agent shares one session across the PR conversation and inline threads
-until the bridge restarts. Follow-ups preserve any manual rename.
+until the bridge restarts. Titles start as `PR: <pull request title>`.
+Follow-ups preserve manual renames.
 
-Answers are posted as you. The bridge remembers handled requests in memory
-until restart. If a send is uncertain, check the thread before making a new request.
-Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
-from the browser running the extension. In the PR conversation, **Request**
-links to the original comment or review.
-Open the extension popup to check GitHub readiness. The dot is green when the
-bridge is reachable and paired, a repository is configured, and the `gh` login
-check passes. Run `agent-bridge status` to see queued requests and the latest error.
+The first request includes the PR link. Each request includes unseen comments
+from the same discussion, excluding the agent’s own replies. Inline discussions
+also include the file location and diff snippet when available.
+
+## Troubleshooting
+
+Check the extension popup for pairing, repository configuration and GitHub
+login status. Run `agent-bridge status` for the queue and latest error.
+If delivery is uncertain, check the thread before retrying.
