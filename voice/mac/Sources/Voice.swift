@@ -7,7 +7,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let overlay = Overlay()
     private let hotkey = Hotkey()
     private let menu = NSMenu()
-    private var recorder: Recording?
+    private var capture: (recorder: Recording, codex: Codex)?
     private var timer: Timer?
     private var pendingClip: (audio: Data, mode: DictationMode)?
     private var pendingText: String?
@@ -26,7 +26,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         overlay.onDismiss = { [weak self] in self?.cancel() }
         overlay.onAction = { [weak self] in
             guard let self else { return }
-            if self.pendingText != nil { self.copyText() } else { self.send(retrying: true) }
+            if self.pendingText != nil { self.copyText() } else { self.send(using: Codex(), retrying: true) }
         }
         hotkey.toggle = { [weak self] mode in self?.toggle(mode) }
         hotkey.cancel = { [weak self] in self?.cancel() }
@@ -73,7 +73,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let recording = recorder != nil
+        let recording = capture != nil
         let busy = recording || transcription != nil || pendingClip != nil
         if busy || authenticated == true {
             let microphoneAllowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
@@ -115,7 +115,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuDidClose(_ menu: NSMenu) {
-        if !loggingIn && recorder == nil && transcription == nil { refreshAccount() }
+        if !loggingIn && capture == nil && transcription == nil { refreshAccount() }
     }
 
     @objc private func refreshAccount() {
@@ -161,7 +161,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func toggle(_ mode: DictationMode) {
         guard transcription == nil else { return }
-        if recorder != nil { finish(mode); return }
+        if capture != nil { finish(mode); return }
         guard mode == .regular, !chatGPTOpen, !loggingIn else { return }
         cancel()
         guard authenticated == true else {
@@ -177,12 +177,12 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pendingText = nil
         guard Insertion()?.secure == false else { notice("Private field · dictation paused"); return }
         do {
-            recorder = try Recording()
+            capture = (try Recording(), Codex())
             overlay.listen()
             icon("record.circle.fill")
             let tick = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
                 Task { @MainActor in
-                    guard let self, let recorder = self.recorder else { return }
+                    guard let self, let recorder = self.capture?.recorder else { return }
                     if !recorder.active { self.notice("Recording interrupted"); return }
                     if recorder.elapsed >= 600 { self.finish(.regular); return }
                     self.overlay.update(recorder.level)
@@ -198,22 +198,22 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func shorten() { finish(.shorten) }
 
     private func finish(_ mode: DictationMode) {
-        guard let recording = recorder else { return }
+        guard let capture else { return }
         stopCapture()
         do {
-            guard let clip = try recording.finish() else { cancel(); return }
+            guard let clip = try capture.recorder.finish() else { cancel(); return }
             pendingClip = (clip, mode)
-            send()
+            send(using: capture.codex)
         } catch { notice(error.localizedDescription) }
     }
 
     private func stopCapture() {
         timer?.invalidate()
         timer = nil
-        recorder = nil
+        capture = nil
     }
 
-    private func send(retrying: Bool = false) {
+    private func send(using codex: Codex, retrying: Bool = false) {
         guard let (audio, mode) = pendingClip, transcription == nil else { return }
         dismissal?.cancel()
         let target = Insertion()
@@ -221,15 +221,12 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         icon("ellipsis.circle")
         transcription = Task {
             do {
-                let transcript = try await Codex.transcribe(audio)
+                let text = try await codex.transcribe(audio, shorten: mode == .shorten)
                 guard !Task.isCancelled else { return }
-                guard !transcript.isEmpty else {
+                guard !text.isEmpty else {
                     if retrying { notice("No transcript was returned") } else { cancel() }
                     return
                 }
-                let rewrite = mode == .shorten ? (try? await Codex.shorten(transcript)) : nil
-                guard !Task.isCancelled else { return }
-                let text = rewrite ?? transcript
                 overlay.hide()
                 let inserted = await target?.insert(text) == true
                 guard !Task.isCancelled else { return }
