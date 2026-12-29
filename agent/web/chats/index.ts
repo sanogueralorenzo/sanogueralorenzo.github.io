@@ -1,13 +1,13 @@
 import { historyDialog, openHistory, renderHistory } from '../conversation/history'
-import { currentDraft, hasDraft, inTimeline, selectedSession } from '../composer/drafts'
+import { currentDraft, hasDraft, selectedSession } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
-import { suggestions } from './suggestions'
+import { destinationBar } from './suggestions'
 import { api } from '../connection'
 import type { Chats, Row } from './types'
 import { withProgress } from '../conversation/progress'
 import { allChats, followChat, initComposer, replyTo } from '../composer'
 import { renderActivity } from '../conversation/activity'
-import { renderSending, showConversation } from '../conversation'
+import { renderSending } from '../conversation'
 import { showReference } from '../conversation/prompt'
 import { $, dialog, toast } from '../ui'
 import { watch, type Updates } from './watch'
@@ -33,12 +33,11 @@ export function startChats(params: URLSearchParams) {
     if (state.current) openHistory(state.current)
   })
   historyDialog.addEventListener('close', feed.read)
-  const suggest = suggestions(read)
-  let all = inTimeline()
+  const bar = destinationBar(read, feed.thread)
 
   function draftChanged() {
     renderSending()
-    void suggest()
+    bar.suggest()
   }
 
   async function changePin(key: string, allow: boolean) {
@@ -114,10 +113,9 @@ export function startChats(params: URLSearchParams) {
     if (directoryChanged) refreshList?.()
     if (changed || data.destinations) {
       followChat(current, removed ? undefined : feed.thread(target), state.destinations?.provider)
-      void suggest()
+      bar.render()
     }
-    if (all) feed.render(data, current, previous, force)
-    else showConversation()
+    feed.render(data, current, previous, force)
     if (historyDialog.open && (data.current || data.progress)) renderHistory(current, previous, !!data.progress)
     if (data.activity || !current) renderActivity(current, data.activity)
     locate()
@@ -125,15 +123,8 @@ export function startChats(params: URLSearchParams) {
 
   const subscribe = watch(render)
   void initComposer(params.get('share'), () => {
-    const switched = all !== inTimeline()
-    all = inTimeline()
-    if (switched) {
-      feed.clear()
-      $('#transcript').replaceChildren()
-      $('#jump').hidden = true
-      state = { ...state, current: undefined }
-    }
-    if (switched || !state.current || state.current.session !== selectedSession()) subscribe()
+    $('#transcript').replaceChildren()
+    if (!state.current || state.current.session !== selectedSession()) subscribe()
     render({}, true)
   }, draftChanged).catch(toast)
 }

@@ -10,6 +10,7 @@ struct Card<'a> {
     title: &'a str,
     answer: &'a str,
     project: &'a str,
+    configured_project: bool,
     unread: Option<&'a str>,
     state: State,
     turn: Option<&'a str>,
@@ -84,6 +85,7 @@ impl Window {
             if row.revision > since || previous.as_ref().is_some_and(|old| !old.contains(id)) {
                 let thread = &store.threads[&row.key];
                 let turn = thread.turn.as_ref().filter(|turn| turn.can_stop());
+                let (project, configured_project) = config.project_label(&row.cwd);
                 rows.push(Card {
                     id,
                     session: &row.key,
@@ -93,7 +95,8 @@ impl Window {
                     } else {
                         ""
                     },
-                    project: config.project_label(&row.cwd).0,
+                    project,
+                    configured_project,
                     unread: thread.session.unread.as_deref(),
                     state: if thread.needs_sync() {
                         State::Reconnecting

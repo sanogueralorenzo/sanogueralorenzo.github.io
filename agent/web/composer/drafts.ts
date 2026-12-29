@@ -52,7 +52,7 @@ function routeKey(route: Route) {
   return `new:${route.provider}/${route.project}`
 }
 
-export function destination({ route, session }: Message) {
+export function destination({ route, session }: Pick<Message, 'route' | 'session'>) {
   return route ? routeKey(route) : session ?? ''
 }
 
@@ -60,28 +60,20 @@ export function selectedSession() {
   return draft.message.session
 }
 
-export function inTimeline() {
-  return !draft.message.route
-}
-
-function slot(route?: Route) {
-  return route ? routeKey(route) : 'all'
-}
-
 function unsent(d: Draft) {
   return !!(d.hasContent || d.picking || d.recording || d.sending)
 }
 
-export function switchDraft(route?: Route) {
-  if ((route && draft.message.session) || unsent(draft)) parked.set(slot(draft.message.route), draft)
-  const key = slot(route)
-  draft = parked.get(key) ?? new Draft({ route, text: '' })
+export function switchDraft(target: Pick<Message, 'route' | 'session'>) {
+  const key = destination(target)
+  if (key && key === destination(draft.message)) return
+  if (unsent(draft)) parked.set(destination(draft.message), draft)
+  draft = parked.get(key) ?? new Draft({ ...target, text: '' })
   parked.delete(key)
 }
 
 export function hasDraft(session: string) {
-  const entry = selectedSession() === session ? draft : parked.get('all')
-  return entry?.message.session === session && unsent(entry)
+  return selectedSession() === session ? unsent(draft) : parked.has(session)
 }
 
 export function newDrafts() {
@@ -93,7 +85,7 @@ export function newDrafts() {
 
 export function changeRoute(route: Route) {
   if (!draft.message.route || draft.sending) throw Error('Wait for the message to finish sending.')
-  if (!unsent(draft)) return switchDraft(route)
+  if (!unsent(draft)) return switchDraft({ route })
   if (parked.has(routeKey(route)))
     throw Error('That destination already has a draft. Open it in Chats.')
   draft.edit({ route })
@@ -105,24 +97,17 @@ export function hasParkedDrafts() {
 
 export function finishSend(owner: Draft, session: string | undefined, sent: Message) {
   const visible = owner === draft
-  const { route, text, file } = owner.message
-  const key = slot(route)
+  const { text, file } = owner.message
+  const key = destination(sent)
   owner.edit({
     text: text === sent.text ? '' : text,
     file: file === sent.file ? undefined : file,
   })
   owner.sending = undefined
-  if (!unsent(owner)) {
-    if (parked.get(key) === owner) parked.delete(key)
-    if (visible && (route || parked.has('all'))) {
-      switchDraft()
-      if (!unsent(draft) && session) draft.bindSession(session)
-      return true
-    }
-  } else if (route && session) {
-    if (parked.get(key) === owner) parked.delete(key)
-    if (!visible) parked.set('all', owner)
-  }
   if (session) owner.bindSession(session)
+  if (!visible) {
+    parked.delete(key)
+    if (unsent(owner)) parked.set(destination(owner.message), owner)
+  }
   return visible
 }

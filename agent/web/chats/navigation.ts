@@ -1,9 +1,9 @@
-import { ArrowLeft, LayoutGrid, Paperclip, Search, Settings } from 'lucide'
+import { ArrowLeft, LayoutGrid, Paperclip, Search, Settings, SquarePen } from 'lucide'
 import type { Chats } from './types'
-import { attachmentBar, call } from '../composer'
-import { $, button, el, icon } from '../ui'
+import { attachmentBar, call, newChat } from '../composer'
+import { $, button, el, icon, toast } from '../ui'
 import { isUnread } from './unread'
-import { newChatControls } from './newChat'
+import { currentDraft } from '../composer/drafts'
 
 const switchChat = $<HTMLButtonElement>('#switch-chat')
 const menu = $('#chat-actions')
@@ -11,7 +11,12 @@ const menu = $('#chat-actions')
 export function navigation(read: () => Chats, openChats: () => void, openSettings: () => void) {
   const settings = button('Settings', openSettings, Settings, true)
   const search = button('Search', openChats, Search, true)
-  const start = newChatControls(read)
+  const start = button('New chat', () => {
+    const { destinations } = read()
+    if (!destinations) return toast('Waiting for Agent to connect.')
+    const { provider, project } = destinations
+    newChat({ provider, project })
+  }, SquarePen, true)
   const actions = el('div', 'chat-tools')
   const attach = button('Attach', () => {
     menu.replaceChildren(attachmentBar)
@@ -22,7 +27,7 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
     attach.focus({ preventScroll: true })
   }, ArrowLeft)
   attachmentBar.prepend(back)
-  actions.append(search, start.create, start.change, attach, call, settings)
+  actions.append(search, start, attach, call, settings)
   icon(switchChat, 'Chats and actions', LayoutGrid)
   switchChat.onclick = event => {
     search.autofocus = event.detail === 0
@@ -44,12 +49,12 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
   })
 
   return () => {
-    const { rows, current: selected, pins, destinations } = read()
+    const { rows, current: selected, pins } = read()
     const unread =
       rows.some(row => row.session !== selected?.session && isUnread(row.session, row.unread)) ||
       pins.some(pin => pin.key !== selected?.session && isUnread(pin.key, pin.unread))
     switchChat.classList.toggle('unread', unread)
     switchChat.ariaDescription = unread ? 'Unread replies' : null
-    start.render(selected, destinations)
+    start.hidden = !!currentDraft().message.route
   }
 }

@@ -7,7 +7,7 @@ import { age, draftShortcuts, shortcut, type Chat } from './shortcuts'
 import { $, button, dialog, el, sheet, toast } from '../ui'
 import { projectLabel } from './labels'
 import { isUnread } from './unread'
-import { pickDestination } from './newChat'
+import { pickDestination } from './destinations'
 
 export type Directory = { items: readonly Chat[]; incomplete: boolean }
 

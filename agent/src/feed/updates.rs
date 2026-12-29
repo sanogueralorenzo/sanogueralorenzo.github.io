@@ -28,7 +28,7 @@ struct Recent {
 
 #[derive(Default)]
 struct Cursor {
-    window: Option<Window>,
+    window: Window,
     since: u64,
     recent: Vec<Recent>,
     active: bool,
@@ -127,14 +127,12 @@ impl Cursor {
                 goal: thread.goal.as_ref().filter(|g| g.status != "complete"),
                 queue: thread.turn.as_ref().and_then(|t| t.queue.as_deref()),
             });
-        let timeline = self.window.as_mut().and_then(|window| {
-            window.update(
-                store,
-                &host.config,
-                since,
-                selected.map(|(row, _)| row.id.as_str()),
-            )
-        });
+        let timeline = self.window.update(
+            store,
+            &host.config,
+            since,
+            selected.map(|(row, _)| row.id.as_str()),
+        );
         self.since = store.version;
         if self.active == previous_active
             && self.problem.as_deref() == problem
@@ -171,7 +169,6 @@ impl Host {
     pub fn updates(
         self: Arc<Self>,
         session: Option<String>,
-        timeline: bool,
     ) -> impl Stream<Item = Result<String>> + Send + 'static {
         let mut changes = self.store.lock().subscribe();
         async_stream::try_stream! {
@@ -179,7 +176,7 @@ impl Host {
             tokio::spawn(async move { host.refresh_all_pins().await; });
             self.recent().await;
             let mut view = View::select(&self, session.as_deref()).await;
-            let mut cursor = Cursor { window: timeline.then(Window::default), ..Cursor::default() };
+            let mut cursor = Cursor::default();
             let mut heartbeat = interval(Duration::from_secs(45));
             loop {
                 changes.borrow_and_update();
@@ -187,7 +184,7 @@ impl Host {
                     let key = {
                         let store = self.store.lock();
                         let feed = &store.feed;
-                        if timeline { feed.timeline().into_iter().find(|r| r.state == State::Ready) } else { None }
+                        feed.timeline().into_iter().find(|r| r.state == State::Ready)
                             .or_else(|| feed.recent().next()).map(|row| row.key.clone())
                     };
                     view = View::select(&self, key.as_deref()).await;

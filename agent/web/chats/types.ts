@@ -34,7 +34,7 @@ export type Row = Thread & Readonly<{
 }>
 
 export type Card = Pick<Row,
-  'id' | 'session' | 'title' | 'answer' | 'project' | 'state' | 'turn' | 'canStop' | 'unread' | 'created' | 'completed'>
+  'id' | 'session' | 'title' | 'answer' | 'project' | 'configuredProject' | 'state' | 'turn' | 'canStop' | 'unread' | 'created' | 'completed'>
 
 export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>
 

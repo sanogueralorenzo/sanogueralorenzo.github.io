@@ -1,36 +1,107 @@
-import { Plus } from 'lucide'
+import { ChevronDown, Folder, SquarePen, createElement } from 'lucide'
 import { api } from '../connection'
-import { newChat, replyTo } from '../composer'
-import { inTimeline } from '../composer/drafts'
+import { changeProject, newChat, replyTo } from '../composer'
+import { currentDraft, destination } from '../composer/drafts'
 import { $, button, el, toast } from '../ui'
-import type { Chats } from './types'
+import type { Card, Chats } from './types'
 import type { Directory } from './directory'
-import { projectLabel, threadButton } from './labels'
-import { pickDestination } from './newChat'
+import { projectLabel, providerBadge, threadButton } from './labels'
+import { pickDestination } from './destinations'
+import { age, type Chat } from './shortcuts'
 
-export function suggestions(read: () => Chats) {
+export function destinationBar(read: () => Chats, thread: (session?: string) => Card | undefined) {
   const input = $<HTMLTextAreaElement>('#compose textarea')
+  const toggle = $('#destination')
   const list = $('#suggestions')
+  const chevron = createElement(ChevronDown)
   let catalog: Promise<Directory> | undefined
+  let target: string | undefined
   let query = ''
-  let index = 0
+  let index = -1
 
   function close() {
     list.hidden = true
+    toggle.ariaExpanded = 'false'
     list.replaceChildren()
     catalog = undefined
+    index = -1
+  }
+
+  function recent(project: string, selected?: string) {
+    const { rows } = read()
+    return rows.flatMap(({ session }) => {
+      const card = thread(session)
+      if (session === selected || !card || card.project !== project || (!card.configuredProject && project !== '~')) return []
+      return [{ key: session, project, title: card.title, updated: card.completed ?? card.created }]
+    })
+  }
+
+  function show(project: string, search?: string) {
+    const { destinations } = read()
+    if (!destinations) return
+    const { route, session } = currentDraft().message
+    const options = el('div', 'recents')
+    list.replaceChildren(options)
+    if (query && !search) {
+      list.append(button('New chat in ' + projectLabel(project), () => {
+        $<HTMLFormElement>('#composer').requestSubmit()
+      }, SquarePen, true))
+    } else if (!search) {
+      list.append(button(route ? 'Change project or provider' : 'New chat…', () => {
+        close()
+        pickDestination(destinations, route ? changeProject : newChat)
+      }, route ? Folder : SquarePen, true))
+    }
+    toggle.ariaExpanded = 'true'
+    index = -1
+    list.hidden = !!search
+
+    function display(matches: Chat[]) {
+      if (!list.contains(options)) return
+      matches.sort((a, b) => b.updated - a.updated || b.key.localeCompare(a.key))
+      for (const chat of matches.slice(0, search ? 4 : 3)) {
+        const item = threadButton(chat.key, search ? chat : { ...chat, project: '' }, () => {
+          close()
+          replyTo(chat.key, { clearText: !!query, focus: true })
+        })
+        if (!search && chat.updated) item.append(el('small', 'chat-meta', age(chat.updated)))
+        options.append(item)
+      }
+      if (search && !matches.length) options.append(el('p', '', 'No matching chats'))
+      if (search && matches.length) {
+        index = 0
+        options.children[0].ariaCurrent = 'true'
+      }
+      list.hidden = false
+    }
+
+    const local = search ? [] : recent(project, session)
+    if (local.length >= 3) return display(local)
+    const request = catalog ??= api('directory', { since: 0 })
+    void request.then(({ items }) => {
+      const term = search?.slice(1).trim()
+      display(items.filter(chat => term !== undefined
+        ? chat.title.toLowerCase().includes(term)
+        : chat.project === project && chat.key !== session && (chat.configuredProject || project === '~')))
+    }).catch(error => {
+      if (!list.contains(options)) return
+      if (!search) return display(local)
+      close()
+      toast(error)
+    })
   }
 
   input.addEventListener('keydown', event => {
-    if (event.isComposing || !catalog || event.shiftKey || event.metaKey || event.ctrlKey) return
-    const items = list.querySelectorAll('button')
+    if (event.isComposing || toggle.ariaExpanded !== 'true' || event.shiftKey || event.metaKey || event.ctrlKey) return
+    const items = list.querySelectorAll<HTMLButtonElement>('.thread-button')
     if (event.key === 'Escape') close()
     else if (event.key === 'Enter') {
-      if (!list.hidden && !items.length) return
-      if (!list.hidden) items[index].click()
+      if (index >= 0) items[index].click()
+      else if (!query.startsWith('@')) return
     } else if (items.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-      items[index].removeAttribute('aria-current')
-      index = (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+      items[index]?.removeAttribute('aria-current')
+      const down = event.key === 'ArrowDown'
+      index = index < 0 ? (down ? 0 : items.length - 1) : (index + (down ? 1 : -1) + items.length) % items.length
       items[index].ariaCurrent = 'true'
       items[index].scrollIntoView({ block: 'nearest' })
     } else return
@@ -38,41 +109,49 @@ export function suggestions(read: () => Chats) {
     event.stopImmediatePropagation()
   }, true)
 
-  return async () => {
-    const { destinations } = read()
-    const value = inTimeline() && destinations ? input.value.toLowerCase() : ''
-    if (value === query) return
-    query = value
-    const project = destinations?.projects.find(name => name === value || projectLabel(name) === value)
-    if (!destinations || (!project && !/^@[^\n]*$/.test(value))) return close()
-    list.hidden = true
-    try {
-      const directory = catalog ??= api('directory', { since: 0 })
-      const { items } = await directory
-      if (catalog !== directory || query !== value) return
-      const matches = items.filter(chat => project
-        ? chat.project === project && (chat.configuredProject || project === '~')
-        : chat.title.toLowerCase().includes(value.slice(1).trim()))
-        .sort((a, b) => b.updated - a.updated).slice(0, 4)
-      const options = matches.map(chat => threadButton(chat.key, chat, () => replyTo(chat.key, { clearText: true, focus: true })))
-      if (project) options.push(button('New chat in ' + projectLabel(project), () => {
-        pickDestination(destinations, route => {
-          input.value = ''
-          input.dispatchEvent(new Event('input'))
-          newChat(route)
-        }, undefined, project)
-      }, Plus, true))
-      list.replaceChildren(...options)
-      if (!options.length) list.append(el('p', '', 'No matching chats'))
-      else options[0].ariaCurrent = 'true'
-      index = 0
-      list.hidden = false
-      list.scrollTop = 0
-    } catch (error) {
-      if (value === query) {
-        close()
-        toast(error)
-      }
+  function render() {
+    const { current, destinations } = read()
+    if (!destinations) return
+    const { message } = currentDraft()
+    const { route, session } = message
+    const selected = session && current?.session === session ? current : thread(session)
+    const active = route ?? selected ?? destinations
+    const provider = route?.provider ?? session ?? destinations.provider
+    const title = session ? selected?.title || 'Untitled conversation' : 'New chat'
+    const { icon, label } = providerBadge(provider, active.project)
+    const name = el('span', 'thread-name', title)
+    toggle.replaceChildren(icon, el('span', 'destination-project', label), name, chevron)
+    toggle.title = [label, title].join(' · ')
+    toggle.hidden = !!session && !selected
+    toggle.onclick = () => {
+      if (toggle.ariaExpanded === 'true') return close()
+      if (query.startsWith('@')) show('', query)
+      else show(query || active.project)
     }
+    const key = destination(message)
+    const switched = key !== target
+    target = key
+    if (switched) {
+      close()
+      query = ''
+    }
+    if (route && switched && !message.text && !message.file) show(route.project)
+    if (switched) suggest()
   }
+
+  function suggest() {
+    const { destinations } = read()
+    const { message, sending } = currentDraft()
+    if (!destinations || destination(message) !== target) return
+    const value = message.route || sending ? '' : input.value.toLowerCase()
+    const project = destinations.projects.find(name => name === value || projectLabel(name) === value)
+    const next = project || (/^@[^\n]*$/.test(value) ? value : '')
+    if (next !== query) {
+      query = next
+      if (project) show(project)
+      else if (next) show('', next)
+      else close()
+    } else if (!next && (message.text || sending || message.file) && !list.hidden) close()
+  }
+  return { render, suggest }
 }

@@ -3,7 +3,7 @@ import { attachments, sharedDraft } from './attachments'
 import { bindInput } from './input'
 import type { Route, Row, Thread } from '../chats/types'
 import { deliver, sharedFile, uncertainDelivery } from '../delivery'
-import { changeRoute, currentDraft, finishSend, inTimeline, switchDraft } from './drafts'
+import { changeRoute, currentDraft, finishSend, hasDraft, switchDraft } from './drafts'
 import { restoreFile, saveDraft } from './storage'
 import { capture, endCall, type Mode } from '../voice'
 import { $, button, icon, toast, dialog } from '../ui'
@@ -30,7 +30,7 @@ function changed() {
   currentDraft().edit({ text: text.value })
   refresh()
 }
-function openDraft(target?: Route) {
+function openDraft(target: { session?: string; route?: Route }) {
   endCall()
   switchDraft(target)
   showDraft()
@@ -49,32 +49,31 @@ export function followChat(row?: Row, fallback?: Thread, defaultProvider?: strin
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
   const title = (row ?? fallback)?.title
   const action = row?.canStop && row.codex ? 'Queue in' : 'Message'
-  text.placeholder = title || 'Message…'
-  text.title = title || ''
   text.ariaLabel = title ? action + ' ' + title : 'Message Agent'
   if (row && !draft.session && !draft.route) {
-    currentDraft().bindSession(row.session)
-    saveDraft()
+    if (!currentDraft().hasContent && hasDraft(row.session)) {
+      switchDraft({ session: row.session })
+      showDraft()
+    } else {
+      currentDraft().bindSession(row.session)
+      saveDraft()
+    }
   }
 }
 export function allChats() {
-  openDraft()
+  openDraft({})
 }
 export function replyTo(session: string, { clearText = false, focus = matchMedia('(pointer: fine)').matches } = {}) {
   if (currentDraft().sending || $('#compose').hidden) return false
-  if (!inTimeline()) {
-    switchDraft()
-    showDraft()
-  }
-  if (clearText) text.value = ''
-  currentDraft().edit({ session, text: text.value })
-  refresh()
+  if (clearText) currentDraft().edit({ text: '' })
+  switchDraft({ session })
+  showDraft()
   targetChanged()
   if (focus) text.focus({ preventScroll: true })
   return true
 }
 export function newChat(route: Route) {
-  openDraft(route)
+  openDraft({ route })
   text.focus({ preventScroll: true })
 }
 export function changeProject(route: Route) {

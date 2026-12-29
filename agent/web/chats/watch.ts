@@ -23,7 +23,7 @@ export type Updates = {
 
 function selection() {
   const { session, route } = currentDraft().message
-  return { session: route ? '' : session, timeline: !route }
+  return { session: route ? '' : session }
 }
 
 export function watch(update: (changes: Updates) => void) {

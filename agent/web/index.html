@@ -34,7 +34,6 @@
     <main hidden tabindex="0">
       <section id="empty" hidden>
         <h1>What can I do for you?</h1>
-        <button id="choose-project" hidden></button>
       </section>
       <section id="conversation" aria-label="All chats" hidden>
         <div id="timeline" hidden></div>
@@ -45,6 +44,7 @@
       <button id="jump" aria-label="Latest messages" hidden></button>
       <div id="status" role="status" hidden></div>
       <div id="dock">
+        <button id="destination" type="button" aria-controls="suggestions" aria-expanded="false" hidden></button>
         <div id="suggestions" class="chat-list" hidden></div>
         <form id="composer">
           <div id="file" hidden></div>
@@ -57,7 +57,6 @@
               aria-label="Message Agent"
               maxlength="32000"
             ></textarea>
-            <button type="button" id="back-to-chats" hidden></button>
             <button type="button" class="primary" id="mic" aria-label="Dictate"></button>
             <button class="primary" id="send" aria-label="Send" hidden></button>
           </div>

@@ -193,7 +193,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         .await;
     }
     if matches!(input.action, Action::Watch) {
-        let updates = host.clone().updates(input.session, input.timeline);
+        let updates = host.clone().updates(input.session);
         let mut connection = app.panel.map(|p| p.connect());
         let body = async_stream::stream! {
             tokio::pin!(updates);

@@ -107,11 +107,5 @@ export function timeline(openHistory: () => void) {
     renderSending()
   }
 
-  function clear() {
-    entries.clear()
-    lastReply = undefined
-    root.replaceChildren()
-    root.hidden = true
-  }
-  return { render, clear, read, thread }
+  return { render, read, thread }
 }

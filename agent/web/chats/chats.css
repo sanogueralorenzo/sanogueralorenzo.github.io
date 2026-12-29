@@ -1,8 +1,62 @@
-#suggestions {
-  max-height: min(32dvh, 240px);
-  margin: 6px;
+#destination {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 6px 18px;
+  min-height: var(--hit);
+  border-radius: 24px;
+  color: var(--sub);
+  font-size: var(--meta);
+  --icon-size: var(--icon-small);
 }
-#dock:has(#record:not([hidden]), #queue-edit) #suggestions {
+#destination .provider-icon {
+  width: 16px;
+  height: 16px;
+}
+.destination-project {
+  max-width: 42%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#destination .thread-name {
+  min-width: 0;
+  text-align: left;
+  color: var(--ink);
+}
+#destination .thread-name::before {
+  content: '·';
+  margin-right: 8px;
+  color: var(--sub);
+}
+#destination svg {
+  margin-left: auto;
+}
+#destination[aria-expanded=false] svg {
+  rotate: 180deg;
+}
+#suggestions {
+  display: flex;
+  flex-direction: column;
+  max-height: min(36dvh, calc(var(--screen) * 0.39), 220px);
+  margin: 6px 6px 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--edge);
+}
+#suggestions .recents {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#suggestions .thread-button {
+  width: 100%;
+  padding-inline: 12px;
+  justify-content: flex-start;
+  color: var(--ink);
+}
+#suggestions > button {
+  color: var(--sub);
+}
+#dock:has(#record:not([hidden]), #queue-edit) :is(#suggestions, #destination) {
   display: none;
 }
 #sheet .defaults-heading {
@@ -43,16 +97,6 @@
 }
 .provider-icon[src="/codex.png"] {
   scale: 1.25;
-}
-#choose-project {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  margin-top: 18px;
-  color: var(--accent);
-  background: var(--soft-accent);
-  padding-inline: 16px;
-  min-height: var(--hit);
-  border-radius: 24px;
 }
 .thread-label {
   display: block;

@@ -20,18 +20,27 @@ impl Host {
         let commands = &self.config.commands;
         let provider = commands
             .get(&command)
-            .or_else(|| commands.get(keyword(&command)))?;
-        let (project, prompt) = word(rest);
-        let project = match keyword(project).to_ascii_lowercase() {
-            _ if rest.is_empty() => self.store.lock().defaults.project.clone(),
-            name if self.config.projects.contains_key(&name) => name,
-            name if name == "home" => "~".to_owned(),
-            _ => return None,
+            .or_else(|| commands.get(keyword(&command)));
+        let (folder, prompt) = word(rest);
+        let (provider, project) = match provider {
+            Some(id) if rest.is_empty() => (id.clone(), self.store.lock().defaults.project.clone()),
+            Some(id) => (id.clone(), self.config.project_keyword(folder)?),
+            None if rest.is_empty() => {
+                let project = self.config.project_keyword(&command)?;
+                (self.store.lock().defaults.provider.clone(), project)
+            }
+            None => return None,
         };
-        let route = Route {
-            provider: provider.clone(),
-            project,
-        };
-        Some((route, prompt))
+        Some((Route { provider, project }, prompt))
+    }
+}
+
+impl super::Config {
+    fn project_keyword(&self, text: &str) -> Option<String> {
+        match keyword(text).to_ascii_lowercase() {
+            name if self.projects.contains_key(&name) => Some(name),
+            name if matches!(name.as_str(), "home" | "~") => Some("~".into()),
+            _ => None,
+        }
     }
 }

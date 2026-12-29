@@ -1,5 +1,5 @@
 import { ChevronRight, Folder, House, createElement } from 'lucide'
-import { button, el } from '../ui'
+import { button, dialog, el, nestedSheet } from '../ui'
 import { projectLabel, providerBadge } from './labels'
 import type { Destinations, Route } from './types'
 
@@ -19,4 +19,22 @@ export function destinationList(options: Destinations, field: keyof Route, choos
     list.append(choice)
   }
   return list
+}
+
+export function pickDestination(options: Destinations, select: (route: Route) => void, back?: () => void, folder?: string) {
+  function providers(project: string, previous?: () => void) {
+    function start(provider: string) {
+      dialog.close()
+      select({ provider, project })
+    }
+    if (options.providers.length === 1) return start(options.provider)
+    nestedSheet('New chat in ' + projectLabel(project), previous, destinationList(options, 'provider', start))
+  }
+
+  if (folder || options.projects.length === 1) return providers(folder || options.projects[0], back)
+  function projects() {
+    const list = destinationList(options, 'project', project => providers(project, projects), options.providers.length > 1)
+    nestedSheet('New chat', back, list)
+  }
+  projects()
 }
