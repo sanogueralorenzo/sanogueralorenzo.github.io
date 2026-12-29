@@ -1,7 +1,7 @@
 import { ArrowUp, AudioLines, X, createElement } from 'lucide'
 import { clock } from './clock'
 import { api } from '../connection'
-import { button, el } from '../ui'
+import { button, el, motion } from '../ui'
 import { waveform } from './waveform'
 
 export type Recording = { mode: 'dictate' | 'attach'; destination?: string }
@@ -34,8 +34,8 @@ export async function record(
     if (signal.aborted) return
     const recorder = new MediaRecorder(stream, { mimeType: type })
     const meter = el('time')
-    const wave = el('canvas')
-    wave.setAttribute('aria-hidden', 'true')
+    const wave = motion.matches ? el('canvas') : undefined
+    wave?.setAttribute('aria-hidden', 'true')
     function stop(submit = false) {
       if (recorder.state === 'inactive') return
       send = submit
@@ -52,8 +52,8 @@ export async function record(
       finish.title = 'Send dictation to ' + destination
       finish.ariaDescription = destination
     }
-    bar.replaceChildren(cancel, wave, meter, finish)
-    const stopWaveform = waveform(stream, wave)
+    bar.replaceChildren(cancel, wave ?? status('Recording'), meter, finish)
+    const stopWaveform = wave && waveform(stream, wave)
     const timer = clock(meter, stop)
     await new Promise<void>((resolve, reject) => {
       recorder.ondataavailable = (e) => parts.push(e.data)

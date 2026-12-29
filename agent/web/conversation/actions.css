@@ -40,7 +40,6 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
 }
 .bubble[inert]:has(> .swipe-feedback) > :not(.swipe-feedback) {
   opacity: 0;
-  transition: opacity 100ms ease-out;
 }
 .swiping > :not(.swipe-feedback) {
   opacity: 0.35;
@@ -97,6 +96,20 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
 .swipe-action.ready svg {
   color: var(--paper);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .compact:is(:hover, :focus-within) :is(.card-mic, .card-archive) {
+    animation: fade-in var(--feedback);
+  }
+  .bubble:has(> .swipe-feedback) > :not(.swipe-feedback) {
+    transition: opacity var(--feedback);
+  }
+  .swipe-action.ready .swipe-badge {
+    animation: swipe-ready 240ms ease-out;
+  }
+}
+@keyframes swipe-ready {
+  40% { scale: 1.08; }
+}
 .archive-notice {
   order: -1;
   flex: none;
@@ -146,7 +159,11 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
   border-radius: 50%;
   background: conic-gradient(var(--accent) var(--remaining), var(--edge) 0);
   mask: radial-gradient(closest-side, transparent 84%, black 90%);
-  animation: countdown 5s linear forwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .archive-timer::before {
+    animation: countdown var(--undo-duration) steps(60) forwards;
+  }
 }
 @keyframes countdown {
   to { --remaining: 0%; }

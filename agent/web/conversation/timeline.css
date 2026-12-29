@@ -40,8 +40,8 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bubble {
-    transition: opacity 120ms ease;
+  .bubble.compact {
+    transition: opacity var(--feedback);
   }
 }
 .compact .card-title {

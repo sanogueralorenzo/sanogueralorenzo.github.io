@@ -16,10 +16,12 @@
   justify-content: center;
   align-items: center;
   gap: 8px;
-  margin-right: calc(var(--hit) + 6px);
   color: var(--sub);
   font-size: var(--label);
   font-weight: 500;
+}
+.record-status:last-child {
+  margin-right: calc(var(--hit) + 6px);
 }
 .record-status svg {
   stroke-width: 2;
@@ -28,7 +30,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .record-status,
   #record canvas {
-    animation: voice-in 160ms ease-out;
+    animation: fade-in var(--feedback);
   }
   .record-status path {
     transform-origin: center;
@@ -40,9 +42,6 @@
   .record-status path:nth-child(3n) {
     animation-delay: -400ms;
   }
-}
-@keyframes voice-in {
-  from { opacity: 0; }
 }
 @keyframes voice-level {
   from { transform: scaleY(0.38); }

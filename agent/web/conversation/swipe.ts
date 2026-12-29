@@ -1,7 +1,7 @@
 import { Archive, Mic, createElement } from 'lucide'
 import type { Card } from '../chats/types'
 import { currentDraft } from '../composer/drafts'
-import { $, button, el } from '../ui'
+import { $, button, el, motion } from '../ui'
 import { dictateTo } from '../voice/card'
 import { archive } from './archive'
 
@@ -10,7 +10,6 @@ const deadZone = 9
 const threshold = 120
 const fullCover = threshold * 0.9
 const ease = 'cubic-bezier(0.22, 0.7, 0.32, 1)'
-const motion = matchMedia('(prefers-reduced-motion: no-preference)')
 
 export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
   const name = row.title || row.project
@@ -72,13 +71,7 @@ function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElem
       overlay.classList.toggle('left', target === mic)
       badge.replaceChildren(createElement(target === mic ? Mic : Archive))
     }
-    const ready = travel >= threshold
-    if (overlay.classList.contains('ready') !== ready) {
-      overlay.classList.toggle('ready', ready)
-      for (const animation of badge.getAnimations()) animation.cancel()
-      if (ready && motion.matches)
-        badge.animate({ scale: [0.9, 1.1, 1] }, { duration: 260, easing: ease })
-    }
+    overlay.classList.toggle('ready', travel >= threshold)
     overlay.style.width = Math.min(1, travel / fullCover) * 100 + '%'
     overlay.style.setProperty('--swipe-progress', String(Math.min(1, travel / threshold)))
   }

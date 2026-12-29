@@ -113,8 +113,10 @@ async function voice(mode: Mode) {
   const owner = currentDraft()
   if (owner.sending) return
   dialog.close()
-  owner.recording = true
-  draftChanged()
+  function recordingChanged(active: boolean) {
+    owner.recording = active
+    if (owner === currentDraft()) draftChanged()
+  }
   try {
     const result = await capture(mode === 'call' ? {
       mode,
@@ -125,7 +127,7 @@ async function voice(mode: Mode) {
         saveDraft()
         targetChanged()
       },
-    } : { mode })
+    } : { mode }, recordingChanged)
     if (!result) return
     if (result instanceof File) return files.attach(result, owner)
     owner.edit({ text: [owner.message.text.trimEnd(), result.text].filter(Boolean).join(' ') })
@@ -135,9 +137,6 @@ async function voice(mode: Mode) {
     if (result.send) await submit()
   } catch (error) {
     toast(error)
-  } finally {
-    owner.recording = false
-    if (owner === currentDraft()) draftChanged()
   }
 }
 export async function initComposer(share: string | null, onTarget: () => void, onDraft: () => void) {

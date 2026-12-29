@@ -11,7 +11,7 @@ export function endCall() {
   if (active?.mode === 'call') active.controller.abort()
 }
 
-export async function capture(target: Capture) {
+export async function capture(target: Capture, onActiveChange?: (active: boolean) => void) {
   const { mode } = target
   if (active) return
   if (!navigator.mediaDevices?.getUserMedia)
@@ -31,6 +31,7 @@ export async function capture(target: Capture) {
     bar.hidden = true
     bar.replaceChildren()
     compose.hidden = false
+    onActiveChange?.(false)
   }
   let capturing = true
   function hide() {
@@ -44,6 +45,7 @@ export async function capture(target: Capture) {
   }, { signal })
   window.addEventListener('pagehide', hide, { signal })
   try {
+    onActiveChange?.(true)
     if (mode === 'call') return await call(target, bar, controller)
     return await record(target, bar, controller, () => {
       capturing = false

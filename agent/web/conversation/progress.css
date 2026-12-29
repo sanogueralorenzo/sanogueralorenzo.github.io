@@ -45,6 +45,9 @@
   .work-text {
     animation: pulse 2.4s ease-in-out infinite;
   }
+  .progress summary svg {
+    transition: transform var(--feedback);
+  }
 }
 @keyframes pulse {
   50% { opacity: 0.72; }

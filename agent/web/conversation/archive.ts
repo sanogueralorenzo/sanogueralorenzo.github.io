@@ -4,7 +4,9 @@ import type { Card } from '../chats/types'
 import { replyTo } from '../composer'
 import { currentDraft, hasDraft, selectedSession } from '../composer/drafts'
 import { api } from '../connection'
-import { $, button, dialog, el, nestedSheet, toast } from '../ui'
+import { $, button, dialog, el, motion, nestedSheet, toast } from '../ui'
+
+const undoDuration = 5000
 
 function collapse(card: HTMLElement, duration: number) {
   const { height, marginTop, paddingTop, paddingBottom } = getComputedStyle(card)
@@ -40,6 +42,7 @@ function showUndo(row: Card, selected: boolean) {
   const notice = el('div', 'archive-notice')
   notice.setAttribute('role', 'status')
   const timer = el('div', 'archive-timer')
+  timer.style.setProperty('--undo-duration', undoDuration + 'ms')
   timer.setAttribute('role', 'img')
   timer.ariaLabel = 'Archived'
   timer.append(createElement(Archive))
@@ -51,20 +54,19 @@ function showUndo(row: Card, selected: boolean) {
   undo.ariaDescription = 'Restore ' + title
   notice.append(timer, el('span', '', title), undo)
 
-  const animate = matchMedia('(prefers-reduced-motion: no-preference)').matches
-  const frames = [{ height: '0px', opacity: 0 }, { height: '44px', opacity: 1 }]
+  const frames = [{ height: '0px', opacity: 0 }, { height: 'var(--control)', opacity: 1 }]
   const previous = $('#dock .archive-notice')
   if (previous) previous.replaceWith(notice)
   else {
     $('#dock').append(notice)
-    if (animate) notice.animate(frames, { duration: 180, easing: 'ease-out' })
+    if (motion.matches) notice.animate(frames, { duration: 160, easing: 'ease-out' })
   }
-  const timeout = window.setTimeout(dismiss, 5000)
+  const timeout = window.setTimeout(dismiss, undoDuration)
   function dismiss() {
     clearTimeout(timeout)
-    if (!notice.isConnected) return
+    if (!notice.isConnected || notice.inert) return
     notice.inert = true
-    if (!animate) return notice.remove()
+    if (!motion.matches) return notice.remove()
     notice.animate(frames, { duration: 160, direction: 'reverse', easing: 'ease-out', fill: 'forwards' })
       .onfinish = () => notice.remove()
   }
