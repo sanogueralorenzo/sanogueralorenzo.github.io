@@ -8,33 +8,13 @@
   overflow-y: auto;
   scrollbar-width: thin;
   background: var(--muted);
-  border-radius: 25px;
+  border-radius: 27px;
   box-shadow: 0 3px 14px var(--lift);
-}
-#new-chat {
-  grid-area: 2 / 2;
-  align-self: end;
-  width: 50px;
-  height: 50px;
-  margin-left: 8px;
-  border-radius: 50%;
-  background: light-dark(#08796b, #72dfc5);
-  color: var(--paper);
-  box-shadow: 0 3px 14px var(--lift);
-}
-#new-chat:focus-visible {
-  outline-offset: 2px;
-}
-#dock:has(#compose[hidden]) + #new-chat {
-  display: none;
 }
 #dock:has(#queue-edit) #file {
   display: none;
 }
 @media (hover: hover) {
-  #new-chat:hover {
-    filter: brightness(0.92);
-  }
   #file button:enabled:hover,
   .attachments button:enabled:hover {
     background-color: var(--edge);
@@ -44,8 +24,8 @@
   --hit: 44px;
   order: -1;
   border: 1px solid var(--edge);
-  border-radius: inherit;
-  padding: 2px 4px;
+  border-radius: 27px;
+  padding: 4px 6px;
   background: var(--paper);
 }
 #composer:focus-within {
@@ -142,7 +122,6 @@
 }
 #attachment-actions {
   width: min(252px, calc(100% - 24px));
-  max-width: anchor-size(width);
   inset-inline: auto 12px;
   right: anchor(right);
 }

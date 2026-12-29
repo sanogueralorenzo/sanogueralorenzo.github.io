@@ -198,7 +198,7 @@ footer {
   position: relative;
   display: grid;
   min-height: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   padding: 7px 12px calc(10px + env(safe-area-inset-bottom));
 }
