@@ -1,6 +1,9 @@
+from contextlib import suppress
 import json
 import os
 import signal
+import subprocess
+from threading import Thread, Timer
 from typing import IO
 
 from errors import HookError, classify
@@ -11,7 +14,42 @@ def timeout(*_) -> None:
     raise HookError("timeout", "Codex")
 
 
-def read_turn(stream: IO[bytes], session: str | None) -> Reply:
+def rename(thread: str, title: str) -> None:
+    with suppress(OSError, ValueError), subprocess.Popen(
+        ["codex", "app-server", "--stdio"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    ) as server:
+        stdin, stdout = server.stdin, server.stdout
+        assert stdin and stdout
+
+        def send(message: dict) -> None:
+            stdin.write(json.dumps(message).encode() + b"\n")
+            stdin.flush()
+
+        timer = Timer(5, server.kill)
+        timer.start()
+        try:
+            client = {"name": "agent-bridge", "version": "1"}
+            send({"id": 1, "method": "initialize", "params": {"clientInfo": client}})
+            while line := stdout.readline(LIMIT + 1):
+                if len(line) > LIMIT:
+                    break
+                match json.loads(line):
+                    case {"id": 1, "result": _}:
+                        send({"method": "initialized"})
+                        params = {"threadId": thread, "name": title}
+                        send({"id": 2, "method": "thread/name/set", "params": params})
+                    case {"id": 2} | {"id": 1, "error": _}:
+                        break
+        finally:
+            stdin.close()
+            server.wait()
+            timer.cancel()
+
+
+def read_turn(stream: IO[bytes], session: str | None, title: str | None) -> Reply:
     thread = None
     answer = None
     failure = None
@@ -27,6 +65,9 @@ def read_turn(stream: IO[bytes], session: str | None) -> Reply:
                 validate_session("Codex", value, session)
                 thread = value
                 print(json.dumps({"type": "session", "session_id": thread}), flush=True)
+                if title:
+                    with suppress(RuntimeError):
+                        Thread(target=rename, args=(thread, title), daemon=True).start()
             case {"type": "turn.started"}:
                 if not thread or started:
                     raise HookError("invalid_response", "Codex")
@@ -56,7 +97,7 @@ def read_turn(stream: IO[bytes], session: str | None) -> Reply:
     return Reply(thread, answer)
 
 
-def run(session: str | None) -> Reply:
+def run(session: str | None, title: str | None) -> Reply:
     command = ["codex", "exec", "-C", os.getcwd(), "--json", "--skip-git-repo-check"]
     if session is not None:
         if not is_uuid(session):
@@ -68,7 +109,7 @@ def run(session: str | None) -> Reply:
         assert process.stdout is not None
         signal.alarm(30)
         try:
-            return read_turn(process.stdout, session)
+            return read_turn(process.stdout, session, title)
         finally:
             signal.alarm(0)
 

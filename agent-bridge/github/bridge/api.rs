@@ -78,6 +78,7 @@ impl Review {
 
 #[derive(Deserialize)]
 pub struct Pull {
+    pub title: Option<String>,
     pub head: Head,
 }
 

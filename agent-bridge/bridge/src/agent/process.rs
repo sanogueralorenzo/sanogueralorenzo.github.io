@@ -138,6 +138,7 @@ pub async fn execute(
     prompt: String,
     workspace: &Path,
     session: Option<&str>,
+    title: Option<&str>,
     cancel: &Cancel,
     mut checkpoint: impl FnMut(&str) -> WorkResult<()>,
 ) -> WorkResult<Reply> {
@@ -170,6 +171,13 @@ pub async fn execute(
         }) {
             cmd.env_remove(key);
         }
+    }
+    if session.is_none()
+        && let Some(title) = title.map(str::trim)
+        && !title.is_empty()
+        && !title.contains(char::is_control)
+    {
+        cmd.env("AGENT_BRIDGE_SESSION_TITLE", title);
     }
     unsafe {
         cmd.pre_exec(|| {

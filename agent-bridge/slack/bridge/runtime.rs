@@ -316,6 +316,7 @@ impl Runtime {
             worktree.prompt(prompt),
             &worktree.directory,
             conversation.resume().map(|s| s.session_id.as_str()),
+            None,
             cancel,
             |returned| {
                 self.inner

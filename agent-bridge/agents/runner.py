@@ -1,6 +1,7 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 import json
+import os
 import subprocess
 import sys
 from threading import Thread
@@ -95,12 +96,13 @@ def reply(provider: str, response: Reply, expected: str | None) -> None:
     print(json.dumps(result))
 
 
-def main(provider: str, run: Callable[[str | None], Reply]) -> None:
+def main(provider: str, run: Callable[[str | None, str | None], Reply]) -> None:
     try:
         if len(sys.argv) > 2:
             raise HookError("invalid_response", provider)
         session = sys.argv[1] if len(sys.argv) == 2 else None
-        reply(provider, run(session), session)
+        title = os.environ.pop("AGENT_BRIDGE_SESSION_TITLE", None)
+        reply(provider, run(session, title if session is None else None), session)
     except OSError:
         raise SystemExit(report(HookError("command_failed", provider), provider))
     except (ValueError, KeyError, TypeError, RuntimeError) as error:

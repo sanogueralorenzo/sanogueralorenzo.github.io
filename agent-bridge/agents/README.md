@@ -7,7 +7,8 @@ case-insensitive. Changing a command starts a new session.
 Each command has `start` and `resume` argument arrays. Use `{session_id}` as a complete
 argument in `resume` only. Arguments run directly,
 without a shell, in the selected project directory. The prompt arrives on stdin
-for both new and resumed requests.
+for both new and resumed requests. For new GitHub sessions, the bridge passes
+the PR title in `AGENT_BRIDGE_SESSION_TITLE`.
 
 On stdout, return one JSON line:
 

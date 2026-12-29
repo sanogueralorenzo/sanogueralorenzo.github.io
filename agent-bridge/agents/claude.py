@@ -4,10 +4,12 @@ from errors import HookError, classify
 from runner import LIMIT, Reply, main, runner
 
 
-def run(session: str | None) -> Reply:
+def run(session: str | None, title: str | None) -> Reply:
     command = ["claude", "-p", "--output-format", "json"]
     if session is not None:
         command.extend(["--resume", session])
+    elif title:
+        command.extend(["--name", title])
     with runner("Claude", command) as process:
         assert process.stdout is not None
         data = process.stdout.read(LIMIT + 1)

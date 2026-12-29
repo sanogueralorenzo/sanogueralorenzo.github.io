@@ -221,6 +221,7 @@ impl Runner {
             for (keyword, key) in pending.agents {
                 let job = Request {
                     event,
+                    title: pull.title.as_deref(),
                     worktree: &worktree,
                     comment,
                     history: context,
@@ -254,6 +255,7 @@ impl Runner {
             job.worktree.prompt(prompt),
             &job.worktree.directory,
             previous.id.as_deref(),
+            job.title,
             &self.cancel,
             |id| {
                 session::checkpoint(&self.db.lock().unwrap(), key, id)
@@ -318,6 +320,7 @@ impl Runner {
 
 struct Request<'a> {
     event: &'a Event,
+    title: Option<&'a str>,
     worktree: &'a git::Worktree,
     comment: &'a api::Comment,
     history: &'a [api::Comment],
