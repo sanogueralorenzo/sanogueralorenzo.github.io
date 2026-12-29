@@ -14,15 +14,6 @@ export async function showReference(id: string, quote = '') {
   sheet('Earlier message', el('p', '', source.text), markdown(source.answer, id))
 }
 
-function disclosure(text: string) {
-  const details = el('details', 'prompt')
-  const summary = el('summary')
-  summary.ariaDescription = 'Your message'
-  summary.append(el('span', '', text))
-  details.append(summary)
-  return details
-}
-
 function appendLinks(media: HTMLElement, text: string) {
   marked.walkTokens(marked.lexer(text), token => {
     if (token.type !== 'link' && token.type !== 'image') return
@@ -36,39 +27,42 @@ export function appendPrompt(article: HTMLElement, row: Row, parent?: Row, previ
     if (previous) article.append(...previous.querySelectorAll(':scope > :is(.prompt, .prompt-media)'))
     return
   }
-  const old = previous?.querySelectorAll<HTMLDetailsElement>(':scope > .prompt')
-  const { id, text, file, images, quote, uploadExtension } = row
+  const { id, text, file, images, quote, uploadExtension, steers } = row
   const attached = !!file || !!uploadExtension || images.includes('upload')
-  const hasPrompt = !!(text || attached || quote || row.parent)
-  if (hasPrompt) {
-    const prompt = disclosure(text || file || (attached ? 'Image' : 'Earlier message'))
-    prompt.open = old?.[0]?.open ?? false
-    if (attached) prompt.firstElementChild!.append(createElement(Paperclip))
-    if (quote || row.parent) {
-      const reference = button(
-        previewText(quote || parent?.answer || parent?.text || 'Earlier message'),
-        () => showReference(row.parent, quote),
-      )
-      reference.className = 'reference'
-      reference.prepend(el('strong', '', quote === parent?.text ? 'You · ' : 'Agent · '))
-      prompt.append(reference)
-    }
-    article.append(prompt)
-    const existing = previous?.querySelector<HTMLElement>(':scope > .prompt-media')
-    const media = existing || el('div', 'prompt-media')
-    if (uploadExtension) {
-      const kind = mediaKind('.' + uploadExtension)
-      const target = kind ? media : prompt
-      if (!target.querySelector('.attachment'))
-        target.append(old?.[0]?.querySelector('.attachment') || fileLink(id, '', file, kind))
-    } else if (text && file) prompt.append(el('small', '', file))
-    appendImages(media, row, 'upload')
-    if (!existing && text.includes('https://')) appendLinks(media, text)
-    if (media.childElementCount) article.append(media)
+  const original = text || file || (attached ? 'Image' : quote || row.parent ? 'Earlier message' : '')
+  if (!original && !steers.length) return
+
+  const old = previous?.querySelector<HTMLDetailsElement>(':scope > .prompt')
+  const prompt = el('details', 'prompt')
+  prompt.open = old?.open ?? false
+  const summary = el('summary')
+  summary.ariaDescription = steers.length ? 'Your messages' : 'Your message'
+  const lines = el('span', 'prompt-text')
+  if (original) lines.append(el('span', '', original))
+  for (const steer of steers) lines.append(el('span', '', steer))
+  summary.append(lines)
+  if (attached) summary.append(createElement(Paperclip))
+  prompt.append(summary)
+  article.append(prompt)
+
+  if (quote || row.parent) {
+    const reference = button(
+      previewText(quote || parent?.answer || parent?.text || 'Earlier message'),
+      () => showReference(row.parent, quote),
+    )
+    reference.className = 'reference'
+    reference.prepend(el('strong', '', quote === parent?.text ? 'You · ' : 'Agent · '))
+    prompt.append(reference)
   }
-  for (const [index, steer] of row.steers.entries()) {
-    const prompt = disclosure(steer)
-    prompt.open = old?.[hasPrompt ? index + 1 : index]?.open ?? false
-    article.append(prompt)
-  }
+  const existing = previous?.querySelector<HTMLElement>(':scope > .prompt-media')
+  const media = existing || el('div', 'prompt-media')
+  if (uploadExtension) {
+    const kind = mediaKind('.' + uploadExtension)
+    const target = kind ? media : prompt
+    if (!target.querySelector('.attachment'))
+      target.append(old?.querySelector('.attachment') || fileLink(id, '', file, kind))
+  } else if (text && file) prompt.append(el('small', '', file))
+  appendImages(media, row, 'upload')
+  if (!existing && text.includes('https://')) appendLinks(media, text)
+  if (media.childElementCount) article.append(media)
 }

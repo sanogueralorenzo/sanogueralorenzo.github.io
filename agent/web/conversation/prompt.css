@@ -12,17 +12,20 @@
   padding-block: 6px;
   cursor: pointer;
 }
-.prompt summary span {
+.prompt-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
   border-left: 3px solid var(--accent);
   padding-left: 10px;
 }
-.prompt:not([open]) summary span {
+.prompt:not([open]) .prompt-text > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.prompt[open] summary span {
+.prompt[open] .prompt-text {
   white-space: pre-wrap;
   user-select: text;
 }
