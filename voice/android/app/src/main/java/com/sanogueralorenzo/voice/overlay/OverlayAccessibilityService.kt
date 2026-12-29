@@ -30,8 +30,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal enum class MicState { IDLE, RECORDING, PROCESSING }
-
 class OverlayAccessibilityService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val graph by lazy { (application as VoiceApp).appGraph }
@@ -114,9 +112,9 @@ class OverlayAccessibilityService : AccessibilityService() {
         hideJob?.cancel()
         hideJob = null
         window.show(repository.currentConfig(), when {
-            recording != null -> MicState.RECORDING
-            processing != null -> MicState.PROCESSING
-            else -> MicState.IDLE
+            recording != null -> "Finish dictation. Hold to shorten."
+            processing != null -> "Cancel dictation"
+            else -> "Voice dictation"
         })
     }
 

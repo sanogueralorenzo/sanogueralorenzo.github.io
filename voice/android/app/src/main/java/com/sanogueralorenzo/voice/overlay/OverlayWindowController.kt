@@ -1,18 +1,16 @@
 package com.sanogueralorenzo.voice.overlay
 
 import android.accessibilityservice.AccessibilityService
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityWindowInfo
-import android.widget.TextView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -27,15 +25,14 @@ internal class OverlayWindowController(
     private val windowManager: WindowManager
         get() = service.getSystemService(AccessibilityService.WINDOW_SERVICE) as WindowManager
 
-    private var currentState = MicState.IDLE
-    private var view: TextView? = null
+    private var view: View? = null
     private var params: WindowManager.LayoutParams? = null
 
     fun observeSettings(scope: CoroutineScope) {
         scope.launch {
             repository.bubbleSizeDpFlow().collectLatest { sizeDp ->
-                if (view != null && params != null) {
-                    show(repository.currentConfig().copy(bubbleSizeDp = sizeDp), currentState)
+                view?.contentDescription?.let { description ->
+                    show(repository.currentConfig().copy(bubbleSizeDp = sizeDp), description)
                 }
             }
         }
@@ -51,8 +48,7 @@ internal class OverlayWindowController(
         }
     }
 
-    fun show(config: OverlayConfig, state: MicState) {
-        currentState = state
+    fun show(config: OverlayConfig, description: CharSequence) {
         val bubbleSizePx = dpToPx(config.bubbleSizeDp)
         val configuredPosition = if (config.hasCustomBubblePosition) {
             config.bubbleX to config.bubbleY
@@ -74,7 +70,12 @@ internal class OverlayWindowController(
 
         val currentView = view
         if (currentView == null) {
-            val bubble = buildView()
+            val bubble = View(service).apply {
+                contentDescription = description
+                isHapticFeedbackEnabled = false
+                setOnClickListener { onTap() }
+                setOnLongClickListener { onLongPress() }
+            }
             val layoutParams = WindowManager.LayoutParams(
                 bubbleSizePx,
                 bubbleSizePx,
@@ -96,7 +97,6 @@ internal class OverlayWindowController(
             windowManager.addView(bubble, layoutParams)
             view = bubble
             params = layoutParams
-            updateVisual(bubble)
             return
         }
 
@@ -113,12 +113,11 @@ internal class OverlayWindowController(
             layoutParams.y = safePosition.second
             windowManager.updateViewLayout(currentView, layoutParams)
         }
-        updateVisual(currentView)
+        currentView.contentDescription = description
     }
 
     fun hide() {
         view?.let { bubble ->
-            bubble.animate().cancel()
             runCatching { windowManager.removeView(bubble) }
         }
         view = null
@@ -184,42 +183,6 @@ internal class OverlayWindowController(
             @Suppress("DEPRECATION")
             Point().also { point -> windowManager.defaultDisplay.getRealSize(point) }
         }
-    }
-
-    private fun buildView(): TextView {
-        return TextView(service).apply {
-            text = ""
-            textSize = 24f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.TRANSPARENT)
-                setStroke(dpToPx(2), Color.TRANSPARENT)
-            }
-            elevation = 0f
-            setOnClickListener { onTap() }
-            setOnLongClickListener { onLongPress() }
-        }
-    }
-
-    private fun updateVisual(bubble: TextView) {
-        val background = bubble.background as? GradientDrawable ?: return
-        val active = currentState != MicState.IDLE
-        background.setColor(if (active) Color.rgb(23, 28, 36) else Color.TRANSPARENT)
-        bubble.text = when (currentState) {
-            MicState.IDLE -> ""
-            MicState.RECORDING -> "■"
-            MicState.PROCESSING -> "…"
-        }
-        bubble.contentDescription = when (currentState) {
-            MicState.IDLE -> "Voice dictation"
-            MicState.RECORDING -> "Finish dictation. Hold to shorten."
-            MicState.PROCESSING -> "Cancel dictation"
-        }
-        bubble.setTextColor(if (currentState == MicState.RECORDING) Color.rgb(255, 106, 106) else Color.WHITE)
-        bubble.gravity = Gravity.CENTER
-        bubble.setPadding(0, 0, 0, 0)
     }
 
     private fun dpToPx(dp: Int): Int {
