@@ -85,9 +85,8 @@ export function startChats(params: URLSearchParams) {
     if (removed) {
       historyDialog.close()
       if (!hasDraft(previous.session)) {
-        feed.render(data, undefined, previous, false)
-        allChats()
-        currentDraft().fallbackFor = previous.session
+        const last = feed.render(data, undefined, previous, false)
+        if (!last || !replyTo(last, { focus: false })) allChats()
         return
       }
       toast('Chat archived on another device. Select a chat for your draft.')

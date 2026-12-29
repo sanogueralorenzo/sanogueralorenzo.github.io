@@ -46,8 +46,8 @@ function showUndo(row: Card, selected: boolean) {
   const undo = button('Undo', async () => {
     await api('unarchive', { key: row.session })
     dismiss()
-    if (selected && currentDraft().fallbackFor === row.session)
-      replyTo(row.session, { focus: false })
+    const { text, file } = currentDraft().message
+    if (selected && !text && !file) replyTo(row.session, { focus: false })
   })
   undo.ariaDescription = 'Restore ' + title
   notice.append(timer, el('span', '', title), undo)

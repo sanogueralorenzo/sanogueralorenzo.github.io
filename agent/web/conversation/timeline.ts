@@ -78,12 +78,14 @@ export function timeline(openHistory: () => void) {
     }
     root.hidden = false
     showConversation()
-    const newest = cards.at(-1)?.node.querySelector<HTMLElement>(':scope.current > article:has(> .answer:not(.working))')
+    const last = cards.at(-1)
+    const newest = last?.node.querySelector<HTMLElement>(':scope.current > article:has(> .answer:not(.working))')
     if (follow) followLatest(newest?.id !== lastReply ? newest : null)
     if (reveal) root.querySelector('.current > .source')?.scrollIntoView({ block: 'nearest' })
     if (!follow || reveal) updateScroll()
     lastReply = newest?.id
     read()
+    return last?.row.session
   }
 
   function render(data: Partial<Updates>, current: Row | undefined, previous: Row | undefined, force: boolean) {
@@ -101,7 +103,7 @@ export function timeline(openHistory: () => void) {
     if (force && !current) select()
     if (current && (data.current || progress)) expand(current, previous, !!progress)
     const changed = previous?.session !== current?.session
-    if (force || timeline || data.current) layout(changed || (force && !current))
+    if (force || timeline || data.current) return layout(changed || (force && !current))
   }
 
   function clear() {

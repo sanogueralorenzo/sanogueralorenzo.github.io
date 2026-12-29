@@ -10,13 +10,11 @@ type Message = Readonly<{
 
 class Draft {
   constructor(public message: Message) {}
-  fallbackFor?: string
   picking?: boolean
   sending?: string
   recording?: boolean
 
   edit(changes: Partial<Omit<Message, 'request'>>) {
-    this.fallbackFor = undefined
     this.message = { ...this.message, ...changes, request: undefined }
   }
 
