@@ -7,7 +7,7 @@ import { compactCard, selectedCard, showAccounts, updatePreview, type Entry } fr
 import { renderSending, showConversation } from './index'
 import { message } from './messages'
 import { updateProgress } from './progress'
-import { followLatest, updateScroll } from './scroll'
+import { followLatest, revealCard, updateScroll } from './scroll'
 
 function sameHeading(a: Card, b: Card) {
   return a.id === b.id && a.project === b.project && a.title === b.title &&
@@ -81,9 +81,10 @@ export function timeline(openHistory: () => void) {
     showConversation()
     const last = cards.at(-1)
     const newest = last?.node.querySelector<HTMLElement>(':scope.current > article:has(> .answer:not(.working))')
-    if (follow) followLatest(newest?.id !== lastReply ? newest : null)
-    if (reveal) root.querySelector('.current > .source')?.scrollIntoView({ block: 'nearest' })
-    if (!follow || reveal) updateScroll()
+    const selected = reveal && root.querySelector('.current')
+    if (selected) revealCard(selected)
+    else if (follow) followLatest(newest?.id !== lastReply ? newest : null)
+    else updateScroll()
     lastReply = newest?.id
     read()
     return last?.row.session

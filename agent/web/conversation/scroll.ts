@@ -19,6 +19,11 @@ export function bottom() {
   updateScroll()
 }
 
+export function revealCard(card: Element) {
+  card.scrollIntoView({ block: 'start' })
+  updateScroll()
+}
+
 export function followLatest(reply?: HTMLElement | null) {
   bottom()
   if (!reply) return
@@ -32,9 +37,10 @@ export function followLatest(reply?: HTMLElement | null) {
 }
 
 const resize = new ResizeObserver(() => {
-  const expanded = conversation.querySelector('details[open]')
-  if (jump.hidden && !conversation.hidden && !expanded) bottom()
-  else updateScroll()
+  if (!jump.hidden || conversation.hidden || conversation.querySelector('details[open]')) return updateScroll()
+  const card = conversation.querySelector('#timeline > .current')
+  if (card && card.getBoundingClientRect().top >= main.getBoundingClientRect().top) revealCard(card)
+  else bottom()
 })
 resize.observe(main)
 resize.observe(conversation)
