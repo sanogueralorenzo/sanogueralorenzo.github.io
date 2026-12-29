@@ -19,29 +19,25 @@
   color: var(--sub);
   font-size: var(--label);
   font-weight: 500;
-}
-.record-status:last-child {
   margin-right: calc(var(--hit) + 6px);
 }
 .record-status svg {
   stroke-width: 2;
   color: var(--accent);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .record-status,
-  #record canvas {
-    animation: fade-in var(--feedback);
-  }
-  .record-status path {
-    transform-origin: center;
-    animation: voice-level 800ms ease-in-out infinite alternate;
-  }
-  .record-status path:nth-child(even) {
-    animation-delay: -800ms;
-  }
-  .record-status path:nth-child(3n) {
-    animation-delay: -400ms;
-  }
+.record-status,
+#record canvas {
+  animation: fade-in var(--feedback);
+}
+.record-status path {
+  transform-origin: center;
+  animation: voice-level 800ms ease-in-out infinite alternate;
+}
+.record-status path:nth-child(even) {
+  animation-delay: -800ms;
+}
+.record-status path:nth-child(3n) {
+  animation-delay: -400ms;
 }
 @keyframes voice-level {
   from { transform: scaleY(0.38); }
@@ -79,11 +75,7 @@
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  #record:has(.hangup) [role=status]::before {
-    animation: connecting 1.5s infinite;
-  }
+  animation: connecting 1.5s infinite;
 }
 @keyframes connecting {
   50% { opacity: 0.35; }

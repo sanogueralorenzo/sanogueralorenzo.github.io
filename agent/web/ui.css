@@ -238,16 +238,14 @@ dialog::backdrop {
   background: #0104094d;
   backdrop-filter: blur(3px);
 }
-@media (prefers-reduced-motion: no-preference) {
-  #sheet-dialog[open],
-  .composer-menu:popover-open {
-    animation: open-menu 160ms ease-out;
-  }
-  #sheet-dialog[open]::backdrop,
-  #toast,
-  #notice {
-    animation: fade-in var(--feedback);
-  }
+#sheet-dialog[open],
+.composer-menu:popover-open {
+  animation: open-menu 160ms ease-out;
+}
+#sheet-dialog[open]::backdrop,
+#toast,
+#notice {
+  animation: fade-in var(--feedback);
 }
 @keyframes open-menu {
   from { opacity: 0; translate: 0 6px; }

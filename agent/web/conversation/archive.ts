@@ -4,7 +4,7 @@ import type { Card } from '../chats/types'
 import { replyTo } from '../composer'
 import { currentDraft, hasDraft, selectedSession } from '../composer/drafts'
 import { api } from '../connection'
-import { $, button, dialog, el, motion, nestedSheet, toast } from '../ui'
+import { $, button, dialog, el, nestedSheet, toast } from '../ui'
 
 const undoDuration = 5000
 
@@ -20,17 +20,14 @@ function collapse(card: HTMLElement, duration: number) {
 export async function archive(row: Card, card: HTMLElement, activate: () => number) {
   const warning = 'Send or clear your draft before archiving.'
   if (hasDraft(row.session)) return toast(warning)
-  const duration = activate()
-  const animation = duration ? collapse(card, duration) : null
+  const animation = collapse(card, activate())
   const selected = selectedSession() === row.session
   try {
-    if (animation) {
-      await animation.finished
-      if (hasDraft(row.session)) throw Error(warning)
-    }
+    await animation.finished
+    if (hasDraft(row.session)) throw Error(warning)
     await api('archive', { key: row.id })
   } catch (error) {
-    animation?.cancel()
+    animation.cancel()
     card.inert = false
     throw error
   }
@@ -59,14 +56,13 @@ function showUndo(row: Card, selected: boolean) {
   if (previous) previous.replaceWith(notice)
   else {
     $('#dock').append(notice)
-    if (motion.matches) notice.animate(frames, { duration: 160, easing: 'ease-out' })
+    notice.animate(frames, { duration: 160, easing: 'ease-out' })
   }
   const timeout = window.setTimeout(dismiss, undoDuration)
   function dismiss() {
     clearTimeout(timeout)
     if (!notice.isConnected || notice.inert) return
     notice.inert = true
-    if (!motion.matches) return notice.remove()
     notice.animate(frames, { duration: 160, direction: 'reverse', easing: 'ease-out', fill: 'forwards' })
       .onfinish = () => notice.remove()
   }

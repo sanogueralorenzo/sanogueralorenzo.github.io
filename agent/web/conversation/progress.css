@@ -41,7 +41,7 @@
   margin-block: -5px 0;
   width: fit-content;
 }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+@media (forced-colors: none) {
   .work-text {
     animation: pulse 2.4s ease-in-out infinite;
   }

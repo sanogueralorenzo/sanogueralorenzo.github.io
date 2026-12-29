@@ -1,5 +1,4 @@
 import { ArrowLeft, createElement, X, type IconNode } from 'lucide'
-export const motion = matchMedia('(prefers-reduced-motion: no-preference)')
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
 export function el<K extends keyof HTMLElementTagNameMap>(name: K, cls = '', text = '') {

@@ -1,7 +1,7 @@
 import { Archive, Mic, createElement } from 'lucide'
 import type { Card } from '../chats/types'
 import { currentDraft } from '../composer/drafts'
-import { $, button, el, motion } from '../ui'
+import { $, button, el } from '../ui'
 import { dictateTo } from '../voice/card'
 import { archive } from './archive'
 
@@ -14,7 +14,6 @@ const ease = 'cubic-bezier(0.22, 0.7, 0.32, 1)'
 export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
   const name = row.title || row.project
   function activate(origin: HTMLButtonElement) {
-    if (!motion.matches) return 0
     if (!card.querySelector(':scope > .swipe-feedback')) feedback(card, mic, box).commit(origin)
     return duration
   }
@@ -81,12 +80,11 @@ function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElem
     layer.hidden = Math.abs(dx) < deadZone || target.disabled
     card.classList.toggle('swiping', !layer.hidden)
     if (layer.hidden) return
-    if (!action && motion.matches) overlay.animate({ opacity: [0, 1] }, { duration: 100, easing: ease })
+    if (!action) overlay.animate({ opacity: [0, 1] }, { duration: 100, easing: ease })
     draw(target, Math.abs(dx))
   }
 
   function commit(origin?: HTMLButtonElement) {
-    if (!motion.matches) return remove()
     if (origin) {
       draw(origin, threshold)
       const icon = origin.getBoundingClientRect()
@@ -114,10 +112,10 @@ function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElem
       draw(action, threshold)
       commit()
       action.click()
-    } else if (motion.matches) {
+    } else {
       overlay.animate({ translate: action === mic ? '-100%' : '100%' },
         { duration: 150, easing: ease, fill: 'forwards' }).onfinish = remove
-    } else remove()
+    }
   }
   return { show, finish, commit }
 }

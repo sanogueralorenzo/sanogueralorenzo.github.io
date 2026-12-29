@@ -25,6 +25,7 @@
   background: color-mix(in srgb, var(--muted) 64%, var(--paper));
   cursor: pointer;
   opacity: 0.8;
+  transition: opacity var(--feedback);
   padding: 4px 14px;
   text-align: left;
   font-size: var(--meta);
@@ -37,11 +38,6 @@
 @media (hover: hover) {
   .bubble.compact:hover {
     opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .bubble.compact {
-    transition: opacity var(--feedback);
   }
 }
 .compact .card-title {
@@ -67,11 +63,7 @@
   border: 2px solid var(--accent);
   border-right-color: transparent;
   border-radius: 50%;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .card-status .busy {
-    animation: spin 1s linear infinite;
-  }
+  animation: spin 1s linear infinite;
 }
 @keyframes spin {
   to { transform: rotate(1turn); }
