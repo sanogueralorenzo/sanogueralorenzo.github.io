@@ -105,7 +105,10 @@ impl Host {
             (Action::Send, Some(route)) => {
                 (Target::default(), Some(self.config.resolve(route)?), text)
             }
-            (Action::Send, None) if let Some((route, prompt)) = self.config.shortcut(text) => {
+            (Action::Send, None)
+                if input.key.is_empty()
+                    && let Some((route, prompt)) = self.config.shortcut(text) =>
+            {
                 if prompt.is_empty() && input.shared.is_none() {
                     return Ok(Delivery::Route { route });
                 }

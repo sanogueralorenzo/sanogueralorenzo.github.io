@@ -4,7 +4,7 @@ import { bindInput } from './input'
 import { api } from '../connection'
 import type { Route, Row, Thread } from '../chats/types'
 import { projectLabel } from '../chats/labels'
-import { deliver, sharedFile } from '../delivery'
+import { deliver, sharedFile, uncertainDelivery } from '../delivery'
 import { changeRoute, currentDraft, finishSend, inTimeline, switchDraft } from './drafts'
 import { restoreFile, saveDraft } from './storage'
 import { capture, endCall, type Mode } from '../voice'
@@ -109,12 +109,7 @@ async function submit() {
     targetChanged()
   } catch (e) {
     toast(e)
-    if (
-      !(e instanceof TypeError) &&
-      !(e instanceof DOMException) &&
-      !(e instanceof Error && e.message.startsWith('Delivery unconfirmed'))
-    )
-      owner.clearRequest()
+    if (!uncertainDelivery(e)) owner.clearRequest()
   } finally {
     if (owner.sending) {
       owner.sending = undefined
@@ -129,7 +124,8 @@ async function voice(mode: Mode) {
   owner.recording = true
   draftChanged()
   try {
-    const result = await capture(mode, {
+    const result = await capture(mode === 'call' ? {
+      mode,
       session: owner.message.session,
       route: owner.message.route,
       onStart(session) {
@@ -137,7 +133,7 @@ async function voice(mode: Mode) {
         saveDraft()
         targetChanged()
       },
-    })
+    } : { mode })
     if (!result) return
     if (result instanceof File) return files.attach(result, owner)
     owner.edit({ text: [owner.message.text.trimEnd(), result.text].filter(Boolean).join(' ') })

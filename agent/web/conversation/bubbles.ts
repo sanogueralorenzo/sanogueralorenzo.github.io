@@ -1,10 +1,11 @@
-import { Square } from 'lucide'
+import { Mic, Square } from 'lucide'
 import { projectLabel, providerBadge, threadName } from '../chats/labels'
 import type { Card } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
 import { api } from '../connection'
 import { button, el } from '../ui'
+import { dictateTo } from '../voice/card'
 import { previewText } from './format'
 
 function projectInfo(row: Card) {
@@ -35,15 +36,18 @@ export function showAccounts(cards: readonly Entry[]) {
   }
 }
 
-function swipe(node: HTMLElement, session: string) {
+function swipe(node: HTMLElement, row: Card) {
   node.addEventListener('touchstart', event => {
-    if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('.stop'))) return
+    node.ontouchend = null
+    if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('.stop, .card-mic'))) return
     const start = event.touches[0]
     node.ontouchend = end => {
       node.ontouchend = null
       const last = end.changedTouches[0]
-      if (!end.touches.length && last.clientX - start.clientX > 60 &&
-          Math.abs(last.clientY - start.clientY) < 32 && getSelection()?.isCollapsed) replyTo(session, { focus: true })
+      if (end.touches.length || Math.abs(last.clientY - start.clientY) >= 32 || !getSelection()?.isCollapsed) return
+      const distance = last.clientX - start.clientX
+      if (distance > 60) replyTo(row.session, { focus: true })
+      if (distance < -60) void dictateTo(row)
     }
   }, { passive: true })
 }
@@ -78,7 +82,11 @@ export function compactCard(row: Card) {
   const card = el('section', 'bubble compact')
   const select = () => replyTo(session)
   const title = button('', select)
-  card.append(heading(row, title, false))
+  const header = heading(row, title, false)
+  const mic = button('Dictate to ' + (row.title || projectLabel(row.project)), () => dictateTo(row), Mic)
+  mic.className = 'card-mic'
+  header.append(mic)
+  card.append(header)
   if (row.state === 'ready' && row.answer) {
     const preview = previewText(row.answer, 300)
     title.ariaDescription = preview
@@ -87,7 +95,7 @@ export function compactCard(row: Card) {
   card.onclick = event => {
     if (event.target instanceof Element && !event.target.closest('button')) select()
   }
-  swipe(card, session)
+  swipe(card, row)
   return card
 }
 

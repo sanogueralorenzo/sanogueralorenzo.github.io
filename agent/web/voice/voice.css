@@ -7,6 +7,17 @@
 #record {
   min-height: 36px;
 }
+.dictation-target {
+  padding: 4px 14px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--caption);
+  color: var(--sub);
+}
+#composer:has(.dictation-target) #file {
+  display: none;
+}
 #record canvas {
   min-width: 0;
   flex: 1;

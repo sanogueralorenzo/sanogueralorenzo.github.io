@@ -10,6 +10,11 @@ export async function sharedFile(file: File) {
   return { name: file.name, type: file.type || 'text/plain', data }
 }
 
+export function uncertainDelivery(error: unknown) {
+  return error instanceof TypeError || error instanceof DOMException ||
+    (error instanceof Error && error.message.startsWith('Delivery unconfirmed'))
+}
+
 export async function deliver(fields: object, id = crypto.randomUUID() as string) {
   const body = { ...fields, request: id }
   try {

@@ -1,30 +1,34 @@
-import { $ } from '../ui'
+import { $, el } from '../ui'
 import { call, type CallTarget } from './call'
 import { record } from './record'
 
-export type Mode = 'call' | 'dictate' | 'attach'
+type Capture = ({ mode: 'call' } & CallTarget) | { mode: 'dictate' | 'attach'; destination?: string }
+export type Mode = Capture['mode']
 let active: { mode: Mode; controller: AbortController } | undefined
 
 export function endCall() {
   if (active?.mode === 'call') active.controller.abort()
 }
 
-export async function capture(mode: Mode, target: CallTarget) {
+export async function capture(target: Capture) {
+  const { mode } = target
   if (active) return
   if (!navigator.mediaDevices?.getUserMedia)
     throw Error('Voice requires HTTPS and microphone access.')
-  const key = target.session
-  if (mode === 'call' && key && !key.startsWith('codex:') && !key.startsWith('codex-'))
+  if (mode === 'call' && target.session && !target.session.startsWith('codex:') && !target.session.startsWith('codex-'))
     throw Error('Select a Codex chat for live voice.')
   const controller = new AbortController()
   const { signal } = controller
   active = { mode, controller }
   const bar = $('#record')
   const compose = $('#compose')
+  const label = mode !== 'call' && target.destination ? el('div', 'dictation-target', target.destination) : null
+  if (label) bar.before(label)
   compose.hidden = true
   bar.hidden = false
   signal.onabort = () => {
     active = undefined
+    label?.remove()
     bar.hidden = true
     bar.replaceChildren()
     compose.hidden = false

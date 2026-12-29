@@ -51,7 +51,9 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Voice
 
-Tap the microphone to dictate or choose **Call** in **Chats**. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
+Tap the microphone to dictate. To dictate to another card without switching chats or changing your draft, hover and click its microphone or swipe left on the card. Swipe right to select it and type.
+
+Choose **Call** in **Chats** for live voice. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
 
 Run `agent voice` for the latest Codex chat in the current folder or `agent voice <thread-id>` for a specific chat. Press Ctrl+C to hang up. CLI audio requires macOS 14+ with Xcode Command Line Tools or Linux with `pacat` (PulseAudio or PipeWire).
 

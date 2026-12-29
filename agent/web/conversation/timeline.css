@@ -50,6 +50,35 @@
 .compact .card-title:hover {
   background: none;
 }
+.card-mic {
+  visibility: hidden;
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  margin-right: -10px;
+  border: 4px solid transparent;
+  border-radius: 50%;
+  background-clip: padding-box;
+}
+.compact:focus-within .card-mic {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .compact:hover .card-mic {
+    visibility: visible;
+  }
+  .card-mic:enabled:hover {
+    background: var(--edge) padding-box;
+  }
+}
+@media (hover: none) {
+  .compact:not(:focus-within) .card-mic {
+    display: none;
+  }
+}
+body:has(#compose[hidden]) .card-mic {
+  visibility: hidden;
+}
 .card-status {
   display: inline-flex;
   align-items: center;
