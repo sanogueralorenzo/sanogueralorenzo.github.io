@@ -51,7 +51,7 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Voice
 
-Tap the microphone to dictate. To dictate to another card without switching chats or changing your draft, hover and click its microphone or swipe left on the card. Swipe right to select it and type.
+Tap the microphone to dictate. To select another card and start dictating, hover and click its microphone or swipe left on the card. Only the dictation is sent. Your draft and attachment stay in the composer. Swipe right to select a card and type.
 
 Choose **Call** in **Chats** for live voice. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
 

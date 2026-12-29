@@ -69,7 +69,7 @@ export function allChats() {
   openDraft()
 }
 export function replyTo(session: string, { clearText = false, focus = matchMedia('(pointer: fine)').matches } = {}) {
-  if (currentDraft().sending || $('#compose').hidden) return
+  if (currentDraft().sending || $('#compose').hidden) return false
   if (!inTimeline()) {
     switchDraft()
     showDraft()
@@ -79,6 +79,7 @@ export function replyTo(session: string, { clearText = false, focus = matchMedia
   refresh()
   targetChanged()
   if (focus) text.focus({ preventScroll: true })
+  return true
 }
 export function newChat(route: Route) {
   openDraft(route)

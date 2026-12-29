@@ -1,12 +1,12 @@
 import { projectLabel } from '../chats/labels'
 import type { Card } from '../chats/types'
-import { currentDraft } from '../composer/drafts'
+import { replyTo } from '../composer'
 import { deliver, uncertainDelivery } from '../delivery'
-import { $, button, dialog, el, sheet, toast } from '../ui'
+import { button, dialog, el, sheet, toast } from '../ui'
 import { capture } from './index'
 
-export async function dictateTo({ id, project, title }: Card) {
-  if (currentDraft().sending || $('#compose').hidden || document.querySelector(':modal')) return
+export async function dictateTo({ id, session, project, title }: Card) {
+  if (document.querySelector(':modal') || !replyTo(session, { focus: false })) return
   const destination = [projectLabel(project), title].filter(Boolean).join(' · ')
   const result = await capture({ mode: 'dictate', destination }).catch(toast)
   if (!result || result instanceof File) return
