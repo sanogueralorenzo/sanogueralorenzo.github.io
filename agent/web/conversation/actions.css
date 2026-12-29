@@ -30,28 +30,34 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive),
 .swiping .source .card-archive {
   visibility: hidden;
 }
-main:has(.swiping) {
-  overflow-x: hidden;
-}
 .bubble.swiping {
+  --card-surface: var(--muted);
   position: relative;
+  overflow: clip;
   opacity: 1;
 }
-.swipe-action {
+.swiping > :not(.swipe-action) {
+  opacity: 0.45;
+}
+.bubble .swipe-action {
+  --icon-size: 22px;
   position: absolute;
-  left: calc(100% + 6px);
-  top: 0;
-  width: 58px;
-  height: min(100%, 68px);
-  background: var(--accent);
-  color: var(--paper);
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--caption);
+  inset: 0 0 0 auto;
+  width: 64px;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: 0 0 14px 8px var(--card-surface);
+  background: #59636e;
+  color: white;
 }
 .swipe-action.left {
-  left: auto;
-  right: calc(100% + 6px);
+  left: 0;
+  right: auto;
+  background: #0b57d0;
+}
+.swipe-action svg {
+  max-width: 75%;
 }
 .archive-notice {
   grid-area: 1 / 1;

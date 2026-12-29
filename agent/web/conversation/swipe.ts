@@ -4,7 +4,6 @@ import { $, button } from '../ui'
 import { dictateTo } from '../voice/card'
 import { archive } from './archive'
 
-const reveal = 64
 const threshold = 76
 
 export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
@@ -41,27 +40,33 @@ function swipe(card: HTMLElement, start: Touch, mic: HTMLButtonElement, box: HTM
       action = button(dx > 0 ? 'Dictate' : 'Archive', () => {
         close()
         target.click()
-      }, dx > 0 ? Mic : Archive, true)
+      }, dx > 0 ? Mic : Archive)
       action.className = dx > 0 ? 'swipe-action left' : 'swipe-action'
+      const viewport = $('main').getBoundingClientRect()
+      const bounds = card.getBoundingClientRect()
+      action.style.paddingTop = Math.max(0, viewport.top - bounds.top) + 'px'
+      action.style.paddingBottom = Math.max(0, bounds.bottom - viewport.bottom) + 'px'
       card.append(action)
       card.classList.add('swiping')
     }
     event.preventDefault()
     if (action.classList.contains('left') !== (dx > 0)) return close()
-    if (Math.abs(dx) >= threshold) return action.click()
-    card.style.translate = dx + 'px'
+    if (Math.abs(dx) >= threshold) {
+      navigator.vibrate?.(10)
+      return action.click()
+    }
+    action.style.width = Math.abs(dx) + 'px'
   }
   signal.onabort = () => {
     if (!action) return
     action.remove()
     card.classList.remove('swiping')
-    card.style.removeProperty('translate')
   }
   function finish(event: TouchEvent) {
     card.removeEventListener('touchmove', move)
     const dx = distance(event.changedTouches[0])
     if (!action || Math.abs(dx) < 24) return close()
-    card.style.translate = Math.sign(dx) * reveal + 'px'
+    action.style.removeProperty('width')
     document.addEventListener('pointerdown', e => {
       if (!action?.contains(e.target as Node)) close()
     }, { capture: true, signal })
