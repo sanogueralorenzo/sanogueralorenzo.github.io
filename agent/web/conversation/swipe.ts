@@ -4,6 +4,7 @@ import { $, button, el } from '../ui'
 import { dictateTo } from '../voice/card'
 import { archive } from './archive'
 
+const deadZone = 9
 const threshold = 120
 const fullCover = threshold * 0.9
 
@@ -27,32 +28,36 @@ function swipe(card: HTMLElement, start: Touch, mic: HTMLButtonElement, box: HTM
   const controller = new AbortController()
   const { signal } = controller
   const close = () => controller.abort()
-  let gesture: { target: HTMLButtonElement; overlay: HTMLDivElement } | undefined
+  let gesture: { target?: HTMLButtonElement; overlay: HTMLDivElement } | undefined
   const distance = (touch: Touch) => touch.clientX - start.clientX
   function move(event: TouchEvent) {
     if (event.touches.length !== 1 || !getSelection()?.isCollapsed || !event.cancelable) return close()
     const dx = distance(event.touches[0])
-    const dy = event.touches[0].clientY - start.clientY
+    const travel = Math.min(threshold, Math.abs(dx))
+    const target = dx > 0 ? mic : box
     if (!gesture) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return
-      if (Math.abs(dx) < Math.abs(dy) * 1.5) return close()
-      const target = dx > 0 ? mic : box
-      if (target.disabled) return close()
-      const overlay = el('div', dx > 0 ? 'swipe-action left' : 'swipe-action')
+      const vertical = Math.abs(event.touches[0].clientY - start.clientY)
+      if (Math.max(travel, vertical) < deadZone) return
+      if (travel < vertical * 1.5) return close()
+      const overlay = el('div', 'swipe-action')
       overlay.setAttribute('aria-hidden', 'true')
-      overlay.append(createElement(dx > 0 ? Mic : Archive))
-      gesture = { target, overlay }
+      gesture = { overlay }
       const viewport = $('main').getBoundingClientRect()
       const bounds = card.getBoundingClientRect()
       overlay.style.paddingTop = Math.max(0, viewport.top - bounds.top) + 'px'
       overlay.style.paddingBottom = Math.max(0, bounds.bottom - viewport.bottom) + 'px'
       card.append(overlay)
-      card.classList.add('swiping')
     }
     event.preventDefault()
-    const { target, overlay } = gesture
-    const travel = Math.min(threshold, target === mic ? dx : -dx)
-    if (travel <= 0) return close()
+    const { overlay } = gesture
+    overlay.hidden = travel < deadZone || target.disabled
+    card.classList.toggle('swiping', !overlay.hidden)
+    if (overlay.hidden) return
+    if (gesture.target !== target) {
+      gesture.target = target
+      overlay.classList.toggle('left', target === mic)
+      overlay.replaceChildren(createElement(target === mic ? Mic : Archive))
+    }
     overlay.style.width = Math.min(1, travel / fullCover) * 100 + '%'
     const easeOut = 1 - (1 - travel / threshold) ** 2
     overlay.style.setProperty('--swipe-progress', String(easeOut))
@@ -64,7 +69,7 @@ function swipe(card: HTMLElement, start: Touch, mic: HTMLButtonElement, box: HTM
   }
   function finish(event: TouchEvent) {
     close()
-    if (!gesture || event.touches.length || !card.isConnected || $('#compose').hidden) return
+    if (!gesture?.target || gesture.overlay.hidden || event.touches.length || !card.isConnected || $('#compose').hidden) return
     const dx = distance(event.changedTouches[0])
     const travel = gesture.target === mic ? dx : -dx
     if (travel >= threshold) gesture.target.click()
