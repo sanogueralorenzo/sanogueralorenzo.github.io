@@ -36,7 +36,7 @@ export function showAccounts(cards: readonly Entry[]) {
   }
 }
 
-function swipe(node: HTMLElement, row: Card) {
+function swipeToReply(node: HTMLElement, session: string) {
   node.addEventListener('touchstart', event => {
     node.ontouchend = null
     if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('.stop, .card-mic'))) return
@@ -45,9 +45,7 @@ function swipe(node: HTMLElement, row: Card) {
       node.ontouchend = null
       const last = end.changedTouches[0]
       if (end.touches.length || Math.abs(last.clientY - start.clientY) >= 32 || !getSelection()?.isCollapsed) return
-      const distance = last.clientX - start.clientX
-      if (distance > 60) replyTo(row.session, { focus: true })
-      if (distance < -60) void dictateTo(row)
+      if (last.clientX - start.clientX > 60) replyTo(session, { focus: true })
     }
   }, { passive: true })
 }
@@ -95,7 +93,7 @@ export function compactCard(row: Card) {
   card.onclick = event => {
     if (event.target instanceof Element && !event.target.closest('button')) select()
   }
-  swipe(card, row)
+  swipeToReply(card, session)
   return card
 }
 
