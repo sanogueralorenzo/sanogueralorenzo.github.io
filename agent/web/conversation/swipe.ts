@@ -7,6 +7,7 @@ import { archive } from './archive'
 const deadZone = 9
 const threshold = 120
 const fullCover = threshold * 0.9
+const ease = 'cubic-bezier(0.22, 0.7, 0.32, 1)'
 const motion = matchMedia('(prefers-reduced-motion: no-preference)')
 
 export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
@@ -33,7 +34,7 @@ function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElem
   overlay.append(badge)
   layer.append(overlay)
   card.append(layer)
-  if (motion.matches) overlay.animate({ opacity: [0, 1] }, { duration: 90, easing: 'ease-out' })
+  if (motion.matches) overlay.animate({ opacity: [0, 1] }, { duration: 100, easing: ease })
 
   const main = $('main')
   function fit() {
@@ -59,7 +60,7 @@ function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElem
       overlay.classList.toggle('ready', ready)
       for (const animation of badge.getAnimations()) animation.cancel()
       if (ready && motion.matches)
-        badge.animate({ scale: [0.9, 1.12, 1] }, { duration: 210, easing: 'ease-out' })
+        badge.animate({ scale: [0.9, 1.1, 1] }, { duration: 260, easing: ease })
     }
     overlay.style.width = Math.min(1, travel / fullCover) * 100 + '%'
     overlay.style.setProperty('--swipe-progress', String(Math.min(1, travel / threshold)))
@@ -83,21 +84,17 @@ function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElem
     card.classList.remove('swiping')
     if (dx === undefined || !action || layer.hidden) return remove()
     const commit = (action === mic ? dx : -dx) >= threshold
-    if (!motion.matches) {
-      remove()
-      if (commit) action.click()
-      return
-    }
-    if (commit) draw(threshold)
-    const exit = { duration: 150, easing: 'ease-out', fill: 'forwards' } as const
-    const animation = commit
-      ? layer.animate({ opacity: 0 }, { ...exit, delay: 90 })
-      : overlay.animate({ translate: action === mic ? '-100%' : '100%' }, exit)
-    animation.onfinish = () => {
-      remove()
-      if (commit && action === box) box.click()
-    }
-    if (commit && action === mic) mic.click()
+    if (motion.matches) {
+      if (commit) draw(threshold)
+      const animation = commit
+        ? layer.animate([
+            { opacity: 1, offset: 0.4, easing: 'cubic-bezier(0.4, 0, 0.4, 1)' },
+            { opacity: 0 },
+          ], { duration: 350, fill: 'forwards' })
+        : overlay.animate({ translate: action === mic ? '-100%' : '100%' }, { duration: 150, easing: ease, fill: 'forwards' })
+      animation.onfinish = remove
+    } else remove()
+    if (commit) action.click()
   }
   return { show, finish }
 }
