@@ -150,7 +150,6 @@
   padding: 4px 14px 14px;
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-#timeline .bubble > article > .working,
 .reply-preview {
   display: -webkit-box;
   -webkit-line-clamp: 2;
