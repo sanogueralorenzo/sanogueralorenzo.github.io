@@ -53,21 +53,23 @@ function heading(row: Card, title: HTMLElement, current: boolean, prompt?: strin
   title.className = 'card-title'
   const repeated = row.title && prompt?.trimStart().replace(/\s+/g, ' ').startsWith(row.title)
   if (!repeated) title.append(threadName(row.title))
-  const working = row.state === 'working' || row.state === 'reconnecting'
-  if (working || (!current && isUnread(row.session, row.unread))) {
-    const status = el('span', working ? 'card-status busy' : 'card-status')
-    status.setAttribute('role', 'img')
-    status.ariaLabel = status.title = working ? 'Working' : 'Unread'
-    title.append(status)
-  }
   title.append(projectInfo(row))
   header.append(title)
+  const working = row.state === 'working' || row.state === 'reconnecting'
+  if (!working && (current || !isUnread(row.session, row.unread))) return header
+
+  const status = el('span', 'card-status')
+  const indicator = el('span', working ? 'busy' : 'unread-dot')
+  indicator.setAttribute('role', 'img')
+  indicator.ariaLabel = indicator.title = working ? 'Working' : 'Unread'
+  status.append(indicator)
   if (title instanceof HTMLButtonElement && row.state === 'working' && row.canStop && row.turn !== null) {
     const stop = button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
     stop.className = 'stop'
     stop.ariaDescription = row.title || projectLabel(row.project)
-    header.append(stop)
+    status.append(stop)
   }
+  header.append(status)
   return header
 }
 

@@ -29,7 +29,8 @@
   font-size: 13px;
   color: var(--ink);
 }
-.bubble.compact:focus-within {
+.bubble.compact:focus-within,
+.bubble.compact:has(.unread-dot) {
   opacity: 1;
 }
 @media (hover: hover) {
@@ -49,24 +50,47 @@
 .compact .card-title:hover {
   background: none;
 }
-.source .stop {
+.card-status {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 24px;
+  padding-inline: 12px;
+  margin-right: -4px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.card-status .busy {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card-status .busy {
+    animation: spin 1s linear infinite;
+  }
+}
+@keyframes spin {
+  to { transform: rotate(1turn); }
+}
+.card-status .stop {
   --icon-size: 12px;
   width: var(--hit);
   height: var(--hit);
-  margin-right: -10px;
-  flex: none;
+  margin-right: -12px;
   padding: 0;
-  border: 4px solid transparent;
   border-radius: 50%;
-  background-clip: padding-box;
+  background: transparent;
   color: var(--ink);
 }
 .stop svg {
   fill: currentColor;
 }
 @media (hover: hover) {
-  .source .stop:enabled:hover {
-    background: var(--edge) padding-box;
+  .card-status:has(.stop:enabled:hover) {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
   }
 }
 .project-info {
@@ -96,7 +120,10 @@
   color: color-mix(in srgb, var(--sub) 65%, var(--ink));
   overflow-wrap: anywhere;
 }
-.source:has(.card-status) + .reply-preview {
+.source:has(.unread-dot) .thread-name {
+  font-weight: 600;
+}
+.source:has(.unread-dot) + .reply-preview {
   color: var(--ink);
 }
 .bubble + .bubble {
@@ -122,21 +149,6 @@
 .bubble.current {
   padding: 4px 14px 14px;
   box-shadow: inset 0 0 0 1px var(--accent);
-}
-.card-status {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.card-status.busy {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .card-status.busy {
-    animation: pulse 2.4s ease-in-out infinite;
-  }
 }
 #timeline .bubble > article > .working,
 .reply-preview {
