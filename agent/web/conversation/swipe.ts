@@ -58,6 +58,7 @@ function swipe(card: HTMLElement, start: Touch, mic: HTMLButtonElement, box: HTM
       return action.click()
     }
     action.style.width = Math.min(1, travel / fullCover) * 100 + '%'
+    action.style.setProperty('--swipe-progress', String(travel / threshold))
   }
   signal.onabort = () => {
     if (!action) return
@@ -69,6 +70,7 @@ function swipe(card: HTMLElement, start: Touch, mic: HTMLButtonElement, box: HTM
     const dx = distance(event.changedTouches[0])
     if (!action || Math.abs(dx) < 24) return close()
     action.style.removeProperty('width')
+    action.style.removeProperty('--swipe-progress')
     document.addEventListener('pointerdown', e => {
       if (!action?.contains(e.target as Node)) close()
     }, { capture: true, signal })

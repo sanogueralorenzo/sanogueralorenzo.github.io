@@ -40,7 +40,8 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive),
   opacity: 0.45;
 }
 .bubble .swipe-action {
-  --icon-size: 22px;
+  --swipe-progress: 0.2;
+  --icon-size: calc(20px + 20px * var(--swipe-progress));
   position: absolute;
   inset: 0 0 0 auto;
   width: 64px;
@@ -58,6 +59,7 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive),
 }
 .swipe-action svg {
   max-width: 75%;
+  stroke-width: calc(1.6 + 0.8 * var(--swipe-progress));
 }
 .archive-notice {
   grid-area: 1 / 1;
