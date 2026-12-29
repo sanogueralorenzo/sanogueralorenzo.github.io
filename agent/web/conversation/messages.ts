@@ -83,8 +83,6 @@ export function message(row: Row, { parent, prior, previous, sameAnswer, readOnl
     article.append(panel)
   }
   if (!previous) return article
-  const preview = sameAnswer && previous.querySelector(':scope > .reply-preview')
-  if (preview) article.prepend(preview)
   previous.replaceChildren(...article.childNodes)
   return previous
 }

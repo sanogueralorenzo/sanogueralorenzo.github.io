@@ -4,26 +4,12 @@ import { api } from '../connection'
 import type { Row } from '../chats/types'
 import { button, el, sheet } from '../ui'
 import { fileLink } from './files'
-import { markdown } from './format'
+import { markdown, previewText } from './format'
 import { appendImages, mediaKind, mediaLink } from './media'
-
-function previewText(text: string) {
-  const plain = text
-    .replace(/^#+\s+/gm, '')
-    .replace(/[*_`]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return plain.length > 100 ? plain.slice(0, 100).trimEnd() + '…' : plain
-}
 
 export async function showReference(id: string, quote = '') {
   const original = document.getElementById((document.querySelector('#history:modal') ? 'h-' : 'm-') + id)
-  if (original) {
-    const earlier = original.closest<HTMLDetailsElement>('.earlier-turns')
-    if (earlier) earlier.open = true
-    original.querySelector<HTMLButtonElement>(':scope > .reply-preview button[aria-expanded=false]')?.click()
-    return original.scrollIntoView({ block: 'center' })
-  }
+  if (original) return original.scrollIntoView({ block: 'center' })
   const source = id ? await api('message', { key: id }) : { text: quote, answer: '' }
   sheet('Earlier message', el('p', '', source.text), markdown(source.answer, id))
 }

@@ -1,173 +1,115 @@
-import type { Row } from '../chats/types'
+import type { Card, Row } from '../chats/types'
 import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
-import { inTimeline } from '../composer/drafts'
-import { api } from '../connection'
-import { $, button, dialog, el } from '../ui'
+import { selectedSession } from '../composer'
+import { $, dialog, el } from '../ui'
+import { compactCard, selectedCard } from './bubbles'
 import { showConversation } from './index'
-import { followLatest, updateScroll } from './scroll'
-import { updateProgress, withProgress, type Progress } from './progress'
 import { message, sameAnswer } from './messages'
-import { groupTurns, type Entry } from './bubbles'
+import { updateProgress } from './progress'
+import { followLatest, updateScroll } from './scroll'
 
-function content(row: Row, body: Row) {
-  const { text, quote, answer, file, uploadExtension, images, steers, deferred } = body
-  return { ...row, text, quote, answer, file, uploadExtension, images, steers, deferred }
-}
+type Entry = { row: Card; node: HTMLElement }
 
 export function timeline() {
   const root = $('#timeline')
-  const main = $('main')
   const entries = new Map<string, Entry>()
-  const latest = new Map<string, string>()
-  let frame = 0
+  let previous: Row | undefined
   let lastReply: string | undefined
 
-  function visible() {
-    frame = 0
-    if (document.hidden || document.querySelector(':modal') || !inTimeline()) return
-    const bounds = main.getBoundingClientRect()
-    for (const { row, response, header } of entries.values()) {
-      if (row.deferred || latest.get(row.session) !== row.id ||
-          !response.matches('.current > article, .bubble > article:has(> .reply-preview button[aria-expanded=true])')) continue
-      const rect = response.getBoundingClientRect()
-      if (!rect.height || rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue
-      markVisibleRead(row)
-      const unread = header?.querySelector<HTMLElement>('.card-status:not(.busy, [hidden])')
-      if (unread) unread.hidden = true
-    }
-  }
-  function schedule() {
-    if (!frame && inTimeline()) frame = requestAnimationFrame(visible)
-  }
-  main.addEventListener('scroll', schedule, { passive: true })
-  root.addEventListener('toggle', schedule, true)
-  root.addEventListener('click', event => {
-    if (event.target instanceof Element && event.target.closest('.reply-preview button')) {
-      updateScroll()
-      schedule()
-    }
-  })
-  dialog.addEventListener('close', schedule)
-  document.addEventListener('visibilitychange', schedule)
-  new ResizeObserver(schedule).observe(main)
-
-  async function load(entry: Entry) {
-    const { id } = entry.row
-    try {
-      const data = await api('message', { key: id })
-      if (entries.get(id) !== entry || !entry.row.deferred) return
-      put(content(entry.row, data))
-      layout()
-    } catch {
-      if (entries.get(id) !== entry || !entry.row.deferred) return
-      entry.response.lastElementChild?.replaceWith(button('Retry loading message', () => load(entry)))
-    }
+  function thread(session?: string) {
+    return session ? entries.get(session)?.row : undefined
   }
 
-  const nearby = new IntersectionObserver(changes => {
-    for (const { target, isIntersecting } of changes) {
-      if (!isIntersecting) continue
-      nearby.unobserve(target)
-      const entry = entries.get(target.id.slice(2))
-      if (entry?.response === target && entry.row.deferred) void load(entry)
-    }
-  }, { root: main, rootMargin: '500px' })
+  function read() {
+    if (!document.querySelector(':modal')) markVisibleRead(thread(selectedSession()))
+  }
+  dialog.addEventListener('close', read)
+  document.addEventListener('visibilitychange', read)
 
-  function put(row: Row) {
-    const old = entries.get(row.id)
-    if (old && row.deferred && old.row.state === 'ready') {
-      row = content(row, old.row)
-      if (row.deferred) {
-        old.row = row
-        return
-      }
-    }
-    const same = old && sameAnswer(row, old.row)
-    if (same && old.row.state === 'ready' && old.row.title === row.title &&
-        old.row.project === row.project && old.row.recovery?.id === row.recovery?.id &&
-        old.row.progressCount === row.progressCount && old.row.deferred === row.deferred) {
-      old.row = row
-      return
-    }
+  function put(row: Card, node: HTMLElement) {
+    const old = entries.get(row.session)
+    if (old && old.node !== node) old.node.replaceWith(node)
+    entries.set(row.session, { row, node })
+  }
+
+  function collapse(row: Card) {
+    const old = entries.get(row.session)
+    const same = old && old.node instanceof HTMLButtonElement && old.row.id === row.id &&
+      old.row.project === row.project && old.row.title === row.title &&
+      old.row.state === row.state && old.row.unread === row.unread
+    put(row, same ? old.node : compactCard(row))
+  }
+
+  function expand(row: Row, progress: boolean) {
+    const old = entries.get(row.session)
+    const article = old?.row.id === row.id ? old.node.querySelector('article') : null
+    if (progress && article && updateProgress(article, row)) return
+    const same = article && old && old.row.project === row.project && old.row.title === row.title && previous?.text === row.text
+    const node = same ? old.node : selectedCard(row, row.text)
     const response = message(row, {
-      parent: entries.get(row.parent)?.row,
-      prior: row.previous ? entries.get(row.previous)?.row : undefined,
-      previous: old?.response,
-      sameAnswer: same,
+      prior: previous?.id === row.previous ? previous : undefined,
+      parent: previous?.id === row.parent ? previous : undefined,
+      previous: article ?? undefined,
+      sameAnswer: !!article && !!previous && sameAnswer(row, previous),
     })
-    if (old?.row.deferred) nearby.unobserve(response)
-    const entry = { row, response }
-    entries.set(row.id, entry)
-    if (row.deferred) {
-      const loading = el('div', 'pending')
-      loading.ariaBusy = 'true'
-      response.append(loading)
-      nearby.observe(response)
+    if (response.parentElement !== node) node.append(response)
+    put(row, node)
+  }
+
+  function select() {
+    const session = selectedSession()
+    for (const { row, node } of entries.values()) {
+      if (row.session === session) {
+        const pending = selectedCard(row)
+        pending.append(el('div', 'pending'))
+        put(row, pending)
+      } else if (node.classList.contains('current')) collapse(row)
     }
   }
 
-  function progress(update: Progress) {
-    const entry = entries.get(update.id)
-    if (!entry) return
-    const row = withProgress(entry.row, update)
-    if (updateProgress(entry.response, row)) entry.row = row
-    else put(row)
-  }
-
-  function layout(reveal = false) {
+  function layout(reveal: boolean) {
     const follow = $('#jump').hidden
-    const turns = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
+    const cards = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
-    groupTurns(root, turns, latest)
-    showConversation()
-    const last = turns.at(-1)?.response
-    const newest = last?.matches('.current > article:has(> .answer:not(.working))') ? last : null
-    if (follow) followLatest(newest?.id !== lastReply ? newest : null)
-    else updateScroll()
-    if (reveal) {
-      root.querySelector('.current > .source')?.scrollIntoView({ block: 'nearest' })
-      updateScroll()
+    for (const [index, { node }] of cards.entries()) {
+      if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null)
     }
+    root.hidden = false
+    showConversation()
+    const newest = cards.at(-1)?.node.querySelector<HTMLElement>(':scope.current > article:has(> .answer:not(.working))')
+    if (follow) followLatest(newest?.id !== lastReply ? newest : null)
+    if (reveal) root.querySelector('.current > .source')?.scrollIntoView({ block: 'nearest' })
+    if (!follow || reveal) updateScroll()
     lastReply = newest?.id
-    schedule()
+    read()
   }
 
   function render(data: Partial<Updates>, current: Row | undefined, force: boolean) {
-    const timeline = data.timeline
-    if (data.recent) {
-      latest.clear()
-      for (const row of data.recent) latest.set(row.session, row.id)
-    }
-    if (current) latest.set(current.session, current.id)
+    const { timeline, progress } = data
+    if (!force && !timeline && !data.current && !progress) return
     if (timeline?.ids) {
       const keep = new Set(timeline.ids)
-      for (const [id, entry] of entries) {
-        if (keep.has(id)) continue
-        nearby.unobserve(entry.response)
-        entry.response.remove()
-        entries.delete(id)
+      for (const [session, entry] of entries) {
+        if (keep.has(entry.row.id)) continue
+        entry.node.remove()
+        entries.delete(session)
       }
     }
-    if (!(force && entries.size) && !timeline && !data.current && !data.progress && !data.recent) return
-    root.hidden = false
-    for (const row of timeline?.rows ?? []) put(row)
-    for (const update of timeline?.progress ?? []) progress(update)
-    if (data.progress) progress(data.progress)
-    if (current && (timeline?.ids?.includes(current.id) || (data.current && entries.has(current.id)))) put(current)
-    if (force || timeline?.ids || timeline?.rows.length || data.current || data.recent) layout(force && !current)
+    for (const row of timeline?.rows ?? []) collapse(row)
+    if (force && !current) select()
+    if (current && (data.current || progress)) expand(current, !!progress)
+    const changed = previous?.session !== current?.session
+    previous = current
+    if (force || timeline || data.current) layout(changed || (force && !current))
   }
+
   function clear() {
-    nearby.disconnect()
     entries.clear()
-    latest.clear()
+    previous = undefined
     lastReply = undefined
     root.replaceChildren()
     root.hidden = true
   }
-  function thread(session?: string) {
-    const id = session && latest.get(session)
-    return id ? entries.get(id)?.row : undefined
-  }
-  return { render, clear, schedule, thread }
+  return { render, clear, read, thread }
 }

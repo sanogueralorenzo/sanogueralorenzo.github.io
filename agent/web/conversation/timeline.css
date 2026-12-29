@@ -1,17 +1,29 @@
-.source {
+.current > .source {
   margin-inline: -8px;
   justify-content: space-between;
   margin-bottom: -4px;
 }
-.source:has(+ .earlier-turns:not([hidden])) {
-  gap: 54px;
-}
 .bubble {
-  position: relative;
   background: var(--muted);
   border-radius: 20px;
-  padding: 4px 14px 14px;
   margin: 10px -5px 0;
+}
+button.bubble {
+  display: block;
+  width: calc(100% + 10px);
+  padding: 4px 14px;
+  text-align: left;
+  font-weight: 400;
+}
+button.bubble .source {
+  min-height: var(--hit);
+  gap: 6px;
+}
+.reply-preview {
+  margin-bottom: 10px;
+  color: var(--ink);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
 }
 .bubble + .bubble {
   margin-top: 16px;
@@ -27,34 +39,6 @@
   border-bottom: 1px solid var(--edge);
   margin-bottom: 4px;
 }
-.earlier-turns[open] + article > .prior-reply {
-  display: none;
-}
-.earlier-turns > summary {
-  --icon-size: var(--icon-small);
-  position: absolute;
-  right: 48px;
-  top: 4px;
-  width: 50px;
-  min-height: var(--hit);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 20px;
-  font-size: var(--caption);
-  font-weight: 500;
-  color: var(--sub);
-  cursor: pointer;
-}
-.earlier-turns[open] > summary,
-.earlier-turns > summary:hover {
-  color: var(--ink);
-  background: var(--paper);
-}
-.earlier-turns article {
-  margin-bottom: 14px;
-}
 .pending {
   height: 3lh;
   border-radius: 12px;
@@ -62,16 +46,15 @@
 }
 
 .bubble.current {
+  padding: 4px 14px 14px;
   box-shadow: inset 0 0 0 1px var(--accent);
-}
-.bubble:not(.current) {
-  cursor: pointer;
 }
 .source button:first-child {
   font-size: var(--caption);
   font-weight: 400;
 }
 .card-status {
+  margin-left: auto;
   width: 7px;
   height: 7px;
   flex: none;
@@ -93,12 +76,8 @@
 @keyframes working {
   to { transform: rotate(1turn); }
 }
-.bubble:not(.current) > article:has(> .working) > :is(.prior-reply, .progress),
-.bubble:not(.current) > article > .waiting::before {
-  display: none;
-}
 .bubble > article > .working,
-.reply-preview > span {
+.reply-preview {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -113,42 +92,4 @@
 }
 .working + .stop {
   margin-top: calc(-0.5 * var(--hit) - 0.75 * var(--label));
-}
-.reply-preview {
-  --icon-size: var(--icon-small);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-.reply-preview > span {
-  color: var(--ink);
-  font-size: 1rem;
-  overflow-wrap: anywhere;
-}
-.reply-preview button {
-  flex: none;
-  min-width: var(--hit);
-  min-height: var(--hit);
-  margin-right: -8px;
-}
-.reply-preview button:has(span:not(:empty)) {
-  width: 100%;
-  justify-content: space-between;
-  padding-left: 0;
-}
-.reply-preview button[aria-expanded=true] svg {
-  transform: rotate(180deg);
-}
-.reply-preview:has(button[aria-expanded=true]) > span,
-.reply-preview button span:empty,
-.earlier-turns .reply-preview {
-  display: none;
-}
-.bubble > article:has(> .reply-preview button[aria-expanded=false]) {
-  & > :is(.prompt, .progress, .answer:not(:has(.inline-media))),
-  &.previous-turn > :is(.answer, .prompt-media),
-  & > .answer > :not(.inline-media, :has(.inline-media)) {
-    display: none;
-  }
 }

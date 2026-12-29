@@ -1,5 +1,5 @@
 import { api } from '../connection'
-import type { Recent, Row } from './types'
+import type { Card, Recent } from './types'
 import { dialog } from '../ui'
 
 const local = new Set<string>()
@@ -16,7 +16,7 @@ export function updateUnread(previous: readonly Recent[], rows: readonly Recent[
   }
 }
 
-export function markVisibleRead(visible?: Row) {
+export function markVisibleRead(visible?: Card) {
   if (!visible || document.hidden || dialog.open) return
   local.delete(visible.session)
   const revision = visible.unread

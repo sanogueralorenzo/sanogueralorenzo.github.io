@@ -1,16 +1,24 @@
-use super::{
-    Feed, PAGE, Row,
-    message::{Message, Progress},
-};
+use super::{Feed, PAGE, Row, State};
 use crate::{Config, sessions::Store};
 use serde::Serialize;
+
+#[derive(Serialize)]
+struct Card<'a> {
+    id: &'a str,
+    session: &'a str,
+    title: &'a str,
+    project: &'a str,
+    unread: Option<&'a str>,
+    state: State,
+    created: u64,
+    completed: Option<u64>,
+}
 
 #[derive(Serialize)]
 pub(super) struct Timeline<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     ids: Option<&'a [String]>,
-    rows: Vec<Message<'a>>,
-    progress: Vec<Progress<'a>>,
+    rows: Vec<Card<'a>>,
 }
 
 impl Feed {
@@ -26,7 +34,7 @@ impl Feed {
 
     pub(super) fn timeline(&self) -> Vec<&Row> {
         let (mut active, mut finished): (Vec<_>, Vec<_>) =
-            self.rows.values().partition(|row| row.active());
+            self.recent().partition(|row| row.active());
         let order = |row: &&Row| std::cmp::Reverse((row.completed, row.seq));
         if finished.len() > PAGE {
             finished.select_nth_unstable_by_key(PAGE, order);
@@ -51,7 +59,6 @@ impl Window {
     ) -> Option<Timeline<'a>> {
         let feed = &store.feed;
         let mut rows = Vec::new();
-        let mut progress = Vec::new();
         let previous = if since == 0 || feed.summary_revision > since {
             let mut turns = feed.timeline();
             if let Some(id) = current
@@ -70,26 +77,27 @@ impl Window {
                 continue;
             }
             let row = &feed.rows[id];
-            let latest = feed.latest.get(&row.key) == Some(id);
-            let thread = &store.threads[&row.key];
             if row.revision > since || previous.as_ref().is_some_and(|old| !old.contains(id)) {
-                let earlier =
-                    latest && (row.active() || thread.needs_sync()) && feed.has_earlier(row);
-                rows.push(row.view(
-                    config,
-                    &thread.session,
-                    latest.then_some(thread),
-                    earlier,
-                    0,
-                ));
-            } else if latest {
-                progress.extend(Progress::since(row, thread, since));
+                let thread = &store.threads[&row.key];
+                rows.push(Card {
+                    id,
+                    session: &row.key,
+                    title: &thread.session.title,
+                    project: config.project_label(&row.cwd).0,
+                    unread: thread.session.unread.as_deref(),
+                    state: if thread.needs_sync() {
+                        State::Reconnecting
+                    } else {
+                        row.state
+                    },
+                    created: row.created,
+                    completed: row.completed,
+                });
             }
         }
-        (previous.is_some() || !rows.is_empty() || !progress.is_empty()).then_some(Timeline {
+        (previous.is_some() || !rows.is_empty()).then_some(Timeline {
             ids: previous.map(|_| self.0.as_slice()),
             rows,
-            progress,
         })
     }
 }

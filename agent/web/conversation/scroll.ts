@@ -32,7 +32,7 @@ export function followLatest(reply?: HTMLElement | null) {
 }
 
 const resize = new ResizeObserver(() => {
-  const expanded = conversation.querySelector('details[open]:not(.earlier-turns:not([open]) *)')
+  const expanded = conversation.querySelector('details[open]')
   if (jump.hidden && !conversation.hidden && !expanded) bottom()
   else updateScroll()
 })

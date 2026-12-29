@@ -1,4 +1,3 @@
-import { ChevronDown } from 'lucide'
 import type { Row } from '../chats/types'
 import { api } from '../connection'
 import { button, el } from '../ui'
@@ -30,35 +29,4 @@ export function previousReply(row: Row, prior?: Row) {
   if (prior?.state === 'ready' && !prior.deferred) show(prior)
   else void load()
   return container
-}
-
-function preview(node: Node): string {
-  if (!(node instanceof Element)) return node.textContent || ''
-  if (node.matches('.inline-media, .language')) return ''
-  if (!node.querySelector('.inline-media, .language')) return node.textContent
-  return Array.from(node.childNodes, preview).join('')
-}
-
-export function previewReply(article: HTMLElement, current: boolean, previous: boolean) {
-  const existing = article.querySelector(':scope > .reply-preview')
-  if (current) return existing?.remove()
-  if (existing) return
-  const answer = article.querySelector(':scope > .answer:not(.working)')
-  if (!answer) return
-  const text = Array.from(answer.childNodes, node => preview(node).trim()).filter(Boolean).join(' ')
-  if (!text && !(previous && answer.querySelector('.inline-media'))) return
-  const container = el('div', 'reply-preview')
-  const label = text ? 'Expand reply' : 'Show media'
-  const toggle = button(label, () => {
-    const expand = toggle.ariaExpanded !== 'true'
-    toggle.ariaExpanded = String(expand)
-    toggle.ariaLabel = toggle.title = expand ? 'Show less' : label
-    caption.textContent = expand ? 'Show less' : text ? '' : label
-  }, ChevronDown)
-  toggle.ariaExpanded = 'false'
-  const caption = el('span', '', text ? '' : label)
-  toggle.prepend(caption)
-  if (text) container.append(el('span', '', text.length > 300 ? text.slice(0, 300).trimEnd() + '…' : text))
-  container.append(toggle)
-  article.prepend(container)
 }

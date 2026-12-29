@@ -1,6 +1,6 @@
 import { historySession } from '../conversation/history'
 import { events, post } from '../connection'
-import type { Destinations, Recent, Row, Shortcut } from './types'
+import type { Card, Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
 import { newChatRoute, selectedSession } from '../composer'
 import type { Activity } from '../conversation/activity'
@@ -9,8 +9,7 @@ import type { Progress } from '../conversation/progress'
 export type Updates = {
   timeline?: {
     ids?: string[]
-    rows: Row[]
-    progress: Progress[]
+    rows: Card[]
   }
   current?: Omit<Row, 'answer'> & { answer?: string }
   progress?: Progress

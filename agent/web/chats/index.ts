@@ -117,7 +117,7 @@ export function startChats(params: URLSearchParams) {
   historyDialog.ontoggle = () => {
     reading = undefined
     subscribe()
-    if (!historyDialog.open) feed.schedule()
+    if (!historyDialog.open) feed.read()
   }
   void initComposer(params.get('share'), () => {
     const switched = all !== inTimeline()

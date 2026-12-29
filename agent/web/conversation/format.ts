@@ -21,6 +21,16 @@ function copy(value: string) {
   )
 }
 
+export function previewText(text: string, limit = 100) {
+  const plain = text
+    .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/^#+\s+/gm, '')
+    .replace(/[*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return plain.length > limit ? plain.slice(0, limit).trimEnd() + '…' : plain
+}
+
 export function markdown(value: string, key: string) {
   const answer = el('div', 'answer')
   if (!value) return answer

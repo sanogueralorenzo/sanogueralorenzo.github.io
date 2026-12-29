@@ -20,7 +20,7 @@
 .prompt:not([open]) + .prompt-media {
   display: none;
 }
-.bubble > article:not(.previous-turn) > .prompt-media {
+.bubble.current > article > .prompt-media {
   display: block;
 }
 .prompt-media .inline-media {
