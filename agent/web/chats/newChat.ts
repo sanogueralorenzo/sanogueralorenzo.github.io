@@ -6,6 +6,7 @@ import { projectLabel, providerBadge } from './labels'
 
 export function newChatControls(read: () => Chats) {
   const choose = $('#choose-project')
+  const quick = $('#new-chat')
   const back = $('#back-to-chats')
   function chooseProject() {
     const { destinations } = read()
@@ -19,6 +20,8 @@ export function newChatControls(read: () => Chats) {
   }
 
   choose.onclick = chooseProject
+  icon(quick, 'New chat', SquarePen)
+  quick.onclick = start
   icon(back, 'All chats', ArrowLeft)
   back.onclick = allChats
   const create = button('New chat', start, SquarePen, true)
@@ -28,7 +31,7 @@ export function newChatControls(read: () => Chats) {
   function render(current?: Row, route?: Route, destinations?: Destinations) {
     back.hidden = !route
     change.hidden = !route
-    create.hidden = !!route
+    quick.hidden = create.hidden = !!route
     choose.hidden = !!current || !destinations
     if (choose.hidden) return
     if (route) {
