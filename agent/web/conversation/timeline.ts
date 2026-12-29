@@ -4,7 +4,6 @@ import type { Updates } from '../chats/watch'
 import { selectedSession } from '../composer'
 import { $, dialog, el } from '../ui'
 import { compactCard, selectedCard, showAccounts, type Entry } from './bubbles'
-import { historySession, renderHistory } from './history'
 import { showConversation } from './index'
 import { message } from './messages'
 import { updateProgress } from './progress'
@@ -15,10 +14,9 @@ function sameHeading(a: Card, b: Card) {
     a.state === b.state && a.turn === b.turn && a.canStop === b.canStop
 }
 
-export function timeline() {
+export function timeline(openHistory: () => void) {
   const root = $('#timeline')
   const entries = new Map<string, Entry>()
-  let focused = false
   let lastReply: string | undefined
 
   function thread(session?: string) {
@@ -44,13 +42,13 @@ export function timeline() {
     put(row, same ? old.node : compactCard(row))
   }
 
-  function expand(row: Row, previous: Row | undefined, progress: boolean, toggled: boolean) {
+  function expand(row: Row, previous: Row | undefined, progress: boolean) {
     const old = entries.get(row.session)
     const article = old?.row.id === row.id ? old.node.querySelector('article') : null
     if (progress && article && updateProgress(article, row)) return
-    const same = !toggled && article && old && sameHeading(old.row, row) && previous?.text === row.text
-    const node = same ? old.node : selectedCard(row, focused, row.text)
-    const response = message(row, { previous, focused, article: article ?? undefined })
+    const same = article && old && sameHeading(old.row, row) && previous?.text === row.text
+    const node = same ? old.node : selectedCard(row, openHistory, row.text)
+    const response = message(row, { previous, article: article ?? undefined })
     if (response.parentElement !== node) node.append(response)
     put(row, node)
   }
@@ -59,14 +57,14 @@ export function timeline() {
     const session = selectedSession()
     for (const { row, node } of entries.values()) {
       if (row.session === session) {
-        const pending = selectedCard(row, focused)
+        const pending = selectedCard(row, openHistory)
         pending.append(el('div', 'pending'))
         put(row, pending)
       } else if (node.classList.contains('current')) collapse(row)
     }
   }
 
-  function layout(reveal: boolean, toggled: boolean) {
+  function layout(reveal: boolean) {
     const follow = $('#jump').hidden
     const cards = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
@@ -76,9 +74,8 @@ export function timeline() {
     }
     root.hidden = false
     showConversation()
-    const last = focused ? root.querySelector('.current') : cards.at(-1)?.node
-    const newest = last?.querySelector<HTMLElement>(':scope.current > article:has(> .answer:not(.working))')
-    if (follow || (toggled && focused)) followLatest(toggled || newest?.id !== lastReply ? newest : null)
+    const newest = cards.at(-1)?.node.querySelector<HTMLElement>(':scope.current > article:has(> .answer:not(.working))')
+    if (follow) followLatest(newest?.id !== lastReply ? newest : null)
     if (reveal) root.querySelector('.current > .source')?.scrollIntoView({ block: 'nearest' })
     if (!follow || reveal) updateScroll()
     lastReply = newest?.id
@@ -88,10 +85,6 @@ export function timeline() {
   function render(data: Partial<Updates>, current: Row | undefined, previous: Row | undefined, force: boolean) {
     const { timeline, progress } = data
     if (!force && !timeline && !data.current && !progress) return
-    const wasFocused = focused
-    focused = !!historySession()
-    const toggled = focused !== wasFocused
-    if (focused && current && (toggled || data.current)) renderHistory(current, previous)
     if (timeline?.ids) {
       const keep = new Set(timeline.ids)
       for (const [session, entry] of entries) {
@@ -102,9 +95,9 @@ export function timeline() {
     }
     for (const row of timeline?.rows ?? []) collapse(row)
     if (force && !current) select()
-    if (current && (toggled || data.current || progress)) expand(current, previous, !!progress, toggled)
+    if (current && (data.current || progress)) expand(current, previous, !!progress)
     const changed = previous?.session !== current?.session
-    if (force || timeline || data.current) layout(toggled || changed || (force && !current), toggled)
+    if (force || timeline || data.current) layout(changed || (force && !current))
   }
 
   function clear() {
@@ -113,5 +106,5 @@ export function timeline() {
     root.replaceChildren()
     root.hidden = true
   }
-  return { render, clear, thread }
+  return { render, clear, read, thread }
 }

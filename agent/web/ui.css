@@ -112,12 +112,14 @@ button.primary {
   padding: 8px 16px;
 }
 footer,
+#exchanges,
 #conversation,
 #empty,
 #pair {
   width: min(100%, var(--width));
   margin-inline: auto;
 }
+#exchanges,
 #conversation {
   padding-inline: 17px;
 }
@@ -149,7 +151,7 @@ main:focus-visible {
   max-width: 430px;
 }
 #pair p,
-dialog p {
+#sheet-dialog p {
   color: var(--sub);
 }
 #pair form {

@@ -103,8 +103,7 @@
   min-width: 0;
   gap: 10px;
 }
-#switch-chat,
-#back-to-chats {
+#switch-chat {
   position: relative;
 }
 .unread::before,
@@ -118,7 +117,7 @@
 .unread::before {
   content: '';
 }
-:is(#switch-chat, #back-to-chats).unread::before {
+#switch-chat.unread::before {
   position: absolute;
   top: calc(50% - 13px);
   left: calc(50% + 5px);

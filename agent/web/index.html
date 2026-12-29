@@ -36,7 +36,6 @@
         <button id="choose-project" hidden></button>
       </section>
       <section id="conversation" aria-label="All chats" hidden>
-        <div id="past" hidden></div>
         <div id="timeline" hidden></div>
         <div id="transcript"></div>
         <div id="sending" role="status" hidden><div class="waiting">Sending…</div></div>
@@ -71,6 +70,13 @@
     <div id="chat-actions" class="composer-menu" popover role="group" aria-label="Chat actions"></div>
     <div id="attachment-actions" class="composer-menu" popover></div>
     <dialog id="sheet-dialog" aria-labelledby="sheet-title"><div id="sheet"></div><div id="notice" role="alert" hidden></div></dialog>
+    <dialog id="history" aria-label="Chat history">
+      <div id="exchanges" tabindex="0" autofocus>
+        <div id="past"></div>
+        <div id="latest"></div>
+      </div>
+      <button id="close-history">Back to conversation</button>
+    </dialog>
     <div id="toast" role="alert" hidden></div>
   </body>
 </html>

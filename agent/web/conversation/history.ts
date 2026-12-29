@@ -1,21 +1,22 @@
+import { ArrowLeft, createElement } from 'lucide'
 import type { Row } from '../chats/types'
 import { api } from '../connection'
 import { $, button, el } from '../ui'
+import { historyHeading } from './bubbles'
 import { message } from './messages'
-import { updateScroll } from './scroll'
+import { updateProgress } from './progress'
 
-const main = $('main')
+export const historyDialog = $<HTMLDialogElement>('#history')
+const list = $('#exchanges')
 const past = $('#past')
+const latest = $('#latest')
+const back = $('#close-history')
 const edge = el('div', 'history-edge')
 const observer = new IntersectionObserver(entries => {
   if (entries.some(entry => entry.isIntersecting)) void loadEarlier()
-}, { root: main, rootMargin: '240px 0px 0px' })
+}, { root: list, rootMargin: '240px 0px 0px' })
 
 let page: { before: string; controller: AbortController } | undefined
-
-export function historySession() {
-  return past.dataset.session
-}
 
 function reset() {
   observer.disconnect()
@@ -26,20 +27,22 @@ function reset() {
   past.replaceChildren()
 }
 
-export function setHistory(session?: string) {
-  if (session === historySession()) return
-  reset()
-  if (session) past.dataset.session = session
-  else delete past.dataset.session
-  past.hidden = !session
-  $('#conversation').ariaLabel = session ? 'Chat history' : 'All chats'
+export function openHistory(row: Row) {
+  $('#compose textarea').blur()
+  historyDialog.dataset.session = row.session
+  historyDialog.prepend($('#toast'))
+  historyDialog.showModal()
+  renderHistory(row)
 }
 
-function exchange(row: Row, parent?: Row, existing?: HTMLElement) {
-  const article = message(row, { parent, readOnly: true, article: existing, previous: existing ? row : undefined })
-  article.className = 'bubble'
-  return article
-}
+back.prepend(createElement(ArrowLeft))
+back.onclick = () => historyDialog.close()
+historyDialog.addEventListener('beforetoggle', event => {
+  if (event.newState !== 'closed') return
+  reset()
+  latest.replaceChildren()
+  $('footer').prepend($('#toast'))
+})
 
 async function loadEarlier() {
   const request = page
@@ -51,9 +54,9 @@ async function loadEarlier() {
     const { items, more } = await api('history', { before: request.before, limit: 10 }, request.controller.signal)
     if (page !== request) return
     const parents = new Map(items.map(row => [row.id, row]))
-    const anchor = edge.nextElementSibling ?? $('#timeline')
+    const anchor = edge.nextElementSibling ?? latest
     const top = anchor.getBoundingClientRect().top
-    edge.after(...items.map(row => exchange(row, parents.get(row.parent))))
+    edge.after(...items.map(row => message(row, { parent: parents.get(row.parent), readOnly: true })))
     if (more && items.length && items[0].id !== request.before) {
       page = { ...request, before: items[0].id }
       observer.observe(edge)
@@ -61,8 +64,7 @@ async function loadEarlier() {
       page = undefined
       edge.remove()
     }
-    main.scrollTop += anchor.getBoundingClientRect().top - top
-    updateScroll()
+    list.scrollTop += anchor.getBoundingClientRect().top - top
   } catch {
     if (request === page) edge.append(button('Retry loading history', loadEarlier))
   } finally {
@@ -70,17 +72,31 @@ async function loadEarlier() {
   }
 }
 
-export function renderHistory(current: Row, previous?: Row) {
-  if (current.session !== historySession()) return
-  if (past.childElementCount && previous?.id === current.id) return
-  if (previous && previous.id === current.previous && previous.session === current.session &&
-      previous.state !== 'working' && previous.state !== 'reconnecting') {
-    past.append(exchange(previous, undefined, document.getElementById('m-' + previous.id) ?? undefined))
-    return
+export function renderHistory(row?: Row, previous?: Row, progress = false) {
+  if (!row || row.session !== historyDialog.dataset.session) return historyDialog.close()
+  const article = latest.querySelector('article')
+  const changed = !article || previous?.id !== row.id
+  const follow = !article || list.scrollHeight - list.scrollTop - list.clientHeight <= 2
+  if (changed) {
+    if (article && previous?.id === row.previous && previous.state !== 'working' && previous.state !== 'reconnecting') {
+      article.querySelector(':scope > .source')?.remove()
+      past.append(article)
+    } else {
+      reset()
+      if (row.earlier) {
+        past.append(edge)
+        page = { before: row.id, controller: new AbortController() }
+        void loadEarlier()
+      }
+    }
   }
-  reset()
-  if (!current.earlier) return
-  past.append(edge)
-  page = { before: current.id, controller: new AbortController() }
-  void loadEarlier()
+  if (changed || !progress || !updateProgress(article, row)) {
+    const node = message(row, { readOnly: true, previous, article: changed ? undefined : article })
+    node.prepend(historyHeading(row))
+    if (changed) latest.replaceChildren(node)
+  }
+  if (follow) {
+    list.scrollTop = list.scrollHeight
+    if (changed || previous?.state !== row.state) list.scrollTop = Math.min(list.scrollTop, latest.offsetTop)
+  }
 }

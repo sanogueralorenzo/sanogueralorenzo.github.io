@@ -2,7 +2,7 @@ import { Square } from 'lucide'
 import { projectLabel, providerBadge, threadName } from '../chats/labels'
 import type { Card } from '../chats/types'
 import { isUnread } from '../chats/unread'
-import { allChats, openHistory, replyTo } from '../composer'
+import { replyTo } from '../composer'
 import { api } from '../connection'
 import { button, el } from '../ui'
 import { previewText } from './format'
@@ -48,7 +48,7 @@ function swipe(node: HTMLElement, session: string) {
   }, { passive: true })
 }
 
-function heading(row: Card, title: HTMLButtonElement, current: boolean, prompt?: string) {
+function heading(row: Card, title: HTMLElement, current: boolean, prompt?: string) {
   const header = el('div', 'source')
   title.className = 'card-title'
   const repeated = row.title && prompt?.trimStart().replace(/\s+/g, ' ').startsWith(row.title)
@@ -62,7 +62,7 @@ function heading(row: Card, title: HTMLButtonElement, current: boolean, prompt?:
   }
   title.append(projectInfo(row))
   header.append(title)
-  if (row.state === 'working' && row.canStop && row.turn !== null) {
+  if (title instanceof HTMLButtonElement && row.state === 'working' && row.canStop && row.turn !== null) {
     const stop = button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
     stop.className = 'stop'
     stop.ariaDescription = row.title || projectLabel(row.project)
@@ -89,13 +89,16 @@ export function compactCard(row: Card) {
   return card
 }
 
-export function selectedCard(row: Card, focused: boolean, prompt?: string) {
+export function historyHeading(row: Card) {
+  return heading(row, el('div'), true)
+}
+
+export function selectedCard(row: Card, openHistory: () => void, prompt?: string) {
   const card = el('section', 'bubble current')
   card.ariaCurrent = 'true'
-  const open = button('', focused ? allChats : () => openHistory(row.session))
-  open.ariaExpanded = String(focused)
-  open.setAttribute('aria-controls', 'past')
-  open.title = focused ? 'Back to all chats' : 'Chat history · ' + (row.title || projectLabel(row.project))
-  card.append(heading(row, open, true, focused ? undefined : prompt))
+  const open = button('', openHistory)
+  open.ariaHasPopup = 'dialog'
+  open.title = 'Chat history · ' + (row.title || projectLabel(row.project))
+  card.append(heading(row, open, true, prompt))
   return card
 }

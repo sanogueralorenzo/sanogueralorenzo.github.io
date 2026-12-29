@@ -1,4 +1,4 @@
-import { openHistory } from '../composer'
+import { replyTo } from '../composer'
 import { Clock3, LogOut, Pin, PinOff, RefreshCw } from 'lucide'
 import { api, forget } from '../connection'
 import type { Chats, ChangePin, Row } from './types'
@@ -24,7 +24,7 @@ export function openSettings(read: () => Chats, change: ChangePin) {
   function latestChat() {
     const { rows } = read()
     dialog.close()
-    if (rows[0]) openHistory(rows[0].session)
+    if (rows[0]) replyTo(rows[0].session, { focus: false })
   }
   const disconnect = button(
     'Disconnect this device',

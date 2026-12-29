@@ -1,4 +1,3 @@
-import { historySession } from '../conversation/history'
 import { MessagesSquare, Search, Settings } from 'lucide'
 import type { Chats, ChangePin, Row, Shortcut } from './types'
 import { call, newChatRoute, selectedSession } from '../composer'
@@ -40,7 +39,7 @@ export function navigation(read: () => Chats, openChats: (search?: boolean) => v
   }
   document.addEventListener('keydown', event => {
     if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return
-    if (document.querySelector(':modal') || !$('#compose').getClientRects().length) return
+    if (document.querySelector(':modal') || !switchChat.getClientRects().length) return
     event.preventDefault()
     document.querySelector<HTMLElement>('.composer-menu:popover-open')?.hidePopover()
     openChats(true)
@@ -55,15 +54,10 @@ export function navigation(read: () => Chats, openChats: (search?: boolean) => v
     const unread =
       rows.some(row => row.session !== selected?.session && isUnread(row.session, row.unread)) ||
       pins.some(pin => pin.key !== selected?.session && isUnread(pin.key, pin.unread))
-    switchChat.hidden = !!historySession()
-    const back = $('#back-to-chats')
-    for (const control of [switchChat, back]) {
-      const show = unread && (switchChat.hidden ? control === back : control === switchChat)
-      control.classList.toggle('unread', show)
-      control.ariaDescription = show ? 'Unread replies' : null
-    }
+    switchChat.classList.toggle('unread', unread)
+    switchChat.ariaDescription = unread ? 'Unread replies' : null
     const route = newChatRoute()
     controls.render(selected, previous, route)
-    start.render(selected, route, destinations, switchChat.hidden)
+    start.render(selected, route, destinations)
   }
 }

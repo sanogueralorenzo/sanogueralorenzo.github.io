@@ -43,7 +43,7 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Chat
 
-- Select a card to reply. The blue border marks the destination until you select another chat. Tap the title to focus on one chat. Scroll up to load earlier exchanges, reply in the same composer and use the back arrow or Escape to return with your draft.
+- Select a card to reply. The blue border marks the destination until you select another chat. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
 - Open **Chats** or press Cmd/Ctrl+K to search. Type a project name or `@title` in the composer for suggestions. **New chat** reuses the current project and provider.
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn.
 - Send `/goal` with an objective to set a goal or alone to check its status.

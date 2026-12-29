@@ -1,11 +1,11 @@
-import { historySession, setHistory } from '../conversation/history'
+import { historyDialog, openHistory, renderHistory } from '../conversation/history'
 import { currentDraft, inTimeline } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { suggestions } from './suggestions'
 import { api } from '../connection'
 import type { Chats, Row } from './types'
 import { withProgress } from '../conversation/progress'
-import { followChat, initComposer, openHistory, selectedSession } from '../composer'
+import { followChat, initComposer, replyTo, selectedSession } from '../composer'
 import { renderActivity } from '../conversation/activity'
 import { renderSending, showConversation } from '../conversation'
 import { showReference } from '../conversation/prompt'
@@ -28,7 +28,10 @@ export function startChats(params: URLSearchParams) {
   let refreshList: (() => void) | undefined
   const read = () => state
   const renderNavigation = navigation(read, showChats, showModels, changePin)
-  const feed = timeline()
+  const feed = timeline(() => {
+    if (state.current) openHistory(state.current)
+  })
+  historyDialog.addEventListener('close', feed.read)
   const suggest = suggestions(read)
   let all = inTimeline()
 
@@ -68,7 +71,7 @@ export function startChats(params: URLSearchParams) {
     const row = state.rows.find(r => r.id === id)
     const { message, sending } = currentDraft()
     if (row && row.session !== state.current?.session && !message.route && !$('#compose').hidden &&
-        !message.text && !message.file && !sending) openHistory(row.session)
+        !message.text && !message.file && !sending && !historyDialog.open) replyTo(row.session, { focus: false })
     else void showReference(id).catch(toast)
   }
   navigator.serviceWorker?.addEventListener('message', event => {
@@ -100,14 +103,13 @@ export function startChats(params: URLSearchParams) {
     }
     if (all) feed.render(data, current, previous, force)
     else showConversation()
+    if (historyDialog.open && (data.current || data.progress)) renderHistory(current, previous, !!data.progress)
     if (data.activity || !current) renderActivity(current, data.activity)
     locate()
   }
 
   const subscribe = watch(render)
-  void initComposer(params.get('share'), history => {
-    const session = selectedSession()
-    if (history !== undefined || historySession() !== session) setHistory(history ? session : undefined)
+  void initComposer(params.get('share'), () => {
     const switched = all !== inTimeline()
     all = inTimeline()
     if (switched) {
@@ -116,7 +118,7 @@ export function startChats(params: URLSearchParams) {
       $('#jump').hidden = true
       state = { ...state, current: undefined }
     }
-    if (switched || !state.current || state.current.session !== session) subscribe()
+    if (switched || !state.current || state.current.session !== selectedSession()) subscribe()
     render({}, true)
   }, draftChanged).catch(toast)
 }
