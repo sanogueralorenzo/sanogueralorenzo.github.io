@@ -34,7 +34,7 @@ export function message(row: Row, { parent, previous, article: existing, readOnl
   article.id = (readOnly ? 'h-' : 'm-') + id
   const call = (action: 'approve' | 'dismissSteer', fields: object = {}) =>
     api(action, { key: id, turn: row.turn, ...fields })
-  if (!readOnly && row.earlier && (row.state === 'working' || row.state === 'reconnecting')) {
+  if (!readOnly && row.earlier) {
     const prior = previous?.id === row.previous ? previous : undefined
     article.append(existing?.querySelector(':scope > .prior-reply') || previousReply(row, prior))
   }

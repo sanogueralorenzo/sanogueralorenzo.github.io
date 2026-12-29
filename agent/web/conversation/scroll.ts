@@ -22,7 +22,7 @@ export function bottom() {
 export function followLatest(reply?: HTMLElement | null) {
   bottom()
   if (!reply) return
-  const start = reply.closest('.bubble')
+  const start = reply.querySelector(':scope > .prior-reply + *') ?? reply.closest('.bubble')
   if (!start) return
   const offset = start.getBoundingClientRect().top - main.getBoundingClientRect().top
   if (offset < 0) {

@@ -17,7 +17,7 @@ export function renderSending() {
   if (sending.hidden && !currentDraft().sending) return
   const starting = sending.hidden
   showConversation()
-  if (starting && !sending.hidden) bottom()
+  if (starting && !sending.hidden && $('#jump').hidden) bottom()
 }
 
 export function voiceReply(reply: HTMLElement | undefined, text: string) {
