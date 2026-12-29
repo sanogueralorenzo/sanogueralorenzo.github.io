@@ -7,6 +7,13 @@ import { api } from '../connection'
 import { $, button, dialog, el, nestedSheet, toast } from '../ui'
 
 const undoDuration = 5000
+const pending = new Map<string, Promise<void>>()
+
+export function archiveTransitions(ids?: readonly string[]) {
+  if (!ids || !pending.size) return
+  const removed = Array.from(pending).filter(([id]) => !ids.includes(id))
+  if (removed.length) return Promise.allSettled(removed.map(([, transition]) => transition))
+}
 
 function collapse(card: HTMLElement, duration: number) {
   const { height, marginTop, paddingTop, paddingBottom } = getComputedStyle(card)
@@ -17,21 +24,17 @@ function collapse(card: HTMLElement, duration: number) {
   ], { duration, fill: 'forwards' })
 }
 
-export async function archive(row: Card, card: HTMLElement, activate: () => number) {
-  const warning = 'Send or clear your draft before archiving.'
-  if (hasDraft(row.session)) return toast(warning)
-  const animation = collapse(card, activate())
+export function archive(row: Card, card: HTMLElement, activate: () => number) {
+  if (pending.has(row.id)) return
+  if (hasDraft(row.session)) return toast('Send or clear your draft before archiving.')
   const selected = selectedSession() === row.session
-  try {
-    await animation.finished
-    if (hasDraft(row.session)) throw Error(warning)
-    await api('archive', { key: row.id })
-  } catch (error) {
-    animation.cancel()
-    card.inert = false
-    throw error
-  }
-  showUndo(row, selected)
+  const duration = activate()
+  const transition = api('archive', { key: row.id }).then(async () => {
+    if (card.isConnected) await collapse(card, duration).finished
+    showUndo(row, selected)
+  }).finally(() => pending.delete(row.id))
+  pending.set(row.id, transition)
+  return transition
 }
 
 function showUndo(row: Card, selected: boolean) {

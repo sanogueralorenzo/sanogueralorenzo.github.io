@@ -3,6 +3,7 @@ import type { Card, Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
 import { currentDraft } from '../composer/drafts'
 import type { Activity } from '../conversation/activity'
+import { archiveTransitions } from '../conversation/archive'
 import type { Progress } from '../conversation/progress'
 
 export type Updates = {
@@ -63,6 +64,8 @@ export function watch(update: (changes: Updates) => void) {
         return
       }
       for await (const data of events<Updates>(response, heartbeat)) {
+        const transitions = archiveTransitions(data.timeline?.ids)
+        if (transitions) await transitions
         if (active.signal.aborted) return
         tries = 0
         if (!data.active) clearTimeout(timer)

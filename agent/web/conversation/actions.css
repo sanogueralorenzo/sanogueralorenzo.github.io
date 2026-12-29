@@ -13,7 +13,7 @@
 .card-archive {
   margin-right: -10px;
 }
-.card-archive:disabled,
+.card-status:has(.busy) + .card-archive,
 .current:has(> .pending, #sending) .card-archive {
   display: none;
 }
