@@ -1,7 +1,7 @@
 import AppKit
 
 enum DictationMode {
-    case regular, ramble
+    case regular, shorten
 }
 
 final class Hotkey {
@@ -26,13 +26,13 @@ final class Hotkey {
             pending = nil
         } else if event.keyCode == 63 {
             if flags.contains(.function) {
-                pending = flags.contains(.control) ? .ramble : .regular
+                pending = flags.contains(.control) ? .shorten : .regular
             } else if let mode = pending {
                 pending = nil
                 toggle?(mode)
             }
         } else if (event.keyCode == 59 || event.keyCode == 62) && pending != nil {
-            pending = .ramble
+            pending = .shorten
         } else {
             pending = nil
         }

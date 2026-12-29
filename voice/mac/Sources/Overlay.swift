@@ -62,14 +62,6 @@ final class Overlay: NSPanel {
         orderOut(nil)
     }
 
-    private func label(_ text: String, x: CGFloat) {
-        message.stringValue = text
-        message.textColor = .white
-        message.sizeToFit()
-        message.setFrameOrigin(NSPoint(x: x, y: round((frame.height - message.frame.height) / 2)))
-        message.isHidden = false
-    }
-
     func listen() {
         let width: CGFloat = 72
         present(width: width)
@@ -90,11 +82,10 @@ final class Overlay: NSPanel {
 
     func update(_ level: CGFloat) { meter.update(level) }
 
-    func wait(shortening: Bool = false) {
-        present(width: shortening ? 126 : 72)
-        if shortening { label("Shortening…", x: 34) }
-        spinner.setAccessibilityLabel(shortening ? "Shortening" : "Transcribing")
-        spinner.frame = NSRect(x: shortening ? 12 : 28, y: 7, width: 16, height: 16)
+    func wait() {
+        present(width: 72)
+        spinner.setAccessibilityLabel("Transcribing")
+        spinner.frame = NSRect(x: 28, y: 7, width: 16, height: 16)
         spinner.isHidden = false
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let turn = CABasicAnimation(keyPath: "transform.rotation.z")

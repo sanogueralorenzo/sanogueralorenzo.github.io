@@ -192,7 +192,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func finishDictation() { finish(.regular) }
-    @objc private func finishAndShorten() { finish(.ramble) }
+    @objc private func finishAndShorten() { finish(.shorten) }
 
     private func finish(_ mode: DictationMode) {
         guard let recording = recorder else { return }
@@ -224,14 +224,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     if retrying { notice("No transcript was returned") } else { cancel() }
                     return
                 }
-                let rewrite: String?
-                if mode == .ramble {
-                    overlay.wait(shortening: true)
-                    rewrite = try? await Codex.shorten(transcript)
-                    guard !Task.isCancelled else { return }
-                } else {
-                    rewrite = nil
-                }
+                let rewrite = mode == .shorten ? (try? await Codex.shorten(transcript)) : nil
+                guard !Task.isCancelled else { return }
                 let text = rewrite ?? transcript
                 overlay.hide()
                 let inserted = await target?.insert(text) == true
@@ -240,8 +234,6 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if !inserted {
                     pendingText = text
                     notice("Couldn’t paste · Copy text", warning: false)
-                } else if mode == .ramble && rewrite == nil {
-                    notice("Couldn’t shorten · Pasted original", warning: false)
                 }
             } catch {
                 guard !Task.isCancelled else { return }
