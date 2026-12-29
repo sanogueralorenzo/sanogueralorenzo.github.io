@@ -8,7 +8,7 @@ type Delivery =
   | { id: string; session: string | null; goal: Goal | null; route?: never }
   | { route: Route; id?: never; session?: never; goal?: never }
 
-type Confirmation = 'approve' | 'disconnect' | 'dismissSteer' | 'editQueued' | 'markRead' |
+type Confirmation = 'archive' | 'unarchive' | 'approve' | 'disconnect' | 'dismissSteer' | 'editQueued' | 'markRead' |
   'openFile' | 'removeQueued' | 'steer' | 'stop' | 'subscribe'
 export type GoalAction = 'clearGoal' | 'editGoal' | 'pauseGoal' | 'resumeGoal'
 
@@ -18,6 +18,7 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   receipt: Delivery
   history: { items: Row[]; more: boolean }
   directory: Directory
+  archived: Directory
   pin: { pins: Shortcut[] }
   models: Settings & { models: Model[] }
   setModel: Settings

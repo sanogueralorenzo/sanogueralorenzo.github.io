@@ -50,23 +50,6 @@
 .compact .card-title:hover {
   background: none;
 }
-.card-mic {
-  flex: none;
-  width: var(--hit);
-  height: var(--hit);
-  margin-right: -10px;
-  border: 4px solid transparent;
-  border-radius: 50%;
-  background-clip: padding-box;
-}
-@media (hover: hover) {
-  .card-mic:enabled:hover {
-    background: var(--edge) padding-box;
-  }
-}
-body:has(#compose[hidden]) .card-mic {
-  visibility: hidden;
-}
 .card-status {
   display: inline-flex;
   align-items: center;

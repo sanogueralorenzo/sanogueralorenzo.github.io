@@ -73,7 +73,9 @@ impl Host {
         {
             let (goal, queue) = {
                 let store = self.store.lock();
-                let thread = &store.threads[key];
+                let Some(thread) = store.threads.get(key) else {
+                    return Ok(view);
+                };
                 (
                     thread.goal_status.is_some() && thread.goal.is_none(),
                     thread

@@ -81,6 +81,33 @@ fn settings(message: &Message, effort: Option<&str>) -> Option<ModelSettings> {
     })
 }
 
+pub async fn update(home: &Path, id: &str, action: &str) -> Result<()> {
+    let lib = std::env::home_dir()
+        .context("Missing home directory.")?
+        .join(".local/lib/agent");
+    let mut command = Command::new("node");
+    command
+        .current_dir(lib)
+        .env("CLAUDE_CONFIG_DIR", home)
+        .args([
+            "--input-type=module",
+            "-e",
+            include_str!("session.mjs"),
+            id,
+            action,
+        ])
+        .kill_on_drop(true);
+    let result = timeout(Duration::from_secs(10), command.output())
+        .await
+        .context("Claude session update timed out.")?
+        .context("Cannot run the Claude SDK. Run install.sh and check Node.js.")?;
+    ensure!(
+        result.status.success(),
+        "Could not update the Claude session."
+    );
+    Ok(())
+}
+
 pub async fn send(
     host: Arc<Host>,
     key: &str,

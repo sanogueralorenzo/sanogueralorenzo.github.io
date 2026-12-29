@@ -255,7 +255,11 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             .into_response()
         }
         Action::History => host.history(&input.before, input.limit).await?,
-        Action::Directory => Json(host.directory(input.since).await).into_response(),
+        Action::Directory | Action::Archived => Json(
+            host.directory(input.since, input.action == Action::Archived)
+                .await,
+        )
+        .into_response(),
         Action::Pin => Json(Reply::Pins {
             pins: host.pin(&input.key, input.allow).await?,
         })

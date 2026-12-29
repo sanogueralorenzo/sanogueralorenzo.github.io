@@ -1,0 +1,99 @@
+.card-mic,
+.card-archive {
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  border: 4px solid transparent;
+  border-radius: 50%;
+  background-clip: padding-box;
+}
+.card-archive {
+  margin-right: -10px;
+}
+.compact:not(:focus-within) :is(.card-mic, .card-archive) {
+  visibility: hidden;
+}
+@media (hover: hover) {
+  .compact:hover:not(:focus-within) :is(.card-mic, .card-archive) {
+    visibility: visible;
+  }
+  :is(.card-mic, .card-archive):enabled:hover {
+    background: var(--edge) padding-box;
+  }
+}
+@media (hover: none) {
+  .compact:not(:has(:focus-visible)) :is(.card-mic, .card-archive) {
+    display: none;
+  }
+}
+body:has(#compose[hidden]) :is(.card-mic, .card-archive),
+.swiping .source .card-archive {
+  visibility: hidden;
+}
+main:has(.swiping) {
+  overflow-x: hidden;
+}
+.bubble.swiping {
+  position: relative;
+  opacity: 1;
+}
+.swipe-action {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 0;
+  width: 58px;
+  height: min(100%, 68px);
+  background: var(--accent);
+  color: var(--paper);
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--caption);
+}
+.swipe-action.left {
+  left: auto;
+  right: calc(100% + 6px);
+}
+.archive-notice {
+  grid-area: 1 / 1;
+  margin: 2px 0 8px;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 24px;
+  padding: 2px 6px 2px 14px;
+  width: max-content;
+  max-width: calc(100% - 48px);
+  font-size: var(--label);
+  color: var(--ink);
+  background: light-dark(var(--paper), #242b34);
+  box-shadow: 0 2px 15px #0002, 0 0 0 1px var(--edge);
+}
+.archive-notice span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.archive-notice button {
+  color: var(--accent);
+  font-weight: 600;
+}
+@property --remaining {
+  syntax: '<percentage>';
+  initial-value: 100%;
+  inherits: false;
+}
+.archive-notice::before {
+  content: '';
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--remaining), var(--edge) 0);
+  mask: radial-gradient(closest-side, transparent 70%, black 77%);
+  animation: countdown 5s linear forwards;
+}
+@keyframes countdown {
+  to { --remaining: 0%; }
+}

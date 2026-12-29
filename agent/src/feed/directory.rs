@@ -21,17 +21,17 @@ pub struct Directory {
 }
 
 impl Host {
-    pub async fn directory(&self, since: u64) -> Directory {
+    pub async fn directory(&self, since: u64, archived: bool) -> Directory {
         let lists = join_all(
             self.config
                 .providers
                 .iter()
                 .map(|(name, config)| async move {
                     if let Some(api) = self.codex.get(name) {
-                        api.directory(None, since).await
+                        api.directory(None, since, archived).await
                     } else {
                         let mut catalog = self.pin_sync.lock().await;
-                        claude::directory(name, &config.home, &mut catalog, since).await
+                        claude::directory(name, &config.home, &mut catalog, since, archived).await
                     }
                 }),
         )
@@ -43,7 +43,7 @@ impl Host {
             .flatten()
             .map(|s| (s.key.clone(), s))
             .collect();
-        {
+        if !archived {
             let store = self.store.lock();
             for row in store.feed.recent() {
                 let session = &store.threads[&row.key].session;

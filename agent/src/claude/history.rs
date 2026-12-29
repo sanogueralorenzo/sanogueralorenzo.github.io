@@ -12,14 +12,30 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
 pub async fn sessions(provider: &str, home: &Path) -> Result<Vec<Session>> {
-    Ok(transcripts(provider, home)
+    Ok(transcripts(provider, home, false)
         .await?
         .into_iter()
         .map(|(session, _)| session)
         .collect())
 }
 
-pub(super) async fn transcripts(provider: &str, home: &Path) -> Result<Vec<(Session, PathBuf)>> {
+fn is_archived(path: &Path) -> bool {
+    #[derive(Deserialize)]
+    struct Marker {
+        archived: bool,
+    }
+    let marker = path.with_extension("").join("archived.json");
+    fs::read(marker)
+        .ok()
+        .and_then(|data| serde_json::from_slice::<Marker>(&data).ok())
+        .is_some_and(|m| m.archived)
+}
+
+pub(super) async fn transcripts(
+    provider: &str,
+    home: &Path,
+    archived: bool,
+) -> Result<Vec<(Session, PathBuf)>> {
     let projects = home.join("projects");
     let provider = provider.to_owned();
     tokio::task::spawn_blocking(move || {
@@ -40,6 +56,9 @@ pub(super) async fn transcripts(provider: &str, home: &Path) -> Result<Vec<(Sess
                 else {
                     continue;
                 };
+                if is_archived(&file.path()) != archived {
+                    continue;
+                }
                 let Ok(modified) = file.metadata().and_then(|m| m.modified()) else {
                     continue;
                 };
@@ -64,7 +83,7 @@ pub(super) fn transcript(home: &Path, id: &str) -> Result<PathBuf> {
     fs::read_dir(home.join("projects"))?
         .flatten()
         .map(|p| p.path().join(&file))
-        .find(|p| p.is_file())
+        .find(|p| p.is_file() && !is_archived(p))
         .context("Missing Claude transcript.")
 }
 

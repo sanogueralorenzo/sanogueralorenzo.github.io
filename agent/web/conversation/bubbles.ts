@@ -1,11 +1,11 @@
-import { Mic, Square } from 'lucide'
+import { Square } from 'lucide'
 import { projectLabel, providerBadge, threadName } from '../chats/labels'
 import type { Card } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
 import { api } from '../connection'
 import { button, el } from '../ui'
-import { dictateTo } from '../voice/card'
+import { cardActions } from './swipe'
 import { previewText } from './format'
 
 function projectInfo(row: Card) {
@@ -66,9 +66,7 @@ export function compactCard(row: Card) {
   const select = () => replyTo(row.session)
   const title = button('', select)
   const header = heading(row, title, false)
-  const mic = button('Dictate to ' + (row.title || projectLabel(row.project)), () => dictateTo(row), Mic)
-  mic.className = 'card-mic'
-  header.append(mic)
+  cardActions(card, header, row)
   card.append(header)
   if (row.state === 'ready' && row.answer) {
     const preview = previewText(row.answer, 300)
@@ -91,6 +89,8 @@ export function selectedCard(row: Card, openHistory: () => void, prompt?: string
   const open = button('', openHistory)
   open.ariaHasPopup = 'dialog'
   open.title = 'Chat history · ' + (row.title || projectLabel(row.project))
-  card.append(heading(row, open, true, prompt))
+  const header = heading(row, open, true, prompt)
+  cardActions(card, header, row)
+  card.append(header)
   return card
 }

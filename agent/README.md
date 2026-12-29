@@ -44,6 +44,7 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 ## Chat
 
 - Select a card to reply. The blue border marks the destination until you select another chat. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
+- Swipe left or use the top-right archive button to archive a finished chat. Undo within five seconds or restore it later from **Chats → Archived chats**.
 - Open **Chats** or press Cmd/Ctrl+K to search. Type a project name or `@title` in the composer for suggestions. **New chat** reuses the current project and provider.
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn.
 - Send `/goal` with an objective to set a goal or alone to check its status.
@@ -51,7 +52,7 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Voice
 
-Tap another card’s microphone to select it and dictate. Only the dictation is sent. Your draft and attachment stay in the composer.
+Swipe right on a card or hover over another card and click its microphone to select it and dictate. Only the dictation is sent. Your draft and attachment stay in the composer.
 
 Choose **Call** in **Chats** for live voice. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
 

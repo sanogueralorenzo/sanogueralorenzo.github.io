@@ -30,7 +30,7 @@ impl Codex {
 
     pub async fn pins(self: &Arc<Self>) -> Result<Vec<Session>> {
         let section = self.pinned_section().await?;
-        self.directory(Some(&section), 0).await
+        self.directory(Some(&section), 0, false).await
     }
 
     pub async fn pin(self: &Arc<Self>, id: &str, add: bool) -> Result<()> {

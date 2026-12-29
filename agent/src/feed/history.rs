@@ -26,7 +26,7 @@ pub struct History {
     checked: u64,
     pub(super) dirty: HashSet<String>,
     pub(super) seen: HashMap<String, u64>,
-    pending: HashMap<String, Session>,
+    pub(super) pending: HashMap<String, Session>,
     more: HashMap<String, (u64, String)>,
 }
 
@@ -144,7 +144,7 @@ impl Host {
         cursor: Option<&str>,
     ) -> Result<(Vec<Session>, Option<String>)> {
         if let Some(api) = self.codex.get(name) {
-            return api.sessions(cursor, PAGE + 1, None, None).await;
+            return api.sessions(cursor, PAGE + 1, None, None, false).await;
         }
         let config = &self.config.providers[name];
         Ok((claude::sessions(name, &config.home).await?, None))

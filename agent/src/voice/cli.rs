@@ -42,7 +42,7 @@ pub async fn cli(home: PathBuf, target: Option<&str>) -> Result<()> {
     let thread = match target {
         Some(id) => Some(id.to_owned()),
         None => api
-            .sessions(None, 20, None, Some(&cwd))
+            .sessions(None, 20, None, Some(&cwd), false)
             .await?
             .0
             .first()

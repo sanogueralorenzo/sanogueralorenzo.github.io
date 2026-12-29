@@ -1,11 +1,11 @@
 import { historyDialog, openHistory, renderHistory } from '../conversation/history'
-import { currentDraft, inTimeline } from '../composer/drafts'
+import { currentDraft, hasDraft, inTimeline } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { suggestions } from './suggestions'
 import { api } from '../connection'
 import type { Chats, Row } from './types'
 import { withProgress } from '../conversation/progress'
-import { followChat, initComposer, replyTo, selectedSession } from '../composer'
+import { allChats, followChat, initComposer, replyTo, selectedSession } from '../composer'
 import { renderActivity } from '../conversation/activity'
 import { renderSending, showConversation } from '../conversation'
 import { showReference } from '../conversation/prompt'
@@ -82,7 +82,14 @@ export function startChats(params: URLSearchParams) {
   function render(data: Partial<Updates> = {}, force = !state.destinations) {
     const previous = state.current
     const target = selectedSession()
-    const retained = previous?.session === target ? previous : undefined
+    const removed = previous && target === previous.session && data.timeline?.ids && !data.current &&
+      !data.timeline.ids.includes(previous.id)
+    if (removed) {
+      historyDialog.close()
+      if (!hasDraft(previous.session)) return allChats()
+      toast('Chat archived on another device. Select a chat for your draft.')
+    }
+    const retained = !removed && previous?.session === target ? previous : undefined
     const current = updatedRow(data, retained)
     if (data.recent) updateUnread(state.rows, data.recent)
     state = {
@@ -98,7 +105,7 @@ export function startChats(params: URLSearchParams) {
     if (changed || directoryChanged) renderNavigation(previous)
     if (directoryChanged) refreshList?.()
     if (changed) {
-      followChat(current, feed.thread(target))
+      followChat(current, removed ? undefined : feed.thread(target))
       void suggest()
     }
     if (all) feed.render(data, current, previous, force)

@@ -172,6 +172,7 @@ struct Listed {
     cwd: String,
     updated_at: u64,
     parent_thread_id: Option<String>,
+    path: Option<std::path::PathBuf>,
     #[serde(flatten)]
     settings: ModelSettings,
 }
@@ -219,7 +220,12 @@ impl Codex {
     pub async fn session(self: &Arc<Self>, id: &str) -> Result<Session> {
         let reply: Read<Listed> = self.read_thread(id).await?;
         ensure!(
-            reply.thread.parent_thread_id.is_none(),
+            reply.thread.parent_thread_id.is_none()
+                && !reply
+                    .thread
+                    .path
+                    .as_ref()
+                    .is_some_and(|p| p.starts_with(self.home.join("archived_sessions"))),
             "Conversation unavailable."
         );
         Ok(reply.thread.session(&self.name, reply.read_state))
@@ -229,11 +235,14 @@ impl Codex {
         self: &Arc<Self>,
         section: Option<&str>,
         since: u64,
+        archived: bool,
     ) -> Result<Vec<Session>> {
         let mut cursor = None;
         let mut sessions = vec![];
         loop {
-            let (page, next) = self.sessions(cursor.as_deref(), 100, section, None).await?;
+            let (page, next) = self
+                .sessions(cursor.as_deref(), 100, section, None, archived)
+                .await?;
             let done = page.last().is_some_and(|s| s.updated <= since);
             sessions.extend(page.into_iter().filter(|s| s.updated > since));
             let Some(next) = next.filter(|c| !c.is_empty() && !done) else {
@@ -253,11 +262,12 @@ impl Codex {
         limit: usize,
         section: Option<&str>,
         cwd: Option<&Path>,
+        archived: bool,
     ) -> Result<(Vec<Session>, Option<String>)> {
         let mut query = json!({
             "cursor":cursor, "limit":limit, "sortKey":"updated_at", "sortDirection":"desc",
             "modelProviders":[], "sourceKinds":["cli","vscode","appServer","exec","unknown"],
-            "useStateDbOnly":true
+            "useStateDbOnly":true, "archived":archived
         });
         if let Some(cwd) = cwd {
             query["cwd"] = json!(cwd);

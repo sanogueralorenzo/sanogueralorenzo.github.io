@@ -1,14 +1,12 @@
 use super::history::{Entry, message, transcript, transcripts};
 use crate::turn::Session;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use std::{
     collections::HashMap,
     fs::File,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    time::Duration,
 };
-use tokio::{process::Command, time::timeout};
 
 pub type Catalog = HashMap<String, (Session, String)>;
 
@@ -42,11 +40,12 @@ async fn select(
     provider: &str,
     home: &Path,
     catalog: &mut Catalog,
+    archived: bool,
     include: impl Fn(&Session, &str) -> bool,
 ) -> Result<Vec<Session>> {
     let mut selected = vec![];
     let mut checked = HashMap::new();
-    for (session, path) in transcripts(provider, home).await? {
+    for (session, path) in transcripts(provider, home, archived).await? {
         let key = session.key.clone();
         let (session, tag) = match catalog.remove(&key) {
             Some((cached, tag)) if cached.updated == session.updated => (cached, tag),
@@ -58,7 +57,9 @@ async fn select(
         checked.insert(key, (session, tag));
     }
     let prefix = format!("{provider}:");
-    catalog.retain(|key, _| !key.starts_with(&prefix));
+    if !archived {
+        catalog.retain(|key, _| !key.starts_with(&prefix));
+    }
     catalog.extend(checked);
     Ok(selected)
 }
@@ -68,15 +69,16 @@ pub async fn directory(
     home: &Path,
     catalog: &mut Catalog,
     since: u64,
+    archived: bool,
 ) -> Result<Vec<Session>> {
-    select(provider, home, catalog, |s, _| {
+    select(provider, home, catalog, archived, |s, _| {
         s.updated > since && !s.title.is_empty()
     })
     .await
 }
 
 pub async fn pins(provider: &str, home: &Path, catalog: &mut Catalog) -> Result<Vec<Session>> {
-    let mut pinned = select(provider, home, catalog, |_, tag| {
+    let mut pinned = select(provider, home, catalog, false, |_, tag| {
         tag.eq_ignore_ascii_case("pinned")
     })
     .await?;
@@ -97,25 +99,5 @@ pub async fn pin(home: &Path, id: &str, add: bool) -> Result<()> {
         pinned || current.is_empty(),
         "This Claude conversation already has a tag. Clear it in Claude before pinning."
     );
-    let lib = std::env::home_dir()
-        .context("Missing home directory.")?
-        .join(".local/lib/agent");
-    let mut command = Command::new("node");
-    command
-        .current_dir(lib)
-        .env("CLAUDE_CONFIG_DIR", home)
-        .args([
-            "--input-type=module",
-            "-e",
-            include_str!("tag.mjs"),
-            id,
-            if add { "pinned" } else { "" },
-        ])
-        .kill_on_drop(true);
-    let result = timeout(Duration::from_secs(10), command.output())
-        .await
-        .context("Claude tag update timed out.")?
-        .context("Cannot run the Claude SDK. Run install.sh and check Node.js.")?;
-    ensure!(result.status.success(), "Could not update the Claude tag.");
-    Ok(())
+    super::update(home, id, if add { "pinned" } else { "" }).await
 }

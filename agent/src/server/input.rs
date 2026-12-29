@@ -15,6 +15,9 @@ pub enum Action {
     Draft,
     History,
     Directory,
+    Archived,
+    Archive,
+    Unarchive,
     Models,
     SetModel,
     MarkRead,
@@ -104,6 +107,17 @@ impl Host {
         }
         if matches!(input.action, Action::Send | Action::Receipt) {
             return self.deliver(input).await.map(Reply::Delivery);
+        }
+        if matches!(input.action, Action::Archive | Action::Unarchive) {
+            let archive = input.action == Action::Archive;
+            let key = if archive {
+                self.active_session(&input.key)?
+            } else {
+                input.key
+            };
+            let host = self.clone();
+            tokio::spawn(async move { host.archive(&key, archive).await }).await??;
+            return Ok(Reply::Empty {});
         }
         let key = self.active_session(&input.key)?;
         match input.action {

@@ -1,4 +1,5 @@
-import { ChevronRight, PinOff, Plus, Search, SquarePen, createElement } from 'lucide'
+import { Archive, ChevronRight, PinOff, Plus, Search, SquarePen, createElement } from 'lucide'
+import { archivedChats } from '../conversation/archive'
 import { api } from '../connection'
 import { newChat } from '../composer'
 import type { Chats, ChangePin, Shortcut } from './types'
@@ -178,6 +179,7 @@ export function openChats(read: () => Chats, change: ChangePin, focusSearch: boo
         if (results.length) folder(project, results, true, reuse)
       } else folder(project, expanded.has(project) ? chats : chats.filter(recent), false)
     }
+    if (!query) list.append(button('Archived chats', archivedChats, Archive, true))
     if (directory?.incomplete) list.append(el('p', '', 'Some chats are unavailable.'))
     else if (directory?.full && !list.childElementCount) list.append(el('p', '', 'No matching chats'))
     if (scroll) list.scrollTop = scroll

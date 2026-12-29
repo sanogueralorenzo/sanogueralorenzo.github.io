@@ -91,7 +91,7 @@ export function watch(update: (changes: Updates) => void) {
   void connect()
   return () => {
     const next = selection()
-    if (controller && target.timeline === next.timeline && target.session === next.session) return
+    if (controller && next.session !== undefined && target.timeline === next.timeline && target.session === next.session) return
     tries = 0
     void connect()
   }
