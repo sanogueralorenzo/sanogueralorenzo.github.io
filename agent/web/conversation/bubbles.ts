@@ -74,9 +74,12 @@ export function compactCard(row: Card) {
   const select = () => replyTo(row.session)
   const title = button('', select)
   const header = heading(row, title, false)
+  const working = isActive(row)
+  const unread = isUnread(row)
+  card.classList.toggle('update', working || unread)
   cardActions(card, header, row)
   card.append(header)
-  if (isActive(row) || (row.state === 'ready' && isUnread(row) && row.answer)) {
+  if (working || (unread && row.state === 'ready' && row.answer)) {
     card.append(el('span', 'reply-preview'))
     updatePreview(card, row)
   }

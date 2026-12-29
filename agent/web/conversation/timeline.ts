@@ -14,9 +14,19 @@ function sameHeading(a: Card, b: Card) {
     a.state === b.state && a.turn === b.turn && a.canStop === b.canStop
 }
 
+function feedOrder(entries: Iterable<Entry>) {
+  const cards = Array.from(entries).sort(({ row: a }, { row: b }) =>
+    (a.completed ?? a.created) - (b.completed ?? b.created))
+  const update = ({ node }: Entry) => node.classList.contains('update')
+  const end = cards.findLastIndex(update) + 1
+  const earlier = cards.slice(0, end)
+  const ordered = [...earlier.filter(card => !update(card)), ...earlier.filter(update), ...cards.slice(end)]
+  return new Map(ordered.map(entry => [entry.row.session, entry]))
+}
+
 export function timeline(openHistory: () => void) {
   const root = $('#timeline')
-  const entries = new Map<string, Entry>()
+  let entries = new Map<string, Entry>()
   let lastReply: string | undefined
 
   function thread(session?: string) {
@@ -37,6 +47,11 @@ export function timeline(openHistory: () => void) {
       if (feedback) node.append(feedback)
     }
     entries.set(row.session, { row, node })
+  }
+
+  function newActivity(row: Card) {
+    const old = thread(row.session)
+    return old?.id !== row.id || old.created !== row.created || old.completed !== row.completed
   }
 
   function collapse(row: Card) {
@@ -71,8 +86,7 @@ export function timeline(openHistory: () => void) {
 
   function layout(reveal: boolean) {
     const follow = $('#jump').hidden
-    const cards = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
-      (a.completed ?? a.created) - (b.completed ?? b.created))
+    const cards = Array.from(entries.values())
     showAccounts(cards)
     for (const [index, { node }] of cards.entries()) {
       if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null)
@@ -101,9 +115,11 @@ export function timeline(openHistory: () => void) {
         entries.delete(session)
       }
     }
+    const reorder = timeline?.rows.some(newActivity) || (data.current && current && newActivity(current))
     for (const row of timeline?.rows ?? []) collapse(row)
     if (force && !current) select()
     if (current && (data.current || progress)) expand(current, previous, !!progress)
+    if (reorder) entries = feedOrder(entries.values())
     const changed = previous?.session !== current?.session
     if (force || timeline || data.current) return layout(changed || (force && !current))
     renderSending()

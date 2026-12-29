@@ -25,19 +25,38 @@ body:has(#jump[hidden]) main {
   margin: 10px -5px 0;
 }
 .bubble.compact {
-  background: color-mix(in srgb, var(--muted) 64%, var(--paper));
+  background: transparent;
   cursor: pointer;
-  margin-inline: 3px;
+  margin-top: 2px;
   opacity: 0.72;
   transition: opacity var(--feedback);
-  padding: 4px 14px;
+  padding: 2px 14px;
   text-align: left;
   font-size: var(--meta);
   color: var(--ink);
 }
-.bubble.compact:has(.card-status) {
-  margin-inline: -5px;
+.compact.update {
+  position: relative;
+  background: var(--muted);
+  margin-top: 10px;
+  padding-block: 4px;
   opacity: 1;
+}
+.update:has(+ .update) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.update + .update {
+  margin-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.update + .update::before {
+  content: '';
+  position: absolute;
+  inset: 0 14px auto;
+  height: 1px;
+  background: var(--edge);
 }
 .bubble.compact:focus-within {
   opacity: 1;
