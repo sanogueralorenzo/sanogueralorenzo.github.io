@@ -111,11 +111,7 @@ impl Row {
             upload_extension: Path::new(&self.upload)
                 .extension()
                 .and_then(|ext| ext.to_str()),
-            state: if current.is_some_and(Thread::needs_sync) {
-                State::Reconnecting
-            } else {
-                self.state
-            },
+            state: self.display_state(current),
             error: &self.error,
             images: body
                 .images

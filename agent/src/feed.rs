@@ -65,6 +65,14 @@ impl Body {
 }
 
 impl Row {
+    fn display_state(&self, thread: Option<&Thread>) -> State {
+        if thread.is_some_and(Thread::needs_sync) {
+            State::Reconnecting
+        } else {
+            self.state
+        }
+    }
+
     pub fn body(&self) -> &Body {
         static EMPTY: LazyLock<Body> = LazyLock::new(Body::default);
         self.body.as_deref().unwrap_or(&EMPTY)

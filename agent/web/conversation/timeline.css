@@ -24,6 +24,7 @@
 .bubble.compact {
   background: color-mix(in srgb, var(--muted) 64%, var(--paper));
   cursor: pointer;
+  margin-inline: 3px;
   opacity: 0.72;
   transition: opacity var(--feedback);
   padding: 4px 14px;
@@ -31,8 +32,11 @@
   font-size: var(--meta);
   color: var(--ink);
 }
-.bubble.compact:focus-within,
-.bubble.compact:has(.unread-dot) {
+.bubble.compact:has(.card-status) {
+  margin-inline: -5px;
+  opacity: 1;
+}
+.bubble.compact:focus-within {
   opacity: 1;
 }
 @media (hover: hover) {

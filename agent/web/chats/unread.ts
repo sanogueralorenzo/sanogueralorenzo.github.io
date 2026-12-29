@@ -1,5 +1,5 @@
 import { api } from '../connection'
-import type { Card, Recent } from './types'
+import { isActive, type Card, type Chat, type Recent } from './types'
 import { dialog } from '../ui'
 
 const local = new Set<string>()
@@ -20,13 +20,14 @@ export function markVisibleRead(visible?: Card) {
   if (!visible || document.hidden || dialog.open) return
   local.delete(visible.session)
   const revision = visible.unread
-  if (!revision || reading.has(visible.session) || visible.state === 'working' || visible.state === 'reconnecting') return
+  if (!revision || reading.has(visible.session) || isActive(visible)) return
   reading.add(visible.session)
   api('markRead', { key: visible.id, expectedRevision: revision }).catch(() => {}).finally(() => {
     reading.delete(visible.session)
   })
 }
 
-export function isUnread(key: string, revision?: string | null) {
-  return !!revision || local.has(key)
+export function isUnread(item: Recent | Chat) {
+  if ('session' in item) return !isActive(item) && (!!item.unread || local.has(item.session))
+  return !item.working && (!!item.unread || local.has(item.key))
 }

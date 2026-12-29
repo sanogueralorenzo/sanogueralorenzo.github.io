@@ -53,8 +53,8 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
   return () => {
     const { rows, current: selected, pins } = read()
     const unread =
-      rows.some(row => row.session !== selected?.session && isUnread(row.session, row.unread)) ||
-      pins.some(pin => pin.key !== selected?.session && isUnread(pin.key, pin.unread))
+      rows.some(row => row.session !== selected?.session && isUnread(row)) ||
+      pins.some(pin => pin.key !== selected?.session && isUnread(pin) && !rows.some(row => row.session === pin.key))
     switchChat.classList.toggle('unread', unread)
     switchChat.ariaDescription = unread ? 'Unread replies' : null
     start.hidden = !!currentDraft().message.route

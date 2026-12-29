@@ -1,7 +1,7 @@
 import { ArrowUp, Mic, Phone } from 'lucide'
 import { attachments, sharedDraft } from './attachments'
 import { bindInput } from './input'
-import type { Route, Row, Thread } from '../chats/types'
+import { isActive, type Route, type Row, type Thread } from '../chats/types'
 import { deliver, sharedFile, uncertainDelivery } from '../delivery'
 import { changeRoute, currentDraft, finishSend, hasDraft, switchDraft } from './drafts'
 import { restoreFile, saveDraft } from './storage'
@@ -45,7 +45,7 @@ export function followChat(row?: Row, fallback?: Thread, defaultProvider?: strin
   const draft = currentDraft().message
   const provider = draft.route?.provider ?? draft.session ?? row?.session ?? defaultProvider
   call.hidden = !provider?.startsWith('codex')
-  call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
+  call.disabled = !!row && isActive(row)
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
   const title = (row ?? fallback)?.title
   const action = row?.canStop && row.codex ? 'Queue in' : 'Message'

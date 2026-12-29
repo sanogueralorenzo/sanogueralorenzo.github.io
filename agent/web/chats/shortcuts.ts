@@ -3,10 +3,8 @@ import { newChat, replyTo } from '../composer'
 import { hasDraft, newDrafts } from '../composer/drafts'
 import { button, dialog, el } from '../ui'
 import { projectLabel, threadButton } from './labels'
-import type { Row, Shortcut } from './types'
+import type { Chat, Row } from './types'
 import { isUnread } from './unread'
-
-export type Chat = Shortcut & { configuredProject?: boolean; working?: boolean }
 
 export function age(updated: number) {
   const minutes = Math.floor((Date.now() - updated) / 60000)
@@ -24,7 +22,7 @@ export function shortcut(item: Chat, current?: Row) {
   open.dataset.focusKey = 'chat:' + item.key
   if (item.key === current?.session) open.setAttribute('aria-current', 'true')
   const meta = el('small', 'chat-meta')
-  if (current?.session !== item.key && isUnread(item.key, item.unread)) {
+  if (current?.session !== item.key && isUnread(item)) {
     const dot = el('span', 'unread-dot')
     dot.setAttribute('role', 'img')
     dot.setAttribute('aria-label', 'Unread')

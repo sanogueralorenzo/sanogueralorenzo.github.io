@@ -2,8 +2,8 @@ import { Archive, ChevronRight, PinOff, Plus, Search, SquarePen, createElement }
 import { archivedChats } from '../conversation/archive'
 import { api } from '../connection'
 import { newChat } from '../composer'
-import type { Chats, ChangePin, Shortcut } from './types'
-import { age, draftShortcuts, shortcut, type Chat } from './shortcuts'
+import { isActive, type Chat, type Chats, type ChangePin, type Shortcut } from './types'
+import { age, draftShortcuts, shortcut } from './shortcuts'
 import { $, button, dialog, el, sheet, toast } from '../ui'
 import { projectLabel } from './labels'
 import { isUnread } from './unread'
@@ -21,7 +21,7 @@ function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number
   for (const row of rows) {
     const chat = chats.get(row.session)
     if (chat) chats.set(row.session, {
-      ...chat, updated: Math.max(row.created, chat.updated), unread: row.unread, working: row.state === 'working',
+      ...chat, updated: Math.max(row.created, chat.updated), unread: row.unread, working: isActive(row),
     })
   }
   const pinned = pins.map(pin => chats.get(pin.key)!)
@@ -129,7 +129,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
       toggle.dataset.focusKey = 'folder:' + project
       toggle.ariaExpanded = String(open)
       toggle.append(createElement(ChevronRight), el('span', '', label))
-      if (items.some((item, i) => i >= limit && item.key !== current?.session && isUnread(item.key, item.unread))) {
+      if (items.some((item, i) => i >= limit && item.key !== current?.session && isUnread(item))) {
         toggle.append(el('span', 'unread-dot'))
         toggle.ariaDescription = 'Unread replies'
       }
@@ -176,7 +176,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
       row.append(shortcut(chat, current), button('Unpin conversation', () => change(chat.key, false), PinOff))
       list.append(row)
     }
-    const recent = (chat: Chat) => chat.updated > cutoff || chat.key === current?.session || isUnread(chat.key, chat.unread)
+    const recent = (chat: Chat) => chat.updated > cutoff || chat.key === current?.session || isUnread(chat)
     for (const project of index.projects) {
       const chats = index.groups.get(project) || []
       if (query) {

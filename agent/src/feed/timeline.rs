@@ -9,6 +9,8 @@ struct Card<'a> {
     session: &'a str,
     title: &'a str,
     answer: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    progress: Option<&'a str>,
     project: &'a str,
     configured_project: bool,
     unread: Option<&'a str>,
@@ -82,8 +84,11 @@ impl Window {
                 continue;
             }
             let row = &feed.rows[id];
-            if row.revision > since || previous.as_ref().is_some_and(|old| !old.contains(id)) {
-                let thread = &store.threads[&row.key];
+            let thread = &store.threads[&row.key];
+            if row.revision > since
+                || thread.progress_revision > since
+                || previous.as_ref().is_some_and(|old| !old.contains(id))
+            {
                 let turn = thread.turn.as_ref().filter(|turn| turn.can_stop());
                 let (project, configured_project) = config.project_label(&row.cwd);
                 rows.push(Card {
@@ -98,11 +103,13 @@ impl Window {
                     project,
                     configured_project,
                     unread: thread.session.unread.as_deref(),
-                    state: if thread.needs_sync() {
-                        State::Reconnecting
-                    } else {
-                        row.state
-                    },
+                    state: row.display_state(Some(thread)),
+                    progress: thread
+                        .turn
+                        .as_ref()
+                        .filter(|t| t.busy)
+                        .and_then(|t| t.progress.last())
+                        .map(|text| &text[..text.floor_char_boundary(512)]),
                     turn: turn.map(|t| t.id.as_str()),
                     can_stop: turn.is_some(),
                     created: row.created,

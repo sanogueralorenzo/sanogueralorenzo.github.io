@@ -1,5 +1,6 @@
 export type Thread = Readonly<{ title: string; project: string; unread?: string | null }>
 export type Shortcut = Thread & Readonly<{ key: string; updated: number }>
+export type Chat = Shortcut & Readonly<{ configuredProject?: boolean; working?: boolean }>
 export type Route = Readonly<{ provider: string; project: string }>
 export type Destinations = Route & Readonly<{ providers: readonly string[]; projects: readonly string[] }>
 export type Row = Thread & Readonly<{
@@ -35,8 +36,13 @@ export type Row = Thread & Readonly<{
 
 export type Card = Pick<Row,
   'id' | 'session' | 'title' | 'answer' | 'project' | 'configuredProject' | 'state' | 'turn' | 'canStop' | 'unread' | 'created' | 'completed'>
+  & Partial<Pick<Row, 'progress'>>
 
 export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>
+
+export function isActive(row: Recent) {
+  return row.state === 'working' || row.state === 'reconnecting'
+}
 
 export type Chats = Readonly<{
   rows: readonly Recent[]

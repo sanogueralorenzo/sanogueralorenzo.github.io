@@ -1,5 +1,5 @@
 import { Archive, Mic, createElement } from 'lucide'
-import type { Card } from '../chats/types'
+import { isActive, type Card } from '../chats/types'
 import { currentDraft } from '../composer/drafts'
 import { $, button, el } from '../ui'
 import { dictateTo } from '../voice/card'
@@ -23,7 +23,7 @@ export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
     return dictateTo(row)
   }, Mic)
   const box = button('Archive ' + name, () => archive(row, card, () => activate(box)), Archive)
-  box.disabled = row.state === 'working' || row.state === 'reconnecting'
+  box.disabled = isActive(row)
   mic.className = 'card-mic'
   box.className = 'card-archive'
   header.append(card.classList.contains('compact') ? mic : box)

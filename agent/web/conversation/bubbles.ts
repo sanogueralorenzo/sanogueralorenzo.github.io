@@ -1,6 +1,6 @@
 import { Square } from 'lucide'
 import { projectLabel, providerBadge, threadName } from '../chats/labels'
-import type { Card } from '../chats/types'
+import { isActive, type Card } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
 import { api } from '../connection'
@@ -43,13 +43,13 @@ function heading(row: Card, title: HTMLElement, current: boolean, prompt?: strin
   if (!repeated) title.append(threadName(row.title))
   title.append(projectInfo(row))
   header.append(title)
-  const working = row.state === 'working' || row.state === 'reconnecting'
-  if (!working && (current || !isUnread(row.session, row.unread))) return header
+  const working = isActive(row)
+  if (!working && (current || !isUnread(row))) return header
 
   const status = el('span', 'card-status')
   const indicator = el('span', working ? 'busy' : 'unread-dot')
   indicator.setAttribute('role', 'img')
-  indicator.ariaLabel = indicator.title = working ? 'Working' : 'Unread'
+  indicator.ariaLabel = indicator.title = row.state === 'reconnecting' ? 'Reconnecting' : working ? 'Working' : 'Unread'
   status.append(indicator)
   if (title instanceof HTMLButtonElement && row.state === 'working' && row.canStop && row.turn !== null) {
     const stop = button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
@@ -61,6 +61,14 @@ function heading(row: Card, title: HTMLElement, current: boolean, prompt?: strin
   return header
 }
 
+export function updatePreview(card: HTMLElement, row: Card) {
+  const text = row.state === 'reconnecting' ? 'Reconnecting…'
+    : row.state === 'working' ? row.progress || 'Working…' : row.answer
+  const preview = previewText(text, 300)
+  card.querySelector('.reply-preview')!.textContent = preview
+  card.querySelector<HTMLElement>('.card-title')!.ariaDescription = preview
+}
+
 export function compactCard(row: Card) {
   const card = el('section', 'bubble compact')
   const select = () => replyTo(row.session)
@@ -68,10 +76,9 @@ export function compactCard(row: Card) {
   const header = heading(row, title, false)
   cardActions(card, header, row)
   card.append(header)
-  if (row.state === 'ready' && row.answer) {
-    const preview = previewText(row.answer, 300)
-    title.ariaDescription = preview
-    card.append(el('span', 'reply-preview', preview))
+  if (isActive(row) || (row.state === 'ready' && isUnread(row) && row.answer)) {
+    card.append(el('span', 'reply-preview'))
+    updatePreview(card, row)
   }
   card.onclick = event => {
     if (event.target instanceof Element && !event.target.closest('button')) select()

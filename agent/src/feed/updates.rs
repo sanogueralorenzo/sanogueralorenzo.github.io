@@ -48,7 +48,7 @@ impl Store {
                         id: row.id.clone(),
                         session: row.key.clone(),
                         created: row.created,
-                        state: row.state,
+                        state: row.display_state(Some(thread)),
                         unread: unread.clone(),
                     }
                 })

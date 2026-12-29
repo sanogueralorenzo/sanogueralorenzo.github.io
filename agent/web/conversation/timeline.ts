@@ -3,7 +3,7 @@ import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
 import { selectedSession } from '../composer/drafts'
 import { $, dialog, el } from '../ui'
-import { compactCard, selectedCard, showAccounts, type Entry } from './bubbles'
+import { compactCard, selectedCard, showAccounts, updatePreview, type Entry } from './bubbles'
 import { renderSending, showConversation } from './index'
 import { message } from './messages'
 import { updateProgress } from './progress'
@@ -43,6 +43,7 @@ export function timeline(openHistory: () => void) {
     const old = entries.get(row.session)
     const same = old && old.node.classList.contains('compact') && sameHeading(old.row, row) &&
       old.row.unread === row.unread && old.row.answer === row.answer
+    if (same && row.state === 'working' && old.row.progress !== row.progress) updatePreview(old.node, row)
     put(row, same ? old.node : compactCard(row))
   }
 
