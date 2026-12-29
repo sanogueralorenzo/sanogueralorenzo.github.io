@@ -3,7 +3,6 @@ import { attachments, sharedDraft } from './attachments'
 import { bindInput } from './input'
 import { api } from '../connection'
 import type { Route, Row, Thread } from '../chats/types'
-import { projectLabel } from '../chats/labels'
 import { deliver, sharedFile, uncertainDelivery } from '../delivery'
 import { changeRoute, currentDraft, finishSend, inTimeline, switchDraft } from './drafts'
 import { restoreFile, saveDraft } from './storage'
@@ -53,13 +52,11 @@ export function followChat(row?: Row, fallback?: Thread) {
   call.hidden = draft.route ? !draft.route.provider.startsWith('codex') : row?.codex === false
   call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
-  const chat = row ?? fallback
-  const project = chat?.project ?? draft.route?.project
-  const destination = [project && projectLabel(project), chat?.title].filter(Boolean).join(' · ')
+  const title = (row ?? fallback)?.title
   const action = row?.canStop && row.codex ? 'Queue in' : 'Message'
-  const label = destination ? action + ' ' + destination : action
-  text.placeholder = label + '…'
-  text.ariaLabel = text.title = label
+  text.placeholder = title || 'Message…'
+  text.title = title || ''
+  text.ariaLabel = title ? action + ' ' + title : 'Message Agent'
   if (row && !draft.session && !draft.route) {
     currentDraft().bindSession(row.session)
     saveDraft()
