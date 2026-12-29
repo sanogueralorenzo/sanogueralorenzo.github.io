@@ -12,7 +12,7 @@ export function withProgress(row: Row, update: Progress): Row {
 
 export function workingReply(progress: Row['progress'], body = el('div', 'answer working')) {
   if (progress) body.replaceChildren(...markdown(progress, '').childNodes)
-  else body.replaceChildren(el('p', '', 'Working…'))
+  else body.replaceChildren(el('span', 'work-text', 'Working…'))
   body.classList.toggle('waiting', !progress)
   body.setAttribute('role', 'status')
   return body
@@ -41,21 +41,23 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
   const working = state === 'working'
   const live = working && !!progress
   const count = live ? progressCount - 1 : progressCount
-  const label = live ? 'Working' : durationLabel(durationMs)
+  const label = live ? el('span', 'work-text', 'Working') : durationLabel(durationMs)
   if (previous === article) article.querySelector(':scope > .work-label')?.remove()
   if (count <= 0) {
     if (previous === article) article.querySelector('.progress')?.remove()
     if (live) {
-      article.insertBefore(el('div', 'work-label', label), article.querySelector(':scope > .answer'))
+      const heading = el('div', 'work-label')
+      heading.append(label)
+      article.insertBefore(heading, article.querySelector(':scope > .answer'))
     }
     return
   }
   const details = previous?.querySelector<HTMLDetailsElement>('.progress') || el('details', 'progress')
   const list = details.querySelector('.progress-list') || el('div', 'progress-list')
   if (details.parentElement !== article) {
-    const summary = el('summary', live ? 'work-label' : '', label)
+    const summary = el('summary', live ? 'work-label' : '')
     if (working) summary.ariaDescription = 'Earlier updates'
-    summary.append(createElement(ChevronRight))
+    summary.append(label, createElement(ChevronRight))
     details.replaceChildren(summary, list)
     article.insertBefore(details, article.querySelector(':scope > .answer'))
   }

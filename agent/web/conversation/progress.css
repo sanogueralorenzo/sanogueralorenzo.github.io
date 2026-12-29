@@ -19,26 +19,34 @@
   width: fit-content;
   cursor: pointer;
 }
-.work-label,
-.working.waiting {
+.work-text {
+  display: block;
+  width: fit-content;
   color: var(--accent);
   font-size: 13px;
   font-weight: 500;
 }
+#sending {
+  --accent: var(--sub);
+}
+#sending + .work-text,
+.pending:has(+ #sending) {
+  display: none;
+}
+:is(article, .bubble) > #sending {
+  margin-top: 8px;
+}
 .work-label {
+  color: var(--accent);
   margin-block: -5px 0;
   width: fit-content;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .work-label,
-  .working.waiting > p {
+  .work-text {
     background: linear-gradient(108deg, var(--accent) 28%, var(--ink) 50%, var(--accent) 72%) 100% 0 / 250% 100%;
     background-clip: text;
     color: transparent;
     animation: shimmer 2.4s linear infinite;
-  }
-  .work-label svg {
-    color: var(--accent);
   }
 }
 @keyframes shimmer {

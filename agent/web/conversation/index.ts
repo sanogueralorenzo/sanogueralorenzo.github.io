@@ -4,20 +4,33 @@ import { $, el } from '../ui'
 
 const conversation = $('#conversation')
 const transcript = $('#transcript')
-const sending = $('#sending')
+const outgoing = el('section', 'bubble current')
+const sending = el('span', 'work-text', 'Sending…')
+sending.id = 'sending'
+sending.setAttribute('role', 'status')
 
 export function showConversation() {
   const { sending: request, message: { session } } = currentDraft()
-  sending.hidden = !request || !!document.getElementById('m-' + request)
-  conversation.hidden = sending.hidden && !transcript.childElementCount && !$('#timeline').childElementCount
+  if (request && !document.getElementById('m-' + request)) {
+    const card = $('#timeline > .current') || outgoing
+    const article = card.querySelector('article') || card
+    const working = article.querySelector('.work-label, .working.waiting')
+    const host = working || article
+    if (sending.parentElement !== host) {
+      host.insertBefore(sending, working ? working.firstChild : article.querySelector(':scope > #activity'))
+    }
+    if (card === outgoing && !outgoing.isConnected) conversation.append(outgoing)
+  } else sending.remove()
+  if (!outgoing.contains(sending)) outgoing.remove()
+  conversation.hidden = !sending.isConnected && !transcript.childElementCount && !$('#timeline').childElementCount
   $('#empty').hidden = !conversation.hidden || !!session
 }
 
 export function renderSending() {
-  if (sending.hidden && !currentDraft().sending) return
-  const starting = sending.hidden
+  const starting = !sending.isConnected
+  if (starting && !currentDraft().sending) return
   showConversation()
-  if (starting && !sending.hidden && $('#jump').hidden) bottom()
+  if (starting && sending.isConnected && $('#jump').hidden) bottom()
 }
 
 export function voiceReply(reply: HTMLElement | undefined, text: string) {

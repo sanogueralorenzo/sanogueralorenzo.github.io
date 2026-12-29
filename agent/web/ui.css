@@ -206,8 +206,7 @@ textarea::placeholder,
 input::placeholder {
   color: var(--sub);
 }
-#record span::before,
-#sending .waiting::before {
+#record span::before {
   content: '';
   display: inline-block;
   width: 7px;
@@ -219,8 +218,7 @@ input::placeholder {
   margin-right: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #record span::before,
-  #sending .waiting::before {
+  #record span::before {
     animation: pulse 1.5s infinite;
   }
 }

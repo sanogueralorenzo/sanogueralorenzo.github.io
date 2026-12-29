@@ -26,32 +26,6 @@ summary::-webkit-details-marker {
 .language {
   --icon-size: var(--icon-small);
 }
-#sending {
-  color: var(--sub);
-  display: grid;
-  grid-template-rows: var(--hit) 38px auto;
-  align-items: center;
-  padding-top: 16px;
-}
-#sending::before,
-#sending::after {
-  content: '';
-  height: 10px;
-  background: var(--edge);
-  border-radius: 6px;
-}
-#sending::before {
-  width: min(40%, 170px);
-}
-#sending::after {
-  width: min(75%, 360px);
-}
-#sending .waiting {
-  grid-row: 3;
-}
-.waiting > p {
-  display: inline;
-}
 @media (hover: hover) {
   .language button:enabled:hover,
   .state > button:enabled:hover {

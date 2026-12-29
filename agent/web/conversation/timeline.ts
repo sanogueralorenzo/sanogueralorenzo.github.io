@@ -4,7 +4,7 @@ import type { Updates } from '../chats/watch'
 import { selectedSession } from '../composer'
 import { $, dialog, el } from '../ui'
 import { compactCard, selectedCard, showAccounts, type Entry } from './bubbles'
-import { showConversation } from './index'
+import { renderSending, showConversation } from './index'
 import { message } from './messages'
 import { updateProgress } from './progress'
 import { followLatest, updateScroll } from './scroll'
@@ -104,6 +104,7 @@ export function timeline(openHistory: () => void) {
     if (current && (data.current || progress)) expand(current, previous, !!progress)
     const changed = previous?.session !== current?.session
     if (force || timeline || data.current) return layout(changed || (force && !current))
+    renderSending()
   }
 
   function clear() {
