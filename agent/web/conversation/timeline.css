@@ -100,15 +100,16 @@
   max-width: min(32vw, 210px);
   gap: 5px;
   color: var(--sub);
-  font-size: var(--caption);
+  font-size: 0.625rem;
   font-weight: 400;
 }
 .project-info .provider-icon {
   width: 13px;
   height: 13px;
-  opacity: 0.75;
+  opacity: 0.5;
 }
 .project-info > span {
+  opacity: 0.94;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
