@@ -1,4 +1,6 @@
+mod defaults;
 use anyhow::{Context, Result, ensure};
+pub use defaults::DefaultChange;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
@@ -27,8 +29,8 @@ pub struct Provider {
 pub struct Destinations<'a> {
     providers: Vec<&'a String>,
     projects: Vec<&'a str>,
-    provider: &'a str,
-    project: &'a str,
+    #[serde(flatten)]
+    defaults: &'a Route,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -40,8 +42,6 @@ pub struct Route {
 pub struct Config {
     pub home: PathBuf,
     pub providers: IndexMap<String, Provider>,
-    pub default: String,
-    pub folder: PathBuf,
     projects: IndexMap<String, PathBuf>,
     commands: IndexMap<String, String>,
 }
@@ -93,7 +93,7 @@ pub fn provider_home(home: &Path, agent: &str, isolated: bool) -> PathBuf {
 }
 
 impl Config {
-    pub fn load(home: PathBuf, isolated: bool) -> Result<Self> {
+    pub fn load(home: PathBuf, isolated: bool) -> Result<(Self, Route)> {
         let file = home.join(".agent/config.json");
         let cfg: Settings = match fs::read(&file) {
             Ok(bytes) => serde_json::from_slice(&bytes).context("Invalid config.json")?,
@@ -109,12 +109,16 @@ impl Config {
                 "Duplicate project: {name}"
             );
         }
-        let folder = match cfg.default_project {
-            Some(label) => projects
-                .get(&alias(&label)?)
-                .cloned()
-                .context("Unknown defaultProject in config.json")?,
-            None => home.clone(),
+        let project = match cfg.default_project {
+            Some(label) => {
+                let name = alias(&label)?;
+                ensure!(
+                    projects.contains_key(&name),
+                    "Unknown defaultProject in config.json"
+                );
+                name
+            }
+            None => "~".into(),
         };
         let mut commands = IndexMap::new();
         for (label, agent) in &cfg.commands {
@@ -133,18 +137,6 @@ impl Config {
                 "Duplicate command: {label}"
             );
         }
-        let resolve = |label: &str| {
-            commands
-                .get(&label.to_ascii_lowercase())
-                .cloned()
-                .context("Unknown defaultCommand in config.json")
-        };
-        let default = cfg
-            .default_command
-            .as_deref()
-            .map(resolve)
-            .transpose()?
-            .unwrap_or_else(|| "codex".into());
         let mut providers = IndexMap::new();
         let mut known = HashSet::new();
         for agent in ["codex", "claude"] {
@@ -199,33 +191,38 @@ impl Config {
                 );
             }
         }
-        Ok(Self {
-            home,
-            providers,
-            default,
-            folder,
-            projects,
-            commands,
-        })
+        let provider = match cfg.default_command {
+            Some(command) => {
+                let name = command.to_ascii_lowercase();
+                commands
+                    .get(&name)
+                    .cloned()
+                    .or_else(|| providers.contains_key(&name).then_some(name))
+                    .context("Unknown defaultCommand in config.json")?
+            }
+            None => "codex".into(),
+        };
+        Ok((
+            Self {
+                home,
+                providers,
+                projects,
+                commands,
+            },
+            Route { provider, project },
+        ))
     }
 
-    pub fn destinations(&self) -> Destinations<'_> {
-        let projects = self
-            .projects
-            .keys()
-            .map(String::as_str)
-            .chain(["~"])
-            .collect::<Vec<_>>();
-        let project = self
-            .projects
-            .iter()
-            .find(|(_, path)| **path == self.folder)
-            .map_or("~", |(name, _)| name.as_str());
+    pub fn destinations<'a>(&'a self, defaults: &'a Route) -> Destinations<'a> {
         Destinations {
             providers: self.providers.keys().collect(),
-            projects,
-            provider: &self.default,
-            project,
+            projects: self
+                .projects
+                .keys()
+                .map(String::as_str)
+                .chain(["~"])
+                .collect(),
+            defaults,
         }
     }
 

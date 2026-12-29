@@ -35,7 +35,7 @@ export function openModels(row: Row, back: () => void, changed: (settings: Setti
 
   function option(name: string, value: string, icon: Element) {
     const item: HTMLElement = row.codex ? button('', () => choices(name, item)) : el('div')
-    item.className = 'model-setting'
+    item.className = 'setting'
     item.append(icon, name, el('span', '', value))
     if (row.codex) item.append(createElement(ChevronRight))
     return item

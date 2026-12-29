@@ -1,7 +1,7 @@
 use crate::{
     access::Access,
     codex::Codex,
-    config::Config,
+    config::{Config, Route},
     delivery::Receipts,
     feed::{Feed, History},
     now,
@@ -34,6 +34,8 @@ pub struct Store {
     pub feed: Feed,
     pub pins: Pins,
     pub pins_changed: u64,
+    pub defaults: Route,
+    pub defaults_changed: u64,
     pub alerts: tokio::sync::mpsc::Sender<crate::push::Alert>,
     pub threads: HashMap<String, Thread>,
     pub version: u64,
@@ -62,7 +64,7 @@ impl Store {
         self.version
     }
 
-    fn signal(&mut self) -> u64 {
+    pub fn signal(&mut self) -> u64 {
         self.version += 1;
         self.changes.send_replace(());
         self.version
@@ -102,8 +104,9 @@ impl Store {
 }
 
 impl Host {
-    pub fn new(config: Config, socket: Option<PathBuf>) -> Result<Arc<Self>> {
-        let access = Access::new(&config.home)?;
+    pub fn new(home: PathBuf, socket: Option<PathBuf>) -> Result<Arc<Self>> {
+        let access = Access::new(&home)?;
+        let (config, defaults) = Config::load(home, socket.is_some())?;
         let version = now();
         let alerts = crate::push::start(access.clone(), socket.is_some());
         let computer = hostname::get()?
@@ -142,6 +145,8 @@ impl Host {
                     alerts,
                     pins: Pins::new(),
                     pins_changed: version,
+                    defaults,
+                    defaults_changed: version,
                     version,
                     changes: watch::channel(()).0,
                 }),

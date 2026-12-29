@@ -23,7 +23,7 @@ pub async fn web(
     let (provider, folder, thread) = if key.is_empty() {
         let (provider, folder) = match route {
             Some(route) => host.config.resolve(&route)?,
-            None => ("codex", host.config.folder.as_path()),
+            None => host.defaults()?,
         };
         (provider, folder, None)
     } else {
@@ -34,7 +34,7 @@ pub async fn web(
             !chat.session.busy,
             "Wait for the current turn to finish before calling."
         );
-        (provider, host.config.folder.as_path(), Some(id))
+        (provider, host.config.home.as_path(), Some(id))
     };
     let api = host
         .codex

@@ -18,6 +18,7 @@ pub enum Action {
     Unarchive,
     Models,
     SetModel,
+    SetDefault,
     MarkRead,
     Pin,
     Message,
@@ -64,6 +65,7 @@ pub struct Input {
     #[serde(default)]
     pub timeline: bool,
     pub settings: Option<crate::turn::ModelSettings>,
+    pub change: Option<crate::config::DefaultChange>,
     pub sdp: Option<String>,
     pub route: Option<crate::config::Route>,
     #[serde(default)]
@@ -108,6 +110,14 @@ impl Host {
             };
             let host = self.clone();
             tokio::spawn(async move { host.archive(&key, archive).await }).await??;
+            return Ok(Reply::Empty {});
+        }
+        if input.action == Action::SetDefault {
+            let change = input
+                .change
+                .context("Choose a default provider or project.")?;
+            let host = self.clone();
+            tokio::task::spawn_blocking(move || host.set_default(change)).await??;
             return Ok(Reply::Empty {});
         }
         let key = self.active_session(&input.key)?;

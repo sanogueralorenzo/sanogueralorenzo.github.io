@@ -103,6 +103,8 @@ impl Cursor {
             View::Unavailable => Some("Could not open this chat. Select it again to retry."),
             _ => store.feed.failure.as_deref(),
         };
+        let destinations =
+            (since < store.defaults_changed).then(|| host.config.destinations(&store.defaults));
         let pins = (since < store.pins_changed).then(|| store.shortcuts(&host.config));
         let selected = view.selected(store);
         let current = selected
@@ -138,6 +140,7 @@ impl Cursor {
             && self.problem.as_deref() == problem
             && recent.is_none()
             && pins.is_none()
+            && destinations.is_none()
             && timeline.is_none()
             && current.is_none()
             && activity.is_none()
@@ -156,7 +159,7 @@ impl Cursor {
             progress,
             activity,
             computer: initial.then_some(&host.computer),
-            destinations: initial.then(|| host.config.destinations()),
+            destinations,
         };
         let mut line = serde_json::to_string(&data)?;
         line.push('\n');

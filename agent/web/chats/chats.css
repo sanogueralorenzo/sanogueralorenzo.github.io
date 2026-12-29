@@ -5,7 +5,15 @@
 #dock:has(#record:not([hidden]), #queue-edit) #suggestions {
   display: none;
 }
-.model-setting {
+#sheet .defaults-heading {
+  margin: 14px 11px 2px;
+  font-size: var(--meta);
+  color: var(--sub);
+}
+#sheet .defaults-end {
+  margin-bottom: 8px;
+}
+.setting {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -15,13 +23,13 @@
   font-size: var(--label);
   overflow-wrap: normal;
 }
-.model-setting span {
+.setting span {
   margin-left: auto;
   text-align: right;
   overflow-wrap: anywhere;
   color: var(--sub);
 }
-.model-setting svg:last-child,
+.setting svg:last-child,
 .destinations button svg:last-child,
 .folder-header [aria-expanded],
 .chat-search,

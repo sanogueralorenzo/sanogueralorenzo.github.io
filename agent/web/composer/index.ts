@@ -41,9 +41,10 @@ function showDraft() {
   files.renderFile()
   refresh()
 }
-export function followChat(row?: Row, fallback?: Thread) {
+export function followChat(row?: Row, fallback?: Thread, defaultProvider?: string) {
   const draft = currentDraft().message
-  call.hidden = draft.route ? !draft.route.provider.startsWith('codex') : row?.codex === false
+  const provider = draft.route?.provider ?? draft.session ?? row?.session ?? defaultProvider
+  call.hidden = !provider?.startsWith('codex')
   call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
   const title = (row ?? fallback)?.title

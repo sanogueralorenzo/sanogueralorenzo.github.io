@@ -1,4 +1,4 @@
-use crate::{Access, Config, Host, server, sharing, tailscale};
+use crate::{Access, Host, server, sharing, tailscale};
 use anyhow::{Context, Result, bail};
 use rustix::process::{Pid, Signal, kill_process};
 use std::{
@@ -106,7 +106,7 @@ pub fn manage(home: &Path, action: &str, tailscale: bool) -> Result<()> {
 }
 
 pub async fn serve(home: PathBuf, tailscale: bool) -> Result<()> {
-    let host = Host::new(Config::load(home, false)?, None)?;
+    let host = Host::new(home, None)?;
     tokio::spawn(sharing::expire(host.access.0.clone()));
     let app = server::router(host.clone(), None);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:4188").await?;

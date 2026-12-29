@@ -13,7 +13,7 @@ import { $, dialog, toast } from '../ui'
 import { watch, type Updates } from './watch'
 import { openChats } from './directory'
 import { navigation } from './navigation'
-import { openSettings } from './settings'
+import { openSettings, renderDefaults } from './settings'
 import { openModels } from './models'
 import { updateUnread } from './unread'
 
@@ -110,9 +110,10 @@ export function startChats(params: URLSearchParams) {
     const directoryChanged = data.recent || data.pins || data.destinations ||
       current?.session !== previous?.session || current?.title !== previous?.title
     if (changed || directoryChanged) renderNavigation()
+    if (data.destinations) renderDefaults(data.destinations)
     if (directoryChanged) refreshList?.()
-    if (changed) {
-      followChat(current, removed ? undefined : feed.thread(target))
+    if (changed || data.destinations) {
+      followChat(current, removed ? undefined : feed.thread(target), state.destinations?.provider)
       void suggest()
     }
     if (all) feed.render(data, current, previous, force)

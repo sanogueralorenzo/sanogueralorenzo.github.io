@@ -1,9 +1,10 @@
 import { replyTo } from '../composer'
-import { Clock3, LogOut, Pin, PinOff, RefreshCw, SlidersHorizontal } from 'lucide'
+import { ChevronRight, Clock3, LogOut, Pin, PinOff, RefreshCw, SlidersHorizontal, createElement } from 'lucide'
 import { api, forget } from '../connection'
-import type { Chats, ChangePin, Row } from './types'
+import type { Chats, ChangePin, Destinations, Route, Row } from './types'
 import { hasParkedDrafts } from '../composer/drafts'
-import { button, confirmAction, dialog, el, sheet, toast } from '../ui'
+import { button, confirmAction, dialog, el, nestedSheet, sheet, toast } from '../ui'
+import { destinationLabel, destinationList } from './destinations'
 import { notifications } from './notifications'
 
 function pinAction({ session, id }: Row, pinned: boolean, change: ChangePin) {
@@ -19,8 +20,34 @@ function pinAction({ session, id }: Row, pinned: boolean, change: ChangePin) {
   )
 }
 
+export function renderDefaults(options: Destinations) {
+  for (const field of ['provider', 'project'] as const) {
+    const item = document.getElementById('default-' + field)
+    if (!item) continue
+    const { icon, label } = destinationLabel(field, options[field])
+    item.replaceChildren(icon, field === 'provider' ? 'Provider' : 'Project', el('span', '', label), createElement(ChevronRight))
+  }
+}
+
 export function openSettings(read: () => Chats, change: ChangePin, openModels: () => void) {
-  const { rows, current, computer, pins } = read()
+  const { rows, current, computer, pins, destinations } = read()
+  function show() {
+    openSettings(read, change, openModels)
+  }
+  function defaultSetting(field: keyof Route) {
+    const item = button('', () => {
+      const options = read().destinations
+      if (!options) return
+      const list = destinationList(options, field, async value => {
+        if (value !== read().destinations?.[field]) await api('setDefault', { change: { [field]: value } })
+        if (dialog.open && list.isConnected) show()
+      })
+      nestedSheet('Default ' + field, show, list)
+    })
+    item.id = 'default-' + field
+    item.className = field === 'project' ? 'setting defaults-end' : 'setting'
+    return item
+  }
   function latestChat() {
     const { rows } = read()
     dialog.close()
@@ -39,6 +66,11 @@ export function openSettings(read: () => Chats, change: ChangePin, openModels: (
   sheet(
     'Settings',
     el('p', 'connection', 'Connected to ' + (computer || location.host)),
+    ...(destinations ? [
+      el('h3', 'defaults-heading', 'New chat defaults'),
+      defaultSetting('provider'),
+      defaultSetting('project'),
+    ] : []),
     ...(rows.length ? [button('Latest chat', latestChat, Clock3, true)] : []),
     ...(current ? [
       button('Model and reasoning', openModels, SlidersHorizontal, true),
@@ -51,4 +83,5 @@ export function openSettings(read: () => Chats, change: ChangePin, openModels: (
     }, RefreshCw, true),
     disconnect,
   )
+  if (destinations) renderDefaults(destinations)
 }

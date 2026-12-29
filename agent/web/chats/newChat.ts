@@ -1,8 +1,9 @@
-import { ArrowLeft, ChevronRight, Folder, House, SquarePen, createElement } from 'lucide'
+import { ArrowLeft, Folder, SquarePen } from 'lucide'
 import type { Chats, Destinations, Route, Row } from './types'
 import { allChats, changeProject, newChat } from '../composer'
 import { currentDraft } from '../composer/drafts'
-import { $, button, dialog, el, icon, nestedSheet, toast } from '../ui'
+import { $, button, dialog, icon, nestedSheet, toast } from '../ui'
+import { destinationList } from './destinations'
 import { projectLabel, providerBadge } from './labels'
 
 export function newChatControls(read: () => Chats) {
@@ -14,9 +15,10 @@ export function newChatControls(read: () => Chats) {
     pickDestination(destinations, currentDraft().message.route ? changeProject : newChat)
   }
   function start() {
-    const { current } = read()
-    if (!current || (!current.configuredProject && current.project !== '~')) return chooseProject()
-    newChat({ provider: current.session.split(':')[0], project: current.project })
+    const { destinations } = read()
+    if (!destinations) return toast('Waiting for Agent to connect.')
+    const { provider, project } = destinations
+    newChat({ provider, project })
   }
 
   choose.onclick = chooseProject
@@ -52,27 +54,13 @@ export function pickDestination(options: Destinations, select: (route: Route) =>
       select({ provider, project })
     }
     if (options.providers.length === 1) return start(options.provider)
-    const list = el('div', 'chat-list destinations')
-    for (const id of options.providers) {
-      const { icon, label } = providerBadge(id)
-      const choice = button(label, () => start(id))
-      choice.prepend(icon)
-      if (id === options.provider) choice.append(el('small', '', 'Default'))
-      list.append(choice)
-    }
-    nestedSheet('New chat in ' + projectLabel(project), previous, list)
+    nestedSheet('New chat in ' + projectLabel(project), previous, destinationList(options, 'provider', start))
   }
 
   if (folder || options.projects.length === 1) return providers(folder || options.projects[0], back)
-  const list = el('div', 'chat-list destinations')
   function projects() {
+    const list = destinationList(options, 'project', project => providers(project, projects), options.providers.length > 1)
     nestedSheet('New chat', back, list)
-  }
-  for (const project of options.projects) {
-    const choice = button(projectLabel(project), () => providers(project, projects), project === '~' ? House : Folder, true)
-    if (project === options.project) choice.append(el('small', '', 'Default'))
-    if (options.providers.length > 1) choice.append(createElement(ChevronRight))
-    list.append(choice)
   }
   projects()
 }

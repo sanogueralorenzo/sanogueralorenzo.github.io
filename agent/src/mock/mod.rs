@@ -1,6 +1,6 @@
 mod model;
 
-use crate::{Host, config::Config, server};
+use crate::{Host, server};
 use anyhow::{Context, Result, bail, ensure};
 use axum::{
     Json, Router,
@@ -196,7 +196,7 @@ stream_idle_timeout_ms = 3600000
         sleep(Duration::from_millis(50)).await;
     }
     ensure!(socket.exists(), "Isolated Codex did not start.");
-    let host = Host::new(Config::load(home.clone(), true)?, Some(socket))?;
+    let host = Host::new(home.clone(), Some(socket))?;
     let panel = Panel {
         inner: Default::default(),
         changed: watch::channel(()).0,

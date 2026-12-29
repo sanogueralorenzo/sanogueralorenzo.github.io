@@ -9,7 +9,7 @@ type Delivery =
   | { route: Route; id?: never; session?: never; goal?: never }
 
 type Confirmation = 'archive' | 'unarchive' | 'approve' | 'disconnect' | 'dismissSteer' | 'editQueued' | 'markRead' |
-  'openFile' | 'removeQueued' | 'steer' | 'stop' | 'subscribe'
+  'openFile' | 'removeQueued' | 'setDefault' | 'steer' | 'stop' | 'subscribe'
 export type GoalAction = 'clearGoal' | 'editGoal' | 'pauseGoal' | 'resumeGoal'
 
 type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | null }> & {

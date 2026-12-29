@@ -45,7 +45,7 @@ Send `chat home` to open a blank chat in your home folder, `claude mobile fix lo
 
 - Select a card to reply. Its outline marks the destination until you select another chat. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
 - Swipe left on a finished chat or select it and use the top-right archive button. Archiving the selected chat selects the last remaining card. Undo within five seconds to restore it, or use **Chats → Archived chats** later.
-- Choose **Search** in the four-square menu or press Cmd/Ctrl+K to find chats. Type a project name or `@title` in the composer for suggestions. **New chat** reuses the current project and provider.
+- Choose **Search** in the four-square menu or press Cmd/Ctrl+K to find chats. Type a project name or `@title` in the composer for suggestions. **New chat** uses the provider and project in **Settings → New chat defaults**. Changes apply across paired devices without restarting Agent.
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn.
 - Send `/goal` with an objective to set a goal or alone to check its status.
 - Attach one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. Remote media loads on request.

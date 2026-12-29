@@ -160,12 +160,14 @@ impl Host {
             !display.is_empty() && display.encode_utf16().count() <= 32000,
             "Enter a message up to 32,000 characters."
         );
-        let (name, folder) = destination.unwrap_or_else(|| {
-            let name = key
-                .split_once(':')
-                .map_or(self.config.default.as_str(), |(name, _)| name);
-            (name, &self.config.folder)
-        });
+        let destination = match destination {
+            None if fresh => Some(self.defaults()?),
+            route => route,
+        };
+        let name = destination
+            .map(|(name, _)| name)
+            .or_else(|| key.split_once(':').map(|(name, _)| name))
+            .context("Missing provider.")?;
         let provider = self
             .config
             .providers
@@ -213,6 +215,7 @@ impl Host {
         let mut session = if let Some(s) = target.session {
             s
         } else {
+            let (_, folder) = destination.context("Choose a project.")?;
             ensure!(folder.is_dir(), "Folder unavailable. Check config.json");
             let (id, settings) = if let Some(api) = api {
                 api.start(folder).await?
@@ -289,7 +292,7 @@ impl Host {
             }
             return Err(error);
         }
-        if fresh && let Some(api) = api {
+        if let (Some(api), Some((_, folder))) = (api, destination) {
             api.auto_title(id, folder, goal.unwrap_or(display));
         }
         Ok(None)
