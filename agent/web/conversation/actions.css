@@ -39,7 +39,8 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
   overflow: hidden;
 }
 .bubble[inert]:has(> .swipe-feedback) > :not(.swipe-feedback) {
-  visibility: hidden;
+  opacity: 0;
+  transition: opacity 100ms ease-out;
 }
 .swiping > :not(.swipe-feedback) {
   opacity: 0.35;

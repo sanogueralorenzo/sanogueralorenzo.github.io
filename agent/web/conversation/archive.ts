@@ -15,9 +15,10 @@ function collapse(card: HTMLElement, duration: number) {
   ], { duration, fill: 'forwards' })
 }
 
-export async function archive(row: Card, card: HTMLElement, duration: number) {
+export async function archive(row: Card, card: HTMLElement, activate: () => number) {
   const warning = 'Send or clear your draft before archiving.'
   if (hasDraft(row.session)) return toast(warning)
+  const duration = activate()
   const animation = duration ? collapse(card, duration) : null
   const selected = selectedSession() === row.session
   try {
