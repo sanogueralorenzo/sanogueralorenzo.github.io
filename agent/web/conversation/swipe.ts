@@ -4,7 +4,8 @@ import { $, button } from '../ui'
 import { dictateTo } from '../voice/card'
 import { archive } from './archive'
 
-const threshold = 76
+const threshold = 120
+const fullCover = threshold * 0.85
 
 export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
   const name = row.title || row.project
@@ -51,11 +52,12 @@ function swipe(card: HTMLElement, start: Touch, mic: HTMLButtonElement, box: HTM
     }
     event.preventDefault()
     if (action.classList.contains('left') !== (dx > 0)) return close()
-    if (Math.abs(dx) >= threshold) {
+    const travel = Math.abs(dx)
+    if (travel >= threshold) {
       navigator.vibrate?.(10)
       return action.click()
     }
-    action.style.width = Math.abs(dx) + 'px'
+    action.style.width = Math.min(1, travel / fullCover) * 100 + '%'
   }
   signal.onabort = () => {
     if (!action) return
