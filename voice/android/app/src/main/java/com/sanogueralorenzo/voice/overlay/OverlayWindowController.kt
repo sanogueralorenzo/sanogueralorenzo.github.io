@@ -27,6 +27,7 @@ internal class OverlayWindowController(
     private val windowManager: WindowManager
         get() = service.getSystemService(AccessibilityService.WINDOW_SERVICE) as WindowManager
 
+    private var currentState = MicState.IDLE
     private var view: TextView? = null
     private var params: WindowManager.LayoutParams? = null
 
@@ -34,7 +35,7 @@ internal class OverlayWindowController(
         scope.launch {
             repository.bubbleSizeDpFlow().collectLatest { sizeDp ->
                 if (view != null && params != null) {
-                    show(repository.currentConfig().copy(bubbleSizeDp = sizeDp))
+                    show(repository.currentConfig().copy(bubbleSizeDp = sizeDp), currentState)
                 }
             }
         }
@@ -50,7 +51,8 @@ internal class OverlayWindowController(
         }
     }
 
-    fun show(config: OverlayConfig) {
+    fun show(config: OverlayConfig, state: MicState) {
+        currentState = state
         val bubbleSizePx = dpToPx(config.bubbleSizeDp)
         val configuredPosition = if (config.hasCustomBubblePosition) {
             config.bubbleX to config.bubbleY
@@ -203,10 +205,19 @@ internal class OverlayWindowController(
 
     private fun updateVisual(bubble: TextView) {
         val background = bubble.background as? GradientDrawable ?: return
-        background.setColor(Color.TRANSPARENT)
-        background.setStroke(dpToPx(2), Color.TRANSPARENT)
-        bubble.elevation = 0f
-        bubble.text = ""
+        val active = currentState != MicState.IDLE
+        background.setColor(if (active) Color.rgb(23, 28, 36) else Color.TRANSPARENT)
+        bubble.text = when (currentState) {
+            MicState.IDLE -> ""
+            MicState.RECORDING -> "■"
+            MicState.PROCESSING -> "…"
+        }
+        bubble.contentDescription = when (currentState) {
+            MicState.IDLE -> "Voice dictation"
+            MicState.RECORDING -> "Finish dictation. Hold to shorten."
+            MicState.PROCESSING -> "Cancel dictation"
+        }
+        bubble.setTextColor(if (currentState == MicState.RECORDING) Color.rgb(255, 106, 106) else Color.WHITE)
         bubble.gravity = Gravity.CENTER
         bubble.setPadding(0, 0, 0, 0)
     }

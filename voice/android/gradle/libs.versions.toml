@@ -13,7 +13,7 @@ coroutines = "1.11.0"
 datastore = "1.3.0-alpha10"
 desugarJdkLibs = "2.1.5"
 mavericks = "3.1.0"
-moonshineVoice = "0.1.5"
+okhttp = "4.12.0"
 metro = "1.4.1"
 
 [libraries]
@@ -39,7 +39,7 @@ androidx-datastore-preferences = { group = "androidx.datastore", name = "datasto
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 mavericks = { group = "com.airbnb.android", name = "mavericks", version.ref = "mavericks" }
 mavericks-compose = { group = "com.airbnb.android", name = "mavericks-compose", version.ref = "mavericks" }
-moonshine-voice = { group = "ai.moonshine", name = "moonshine-voice", version.ref = "moonshineVoice" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

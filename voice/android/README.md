@@ -1,13 +1,17 @@
 # Voice for Android
 
-The Android app provides two local-dictation entry points: a microphone overlay for the keyboard
-the user already uses, and an optional compact Voice keyboard.
+Voice uses the mic on your usual keyboard for cloud dictation. It works independently of Voice for Mac. It needs internet access and an eligible ChatGPT account with plan usage and GPT-6.3 Astra access.
 
-## Ownership
+## Setup
 
-- `product/` owns the launcher experience and product readiness.
-- `overlay/` owns the existing-keyboard microphone target and focused-field insertion.
-- `keyboard/` owns the compact IME and its recording animation.
-- `models/` and `audio/` own the shared local Moonshine resources and microphone transcriber.
+1. Build with JDK 17 or newer and Android SDK 37, then run `./gradlew :app:installDebug`.
+2. Open Voice, choose **Continue with ChatGPT**, authorize plan usage in your browser and return to Voice.
+3. Allow microphone access and enable Voice under **Settings → Accessibility**. Use **Mic position** to align the invisible touch target with your keyboard’s mic.
 
-The overlay and compact keyboard are independent entry points over the same `MicTranscriber` flow.
+Tap the mic to start. Tap again to insert the transcript or hold to shorten it first. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.
+
+## Data
+
+Voice sends audio to the OpenAI Responses API when you finish. Shorten sends only the new transcript in a separate request and falls back to the original if rewriting fails. Voice uses Accessibility to identify the focused field and insert text. Existing field contents stay on the phone.
+
+The app keeps credentials encrypted with Android Keystore and stores no dictation history. Sign out in Voice or manage access in [ChatGPT settings](https://chatgpt.com/settings/usage).

@@ -7,7 +7,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.sanogueralorenzo.voice.overlay.OverlayPositionScreen
-import com.sanogueralorenzo.voice.models.LocalModelsScreen
 import com.sanogueralorenzo.voice.home.VoiceHomeScreen
 
 @Composable
@@ -20,16 +19,10 @@ fun AppRoot() {
         ) {
             composable(NavRoutes.Home) {
                 VoiceHomeScreen(
-                    onOpenLocalModels = {
-                        navController.navigateSingleTop(NavRoutes.LocalModels)
-                    },
                     onOpenMicPosition = {
                         navController.navigateSingleTop(NavRoutes.OverlayPosition)
                     }
                 )
-            }
-            composable(NavRoutes.LocalModels) {
-                LocalModelsScreen(onBack = navController::popBackStack)
             }
             composable(NavRoutes.OverlayPosition) {
                 OverlayPositionScreen(onBack = navController::popBackStack)

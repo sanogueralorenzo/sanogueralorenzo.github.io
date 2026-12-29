@@ -3,260 +3,156 @@ package com.sanogueralorenzo.voice.home
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
-import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.OpenWith
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import com.airbnb.mvrx.compose.collectAsStateWithLifecycle
 import com.airbnb.mvrx.compose.mavericksViewModel
 import com.sanogueralorenzo.voice.R
-import com.sanogueralorenzo.voice.setup.InputTypeSetupRow
-import com.sanogueralorenzo.voice.setup.LocalModelsSetupRow
-import com.sanogueralorenzo.voice.setup.SetupStatusRow
-import com.sanogueralorenzo.voice.setup.VoiceInputType
 import com.sanogueralorenzo.voice.ui.OnLifecycle
-import com.sanogueralorenzo.voice.ui.components.SectionCard
-import com.sanogueralorenzo.voice.ui.components.StepSection
 
 @Composable
-fun VoiceHomeScreen(
-    onOpenLocalModels: () -> Unit,
-    onOpenMicPosition: () -> Unit
-) {
+fun VoiceHomeScreen(onOpenMicPosition: () -> Unit) {
+    val model = mavericksViewModel<VoiceHomeViewModel, VoiceHomeState>()
+    val state by model.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val viewModel = mavericksViewModel<VoiceHomeViewModel, VoiceHomeState>()
-    val state by viewModel.collectAsStateWithLifecycle()
-    val microphonePermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { viewModel.refreshStatus() }
-
-    OnLifecycle(Lifecycle.Event.ON_START) {
-        viewModel.refreshStatus()
+    var denied by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        model.refresh()
     }
-    VoiceHomeContent(
-        state = state,
-        onOpenLocalModels = onOpenLocalModels,
-        onGrantMicrophone = {
-            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        },
-        onOpenVoiceService = {
-            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        },
-        onOpenVoiceKeyboard = {
-            if (state.voiceKeyboardEnabled) {
-                context.getSystemService(InputMethodManager::class.java)
-                    ?.showInputMethodPicker()
-            } else {
-                context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-            }
-        },
-        onSelectInputType = viewModel::selectInputType,
-        onOpenMicPosition = onOpenMicPosition
-    )
-}
-
-@Composable
-private fun VoiceHomeContent(
-    state: VoiceHomeState,
-    onOpenLocalModels: () -> Unit,
-    onGrantMicrophone: () -> Unit,
-    onOpenVoiceService: () -> Unit,
-    onOpenVoiceKeyboard: () -> Unit,
-    onSelectInputType: (VoiceInputType) -> Unit,
-    onOpenMicPosition: () -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    OnLifecycle(Lifecycle.Event.ON_RESUME) { model.refresh() }
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        item { ProductHero() }
-        item { HowItWorksCard(inputType = state.inputType) }
-        item {
-            StatusSection(
-                state = state,
-                onOpenLocalModels = onOpenLocalModels,
-                onGrantMicrophone = onGrantMicrophone,
-                onOpenVoiceService = onOpenVoiceService,
-                onOpenVoiceKeyboard = onOpenVoiceKeyboard,
-                onSelectInputType = onSelectInputType,
-                onOpenMicPosition = onOpenMicPosition
-            )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(painterResource(R.drawable.ic_logo), null, Modifier.size(68.dp), tint = Color.Unspecified)
+            Text("Voice", style = typography.headlineLarge, fontWeight = FontWeight.SemiBold)
         }
-        item { Spacer(modifier = Modifier.height(4.dp)) }
-    }
-
-}
-
-@Composable
-private fun ProductHero() {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = stringResource(R.string.app_name),
-                modifier = Modifier.size(96.dp),
-                tint = Color.Unspecified
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.Start
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineSmall,
-                    textAlign = TextAlign.Start
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.product_hero_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Start
-                )
+        Text("Dictate from your keyboard", style = typography.headlineSmall, fontWeight = FontWeight.Medium)
+        Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Gesture("Start", "Tap the mic and speak.")
+                Gesture("Finish", "Tap again to insert text.")
+                Gesture("Shorten", "Hold to shorten it.")
             }
         }
-    }
-}
-
-@Composable
-private fun HowItWorksCard(inputType: VoiceInputType?) {
-    SectionCard(
-        title = stringResource(R.string.product_get_started),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalSpacing = 16.dp
-    ) {
-        StepSection(
-            icon = Icons.Outlined.Settings,
-            chipLabel = stringResource(R.string.product_step_one_chip),
-            title = stringResource(R.string.product_step_setup_title),
-            body = stringResource(R.string.product_step_setup_body)
-        )
-        if (inputType == VoiceInputType.OVERLAY) {
-            StepSection(
-                icon = Icons.Outlined.OpenWith,
-                chipLabel = stringResource(R.string.product_step_two_chip),
-                title = stringResource(R.string.product_step_position_title),
-                body = stringResource(R.string.product_step_position_body)
-            )
-        }
-        StepSection(
-            icon = Icons.Outlined.Mic,
-            chipLabel = stringResource(
-                if (inputType == VoiceInputType.OVERLAY) {
-                    R.string.product_step_three_chip
-                } else {
-                    R.string.product_step_two_chip
+        state.email?.let { email ->
+            Column {
+                SetupAction(Icons.Rounded.Mic, "Microphone", state.microphone, if (denied) "Settings" else "Allow") {
+                    if (denied) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+                        )
+                    } else {
+                        permission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
                 }
-            ),
-            title = stringResource(R.string.product_step_record_title),
-            body = stringResource(R.string.product_step_record_body)
-        )
+                SetupAction(Icons.Rounded.TouchApp, "Accessibility", state.accessibility, "Enable") {
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+                Text(
+                    "Voice places an invisible button over your keyboard’s mic and uses Accessibility to insert text into the field you’re editing.",
+                    style = typography.bodyMedium, color = colors.onSurfaceVariant
+                )
+                SetupAction(Icons.Rounded.Tune, "Mic position", false, "Adjust", onOpenMicPosition)
+            }
+            Column {
+                Text(email, style = typography.bodyMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, "https://chatgpt.com/settings/usage".toUri()))
+                    }) { Text("Manage usage") }
+                    TextButton(onClick = model::signOut) { Text("Sign out") }
+                }
+            }
+        } ?: Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                "Voice sends your recording to OpenAI when you finish. Shorten also sends the transcript. Both use your ChatGPT plan and require internet access.",
+                style = typography.bodyMedium, color = colors.onSurfaceVariant
+            )
+            if (state.connecting) {
+                Text("Finish signing in using your browser.")
+                TextButton(onClick = model::cancelSignIn) { Text("Cancel") }
+            } else if (state.savedAccounts.isNotEmpty()) {
+                Column {
+                    Text("Choose a ChatGPT account", fontWeight = FontWeight.Medium)
+                    state.savedAccounts.forEachIndexed { index, label ->
+                        TextButton(onClick = { model.signIn(index) }) { Text(label) }
+                    }
+                    TextButton(onClick = { model.signIn() }) { Text("Use another account") }
+                }
+            } else {
+                Button(onClick = { model.signIn() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Continue with ChatGPT", modifier = Modifier.padding(vertical = 6.dp))
+                }
+            }
+        }
+        state.message?.let { Text(it, color = colors.error, style = typography.bodyMedium) }
     }
 }
 
 @Composable
-private fun StatusSection(
-    state: VoiceHomeState,
-    onOpenLocalModels: () -> Unit,
-    onGrantMicrophone: () -> Unit,
-    onOpenVoiceService: () -> Unit,
-    onOpenVoiceKeyboard: () -> Unit,
-    onSelectInputType: (VoiceInputType) -> Unit,
-    onOpenMicPosition: () -> Unit
-) {
-    SectionCard(title = stringResource(R.string.product_status)) {
-        InputTypeSetupRow(
-            selected = state.inputType,
-            loading = state.loading,
-            onSelect = onSelectInputType
-        )
-        HorizontalDivider(modifier = Modifier.padding(start = 50.dp))
-        SetupStatusRow(
-            title = stringResource(R.string.product_status_microphone),
-            ready = state.microphoneAllowed,
-            loading = state.loading,
-            actionLabel = stringResource(R.string.product_action_allow),
-            onAction = onGrantMicrophone
-        )
-        when (state.inputType) {
-            VoiceInputType.OVERLAY -> {
-                HorizontalDivider(modifier = Modifier.padding(start = 50.dp))
-                SetupStatusRow(
-                    title = stringResource(R.string.product_status_service),
-                    subtitle = stringResource(R.string.product_status_service_hint),
-                    completedTitle = stringResource(R.string.product_mic_position_title),
-                    completedSubtitle = stringResource(R.string.product_mic_position_body),
-                    ready = state.voiceServiceEnabled,
-                    loading = state.loading,
-                    actionLabel = stringResource(R.string.product_action_enable),
-                    onAction = onOpenVoiceService,
-                    onCompletedAction = onOpenMicPosition
-                )
-            }
+private fun Gesture(title: String, detail: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        Text(detail, Modifier.weight(2.6f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
-            VoiceInputType.KEYBOARD -> {
-                HorizontalDivider(modifier = Modifier.padding(start = 50.dp))
-                SetupStatusRow(
-                    title = stringResource(R.string.product_status_voice_keyboard),
-                    ready = state.voiceKeyboardSelected,
-                    loading = state.loading,
-                    actionLabel = stringResource(
-                        if (state.voiceKeyboardEnabled) {
-                            R.string.product_action_select
-                        } else {
-                            R.string.product_action_enable
-                        }
-                    ),
-                    onAction = onOpenVoiceKeyboard
-                )
-            }
-
-            null -> Unit
+@Composable
+private fun SetupAction(icon: ImageVector, name: String, enabled: Boolean, label: String, action: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, null)
+        Text(name, Modifier.weight(1f))
+        if (enabled) {
+            Icon(Icons.Rounded.CheckCircle, "Enabled", tint = MaterialTheme.colorScheme.primary)
+        } else {
+            TextButton(onClick = action) { Text(label) }
         }
-        HorizontalDivider(modifier = Modifier.padding(start = 50.dp))
-        LocalModelsSetupRow(
-            ready = state.modelsReady,
-            loading = state.loading,
-            onClick = onOpenLocalModels
-        )
     }
 }

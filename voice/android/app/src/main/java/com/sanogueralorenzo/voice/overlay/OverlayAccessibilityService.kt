@@ -4,335 +4,196 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.IntentFilter
 import android.content.Intent
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
-import android.view.KeyEvent
+import android.content.IntentFilter
+import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import com.sanogueralorenzo.voice.R
 import com.sanogueralorenzo.voice.VoiceApp
-import com.sanogueralorenzo.voice.dictation.DictationLanguage
-import com.sanogueralorenzo.voice.dictation.DictationLanguagePreferences
-import com.sanogueralorenzo.voice.moonshine.MoonshineMicTranscriber
-import com.sanogueralorenzo.voice.dictation.DictationSession
-import com.sanogueralorenzo.voice.keyboard.VoiceKeyboardStatusReader
+import com.sanogueralorenzo.voice.account.SignInError
+import com.sanogueralorenzo.voice.dictation.DictationError
+import com.sanogueralorenzo.voice.dictation.Recording
+import com.sanogueralorenzo.voice.network.HttpError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal enum class MicState { IDLE, RECORDING, PROCESSING }
 
 class OverlayAccessibilityService : AccessibilityService() {
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-
-    private var activeRecording: OverlayRecording? = null
-
-    private var systemDialogReceiverRegistered = false
-    private var imeSettingsObserverRegistered = false
-    private var keyboardCloseStopScheduled = false
-    private val keyboardCloseStopRunnable = Runnable {
-        keyboardCloseStopScheduled = false
-        if (!isInputMethodWindowVisible()) {
-            stopRecordingAndProcess()
-            evaluateOverlayVisibility()
-        }
-    }
-
-    private val systemDialogReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                Intent.ACTION_CLOSE_SYSTEM_DIALOGS,
-                Intent.ACTION_SCREEN_OFF -> {
-                    cancelRecordingIfActive()
-                }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val graph by lazy { (application as VoiceApp).appGraph }
+    private val repository by lazy { graph.overlayRepository }
+    private val editor = AccessibilityEditor(this)
+    private val foreground = OverlayRecordingForeground(this)
+    private var recording: Recording? = null
+    private var target: AccessibilityEditor.Target? = null
+    private var processing: Job? = null
+    private var hideJob: Job? = null
+    private val window by lazy {
+        OverlayWindowController(this, repository, onTap = {
+            when {
+                processing != null -> cancel()
+                recording != null -> finish(shorten = false)
+                else -> start()
             }
-        }
+        }, onLongPress = {
+            if (recording != null) finish(shorten = true)
+            true
+        })
     }
-    private val imeSettingsObserver = object : ContentObserver(mainHandler) {
-        override fun onChange(selfChange: Boolean) {
-            evaluateOverlayVisibility()
-        }
-    }
-
-    private val overlayRepository by lazy(LazyThreadSafetyMode.NONE) {
-        (application as VoiceApp).appGraph.overlayRepository
-    }
-    private val languagePreferences by lazy(LazyThreadSafetyMode.NONE) {
-        DictationLanguagePreferences(this)
-    }
-    private val editor by lazy(LazyThreadSafetyMode.NONE) { AccessibilityEditor(this) }
-    private val recordingForeground by lazy(LazyThreadSafetyMode.NONE) {
-        OverlayRecordingForeground(this)
-    }
-    private val windowController by lazy(LazyThreadSafetyMode.NONE) {
-        OverlayWindowController(
-            service = this,
-            repository = overlayRepository,
-            onTap = ::onBubbleTapped,
-            onLongPress = {
-                if (!dictationSession.isActive) {
-                    startRecording(languagePreferences.secondaryOrPrimary())
-                    true
-                } else {
-                    false
-                }
-            }
-        )
-    }
-    private val dictationSession by lazy(LazyThreadSafetyMode.NONE) {
-        DictationSession(
-            transcriber = MoonshineMicTranscriber(this),
-            listener = object : DictationSession.Listener {
-                override fun onTextChanged(text: String) {
-                    editor.replaceText(text)
-                }
-
-                override fun onCompleted(result: DictationSession.Result) {
-                    activeRecording = null
-                    if (result.hasTranscript && !editor.replaceText(result.text)) {
-                        showToast(getString(R.string.overlay_commit_failed))
-                    }
-                    recordingForeground.stop()
-                    evaluateOverlayVisibility()
-                }
-
-                override fun onCancelled() {
-                    restoreOriginalText()
-                    recordingForeground.stop()
-                    evaluateOverlayVisibility()
-                }
-
-                override fun onError(error: Throwable?) {
-                    if (error != null) {
-                        android.util.Log.w(TAG, "Moonshine overlay recording failed", error)
-                    }
-                    restoreOriginalText()
-                    recordingForeground.stop()
-                    evaluateOverlayVisibility()
-                    showToast(getString(R.string.overlay_recording_start_failed))
-                }
-            }
-        )
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = cancel()
     }
 
     override fun onServiceConnected() {
-        super.onServiceConnected()
         runningService = this
-        registerSystemDialogReceiverIfNeeded()
-        registerImeSettingsObserverIfNeeded()
-        windowController.observeSettings(serviceScope)
-        serviceInfo = serviceInfo.apply {
-            eventTypes = AccessibilityEvent.TYPE_WINDOWS_CHANGED or
-                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            flags = flags or
-                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
-                AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-            notificationTimeout = 0
+        if (Build.VERSION.SDK_INT >= 33) {
+            serviceInfo = serviceInfo.apply {
+                flags = flags or AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR
+            }
         }
-        warmupMoonshine()
-        serviceScope.launch {
-            overlayRepository.readConfig()
-            evaluateOverlayVisibility()
+        ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+        window.observeSettings(scope)
+        scope.launch {
+            repository.readConfig()
+            try {
+                graph.account.restore()
+            } catch (_: Exception) {
+                notifyUser("Open Voice to check your saved account.")
+            }
+            graph.account.state.collect { account ->
+                if (account.active == null) cancel()
+                update()
+            }
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        evaluateOverlayVisibility()
-    }
-
-    override fun onKeyEvent(event: KeyEvent?): Boolean {
-        if (event?.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_BACK) {
-            stopRecordingAndProcess()
-        }
-        return super.onKeyEvent(event)
-    }
-
-    override fun onInterrupt() = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = update()
+    override fun onInterrupt() = cancel()
 
     override fun onDestroy() {
-        if (runningService === this) {
-            runningService = null
-        }
-        serviceScope.cancel()
-        cancelKeyboardCloseStop()
-        unregisterSystemDialogReceiverIfNeeded()
-        unregisterImeSettingsObserverIfNeeded()
-        recordingForeground.stop()
-        activeRecording?.let { editor.replaceText(it.originalText) }
-        activeRecording = null
-        dictationSession.destroy()
-        windowController.hide()
+        if (runningService === this) runningService = null
+        runCatching { unregisterReceiver(screenOff) }
+        scope.cancel()
+        cancel()
+        window.hide()
         super.onDestroy()
     }
 
-    private fun evaluateOverlayVisibility() {
-        val config = overlayRepository.currentConfig()
-        val inputMethodVisible = isInputMethodWindowVisible()
-        if (inputMethodVisible || !dictationSession.isActive) {
-            cancelKeyboardCloseStop()
-        } else {
-            scheduleKeyboardCloseStop()
-        }
-        val shouldShowByContext = config.overlayEnabled &&
-            inputMethodVisible &&
-            !positioningActive &&
-            !VoiceKeyboardStatusReader.read(this).selected
-        val shouldKeepVisibleForActiveWork = dictationSession.isActive
-        val shouldShow = shouldShowByContext || shouldKeepVisibleForActiveWork
+    private fun keyboardVisible() = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
 
-        if (shouldShow) {
-            windowController.show(config)
-        } else {
-            windowController.hide()
-        }
-    }
-
-    private fun isInputMethodWindowVisible(): Boolean {
-        return windows.any { window ->
-            window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
-        }
-    }
-
-    private fun scheduleKeyboardCloseStop() {
-        if (keyboardCloseStopScheduled) return
-        keyboardCloseStopScheduled = true
-        mainHandler.postDelayed(keyboardCloseStopRunnable, KEYBOARD_CLOSE_CONFIRMATION_MS)
-    }
-
-    private fun cancelKeyboardCloseStop() {
-        if (!keyboardCloseStopScheduled) return
-        mainHandler.removeCallbacks(keyboardCloseStopRunnable)
-        keyboardCloseStopScheduled = false
-    }
-
-    private fun cancelRecordingIfActive() {
-        stopRecordingDiscard()
-    }
-
-    private fun registerSystemDialogReceiverIfNeeded() {
-        if (systemDialogReceiverRegistered) return
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
-            addAction(Intent.ACTION_SCREEN_OFF)
-        }
-        val registered = runCatching {
-            ContextCompat.registerReceiver(
-                this,
-                systemDialogReceiver,
-                filter,
-                ContextCompat.RECEIVER_EXPORTED
-            )
-        }.isSuccess
-        systemDialogReceiverRegistered = registered
-    }
-
-    private fun unregisterSystemDialogReceiverIfNeeded() {
-        if (!systemDialogReceiverRegistered) return
-        runCatching { unregisterReceiver(systemDialogReceiver) }
-        systemDialogReceiverRegistered = false
-    }
-
-    private fun registerImeSettingsObserverIfNeeded() {
-        if (imeSettingsObserverRegistered) return
-        val registered = runCatching {
-            contentResolver.registerContentObserver(
-                Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD),
-                false,
-                imeSettingsObserver
-            )
-            contentResolver.registerContentObserver(
-                Settings.Secure.getUriFor(Settings.Secure.ENABLED_INPUT_METHODS),
-                false,
-                imeSettingsObserver
-            )
-        }.isSuccess
-        imeSettingsObserverRegistered = registered
-    }
-
-    private fun unregisterImeSettingsObserverIfNeeded() {
-        if (!imeSettingsObserverRegistered) return
-        runCatching { contentResolver.unregisterContentObserver(imeSettingsObserver) }
-        imeSettingsObserverRegistered = false
-    }
-
-    private fun onBubbleTapped() {
-        if (!dictationSession.isActive) {
-            startRecording(languagePreferences.primary())
-        } else if (dictationSession.state == DictationSession.State.RECORDING) {
-            stopRecordingAndProcess()
-        }
-    }
-
-    private fun stopRecordingAndProcess(): Boolean {
-        cancelKeyboardCloseStop()
-        return dictationSession.stop()
-    }
-
-    private fun startRecording(language: DictationLanguage) {
-        if (dictationSession.isActive || activeRecording != null) return
-        if (!overlayRepository.hasRecordAudioPermission()) {
-            showToast(getString(R.string.overlay_microphone_required))
+    private fun update() {
+        if (!scope.isActive) return
+        if (positioningActive || graph.account.state.value.active == null || !repository.hasRecordAudioPermission()) {
+            window.hide()
             return
         }
-        if (!dictationSession.isReady(language)) {
-            showToast(getString(R.string.overlay_asr_not_ready))
+        if (!keyboardVisible()) {
+            window.hide()
+            if (recording != null && hideJob == null) {
+                hideJob = scope.launch {
+                    delay(200)
+                    if (!keyboardVisible()) cancel()
+                }
+            }
             return
         }
+        hideJob?.cancel()
+        hideJob = null
+        window.show(repository.currentConfig(), when {
+            recording != null -> MicState.RECORDING
+            processing != null -> MicState.PROCESSING
+            else -> MicState.IDLE
+        })
+    }
 
-        val originalText = editor.readText()
-        activeRecording = OverlayRecording(originalText)
-        recordingForeground.start()
-        if (!dictationSession.start(language = language, originalText = originalText)) {
-            activeRecording = null
-            recordingForeground.stop()
+    private fun start() {
+        val field = editor.capture() ?: return notifyUser("Select a non-private text field first.")
+        try {
+            foreground.start()
+            target = field
+            recording = Recording.start(this, onFailure = {
+                cancel()
+                notifyUser("Recording interrupted.")
+            }, onLimit = { finish(shorten = false) })
+            update()
+        } catch (_: Exception) {
+            cancel()
+            notifyUser("Couldn’t start recording. Check microphone access.")
         }
     }
 
-    private fun warmupMoonshine() {
-        dictationSession.warmup(languagePreferences.primary())
-    }
-
-    private fun stopRecordingDiscard() {
-        dictationSession.cancel()
-    }
-
-    private fun restoreOriginalText() {
-        val recording = activeRecording ?: return
-        activeRecording = null
-        editor.replaceText(recording.originalText)
-    }
-
-    private fun showToast(message: String) {
-        mainHandler.post {
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private data class OverlayRecording(val originalText: String)
-
-    companion object {
-        fun setPositioningActive(active: Boolean) {
-            if (positioningActive == active) return
-            positioningActive = active
-            runningService?.mainHandler?.post {
-                runningService?.evaluateOverlayVisibility()
+    private fun finish(shorten: Boolean) {
+        val mic = recording ?: return
+        val field = target ?: return
+        recording = null
+        target = null
+        processing = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                val audio = try {
+                    withContext(NonCancellable + Dispatchers.IO) { mic.finish() }
+                } finally {
+                    foreground.stop()
+                }
+                ensureActive()
+                val result = graph.voiceApi.transcribe(audio, shorten)
+                ensureActive()
+                if (!field.insert(result)) notifyUser("Text field changed. Dictation wasn’t inserted.")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                notifyUser(when (error) {
+                    is SignInError -> error.reason
+                    is DictationError -> error.reason
+                    is HttpError -> when (error.status) {
+                        401 -> "Sign in again in Voice."
+                        403, 404 -> "Check ChatGPT plan access for audio."
+                        429 -> "ChatGPT usage limit reached. Try again later."
+                        else -> "ChatGPT couldn’t transcribe this recording."
+                    }
+                    else -> "Dictation failed. Check your connection and try again."
+                })
+            } finally {
+                processing = null
+                update()
             }
         }
+        update()
+    }
 
-        @Volatile
+    private fun cancel() {
+        hideJob?.cancel()
+        hideJob = null
+        processing?.cancel()
+        recording?.close()
+        recording = null
+        target = null
+        foreground.stop()
+        update()
+    }
+
+    private fun notifyUser(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    companion object {
         private var runningService: OverlayAccessibilityService? = null
-        @Volatile
-        private var positioningActive: Boolean = false
+        private var positioningActive = false
 
-        private const val KEYBOARD_CLOSE_CONFIRMATION_MS = 200L
-        private const val TAG = "VoiceOverlay"
+        fun setPositioningActive(active: Boolean) {
+            positioningActive = active
+            runningService?.update()
+        }
     }
 }

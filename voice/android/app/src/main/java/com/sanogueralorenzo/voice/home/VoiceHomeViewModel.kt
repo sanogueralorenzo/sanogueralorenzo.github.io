@@ -5,51 +5,86 @@ import com.airbnb.mvrx.MavericksViewModel
 import com.airbnb.mvrx.MavericksViewModelFactory
 import com.airbnb.mvrx.ViewModelContext
 import com.sanogueralorenzo.voice.VoiceApp
-import com.sanogueralorenzo.voice.setup.VoiceInputType
-import com.sanogueralorenzo.voice.setup.VoiceSetupRepository
-import com.sanogueralorenzo.voice.setup.VoiceSetupStatus
+import com.sanogueralorenzo.voice.account.ChatGptAccount
+import com.sanogueralorenzo.voice.account.SignInError
+import com.sanogueralorenzo.voice.overlay.OverlayRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.launch
 
 data class VoiceHomeState(
-    val setup: VoiceSetupStatus = VoiceSetupStatus()
-) : MavericksState {
-    val loading: Boolean get() = setup.loading
-    val modelsReady: Boolean get() = setup.modelsReady
-    val microphoneAllowed: Boolean get() = setup.microphoneAllowed
-    val voiceServiceEnabled: Boolean get() = setup.overlayServiceEnabled
-    val voiceKeyboardEnabled: Boolean get() = setup.keyboardEnabled
-    val voiceKeyboardSelected: Boolean get() = setup.keyboardSelected
-    val inputType: VoiceInputType? get() = setup.inputType
-    val ready: Boolean get() = setup.ready
-}
+    val email: String? = null,
+    val savedAccounts: List<String> = emptyList(),
+    val microphone: Boolean = false,
+    val accessibility: Boolean = false,
+    val connecting: Boolean = false,
+    val message: String? = null
+) : MavericksState
 
 class VoiceHomeViewModel(
     initialState: VoiceHomeState,
-    private val setupRepository: VoiceSetupRepository
+    private val account: ChatGptAccount,
+    private val overlay: OverlayRepository
 ) : MavericksViewModel<VoiceHomeState>(initialState) {
+    private var login: Job? = null
 
     init {
-        setupRepository.status.setOnEach { status -> copy(setup = status) }
-        setupRepository.refresh()
+        account.state.setOnEach { copy(email = it.active, savedAccounts = it.saved) }
+        viewModelScope.launch {
+            try {
+                account.restore()
+            } catch (_: Exception) {
+                setState { copy(message = "Couldn’t open your saved account.") }
+            }
+        }
     }
 
-    fun refreshStatus() {
-        setupRepository.refresh()
+    fun refresh() {
+        val permission = overlay.hasRecordAudioPermission()
+        val service = overlay.isAccessibilityServiceEnabled()
+        setState { copy(microphone = permission, accessibility = service) }
     }
 
-    fun selectInputType(inputType: VoiceInputType) {
-        setupRepository.selectInputType(inputType)
+    fun signIn(index: Int? = null) {
+        if (login?.isActive == true) return
+        login = viewModelScope.launch {
+            setState { copy(connecting = true, message = null) }
+            val result = try {
+                account.signIn(index)
+                null
+            } catch (_: TimeoutCancellationException) {
+                "Sign-in timed out. Try again."
+            } catch (_: CancellationException) {
+                null
+            } catch (error: SignInError) {
+                error.reason
+            } catch (_: Exception) {
+                "Couldn’t sign in. Check your connection and try again."
+            }
+            setState { copy(connecting = false, message = result) }
+        }
+    }
+
+    fun cancelSignIn() {
+        login?.cancel()
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            val message = try {
+                if (account.signOut()) null else "Signed out locally. Remove Voice in ChatGPT settings to disconnect."
+            } catch (_: Exception) {
+                "Couldn’t finish signing out. Check ChatGPT settings."
+            }
+            setState { copy(message = message) }
+        }
     }
 
     companion object : MavericksViewModelFactory<VoiceHomeViewModel, VoiceHomeState> {
-        override fun create(
-            viewModelContext: ViewModelContext,
-            state: VoiceHomeState
-        ): VoiceHomeViewModel {
-            val app = viewModelContext.app<VoiceApp>()
-            return VoiceHomeViewModel(
-                initialState = state,
-                setupRepository = app.appGraph.voiceSetupRepository
-            )
+        override fun create(viewModelContext: ViewModelContext, state: VoiceHomeState): VoiceHomeViewModel {
+            val graph = viewModelContext.app<VoiceApp>().appGraph
+            return VoiceHomeViewModel(state, graph.account, graph.overlayRepository)
         }
     }
 }

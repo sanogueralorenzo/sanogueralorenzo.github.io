@@ -32,7 +32,6 @@ private val Context.overlayDataStore: DataStore<Preferences> by preferencesDataS
 )
 
 data class OverlayConfig(
-    val overlayEnabled: Boolean,
     val bubbleX: Int,
     val bubbleY: Int,
     val bubbleSizeDp: Int,
@@ -46,7 +45,6 @@ class OverlayRepository(context: Context) {
     private val dataStore = appContext.overlayDataStore
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val overlayEnabledState = MutableStateFlow(DEFAULT_OVERLAY_ENABLED)
     private val bubbleXState = MutableStateFlow(0)
     private val bubbleYState = MutableStateFlow(0)
     private val bubbleSizeDpState = MutableStateFlow(DEFAULT_BUBBLE_SIZE_DP)
@@ -67,21 +65,11 @@ class OverlayRepository(context: Context) {
 
     fun currentConfig(): OverlayConfig {
         return OverlayConfig(
-            overlayEnabled = overlayEnabledState.value,
             bubbleX = bubbleXState.value,
             bubbleY = bubbleYState.value,
             bubbleSizeDp = bubbleSizeDpState.value,
             hasCustomBubblePosition = hasCustomBubblePositionState.value
         )
-    }
-
-    fun setOverlayEnabled(enabled: Boolean) {
-        overlayEnabledState.value = enabled
-        scope.launch {
-            dataStore.edit { prefs ->
-                prefs[KEY_OVERLAY_ENABLED] = enabled
-            }
-        }
     }
 
     fun setBubblePosition(x: Int, y: Int) {
@@ -174,7 +162,6 @@ class OverlayRepository(context: Context) {
     private fun applyStoredConfig(preferences: Preferences) {
         applyStoredBubblePosition(preferences)
         bubbleSizeDpState.value = preferences[KEY_BUBBLE_SIZE_DP] ?: DEFAULT_BUBBLE_SIZE_DP
-        overlayEnabledState.value = preferences[KEY_OVERLAY_ENABLED] ?: DEFAULT_OVERLAY_ENABLED
     }
 
     fun hasRecordAudioPermission(): Boolean {
@@ -207,14 +194,12 @@ class OverlayRepository(context: Context) {
     companion object {
         internal const val DATASTORE_NAME = "overlay_store"
 
-        private val KEY_OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
         private val KEY_BUBBLE_X = intPreferencesKey("overlay_bubble_x")
         private val KEY_BUBBLE_Y = intPreferencesKey("overlay_bubble_y")
         private val KEY_HAS_CUSTOM_BUBBLE_POSITION =
             booleanPreferencesKey("overlay_has_custom_bubble_position_v2")
         private val KEY_BUBBLE_SIZE_DP = intPreferencesKey("overlay_bubble_size_dp")
 
-        private const val DEFAULT_OVERLAY_ENABLED = false
         private const val DEFAULT_BUBBLE_SIZE_DP = 36
         private const val MIN_BUBBLE_SIZE_DP = 32
         private const val MAX_BUBBLE_SIZE_DP = 96
