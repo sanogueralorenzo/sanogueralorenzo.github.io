@@ -40,6 +40,10 @@ Start the bridge after login. To apply updates or config changes, wait for
 requests to finish, then stop and start the bridge. Add `~/.local/bin` to
 your `PATH` if the command isn't found.
 
+The bridge keeps session IDs and handled requests in memory. Restarting it
+starts fresh conversations on the next request. Your existing chats remain
+in Codex and Claude, and local worktrees stay on disk.
+
 Both integrations share [commands](agents/README.md) in `~/.local/share/agent-bridge/config.json`.
 Setup adds `chat` for Codex and `claude` for Claude Code when installed.
 

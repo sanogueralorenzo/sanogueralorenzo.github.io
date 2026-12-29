@@ -90,7 +90,7 @@ fn reply_text(text: &str) -> Cow<'_, str> {
 
 pub struct Conversation {
     pub workspace: PathBuf,
-    command_key: String,
+    command: Command,
     saved: Option<Session>,
     answered: bool,
 }
@@ -101,27 +101,19 @@ impl Conversation {
         command: &Command,
         project: Option<&Path>,
     ) -> Result<Self, String> {
-        let latest = storage.latest_session(thread)?;
+        let sessions = storage.sessions(thread);
         let workspace = project
-            .map(Path::to_path_buf)
-            .or_else(|| latest.as_ref().map(|s| s.workspace.clone()))
+            .or_else(|| sessions.last().map(|s| s.workspace.as_path()))
             .ok_or("Missing Slack project")?;
-        let command_key = serde_json::to_string(command).unwrap();
-        let answered = latest.as_ref().is_some_and(|session| session.answered);
-        let saved = match latest {
-            None => None,
-            Some(session)
-                if session.command_key == command_key && session.workspace == workspace =>
-            {
-                Some(session)
-            }
-            _ => storage.session(thread, &command_key, &workspace)?,
-        };
+        let saved = sessions
+            .iter()
+            .find(|s| s.command == *command && s.workspace == workspace)
+            .cloned();
         Ok(Self {
             saved,
-            workspace,
-            command_key,
-            answered,
+            workspace: workspace.to_path_buf(),
+            command: command.clone(),
+            answered: sessions.last().is_some_and(|s| s.answered),
         })
     }
     pub fn resume(&self) -> Option<&Session> {
@@ -195,7 +187,7 @@ impl Conversation {
     }
     pub fn checkpoint(&self, session_id: &str) -> Session {
         Session {
-            command_key: self.command_key.clone(),
+            command: self.command.clone(),
             workspace: self.workspace.clone(),
             session_id: session_id.into(),
             context_ts: self

@@ -1,4 +1,4 @@
-use super::{Event, Kind, PullKey, Runner, api, session};
+use super::{Event, Kind, PullKey, Runner, api, session::SharedSession};
 use crate::agent::{self, process};
 use std::{
     collections::{HashMap, HashSet},
@@ -9,6 +9,7 @@ use tokio::{sync::oneshot, task::JoinSet};
 #[derive(Default)]
 pub(super) struct Queue {
     pulls: HashMap<PullKey, Pull>,
+    sessions: HashMap<(PullKey, agent::Command), SharedSession>,
     pub pending: usize,
     pub replies: u64,
     pub error: Option<String>,
@@ -40,7 +41,7 @@ struct Pull {
 }
 
 pub(super) struct Pending {
-    pub agents: Vec<(String, String)>,
+    pub agents: Vec<(String, SharedSession)>,
     pub request: String,
     _finish: oneshot::Sender<()>,
 }
@@ -66,18 +67,24 @@ impl Batch {
         };
         let id = comment.request_id()?;
         let mut agents = Vec::new();
+        let mut queue = runner.queue.lock().unwrap();
         for (keyword, command) in routes {
-            let key = serde_json::to_string(&(&event.repo, event.pull, command)).unwrap();
-            if !session::handled(&runner.db.lock().unwrap(), &key, event.thread(comment), id)
-                .map_err(|_| "Cannot check GitHub request")?
+            let session = queue
+                .sessions
+                .entry((event.pull_key(), command.clone()))
+                .or_default();
+            if !session
+                .lock()
+                .unwrap()
+                .handled
+                .contains(&(event.thread(comment), id))
             {
-                agents.push((keyword, key));
+                agents.push((keyword, session.clone()));
             }
         }
         if agents.is_empty() {
             return Ok(false);
         }
-        let mut queue = runner.queue.lock().unwrap();
         let pull = queue.pulls.get_mut(&event.pull_key()).unwrap();
         if !pull.active.insert((event.timeline(), id)) {
             return Ok(false);

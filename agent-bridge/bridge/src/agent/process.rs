@@ -77,7 +77,7 @@ enum Output {
 async fn output(
     stream: impl AsyncRead + Unpin,
     expected: Option<&str>,
-    checkpoint: &mut impl FnMut(&str) -> WorkResult<()>,
+    checkpoint: &mut impl FnMut(&str),
 ) -> WorkResult<Output> {
     let mut reader = BufReader::new(stream.take(LIMIT + 1));
     let mut total = 0;
@@ -107,7 +107,7 @@ async fn output(
         match frame {
             Frame::Session { session_id, .. } if announced.is_none() => {
                 validate_session(&session_id, expected)?;
-                checkpoint(&session_id)?;
+                checkpoint(&session_id);
                 announced = Some(session_id);
             }
             Frame::Session { .. } => return Err(invalid()),
@@ -140,7 +140,7 @@ pub async fn execute(
     session: Option<&str>,
     title: Option<&str>,
     cancel: &Cancel,
-    mut checkpoint: impl FnMut(&str) -> WorkResult<()>,
+    mut checkpoint: impl FnMut(&str),
 ) -> WorkResult<Reply> {
     let args = if session.is_some() {
         &command.resume

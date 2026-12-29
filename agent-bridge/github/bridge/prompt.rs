@@ -24,7 +24,7 @@ impl Request<'_> {
             .filter(|comment| comment.precedes(self.comment))
             .filter_map(|comment| {
                 if (self.root != 0 && self.event.thread(comment) != self.root)
-                    || session.seen.contains(&comment.id)
+                    || session.seen.contains(&(self.root, comment.id))
                 {
                     return None;
                 }

@@ -1,4 +1,4 @@
-import contextlib, json, os, sqlite3, sys, tempfile, time, unittest
+import contextlib, json, os, sys, tempfile, time, unittest
 from pathlib import Path
 from support import Backend, configuration, event, ROOT, Client, wait_until, dead
 
@@ -61,9 +61,7 @@ class NativeProtocolTests(unittest.TestCase):
         self.assertEqual(
             (self.home / "pairing.json").stat().st_mode & 0o777, 0o600
         )
-        self.assertEqual(
-            (self.home / "integrations/slack/sessions.sqlite3").stat().st_mode & 0o777, 0o600
-        )
+        self.assertFalse((self.home / "integrations/slack/sessions.sqlite3").exists())
         self.assertEqual(b.call("POST", "/pair", {"code": code})[0], 403)
         self.assertEqual(
             b.call("GET", "/slack/status", headers={"Authorization": "Bearer wrong"})[0], 403
@@ -205,12 +203,20 @@ class NativeProtocolTests(unittest.TestCase):
             b.stop()
 
     def test_announced_session_cannot_be_replaced_by_the_final_result(self):
-        script = 'import json;print(json.dumps({"type":"session","session_id":"first"}),flush=True);print(json.dumps({"session_id":"changed","answer":"answer"}))'
+        script = """import json,sys
+if len(sys.argv) > 1:
+    print(json.dumps({"session_id":sys.argv[1],"answer":sys.argv[1]}))
+else:
+    print(json.dumps({"type":"session","session_id":"first"}),flush=True)
+    print(json.dumps({"session_id":"changed","answer":"answer"}))
+"""
         b = self.start(config=configuration(self.home, script))
         job = b.request('POST', '/slack/run', event())['jobs'][0]
         self.assertEqual(b.wait(job, 'failed')['error']['code'], 'session_invalid')
-        with contextlib.closing(sqlite3.connect(self.home/'integrations/slack/sessions.sqlite3')) as db:
-            self.assertEqual(db.execute('select session,context_ts,answered from sessions').fetchone(), ('first','0',0))
+        followup = event(ts="2000000002.000001", text="hook continue")
+        self.assertEqual(b.request("POST", "/slack/history", followup), {"after": None})
+        resumed = b.request("POST", "/slack/run", followup)["jobs"][0]
+        self.assertEqual(b.wait(resumed)["answer"], "first")
 
     def test_child_environment_excludes_bridge_and_slack_credentials(self):
         script = 'import json,os,sys;sys.stdin.read();print(json.dumps({"session_id":"s","answer":json.dumps({k:v for k,v in os.environ.items() if k.endswith("_PARITY")})}))'

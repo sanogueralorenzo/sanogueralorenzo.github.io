@@ -111,8 +111,6 @@ print(json.dumps({'session_id':session,'answer':'answer','chat_url':url}))
             {'ts':'2000000002.300001','user':'UUNKNOWN','text':'Another opinion'},
             {'ts':reply_ts,'user':'UTEST','text':f"> <claude://resume?session={assistant['session']}|Claude :arrow_upper_right:>\n>\n> Claude reply\n> Continued"},
         ])
-        self.backend.stop()
-        self.backend.start()
 
         after = self.history('hook back','2000000003.000001')
         self.assertEqual(after, '2000000001.000001')

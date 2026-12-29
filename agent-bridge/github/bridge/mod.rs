@@ -9,7 +9,6 @@ mod worktree;
 use crate::{
     agent::{
         self, Command, Commands,
-        errors::HookError,
         process::{self, Cancel},
         reply::quote_reply,
     },
@@ -21,7 +20,6 @@ pub use config::Config;
 use event::{Event, Kind, PullKey};
 use queue::{Batch, Queue};
 use regex::Regex;
-use rusqlite::Connection;
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, HashSet},
@@ -50,15 +48,12 @@ impl Github {
         let Some(Config { repos }) = Config::load(home)? else {
             return Ok(None);
         };
-        let folder = home.join("integrations/github");
-        let db = session::open(&folder.join("sessions.sqlite3"))?;
         let (cancel, _) = watch::channel(false);
         Ok(Some(Self {
             runner: Arc::new(Runner {
                 worktrees: home.join("worktrees/github"),
                 commands,
                 repos,
-                db: Mutex::new(db),
                 cancel,
                 queue: Mutex::new(Queue::default()),
                 idle: Notify::new(),
@@ -127,7 +122,6 @@ struct Runner {
     worktrees: PathBuf,
     commands: Commands,
     repos: BTreeMap<String, PathBuf>,
-    db: Mutex<Connection>,
     cancel: Cancel,
     queue: Mutex<Queue>,
     idle: Notify,
@@ -224,7 +218,7 @@ impl Runner {
                 &pull.head.sha,
             )
             .await?;
-            for (keyword, key) in pending.agents {
+            for (keyword, session) in pending.agents {
                 let job = Request {
                     event,
                     title: title.as_deref(),
@@ -233,7 +227,7 @@ impl Runner {
                     history: context,
                     request: &pending.request,
                     root: event.thread(comment),
-                    key,
+                    session,
                 };
                 if let Err(message) = self.reply(&job, &keyword, &self.commands[&keyword]).await {
                     error = Some(message);
@@ -252,21 +246,19 @@ impl Runner {
         let comment = job.comment;
         let event = job.event;
         let root = job.root;
-        let key = &job.key;
-        let previous = session::load(&self.db.lock().unwrap(), key, root)
-            .map_err(|_| "Cannot read GitHub session")?;
-        let (prompt, context) = job.prompt(&previous);
+        let (previous, prompt, context) = {
+            let session = job.session.lock().unwrap();
+            let (prompt, context) = job.prompt(&session);
+            (session.id.clone(), prompt, context)
+        };
         let result = process::execute(
             command,
             job.worktree.prompt(prompt),
             &job.worktree.directory,
-            previous.id.as_deref(),
+            previous.as_deref(),
             job.title,
             &self.cancel,
-            |id| {
-                session::checkpoint(&self.db.lock().unwrap(), key, id)
-                    .map_err(|_| HookError::new("command_failed"))
-            },
+            |id| job.session.lock().unwrap().id = Some(id.to_owned()),
         )
         .await;
 
@@ -303,21 +295,17 @@ impl Runner {
         if *self.cancel.borrow() {
             return Err("GitHub queue stopped".into());
         }
-        session::record(
-            &mut self.db.lock().unwrap(),
-            key,
+        job.session.lock().unwrap().record(
             root,
             comment.request_id()?,
-            &context,
+            context,
             reply.map(|r| r.session.as_str()),
-        )
-        .map_err(|_| "Cannot record GitHub request")?;
+        );
         let sent = api::post(&destination, &body).await.map_err(
             |_| "GitHub reply could not be confirmed. Check the thread before retrying.",
         )?;
         self.queue.lock().unwrap().replies += 1;
-        session::remember(&self.db.lock().unwrap(), key, root, sent)
-            .map_err(|_| "Cannot record GitHub reply")?;
+        job.session.lock().unwrap().seen.insert((root, sent));
         result
             .map(|_| ())
             .map_err(|_| format!("{label} returned an error on GitHub"))
@@ -332,5 +320,5 @@ struct Request<'a> {
     history: &'a [api::Comment],
     request: &'a str,
     root: u64,
-    key: String,
+    session: session::SharedSession,
 }

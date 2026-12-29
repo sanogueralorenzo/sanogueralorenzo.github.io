@@ -1,9 +1,7 @@
 """Thread stop commands cancel work without losing native conversation state."""
 
-from contextlib import closing
 import json
 from pathlib import Path
-import sqlite3
 import sys
 import tempfile
 import unittest
@@ -58,51 +56,48 @@ print(json.dumps({'session_id':session,'answer':'completed','chat_url':'codex://
         b = self.start(config)
         running = self.submit(b, text="chat demo hold")
         wait_until((self.home / "pids.json").exists)
-        with closing(sqlite3.connect(self.home / "integrations/slack/sessions.sqlite3")) as db:
-            wait_until(lambda: db.execute("SELECT count(*) FROM sessions").fetchone()[0] == 1)
-            saved = db.execute("SELECT * FROM sessions").fetchone()
-            queued = self.submit(b, ts="2000000002.000001", text="chat must not run")
-            self.assertEqual(b.wait(queued, "queued")["status"], "queued")
-            other = self.submit(b, channel="DOTHER", text="chat demo independent")
-            b.wait(other)
-            events = b.socket()
-            self.addCleanup(events.close)
-            stop_event = event(ts="2000000003.000001", text="ChAt\tSTOP ")
-            stopped = b.request("POST", "/slack/run", stop_event)["jobs"][0]
-            self.assertEqual({events.receive()["job"], events.receive()["job"]}, {running, queued})
-            self.assertEqual(b.wait(stopped)["answer"], "Stopping chat requests in this thread.")
-            for job in (running, queued):
-                result = b.wait(job, "cancelled")
-                self.assertNotIn("answer", result)
-                self.assertEqual(b.request("POST", "/slack/claim", {"job": job}), {"claimed": False, "cancelled": True})
-            pids = json.loads((self.home / "pids.json").read_text())
-            wait_until(lambda: all(dead(pid) for pid in pids))
-            self.assertEqual(db.execute("SELECT * FROM sessions WHERE thread=?", (saved[0],)).fetchone(), saved)
-            self.assertEqual(
-                b.wait(other)["answer"],
-                "> [Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n>\n> completed",
-            )
-            self.assertIsNone(b.request("GET", "/health")["integrations"]["slack"]["error"])
-            followup = self.submit(b, ts="2000000004.000001", text="chat continue", messages=[{"ts":"2000000002.000001","user":"UOTHER","text":"unfinished context"}])
-            self.assertTrue(b.wait(followup)["answer"].startswith("> [Codex ↗]("))
-            runs = [json.loads(line) for line in (self.home / "runs.jsonl").read_text().splitlines()]
-            self.assertEqual(len(runs), 3)
-            self.assertEqual(runs[-1]["session"], "early-session")
-            self.assertTrue(runs[-1]["resumed"])
-            self.assertEqual(runs[-1]["cwd"], str(project))
-            self.assertIn("unfinished context", runs[-1]["prompt"])
-            # Redelivering the same stop event cannot cancel newer work.
-            self.assertEqual(b.request("POST", "/slack/run", stop_event)["jobs"][0], stopped)
-            b.wait(followup)
-            recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["requests"]
-            self.assertEqual({item["id"] for item in recovered}, {running, queued, stopped, other, followup})
-            for job in (running, queued):
-                self.assertTrue(b.request("POST", "/slack/cleaned", {"submission": job})["ok"])
-            recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["requests"]
-            self.assertEqual({item["id"] for item in recovered}, {stopped, other, followup})
-            b.stop()
-            b.start()
-            self.assertEqual(b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"}), {"requests":[]})
+        wait_until(lambda: b.request("POST", "/slack/history", event(ts="2000000002.000001", text="chat continue")) is not None)
+        queued = self.submit(b, ts="2000000002.000001", text="chat must not run")
+        self.assertEqual(b.wait(queued, "queued")["status"], "queued")
+        other = self.submit(b, channel="DOTHER", text="chat demo independent")
+        b.wait(other)
+        events = b.socket()
+        self.addCleanup(events.close)
+        stop_event = event(ts="2000000003.000001", text="ChAt\tSTOP ")
+        stopped = b.request("POST", "/slack/run", stop_event)["jobs"][0]
+        self.assertEqual({events.receive()["job"], events.receive()["job"]}, {running, queued})
+        self.assertEqual(b.wait(stopped)["answer"], "Stopping chat requests in this thread.")
+        for job in (running, queued):
+            result = b.wait(job, "cancelled")
+            self.assertNotIn("answer", result)
+            self.assertEqual(b.request("POST", "/slack/claim", {"job": job}), {"claimed": False, "cancelled": True})
+        pids = json.loads((self.home / "pids.json").read_text())
+        wait_until(lambda: all(dead(pid) for pid in pids))
+        self.assertEqual(
+            b.wait(other)["answer"],
+            "> [Codex ↗](codex://threads/00000000-0000-4000-8000-000000000001)\n>\n> completed",
+        )
+        self.assertIsNone(b.request("GET", "/health")["integrations"]["slack"]["error"])
+        followup = self.submit(b, ts="2000000004.000001", text="chat continue", messages=[{"ts":"2000000002.000001","user":"UOTHER","text":"unfinished context"}])
+        self.assertTrue(b.wait(followup)["answer"].startswith("> [Codex ↗]("))
+        runs = [json.loads(line) for line in (self.home / "runs.jsonl").read_text().splitlines()]
+        self.assertEqual(len(runs), 3)
+        self.assertEqual(runs[-1]["session"], "early-session")
+        self.assertTrue(runs[-1]["resumed"])
+        self.assertEqual(runs[-1]["cwd"], str(project))
+        self.assertIn("unfinished context", runs[-1]["prompt"])
+        # Redelivering the same stop event cannot cancel newer work.
+        self.assertEqual(b.request("POST", "/slack/run", stop_event)["jobs"][0], stopped)
+        b.wait(followup)
+        recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["requests"]
+        self.assertEqual({item["id"] for item in recovered}, {running, queued, stopped, other, followup})
+        for job in (running, queued):
+            self.assertTrue(b.request("POST", "/slack/cleaned", {"submission": job})["ok"])
+        recovered = b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"})["requests"]
+        self.assertEqual({item["id"] for item in recovered}, {stopped, other, followup})
+        b.stop()
+        b.start()
+        self.assertEqual(b.request("POST", "/slack/recover", {"team":"ETEST","user":"UTEST"}), {"requests":[]})
 
     def test_stop_withholds_unsent_answers_but_preserves_claimed_sends_and_other_scopes(self):
         config = configuration(self.home)

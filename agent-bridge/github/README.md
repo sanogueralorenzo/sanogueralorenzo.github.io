@@ -39,12 +39,11 @@ and detached. If local work or diverging history prevents that, the reply
 shows both commits and the reason.
 
 Requests run in order. New Codex and Claude sessions use `PR: <pull request title>`.
-Each agent keeps one session across the PR conversation and inline threads.
-Follow-ups preserve any manual rename.
+Each agent shares one session across the PR conversation and inline threads
+until the bridge restarts. Follow-ups preserve any manual rename.
 
-Answers are posted as you. The bridge records each attempt before posting,
-including error replies. If a send is uncertain, check the thread before
-making a new request.
+Answers are posted as you. The bridge remembers handled requests in memory
+until restart. If a send is uncertain, check the thread before making a new request.
 Click **Codex ↗** or **Claude ↗** at the top of a reply to open its session
 from the browser running the extension. In the PR conversation, **Request**
 links to the original comment or review.

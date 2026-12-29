@@ -16,7 +16,7 @@ use crate::agent::{
 use crate::git::Worktree;
 use std::{
     collections::{HashMap, VecDeque},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, Mutex},
 };
 use tokio::sync::{Notify, OnceCell, broadcast, watch};
@@ -36,14 +36,13 @@ pub struct Runtime {
     idle: Notify,
 }
 impl Runtime {
-    pub fn new(config: Config, folder: &Path, worktrees: PathBuf) -> Result<Arc<Self>, String> {
-        let storage = Storage::open(folder)?;
+    pub fn new(config: Config, worktrees: PathBuf) -> Arc<Self> {
         let (events, _) = broadcast::channel(128);
-        Ok(Arc::new(Self {
+        Arc::new(Self {
             config,
             worktrees: Worktrees::new(worktrees),
             inner: Mutex::new(Inner {
-                storage,
+                storage: Storage::default(),
                 queue: VecDeque::new(),
                 closed: false,
                 running: HashMap::new(),
@@ -51,43 +50,32 @@ impl Runtime {
             }),
             events,
             idle: Notify::new(),
-        }))
+        })
     }
-    pub fn recover(&self, team: &str, user: &str) -> Result<Vec<Submission>, String> {
+    pub fn recover(&self, team: &str, user: &str) -> Vec<Submission> {
         self.inner.lock().unwrap().storage.recover(team, user)
     }
-    fn route(
-        &self,
-        event: &Event,
-        thread: &str,
-        storage: &Storage,
-    ) -> Result<Option<Route<'_>>, String> {
-        let Some(route) = self.config.route(&event.text) else {
-            return Ok(None);
-        };
+    fn route(&self, event: &Event, thread: &str, storage: &Storage) -> Option<Route<'_>> {
+        let route = self.config.route(&event.text)?;
         if !route.stop && route.project.is_none() {
-            if event.ts == event.thread_ts {
-                return Ok(None);
-            }
-            let Some(session) = storage.latest_session(thread)? else {
-                return Ok(None);
-            };
-            if !self
-                .config
-                .projects
-                .values()
-                .any(|path| path == &session.workspace)
+            let session = storage.sessions(thread).last()?;
+            if event.ts == event.thread_ts
+                || !self
+                    .config
+                    .projects
+                    .values()
+                    .any(|path| path == &session.workspace)
             {
-                return Ok(None);
+                return None;
             }
         }
-        Ok(Some(route))
+        Some(route)
     }
     pub fn history(&self, event: Event) -> Result<Option<History>, String> {
         event.validate()?;
         let thread = thread_key(&event);
         let inner = self.inner.lock().unwrap();
-        let Some(route) = self.route(&event, &thread, &inner.storage)? else {
+        let Some(route) = self.route(&event, &thread, &inner.storage) else {
             return Ok(None);
         };
         if route.stop {
@@ -103,7 +91,7 @@ impl Runtime {
             if route.project.is_none()
                 && inner
                     .storage
-                    .pending_project_switch(&thread, &conversation.workspace)?
+                    .pending_project_switch(&thread, &conversation.workspace)
             {
                 return Ok(Some(History { after: None }));
             }
@@ -116,7 +104,7 @@ impl Runtime {
         }
         Ok(Some(History { after: earliest }))
     }
-    pub fn status(&self, job: &str) -> Result<Option<Status>, String> {
+    pub fn status(&self, job: &str) -> Option<Status> {
         self.inner.lock().unwrap().storage.status(job)
     }
     pub fn last_error(&self) -> Option<HookError> {
@@ -129,11 +117,11 @@ impl Runtime {
         if inner.closed {
             return Err("Bridge is stopping".into());
         }
-        let Some(route) = self.route(&event, &thread, &inner.storage)? else {
+        let Some(route) = self.route(&event, &thread, &inner.storage) else {
             return Ok(None);
         };
         let id = job_id(&event);
-        if let Some(submission) = inner.storage.submission(&id)? {
+        if let Some(submission) = inner.storage.submission(&id) {
             return Ok(Some(submission));
         }
         let stop = route.stop;
@@ -170,7 +158,7 @@ impl Runtime {
             pending: true,
         };
         if stop {
-            let stopped = inner.storage.stop(&thread, &submission, &jobs[0].keyword)?;
+            let stopped = inner.storage.stop(&submission, &jobs[0]);
             inner.queue.retain_mut(|batch| {
                 batch.retain(|job| !stopped.contains(&job.id));
                 !batch.is_empty()
@@ -182,7 +170,7 @@ impl Runtime {
                 let _ = self.events.send(id);
             }
         } else {
-            let queued = inner.storage.admit(&thread, &mut submission, jobs)?;
+            let queued = inner.storage.admit(&mut submission, jobs)?;
             if !queued.is_empty() {
                 inner.queue.push_back(queued);
             }
@@ -244,9 +232,7 @@ impl Runtime {
         if !*cancel.borrow() {
             if let Err(error) = result {
                 eprintln!("{}", error.message);
-                if let Err(message) = inner.storage.fail(&job.id, &error) {
-                    eprintln!("{message}");
-                }
+                inner.storage.fail(&job.id, error.clone());
                 inner.last_error = Some(error);
             }
             let _ = self.events.send(job.id);
@@ -265,15 +251,8 @@ impl Runtime {
         worktree: &OnceCell<Worktree>,
     ) -> WorkResult<()> {
         let (conversation, prompt) = {
-            let inner = self.inner.lock().unwrap();
-            if inner.closed {
-                return Ok(());
-            }
-            if !inner
-                .storage
-                .start(id)
-                .map_err(|_| HookError::new("command_failed"))?
-            {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.closed || !inner.storage.start(id) {
                 return Ok(());
             }
             let conversation = Conversation::select(
@@ -287,14 +266,13 @@ impl Runtime {
                 Default::default()
             } else {
                 (
+                    inner.storage.reply_receipts(&input.thread),
                     inner
                         .storage
-                        .reply_receipts(&input.thread)
-                        .map_err(|_| HookError::new("command_failed"))?,
-                    inner
-                        .storage
-                        .session_ids(&input.thread)
-                        .map_err(|_| HookError::new("command_failed"))?,
+                        .sessions(&input.thread)
+                        .iter()
+                        .map(|s| s.session_id.clone())
+                        .collect(),
                 )
             };
             let prompt = conversation.prompt(&input, &receipts, &sessions)?;
@@ -327,8 +305,7 @@ impl Runtime {
                     .lock()
                     .unwrap()
                     .storage
-                    .checkpoint(id, &thread, &conversation.checkpoint(returned))
-                    .map_err(|_| HookError::new("command_failed"))
+                    .checkpoint(id, conversation.checkpoint(returned))
             },
         )
         .await?;
@@ -340,24 +317,21 @@ impl Runtime {
         if *cancel.borrow() {
             return Ok(());
         }
-        inner
-            .storage
-            .complete(id, &thread, &session, &answer, author)
-            .map_err(|_| HookError::new("command_failed"))?;
+        inner.storage.complete(id, session, answer, author);
         inner.last_error = None;
         Ok(())
     }
-    pub fn claim(&self, job: &str) -> Result<Claimed, String> {
-        let inner = self.inner.lock().unwrap();
-        let claimed = inner.storage.claim(job)?;
+    pub fn claim(&self, job: &str) -> Claimed {
+        let mut inner = self.inner.lock().unwrap();
+        let claimed = inner.storage.claim(job);
         let cancelled =
-            !claimed && matches!(inner.storage.status(job)?, None | Some(Status::Cancelled));
-        Ok(Claimed { claimed, cancelled })
+            !claimed && matches!(inner.storage.status(job), None | Some(Status::Cancelled));
+        Claimed { claimed, cancelled }
     }
-    pub fn delivered(&self, job: &str, ts: &str) -> Result<bool, String> {
+    pub fn delivered(&self, job: &str, ts: &str) -> bool {
         self.inner.lock().unwrap().storage.delivered(job, ts)
     }
-    pub fn cleaned(&self, submission: &str) -> Result<bool, String> {
+    pub fn cleaned(&self, submission: &str) -> bool {
         self.inner
             .lock()
             .unwrap()

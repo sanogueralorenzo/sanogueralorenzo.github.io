@@ -2,7 +2,7 @@ pub mod errors;
 pub mod process;
 pub mod reply;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{
     borrow::Cow,
     collections::BTreeMap,
@@ -12,7 +12,7 @@ use std::{
     sync::Arc,
 };
 
-#[derive(Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Deserialize, Eq, Hash, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Command {
     pub start: Vec<String>,

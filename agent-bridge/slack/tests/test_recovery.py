@@ -1,20 +1,17 @@
 """Slack listener recovery and bridge restarts."""
 
-from contextlib import closing
 import json
 from pathlib import Path
-import sqlite3
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 from support import Backend, bridge_binary, configuration, dead, event, wait_until
 
 
 class RecoveryTests(unittest.TestCase):
-    def test_restart_discards_requests_and_answers_but_resumes_the_session(self):
+    def test_restart_discards_requests_answers_and_sessions(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory).resolve()
             project = home / 'original project'
@@ -45,12 +42,8 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
                 first = event(channel='CSECOND', ts='2000000002.000001', thread_ts='2000000002.000001', text='hook demo hold')
                 running = backend.request('POST', '/slack/run', first)['jobs'][0]
                 backend.wait(running, 'running')
-                with closing(sqlite3.connect(home/'integrations/slack/sessions.sqlite3')) as db:
-                    end = time.monotonic()+5
-                    while db.execute("SELECT session FROM sessions WHERE json_extract(thread,'$[2]')='CSECOND'").fetchone() is None:
-                        self.assertLess(time.monotonic(), end)
-                        time.sleep(.01)
-                    self.assertEqual(db.execute("SELECT name FROM sqlite_schema WHERE type='table'").fetchall(), [('sessions',)])
+                wait_until(lambda: backend.request('POST', '/slack/history', dict(first, ts='2000000003.000001', text='hook queued')) is not None)
+                self.assertFalse((home/'integrations/slack/sessions.sqlite3').exists())
                 queued = backend.request('POST', '/slack/run', event(channel='CSECOND', ts='2000000003.000001', thread_ts=first['thread_ts'], text='hook queued'))['jobs'][0]
                 self.assertEqual(backend.request('GET', '/slack/jobs/'+queued)['status'], 'queued')
                 scope = {'team':'ETEST','user':'UTEST'}
@@ -71,11 +64,13 @@ print(json.dumps({'session_id':session,'answer':'completed'}))
                 for job in (ready, running, queued):
                     with self.assertRaises(ValueError):
                         backend.request('GET', '/slack/jobs/'+job)
-                followup = backend.request('POST', '/slack/run', event(channel='CSECOND', ts='2000000004.000001', thread_ts=first['thread_ts'], text='hook continue'))['jobs'][0]
+                next_event = dict(first, ts='2000000004.000001', text='hook continue')
+                self.assertIsNone(backend.request('POST', '/slack/run', next_event))
+                followup = backend.request('POST', '/slack/run', dict(next_event, text='hook demo continue'))['jobs'][0]
                 self.assertEqual(backend.wait(followup)['answer'], 'completed')
                 runs = [json.loads(line) for line in (home/'runs.jsonl').read_text().splitlines()]
                 self.assertEqual(len(runs), 3)
-                self.assertEqual((runs[-1]['resumed'], runs[-1]['session'], runs[-1]['cwd']), (True,'original-session',str(project)))
+                self.assertEqual((runs[-1]['resumed'], runs[-1]['session'], runs[-1]['cwd']), (False,'original-session',str(project)))
                 self.assertTrue(runs[-1]['prompt'].endswith('continue'))
             finally:
                 backend.stop()

@@ -16,7 +16,7 @@ use axum::{
 use config::Config;
 use runtime::Runtime;
 use serde::{Deserialize, Serialize};
-use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Arc};
+use std::{path::Path, sync::Arc};
 use storage::{Status, Submission};
 use tokio::sync::broadcast;
 
@@ -81,12 +81,7 @@ impl Slack {
         let Some(config) = Config::load(home, commands)? else {
             return Ok(None);
         };
-        let folder = home.join("integrations/slack");
-        let runtime = Runtime::new(config, &folder, home.join("worktrees/slack"))?;
-        for (path, mode) in [(&folder, 0o700), (&folder.join("sessions.sqlite3"), 0o600)] {
-            fs::set_permissions(path, fs::Permissions::from_mode(mode))
-                .map_err(|_| "Cannot secure Slack state")?;
-        }
+        let runtime = Runtime::new(config, home.join("worktrees/slack"));
         Ok(Some(Self { runtime }))
     }
     pub fn health(&self) -> Health {
@@ -113,12 +108,6 @@ impl Slack {
             }
             let state = runtime
                 .status(id(job)?)
-                .map_err(|_| {
-                    (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        "Local bridge storage failed",
-                    )
-                })?
                 .ok_or((StatusCode::NOT_FOUND, "Unknown job"))?;
             return Ok(ok(Snapshot { job, state }));
         }
@@ -130,33 +119,33 @@ impl Slack {
             "/history" => runtime.history(decode(body)?).map(ok),
             "/recover" => {
                 let Scope { team, user } = decode(body)?;
-                runtime
-                    .recover(&team, &user)
-                    .map(|requests| ok(Recovery { requests }))
+                Ok(ok(Recovery {
+                    requests: runtime.recover(&team, &user),
+                }))
             }
             "/claim" => {
                 let Claim { job } = decode(body)?;
-                runtime.claim(id(&job)?).map(ok)
+                Ok(ok(runtime.claim(id(&job)?)))
             }
             "/delivered" => {
                 let Delivery { job, ts } = decode(body)?;
                 if !config::timestamp(&ts) {
                     return Err(fail("Invalid reply timestamp"));
                 }
-                runtime
-                    .delivered(id(&job)?, &ts)
-                    .map(|accepted| ok(Ack { ok: accepted }))
+                Ok(ok(Ack {
+                    ok: runtime.delivered(id(&job)?, &ts),
+                }))
             }
             "/cleaned" => {
                 let Cleanup { submission } = decode(body)?;
-                runtime
-                    .cleaned(id(&submission)?)
-                    .map(|accepted| ok(Ack { ok: accepted }))
+                Ok(ok(Ack {
+                    ok: runtime.cleaned(id(&submission)?),
+                }))
             }
             _ => return Err((StatusCode::NOT_FOUND, "Unknown endpoint")),
         }
         .map_err(|message| {
-            if message.starts_with("Local bridge") || message == "Bridge is stopping" {
+            if message == "Bridge is stopping" {
                 (StatusCode::INTERNAL_SERVER_ERROR, "Local bridge failed")
             } else {
                 fail("Invalid request or configuration")

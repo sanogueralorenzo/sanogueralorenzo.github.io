@@ -27,7 +27,7 @@ your phone.
 
 - `chat demo fix login` asks Codex to work on `demo`.
 - `chat claude demo fix login` runs both providers in parallel on `demo`.
-- `chat try again` reuses the last project once the thread has a saved session.
+- `chat try again` reuses the last project in the thread until the bridge restarts.
 - `chat fix login` is ignored in a new thread. In an established thread, it sends
   “fix login” to the current project.
 
@@ -66,15 +66,15 @@ both revisions and the reason. Paired agents share one refresh.
 
 Accepted work continues if Slack closes or reloads while the bridge is running.
 Reopening the same Slack workspace/account delivers pending replies. Stopping the
-bridge or rebooting discards pending work and unsent replies. Session mappings and
-project folders are saved for follow-ups. Uncertain sends are never retried
-automatically. Only new Slack messages can start a request.
+bridge discards pending work, unsent replies, and thread mappings. After a restart,
+include the project again, even in an existing thread, for example `chat demo continue`.
+Uncertain sends are never retried automatically.
 
 Run `agent-bridge status` for connection details and the last error.
 Reopen the extension popup to check the current Slack connection. For an
 expired login, run `codex login` or `claude auth login`. If another Codex client
 owns the chat, finish or release its turn there before retrying from Slack.
 
-Configuration and sessions stay in the private [application folder](../README.md#commands-and-files).
+Configuration stays in the private [application folder](../README.md#commands-and-files).
 Slack authentication stays in the browser page. Its browser authentication and
 event protocol are unofficial and may change.

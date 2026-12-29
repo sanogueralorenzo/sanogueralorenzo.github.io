@@ -1,17 +1,13 @@
 use super::config::Event;
-use crate::agent::errors::HookError;
-use rusqlite::{Connection, OptionalExtension, Params, params};
+use crate::agent::{Command, errors::HookError};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
     sync::Arc,
+    time::{Duration, Instant},
 };
-
-fn error(_: rusqlite::Error) -> String {
-    "Local bridge storage failed".into()
-}
 
 pub(super) fn timestamp_key(ts: &str) -> [u8; 21] {
     let (seconds, fraction) = ts.split_once('.').unwrap();
@@ -26,8 +22,9 @@ pub struct Request {
     pub thread: String,
     pub project: Option<PathBuf>,
 }
+#[derive(Clone)]
 pub struct Session {
-    pub command_key: String,
+    pub command: Command,
     pub workspace: PathBuf,
     pub session_id: String,
     pub context_ts: String,
@@ -38,13 +35,13 @@ pub struct Job {
     pub keyword: String,
     pub input: Arc<Request>,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct ReplyTarget {
     pub channel: String,
     pub ts: String,
     pub thread_ts: String,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Submission {
     pub id: String,
     pub jobs: Vec<String>,
@@ -52,11 +49,12 @@ pub struct Submission {
     pub stop: bool,
     pub pending: bool,
 }
+#[derive(Clone)]
 pub struct ReplyReceipt {
     pub session: String,
     pub author: Option<String>,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(tag = "status", rename_all = "lowercase")]
 pub enum Status {
     Queued,
@@ -67,388 +65,302 @@ pub enum Status {
     Delivered,
     Cancelled,
 }
-pub struct Storage {
-    db: Connection,
+impl Status {
+    fn active(&self) -> bool {
+        matches!(
+            self,
+            Self::Queued | Self::Running | Self::Ready { .. } | Self::Failed { .. }
+        )
+    }
 }
+
+struct JobState {
+    thread: String,
+    ts: [u8; 21],
+    keyword: String,
+    project: Option<PathBuf>,
+    status: Status,
+    receipt: Option<ReplyReceipt>,
+    claimed: Option<Instant>,
+}
+
+struct Record {
+    team: String,
+    user: String,
+    submission: Submission,
+}
+
+#[derive(Default)]
+pub struct Storage {
+    sessions: HashMap<String, Vec<Session>>,
+    submissions: VecDeque<Record>,
+    jobs: HashMap<String, JobState>,
+    replies: VecDeque<(String, String, ReplyReceipt)>,
+    stops: HashMap<(String, String), [u8; 21]>,
+}
+
+const RECENT: usize = 512;
+
 impl Storage {
-    pub fn open(folder: &Path) -> Result<Self, String> {
-        let db = Connection::open(folder.join("sessions.sqlite3")).map_err(error)?;
-        db.execute_batch(
-            "PRAGMA temp_store=MEMORY;
-             PRAGMA foreign_keys=ON;
-             CREATE TABLE IF NOT EXISTS sessions (
-                 thread TEXT NOT NULL, command TEXT NOT NULL, workspace TEXT NOT NULL,
-                 session TEXT, context_ts TEXT, answered INTEGER NOT NULL DEFAULT 0,
-                 PRIMARY KEY(thread, command, workspace)
-             );
-             CREATE TEMP TABLE submissions (
-                 id TEXT PRIMARY KEY, thread TEXT NOT NULL, channel TEXT NOT NULL, ts TEXT NOT NULL,
-                 ts_key BLOB NOT NULL, thread_ts TEXT NOT NULL, stop INTEGER NOT NULL, pending INTEGER NOT NULL
-             );
-             CREATE INDEX temp.submissions_by_thread ON submissions(thread,ts_key);
-             CREATE INDEX temp.pending ON submissions(pending) WHERE pending=1;
-             CREATE TEMP TABLE jobs (
-                 id TEXT PRIMARY KEY, submission TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
-                 keyword TEXT NOT NULL, status TEXT NOT NULL, project TEXT, answer TEXT,
-                 error_code TEXT, error_provider TEXT, session TEXT, author TEXT, claimed_at INTEGER
-             );
-             CREATE INDEX temp.jobs_by_submission ON jobs(submission);
-             CREATE INDEX temp.active_jobs ON jobs(status) WHERE status IN ('queued','running','ready','failed');
-             CREATE TEMP TABLE replies (thread TEXT, ts TEXT, session TEXT, author TEXT, PRIMARY KEY(thread, ts));
-             CREATE TEMP TABLE stops (thread TEXT NOT NULL, keyword TEXT NOT NULL, ts BLOB NOT NULL, PRIMARY KEY(thread, keyword));",
-        ).map_err(error)?;
-        Ok(Self { db })
-    }
-    fn submissions(&self, condition: &str, args: impl Params) -> Result<Vec<Submission>, String> {
-        let mut statement = self.db.prepare_cached(&format!(
-            "SELECT s.id,s.channel,s.ts,s.thread_ts,s.stop,s.pending,group_concat(j.id ORDER BY j.rowid)
-             FROM submissions s JOIN jobs j ON j.submission=s.id
-             WHERE {condition} GROUP BY s.rowid ORDER BY s.rowid"
-        )).map_err(error)?;
-        statement
-            .query_map(args, |row| {
-                Ok(Submission {
-                    id: row.get(0)?,
-                    jobs: row
-                        .get::<_, String>(6)?
-                        .split(',')
-                        .map(str::to_owned)
-                        .collect(),
-                    event: ReplyTarget {
-                        channel: row.get(1)?,
-                        ts: row.get(2)?,
-                        thread_ts: row.get(3)?,
-                    },
-                    stop: row.get(4)?,
-                    pending: row.get(5)?,
-                })
-            })
-            .map_err(error)?
-            .collect::<Result<_, _>>()
-            .map_err(error)
+    pub fn submission(&self, id: &str) -> Option<Submission> {
+        self.submissions
+            .iter()
+            .rev()
+            .find(|r| r.submission.id == id)
+            .map(|r| r.submission.clone())
     }
 
-    pub fn submission(&self, id: &str) -> Result<Option<Submission>, String> {
-        Ok(self.submissions("s.id=?1", [id])?.pop())
+    pub fn recover(&self, team: &str, user: &str) -> Vec<Submission> {
+        self.submissions
+            .iter()
+            .filter(|r| r.team == team && r.user == user && r.submission.pending)
+            .map(|r| r.submission.clone())
+            .collect()
     }
 
-    pub fn recover(&self, team: &str, user: &str) -> Result<Vec<Submission>, String> {
-        self.submissions(
-            "pending=1 AND json_extract(thread,'$[0]')=?1 AND json_extract(thread,'$[1]')=?2",
-            [team, user],
-        )
+    pub fn pending_project_switch(&self, thread: &str, workspace: &Path) -> bool {
+        self.jobs.values().any(|j| {
+            j.thread == thread
+                && matches!(j.status, Status::Queued | Status::Running)
+                && j.project.as_deref().is_some_and(|p| p != workspace)
+        })
     }
 
-    pub fn pending_project_switch(&self, thread: &str, workspace: &Path) -> Result<bool, String> {
-        self.db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM jobs j JOIN submissions s ON s.id=j.submission
-                           WHERE s.thread=?1 AND j.status IN ('queued','running') AND j.project<>?2)",
-            params![thread, workspace.to_string_lossy()], |row| row.get(0),
-        ).map_err(error)
+    pub fn sessions(&self, thread: &str) -> &[Session] {
+        self.sessions
+            .get(thread)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
     }
 
-    fn read_session(&self, sql: &str, args: impl Params) -> Result<Option<Session>, String> {
-        self.db
-            .prepare_cached(sql)
-            .map_err(error)?
-            .query_row(args, |r| {
-                Ok(Session {
-                    command_key: r.get(0)?,
-                    workspace: PathBuf::from(r.get::<_, String>(1)?),
-                    session_id: r.get(2)?,
-                    context_ts: r.get(3)?,
-                    answered: r.get(4)?,
-                })
-            })
-            .optional()
-            .map_err(error)
-    }
-    pub fn latest_session(&self, thread: &str) -> Result<Option<Session>, String> {
-        self.read_session(
-            "SELECT command,workspace,session,context_ts,answered FROM sessions WHERE thread=?1 ORDER BY rowid DESC LIMIT 1",
-            [thread],
-        )
-    }
-    pub fn session(
-        &self,
-        thread: &str,
-        command: &str,
-        workspace: &Path,
-    ) -> Result<Option<Session>, String> {
-        self.read_session(
-            "SELECT command,workspace,session,context_ts,answered FROM sessions WHERE thread=?1 AND command=?2 AND workspace=?3",
-            params![thread, command, workspace.to_string_lossy()],
-        )
-    }
-    pub fn session_ids(&self, thread: &str) -> Result<HashSet<String>, String> {
-        let mut statement = self
-            .db
-            .prepare_cached("SELECT session FROM sessions WHERE thread=?1 AND session IS NOT NULL")
-            .map_err(error)?;
-        statement
-            .query_map([thread], |row| row.get(0))
-            .map_err(error)?
-            .collect::<Result<_, _>>()
-            .map_err(error)
-    }
-    pub fn reply_receipts(&self, thread: &str) -> Result<HashMap<String, ReplyReceipt>, String> {
-        let mut statement = self
-            .db
-            .prepare_cached(
-                "SELECT ts,session,author FROM replies
-                 WHERE thread=?1 AND session IS NOT NULL",
-            )
-            .map_err(error)?;
-        statement
-            .query_map([thread], |r| {
-                Ok((
-                    r.get(0)?,
-                    ReplyReceipt {
-                        session: r.get(1)?,
-                        author: r.get(2)?,
-                    },
-                ))
-            })
-            .map_err(error)?
-            .collect::<Result<_, _>>()
-            .map_err(error)
-    }
-    pub fn status(&self, job: &str) -> Result<Option<Status>, String> {
-        self.db
-            .prepare_cached(
-                "SELECT status,answer,keyword,error_code,error_provider FROM jobs WHERE id=?1",
-            )
-            .map_err(error)?
-            .query_row([job], |row| {
-                Ok(match row.get_ref(0)?.as_str()? {
-                    "queued" => Status::Queued,
-                    "running" => Status::Running,
-                    "sending" => Status::Sending,
-                    "delivered" => Status::Delivered,
-                    "cancelled" => Status::Cancelled,
-                    "ready" => Status::Ready {
-                        answer: row.get(1)?,
-                    },
-                    "failed" => Status::Failed {
-                        keyword: row.get(2)?,
-                        error: HookError::from_parts(
-                            row.get_ref(3)?.as_str()?,
-                            row.get_ref(4)?.as_str()?,
-                        ),
-                    },
-                    _ => return Err(rusqlite::Error::InvalidQuery),
-                })
-            })
-            .optional()
-            .map_err(error)
-    }
-    pub fn clean_reaction(&self, id: &str) -> Result<bool, String> {
-        self.db.execute(
-            "UPDATE submissions SET pending=0 WHERE id=?1
-             AND NOT EXISTS (SELECT 1 FROM jobs WHERE submission=?1 AND status IN ('queued','running','ready','failed'))",
-            [id],
-        ).map(|rows| rows > 0).map_err(error)
+    pub fn reply_receipts(&self, thread: &str) -> HashMap<String, ReplyReceipt> {
+        self.replies
+            .iter()
+            .filter(|(key, _, _)| key == thread)
+            .map(|(_, ts, r)| (ts.clone(), r.clone()))
+            .collect()
     }
 
-    fn prune(db: &Connection) -> Result<(), String> {
-        db.execute_batch(
-            "DELETE FROM submissions WHERE rowid IN (
-                 SELECT rowid FROM submissions s WHERE rowid < (SELECT max(rowid) FROM submissions) AND NOT EXISTS (
-                     SELECT 1 FROM jobs j WHERE j.submission=s.id
-                     AND (j.status IN ('queued','running','ready','failed') OR j.claimed_at > unixepoch()-60)
-                 ) ORDER BY rowid DESC LIMIT -1 OFFSET 512
-             );
-             DELETE FROM replies WHERE rowid IN (SELECT rowid FROM replies ORDER BY rowid DESC LIMIT -1 OFFSET 512);
-             DELETE FROM stops WHERE rowid IN (SELECT rowid FROM stops ORDER BY ts DESC LIMIT -1 OFFSET 512);",
-        ).map_err(error)
+    pub fn status(&self, job: &str) -> Option<Status> {
+        self.jobs.get(job).map(|j| j.status.clone())
     }
 
-    fn insert_submission(
-        db: &Connection,
-        thread: &str,
-        submission: &Submission,
-    ) -> Result<[u8; 21], String> {
-        let key = timestamp_key(&submission.event.ts);
-        db.execute(
-            "INSERT INTO submissions (id,thread,channel,ts,thread_ts,stop,ts_key,pending) VALUES (?1,?2,?3,?4,?5,?6,?7,1)",
-            params![submission.id,thread,submission.event.channel,submission.event.ts,submission.event.thread_ts,submission.stop,key],
-        ).map_err(error)?;
-        if db.last_insert_rowid() % 64 == 0 {
-            Self::prune(db)?;
+    pub fn clean_reaction(&mut self, id: &str) -> bool {
+        let Some(record) = self.submissions.iter_mut().find(|r| r.submission.id == id) else {
+            return false;
+        };
+        if record
+            .submission
+            .jobs
+            .iter()
+            .any(|id| self.jobs[id].status.active())
+        {
+            return false;
         }
-        Ok(key)
+        record.submission.pending = false;
+        true
+    }
+
+    fn remember(&mut self, event: &Event, submission: &Submission) {
+        while self.submissions.len() >= RECENT
+            && let Some(index) = self.submissions.iter().position(|r| {
+                r.submission.jobs.iter().all(|id| {
+                    let job = &self.jobs[id];
+                    !job.status.active()
+                        && job
+                            .claimed
+                            .is_none_or(|t| t.elapsed() >= Duration::from_secs(60))
+                })
+            })
+        {
+            for id in self.submissions.remove(index).unwrap().submission.jobs {
+                self.jobs.remove(&id);
+            }
+        }
+        self.submissions.push_back(Record {
+            team: event.team.clone(),
+            user: event.user.clone(),
+            submission: submission.clone(),
+        });
     }
 
     pub fn admit(
         &mut self,
-        thread: &str,
         submission: &mut Submission,
-        jobs: Vec<Job>,
+        mut jobs: Vec<Job>,
     ) -> Result<Vec<Job>, String> {
-        let tx = self.db.transaction().map_err(error)?;
-        let cutoff = Self::insert_submission(&tx, thread, submission)?;
-        let mut count: i64 = tx
-            .query_row(
-                "SELECT count(*) FROM jobs WHERE status IN ('queued','running','ready','failed')",
-                [],
-                |row| row.get(0),
-            )
-            .map_err(error)?;
-        let mut queued = Vec::new();
-        for job in jobs {
-            let cancelled: bool = tx
-                .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM stops WHERE thread=?1 AND keyword=?2 AND ts>?3)",
-                    params![thread, job.keyword, cutoff],
-                    |row| row.get(0),
-                )
-                .map_err(error)?;
-            if !cancelled && count >= 100 {
-                return Err("Command queue is full".into());
-            }
-            tx.execute(
-                "INSERT INTO jobs (id,submission,keyword,status,project) VALUES (?1,?2,?3,?4,?5)",
-                params![
-                    job.id,
-                    submission.id,
-                    job.keyword,
-                    if cancelled { "cancelled" } else { "queued" },
-                    job.input.project.as_deref().map(Path::to_string_lossy)
-                ],
-            )
-            .map_err(error)?;
+        let input = jobs[0].input.clone();
+        let ts = timestamp_key(&input.event.ts);
+        let mut count = self.jobs.values().filter(|j| j.status.active()).count();
+        let mut states = Vec::new();
+        for job in &jobs {
+            let cancelled = self
+                .stops
+                .get(&(input.thread.clone(), job.keyword.clone()))
+                .is_some_and(|stop| *stop > ts);
             if !cancelled {
-                queued.push(job);
                 count += 1;
+                if count > 100 {
+                    return Err("Command queue is full".into());
+                }
             }
+            states.push((
+                job.id.clone(),
+                JobState {
+                    thread: input.thread.clone(),
+                    ts,
+                    keyword: job.keyword.clone(),
+                    project: input.project.clone(),
+                    status: if cancelled {
+                        Status::Cancelled
+                    } else {
+                        Status::Queued
+                    },
+                    receipt: None,
+                    claimed: None,
+                },
+            ));
         }
-        if queued.is_empty() {
-            tx.execute(
-                "UPDATE submissions SET pending=0 WHERE id=?1",
-                [&submission.id],
-            )
-            .map_err(error)?;
-            submission.pending = false;
-        }
-        tx.commit().map_err(error)?;
-        Ok(queued)
+        self.jobs.extend(states);
+        jobs.retain(|job| matches!(self.jobs[&job.id].status, Status::Queued));
+        submission.pending = !jobs.is_empty();
+        self.remember(&input.event, submission);
+        Ok(jobs)
     }
 
-    pub fn stop(
-        &mut self,
-        thread: &str,
-        submission: &Submission,
-        command: &str,
-    ) -> Result<HashSet<String>, String> {
-        let tx = self.db.transaction().map_err(error)?;
-        let cutoff = Self::insert_submission(&tx, thread, submission)?;
-        tx.execute(
-            "INSERT INTO stops (thread,keyword,ts) VALUES (?1,?2,?3)
-             ON CONFLICT(thread,keyword) DO UPDATE SET ts=MAX(stops.ts,excluded.ts)",
-            params![thread, command, cutoff],
-        )
-        .map_err(error)?;
-        let stopped = tx
-            .prepare_cached(
-                "UPDATE jobs SET status='cancelled',answer=NULL,error_code=NULL,error_provider=NULL,author=NULL,session=NULL,project=NULL
-                 WHERE keyword=?2 AND status IN ('queued','running','ready','failed')
-                 AND submission IN (SELECT id FROM submissions WHERE thread=?1 AND ts_key<?3)
-                 RETURNING id",
-            )
-            .map_err(error)?
-            .query_map(params![thread, command, cutoff], |row| row.get(0))
-            .map_err(error)?
-            .collect::<Result<HashSet<_>, _>>()
-            .map_err(error)?;
+    pub fn stop(&mut self, submission: &Submission, stop: &Job) -> HashSet<String> {
+        let thread = &stop.input.thread;
+        let command = &stop.keyword;
+        let ts = timestamp_key(&stop.input.event.ts);
+        let cutoff = self
+            .stops
+            .entry((thread.clone(), command.clone()))
+            .or_insert(ts);
+        *cutoff = (*cutoff).max(ts);
+        if self.stops.len() > RECENT {
+            let oldest = self
+                .stops
+                .iter()
+                .min_by_key(|(_, ts)| **ts)
+                .unwrap()
+                .0
+                .clone();
+            self.stops.remove(&oldest);
+        }
+        let mut stopped = HashSet::new();
+        for (id, job) in &mut self.jobs {
+            if job.thread == *thread
+                && job.keyword == *command
+                && job.ts < ts
+                && job.status.active()
+            {
+                job.status = Status::Cancelled;
+                job.receipt = None;
+                stopped.insert(id.clone());
+            }
+        }
         let answer = if stopped.is_empty() {
             format!("No pending {command} requests in this thread.")
         } else {
             format!("Stopping {command} requests in this thread.")
         };
-        tx.execute(
-            "INSERT INTO jobs (id,submission,keyword,status,answer,session)
-             VALUES (?1,?2,?3,'ready',?4,(SELECT session FROM sessions WHERE thread=?5 ORDER BY rowid DESC LIMIT 1))",
-            params![submission.jobs[0],submission.id,command,answer,thread],
-        ).map_err(error)?;
-        tx.commit().map_err(error)?;
-        Ok(stopped)
+        let receipt = self.sessions(thread).last().map(|s| ReplyReceipt {
+            session: s.session_id.clone(),
+            author: None,
+        });
+        self.jobs.insert(
+            stop.id.clone(),
+            JobState {
+                thread: thread.clone(),
+                ts,
+                keyword: command.clone(),
+                project: None,
+                status: Status::Ready { answer },
+                receipt,
+                claimed: None,
+            },
+        );
+        self.remember(&stop.input.event, submission);
+        stopped
     }
-    pub fn start(&self, job: &str) -> Result<bool, String> {
-        self.db
-            .execute(
-                "UPDATE jobs SET status='running' WHERE id=?1 AND status='queued'",
-                [job],
-            )
-            .map(|n| n == 1)
-            .map_err(error)
+
+    pub fn start(&mut self, id: &str) -> bool {
+        let Some(job) = self.jobs.get_mut(id) else {
+            return false;
+        };
+        if !matches!(job.status, Status::Queued) {
+            return false;
+        }
+        job.status = Status::Running;
+        true
     }
-    pub fn fail(&self, job: &str, failure: &HookError) -> Result<(), String> {
-        self.db
-            .execute(
-                "UPDATE jobs SET status='failed',project=NULL,error_code=?1,error_provider=?2 WHERE id=?3 AND status='running'",
-                params![failure.code, failure.provider, job],
-            )
-            .map_err(error)?;
-        Ok(())
+
+    pub fn fail(&mut self, id: &str, error: HookError) {
+        if let Some(job) = self.jobs.get_mut(id)
+            && matches!(job.status, Status::Running)
+        {
+            job.status = Status::Failed {
+                keyword: job.keyword.clone(),
+                error,
+            };
+        }
     }
-    fn save_session(db: &Connection, thread: &str, session: &Session) -> rusqlite::Result<()> {
-        db.execute(
-            "INSERT OR REPLACE INTO sessions (thread,command,workspace,session,context_ts,answered) VALUES (?1,?2,?3,?4,?5,?6)",
-            params![thread,session.command_key,session.workspace.to_string_lossy(),session.session_id,session.context_ts,session.answered],
-        )?;
-        Ok(())
+
+    pub fn checkpoint(&mut self, id: &str, session: Session) {
+        let Some(job) = self.jobs.get_mut(id) else {
+            return;
+        };
+        if !matches!(job.status, Status::Running) {
+            return;
+        }
+        let sessions = self.sessions.entry(job.thread.clone()).or_default();
+        sessions.retain(|s| s.command != session.command || s.workspace != session.workspace);
+        job.receipt = Some(ReplyReceipt {
+            session: session.session_id.clone(),
+            author: None,
+        });
+        sessions.push(session);
     }
-    pub fn checkpoint(&mut self, job: &str, thread: &str, session: &Session) -> Result<(), String> {
-        let tx = self.db.transaction().map_err(error)?;
-        Self::save_session(&tx, thread, session).map_err(error)?;
-        tx.execute(
-            "UPDATE jobs SET session=?1 WHERE id=?2",
-            params![session.session_id, job],
-        )
-        .map_err(error)?;
-        tx.commit().map_err(error)
+
+    pub fn complete(&mut self, id: &str, session: Session, answer: String, author: Option<&str>) {
+        self.checkpoint(id, session);
+        if let Some(job) = self.jobs.get_mut(id)
+            && matches!(job.status, Status::Running)
+        {
+            job.receipt.as_mut().unwrap().author = author.map(str::to_owned);
+            job.status = Status::Ready { answer };
+        }
     }
-    pub fn complete(
-        &mut self,
-        job: &str,
-        thread: &str,
-        session: &Session,
-        answer: &str,
-        author: Option<&str>,
-    ) -> Result<(), String> {
-        let tx = self.db.transaction().map_err(error)?;
-        Self::save_session(&tx, thread, session).map_err(error)?;
-        tx.execute(
-            "UPDATE jobs SET status='ready',project=NULL,answer=?1,author=?2,session=?3 WHERE id=?4 AND status='running'",
-            params![answer, author, session.session_id, job],
-        )
-        .map_err(error)?;
-        tx.commit().map_err(error)
+
+    pub fn claim(&mut self, id: &str) -> bool {
+        let Some(job) = self.jobs.get_mut(id) else {
+            return false;
+        };
+        if !matches!(job.status, Status::Ready { .. } | Status::Failed { .. }) {
+            return false;
+        }
+        job.status = Status::Sending;
+        job.claimed = Some(Instant::now());
+        true
     }
-    pub fn claim(&self, job: &str) -> Result<bool, String> {
-        self.db
-            .execute(
-                "UPDATE jobs SET status='sending',answer=NULL,error_code=NULL,error_provider=NULL,claimed_at=unixepoch()
-                 WHERE id=?1 AND status IN ('ready','failed')",
-                [job],
-            )
-            .map(|n| n == 1)
-            .map_err(error)
-    }
-    pub fn delivered(&mut self, job: &str, ts: &str) -> Result<bool, String> {
-        let tx = self.db.transaction().map_err(error)?;
-        tx.execute(
-            "INSERT OR IGNORE INTO replies (thread,ts,session,author)
-             SELECT s.thread,?2,j.session,j.author FROM jobs j JOIN submissions s ON s.id=j.submission
-             WHERE j.id=?1 AND j.status='sending' AND j.session IS NOT NULL",
-            params![job, ts],
-        ).map_err(error)?;
-        let delivered = tx.execute(
-            "UPDATE jobs SET status='delivered',session=NULL,author=NULL,claimed_at=NULL WHERE id=?1 AND status='sending'",
-            [job],
-        ).map_err(error)?;
-        tx.commit().map_err(error)?;
-        Ok(delivered == 1)
+
+    pub fn delivered(&mut self, id: &str, ts: &str) -> bool {
+        let Some(job) = self.jobs.get_mut(id) else {
+            return false;
+        };
+        if !matches!(job.status, Status::Sending) {
+            return false;
+        }
+        if let Some(receipt) = job.receipt.take() {
+            self.replies
+                .push_back((job.thread.clone(), ts.to_owned(), receipt));
+            if self.replies.len() > RECENT {
+                self.replies.pop_front();
+            }
+        }
+        job.status = Status::Delivered;
+        job.claimed = None;
+        true
     }
 }
 pub fn thread_key(event: &Event) -> String {
