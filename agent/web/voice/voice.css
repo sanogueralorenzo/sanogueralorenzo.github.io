@@ -75,7 +75,19 @@
   place-items: center;
 }
 #record:has(.hangup) [role=status]::before {
-  margin: 0;
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #record:has(.hangup) [role=status]::before {
+    animation: connecting 1.5s infinite;
+  }
+}
+@keyframes connecting {
+  50% { opacity: 0.35; }
 }
 #record [aria-pressed=true] {
   color: var(--accent);

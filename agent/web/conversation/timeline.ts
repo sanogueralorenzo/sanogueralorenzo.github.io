@@ -1,7 +1,7 @@
 import type { Card, Row } from '../chats/types'
 import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
-import { selectedSession } from '../composer'
+import { selectedSession } from '../composer/drafts'
 import { $, dialog, el } from '../ui'
 import { compactCard, selectedCard, showAccounts, type Entry } from './bubbles'
 import { renderSending, showConversation } from './index'

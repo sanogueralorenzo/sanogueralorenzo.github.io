@@ -23,7 +23,6 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   models: Settings & { models: Model[] }
   setModel: Settings
   notifications: { publicKey: string; enabled: boolean }
-  draft: { text: string }
   dictate: { text: string }
   file: FileInfo
   message: Row

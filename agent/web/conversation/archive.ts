@@ -1,8 +1,8 @@
 import { Archive, createElement } from 'lucide'
 import { threadButton } from '../chats/labels'
 import type { Card } from '../chats/types'
-import { replyTo, selectedSession } from '../composer'
-import { currentDraft, hasDraft } from '../composer/drafts'
+import { replyTo } from '../composer'
+import { currentDraft, hasDraft, selectedSession } from '../composer/drafts'
 import { api } from '../connection'
 import { $, button, dialog, el, sheet, toast } from '../ui'
 
@@ -16,15 +16,14 @@ function collapse(card: HTMLElement, duration: number) {
 }
 
 export async function archive(row: Card, card: HTMLElement, duration: number) {
-  const busy = () => hasDraft(row.session) || (selectedSession() === row.session && currentDraft().sending)
   const warning = 'Send or clear your draft before archiving.'
-  if (busy()) return toast(warning)
+  if (hasDraft(row.session)) return toast(warning)
   const animation = duration ? collapse(card, duration) : null
   const selected = selectedSession() === row.session
   try {
     if (animation) {
       await animation.finished
-      if (busy()) throw Error(warning)
+      if (hasDraft(row.session)) throw Error(warning)
     }
     await api('archive', { key: row.id })
   } catch (error) {
@@ -46,8 +45,7 @@ function showUndo(row: Card, selected: boolean) {
   const undo = button('Undo', async () => {
     await api('unarchive', { key: row.session })
     dismiss()
-    const { text, file } = currentDraft().message
-    if (selected && !text && !file) replyTo(row.session, { focus: false })
+    if (selected && !currentDraft().hasContent) replyTo(row.session, { focus: false })
   })
   undo.ariaDescription = 'Restore ' + title
   notice.append(timer, el('span', '', title), undo)
@@ -76,7 +74,7 @@ export async function archivedChats() {
   sheet('Archived chats', list)
   const { items, incomplete } = await api('archived')
   if (!list.isConnected) return
-  for (const chat of items.sort((a, b) => b.updated - a.updated)) {
+  for (const chat of items.toSorted((a, b) => b.updated - a.updated)) {
     const restore = threadButton(chat.key, chat, async () => {
       await api('unarchive', { key: chat.key })
       if (!list.isConnected) return

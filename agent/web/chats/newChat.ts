@@ -1,6 +1,7 @@
 import { ArrowLeft, ChevronRight, Folder, House, SquarePen, createElement } from 'lucide'
 import type { Chats, Destinations, Route, Row } from './types'
-import { allChats, changeProject, newChat, newChatRoute } from '../composer'
+import { allChats, changeProject, newChat } from '../composer'
+import { currentDraft } from '../composer/drafts'
 import { $, button, dialog, el, icon, sheet, toast } from '../ui'
 import { projectLabel, providerBadge } from './labels'
 
@@ -10,7 +11,7 @@ export function newChatControls(read: () => Chats) {
   function chooseProject() {
     const { destinations } = read()
     if (!destinations) return toast('Waiting for Agent to connect.')
-    pickDestination(destinations, newChatRoute() ? changeProject : newChat)
+    pickDestination(destinations, currentDraft().message.route ? changeProject : newChat)
   }
   function start() {
     const { current } = read()
@@ -25,7 +26,8 @@ export function newChatControls(read: () => Chats) {
   const change = button('Change', chooseProject, Folder, true)
   change.ariaLabel = change.title = 'Change project or provider'
 
-  function render(current?: Row, route?: Route, destinations?: Destinations) {
+  function render(current?: Row, destinations?: Destinations) {
+    const { route } = currentDraft().message
     back.hidden = !route
     change.hidden = !route
     create.hidden = !!route

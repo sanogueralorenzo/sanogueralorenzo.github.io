@@ -9,9 +9,9 @@ import { projectLabel } from './labels'
 import { isUnread } from './unread'
 import { pickDestination } from './newChat'
 
-export type Directory = { items: Chat[]; incomplete: boolean }
+export type Directory = { items: readonly Chat[]; incomplete: boolean }
 
-function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number, items: Chat[] = []) {
+function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number, items: readonly Chat[] = []) {
   const chats = new Map(items.map(item => [item.key, item]))
   for (const pin of pins) if (!chats.has(pin.key)) chats.set(pin.key, pin)
   if (current) {

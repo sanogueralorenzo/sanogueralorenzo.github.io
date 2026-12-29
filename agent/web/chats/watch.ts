@@ -1,7 +1,7 @@
 import { events, post } from '../connection'
 import type { Card, Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
-import { newChatRoute, selectedSession } from '../composer'
+import { currentDraft } from '../composer/drafts'
 import type { Activity } from '../conversation/activity'
 import type { Progress } from '../conversation/progress'
 
@@ -22,8 +22,8 @@ export type Updates = {
 }
 
 function selection() {
-  const session = selectedSession() ?? (newChatRoute() ? '' : undefined)
-  return { session, timeline: session !== '' }
+  const { session, route } = currentDraft().message
+  return { session: route ? '' : session, timeline: !route }
 }
 
 export function watch(update: (changes: Updates) => void) {
@@ -33,21 +33,20 @@ export function watch(update: (changes: Updates) => void) {
     banner.textContent = value
     banner.hidden = !value
   }
-  let controller: AbortController | undefined
-  let target = selection()
+  let connection: { controller: AbortController; session?: string } | undefined
   let tries = 0
   let retry = 0
   function sleep() {
-    controller?.abort()
-    controller = undefined
+    connection?.controller.abort()
+    connection = undefined
     clearTimeout(retry)
   }
   async function connect() {
     sleep()
     if (document.hidden || !navigator.onLine) return
-    target = selection()
+    const target = selection()
     const active = new AbortController()
-    controller = active
+    connection = { controller: active, session: target.session }
     let timer = 0
     function heartbeat() {
       clearTimeout(timer)
@@ -75,7 +74,8 @@ export function watch(update: (changes: Updates) => void) {
     } finally {
       active.abort()
       clearTimeout(timer)
-      if (controller === active) {
+      if (connection?.controller === active) {
+        connection = undefined
         status('Reconnecting… Your draft is saved on this device.')
         retry = window.setTimeout(connect, Math.min(15000, 500 * 2 ** tries++))
       }
@@ -90,8 +90,8 @@ export function watch(update: (changes: Updates) => void) {
   document.addEventListener('visibilitychange', connect)
   void connect()
   return () => {
-    const next = selection()
-    if (controller && next.session !== undefined && target.timeline === next.timeline && target.session === next.session) return
+    const { session } = selection()
+    if (session !== undefined && connection?.session === session) return
     tries = 0
     void connect()
   }

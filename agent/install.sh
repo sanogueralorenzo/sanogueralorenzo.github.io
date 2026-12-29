@@ -18,19 +18,8 @@ npm --prefix web run build
 cargo build --release --locked
 
 umask 077
-state="$HOME/.agent"
-remote="$HOME/.agent-remote"
 bin="$HOME/.local/bin"
-mkdir -p "$state" "$bin"
-if [ -d "$remote" ] && [ ! -e "$state/remote-imported" ]; then
-    for item in config.json devices unsent-draft.txt workspace shared; do
-        if [ -e "$remote/$item" ] && [ ! -e "$state/$item" ]; then
-            cp -R "$remote/$item" "$state/"
-        fi
-    done
-    touch "$state/remote-imported"
-fi
-
+mkdir -p "$bin"
 stage=$(mktemp "$bin/agent.XXXXXX")
 trap 'rm -f "$stage"' EXIT
 install -m 755 target/release/agent "$stage"

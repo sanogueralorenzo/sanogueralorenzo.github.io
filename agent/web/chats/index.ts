@@ -1,11 +1,11 @@
 import { historyDialog, openHistory, renderHistory } from '../conversation/history'
-import { currentDraft, hasDraft, inTimeline } from '../composer/drafts'
+import { currentDraft, hasDraft, inTimeline, selectedSession } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { suggestions } from './suggestions'
 import { api } from '../connection'
 import type { Chats, Row } from './types'
 import { withProgress } from '../conversation/progress'
-import { allChats, followChat, initComposer, replyTo, selectedSession } from '../composer'
+import { allChats, followChat, initComposer, replyTo } from '../composer'
 import { renderActivity } from '../conversation/activity'
 import { renderSending, showConversation } from '../conversation'
 import { showReference } from '../conversation/prompt'
@@ -67,9 +67,9 @@ export function startChats(params: URLSearchParams) {
     const id = attention
     attention = null
     const row = state.rows.find(r => r.id === id)
-    const { message, sending } = currentDraft()
+    const { message, sending, hasContent } = currentDraft()
     if (row && row.session !== state.current?.session && !message.route && !$('#compose').hidden &&
-        !message.text && !message.file && !sending && !historyDialog.open) replyTo(row.session, { focus: false })
+        !hasContent && !sending && !historyDialog.open) replyTo(row.session, { focus: false })
     else void showReference(id).catch(toast)
   }
   navigator.serviceWorker?.addEventListener('message', event => {

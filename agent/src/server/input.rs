@@ -1,6 +1,5 @@
 use super::Reply;
-use crate::Host;
-use crate::{codex::goals::Goal, sharing};
+use crate::{Host, codex::goals::Goal, sharing};
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use std::sync::Arc;
@@ -12,7 +11,6 @@ pub enum Action {
     Disconnect,
     Notifications,
     Subscribe,
-    Draft,
     History,
     Directory,
     Archived,
@@ -31,7 +29,6 @@ pub enum Action {
     Voice,
 
     Send,
-    Queue,
     Receipt,
     Approve,
     Stop,
@@ -99,12 +96,6 @@ impl Host {
     }
 
     pub async fn handle(self: &Arc<Self>, input: Input) -> Result<Reply> {
-        if input.action == Action::Draft {
-            let consumed = input.allow.then_some(input.text.as_str());
-            return Ok(Reply::Text {
-                text: self.access.imported_draft(consumed)?,
-            });
-        }
         if matches!(input.action, Action::Send | Action::Receipt) {
             return self.deliver(input).await.map(Reply::Delivery);
         }
@@ -121,12 +112,6 @@ impl Host {
         }
         let key = self.active_session(&input.key)?;
         match input.action {
-            Action::Queue => {
-                return self
-                    .deliver(Input { key, ..input })
-                    .await
-                    .map(Reply::Delivery);
-            }
             Action::Models => return self.models(&key, None).await,
             Action::SetModel => {
                 let settings = input

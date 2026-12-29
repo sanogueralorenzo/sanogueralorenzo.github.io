@@ -1,8 +1,8 @@
-export type Thread = { title: string; project: string; unread?: string | null }
-export type Shortcut = Thread & { key: string; updated: number }
+export type Thread = Readonly<{ title: string; project: string; unread?: string | null }>
+export type Shortcut = Thread & Readonly<{ key: string; updated: number }>
 export type Route = Readonly<{ provider: string; project: string }>
-export type Destinations = Route & { providers: string[]; projects: string[] }
-export type Row = Thread & {
+export type Destinations = Route & Readonly<{ providers: readonly string[]; projects: readonly string[] }>
+export type Row = Thread & Readonly<{
   session: string
   model: string | null
   effort: string | null
@@ -17,9 +17,9 @@ export type Row = Thread & {
   id: string
   text: string
   answer: string
-  images: ('upload' | 'generated')[]
+  images: readonly ('upload' | 'generated')[]
   quote: string
-  steers: string[]
+  steers: readonly string[]
   state: 'working' | 'ready' | 'stopped' | 'failed' | 'reconnecting'
   error: string
   file: string
@@ -31,7 +31,7 @@ export type Row = Thread & {
   codex: boolean
   approval: { id: string; text: string } | null
   recovery: { id: string; text: string } | null
-}
+}>
 
 export type Card = Pick<Row,
   'id' | 'session' | 'title' | 'answer' | 'project' | 'state' | 'turn' | 'canStop' | 'unread' | 'created' | 'completed'>

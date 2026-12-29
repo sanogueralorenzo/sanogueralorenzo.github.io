@@ -1,7 +1,6 @@
 import { ArrowUp, Mic, Phone } from 'lucide'
 import { attachments, sharedDraft } from './attachments'
 import { bindInput } from './input'
-import { api } from '../connection'
 import type { Route, Row, Thread } from '../chats/types'
 import { deliver, sharedFile, uncertainDelivery } from '../delivery'
 import { changeRoute, currentDraft, finishSend, inTimeline, switchDraft } from './drafts'
@@ -19,12 +18,6 @@ const files = attachments(refresh)
 export const attachmentBar = files.bar(() => voice('attach'))
 let targetChanged: () => void
 let draftChanged: () => void
-export function newChatRoute() {
-  return currentDraft().message.route
-}
-export function selectedSession() {
-  return currentDraft().message.session
-}
 function refresh() {
   const { message, sending } = currentDraft()
   send.hidden = !message.text.trim() && !message.file
@@ -176,13 +169,5 @@ export async function initComposer(share: string | null, onTarget: () => void, o
     changed()
     if (shared.file instanceof File && !files.attach(shared.file, owner)) return
     await shared.remove()
-  }
-  if (owner === currentDraft() && !text.value && navigator.onLine) {
-    const imported = (await api('draft')).text
-    if (imported && owner === currentDraft() && !text.value) {
-      text.value = imported
-      changed()
-      await api('draft', { text: imported, allow: true })
-    }
   }
 }

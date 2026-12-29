@@ -101,13 +101,10 @@ impl Host {
 
     async fn send(self: &Arc<Self>, input: Input, request: &str) -> Result<Delivery> {
         let text = input.text.trim();
-        let (target, destination, text) = match (input.action, &input.route) {
-            (Action::Send, Some(route)) => {
-                (Target::default(), Some(self.config.resolve(route)?), text)
-            }
-            (Action::Send, None)
-                if input.key.is_empty()
-                    && let Some((route, prompt)) = self.config.shortcut(text) =>
+        let (target, destination, text) = match &input.route {
+            Some(route) => (Target::default(), Some(self.config.resolve(route)?), text),
+            None if input.key.is_empty()
+                && let Some((route, prompt)) = self.config.shortcut(text) =>
             {
                 if prompt.is_empty() && input.shared.is_none() {
                     return Ok(Delivery::Route { route });
@@ -118,7 +115,7 @@ impl Host {
                     prompt,
                 )
             }
-            _ => (self.conversation(&input)?, None, text),
+            None => (self.conversation(&input)?, None, text),
         };
         let goal = if let Some(id) = input.recovery_id {
             let key = target.key().to_owned();
@@ -130,8 +127,7 @@ impl Host {
             self.discard(&key, &id)?;
             goal
         } else {
-            let text = if input.action == Action::Send && text.is_empty() && input.shared.is_some()
-            {
+            let text = if text.is_empty() && input.shared.is_some() {
                 "Review this attachment."
             } else {
                 text
@@ -202,10 +198,10 @@ impl Host {
         };
         let file = shared.as_ref().map(|s| s.name.clone()).unwrap_or_default();
         let (prompt, image) = sharing::attach(&self.access.0, display, shared).await?;
-        if let Some(follow_up) = &target.follow_up
+        if let Some(pending) = &target.pending_request
             && goal.is_none()
         {
-            self.wait_for_turn(key, follow_up).await?;
+            self.wait_for_turn(key, pending).await?;
             let api = api.context("Queuing requires Codex.")?;
             let id = key.split_once(':').context("Missing thread.")?.1;
             let params = recovery.unwrap_or_else(|| {

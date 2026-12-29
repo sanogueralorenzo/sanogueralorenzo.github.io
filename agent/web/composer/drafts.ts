@@ -14,6 +14,10 @@ class Draft {
   sending?: string
   recording?: boolean
 
+  get hasContent() {
+    return !!(this.message.text || this.message.file)
+  }
+
   edit(changes: Partial<Omit<Message, 'request'>>) {
     this.message = { ...this.message, ...changes, request: undefined }
   }
@@ -52,6 +56,10 @@ export function destination({ route, session }: Message) {
   return route ? routeKey(route) : session ?? ''
 }
 
+export function selectedSession() {
+  return draft.message.session
+}
+
 export function inTimeline() {
   return !draft.message.route
 }
@@ -61,7 +69,7 @@ function slot(route?: Route) {
 }
 
 function unsent(d: Draft) {
-  return !!(d.message.text || d.message.file || d.picking || d.recording || d.sending)
+  return !!(d.hasContent || d.picking || d.recording || d.sending)
 }
 
 export function switchDraft(route?: Route) {
@@ -72,8 +80,8 @@ export function switchDraft(route?: Route) {
 }
 
 export function hasDraft(session: string) {
-  const entry = draft.message.session === session ? draft.message : parked.get('all')?.message
-  return entry?.session === session && !!(entry.text || entry.file)
+  const entry = selectedSession() === session ? draft : parked.get('all')
+  return entry?.message.session === session && unsent(entry)
 }
 
 export function newDrafts() {

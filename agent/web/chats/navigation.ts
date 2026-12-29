@@ -1,6 +1,6 @@
 import { ArrowLeft, LayoutGrid, Paperclip, Search, Settings } from 'lucide'
 import type { Chats, ChangePin } from './types'
-import { attachmentBar, call, newChatRoute } from '../composer'
+import { attachmentBar, call } from '../composer'
 import { $, button, el, icon } from '../ui'
 import { isUnread } from './unread'
 import { newChatControls } from './newChat'
@@ -51,6 +51,6 @@ export function navigation(read: () => Chats, openChats: () => void, openModels:
       pins.some(pin => pin.key !== selected?.session && isUnread(pin.key, pin.unread))
     switchChat.classList.toggle('unread', unread)
     switchChat.ariaDescription = unread ? 'Unread replies' : null
-    start.render(selected, newChatRoute(), destinations)
+    start.render(selected, destinations)
   }
 }
