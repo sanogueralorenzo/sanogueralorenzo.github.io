@@ -21,6 +21,22 @@
   visibility: hidden;
 }
 @media (hover: hover) {
+  .source:has(.unread-dot) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--hit);
+    margin-right: -10px;
+  }
+  .source:has(.unread-dot) .card-title {
+    margin-right: 0;
+  }
+  .source:has(.unread-dot) > :is(.card-status, .card-mic) {
+    grid-area: 1 / 2;
+    justify-self: center;
+    margin-right: 0;
+  }
+  body:not(:has(#compose[hidden])) .compact:is(:hover, :focus-within) .card-status:has(.unread-dot) {
+    visibility: hidden;
+  }
   .compact:hover:not(:focus-within) .card-mic {
     visibility: visible;
   }
