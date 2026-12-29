@@ -13,6 +13,10 @@
 .card-archive {
   margin-right: -10px;
 }
+.card-archive:disabled,
+.current:has(> .pending, #sending) .card-archive {
+  display: none;
+}
 .compact:not(:focus-within) .card-mic {
   visibility: hidden;
 }
