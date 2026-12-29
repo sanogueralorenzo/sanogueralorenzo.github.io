@@ -3,13 +3,11 @@ import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
 import { selectedSession } from '../composer'
 import { $, dialog, el } from '../ui'
-import { compactCard, selectedCard } from './bubbles'
+import { compactCard, selectedCard, showAccounts, type Entry } from './bubbles'
 import { showConversation } from './index'
-import { message, sameAnswer } from './messages'
+import { message } from './messages'
 import { updateProgress } from './progress'
 import { followLatest, updateScroll } from './scroll'
-
-type Entry = { row: Card; node: HTMLElement }
 
 function sameHeading(a: Card, b: Card) {
   return a.id === b.id && a.project === b.project && a.title === b.title &&
@@ -19,7 +17,6 @@ function sameHeading(a: Card, b: Card) {
 export function timeline() {
   const root = $('#timeline')
   const entries = new Map<string, Entry>()
-  let previous: Row | undefined
   let lastReply: string | undefined
 
   function thread(session?: string) {
@@ -45,18 +42,13 @@ export function timeline() {
     put(row, same ? old.node : compactCard(row))
   }
 
-  function expand(row: Row, progress: boolean) {
+  function expand(row: Row, previous: Row | undefined, progress: boolean) {
     const old = entries.get(row.session)
     const article = old?.row.id === row.id ? old.node.querySelector('article') : null
     if (progress && article && updateProgress(article, row)) return
     const same = article && old && sameHeading(old.row, row) && previous?.text === row.text
     const node = same ? old.node : selectedCard(row, row.text)
-    const response = message(row, {
-      prior: previous?.id === row.previous ? previous : undefined,
-      parent: previous?.id === row.parent ? previous : undefined,
-      previous: article ?? undefined,
-      sameAnswer: !!article && !!previous && sameAnswer(row, previous),
-    })
+    const response = message(row, { previous, article: article ?? undefined })
     if (response.parentElement !== node) node.append(response)
     put(row, node)
   }
@@ -76,13 +68,8 @@ export function timeline() {
     const follow = $('#jump').hidden
     const cards = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
-    for (const [index, { row, node }] of cards.entries()) {
-      const account = node.querySelector<HTMLElement>('.project-account')
-      if (account) {
-        const provider = row.session.split(':')[0]
-        account.hidden = !cards.some(({ row: other }) =>
-          other.project === row.project && other.session.split(':')[0] !== provider)
-      }
+    showAccounts(cards)
+    for (const [index, { node }] of cards.entries()) {
       if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null)
     }
     root.hidden = false
@@ -95,7 +82,7 @@ export function timeline() {
     read()
   }
 
-  function render(data: Partial<Updates>, current: Row | undefined, force: boolean) {
+  function render(data: Partial<Updates>, current: Row | undefined, previous: Row | undefined, force: boolean) {
     const { timeline, progress } = data
     if (!force && !timeline && !data.current && !progress) return
     if (timeline?.ids) {
@@ -108,15 +95,13 @@ export function timeline() {
     }
     for (const row of timeline?.rows ?? []) collapse(row)
     if (force && !current) select()
-    if (current && (data.current || progress)) expand(current, !!progress)
+    if (current && (data.current || progress)) expand(current, previous, !!progress)
     const changed = previous?.session !== current?.session
-    previous = current
     if (force || timeline || data.current) layout(changed || (force && !current))
   }
 
   function clear() {
     entries.clear()
-    previous = undefined
     lastReply = undefined
     root.replaceChildren()
     root.hidden = true

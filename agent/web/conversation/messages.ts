@@ -11,32 +11,37 @@ import { previousReply } from './replies'
 
 type Options = {
   parent?: Row
-  prior?: Row
-  previous?: HTMLElement
-  sameAnswer?: boolean
+  previous?: Row
+  article?: HTMLElement
   readOnly?: boolean
 }
 
-export function sameAnswer(row: Row, other: Row) {
-  return row.state === other.state && row.answer === other.answer && row.progress === other.progress &&
+function isWorking(row: Row) {
+  return row.state === 'working' && (!row.approval || !!row.progress)
+}
+
+function sameAnswer(row: Row, other: Row) {
+  return row.state === other.state && isWorking(row) === isWorking(other) &&
+    row.answer === other.answer && row.progress === other.progress &&
     row.uploadExtension === other.uploadExtension && row.images.length === other.images.length &&
     row.images.every((kind, i) => kind === other.images[i])
 }
 
-export function message(row: Row, { parent, prior, previous, sameAnswer, readOnly }: Options) {
+export function message(row: Row, { parent, previous, article: existing, readOnly }: Options) {
   const { id, answer, approval } = row
   const article = el('article')
   article.id = (readOnly ? 'h-' : 'm-') + id
   const call = (action: 'approve' | 'dismissSteer', fields: object = {}) =>
     api(action, { key: id, turn: row.turn, ...fields })
   if (!readOnly && row.earlier && (row.state === 'working' || row.state === 'reconnecting')) {
-    article.append(previous?.querySelector(':scope > .prior-reply') || previousReply(row, prior))
+    const prior = previous?.id === row.previous ? previous : undefined
+    article.append(existing?.querySelector(':scope > .prior-reply') || previousReply(row, prior))
   }
-  appendPrompt(article, row, parent, previous)
-  const working = row.state === 'working' && (!approval || !!row.progress)
-  appendProgress(article, row, previous)
+  appendPrompt(article, row, previous?.id === row.parent ? previous : parent, existing)
+  const working = isWorking(row)
+  appendProgress(article, row, existing)
   if (working || answer || row.images.includes('generated')) {
-    const cached = sameAnswer && previous?.querySelector<HTMLElement>(':scope > .answer')
+    const cached = existing && previous && sameAnswer(row, previous) && existing.querySelector<HTMLElement>(':scope > .answer')
     const body = cached || (working ? workingReply(row.progress) : markdown(answer, id))
     appendImages(body, row, 'generated')
     article.append(body)
@@ -74,9 +79,9 @@ export function message(row: Row, { parent, prior, previous, sameAnswer, readOnl
     )
     article.append(panel)
   }
-  if (!previous) return article
-  const activity = previous.querySelector(':scope > #activity')
+  if (!existing) return article
+  const activity = existing.querySelector(':scope > #activity')
   if (activity) article.append(activity)
-  previous.replaceChildren(...article.childNodes)
-  return previous
+  existing.replaceChildren(...article.childNodes)
+  return existing
 }

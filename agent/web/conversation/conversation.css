@@ -2,6 +2,8 @@
 @import './history.css';
 @import './activity/activity.css';
 @import './media.css';
+@import './prompt.css';
+@import './progress.css';
 
 #conversation {
   min-height: 100%;
@@ -16,50 +18,8 @@ article {
 article:has(> :is(.answer, .state):last-child) {
   padding-bottom: 0;
 }
-.prompt {
-  margin-block: 4px;
-  font-size: var(--label);
-}
-.prompt summary {
-  --icon-size: var(--icon-small);
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: color-mix(in srgb, var(--sub) 35%, var(--ink));
-  min-height: var(--hit);
-  padding-block: 6px;
-  cursor: pointer;
-}
-.prompt summary span {
-  border-left: 3px solid var(--accent);
-  padding-left: 10px;
-}
-.prompt:not([open]) summary span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-.prompt[open] summary span {
-  white-space: pre-wrap;
-  user-select: text;
-}
-.prompt[open]:has(> :not(summary)) {
-  padding-bottom: 8px;
-}
-.prompt .reference {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  border-left: 2px solid var(--accent);
-  border-radius: 0;
-  padding: 0 0 0 10px;
-  text-align: left;
-  min-height: 0;
-  margin: 1px 0 7px;
-  width: 100%;
-  white-space: normal;
+summary::-webkit-details-marker {
+  display: none;
 }
 .state,
 .language {
@@ -137,63 +97,6 @@ article:has(> :is(.answer, .state):last-child) {
   max-width: 100%;
   overflow-wrap: anywhere;
   min-width: 0;
-}
-.progress {
-  color: var(--sub);
-  font-size: var(--label);
-  margin-block: 2px 0;
-}
-.progress summary,
-.work-label {
-  display: flex;
-  align-items: center;
-  min-height: var(--hit);
-  font-weight: 500;
-}
-.progress summary {
-  --icon-size: var(--icon-small);
-  gap: 4px;
-  width: fit-content;
-  cursor: pointer;
-}
-.work-label,
-.working.waiting {
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
-}
-.work-label {
-  margin-block: -5px 0;
-  width: fit-content;
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .work-label,
-  .working.waiting > p {
-    background: linear-gradient(108deg, var(--accent) 28%, var(--ink) 50%, var(--accent) 72%) 100% 0 / 250% 100%;
-    background-clip: text;
-    color: transparent;
-    animation: shimmer 2.4s linear infinite;
-  }
-  .work-label svg {
-    color: var(--accent);
-  }
-}
-@keyframes shimmer {
-  to { background-position: 0 0; }
-}
-summary::-webkit-details-marker {
-  display: none;
-}
-.progress[open] summary svg {
-  transform: rotate(90deg);
-}
-.progress-list {
-  border-left: 2px solid var(--edge);
-  padding-left: 14px;
-  margin: 2px 0 16px 2px;
-}
-.progress-list > .answer + .answer {
-  margin-top: 12px;
 }
 .answer > :first-child {
   margin-top: 0;

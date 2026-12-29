@@ -20,6 +20,22 @@ function projectInfo(row: Card) {
   return info
 }
 
+export type Entry = { row: Card; node: HTMLElement }
+
+export function showAccounts(cards: readonly Entry[]) {
+  const providers = new Map<string, string>()
+  const shared = new Set<string>()
+  for (const { row: { project, session } } of cards) {
+    const provider = session.split(':', 1)[0]
+    if (providers.has(project) && providers.get(project) !== provider) shared.add(project)
+    providers.set(project, provider)
+  }
+  for (const { row, node } of cards) {
+    const account = node.querySelector<HTMLElement>('.project-account')
+    if (account) account.hidden = !shared.has(row.project)
+  }
+}
+
 function swipe(node: HTMLElement, session: string) {
   node.addEventListener('touchstart', event => {
     if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('.stop'))) return

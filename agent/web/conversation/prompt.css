@@ -1,0 +1,51 @@
+.prompt {
+  margin-block: 4px;
+  font-size: var(--label);
+}
+.prompt summary {
+  --icon-size: var(--icon-small);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: color-mix(in srgb, var(--sub) 35%, var(--ink));
+  min-height: var(--hit);
+  padding-block: 6px;
+  cursor: pointer;
+}
+.prompt summary span {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+}
+.prompt:not([open]) summary span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.prompt[open] summary span {
+  white-space: pre-wrap;
+  user-select: text;
+}
+.prompt[open]:has(> :not(summary)) {
+  padding-bottom: 8px;
+}
+.prompt .reference {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  border-left: 2px solid var(--accent);
+  border-radius: 0;
+  padding: 0 0 0 10px;
+  text-align: left;
+  min-height: 0;
+  margin: 1px 0 7px;
+  width: 100%;
+  white-space: normal;
+}
+.prompt:not([open]) + .prompt-media {
+  display: none;
+}
+.bubble.current > article > .prompt-media {
+  display: block;
+}

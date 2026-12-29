@@ -95,7 +95,7 @@ export function startChats(params: URLSearchParams) {
       followChat(current, feed.thread(target))
       void suggest()
     }
-    if (all) feed.render(data, current, force)
+    if (all) feed.render(data, current, previous, force)
     else showConversation()
     if (data.activity || !current) renderActivity(current, data.activity)
     locate()

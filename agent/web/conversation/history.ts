@@ -6,7 +6,7 @@ import { replyTo } from '../composer'
 import { currentDraft } from '../composer/drafts'
 import { api } from '../connection'
 import { $, el, icon, toast } from '../ui'
-import { message, sameAnswer } from './messages'
+import { message } from './messages'
 import { updateProgress } from './progress'
 
 export const historyDialog = $<HTMLDialogElement>('#history')
@@ -106,12 +106,7 @@ export function renderHistory(row: Row | undefined, previous?: Row, progress = f
   }
   if (!progress || !article || !updateProgress(article, row)) {
     title.replaceChildren(...identity(row.session, row))
-    const node = message(row, {
-      readOnly: true,
-      parent: previous?.id === row.parent ? previous : undefined,
-      previous: changed ? undefined : article,
-      sameAnswer: !changed && sameAnswer(row, previous),
-    })
+    const node = message(row, { readOnly: true, previous, article: changed ? undefined : article })
     if (changed) latest.replaceChildren(node)
   }
   reply.disabled = false

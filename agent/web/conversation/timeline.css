@@ -146,6 +146,3 @@
   overflow: hidden;
   max-height: 2lh;
 }
-.working:not(.waiting) {
-  font-size: var(--label);
-}

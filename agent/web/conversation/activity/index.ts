@@ -47,8 +47,7 @@ export function renderActivity(current?: Row, activity?: Activity) {
     panel.replaceChildren()
     return
   }
-  const lines = goal ? [goalControls(current.id, goal)] : []
-  for (const item of queue ?? []) lines.push(queueLine(current, item))
-  panel.replaceChildren(...lines)
+  const goals = goal ? [goalControls(current.id, goal)] : []
+  panel.replaceChildren(...goals, ...(queue ?? []).map(item => queueLine(current, item)))
   if (panel.parentElement !== article) article.append(panel)
 }

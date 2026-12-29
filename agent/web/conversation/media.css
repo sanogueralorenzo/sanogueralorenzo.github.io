@@ -17,12 +17,6 @@
   background: var(--muted);
   border-radius: 12px;
 }
-.prompt:not([open]) + .prompt-media {
-  display: none;
-}
-.bubble.current > article > .prompt-media {
-  display: block;
-}
 .inline-media[data-kind=image] {
   --ratio: calc(4 / 3);
   width: min(var(--image-width, 240px), 540px, 50svh * var(--ratio));

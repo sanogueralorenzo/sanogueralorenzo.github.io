@@ -208,13 +208,6 @@ impl Config {
         })
     }
 
-    pub fn destination<'a>(&'a self, key: &'a str) -> (&'a str, &'a Path) {
-        let name = key
-            .split_once(':')
-            .map_or(self.default.as_str(), |(name, _)| name);
-        (name, &self.folder)
-    }
-
     pub fn destinations(&self) -> Destinations<'_> {
         let projects = self
             .projects
