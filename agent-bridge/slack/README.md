@@ -27,7 +27,7 @@ your phone.
 
 - `chat demo fix login` asks Codex to work on `demo`.
 - `chat claude demo fix login` runs both providers in parallel on `demo`.
-- `chat try again` reuses the last project in the thread until the bridge restarts.
+- `chat try again` reuses the thread’s project, even while the first request is queued or running.
 - `chat fix login` is ignored in a new thread. In an established thread, it sends
   “fix login” to the current project.
 

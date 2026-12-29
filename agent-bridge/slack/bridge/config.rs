@@ -1,4 +1,4 @@
-use super::{message::Event, session::Session};
+use super::message::Event;
 use crate::agent::{self, Command, Commands};
 use regex::Regex;
 use serde::Deserialize;
@@ -65,7 +65,11 @@ impl Config {
         }
         Ok(Some(Self { commands, projects }))
     }
-    pub fn route(&self, event: &Event, sessions: &[Session]) -> Option<Route<'_>> {
+    pub fn route(
+        &self,
+        event: &Event,
+        thread_project: impl FnOnce() -> Option<PathBuf>,
+    ) -> Option<Route<'_>> {
         let (commands, request) = agent::route(&self.commands, &event.text).ok()?;
         let stop = commands.len() == 1 && request.eq_ignore_ascii_case("stop");
         let (first, rest) = request
@@ -75,29 +79,21 @@ impl Config {
         if self.commands.contains_key(&key) {
             return None;
         }
-        let project = if stop { None } else { self.projects.get(&key) };
-        let request = if project.is_some() {
-            rest.trim_start()
+        let (project, request) = if stop {
+            (None, request)
+        } else if let Some(project) = self.projects.get(&key) {
+            (Some(project.clone()), rest.trim_start())
+        } else if event.ts != event.thread_ts {
+            (Some(thread_project()?), request)
         } else {
-            request
+            return None;
         };
         if request.is_empty() {
             return None;
         }
-        if !stop && project.is_none() {
-            let session = sessions.last()?;
-            if event.ts == event.thread_ts
-                || !self
-                    .projects
-                    .values()
-                    .any(|path| path == &session.workspace)
-            {
-                return None;
-            }
-        }
         Some(Route {
             commands,
-            project: project.cloned(),
+            project,
             request: request.into(),
             stop,
         })

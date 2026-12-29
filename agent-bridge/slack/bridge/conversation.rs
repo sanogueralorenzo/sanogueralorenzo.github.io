@@ -104,24 +104,17 @@ pub struct Conversation {
     answered: bool,
 }
 impl Conversation {
-    pub fn select(
-        sessions: &[Session],
-        command: &Command,
-        project: Option<&Path>,
-    ) -> Result<Self, String> {
-        let workspace = project
-            .or_else(|| sessions.last().map(|s| s.workspace.as_path()))
-            .ok_or("Missing Slack project")?;
+    pub fn select(sessions: &[Session], command: &Command, workspace: &Path) -> Self {
         let saved = sessions
             .iter()
             .find(|s| s.command == *command && s.workspace == workspace);
-        Ok(Self {
+        Self {
             session_id: saved.map(|s| s.session_id.clone()),
             context_ts: saved.and_then(|s| s.context_ts.clone()),
             workspace: workspace.to_path_buf(),
             command: command.clone(),
             answered: sessions.last().is_some_and(|s| s.answered),
-        })
+        }
     }
     pub fn resume(&self) -> Option<&str> {
         self.session_id.as_deref()

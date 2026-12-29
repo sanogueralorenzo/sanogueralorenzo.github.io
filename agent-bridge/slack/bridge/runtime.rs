@@ -52,26 +52,22 @@ impl Runtime {
         event.validate()?;
         let thread = event.thread_key();
         let inner = self.inner.lock().unwrap();
-        let sessions = inner.jobs.sessions.for_thread(&thread);
-        let Some(route) = self.config.route(&event, sessions) else {
+        let Some(route) = self
+            .config
+            .route(&event, || inner.jobs.thread_project(&thread))
+        else {
             return Ok(None);
         };
-        if route.stop {
+        let Some(project) = route.project.as_deref() else {
             return Ok(None);
-        }
+        };
+        let sessions = inner.jobs.sessions.for_thread(&thread);
         let mut earliest: Option<String> = None;
         for (_, command) in route.commands {
-            let conversation = Conversation::select(sessions, command, route.project.as_deref())?;
+            let conversation = Conversation::select(sessions, command, project);
             let Some(after) = conversation.history_after() else {
                 return Ok(Some(History { after: None }));
             };
-            if route.project.is_none()
-                && inner
-                    .jobs
-                    .pending_project_switch(&thread, &conversation.workspace)
-            {
-                return Ok(Some(History { after: None }));
-            }
             if earliest
                 .as_deref()
                 .is_none_or(|ts| timestamp_key(after) < timestamp_key(ts))
@@ -94,8 +90,10 @@ impl Runtime {
         if inner.closed {
             return Err("Bridge is stopping".into());
         }
-        let sessions = inner.jobs.sessions.for_thread(&thread);
-        let Some(route) = self.config.route(&event, sessions) else {
+        let Some(route) = self
+            .config
+            .route(&event, || inner.jobs.thread_project(&thread))
+        else {
             return Ok(None);
         };
         let id = event.job_id();
@@ -207,9 +205,11 @@ impl Runtime {
             let conversation = Conversation::select(
                 inner.jobs.sessions.for_thread(&input.thread),
                 command,
-                input.project.as_deref(),
-            )
-            .map_err(|_| HookError::new("command_failed"))?;
+                input
+                    .project
+                    .as_deref()
+                    .ok_or_else(|| HookError::new("command_failed"))?,
+            );
             let prompt = conversation.prompt(&input, &inner.jobs.sessions)?;
             (conversation, prompt)
         };

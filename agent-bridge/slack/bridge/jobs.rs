@@ -10,7 +10,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -154,11 +154,23 @@ impl Jobs {
             .collect()
     }
 
-    pub fn pending_project_switch(&self, thread: &str, workspace: &Path) -> bool {
-        self.states.values().any(|j| {
-            j.thread == thread
-                && matches!(j.status, Status::Queued | Status::Running)
-                && j.project.as_deref().is_some_and(|p| p != workspace)
+    pub fn thread_project(&self, thread: &str) -> Option<PathBuf> {
+        let pending = self
+            .submissions
+            .iter()
+            .rev()
+            .filter(|record| record.submission.pending)
+            .flat_map(|record| &record.submission.jobs)
+            .map(|id| &self.states[id])
+            .find(|job| {
+                job.thread == thread && matches!(job.status, Status::Queued | Status::Running)
+            })
+            .and_then(|job| job.project.clone());
+        pending.or_else(|| {
+            self.sessions
+                .for_thread(thread)
+                .last()
+                .map(|s| s.workspace.clone())
         })
     }
 
