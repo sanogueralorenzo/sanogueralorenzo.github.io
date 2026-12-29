@@ -21,26 +21,23 @@
     }
   }
 
-  async function published(response, payload, repo, pull, operation, sentAt) {
+  async function publication(response, { payload, repo, pull, operation, sentAt }) {
     if (!active || !response.ok || !Number.isSafeInteger(pull)) return;
     const result = await response.clone().json();
     if (!result || result.error || result.errors?.length) return;
-    let data = { repo, pull };
     if (operation === "submit_review") {
       const id = reviewId(result, repo, pull);
       if (!Number.isSafeInteger(id) || id <= 0) return;
-      data = { ...data, kind: "review", id };
-    } else {
-      const body = await payload;
-      if (typeof body?.text !== "string" || body.text.length > 12000) return;
-      const inline = operation === "create_review_comment";
-      if (inline && body.submitBatch !== true) return;
-      const serverTime = Date.parse(response.headers.get("date"));
-      const since = new Date((Number.isFinite(serverTime) ? serverTime : sentAt) - 10_000)
-        .toISOString().replace(/\.\d{3}Z$/, "Z");
-      data = { ...data, kind: inline ? "inline" : "timeline", id: commentId(result), text: body.text, since };
+      return { repo, pull, kind: "review", id };
     }
-    if (active) window.postMessage({ source: "agent-bridge-github-observer", data }, location.origin);
+    const body = await payload;
+    if (typeof body?.text !== "string" || body.text.length > 12000) return;
+    const inline = operation === "create_review_comment";
+    if (inline && body.submitBatch !== true) return;
+    const serverTime = Date.parse(response.headers.get("date"));
+    const since = new Date((Number.isFinite(serverTime) ? serverTime : sentAt) - 10_000)
+      .toISOString().replace(/\.\d{3}Z$/, "Z");
+    return { repo, pull, kind: inline ? "inline" : "timeline", id: commentId(result), text: body.text, since };
   }
 
   function bodyOf(input, init) {
@@ -50,27 +47,31 @@
     } catch {}
   }
 
-  function observe(input, init) {
-    if (!active || !location.href.includes("/pull/")) return Reflect.apply(fetchRequest, this, arguments);
-    let match, payload, sentAt;
+  function capture(input, init) {
+    if (!active || !location.href.includes("/pull/")) return;
     try {
       const url = new URL(input?.url || input, location.href);
-      match = url.origin === location.origin && url.pathname.match(route);
-      if (match) {
-        const method = (init?.method || input?.method || "GET").toUpperCase();
-        if (method !== (match[3] === "submit_review" ? "PUT" : "POST")) match = null;
-        else {
-          if (match[3] !== "submit_review") payload = bodyOf(input, init);
-          sentAt = Date.now();
-        }
-      }
-    } catch {}
-    const pending = Reflect.apply(fetchRequest, this, arguments);
-    if (match) {
+      const match = url.origin === location.origin && url.pathname.match(route);
+      if (!match) return;
       const [, repo, pull, operation] = match;
-      void pending.then(response =>
-        published(response, payload, repo.toLowerCase(), Number(pull), operation, sentAt)
-      ).catch(() => {});
+      const review = operation === "submit_review";
+      const method = (init?.method || input?.method || "GET").toUpperCase();
+      if (method !== (review ? "PUT" : "POST")) return;
+      return {
+        repo: repo.toLowerCase(), pull: Number(pull), operation,
+        payload: review ? undefined : bodyOf(input, init), sentAt: Date.now(),
+      };
+    } catch {}
+  }
+
+  function observe(input, init) {
+    const request = capture(input, init);
+    const pending = Reflect.apply(fetchRequest, this, arguments);
+    if (request) {
+      void pending.then(async response => {
+        const data = await publication(response, request);
+        if (active && data) window.postMessage({ source: "agent-bridge-github-observer", data }, location.origin);
+      }).catch(() => {});
     }
     return pending;
   }

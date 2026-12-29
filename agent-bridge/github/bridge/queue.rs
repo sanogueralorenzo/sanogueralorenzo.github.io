@@ -66,22 +66,19 @@ impl Batch {
             return Ok(false);
         };
         let id = comment.request_id()?;
-        let mut agents = Vec::new();
         let mut queue = runner.queue.lock().unwrap();
-        for (keyword, command) in routes {
-            let session = queue
-                .sessions
-                .entry((event.pull_key(), command.clone()))
-                .or_default();
-            if !session
-                .lock()
-                .unwrap()
-                .handled
-                .contains(&(event.thread(comment), id))
-            {
-                agents.push((keyword, session.clone()));
-            }
-        }
+        let thread = event.thread(comment);
+        let agents: Vec<_> = routes
+            .into_iter()
+            .filter_map(|(keyword, command)| {
+                let session = queue
+                    .sessions
+                    .entry((event.pull_key(), command.clone()))
+                    .or_default();
+                let handled = session.lock().unwrap().handled.contains(&(thread, id));
+                (!handled).then(|| (keyword, session.clone()))
+            })
+            .collect();
         if agents.is_empty() {
             return Ok(false);
         }

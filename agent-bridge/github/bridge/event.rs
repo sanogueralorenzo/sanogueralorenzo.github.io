@@ -1,6 +1,11 @@
 use super::api;
+use crate::{
+    agent::{self, Commands},
+    server::{ApiResult, fail},
+};
+use regex::Regex;
 use serde::Deserialize;
-use std::num::NonZeroU64;
+use std::{num::NonZeroU64, sync::LazyLock};
 
 #[derive(Deserialize)]
 pub(super) struct Event {
@@ -27,6 +32,21 @@ pub(super) struct Comment {
 }
 
 impl Event {
+    pub fn is_request(&self, commands: &Commands) -> ApiResult<bool> {
+        if let Kind::Timeline(comment) | Kind::Inline(comment) = &self.kind {
+            if agent::route(commands, &comment.text).is_err() {
+                return Ok(false);
+            }
+            static SINCE: LazyLock<Regex> = LazyLock::new(|| {
+                Regex::new(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z").unwrap()
+            });
+            if !SINCE.is_match(&comment.since) {
+                return Err(fail("Invalid GitHub event time"));
+            }
+        }
+        Ok(true)
+    }
+
     pub fn pull_key(&self) -> PullKey {
         (self.repo.clone(), self.pull)
     }

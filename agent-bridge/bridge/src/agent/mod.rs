@@ -101,30 +101,29 @@ pub fn route<'a, 't>(
     let (key, request) = text
         .split_once(char::is_whitespace)
         .ok_or("Request needs a keyword and text")?;
-    let mut request = request.trim();
+    let request = request.trim();
     if request.is_empty() {
         return Err("Request is empty".into());
     }
     let key = key.to_ascii_lowercase();
     let command = configured.get(&key).ok_or("Unknown keyword")?;
-    let mut commands = vec![(key, command)];
     let (second, rest) = request
         .split_once(char::is_whitespace)
         .unwrap_or((request, ""));
     let second = second.to_ascii_lowercase();
-    if second != commands[0].0
+    if second != key
         && let Some(other) = configured.get(&second)
     {
-        request = rest.trim();
+        let request = rest.trim();
         if request.is_empty() {
             return Err("Request is empty".into());
         }
         if command == other {
             return Err("Choose two distinct commands".into());
         }
-        commands.push((second, other));
+        return Ok((vec![(key, command), (second, other)], request));
     }
-    Ok((commands, request))
+    Ok((vec![(key, command)], request))
 }
 
 pub fn format_prompt<'a>(

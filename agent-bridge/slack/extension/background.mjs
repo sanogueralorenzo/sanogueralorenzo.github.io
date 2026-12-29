@@ -119,19 +119,20 @@ function connect() {
   }
 
   async function open() {
-    let token;
     try {
       const enabled = await slackEnabled();
       if (stopped) return;
       if (!enabled) return disableSlack();
-      token = await readToken();
+      const token = await readToken();
       if (stopped) return;
       socket = new WebSocket(`ws://${ADDRESS}/slack/events`);
+      listen(socket, token);
     } catch (error) {
       reconnect(error.message);
-      return;
     }
-    const stream = socket;
+  }
+
+  function listen(stream, token) {
     let lastMessage = Date.now();
     handshake = setTimeout(() => stream.close(), 8000);
     stream.onopen = () => { if (!stopped) stream.send(JSON.stringify({ type: "authenticate", token })); };
@@ -210,10 +211,14 @@ async function dispatch(client, message) {
     finish(entry, value);
   } catch (error) { finish(entry, undefined, error.message || "Bridge request failed."); }
 }
+function fromSlack(sender) {
+  try { return new URL(sender.url).origin === "https://app.slack.com"; }
+  catch { return false; }
+}
+
 export function connectPort(port) {
   const sender = port.sender || {};
-  let url; try { url = new URL(sender.url); } catch { port.disconnect(); return; }
-  if (port.name !== "slack" || !sender.tab || sender.frameId !== 0 || url.origin !== "https://app.slack.com") {
+  if (port.name !== "slack" || !sender.tab || sender.frameId !== 0 || !fromSlack(sender)) {
     port.disconnect();
     return;
   }

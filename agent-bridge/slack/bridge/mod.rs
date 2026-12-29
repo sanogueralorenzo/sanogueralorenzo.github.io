@@ -1,8 +1,10 @@
 pub mod config;
 mod conversation;
 pub(crate) mod events;
+mod jobs;
+mod message;
 mod runtime;
-mod storage;
+mod session;
 mod worktree;
 
 use crate::{
@@ -14,11 +16,13 @@ use axum::{
     response::Response,
 };
 use config::Config;
+use jobs::{Status, Submission};
 use runtime::Runtime;
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::Arc};
-use storage::{Status, Submission};
 use tokio::sync::broadcast;
+
+const RECENT: usize = 512;
 
 #[derive(Serialize)]
 pub struct Health {
@@ -129,7 +133,7 @@ impl Slack {
             }
             "/delivered" => {
                 let Delivery { job, ts } = decode(body)?;
-                if !config::timestamp(&ts) {
+                if !message::timestamp(&ts) {
                     return Err(fail("Invalid reply timestamp"));
                 }
                 Ok(ok(Ack {

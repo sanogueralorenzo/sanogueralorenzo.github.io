@@ -1,3 +1,4 @@
+use super::{message::Event, session::Session};
 use crate::agent::{self, Command, Commands};
 use regex::Regex;
 use serde::Deserialize;
@@ -64,8 +65,8 @@ impl Config {
         }
         Ok(Some(Self { commands, projects }))
     }
-    pub fn route(&self, text: &str) -> Option<Route<'_>> {
-        let (commands, request) = agent::route(&self.commands, text).ok()?;
+    pub fn route(&self, event: &Event, sessions: &[Session]) -> Option<Route<'_>> {
+        let (commands, request) = agent::route(&self.commands, &event.text).ok()?;
         let stop = commands.len() == 1 && request.eq_ignore_ascii_case("stop");
         let (first, rest) = request
             .split_once(char::is_whitespace)
@@ -83,60 +84,22 @@ impl Config {
         if request.is_empty() {
             return None;
         }
+        if !stop && project.is_none() {
+            let session = sessions.last()?;
+            if event.ts == event.thread_ts
+                || !self
+                    .projects
+                    .values()
+                    .any(|path| path == &session.workspace)
+            {
+                return None;
+            }
+        }
         Some(Route {
             commands,
             project: project.cloned(),
             request: request.into(),
             stop,
         })
-    }
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Message {
-    pub ts: String,
-    pub user: String,
-    pub text: String,
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Event {
-    pub team: String,
-    pub user: String,
-    pub channel: String,
-    pub ts: String,
-    pub thread_ts: String,
-    pub text: String,
-    pub messages: Vec<Message>,
-    pub history_after: Option<String>,
-}
-pub fn timestamp(text: &str) -> bool {
-    static TS: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\A[0-9]{1,15}\.[0-9]{1,6}\z").unwrap());
-    TS.is_match(text)
-}
-impl Event {
-    pub fn validate(&self) -> Result<(), String> {
-        static TEAM: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"\A[A-Z][A-Z0-9]{1,30}\z").unwrap());
-        static USER: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"\A[UW][A-Z0-9]{1,30}\z").unwrap());
-        static CHANNEL: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"\A[CDG][A-Z0-9]{1,30}\z").unwrap());
-        if !TEAM.is_match(&self.team)
-            || !USER.is_match(&self.user)
-            || !CHANNEL.is_match(&self.channel)
-            || !timestamp(&self.ts)
-            || !timestamp(&self.thread_ts)
-            || self.history_after.as_ref().is_some_and(|ts| !timestamp(ts))
-            || self.messages.len() > 1000
-            || self
-                .messages
-                .iter()
-                .any(|m| !timestamp(&m.ts) || m.text.chars().count() > 12000)
-        {
-            return Err("Invalid message envelope".into());
-        }
-        Ok(())
     }
 }

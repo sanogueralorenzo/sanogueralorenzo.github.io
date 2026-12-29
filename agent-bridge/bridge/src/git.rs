@@ -62,9 +62,11 @@ impl Worktree {
         }
     }
 
-    pub fn warn(&self, body: &mut String) {
+    pub fn with_warning(&self, body: String) -> String {
         if let Some(warning) = &self.warning {
-            body.insert_str(0, &format!("{warning}\n\n"));
+            format!("{warning}\n\n{body}")
+        } else {
+            body
         }
     }
 }

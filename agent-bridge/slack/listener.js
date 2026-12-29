@@ -29,10 +29,11 @@
   }
   function credential() {
     const team = page.location.pathname.match(/^\/client\/([A-Z0-9]+)(?:\/|$)/)?.[1];
-    let config;
-    try { config = JSON.parse(page.localStorage.getItem("localConfig_v2") || "{}"); } catch { return null; }
-    const token = config?.teams?.[team]?.token;
-    return team && typeof token === "string" && token.startsWith("xoxc-") ? { team, token } : null;
+    try {
+      const config = JSON.parse(page.localStorage.getItem("localConfig_v2") || "{}");
+      const token = config?.teams?.[team]?.token;
+      return team && typeof token === "string" && token.startsWith("xoxc-") ? { team, token } : null;
+    } catch { return null; }
   }
   function current(s) {
     if (disposed || session !== s || s.abort.signal.aborted) return false;
@@ -171,16 +172,14 @@
   function track(s, event, admit, { stop = false, recovering = false } = {}) {
     state.pending++;
     const key = `${event.channel}:${event.thread_ts || event.ts}`;
-    let tracked, acknowledged;
     const submit = async () => {
       const receipt = await admit();
       if (!receipt?.pending || s.jobs.has(receipt.id)) return;
       if (!recovering) state.received++;
       const { id } = receipt;
       s.jobs.add(id);
-      tracked = id;
-      acknowledged = recovering ? Promise.resolve() : eyes(s, receipt.event, "add");
-      return receipt;
+      const acknowledged = recovering ? Promise.resolve() : eyes(s, receipt.event, "add");
+      return { receipt, acknowledged };
     };
     // Stops bypass both queues. Other requests are admitted in order without waiting for replies.
     const accepted = stop ? submit() : (s.admissions.get(key) || Promise.resolve()).then(submit);
@@ -190,8 +189,11 @@
       void admission.then(() => { if (s.admissions.get(key) === admission) s.admissions.delete(key); });
     }
     const work = (!stop && s.threads.get(key) || Promise.resolve()).then(async () => {
-      const receipt = await accepted;
-      if (receipt) await deliverSubmission(s, receipt, acknowledged);
+      const submission = await accepted;
+      if (!submission) return;
+      const { receipt, acknowledged } = submission;
+      try { await deliverSubmission(s, receipt, acknowledged); }
+      finally { s.jobs.delete(receipt.id); }
     })
       .catch(error => {
         if (!current(s)) return;
@@ -204,7 +206,6 @@
         }
       })
       .finally(() => {
-        s.jobs.delete(tracked);
         if (session === s) state.pending--;
         if (s.threads.get(key) === work) s.threads.delete(key);
         publishStatus();
@@ -245,12 +246,9 @@
     const stopped = () => !paired && s.stops.has(scope) && compare(event.ts, s.stops.get(scope)) < 0;
     track(s, event, async () => {
       if (stopped()) return;
-      let after = null;
-      if (payload.thread_ts !== event.ts) {
-        const result = await bridge(s, "history", payload);
-        if (!result || stopped()) return;
-        after = result.after;
-      }
+      const result = payload.thread_ts === event.ts ? { after: null } : await bridge(s, "history", payload);
+      if (!result || stopped()) return;
+      const { after } = result;
       const messages = await history(s, event, after);
       if (stopped()) return;
       return bridge(s, "run", { ...payload, messages, history_after: after });
@@ -259,6 +257,9 @@
   function disconnect(s) {
     page.clearTimeout(s.reconnect); page.clearInterval(s.heartbeat); page.clearTimeout(s.helloTimeout);
     s.socket?.close();
+  }
+  function parseEvent(data) {
+    try { return JSON.parse(data); } catch { return null; }
   }
   async function connect(s, identity) {
     if (!current(s)) return;
@@ -270,7 +271,7 @@
       const socket = s.socket = new page.WebSocket(`wss://wss-primary.slack.com/?${query}`);
       socket.onmessage = ({ data }) => {
         if (session !== s || s.socket !== socket) return;
-        let event; try { event = JSON.parse(data); } catch { return; }
+        const event = parseEvent(data);
         if (event?.type === "hello") {
           page.clearTimeout(s.helloTimeout); s.attempts = 0; state.connected = true; state.error = null; publishStatus();
         } else if (event?.type === "goodbye") socket.close();

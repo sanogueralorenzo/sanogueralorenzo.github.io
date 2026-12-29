@@ -1,11 +1,14 @@
+async function statusFor(integration) {
+  try {
+    return await chrome.runtime.sendMessage({ type: 'popup-status', integration });
+  } catch {
+    return { detail: 'Extension disconnected. Reopen this popup.' };
+  }
+}
+
 async function check(integration, readyLabel, unavailableLabel) {
   const dot = document.getElementById(`${integration}-dot`);
-  let result;
-  try {
-    result = await chrome.runtime.sendMessage({ type: 'popup-status', integration });
-  } catch {
-    result = { detail: 'Extension disconnected. Reopen this popup.' };
-  }
+  const result = await statusFor(integration);
   const ready = result?.ready === true;
   dot.dataset.connected = String(ready);
   dot.setAttribute('aria-label', ready ? readyLabel : unavailableLabel);

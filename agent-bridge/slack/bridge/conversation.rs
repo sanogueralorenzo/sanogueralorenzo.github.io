@@ -1,6 +1,6 @@
 use super::{
-    config::timestamp,
-    storage::{ReplyReceipt, Request, Session, Storage, timestamp_key},
+    message::{Request, timestamp_key},
+    session::{Session, Sessions},
 };
 use crate::agent::{
     Command,
@@ -8,10 +8,10 @@ use crate::agent::{
     format_prompt,
     reply::{Reply, parse_native_session_url, quote_reply},
 };
+use crate::git::Worktree;
 use regex::Regex;
 use std::{
     borrow::Cow,
-    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::LazyLock,
 };
@@ -50,7 +50,7 @@ pub fn title(request: &str) -> String {
     title
 }
 
-fn linked_reply<'a>(text: &'a str, sessions: &HashSet<String>) -> Option<(&'static str, &'a str)> {
+fn linked_reply<'a>(text: &'a str, sessions: &[Session]) -> Option<(&'static str, &'a str)> {
     let (header, _) = text.strip_prefix('>')?.split_once('\n')?;
     let header = header.trim_start_matches('>').trim();
     let url = if let Some(link) = header
@@ -66,7 +66,10 @@ fn linked_reply<'a>(text: &'a str, sessions: &HashSet<String>) -> Option<(&'stat
             .1
     };
     let (author, id) = parse_native_session_url(url)?;
-    sessions.contains(id).then_some((author, id))
+    sessions
+        .iter()
+        .any(|s| s.session_id == id)
+        .then_some((author, id))
 }
 
 fn reply_text(text: &str) -> Cow<'_, str> {
@@ -88,48 +91,45 @@ fn reply_text(text: &str) -> Cow<'_, str> {
     body.into()
 }
 
+pub struct Answer {
+    pub text: String,
+    pub author: Option<&'static str>,
+}
+
 pub struct Conversation {
     pub workspace: PathBuf,
     command: Command,
-    saved: Option<Session>,
+    session_id: Option<String>,
+    context_ts: Option<String>,
     answered: bool,
 }
 impl Conversation {
     pub fn select(
-        storage: &Storage,
-        thread: &str,
+        sessions: &[Session],
         command: &Command,
         project: Option<&Path>,
     ) -> Result<Self, String> {
-        let sessions = storage.sessions(thread);
         let workspace = project
             .or_else(|| sessions.last().map(|s| s.workspace.as_path()))
             .ok_or("Missing Slack project")?;
         let saved = sessions
             .iter()
-            .find(|s| s.command == *command && s.workspace == workspace)
-            .cloned();
+            .find(|s| s.command == *command && s.workspace == workspace);
         Ok(Self {
-            saved,
+            session_id: saved.map(|s| s.session_id.clone()),
+            context_ts: saved.and_then(|s| s.context_ts.clone()),
             workspace: workspace.to_path_buf(),
             command: command.clone(),
             answered: sessions.last().is_some_and(|s| s.answered),
         })
     }
-    pub fn resume(&self) -> Option<&Session> {
-        self.saved.as_ref()
+    pub fn resume(&self) -> Option<&str> {
+        self.session_id.as_deref()
     }
     pub fn history_after(&self) -> Option<&str> {
-        self.resume()
-            .map(|s| s.context_ts.as_str())
-            .filter(|ts| timestamp(ts))
+        self.context_ts.as_deref()
     }
-    pub fn prompt(
-        &self,
-        input: &Request,
-        receipts: &HashMap<String, ReplyReceipt>,
-        sessions: &HashSet<String>,
-    ) -> WorkResult<String> {
+    pub fn prompt(&self, input: &Request, sessions: &Sessions) -> WorkResult<String> {
         if !self.workspace.is_dir() {
             return Err(HookError::new("workspace_missing"));
         }
@@ -144,20 +144,26 @@ impl Conversation {
             return Err(HookError::new("context_changed"));
         }
         let end = timestamp_key(&input.event.ts);
-        let session = self.resume().map(|s| s.session_id.as_str());
+        let session = self.resume();
+        let receipts = if input.event.messages.is_empty() {
+            Default::default()
+        } else {
+            sessions.receipts(&input.thread)
+        };
+        let thread = sessions.for_thread(&input.thread);
         let context = input.event.messages.iter().filter_map(|m| {
             let ts = timestamp_key(&m.ts);
             if ts <= after || ts >= end {
                 return None;
             }
-            let receipt = receipts.get(&m.ts);
+            let receipt = receipts.get(m.ts.as_str());
             let linked = if receipt.is_none() && m.user == input.event.user {
-                linked_reply(&m.text, sessions)
+                linked_reply(&m.text, thread)
             } else {
                 None
             };
             let author = receipt
-                .and_then(|reply| reply.author.as_deref())
+                .and_then(|reply| reply.author)
                 .or(linked.map(|(author, _)| author));
             let reply_session = receipt
                 .map(|reply| reply.session.as_str())
@@ -175,60 +181,57 @@ impl Conversation {
                 None => (speaker, Cow::Borrowed(m.text.as_str())),
             })
         });
-        let mut prompt = String::new();
-        if checkpoint.is_none() {
-            prompt.push_str("You’re replying in a Slack thread. Answer the latest request. Use any quoted messages as background. Reply in concise Markdown, up to 12,000 characters.\n\n");
-        }
-        let prompt = format_prompt(prompt, "Slack thread context:", context, &input.event.text);
+        let intro = if checkpoint.is_none() {
+            "You’re replying in a Slack thread. Answer the latest request. Use any quoted messages as background. Reply in concise Markdown, up to 12,000 characters.\n\n"
+        } else {
+            ""
+        };
+        let prompt = format_prompt(
+            intro.into(),
+            "Slack thread context:",
+            context,
+            &input.event.text,
+        );
         if prompt.len() > 256 * 1024 {
             return Err(HookError::new("context_limit"));
         }
         Ok(prompt)
     }
-    pub fn checkpoint(&self, session_id: &str) -> Session {
+    pub fn session(&self, id: &str, answered_at: Option<&str>) -> Session {
+        let context_ts = self
+            .history_after()
+            .into_iter()
+            .chain(answered_at)
+            .max_by_key(|ts| timestamp_key(ts));
         Session {
             command: self.command.clone(),
             workspace: self.workspace.clone(),
-            session_id: session_id.into(),
-            context_ts: self
-                .resume()
-                .map(|s| s.context_ts.as_str())
-                .unwrap_or("0")
-                .into(),
-            answered: self.answered,
+            session_id: id.into(),
+            context_ts: context_ts.map(str::to_owned),
+            answered: self.answered || answered_at.is_some(),
         }
     }
-    pub fn completed(&self, session_id: &str, ts: &str) -> Session {
-        let mut session = self.checkpoint(session_id);
-        if self
-            .history_after()
-            .is_none_or(|after| timestamp_key(after) <= timestamp_key(ts))
-        {
-            session.context_ts = ts.into();
-        }
-        session.answered = true;
-        session
-    }
-    pub fn answer(&self, reply: Reply) -> String {
-        let mut answer = match (reply.author(), reply.chat_url) {
-            (Some(name), Some(url)) => quote_reply(&format!("[{name} ↗]({url})"), &reply.answer),
+    pub fn answer(&self, reply: Reply, worktree: &Worktree) -> Answer {
+        let author = reply.author();
+        let body = worktree.with_warning(reply.answer);
+        let text = match (author, reply.chat_url) {
+            (Some(name), Some(url)) => {
+                let quoted = quote_reply(&format!("[{name} ↗]({url})"), &body);
+                truncate(quoted, 12000)
+            }
             (None, Some(url)) if !self.answered => {
                 let link = format!("\n\n[chat]({url})");
-                let mut answer = reply.answer;
-                truncate(&mut answer, 12000 - link.encode_utf16().count());
-                answer.push_str(&link);
-                return answer;
+                truncate(body, 12000 - link.encode_utf16().count()) + &link
             }
-            _ => reply.answer,
+            _ => truncate(body, 12000),
         };
-        truncate(&mut answer, 12000);
-        answer
+        Answer { text, author }
     }
 }
 
-fn truncate(answer: &mut String, limit: usize) {
+fn truncate(mut answer: String, limit: usize) -> String {
     if answer.len() <= limit {
-        return;
+        return answer;
     }
     let mut units = 0;
     if let Some((end, _)) = answer.char_indices().find(|(_, ch)| {
@@ -237,4 +240,5 @@ fn truncate(answer: &mut String, limit: usize) {
     }) {
         answer.truncate(end);
     }
+    answer
 }
