@@ -40,14 +40,12 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive),
   opacity: 0.45;
 }
 .bubble .swipe-action {
-  --swipe-progress: 0.25;
   --icon-size: calc(20px + 16px * var(--swipe-progress));
   position: absolute;
   inset: 0 0 0 auto;
-  width: 64px;
-  height: 100%;
-  padding: 0;
-  border-radius: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
   box-shadow: 0 0 14px 8px var(--card-surface);
   background: #59636e;
   color: white;
