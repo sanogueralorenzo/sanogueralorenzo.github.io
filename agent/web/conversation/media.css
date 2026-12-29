@@ -23,9 +23,6 @@
 .bubble.current > article > .prompt-media {
   display: block;
 }
-.prompt-media .inline-media {
-  margin-inline-start: auto;
-}
 .inline-media[data-kind=image] {
   --ratio: calc(4 / 3);
   width: min(var(--image-width, 240px), 540px, 50svh * var(--ratio));

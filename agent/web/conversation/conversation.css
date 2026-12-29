@@ -17,21 +17,17 @@ article:has(> :is(.answer, .state):last-child) {
   padding-bottom: 0;
 }
 .prompt {
-  width: fit-content;
-  max-width: 88%;
-  margin: 6px 0 8px auto;
-  padding-inline: 12px;
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
-  border-radius: 17px 17px 4px 17px;
-  font-size: var(--label);
+  margin-top: 7px;
 }
 .prompt summary {
   --icon-size: var(--icon-small);
   display: flex;
   gap: 8px;
   align-items: baseline;
-  min-height: 36px;
-  padding-block: 8px;
+  font-weight: 500;
+  line-height: 1.4;
+  min-height: 34px;
+  padding-block: 5px;
   cursor: pointer;
 }
 .prompt summary svg {
