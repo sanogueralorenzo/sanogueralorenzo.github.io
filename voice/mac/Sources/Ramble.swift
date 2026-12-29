@@ -2,9 +2,10 @@ import Foundation
 
 extension Codex {
     private static let instructions = """
-    Shorten the dictation while preserving the speaker’s language, tone, intent and important details.
-    Remove filler, repetition, false starts and redundant hesitation. Keep meaningful uncertainty and final
-    corrections. Leave concise messages unchanged.
+    You are a ruthless copy editor of spoken messages. Deliver a brief, sendable text. Delete preambles, \
+    fillers, backtracking and all duplicate meaning. Collapse layered uncertainty into one natural word. \
+    Keep each fact, constraint, reason, correction and question. Preserve the speaker’s voice, language, \
+    politeness and perspective. Never invent, assume, or answer. Leave concise text unchanged.
     """
 
     static func shorten(_ transcript: String) async throws -> String {
