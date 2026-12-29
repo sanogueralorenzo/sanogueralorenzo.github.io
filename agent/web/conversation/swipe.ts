@@ -5,7 +5,7 @@ import { dictateTo } from '../voice/card'
 import { archive } from './archive'
 
 const threshold = 120
-const fullCover = threshold * 0.85
+const fullCover = threshold * 0.9
 
 export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
   const name = row.title || row.project
@@ -58,7 +58,8 @@ function swipe(card: HTMLElement, start: Touch, mic: HTMLButtonElement, box: HTM
       return action.click()
     }
     action.style.width = Math.min(1, travel / fullCover) * 100 + '%'
-    action.style.setProperty('--swipe-progress', String(travel / threshold))
+    const easeOut = 1 - (1 - travel / threshold) ** 2
+    action.style.setProperty('--swipe-progress', String(easeOut))
   }
   signal.onabort = () => {
     if (!action) return

@@ -40,8 +40,8 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive),
   opacity: 0.45;
 }
 .bubble .swipe-action {
-  --swipe-progress: 0.2;
-  --icon-size: calc(20px + 20px * var(--swipe-progress));
+  --swipe-progress: 0.25;
+  --icon-size: calc(20px + 16px * var(--swipe-progress));
   position: absolute;
   inset: 0 0 0 auto;
   width: 64px;
