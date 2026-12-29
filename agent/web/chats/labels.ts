@@ -16,7 +16,7 @@ export function providerBadge(key: string, project?: string) {
 }
 
 export function projectLabel(project: string) {
-  return project === '~' ? 'Home' : project
+  return project === '~' ? 'home' : project.toLowerCase()
 }
 
 export function threadName(title: string) {
