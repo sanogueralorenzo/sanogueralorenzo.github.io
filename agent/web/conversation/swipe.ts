@@ -43,7 +43,7 @@ function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElem
   layer.append(overlay)
   card.append(layer)
 
-  const main = card.closest('#live') ?? $('main')
+  const main = $('main')
   function fit() {
     const viewport = main.getBoundingClientRect()
     const bounds = layer.getBoundingClientRect()

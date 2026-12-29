@@ -22,8 +22,7 @@ export function showConversation() {
     if (card === outgoing && !outgoing.isConnected) conversation.append(outgoing)
   } else sending.remove()
   if (!outgoing.contains(sending)) outgoing.remove()
-  const chats = $('#timeline').childElementCount || $('#live').childElementCount
-  conversation.hidden = !sending.isConnected && !transcript.childElementCount && !chats
+  conversation.hidden = !sending.isConnected && !transcript.childElementCount && !$('#timeline').childElementCount
   $('#empty').hidden = !conversation.hidden || !!session
 }
 

@@ -1,23 +1,4 @@
-@import './live.css';
-
-main {
-  container-type: size;
-}
-#timeline:has(> .current) {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 100cqh;
-  padding-block: 10px;
-  gap: clamp(6px, 3cqh, 24px);
-}
-#timeline > .bubble {
-  margin-block: 0;
-}
-#jump.at-focus {
-  display: none;
-}
-body:has(#jump:is([hidden], .at-focus)) main {
+body:has(#jump[hidden]) main {
   overflow-anchor: none;
 }
 .source {
@@ -44,51 +25,26 @@ body:has(#jump:is([hidden], .at-focus)) main {
   margin: 10px -5px 0;
 }
 .bubble.compact {
-  background: transparent;
+  background: color-mix(in srgb, var(--muted) 64%, var(--paper));
   cursor: pointer;
-  margin-top: 2px;
-  opacity: 0.68;
+  margin-inline: 3px;
+  opacity: 0.72;
   transition: opacity var(--feedback);
   padding: 4px 14px;
   text-align: left;
   font-size: var(--meta);
   color: var(--ink);
 }
-.bubble.compact:has(.neighbor) {
-  opacity: 0.8;
+.bubble.compact:has(.card-status) {
+  margin-inline: -5px;
+  opacity: 1;
 }
-.bubble.compact:has(.card-status),
 .bubble.compact:focus-within {
   opacity: 1;
 }
 @media (hover: hover) {
   .bubble.compact:hover {
     opacity: 1;
-  }
-}
-#timeline .compact > .source {
-  position: relative;
-}
-.neighbor {
-  color: var(--sub);
-  margin-left: auto;
-}
-#timeline .source:not(:has(.card-status)) .neighbor {
-  position: absolute;
-  right: 2px;
-  pointer-events: none;
-}
-@media (hover: none) {
-  #timeline .source:not(:has(.card-status)) .card-title:has(.neighbor) {
-    padding-right: 28px;
-  }
-}
-.compact:has(.card-mic:focus-visible) .neighbor {
-  visibility: hidden;
-}
-@media (hover: hover) {
-  .compact:is(:hover, :focus-within) .neighbor {
-    visibility: hidden;
   }
 }
 .compact .card-title {
@@ -203,7 +159,4 @@ body:has(#jump:is([hidden], .at-focus)) main {
   .bubble.current > * {
     --muted: inherit;
   }
-}
-#timeline .current > article {
-  animation: fade-in var(--feedback);
 }
