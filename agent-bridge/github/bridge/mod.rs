@@ -211,6 +211,12 @@ impl Runner {
                 &history
             };
             let pull: api::Pull = api::get(&event.pull_endpoint()).await?;
+            let title = pull
+                .title
+                .as_deref()
+                .map(str::trim)
+                .filter(|title| !title.is_empty())
+                .map(|title| format!("PR: {title}"));
             let worktree = worktree::prepare(
                 &self.worktrees,
                 &self.repos[&event.repo],
@@ -221,7 +227,7 @@ impl Runner {
             for (keyword, key) in pending.agents {
                 let job = Request {
                     event,
-                    title: pull.title.as_deref(),
+                    title: title.as_deref(),
                     worktree: &worktree,
                     comment,
                     history: context,

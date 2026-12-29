@@ -3,7 +3,6 @@ mod conversation;
 pub(crate) mod events;
 mod runtime;
 mod storage;
-mod title;
 mod worktree;
 
 use crate::{

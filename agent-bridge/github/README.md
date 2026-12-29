@@ -38,7 +38,7 @@ Before each request, the bridge fast-forwards the PR’s worktree if it’s clea
 and detached. If local work or diverging history prevents that, the reply
 shows both commits and the reason.
 
-Requests run in order. New Codex and Claude sessions use the PR title.
+Requests run in order. New Codex and Claude sessions use `PR: <pull request title>`.
 Each agent keeps one session across the PR conversation and inline threads.
 Follow-ups preserve any manual rename.
 

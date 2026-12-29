@@ -8,11 +8,47 @@ use crate::agent::{
     format_prompt,
     reply::{Reply, parse_native_session_url, quote_reply},
 };
+use regex::Regex;
 use std::{
     borrow::Cow,
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::LazyLock,
 };
+
+pub fn title(request: &str) -> String {
+    static LABEL: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)<(?:https?://|mailto:)[^>|]+\|([^>]+)>").unwrap());
+    static LINK: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)\s*<?(?:[a-z][a-z0-9+.-]*://|mailto:|www\.)[^\s<>]*[^\s<>.,!?:;]>?")
+            .unwrap()
+    });
+    let labeled = LABEL.replace_all(request, "$1");
+    let text = LINK.replace_all(&labeled, "");
+    let text = text.trim_start_matches(|c: char| c.is_whitespace() || ".,!?:;".contains(c));
+    let mut title = String::from("Slack:");
+    for word in text.split_whitespace() {
+        title.push(' ');
+        title.push_str(word);
+        if title.chars().count() > 80 {
+            let preview: String = title.chars().take(79).collect();
+            let boundary = preview.rfind(' ').filter(|&i| i > "Slack:".len());
+            title.truncate(boundary.unwrap_or(preview.len()));
+            title.push('…');
+            break;
+        }
+        if word
+            .trim_end_matches(['"', '”', '’', ')'])
+            .ends_with(['.', '!', '?', '。', '！', '？'])
+        {
+            break;
+        }
+    }
+    if title == "Slack:" {
+        title.push_str(" Shared link");
+    }
+    title
+}
 
 fn linked_reply<'a>(text: &'a str, sessions: &HashSet<String>) -> Option<(&'static str, &'a str)> {
     let (header, _) = text.strip_prefix('>')?.split_once('\n')?;

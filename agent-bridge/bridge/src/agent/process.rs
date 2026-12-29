@@ -133,22 +133,6 @@ async fn output(
         }
     }
 }
-
-pub fn command(program: &str, workspace: &Path) -> Process {
-    let mut cmd = Process::new(program);
-    cmd.current_dir(workspace);
-    for (key, _) in std::env::vars_os() {
-        if key.to_str().is_some_and(|k| {
-            k.starts_with("SLACK_")
-                || k.starts_with("AGENT_SLACK_")
-                || k.starts_with("AGENT_BRIDGE_")
-        }) {
-            cmd.env_remove(key);
-        }
-    }
-    cmd
-}
-
 pub async fn execute(
     command: &Command,
     prompt: String,
@@ -166,7 +150,7 @@ pub async fn execute(
     if *cancel.borrow() {
         return Err(HookError::new("cancelled"));
     }
-    let mut cmd = self::command(&args[0], workspace);
+    let mut cmd = Process::new(&args[0]);
     cmd.args(args[1..].iter().map(|a| {
         if a == "{session_id}" {
             session.unwrap_or("")
@@ -174,10 +158,20 @@ pub async fn execute(
             a
         }
     }))
+    .current_dir(workspace)
     .stdin(Stdio::piped())
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())
     .kill_on_drop(true);
+    for (key, _) in std::env::vars_os() {
+        if key.to_str().is_some_and(|k| {
+            k.starts_with("SLACK_")
+                || k.starts_with("AGENT_SLACK_")
+                || k.starts_with("AGENT_BRIDGE_")
+        }) {
+            cmd.env_remove(key);
+        }
+    }
     if session.is_none()
         && let Some(title) = title.map(str::trim)
         && !title.is_empty()

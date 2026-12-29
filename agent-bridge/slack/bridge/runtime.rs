@@ -1,7 +1,7 @@
 use super::{
     Claimed, History,
     config::{Config, Event, Route},
-    conversation::Conversation,
+    conversation::{self, Conversation},
     storage::{
         Job, ReplyTarget, Request, Status, Storage, Submission, job_id, paired_job_id, thread_key,
         timestamp_key,
@@ -302,8 +302,10 @@ impl Runtime {
         };
         let thread = input.thread.clone();
         let ts = input.event.ts.clone();
-        let title_request = (conversation.resume().is_none() && command.uses_adapter("claude.py"))
-            .then(|| input.event.text.clone());
+        let title = conversation
+            .resume()
+            .is_none()
+            .then(|| conversation::title(&input.event.text));
         drop(input);
         let worktree = tokio::select! {
             biased;
@@ -318,7 +320,7 @@ impl Runtime {
             worktree.prompt(prompt),
             &worktree.directory,
             conversation.resume().map(|s| s.session_id.as_str()),
-            None,
+            title.as_deref(),
             cancel,
             |returned| {
                 self.inner
@@ -343,11 +345,6 @@ impl Runtime {
             .complete(id, &thread, &session, &answer, author)
             .map_err(|_| HookError::new("command_failed"))?;
         inner.last_error = None;
-        if let Some(request) = title_request
-            && author == Some("Claude")
-        {
-            super::title::rename(worktree.directory.clone(), session.session_id, request);
-        }
         Ok(())
     }
     pub fn claim(&self, job: &str) -> Result<Claimed, String> {
