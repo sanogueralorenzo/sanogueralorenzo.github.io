@@ -15,27 +15,34 @@ fn keyword(token: &str) -> &str {
 
 impl Host {
     pub fn shortcut<'a>(&self, text: &'a str) -> Option<(Route, &'a str)> {
-        let (command, rest) = word(text);
-        let command = command.to_ascii_lowercase();
-        let commands = &self.config.commands;
-        let provider = commands
-            .get(&command)
-            .or_else(|| commands.get(keyword(&command)));
-        let (folder, prompt) = word(rest);
-        let (provider, project) = match provider {
-            Some(id) if rest.is_empty() => (id.clone(), self.store.lock().defaults.project.clone()),
-            Some(id) => (id.clone(), self.config.project_keyword(folder)?),
-            None if rest.is_empty() => {
-                let project = self.config.project_keyword(&command)?;
-                (self.store.lock().defaults.provider.clone(), project)
-            }
-            None => return None,
-        };
+        let (first, rest) = word(text);
+        let (second, prompt) = word(rest);
+        let (provider, project, prompt) =
+            if let Some(provider) = self.config.provider_keyword(first) {
+                match self.config.project_keyword(second) {
+                    Some(project) => (provider, project, prompt),
+                    None => (provider, self.store.lock().defaults.project.clone(), rest),
+                }
+            } else {
+                let project = self.config.project_keyword(first)?;
+                match self.config.provider_keyword(second) {
+                    Some(provider) => (provider, project, prompt),
+                    None => (self.store.lock().defaults.provider.clone(), project, rest),
+                }
+            };
         Some((Route { provider, project }, prompt))
     }
 }
 
 impl super::Config {
+    fn provider_keyword(&self, text: &str) -> Option<String> {
+        let command = text.to_ascii_lowercase();
+        self.commands
+            .get(&command)
+            .or_else(|| self.commands.get(keyword(&command)))
+            .cloned()
+    }
+
     fn project_keyword(&self, text: &str) -> Option<String> {
         match keyword(text).to_ascii_lowercase() {
             name if self.projects.contains_key(&name) => Some(name),

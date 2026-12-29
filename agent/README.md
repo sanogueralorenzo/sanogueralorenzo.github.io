@@ -39,14 +39,14 @@ Edit `~/.agent/config.json` and restart Agent. Sign in to each CLI account you c
 }
 ```
 
-In the main composer, send `chat` to open Codex in your default project, `chat home` for your home folder, or `chat-work mobile` for the work account. Dictating “Claude, mobile. Fix login!” sends only “Fix login!” to Claude in mobile. Card dictation and explicitly chosen new chats keep their destination.
+In the main composer, type or dictate a project (`mobile`, `home`), a provider command (`chat`, `claude`, `chat-work`), or both in either order. Agent fills in the missing default. Send the shortcut alone to open a draft or add instructions to start a new chat. “Mobile, fix login!” sends only “fix login!” to the default provider in mobile. Card dictation and explicitly chosen new chats keep their destination.
 
 ## Chat
 
 - Select a card to reply. Its outline marks the destination. With an empty composer, use ↑ and ↓ to select adjacent cards. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
 - Swipe left on a finished chat or select it and use the top-right archive button. Archiving the selected chat selects the last remaining card. Undo within five seconds to restore it, or use **Chats → Archived chats** later.
 - Choose **Search** in the four-square menu or press Cmd/Ctrl+K to find chats. Choose **Switch** to see recent chats or change project and provider. The destination row above the composer offers the same controls and hides while the selected card is in view. Type `@title` to search.
-- **New chat** uses **Settings → New chat defaults** and keeps the feed visible. Send a project name alone by typing or dictating to use the default provider there. The conversation starts with your first message.
+- **New chat** uses **Settings → New chat defaults** and keeps the feed visible. The conversation starts with your first message.
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn.
 - Send `/goal` with an objective to set a goal or alone to check its status.
 - Attach one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. Remote media loads on request.
