@@ -20,6 +20,14 @@ pub struct Command {
 }
 pub type Commands = Arc<BTreeMap<String, Command>>;
 
+impl Command {
+    pub fn uses_adapter(&self, adapter: &str) -> bool {
+        self.start
+            .iter()
+            .any(|arg| Path::new(arg).ends_with(adapter))
+    }
+}
+
 fn executable(name: &str) -> Result<String, String> {
     let paths = if name.contains('/') {
         vec![PathBuf::from(name)]
@@ -83,8 +91,7 @@ pub fn providers(commands: &Commands) -> Vec<&'static str> {
             let adapter = format!("{name}.py");
             commands
                 .values()
-                .flat_map(|command| &command.start)
-                .any(|arg| Path::new(arg).ends_with(&adapter))
+                .any(|command| command.uses_adapter(&adapter))
         })
         .collect()
 }

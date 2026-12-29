@@ -45,6 +45,9 @@ requests, including queued work and unsent replies. Stopping preserves the
 session, project and changes already made.
 
 Each provider and project pair has its own native session in the thread.
+After Claude's first reply, the bridge asks Haiku to name the session in the
+background. It sends only the first request, excluding command and project
+prefixes, quoted history, and bridge instructions.
 Follow-ups include unseen Slack messages. Quotes use **User** for your
 messages, Slack IDs for other participants, and **Codex** or **Claude** for
 agent replies. Mentions retain their Slack IDs and quoted messages omit

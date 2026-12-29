@@ -302,6 +302,8 @@ impl Runtime {
         };
         let thread = input.thread.clone();
         let ts = input.event.ts.clone();
+        let title_request = (conversation.resume().is_none() && command.uses_adapter("claude.py"))
+            .then(|| input.event.text.clone());
         drop(input);
         let worktree = tokio::select! {
             biased;
@@ -341,6 +343,11 @@ impl Runtime {
             .complete(id, &thread, &session, &answer, author)
             .map_err(|_| HookError::new("command_failed"))?;
         inner.last_error = None;
+        if let Some(request) = title_request
+            && author == Some("Claude")
+        {
+            super::title::rename(worktree.directory.clone(), session.session_id, request);
+        }
         Ok(())
     }
     pub fn claim(&self, job: &str) -> Result<Claimed, String> {
