@@ -116,9 +116,9 @@
   padding: 0;
 }
 .prior-reply:not(:empty) {
-  padding: 6px 0 10px;
-  border-bottom: 1px solid var(--edge);
-  margin-bottom: 4px;
+  padding: 5px 0;
+  color: var(--sub);
+  font-size: var(--label);
 }
 .pending {
   height: 3lh;
@@ -160,6 +160,6 @@
   overflow: hidden;
   max-height: 2lh;
 }
-.bubble > article > .working {
+.working:not(.waiting) {
   font-size: var(--label);
 }

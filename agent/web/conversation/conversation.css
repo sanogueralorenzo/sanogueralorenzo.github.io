@@ -17,38 +17,44 @@ article:has(> :is(.answer, .state):last-child) {
   padding-bottom: 0;
 }
 .prompt {
-  color: var(--sub);
+  margin: 6px 0 8px;
+  padding-inline: 12px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border-left: 3px solid var(--accent);
+  border-radius: 3px 12px 12px 3px;
   font-size: var(--label);
-  margin-bottom: 4px;
 }
 .prompt summary {
   --icon-size: var(--icon-small);
   display: flex;
-  gap: 7px;
+  gap: 8px;
   align-items: baseline;
-  min-height: 34px;
-  padding-block: 6px;
+  min-height: 36px;
+  padding-block: 8px;
   cursor: pointer;
+}
+.prompt summary strong {
+  flex: none;
+  color: var(--accent);
+  font-weight: 500;
+  font-size: var(--caption);
 }
 .prompt summary svg {
   align-self: flex-start;
   margin-top: 2px;
 }
-.prompt summary span {
-  white-space: nowrap;
+.prompt:not([open]) summary span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-.prompt[open] {
-  color: var(--ink);
-  background: var(--muted);
-  border-radius: 14px;
-  padding: 4px 12px;
-  margin-bottom: 10px;
 }
 .prompt[open] summary span {
   white-space: pre-wrap;
   user-select: text;
+}
+.prompt[open]:has(> :not(summary)) {
+  padding-bottom: 8px;
 }
 .prompt .reference {
   display: -webkit-box;
@@ -68,11 +74,8 @@ article:has(> :is(.answer, .state):last-child) {
 .language {
   --icon-size: var(--icon-small);
 }
-.working,
 #sending {
   color: var(--sub);
-}
-#sending {
   display: grid;
   grid-template-rows: var(--hit) 38px auto;
   align-items: center;
@@ -149,15 +152,27 @@ article:has(> :is(.answer, .state):last-child) {
   font-size: var(--label);
   margin-block: 2px 0;
 }
-.progress summary {
-  --icon-size: var(--icon-small);
+.progress summary,
+.work-label {
   display: flex;
   align-items: center;
-  gap: 4px;
   min-height: var(--hit);
+  font-weight: 500;
+}
+.progress summary {
+  --icon-size: var(--icon-small);
+  gap: 4px;
   width: fit-content;
   cursor: pointer;
+}
+.work-label,
+.working.waiting {
+  color: var(--accent);
+  font-size: 13px;
   font-weight: 500;
+}
+.work-label {
+  margin-block: -5px 0;
 }
 summary::-webkit-details-marker {
   display: none;

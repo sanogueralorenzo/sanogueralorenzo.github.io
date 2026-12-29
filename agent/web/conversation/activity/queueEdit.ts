@@ -9,7 +9,7 @@ type QueueTarget = { key: string; turn: Row['turn']; queuedId: string; expectedT
 export function editQueued(line: HTMLElement, target: QueueTarget) {
   const composer = $('#composer')
   const compose = $('#compose')
-  const queue = $('#queue')
+  const activity = $('#activity')
   const draft = $<HTMLTextAreaElement>('#compose textarea')
   const editor = el('div', 'message-input')
   editor.id = 'queue-edit'
@@ -22,8 +22,8 @@ export function editQueued(line: HTMLElement, target: QueueTarget) {
 
   function close() {
     editor.remove()
-    queue.querySelector('.queued[aria-current]')?.removeAttribute('aria-current')
-    queue.inert = false
+    activity.querySelector('.queued[aria-current]')?.removeAttribute('aria-current')
+    activity.inert = false
     compose.hidden = false
     draft.focus({ preventScroll: true })
   }
@@ -53,7 +53,7 @@ export function editQueued(line: HTMLElement, target: QueueTarget) {
     }
   }
   editor.append(cancel, field, save)
-  queue.inert = true
+  activity.inert = true
   line.ariaCurrent = 'true'
   editor.dataset.queuedId = target.queuedId
   compose.hidden = true

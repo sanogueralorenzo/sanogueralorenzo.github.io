@@ -26,8 +26,7 @@ export function updateProgress(article: HTMLElement, row: Row) {
   return true
 }
 
-function label(working: boolean, ms: number | null) {
-  if (working) return 'Earlier updates'
+function durationLabel(ms: number | null) {
   if (ms == null) return 'Progress updates'
   if (ms < 1000) return 'Worked for <1s'
   const total = Math.round(ms / 1000)
@@ -40,15 +39,22 @@ function label(working: boolean, ms: number | null) {
 
 export function appendProgress(article: HTMLElement, { id, state, durationMs, progressCount, progress }: Row, previous?: HTMLElement) {
   const working = state === 'working'
-  const count = working && progress ? progressCount - 1 : progressCount
+  const live = working && !!progress
+  const count = live ? progressCount - 1 : progressCount
+  const label = live ? 'Working' : durationLabel(durationMs)
+  if (previous === article) article.querySelector(':scope > .work-label')?.remove()
   if (count <= 0) {
     if (previous === article) article.querySelector('.progress')?.remove()
+    if (live) {
+      article.insertBefore(el('div', 'work-label', label), article.querySelector(':scope > .answer'))
+    }
     return
   }
   const details = previous?.querySelector<HTMLDetailsElement>('.progress') || el('details', 'progress')
   const list = details.querySelector('.progress-list') || el('div', 'progress-list')
   if (details.parentElement !== article) {
-    const summary = el('summary', '', label(working, durationMs))
+    const summary = el('summary', live ? 'work-label' : '', label)
+    if (working) summary.ariaDescription = 'Earlier updates'
     summary.append(createElement(ChevronRight))
     details.replaceChildren(summary, list)
     article.insertBefore(details, article.querySelector(':scope > .answer'))

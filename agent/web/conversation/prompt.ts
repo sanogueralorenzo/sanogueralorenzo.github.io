@@ -1,5 +1,5 @@
 import { marked } from 'marked'
-import { CornerDownRight, Paperclip, createElement } from 'lucide'
+import { Paperclip, createElement } from 'lucide'
 import { api } from '../connection'
 import type { Row } from '../chats/types'
 import { button, el, sheet } from '../ui'
@@ -17,7 +17,7 @@ export async function showReference(id: string, quote = '') {
 function disclosure(text: string) {
   const details = el('details', 'prompt')
   const summary = el('summary')
-  summary.append(createElement(CornerDownRight), el('span', '', text))
+  summary.append(el('strong', '', 'You'), el('span', '', text))
   details.append(summary)
   return details
 }
