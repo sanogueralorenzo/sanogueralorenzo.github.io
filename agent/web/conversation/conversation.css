@@ -17,11 +17,12 @@ article:has(> :is(.answer, .state):last-child) {
   padding-bottom: 0;
 }
 .prompt {
-  margin: 6px 0 8px;
+  width: fit-content;
+  max-width: 88%;
+  margin: 6px 0 8px auto;
   padding-inline: 12px;
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-  border-left: 3px solid var(--accent);
-  border-radius: 3px 12px 12px 3px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  border-radius: 17px 17px 4px 17px;
   font-size: var(--label);
 }
 .prompt summary {
@@ -32,12 +33,6 @@ article:has(> :is(.answer, .state):last-child) {
   min-height: 36px;
   padding-block: 8px;
   cursor: pointer;
-}
-.prompt summary strong {
-  flex: none;
-  color: var(--accent);
-  font-weight: 500;
-  font-size: var(--caption);
 }
 .prompt summary svg {
   align-self: flex-start;

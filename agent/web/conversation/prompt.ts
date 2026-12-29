@@ -17,7 +17,8 @@ export async function showReference(id: string, quote = '') {
 function disclosure(text: string) {
   const details = el('details', 'prompt')
   const summary = el('summary')
-  summary.append(el('strong', '', 'You'), el('span', '', text))
+  summary.ariaDescription = 'Your message'
+  summary.append(el('span', '', text))
   details.append(summary)
   return details
 }
