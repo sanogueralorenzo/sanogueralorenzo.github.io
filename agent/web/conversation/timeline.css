@@ -54,8 +54,7 @@
   background: none;
 }
 .source .stop {
-  --icon-size: 10px;
-  position: relative;
+  --icon-size: 14px;
   width: var(--hit);
   height: var(--hit);
   margin-right: -10px;
@@ -68,10 +67,6 @@
 }
 .stop svg {
   fill: currentColor;
-}
-.stop .busy {
-  position: absolute;
-  pointer-events: none;
 }
 @media (hover: hover) {
   .source .stop:enabled:hover {
@@ -139,19 +134,12 @@
   background: var(--accent);
 }
 .card-status.busy {
-  background: transparent;
-  border: 2px solid var(--sub);
-  border-right-color: transparent;
-  width: 20px;
-  height: 20px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
   .card-status.busy {
-    animation: working 1.4s linear infinite;
+    animation: pulse 2.4s ease-in-out infinite;
   }
-}
-@keyframes working {
-  to { transform: rotate(1turn); }
 }
 .bubble > article > .working,
 .reply-preview {

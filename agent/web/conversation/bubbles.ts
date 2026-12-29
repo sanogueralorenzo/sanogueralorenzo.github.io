@@ -39,19 +39,17 @@ function heading(row: Card, title: HTMLButtonElement, current: boolean) {
   title.className = 'card-title'
   header.append(title)
   const working = row.state === 'working' || row.state === 'reconnecting'
-  if (!working && (current || !isUnread(row.session, row.unread))) return header
-
-  const status = el('span', working ? 'card-status busy' : 'card-status')
+  if (working || (!current && isUnread(row.session, row.unread))) {
+    const status = el('span', working ? 'card-status busy' : 'card-status')
+    status.setAttribute('role', 'img')
+    status.ariaLabel = status.title = working ? 'Working' : 'Unread'
+    title.append(status)
+  }
   if (row.state === 'working' && row.canStop && row.turn !== null) {
     const stop = button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
     stop.className = 'stop'
-    stop.ariaDescription = 'Working · ' + (row.title || projectLabel(row.project))
-    stop.append(status)
+    stop.ariaDescription = row.title || projectLabel(row.project)
     header.append(stop)
-  } else {
-    status.setAttribute('role', 'img')
-    status.ariaLabel = status.title = working ? 'Working' : 'Unread'
-    header.append(status)
   }
   return header
 }
@@ -79,9 +77,10 @@ export function selectedCard(row: Card, prompt?: string) {
   const card = el('section', 'bubble current')
   card.ariaCurrent = 'true'
   const open = button('', () => openHistory(row.session))
-  open.append(...cardTitle(row, prompt), createElement(ArrowUpRight))
+  open.append(...cardTitle(row, prompt))
   open.ariaHasPopup = 'dialog'
   open.title = 'Chat history · ' + (row.title || projectLabel(row.project))
   card.append(heading(row, open, true))
+  open.append(createElement(ArrowUpRight))
   return card
 }

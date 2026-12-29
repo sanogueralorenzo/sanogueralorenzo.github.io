@@ -43,14 +43,14 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Chat
 
-- **All chats** shows one card per chat. Cards group the provider icon and project in one chip beside the title. Compact cards show up to two lines of the latest reply. A spinner marks ongoing work and a dot marks unread replies.
+- **All chats** shows one card per chat. Cards group the provider icon and project in one chip beside the title. Compact cards show up to two lines of the latest reply. A pulsing dot marks ongoing work and a steady dot marks unread replies.
 - Select a card to mark it read and see the latest exchange. Tap its title for full history or your message to expand the request and attachments. **Close** returns to your draft.
 - The blue border and empty composer show the reply destination. Scrolling, sending and incoming replies keep it selected. Swipe right on a compact card to focus the composer. Enter sends and Shift+Enter starts a new line.
 - Type a project name for recent chats or `@title` to search. Tap a suggestion or use the arrow keys and Enter to select a chat.
 - Tap **Chats** for recent conversations, drafts and call controls. Use **Search** or Cmd/Ctrl+K to search. Tap the model to change Codex settings for that chat. Claude details are read-only.
 - With an empty input, tap **New chat** to reuse the current project and provider. Tap the project on the blank screen to change either or the back arrow to return to All chats. Unconfigured folders open the project picker.
 - Use **Settings** to pin a chat. Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag.
-- Expand **Working** for earlier updates or **Worked for** after the reply arrives. Tap the square inside the spinner to stop that chat without switching the reply destination. Tap a queued message to edit it, use the arrow to steer, or **×** to dismiss.
+- Expand **Working** for earlier updates or **Worked for** after the reply arrives. Tap the square in the top-right corner to stop that chat without switching the reply destination. Tap a queued message to edit it, use the arrow to steer, or **×** to dismiss.
 - Send `/goal` followed by an objective. The footer below the reply shows the goal first, then queued follow-ups. Use `/goal` alone to check its status.
 - **Attach** accepts one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. The selected card shows images, GIFs, video and audio from the latest turn. Remote media loads on request. Reload the chat to renew local file links after an hour.
 

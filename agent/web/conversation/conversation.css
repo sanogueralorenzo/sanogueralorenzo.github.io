@@ -164,6 +164,22 @@ article:has(> :is(.answer, .state):last-child) {
 }
 .work-label {
   margin-block: -5px 0;
+  width: fit-content;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .work-label,
+  .working.waiting > p {
+    background: linear-gradient(108deg, var(--accent) 28%, var(--ink) 50%, var(--accent) 72%) 100% 0 / 250% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer 2.4s linear infinite;
+  }
+  .work-label svg {
+    color: var(--accent);
+  }
+}
+@keyframes shimmer {
+  to { background-position: 0 0; }
 }
 summary::-webkit-details-marker {
   display: none;
