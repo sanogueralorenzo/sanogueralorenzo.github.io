@@ -14,11 +14,8 @@ function moveSelection(event: KeyboardEvent, text: HTMLTextAreaElement) {
   if (event.target !== text && event.target !== document.body && event.target !== $('main')) return
   const session = selectedSession()
   if (!session || hasDraft(session) || !canCompose() || $('#destination').ariaExpanded === 'true') return
-  const current = document.querySelector('#timeline > .current')
-  if (!current) return
   event.preventDefault()
-  const next = event.key === 'ArrowUp' ? current.previousElementSibling : current.nextElementSibling
-  next?.querySelector<HTMLButtonElement>('.card-title')?.click()
+  document.querySelector<HTMLButtonElement>(`.card-title[aria-keyshortcuts="${event.key}"]`)?.click()
 }
 
 function focusOnTyping(event: KeyboardEvent, text: HTMLTextAreaElement) {
@@ -45,7 +42,7 @@ export function bindInput(
     if (text.value && canCompose()) text.focus({ preventScroll: true })
   })
   document.addEventListener('mousedown', (e) => {
-    if (document.activeElement === text && e.target instanceof Element && e.target.closest('main button, main [role=button], #compose button'))
+    if (document.activeElement === text && e.target instanceof Element && e.target.closest('main button, main [role=button], #live button, #compose button'))
       e.preventDefault()
   })
   text.onkeydown = (e) => {

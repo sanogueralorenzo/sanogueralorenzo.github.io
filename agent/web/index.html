@@ -31,12 +31,15 @@
       </form>
     </section>
     <div id="toast" role="alert" hidden></div>
+    <section id="live" aria-label="Other running chats"></section>
     <main hidden tabindex="0">
       <section id="empty" hidden>
         <h1>What can I do for you?</h1>
       </section>
       <section id="conversation" aria-label="All chats" hidden>
-        <div id="timeline" hidden></div>
+        <div id="earlier-chats"></div>
+        <div id="timeline"></div>
+        <div id="later-chats"></div>
         <div id="transcript"></div>
       </section>
     </main>

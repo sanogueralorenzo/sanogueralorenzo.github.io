@@ -1,4 +1,4 @@
-import type { Card, Row } from '../chats/types'
+import { isActive, type Card, type Row } from '../chats/types'
 import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
 import { selectedSession } from '../composer/drafts'
@@ -8,6 +8,7 @@ import { renderSending, showConversation } from './index'
 import { message } from './messages'
 import { updateProgress } from './progress'
 import { followLatest, revealCard, updateScroll } from './scroll'
+import { focusLayout } from './focus'
 
 function sameHeading(a: Card, b: Card) {
   return a.id === b.id && a.project === b.project && a.title === b.title &&
@@ -15,7 +16,7 @@ function sameHeading(a: Card, b: Card) {
 }
 
 export function timeline(openHistory: () => void) {
-  const root = $('#timeline')
+  const arrange = focusLayout()
   const entries = new Map<string, Entry>()
   let lastReply: string | undefined
 
@@ -70,20 +71,16 @@ export function timeline(openHistory: () => void) {
   }
 
   function layout(reveal: boolean) {
-    const follow = $('#jump').hidden
+    const jump = $('#jump')
     const cards = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
     showAccounts(cards)
-    for (const [index, { node }] of cards.entries()) {
-      if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null)
-    }
-    root.hidden = false
+    const selected = arrange(cards)
     showConversation()
     const last = cards.at(-1)
     const newest = last?.node.querySelector<HTMLElement>(':scope.current > article:has(> .answer:not(.working))')
-    const selected = reveal && root.querySelector('.current')
-    if (selected) revealCard(selected)
-    else if (follow) followLatest(newest?.id !== lastReply ? newest : null)
+    if (selected && (reveal || jump.classList.contains('at-focus'))) revealCard(selected.node)
+    else if (jump.hidden) followLatest(newest?.id !== lastReply ? newest : null)
     else updateScroll()
     lastReply = newest?.id
     read()
@@ -104,7 +101,8 @@ export function timeline(openHistory: () => void) {
     for (const row of timeline?.rows ?? []) collapse(row)
     if (force && !current) select()
     if (current && (data.current || progress)) expand(current, previous, !!progress)
-    const changed = previous?.session !== current?.session
+    const changed = previous?.session !== current?.session ||
+      (previous && current && isActive(previous) !== isActive(current))
     if (force || timeline || data.current) return layout(changed || (force && !current))
     renderSending()
   }

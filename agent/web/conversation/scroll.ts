@@ -4,6 +4,7 @@ import { $, icon } from '../ui'
 const main = $('main')
 const conversation = $('#conversation')
 const jump = $('#jump')
+const group = $('#timeline')
 
 export function nearBottom() {
   return main.scrollHeight - main.scrollTop - main.clientHeight <= 2
@@ -20,7 +21,8 @@ export function bottom() {
 }
 
 export function revealCard(card: Element) {
-  card.scrollIntoView({ block: 'start' })
+  const start = group.clientHeight <= main.clientHeight ? group : card
+  start.scrollIntoView({ block: 'start' })
   updateScroll()
 }
 
@@ -36,8 +38,14 @@ export function followLatest(reply?: HTMLElement | null) {
   }
 }
 
+const focus = new IntersectionObserver(([entry]) => {
+  jump.classList.toggle('at-focus', entry.intersectionRatio >= 0.999)
+}, { root: main, threshold: 0.999 })
+focus.observe(group)
+
 const resize = new ResizeObserver(() => {
-  if (!jump.hidden || conversation.hidden || conversation.querySelector('details[open]')) return updateScroll()
+  if (conversation.hidden || conversation.querySelector('details[open]')) return updateScroll()
+  if (!jump.hidden && !jump.classList.contains('at-focus')) return updateScroll()
   const card = conversation.querySelector('#timeline > .current')
   if (card && card.getBoundingClientRect().top >= main.getBoundingClientRect().top) revealCard(card)
   else bottom()
