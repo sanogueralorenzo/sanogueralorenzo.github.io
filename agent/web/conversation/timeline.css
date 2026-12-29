@@ -13,9 +13,9 @@
   margin-right: auto;
   min-width: 0;
   min-height: var(--hit);
-  gap: 6px;
-  font-size: var(--caption);
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
 }
 .current > .source {
   margin-bottom: -4px;
@@ -47,10 +47,6 @@
   }
 }
 .compact .card-title {
-  gap: 8px;
-  font: inherit;
-  font-weight: 500;
-  color: inherit;
   justify-content: flex-start;
   flex: 1;
 }
@@ -58,19 +54,24 @@
   background: none;
 }
 .source .stop {
-  --icon-size: 13px;
+  --icon-size: 10px;
+  position: relative;
   width: var(--hit);
   height: var(--hit);
+  margin-right: -10px;
   flex: none;
   padding: 0;
   border: 4px solid transparent;
   border-radius: 50%;
   background-clip: padding-box;
   color: var(--ink);
-  background-image: radial-gradient(circle, var(--paper) 12.5px, transparent 13.5px);
 }
 .stop svg {
   fill: currentColor;
+}
+.stop .busy {
+  position: absolute;
+  pointer-events: none;
 }
 @media (hover: hover) {
   .source .stop:enabled:hover {
@@ -139,10 +140,10 @@
 }
 .card-status.busy {
   background: transparent;
-  border: 1.5px solid var(--sub);
+  border: 2px solid var(--sub);
   border-right-color: transparent;
-  width: 10px;
-  height: 10px;
+  width: 20px;
+  height: 20px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .card-status.busy {

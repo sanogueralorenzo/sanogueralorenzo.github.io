@@ -39,16 +39,17 @@ function heading(row: Card, title: HTMLButtonElement, current: boolean) {
   title.className = 'card-title'
   header.append(title)
   const working = row.state === 'working' || row.state === 'reconnecting'
+  if (!working && (current || !isUnread(row.session, row.unread))) return header
+
+  const status = el('span', working ? 'card-status busy' : 'card-status')
   if (row.state === 'working' && row.canStop && row.turn !== null) {
     const stop = button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
     stop.className = 'stop'
-    stop.ariaDescription = row.title || projectLabel(row.project)
+    stop.ariaDescription = 'Working · ' + (row.title || projectLabel(row.project))
+    stop.append(status)
     header.append(stop)
-  }
-  if (working || (!current && isUnread(row.session, row.unread))) {
-    const status = el('span', 'card-status')
+  } else {
     status.setAttribute('role', 'img')
-    status.classList.toggle('busy', working)
     status.ariaLabel = status.title = working ? 'Working' : 'Unread'
     header.append(status)
   }
