@@ -39,7 +39,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bubble.compact {
+  .bubble {
     transition: opacity 120ms ease;
   }
 }

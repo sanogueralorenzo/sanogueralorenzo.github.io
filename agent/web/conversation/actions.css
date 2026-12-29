@@ -26,38 +26,75 @@
     display: none;
   }
 }
-body:has(#compose[hidden]) :is(.card-mic, .card-archive),
-.swiping .source .card-archive {
+body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
   visibility: hidden;
 }
-.bubble.swiping {
-  --card-surface: var(--muted);
-  position: relative;
+.bubble.swiping,
+.bubble.compact.swiping {
+  opacity: 0.35;
+}
+.swipe-feedback {
+  position: fixed;
+  pointer-events: none;
   overflow: clip;
-  opacity: 1;
+  border-radius: 20px;
 }
-.swiping > :not(.swipe-action) {
-  opacity: 0.45;
-}
-.bubble .swipe-action {
-  --icon-size: calc(20px + 16px * var(--swipe-progress));
+.swipe-action {
+  --icon-size: 26px;
+  --tint: var(--ink);
   position: absolute;
   inset: 0 0 0 auto;
   display: grid;
+  grid-template: 100% / 100%;
   place-items: center;
-  pointer-events: none;
-  box-shadow: 0 0 14px 8px var(--card-surface);
-  background: #59636e;
-  color: white;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--tint) 14%, var(--muted));
+  color: var(--tint);
 }
 .swipe-action.left {
+  --tint: var(--accent);
   left: 0;
   right: auto;
-  background: #0b57d0;
+}
+.swipe-action::before,
+.swipe-action svg {
+  grid-area: 1 / 1;
+  scale: calc(0.65 + 0.35 * var(--swipe-progress));
+}
+.swipe-action::before {
+  content: '';
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: conic-gradient(currentColor calc(var(--swipe-progress) * 100%), color-mix(in srgb, currentColor 20%, transparent) 0);
+  mask: radial-gradient(closest-side, transparent 89%, black 92%);
 }
 .swipe-action svg {
-  max-width: 75%;
-  stroke-width: calc(1.6 + 0.8 * var(--swipe-progress));
+  stroke-width: 2;
+}
+.swipe-action.ready::before {
+  background: currentColor;
+  mask: none;
+}
+.swipe-action.ready svg {
+  color: var(--paper);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-action {
+    animation: swipe-in 90ms ease-out;
+  }
+  .swipe-action.ready::before,
+  .swipe-action.ready svg {
+    animation: swipe-snap 210ms ease-out;
+  }
+}
+@keyframes swipe-in {
+  from { opacity: 0; }
+}
+@keyframes swipe-snap {
+  0% { scale: 0.9; }
+  45% { scale: 1.12; }
+  100% { scale: 1; }
 }
 .archive-notice {
   grid-area: 1 / 1;
