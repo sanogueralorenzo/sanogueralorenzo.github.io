@@ -7,7 +7,7 @@ const transcript = $('#transcript')
 const sending = $('#sending')
 
 export function showConversation() {
-  const { sending: request, session } = currentDraft()
+  const { sending: request, message: { session } } = currentDraft()
   sending.hidden = !request || !!document.getElementById('m-' + request)
   conversation.hidden = sending.hidden && !transcript.childElementCount && !$('#timeline').childElementCount
   $('#empty').hidden = !conversation.hidden || !!session

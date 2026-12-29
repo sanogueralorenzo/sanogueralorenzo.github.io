@@ -15,8 +15,7 @@ export function attachments(changed: () => void) {
         return false
       }
     }
-    owner.file = file
-    owner.request = undefined
+    owner.edit({ file })
     if (currentDraft() === owner) {
       renderFile()
       changed()
@@ -24,7 +23,7 @@ export function attachments(changed: () => void) {
     return true
   }
   function renderFile() {
-    const file = currentDraft().file
+    const file = currentDraft().message.file
     const preview = fileBox.querySelector<HTMLMediaElement | HTMLImageElement>('img, audio')
     if (preview) URL.revokeObjectURL(preview.src)
     fileBox.replaceChildren()

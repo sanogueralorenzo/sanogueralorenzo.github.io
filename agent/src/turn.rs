@@ -187,8 +187,7 @@ impl Thread {
 }
 
 impl Host {
-    pub async fn control(&self, input: Input) -> Result<()> {
-        let key = &input.key;
+    pub async fn control(&self, key: &str, input: Input) -> Result<()> {
         let action = input.action;
         let (name, id) = key.split_once(':').context("Missing thread.")?;
         let local = {

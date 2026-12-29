@@ -83,7 +83,6 @@ impl Host {
                 let (tx, rx) = watch::channel(None);
                 receipts.insert(request.clone(), (Instant::now(), rx.clone()));
                 let host = self.clone();
-                let request = request.clone();
                 tokio::spawn(async move {
                     let result = host.send(input, &request).await.map_err(|e| e.to_string());
                     tx.send_replace(Some(result));

@@ -43,16 +43,11 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Chat
 
-- **All chats** shows one card per chat. The title comes first, followed by the provider icon and project. Compact cards show up to two lines of the latest reply. A pulsing dot marks ongoing work and a steady dot marks unread replies.
-- Select a card to mark it read and see the latest exchange. Tap its title for full history or your message to expand the request and attachments. **Close** returns to your draft.
-- The blue border and empty composer show the reply destination. Scrolling, sending and incoming replies keep it selected. Swipe right on a compact card to focus the composer. Enter sends and Shift+Enter starts a new line.
-- Type a project name for recent chats or `@title` to search. Tap a suggestion or use the arrow keys and Enter to select a chat.
-- Tap **Chats** for recent conversations, drafts and call controls. Use **Search** or Cmd/Ctrl+K to search. Tap the model to change Codex settings for that chat. Claude details are read-only.
-- With an empty input, tap **New chat** to reuse the current project and provider. Tap the project on the blank screen to change either or the back arrow to return to All chats. Unconfigured folders open the project picker.
-- Use **Settings** to pin a chat. Pins use Codex’s Pinned section and Claude Code’s `pinned` session tag.
-- Expand **Working** for earlier updates or **Worked for** after the reply arrives. Tap the square in the top-right corner to stop that chat without switching the reply destination. Tap a queued message to edit it, use the arrow to steer, or **×** to dismiss.
-- Send `/goal` followed by an objective. The footer below the reply shows the goal first, then queued follow-ups. Use `/goal` alone to check its status.
-- **Attach** accepts one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. The selected card shows images, GIFs, video and audio from the latest turn. Remote media loads on request. Reload the chat to renew local file links after an hour.
+- Select a card to reply. The blue border marks the destination until you select another chat. Tap the title for history or expand your message to see the full request.
+- Open **Chats** or press Cmd/Ctrl+K to search. Type a project name or `@title` in the composer for suggestions. **New chat** reuses the current project and provider.
+- Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn.
+- Send `/goal` with an objective to set a goal or alone to check its status.
+- Attach one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. Remote media loads on request.
 
 ## Voice
 

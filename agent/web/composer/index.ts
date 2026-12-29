@@ -5,7 +5,8 @@ import { api } from '../connection'
 import type { Route, Row, Thread } from '../chats/types'
 import { projectLabel } from '../chats/labels'
 import { deliver, sharedFile } from '../delivery'
-import { bindSession, changeRoute, currentDraft, finishSend, inTimeline, restoreFile, saveDraft, switchDraft } from './drafts'
+import { changeRoute, currentDraft, finishSend, inTimeline, switchDraft } from './drafts'
+import { restoreFile, saveDraft } from './storage'
 import { capture, endCall, type Mode } from '../voice'
 import { $, button, icon, toast, dialog } from '../ui'
 
@@ -15,27 +16,25 @@ export const call = button('Start voice call', () => void voice('call'), Phone)
 call.append('Call')
 const mic = $<HTMLButtonElement>('#mic'),
   send = $<HTMLButtonElement>('#send')
-const files = attachments(changed)
+const files = attachments(refresh)
 let targetChanged: () => void
 let draftChanged: () => void
 export function newChatRoute() {
-  return currentDraft().route
+  return currentDraft().message.route
 }
 export function selectedSession() {
-  return currentDraft().session
+  return currentDraft().message.session
 }
 function refresh() {
-  const draft = currentDraft()
-  send.hidden = !draft.text.trim() && !draft.file
+  const { message, sending } = currentDraft()
+  send.hidden = !message.text.trim() && !message.file
   mic.hidden = !send.hidden
-  send.disabled = !!draft.sending
+  send.disabled = !!sending
   saveDraft()
   draftChanged()
 }
 function changed() {
-  const draft = currentDraft()
-  draft.request = undefined
-  draft.text = text.value
+  currentDraft().edit({ text: text.value })
   refresh()
 }
 function openDraft(target?: Route) {
@@ -45,13 +44,12 @@ function openDraft(target?: Route) {
   targetChanged()
 }
 function showDraft() {
-  const draft = currentDraft()
-  text.value = draft.text
+  text.value = currentDraft().message.text
   files.renderFile()
   refresh()
 }
 export function followChat(row?: Row, fallback?: Thread) {
-  const draft = currentDraft()
+  const draft = currentDraft().message
   call.hidden = draft.route ? !draft.route.provider.startsWith('codex') : row?.codex === false
   call.disabled = row?.state === 'working' || row?.state === 'reconnecting'
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
@@ -63,7 +61,7 @@ export function followChat(row?: Row, fallback?: Thread) {
   text.placeholder = label + '…'
   text.ariaLabel = text.title = label
   if (row && !draft.session && !draft.route) {
-    draft.session = row.session
+    currentDraft().bindSession(row.session)
     saveDraft()
   }
 }
@@ -76,10 +74,8 @@ export function replyTo(session: string, { clearText = false, focus = true } = {
     switchDraft()
     showDraft()
   }
-  const draft = currentDraft()
-  draft.session = session
-  draft.request = undefined
-  if (clearText) draft.text = text.value = ''
+  if (clearText) text.value = ''
+  currentDraft().edit({ session, text: text.value })
   refresh()
   targetChanged()
   if (focus) text.focus({ preventScroll: true })
@@ -96,18 +92,17 @@ export function changeProject(route: Route) {
 }
 async function submit() {
   const owner = currentDraft()
-  if (owner.sending || (!owner.text.trim() && !owner.file)) return
-  owner.request ??= crypto.randomUUID()
-  owner.sending = owner.request
+  const sent = owner.beginSend()
+  if (!sent) return
   refresh()
-  const { text: prompt, file, route, session, request } = owner
+  const { text: prompt, file, route, session, request } = sent
   const fields = { text: prompt.trim(), route, session }
   try {
     const shared = file ? await sharedFile(file) : undefined
     const result = await deliver({ ...fields, shared }, request)
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
-    if (owner.request !== request && result.route) return
-    const visible = finishSend(owner, result.session || session, { text: prompt, file })
+    if (owner.message.request !== request && result.route) return
+    const visible = finishSend(owner, result.session || session, sent)
     if (!visible) return
     if (result.route) return newChat(result.route)
     showDraft()
@@ -119,7 +114,7 @@ async function submit() {
       !(e instanceof DOMException) &&
       !(e instanceof Error && e.message.startsWith('Delivery unconfirmed'))
     )
-      owner.request = undefined
+      owner.clearRequest()
   } finally {
     if (owner.sending) {
       owner.sending = undefined
@@ -135,20 +130,19 @@ async function voice(mode: Mode) {
   draftChanged()
   try {
     const result = await capture(mode, {
-      session: owner.session,
-      route: owner.route,
+      session: owner.message.session,
+      route: owner.message.route,
       onStart(session) {
-        bindSession(owner, session)
+        owner.bindSession(session)
         saveDraft()
         targetChanged()
       },
     })
     if (!result) return
     if (result instanceof File) return files.attach(result, owner)
-    owner.text = [owner.text.trimEnd(), result.text].filter(Boolean).join(' ')
-    owner.request = undefined
+    owner.edit({ text: [owner.message.text.trimEnd(), result.text].filter(Boolean).join(' ') })
     if (currentDraft() !== owner) return toast('Dictation saved in the original chat.')
-    text.value = owner.text
+    text.value = owner.message.text
     refresh()
     if (result.send) await submit()
   } catch (error) {
@@ -186,7 +180,7 @@ export async function initComposer(share: string | null, onTarget: () => void, o
     draftChanged()
   }
   if (owner !== currentDraft()) return
-  if (owner.file) showDraft()
+  if (owner.message.file) showDraft()
   const shared = await sharedDraft(share)
   if (shared && owner === currentDraft()) {
     text.value = [text.value, shared.text, shared.url].filter(Boolean).join('\n')

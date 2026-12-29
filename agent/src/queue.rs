@@ -156,8 +156,7 @@ impl Host {
         Ok(())
     }
 
-    pub async fn change_queue(&self, cmd: Input) -> Result<()> {
-        let key = cmd.key.as_str();
+    pub async fn change_queue(&self, key: &str, cmd: Input) -> Result<()> {
         let _guard = self.lock(format!("queue:{key}"))?;
         if cmd.action == Action::DismissSteer {
             return self.discard(key, cmd.recovery_id.as_deref().context("Missing message.")?);

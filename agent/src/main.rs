@@ -43,29 +43,33 @@ impl std::error::Error for Missing {}
 
 #[tokio::main(worker_threads = 2)]
 async fn main() -> Result<()> {
-    let args: Vec<_> = env::args().skip(1).collect();
-    let tailscale = args.iter().any(|s| s == "--tailscale");
-    let target = args.get(1).map(String::as_str);
     const USAGE: &str = "Use agent start [--tailscale], stop, status, pair [--tailscale|revoke], serve, voice [thread-id] or mock.";
-    if matches!(args.first().map(String::as_str), Some("--help" | "-h")) {
+    let args: Vec<_> = env::args().skip(1).collect();
+    let command = args.first().map(String::as_str);
+    if matches!(command, Some("--help" | "-h")) {
         println!("{USAGE}");
         return Ok(());
     }
-    if args.len() > 2
-        || target.is_some()
-            && args[0] != "voice"
-            && !(matches!(args[0].as_str(), "serve" | "start" | "pair") && tailscale
-                || args[0] == "pair" && target == Some("revoke"))
-    {
-        bail!(USAGE)
-    }
+    let option = match args.as_slice() {
+        [] | [_] => None,
+        [_, value] => Some(value.as_str()),
+        _ => bail!(USAGE),
+    };
     let home = env::home_dir().context("Missing home directory.")?;
-    match args.first().map(String::as_str) {
-        Some("pair") => Access::new(&home)?.print_link(target).await,
-        Some("start" | "stop" | "status") => service::manage(&home, &args),
-        Some("voice") => voice::cli(home, target).await,
-        Some("mock") => mock::run().await,
-        None | Some("--tailscale") | Some("serve") => service::serve(home, tailscale).await,
+    match (command, option) {
+        (Some("pair"), None | Some("--tailscale" | "revoke")) => {
+            Access::new(&home)?.print_link(option).await
+        }
+        (Some(action @ ("start" | "stop" | "status")), None) => {
+            service::manage(&home, action, false)
+        }
+        (Some("start"), Some("--tailscale")) => service::manage(&home, "start", true),
+        (Some("voice"), thread) => voice::cli(home, thread).await,
+        (Some("mock"), None) => mock::run().await,
+        (None | Some("serve"), None) => service::serve(home, false).await,
+        (Some("--tailscale"), None) | (Some("serve"), Some("--tailscale")) => {
+            service::serve(home, true).await
+        }
         _ => bail!(USAGE),
     }
 }

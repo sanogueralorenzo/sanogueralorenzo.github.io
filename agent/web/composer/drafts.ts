@@ -1,19 +1,44 @@
-import { toast } from '../ui'
 import type { Route } from '../chats/types'
 
-type Draft = {
+type Message = Readonly<{
   text: string
   session?: string
   route?: Route
-  picking?: boolean
   file?: File
   request?: string
+}>
+
+class Draft {
+  constructor(public message: Message) {}
+  picking?: boolean
   sending?: string
   recording?: boolean
+
+  edit(changes: Partial<Omit<Message, 'request'>>) {
+    this.message = { ...this.message, ...changes, request: undefined }
+  }
+
+  bindSession(session: string) {
+    this.message = { ...this.message, session, route: undefined }
+  }
+
+  clearRequest() {
+    this.message = { ...this.message, request: undefined }
+  }
+
+  beginSend() {
+    const { text, file } = this.message
+    if (this.sending || (!text.trim() && !file)) return
+    const request = this.message.request ?? crypto.randomUUID()
+    const sent = { ...this.message, request } as const
+    this.message = sent
+    this.sending = request
+    return sent
+  }
 }
 
 const parked = new Map<string, Draft>()
-let draft: Draft = JSON.parse(localStorage.draft || '{"text":""}')
+let draft = new Draft(JSON.parse(localStorage.draft || '{"text":""}'))
 
 export function currentDraft() {
   return draft
@@ -23,12 +48,12 @@ function routeKey(route: Route) {
   return `new:${route.provider}/${route.project}`
 }
 
-function destination({ route, session }: Draft) {
-  return route ? routeKey(route) : session
+export function destination({ route, session }: Message) {
+  return route ? routeKey(route) : session ?? ''
 }
 
 export function inTimeline() {
-  return !draft.route
+  return !draft.message.route
 }
 
 function slot(route?: Route) {
@@ -36,103 +61,60 @@ function slot(route?: Route) {
 }
 
 function unsent(d: Draft) {
-  return !!(d.text || d.file || d.picking || d.recording || d.sending)
+  return !!(d.message.text || d.message.file || d.picking || d.recording || d.sending)
 }
 
 export function switchDraft(route?: Route) {
-  if ((route && draft.session) || unsent(draft)) parked.set(slot(draft.route), draft)
+  if ((route && draft.message.session) || unsent(draft)) parked.set(slot(draft.message.route), draft)
   const key = slot(route)
-  draft = parked.get(key) ?? { route, text: '' }
+  draft = parked.get(key) ?? new Draft({ route, text: '' })
   parked.delete(key)
 }
 
-export function bindSession(owner: Draft, session?: string) {
-  owner.session = session
-  owner.route = undefined
-}
-
 export function hasDraft(session: string) {
-  const entry = draft.session === session ? draft : parked.get('all')
+  const entry = draft.message.session === session ? draft.message : parked.get('all')?.message
   return entry?.session === session && !!(entry.text || entry.file)
 }
 
 export function newDrafts() {
-  return Array.from(parked.values()).flatMap(({ route, text, file }) => {
+  return Array.from(parked.values()).flatMap(({ message: { route, text, file } }) => {
     const label = text.trim().slice(0, 100) || file?.name
     return route && label ? [{ route, label }] : []
   })
 }
 
 export function changeRoute(route: Route) {
-  if (!draft.route || draft.sending) throw Error('Wait for the message to finish sending.')
+  if (!draft.message.route || draft.sending) throw Error('Wait for the message to finish sending.')
   if (!unsent(draft)) return switchDraft(route)
   if (parked.has(routeKey(route)))
     throw Error('That destination already has a draft. Open it in Chats.')
-  draft.route = route
-  draft.request = undefined
+  draft.edit({ route })
 }
 
 export function hasParkedDrafts() {
   return [...parked.values()].some(unsent)
 }
 
-export function finishSend(owner: Draft, session: string | undefined, sent: Pick<Draft, 'text' | 'file'>) {
+export function finishSend(owner: Draft, session: string | undefined, sent: Message) {
   const visible = owner === draft
-  const key = slot(owner.route)
-  if (owner.text === sent.text) owner.text = ''
-  if (owner.file === sent.file) owner.file = undefined
-  owner.request = undefined
+  const { route, text, file } = owner.message
+  const key = slot(route)
+  owner.edit({
+    text: text === sent.text ? '' : text,
+    file: file === sent.file ? undefined : file,
+  })
   owner.sending = undefined
   if (!unsent(owner)) {
     if (parked.get(key) === owner) parked.delete(key)
-    if (visible && (owner.route || parked.has('all'))) {
+    if (visible && (route || parked.has('all'))) {
       switchDraft()
-      if (!unsent(draft) && session) draft.session = session
+      if (!unsent(draft) && session) draft.bindSession(session)
       return true
     }
-  } else if (owner.route && session) {
+  } else if (route && session) {
     if (parked.get(key) === owner) parked.delete(key)
-    owner.route = undefined
     if (!visible) parked.set('all', owner)
   }
-  if (session) owner.session = session
+  if (session) owner.bindSession(session)
   return visible
-}
-
-let cached: { file: File; chat: string } | undefined
-let saving = Promise.resolve()
-export async function restoreFile() {
-  if (!window.caches) return
-  const owner = draft
-  const response = await (await caches.open('draft')).match('/file')
-  if (!response || response.headers.get('X-Chat') !== (destination(owner) || '')) return
-  const blob = await response.blob()
-  if (draft === owner && !owner.file) {
-    owner.file = new File([blob], decodeURIComponent(response.headers.get('X-Name')!), { type: blob.type })
-    cached = { file: owner.file, chat: destination(owner) || '' }
-  }
-}
-
-export function saveDraft() {
-  const { text, session, route, request, file } = draft
-  localStorage.draft = JSON.stringify({ text, session, route, request })
-  if (!window.caches) return
-  const chat = destination(draft) || ''
-  if (cached?.file === file && (!file || cached?.chat === chat)) return
-  const pending = file && { file, chat }
-  cached = pending
-  saving = saving.then(async () => {
-    const cache = await caches.open('draft')
-    if (cached !== pending) return
-    if (!pending) {
-      await cache.delete('/file')
-      return
-    }
-    const { file, chat } = pending
-    await cache.put('/file', new Response(file, {
-      headers: { 'Content-Type': file.type, 'X-Name': encodeURIComponent(file.name), 'X-Chat': chat },
-    }))
-  }).catch(() => {
-    if (file && cached === pending) toast('Keep this tab open. The attachment could not be saved.')
-  })
 }

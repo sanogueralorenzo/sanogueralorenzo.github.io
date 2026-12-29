@@ -85,53 +85,50 @@ pub struct Input {
 }
 
 impl Host {
-    pub async fn handle(self: &Arc<Self>, mut input: Input) -> Result<Reply> {
+    fn active_session(&self, id: &str) -> Result<String> {
+        let store = self.store.lock();
+        let row = store.feed.rows.get(id).context("Request unavailable.")?;
+        ensure!(
+            store.feed.latest.get(&row.key) == Some(&row.id),
+            "This action is no longer available."
+        );
+        Ok(row.key.clone())
+    }
+
+    pub async fn handle(self: &Arc<Self>, input: Input) -> Result<Reply> {
         if input.action == Action::Draft {
-            let _guard = self.access.lock()?;
-            let path = self.access.0.join("unsent-draft.txt");
-            let draft = if path.exists() {
-                std::fs::read_to_string(&path)?
-            } else {
-                String::new()
-            };
-            if input.allow && !draft.is_empty() && draft == input.text {
-                std::fs::remove_file(path)?;
-            }
-            return Ok(Reply::Text { text: draft });
+            let consumed = input.allow.then_some(input.text.as_str());
+            return Ok(Reply::Text {
+                text: self.access.imported_draft(consumed)?,
+            });
         }
-        if !matches!(input.action, Action::Send | Action::Receipt) {
-            let store = self.store.lock();
-            let row = store
-                .feed
-                .rows
-                .get(&input.key)
-                .context("Request unavailable.")?;
-            ensure!(
-                store.feed.latest.get(&row.key) == Some(&row.id),
-                "This action is no longer available."
-            );
-            input.key = row.key.clone();
+        if matches!(input.action, Action::Send | Action::Receipt) {
+            return self.deliver(input).await.map(Reply::Delivery);
         }
+        let key = self.active_session(&input.key)?;
         match input.action {
-            Action::Send | Action::Queue | Action::Receipt => {
-                return self.deliver(input).await.map(Reply::Delivery);
+            Action::Queue => {
+                return self
+                    .deliver(Input { key, ..input })
+                    .await
+                    .map(Reply::Delivery);
             }
-            Action::Models => return self.models(&input.key, None).await,
+            Action::Models => return self.models(&key, None).await,
             Action::SetModel => {
                 let settings = input
                     .settings
                     .filter(|s| s.model.is_some() || s.effort.is_some())
                     .context("Choose a model or reasoning effort.")?;
-                return self.models(&input.key, Some(settings)).await;
+                return self.models(&key, Some(settings)).await;
             }
             Action::EditQueued | Action::RemoveQueued | Action::Steer | Action::DismissSteer => {
                 let host = self.clone();
-                tokio::spawn(async move { host.change_queue(input).await }).await??;
+                tokio::spawn(async move { host.change_queue(&key, input).await }).await??;
             }
             Action::PauseGoal | Action::ResumeGoal | Action::EditGoal | Action::ClearGoal => {
                 let goal = self
                     .change_goal(
-                        &input.key,
+                        &key,
                         input.action,
                         &input.text,
                         input.expected_goal.as_ref(),
@@ -141,7 +138,7 @@ impl Host {
             }
             Action::MarkRead => {
                 self.mark_read(
-                    &input.key,
+                    &key,
                     input
                         .expected_revision
                         .as_deref()
@@ -149,7 +146,7 @@ impl Host {
                 )
                 .await?
             }
-            Action::Stop | Action::Approve => self.control(input).await?,
+            Action::Stop | Action::Approve => self.control(&key, input).await?,
             _ => bail!("This action is no longer available."),
         }
         Ok(Reply::Empty {})

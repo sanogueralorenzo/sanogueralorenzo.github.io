@@ -117,7 +117,7 @@ impl Config {
             None => home.clone(),
         };
         let mut commands = IndexMap::new();
-        for (label, agent) in cfg.commands {
+        for (label, agent) in &cfg.commands {
             ensure!(
                 matches!(agent.as_str(), "codex" | "claude"),
                 "Unknown agent: {agent}"
@@ -160,11 +160,12 @@ impl Config {
                 },
             );
         }
-        let base_commands = commands.clone();
-        for (label, mut homes) in cfg.instances {
+        for (label, homes) in cfg.instances {
             let name = alias(&label)?;
-            homes.shift_remove("defaultCommand");
             for (agent, value) in homes {
+                if agent == "defaultCommand" {
+                    continue;
+                }
                 ensure!(
                     matches!(agent.as_str(), "codex" | "claude"),
                     "Unknown agent: {agent}"
@@ -179,11 +180,11 @@ impl Config {
                     "Duplicate CLI home for {label}"
                 );
                 let provider = format!("{agent}-{name}");
-                for (command, base) in &base_commands {
+                for (command, base) in &cfg.commands {
                     if base != &agent {
                         continue;
                     }
-                    let label = format!("{command}-{name}");
+                    let label = format!("{command}-{name}").to_ascii_lowercase();
                     ensure!(
                         commands.insert(label.clone(), provider.clone()).is_none(),
                         "Duplicate command: {label}"

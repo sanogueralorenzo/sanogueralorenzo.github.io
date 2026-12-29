@@ -43,10 +43,10 @@ fn running(access: &Access) -> Result<Option<u32>> {
     }
 }
 
-pub fn manage(home: &Path, args: &[String]) -> Result<()> {
+pub fn manage(home: &Path, action: &str, tailscale: bool) -> Result<()> {
     let access = Access::new(home)?;
     let pid = running(&access)?;
-    match (args[0].as_str(), pid) {
+    match (action, pid) {
         ("start", None) => {
             let path = access.0.join("host.log");
             let log = File::options()
@@ -56,7 +56,7 @@ pub fn manage(home: &Path, args: &[String]) -> Result<()> {
                 .open(&path)?;
             let mut child = Command::new(env::current_exe()?)
                 .arg("serve")
-                .args(&args[1..])
+                .args(tailscale.then_some("--tailscale"))
                 .process_group(0)
                 .stdin(Stdio::null())
                 .stdout(log.try_clone()?)
@@ -67,7 +67,7 @@ pub fn manage(home: &Path, args: &[String]) -> Result<()> {
                     break;
                 }
                 if running(&access)? == Some(child.id()) {
-                    if args.len() > 1 {
+                    if tailscale {
                         println!(
                             "Agent started locally. Run agent pair --tailscale when connected."
                         );
@@ -96,7 +96,7 @@ pub fn manage(home: &Path, args: &[String]) -> Result<()> {
             }
             bail!("Agent is still stopping.")
         }
-        ("start", Some(_)) if args.len() > 1 => {
+        ("start", Some(_)) if tailscale => {
             bail!("Stop Agent before changing network settings.")
         }
         (_, Some(pid)) => println!("Agent is running on http://127.0.0.1:4188 (PID {pid})."),

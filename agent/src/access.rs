@@ -97,6 +97,20 @@ impl Access {
             Err(e) => Err(e.into()),
         }
     }
+    pub fn imported_draft(&self, consumed: Option<&str>) -> Result<String> {
+        let _guard = self.lock()?;
+        let path = self.0.join("unsent-draft.txt");
+        let draft = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(String::new()),
+            Err(error) => return Err(error.into()),
+        };
+        if !draft.is_empty() && consumed == Some(draft.as_str()) {
+            fs::remove_file(path)?;
+        }
+        Ok(draft)
+    }
+
     pub fn invite(&self) -> Result<String> {
         let _lock = self.lock()?;
         let code = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 12]>());
