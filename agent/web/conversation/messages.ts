@@ -33,6 +33,8 @@ export function message(row: Row, { parent, prior, previous, sameAnswer, readOnl
     article.append(previous?.querySelector(':scope > .prior-reply') || previousReply(row, prior))
   }
   appendPrompt(article, row, parent, previous)
+  const activity = previous?.querySelector(':scope > #activity')
+  if (activity) article.append(activity)
   const working = row.state === 'working' && (!approval || !!row.progress)
   appendProgress(article, row, previous)
   if (working || answer || row.images.includes('generated')) {
@@ -81,8 +83,6 @@ export function message(row: Row, { parent, prior, previous, sameAnswer, readOnl
     article.append(panel)
   }
   if (!previous) return article
-  const activity = previous.querySelector(':scope > #activity')
-  if (activity) article.prepend(activity)
   previous.replaceChildren(...article.childNodes)
   return previous
 }

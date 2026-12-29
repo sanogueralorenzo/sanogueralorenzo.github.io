@@ -48,5 +48,7 @@ export function renderActivity(current?: Row, activity?: Activity) {
   const lines = goal ? [goalControls(current.id, goal)] : []
   for (const item of queue || []) lines.push(queueLine(current, item))
   panel.replaceChildren(...lines)
-  article.prepend(panel)
+  if (panel.parentElement !== article) {
+    article.insertBefore(panel, article.querySelector(':scope > :not(.prior-reply, .prompt, .prompt-media)'))
+  }
 }
