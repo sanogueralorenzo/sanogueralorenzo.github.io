@@ -4,6 +4,7 @@ import { $, button, el } from '../ui'
 import { dictateTo } from '../voice/card'
 import { archive } from './archive'
 
+const duration = 300
 const deadZone = 9
 const threshold = 120
 const fullCover = threshold * 0.9
@@ -13,7 +14,7 @@ const motion = matchMedia('(prefers-reduced-motion: no-preference)')
 export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
   const name = row.title || row.project
   const mic = button('Dictate to ' + name, () => dictateTo(row), Mic)
-  const box = button('Archive ' + name, () => archive(row), Archive)
+  const box = button('Archive ' + name, () => archive(row, card, motion.matches ? duration : 0), Archive)
   box.disabled = row.state === 'working' || row.state === 'reconnecting'
   mic.className = 'card-mic'
   box.className = 'card-archive'
@@ -90,7 +91,7 @@ function feedback(card: HTMLElement, mic: HTMLButtonElement, box: HTMLButtonElem
         ? layer.animate([
             { opacity: 1, offset: 0.4, easing: 'cubic-bezier(0.4, 0, 0.4, 1)' },
             { opacity: 0 },
-          ], { duration: 350, fill: 'forwards' })
+          ], { duration, fill: 'forwards' })
         : overlay.animate({ translate: action === mic ? '-100%' : '100%' }, { duration: 150, easing: ease, fill: 'forwards' })
       animation.onfinish = remove
     } else remove()

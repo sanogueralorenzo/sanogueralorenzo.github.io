@@ -34,7 +34,10 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
   opacity: 1;
 }
 .bubble[inert] {
-  background: transparent;
+  overflow: hidden;
+}
+.bubble[inert]:has(> .swipe-feedback) > :not(.swipe-feedback) {
+  visibility: hidden;
 }
 .swiping > :not(.swipe-feedback) {
   opacity: 0.35;
@@ -92,16 +95,17 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive) {
   color: var(--paper);
 }
 .archive-notice {
-  grid-area: 1 / 1;
-  margin: 2px 0 8px;
-  justify-self: center;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  translate: -50% 0;
+  max-width: calc(100% - 128px);
   display: flex;
   align-items: center;
   gap: 4px;
   border-radius: 24px;
   padding: 2px 6px 2px 14px;
   width: max-content;
-  max-width: calc(100% - 48px);
   font-size: var(--label);
   color: var(--ink);
   background: light-dark(var(--paper), #242b34);

@@ -14,20 +14,6 @@ function sameHeading(a: Card, b: Card) {
     a.state === b.state && a.turn === b.turn && a.canStop === b.canStop
 }
 
-function removeCard(node: HTMLElement) {
-  const feedback = node.querySelector(':scope > .swipe-feedback')
-  const fade = feedback?.getAnimations()[0]
-  if (!feedback || !fade) return node.remove()
-  node.inert = true
-  node.style.height = node.getBoundingClientRect().height + 'px'
-  node.className = 'bubble'
-  node.replaceChildren(feedback)
-  fade.addEventListener('finish', () => {
-    node.remove()
-    showConversation()
-  }, { once: true })
-}
-
 export function timeline(openHistory: () => void) {
   const root = $('#timeline')
   const entries = new Map<string, Entry>()
@@ -87,11 +73,8 @@ export function timeline(openHistory: () => void) {
     const cards = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
     showAccounts(cards)
-    let next = root.firstElementChild
-    for (const { node } of cards) {
-      while (next?.hasAttribute('inert')) next = next.nextElementSibling
-      if (next !== node) root.insertBefore(node, next)
-      next = node.nextElementSibling
+    for (const [index, { node }] of cards.entries()) {
+      if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null)
     }
     root.hidden = false
     showConversation()
@@ -110,7 +93,7 @@ export function timeline(openHistory: () => void) {
       const keep = new Set(timeline.ids)
       for (const [session, entry] of entries) {
         if (keep.has(entry.row.id)) continue
-        removeCard(entry.node)
+        entry.node.remove()
         entries.delete(session)
       }
     }
