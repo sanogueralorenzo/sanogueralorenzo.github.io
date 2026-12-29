@@ -19,10 +19,12 @@ export function waveform(stream: MediaStream, canvas: HTMLCanvasElement) {
     if (canvas.width !== width) canvas.width = width
     pen.clearRect(0, 0, width, canvas.height)
     pen.fillStyle = color
+    pen.beginPath()
     for (let i = 0; i < levels.length && i * 10 < width; i++) {
-      const height = 4 + levels[levels.length - i - 1] * 46
-      pen.fillRect(width - i * 10 - 4, (canvas.height - height) / 2, 4, height)
+      const height = 5 + levels[levels.length - i - 1] * 39
+      pen.roundRect(width - i * 10 - 5, (canvas.height - height) / 2, 5, height, 2.5)
     }
+    pen.fill()
   }, 60)
   return () => {
     clearInterval(timer)

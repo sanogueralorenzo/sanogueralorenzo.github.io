@@ -1,8 +1,8 @@
-import { $, el } from '../ui'
+import { $ } from '../ui'
 import { call, type CallTarget } from './call'
-import { record } from './record'
+import { record, type Recording } from './record'
 
-type Capture = ({ mode: 'call' } & CallTarget) | { mode: 'dictate' | 'attach'; destination?: string }
+type Capture = ({ mode: 'call' } & CallTarget) | Recording
 export type Mode = Capture['mode']
 let active: { mode: Mode; controller: AbortController } | undefined
 
@@ -22,13 +22,10 @@ export async function capture(target: Capture) {
   active = { mode, controller }
   const bar = $('#record')
   const compose = $('#compose')
-  const label = mode !== 'call' && target.destination ? el('div', 'dictation-target', target.destination) : null
-  if (label) bar.before(label)
   compose.hidden = true
   bar.hidden = false
   signal.onabort = () => {
     active = undefined
-    label?.remove()
     bar.hidden = true
     bar.replaceChildren()
     compose.hidden = false
@@ -38,7 +35,7 @@ export async function capture(target: Capture) {
     if (capturing) controller.abort()
   }
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !document.querySelector(':modal')) hide()
+    if (event.key === 'Escape' && !document.querySelector(':modal')) controller.abort()
   }, { signal })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && mode !== 'call') hide()
@@ -46,7 +43,7 @@ export async function capture(target: Capture) {
   window.addEventListener('pagehide', hide, { signal })
   try {
     if (mode === 'call') return await call(target, bar, controller)
-    return await record(mode, bar, controller, () => {
+    return await record(target, bar, controller, () => {
       capturing = false
     })
   } catch (error) {

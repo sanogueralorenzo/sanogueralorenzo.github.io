@@ -5,24 +5,55 @@
   padding-inline: 13px;
 }
 #record {
-  min-height: 36px;
+  min-height: var(--hit);
 }
-.dictation-target {
-  padding: 4px 14px 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--caption);
-  color: var(--sub);
-}
-#composer:has(.dictation-target) #file {
+#composer:has(#record:not([hidden])) #file {
   display: none;
+}
+.record-status {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-right: calc(var(--hit) + 6px);
+  color: var(--sub);
+  font-size: var(--label);
+  font-weight: 500;
+}
+.record-status svg {
+  stroke-width: 2;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record-status,
+  #record canvas {
+    animation: voice-in 160ms ease-out;
+  }
+  .record-status path {
+    transform-origin: center;
+    animation: voice-level 800ms ease-in-out infinite alternate;
+  }
+  .record-status path:nth-child(even) {
+    animation-delay: -800ms;
+  }
+  .record-status path:nth-child(3n) {
+    animation-delay: -400ms;
+  }
+}
+@keyframes voice-in {
+  from { opacity: 0; }
+}
+@keyframes voice-level {
+  from { transform: scaleY(0.38); }
+  to { transform: scaleY(1.1); }
 }
 #record canvas {
   min-width: 0;
   flex: 1;
   width: 0;
   height: 26px;
+  mask: linear-gradient(to right, transparent, black 16%);
   color: var(--accent);
 }
 #dock:has(.hangup) {
@@ -32,21 +63,18 @@
 #composer:has(.hangup) {
   align-self: center;
 }
-#composer:has(.hangup) #file {
-  display: none;
-}
 #record:has(.hangup) {
   display: grid;
   grid-template-columns: repeat(4, var(--hit));
   gap: 12px;
   padding-inline: 4px;
 }
-#record [role=status] {
+#record:has(.hangup) [role=status] {
   grid-column: 1 / -2;
   display: grid;
   place-items: center;
 }
-#record [role=status]::before {
+#record:has(.hangup) [role=status]::before {
   margin: 0;
 }
 #record [aria-pressed=true] {
@@ -66,6 +94,8 @@
   color: white;
 }
 #record time {
-  font-size: var(--label);
+  color: var(--sub);
+  font-size: 13px;
+  margin-inline: 4px;
   font-variant-numeric: tabular-nums;
 }
