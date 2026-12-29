@@ -1,4 +1,5 @@
 mod defaults;
+mod shortcuts;
 use anyhow::{Context, Result, ensure};
 pub use defaults::DefaultChange;
 use indexmap::IndexMap;
@@ -239,23 +240,6 @@ impl Config {
                 .context("Select an available project.")?
         };
         Ok((provider, folder))
-    }
-
-    pub fn shortcut<'a>(&self, text: &'a str) -> Option<(Route, &'a str)> {
-        let (command, rest) = text.trim().split_once(char::is_whitespace)?;
-        let provider = self.commands.get(&command.to_ascii_lowercase())?;
-        let rest = rest.trim_start();
-        let (project, prompt) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
-        let project = match project.to_ascii_lowercase() {
-            name if self.projects.contains_key(&name) => name,
-            name if name == "home" => "~".to_owned(),
-            _ => return None,
-        };
-        let route = Route {
-            provider: provider.clone(),
-            project,
-        };
-        Some((route, prompt.trim_start()))
     }
 
     pub fn project_label<'a>(&'a self, cwd: &'a str) -> (&'a str, bool) {

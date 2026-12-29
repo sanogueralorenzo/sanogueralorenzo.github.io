@@ -104,7 +104,7 @@ impl Host {
         let (target, destination, text) = match &input.route {
             Some(route) => (Target::default(), Some(self.config.resolve(route)?), text),
             None if input.key.is_empty()
-                && let Some((route, prompt)) = self.config.shortcut(text) =>
+                && let Some((route, prompt)) = self.shortcut(text) =>
             {
                 if prompt.is_empty() && input.shared.is_none() {
                     return Ok(Delivery::Route { route });

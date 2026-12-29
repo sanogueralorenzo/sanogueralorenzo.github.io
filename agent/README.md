@@ -39,7 +39,7 @@ Edit `~/.agent/config.json` and restart Agent. Sign in to each CLI account you c
 }
 ```
 
-Send `chat home` to open a blank chat in your home folder, `claude mobile fix login` to start with “fix login”, or `chat-work mobile` to use the work account. Other messages go to the displayed reply destination. With no current chat, Agent uses the configured defaults.
+In the main composer, send `chat` to open Codex in your default project, `chat home` for your home folder, or `chat-work mobile` for the work account. Dictating “Claude, mobile. Fix login!” sends only “Fix login!” to Claude in mobile. Card dictation and explicitly chosen new chats keep their destination.
 
 ## Chat
 
