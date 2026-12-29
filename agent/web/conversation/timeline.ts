@@ -5,12 +5,11 @@ import { followIncoming } from '../composer'
 import { inTimeline } from '../composer/drafts'
 import { api } from '../connection'
 import { $, button, dialog, el } from '../ui'
-import { compactReplies } from './replies'
 import { showConversation } from './index'
 import { followLatest, updateScroll } from './scroll'
 import { updateProgress, withProgress, type Progress } from './progress'
 import { message, sameAnswer } from './messages'
-import { groupTurns, heading, type Entry } from './bubbles'
+import { groupTurns, type Entry } from './bubbles'
 
 function content(row: Row, body: Row) {
   const { text, quote, answer, file, uploadExtension, images, steers, deferred } = body
@@ -30,12 +29,17 @@ export function timeline() {
     if (document.hidden || document.querySelector(':modal') || !inTimeline()) return
     const bounds = main.getBoundingClientRect()
     let incoming: Row | undefined
-    for (const { row, response } of entries.values()) {
+    for (const { row, response, header } of entries.values()) {
       if (row.deferred) continue
       const collapsed = response.closest('.earlier-turns:not([open])')
       const rect = (collapsed?.nextElementSibling ?? response).getBoundingClientRect()
       if (!rect.height || rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue
-      if (!collapsed && latest.get(row.session) === row.id) markVisibleRead(row)
+      if (!collapsed && latest.get(row.session) === row.id &&
+          !response.querySelector(':scope > .reply-preview[aria-expanded=false]')) {
+        markVisibleRead(row)
+        const unread = header?.querySelector<HTMLElement>('.card-status:not(.busy, [hidden])')
+        if (unread) unread.hidden = true
+      }
       if (row.state === 'ready' && (row.answer || row.images.includes('generated')) &&
           (!incoming || (row.completed ?? row.created) > (incoming.completed ?? incoming.created))) incoming = row
     }
@@ -46,6 +50,12 @@ export function timeline() {
   }
   main.addEventListener('scroll', schedule, { passive: true })
   root.addEventListener('toggle', schedule, true)
+  root.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('.reply-preview')) {
+      updateScroll()
+      schedule()
+    }
+  })
   dialog.addEventListener('close', schedule)
   document.addEventListener('visibilitychange', schedule)
   new ResizeObserver(schedule).observe(main)
@@ -95,7 +105,7 @@ export function timeline() {
       sameAnswer: same,
     })
     if (old?.row.deferred) nearby.unobserve(response)
-    const entry = { row, response, header: heading(row) }
+    const entry = { row, response }
     entries.set(row.id, entry)
     if (row.deferred) {
       const loading = el('div', 'pending')
@@ -118,17 +128,16 @@ export function timeline() {
     const turns = Array.from(entries.values()).sort(({ row: a }, { row: b }) =>
       (a.completed ?? a.created) - (b.completed ?? b.created))
     groupTurns(root, turns, latest)
-    compactReplies(root)
     showConversation()
     const last = turns.at(-1)?.response
-    const newest = last?.querySelector(':scope > .answer:not(.working)') ? last : null
+    const newest = last?.matches('.current > article:has(> .answer:not(.working))') ? last : null
     if (follow) followLatest(newest?.id !== lastReply ? newest : null)
     else updateScroll()
     lastReply = newest?.id
     schedule()
   }
 
-  function render(data: Partial<Updates>, current?: Row) {
+  function render(data: Partial<Updates>, current: Row | undefined, force: boolean) {
     const timeline = data.timeline
     if (data.recent) {
       latest.clear()
@@ -143,13 +152,13 @@ export function timeline() {
         entries.delete(id)
       }
     }
-    if (!timeline && !data.current && !data.progress) return
+    if (!(force && entries.size) && !timeline && !data.current && !data.progress && !data.recent) return
     root.hidden = false
     for (const row of timeline?.rows ?? []) put(row)
     for (const update of timeline?.progress ?? []) progress(update)
     if (data.progress) progress(data.progress)
     if (current && (timeline?.ids?.includes(current.id) || (data.current && entries.has(current.id)))) put(current)
-    if (timeline?.ids || timeline?.rows.length || data.current) layout()
+    if (force || timeline?.ids || timeline?.rows.length || data.current || data.recent) layout()
   }
   function clear() {
     nearby.disconnect()

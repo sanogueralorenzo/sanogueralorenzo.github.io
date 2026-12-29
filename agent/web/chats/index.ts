@@ -101,7 +101,7 @@ export function startChats(params: URLSearchParams) {
       showDestination()
       void suggest()
     }
-    if (all) feed.render(data, current)
+    if (all) feed.render(data, current, force)
     else showConversation()
     if (data.activity || !current) renderActivity(current, data.activity)
     locate()

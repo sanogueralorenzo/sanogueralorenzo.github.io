@@ -2,25 +2,48 @@ import { openHistory } from './history'
 import { ArrowUpRight, History, Reply, createElement } from 'lucide'
 import { identity } from '../chats/labels'
 import type { Row } from '../chats/types'
-import { replyTo } from '../composer'
+import { replyTo, selectedSession } from '../composer'
+import { isUnread } from '../chats/unread'
+import { previewReply } from './replies'
 import { button, el } from '../ui'
 
 export type Entry = {
   row: Row
   response: HTMLElement
-  header: HTMLElement
+  header?: HTMLElement
 }
 
-export function heading(row: Row) {
+function heading(row: Row, current: boolean) {
   const header = el('div', 'source')
   const open = button('', () => openHistory(row.session))
-  open.append(...identity(row.session, row, row.text), createElement(ArrowUpRight))
+  const prompt = current || row.state !== 'ready' ? row.text : undefined
+  open.append(...identity(row.session, row, prompt), createElement(ArrowUpRight))
   open.ariaHasPopup = 'dialog'
   open.title = 'Chat history · ' + (row.title || open.textContent)
   const reply = button('Reply', () => replyTo(row.session), Reply)
   reply.ariaDescription = open.textContent
+  const status = el('span', 'card-status')
+  status.setAttribute('role', 'img')
+  status.hidden = true
+  open.append(status)
   header.append(open, reply)
   return header
+}
+
+function showHeading(node: Element, entry: Entry, current: boolean, previous: boolean) {
+  const { row } = entry
+  if (!entry.header || node.classList.contains('current') !== current) entry.header = heading(row, current)
+  const header = entry.header
+  node.classList.toggle('current', current)
+  const status = header.querySelector<HTMLElement>('.card-status')!
+  const working = row.state === 'working' || row.state === 'reconnecting'
+  status.hidden = current || previous || (!working && !isUnread(row.session, row.unread))
+  status.classList.toggle('busy', working)
+  status.ariaLabel = status.title = working ? 'Working' : 'Unread'
+  if (node.firstElementChild !== header) {
+    node.querySelector('.source')?.remove()
+    node.prepend(header)
+  }
 }
 
 function swipe(node: HTMLElement, session: string) {
@@ -56,10 +79,13 @@ export function groupTurns(root: HTMLElement, turns: Entry[], latest: ReadonlyMa
     else groups.push([entry])
   }
   const unused = new Set(root.children)
+  const selected = selectedSession()
   for (const [index, group] of groups.entries()) {
-    const { row, header, response } = group.at(-1)!
+    const entry = group.at(-1)!
+    const { row, response } = entry
     const newest = latest.get(row.session)
     const previous = !!newest && newest !== row.id
+    const current = !previous && selected === row.session
     if (previous && !response.classList.contains('previous-turn')) {
       response.querySelector('.prompt:has(+ .prompt-media)')?.removeAttribute('open')
       for (const player of response.querySelectorAll<HTMLMediaElement>('audio, video')) player.pause()
@@ -67,11 +93,9 @@ export function groupTurns(root: HTMLElement, turns: Entry[], latest: ReadonlyMa
     response.classList.toggle('previous-turn', previous)
     const existing = group[0].response.closest('.bubble')
     const node = existing && unused.delete(existing) ? existing : bubble(row.session)
+    showHeading(node, entry, current, previous)
+    previewReply(response, current, previous)
     const earlier = node.querySelector<HTMLDetailsElement>('.earlier-turns')!
-    if (node.firstElementChild !== header) {
-      node.querySelector('.source')?.remove()
-      node.prepend(header)
-    }
     if (node.lastElementChild !== response) {
       earlier.open = false
       node.append(response)

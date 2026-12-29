@@ -38,7 +38,7 @@ export function message(row: Row, { parent, prior, previous, sameAnswer, readOnl
   const working = row.state === 'working' && (!approval || !!row.progress)
   appendProgress(article, row, previous)
   if (working || answer || row.images.includes('generated')) {
-    const cached = sameAnswer && previous?.querySelector<HTMLElement>(':scope > .answer, :scope > .earlier-reply')
+    const cached = sameAnswer && previous?.querySelector<HTMLElement>(':scope > .answer')
     const body = cached || (working ? workingReply(row.progress) : markdown(answer, id))
     appendImages(body, row, 'generated')
     article.append(body)
@@ -83,6 +83,8 @@ export function message(row: Row, { parent, prior, previous, sameAnswer, readOnl
     article.append(panel)
   }
   if (!previous) return article
+  const preview = sameAnswer && previous.querySelector(':scope > .reply-preview')
+  if (preview) article.prepend(preview)
   previous.replaceChildren(...article.childNodes)
   return previous
 }

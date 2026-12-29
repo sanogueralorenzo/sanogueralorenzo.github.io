@@ -43,7 +43,8 @@ Send `chat mobile` to open a blank chat, `claude mobile fix login` to start with
 
 ## Chat
 
-- **All chats** combines recent turns in time order. Consecutive turns in one session share a bubble. While a follow-up runs, the last reply stays above your prompt and live updates. Tap the history count to see earlier exchanges. Tap a project and title to read the full chat history. **Close** returns to your draft. **Reply** targets that chat in the All chats composer. Tap the prompt above a reply to see your full message and attachments. Select **Show more** to expand a long earlier reply.
+- **All chats** groups consecutive turns from each chat. The reply destination shows the full answer. Tap a two-line preview to expand another reply. A dot marks unread replies and a spinner marks ongoing work.
+- Tap a prompt to see the full message and attachments, the history count for earlier exchanges, or the title for full chat history. **Close** returns to your draft. **Reply** targets that chat in All chats.
 - The composer follows the latest visible reply until you type, dictate or attach a file. Tap the reply arrow or swipe right to pick a chat. Sending or clearing the draft resumes automatic routing. Use **×** to cancel an explicit reply. Enter sends and Shift+Enter starts a new line.
 - Type a project name for recent chats or `@title` to search. Tap a suggestion or use the arrow keys and Enter to select a chat.
 - Tap **Chats** for recent conversations, drafts and call controls. Use **Search** or Cmd/Ctrl+K to search. Tap the model to change Codex settings for that chat. Claude details are read-only.

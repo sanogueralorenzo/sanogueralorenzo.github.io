@@ -64,13 +64,6 @@ article:has(> :is(.answer, .state, .stop):last-child) {
   width: 100%;
   white-space: normal;
 }
-.reply-preview {
-  white-space: pre-line;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
 .state,
 .language {
   --icon-size: var(--icon-small);
@@ -143,13 +136,6 @@ article > .stop {
     background-color: var(--muted);
   }
 }
-.working:has(+ .stop) > p:last-child {
-  display: inline;
-  padding-inline-end: 42px;
-}
-.working:has(> p:last-child) + .stop {
-  margin-top: calc(-0.5lh - var(--hit) / 2);
-}
 .state {
   display: flex;
   align-items: center;
@@ -193,23 +179,6 @@ article > .stop {
   font-size: var(--label);
   margin-block: 2px 0;
 }
-.earlier-reply summary {
-  cursor: pointer;
-  list-style: none;
-}
-.earlier-reply[open] .reply-preview,
-.earlier-reply[open] .reply-toggle span:first-child,
-.earlier-reply:not([open]) .reply-toggle span:last-of-type {
-  display: none;
-}
-.earlier-reply[open] .reply-toggle svg {
-  transform: rotate(180deg);
-}
-.reply-toggle {
-  color: var(--sub);
-  font-size: var(--label);
-}
-.reply-toggle,
 .progress summary {
   --icon-size: var(--icon-small);
   display: flex;
