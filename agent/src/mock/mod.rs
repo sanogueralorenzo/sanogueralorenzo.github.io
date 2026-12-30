@@ -1,6 +1,7 @@
 mod model;
 
 use crate::server::{self, Host};
+use agent_engine::Storage;
 use anyhow::{Context, Result, bail, ensure};
 use axum::{
     Json, Router,
@@ -144,6 +145,14 @@ pub async fn run() -> Result<()> {
         .prefix("agent-")
         .tempdir_in("/tmp")?;
     let home = dir.path().canonicalize()?;
+    Storage::new(&home)?.write(
+        "config.json",
+        json!({
+            "defaultCommand": "chat",
+            "defaultProject": "~",
+            "commands": { "chat": { "provider": "codex" } }
+        }),
+    )?;
     let socket = home.join("app.sock");
     let codex = home.join(".codex");
     fs::create_dir_all(codex.join("rules"))?;

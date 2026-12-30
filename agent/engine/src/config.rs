@@ -11,19 +11,29 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Settings {
+    default_command: String,
+    default_project: String,
     commands: IndexMap<String, Command>,
-    default_command: Option<String>,
-    default_project: Option<String>,
+    #[serde(default)]
     projects: IndexMap<String, String>,
 }
 
-#[derive(Deserialize)]
+impl Settings {
+    fn read(home: &Path) -> Result<Self> {
+        let file = home.join(".agent/config.json");
+        let bytes = fs::read(&file).with_context(|| format!("Cannot read {}", file.display()))?;
+        serde_json::from_slice(&bytes).context("Invalid config.json")
+    }
+}
+
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Command {
     provider: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     home: Option<String>,
 }
 
@@ -93,12 +103,7 @@ pub fn provider_home(home: &Path, agent: &str, isolated: bool) -> PathBuf {
 
 impl Config {
     pub(crate) fn load(home: PathBuf, isolated: bool) -> Result<(Self, Route)> {
-        let file = home.join(".agent/config.json");
-        let cfg: Settings = match fs::read(&file) {
-            Ok(bytes) => serde_json::from_slice(&bytes).context("Invalid config.json")?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
-            Err(e) => return Err(e.into()),
-        };
+        let cfg = Settings::read(&home)?;
         let mut projects = IndexMap::new();
         for (name, folder) in cfg.projects {
             ensure!(
@@ -108,17 +113,11 @@ impl Config {
                 "Duplicate project: {name}"
             );
         }
-        let project = match cfg.default_project {
-            Some(label) => {
-                let name = alias(&label)?;
-                ensure!(
-                    projects.contains_key(&name),
-                    "Unknown defaultProject in config.json"
-                );
-                name
-            }
-            None => "~".into(),
-        };
+        let project = cfg.default_project.to_ascii_lowercase();
+        ensure!(
+            project == "~" || projects.contains_key(&project),
+            "Unknown defaultProject in config.json"
+        );
         let mut providers = IndexMap::new();
         let mut known = HashSet::new();
         for agent in ["codex", "claude"] {
@@ -172,17 +171,10 @@ impl Config {
                 "Duplicate command: {label}"
             );
         }
-        let provider = match cfg.default_command {
-            Some(command) => {
-                let name = command.to_ascii_lowercase();
-                commands
-                    .get(&name)
-                    .cloned()
-                    .or_else(|| matches!(name.as_str(), "codex" | "claude").then_some(name))
-                    .context("Unknown defaultCommand in config.json")?
-            }
-            None => "codex".into(),
-        };
+        let provider = commands
+            .get(&cfg.default_command.to_ascii_lowercase())
+            .context("Unknown defaultCommand in config.json")?
+            .clone();
         Ok((
             Self {
                 home,

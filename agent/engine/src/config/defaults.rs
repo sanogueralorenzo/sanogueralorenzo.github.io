@@ -1,7 +1,7 @@
+use super::Settings;
 use crate::Engine;
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result};
 use serde::Deserialize;
-use serde_json::{Map, Value};
 use std::{io::Write, path::Path};
 
 #[derive(Deserialize)]
@@ -19,27 +19,19 @@ impl Engine {
     pub fn set_default(&self, change: DefaultChange) -> Result<()> {
         let _guard = self.storage.lock()?;
         let mut route = self.store.lock().defaults.clone();
-        let mut settings: Map<String, Value> = self.storage.read("config.json")?;
+        let mut settings = Settings::read(&self.config.home)?;
         match change {
             DefaultChange::Provider(provider) => {
-                let commands = &self.config.commands;
-                let command = commands
+                settings.default_command = self
+                    .config
+                    .commands
                     .iter()
-                    .find(|(_, id)| **id == provider)
-                    .map_or(&provider, |(name, _)| name);
-                ensure!(
-                    commands.get(command).is_none_or(|id| id == &provider),
-                    "Conflicting provider shortcut."
-                );
-                settings.insert("defaultCommand".into(), command.as_str().into());
+                    .find_map(|(name, id)| (id == &provider).then(|| name.clone()))
+                    .context("Declare a command for this provider in config.json")?;
                 route.provider = provider;
             }
             DefaultChange::Project(project) => {
-                if project == "~" {
-                    settings.shift_remove("defaultProject");
-                } else {
-                    settings.insert("defaultProject".into(), project.as_str().into());
-                }
+                settings.default_project = project.clone();
                 route.project = project;
             }
         }

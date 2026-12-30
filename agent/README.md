@@ -4,7 +4,7 @@ Chat with your local Codex or Claude Code CLI in a desktop or mobile browser. Ag
 
 ## Setup
 
-On macOS or Linux, install stable Rust, OpenSSL development files, pkg-config, Node.js 22+ with npm, and a signed-in Codex CLI. From this directory run the following with `~/.local/bin` on your PATH.
+On macOS or Linux, install stable Rust, OpenSSL development files, pkg-config, Node.js 22+ with npm, and a signed-in Codex CLI. Create [`~/.agent/config.json`](#projects-and-providers) before starting Agent. From this directory run the following with `~/.local/bin` on your PATH.
 
 ```sh
 ./install.sh
@@ -31,7 +31,7 @@ Enable result and approval notifications in **Settings** on each device. On iPho
 
 ## Projects and providers
 
-Edit `~/.agent/config.json` and restart Agent. Each command selects a provider and optionally a separate CLI home. Sign in to each account using its configured home.
+Agent requires both defaults in `~/.agent/config.json`. Set `defaultCommand` to a key in `commands` and `defaultProject` to a key in `projects` or `~` for your home directory. Sign in to each account using its configured CLI home and restart Agent after edits.
 
 ```json
 {
