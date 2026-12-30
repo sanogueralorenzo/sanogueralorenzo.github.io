@@ -1,10 +1,10 @@
 # Voice for Android
 
-Voice requires Android 14 or newer (API 34+). It uses your keyboard’s mic for cloud dictation and works independently of Voice for Mac.
+Voice requires Android 17 or newer (API 37+). It uses your keyboard’s mic for cloud dictation and works independently of Voice for Mac.
 
 ## Setup
 
-1. Build with JDK 17 or newer and Android SDK 37.1, then run `./gradlew :app:installDebug`.
+1. Build with JDK 17 or newer and Android SDK 37.2, then run `./gradlew :app:installDebug`.
 2. Open Voice, choose **Continue with ChatGPT**, authorize Codex in your browser and return to Voice. If you used plan sharing, sign in again.
 3. Allow microphone access and enable Voice under **Settings → Accessibility**. Use **Mic position** to align the touch target with your keyboard’s mic. Portrait and landscape positions are saved separately.
 
