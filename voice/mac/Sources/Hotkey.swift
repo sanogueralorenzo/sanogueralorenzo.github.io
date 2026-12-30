@@ -1,7 +1,7 @@
 import AppKit
 
 enum DictationMode {
-    case regular, shorten
+    case regular, shorten, delegate
 }
 
 final class Hotkey {
@@ -22,15 +22,17 @@ final class Hotkey {
         if event.type == .keyDown {
             pending = nil
             if event.keyCode == 53 { cancel?() }
-        } else if !flags.intersection([.command, .option, .shift]).isEmpty {
+        } else if !flags.intersection([.command, .shift]).isEmpty || flags.contains([.control, .option]) {
             pending = nil
         } else if event.keyCode == 63 {
             if flags.contains(.function) {
-                pending = flags.contains(.control) ? .shorten : .regular
+                pending = flags.contains(.option) ? .delegate : flags.contains(.control) ? .shorten : .regular
             } else if let mode = pending {
                 pending = nil
                 toggle?(mode)
             }
+        } else if (event.keyCode == 58 || event.keyCode == 61) && pending != nil {
+            pending = .delegate
         } else if (event.keyCode == 59 || event.keyCode == 62) && pending != nil {
             pending = .shorten
         } else {

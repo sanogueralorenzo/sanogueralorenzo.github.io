@@ -33,12 +33,7 @@ impl Engine {
         let mut settings = Settings::read(&self.config.home)?;
         match change {
             DefaultChange::Provider(provider) => {
-                settings.default_command = self
-                    .config
-                    .commands
-                    .iter()
-                    .find_map(|(name, id)| (id == &provider).then(|| name.clone()))
-                    .context("Declare a command for this provider in config.json")?;
+                settings.default_command = self.config.command_for(&provider)?.into();
                 route.provider = provider;
             }
             DefaultChange::Project(project) => {

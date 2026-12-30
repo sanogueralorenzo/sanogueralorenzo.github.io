@@ -26,10 +26,15 @@ final class Codex: Sendable {
 
     deinit { startup.cancel() }
 
+    static var executablePaths: [String] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        return ["/opt/homebrew/bin", "/usr/local/bin", home.path + "/.local/bin",
+                home.path + "/.codex/packages/standalone/current/bin", "/usr/bin", "/bin"]
+    }
+
     private static func process(_ arguments: [String]) throws -> Process {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let paths = ["/opt/homebrew/bin", "/usr/local/bin", home.path + "/.local/bin",
-                     home.path + "/.codex/packages/standalone/current/bin", "/usr/bin", "/bin"]
+        let paths = executablePaths
         guard let executable = paths.map({ $0 + "/codex" }).first(where: FileManager.default.isExecutableFile)
         else { throw VoiceError.missingCLI }
         let task = Process()

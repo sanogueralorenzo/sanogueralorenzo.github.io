@@ -146,6 +146,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         if !paired {
             return Ok(StatusCode::UNAUTHORIZED.into_response());
         }
+        let shorten = headers.get("x-voice-shorten").is_some_and(|v| v == "1");
         let mime = mime.to_owned();
         let audio = to_bytes(req.into_body(), 12 * 1024 * 1024)
             .await
@@ -153,11 +154,22 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         if app.panel.is_some() {
             anyhow::ensure!(!audio.is_empty(), "No recording received.");
             return Ok(Json(Reply::Text {
-                text: "Mock dictation".into(),
+                text: if shorten {
+                    "Mock short"
+                } else {
+                    "Mock dictation"
+                }
+                .into(),
             })
             .into_response());
         }
-        return Ok(Json(voice::transcribe(&host.engine, &mime, audio).await?).into_response());
+        return Ok(Json(
+            voice_core::transcribe(&mime, audio, shorten, |refresh| {
+                host.engine.chatgpt_token(refresh)
+            })
+            .await?,
+        )
+        .into_response());
     }
     if mime != "application/json" {
         return Ok(StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response());

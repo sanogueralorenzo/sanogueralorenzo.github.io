@@ -19,7 +19,7 @@ pub use codex::{
 };
 pub use config::{Command, Config, DefaultChange, Route};
 pub use delivery::{Delivery, Destination, SendMessage};
-pub use execution::{Activity, Execution, ExecutionError, Executor};
+pub use execution::{Activity, Decision, Execution, ExecutionError, Executor, session_url};
 pub use history::{Exchange, PAGE, State, Subscription, Summary};
 pub use queue::{QueueAction, QueueChange, Recovery};
 pub use sessions::{Engine, Event, EventKind, Store};

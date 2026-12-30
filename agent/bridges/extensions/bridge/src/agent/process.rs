@@ -45,11 +45,7 @@ impl Registry {
                 provider,
             ));
         }
-        let url = if codex {
-            format!("codex://threads/{session}")
-        } else {
-            format!("claude://resume?session={session}")
-        };
+        let url = agent_engine::session_url(&native.provider, &session);
         Ok(Reply {
             session,
             answer: answer.to_owned(),

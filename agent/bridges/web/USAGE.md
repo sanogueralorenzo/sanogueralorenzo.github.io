@@ -20,6 +20,8 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 
 ## Voice
 
+Tap the microphone to dictate. The arrow sends the transcript. **Shorten and review** prepares a shorter draft for review. If rewriting fails, you get the original transcript.
+
 Swipe right on a card or hover over another card and click its microphone to select it and dictate. Only the dictation is sent. Your draft and attachment stay in the composer.
 
 Choose **Call** in the four-square menu for live voice. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.

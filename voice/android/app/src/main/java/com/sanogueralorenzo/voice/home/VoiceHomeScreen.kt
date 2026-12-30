@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.airbnb.mvrx.compose.collectAsStateWithLifecycle
 import com.airbnb.mvrx.compose.mavericksViewModel
 import com.sanogueralorenzo.voice.R
+import com.sanogueralorenzo.voice.delegation.AgentCard
 import com.sanogueralorenzo.voice.overlay.DictationBadge
 import com.sanogueralorenzo.voice.overlay.DictationState
 
@@ -80,6 +81,7 @@ fun VoiceHomeScreen(onOpenMicPosition: () -> Unit) {
             VoiceHeader(state)
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             val email = state.email
+            Section("Agent") { AgentCard(email != null && state.microphone) }
             if (email != null) KeyboardSettings(state, model::refresh, onOpenMicPosition)
             Section("How to dictate") {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

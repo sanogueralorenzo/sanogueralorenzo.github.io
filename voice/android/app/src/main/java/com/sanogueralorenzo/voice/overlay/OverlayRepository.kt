@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -17,8 +18,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private val Context.overlayDataStore by preferencesDataStore(name = "overlay_store")
@@ -57,6 +60,13 @@ class OverlayRepository(private val context: Context) {
     private val store = context.overlayDataStore
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val positioning = MutableStateFlow(false)
+
+    private val swipeKey = booleanPreferencesKey("swipe_to_delegate")
+    val swipeToDelegate = store.data.map { it[swipeKey] == true }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    fun setSwipeToDelegate(enabled: Boolean) {
+        scope.launch { store.edit { it[swipeKey] = enabled } }
+    }
 
     private val portrait = PositionKeys("overlay_bubble")
     private val landscape = PositionKeys("overlay_landscape_bubble")

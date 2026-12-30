@@ -1,7 +1,10 @@
 package com.sanogueralorenzo.voice.overlay
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.widget.Toast
+import com.sanogueralorenzo.voice.MainActivity
+import com.sanogueralorenzo.voice.delegation.AgentLink
 import com.sanogueralorenzo.voice.account.SignInError
 import com.sanogueralorenzo.voice.dictation.DictationError
 import com.sanogueralorenzo.voice.dictation.VoiceApi
@@ -23,12 +26,17 @@ internal enum class DictationState(val description: String) {
     Shortening("Cancel shortening")
 }
 
+internal enum class Finish { Insert, Shorten, Delegate }
+
 internal class OverlayDictation(
     private val service: AccessibilityService,
     private val api: VoiceApi,
+    private val agent: AgentLink,
+    private val repository: OverlayRepository,
     private val scope: CoroutineScope,
     private val update: () -> Unit
 ) {
+    val canDelegate get() = repository.swipeToDelegate.value && agent.state.value.address != null
     private val editor = AccessibilityEditor(service)
     private val foreground = OverlayRecordingForeground(service)
     private var session: Session? = null
@@ -37,18 +45,18 @@ internal class OverlayDictation(
         val finish = CompletableDeferred<Unit>()
         @Volatile var ready = false
         @Volatile var level = 0f
-        var shorten = false
+        var action = Finish.Insert
             private set
 
         val state get() = when {
             !ready -> DictationState.Starting
             !finish.isCompleted -> DictationState.Recording
-            shorten -> DictationState.Shortening
+            action == Finish.Shorten -> DictationState.Shortening
             else -> DictationState.Transcribing
         }
 
-        fun stop(shorten: Boolean) {
-            if (finish.complete(Unit)) this.shorten = shorten
+        fun stop(action: Finish) {
+            if (finish.complete(Unit)) this.action = action
         }
     }
 
@@ -59,13 +67,17 @@ internal class OverlayDictation(
     fun tap() {
         when (state) {
             DictationState.Idle -> start()
-            DictationState.Recording -> stop(shorten = false)
+            DictationState.Recording -> stop(Finish.Insert)
             DictationState.Starting, DictationState.Transcribing, DictationState.Shortening -> cancel()
         }
     }
 
-    fun stop(shorten: Boolean) {
-        session?.stop(shorten)
+    fun stop(action: Finish) {
+        if (state != DictationState.Recording) return
+        if (action == Finish.Delegate && (!canDelegate || agent.state.value.busy)) {
+            return notifyUser("Agent unavailable.")
+        }
+        session?.stop(action)
         update()
     }
 
@@ -89,7 +101,16 @@ internal class OverlayDictation(
                     onLevel = { active.level = it }
                 )
                 update()
-                val result = api.transcribe(audio, active.shorten)
+                ensureActive()
+                if (active.action == Finish.Delegate) {
+                    if (!agent.delegate(audio)) return@launch notifyUser("Agent unavailable.")
+                    val intent = Intent(service, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    runCatching { service.startActivity(intent) }
+                        .onFailure { notifyUser("Open Voice for task progress.") }
+                    return@launch
+                }
+                val result = api.transcribe(audio, active.action == Finish.Shorten)
                 ensureActive()
                 if (!field.insert(result)) notifyUser("Text field changed. Dictation wasn’t inserted.")
             } catch (error: CancellationException) {

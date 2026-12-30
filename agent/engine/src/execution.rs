@@ -2,7 +2,7 @@ mod error;
 pub use error::ExecutionError;
 
 use crate::{
-    Command, Config, Control, Engine, Session, Storage, claude, codex::messages, turn::title,
+    Command, Config, Control, Engine, Route, Session, Storage, claude, codex::messages, turn::title,
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
@@ -14,6 +14,14 @@ use std::{
 };
 use tokio::{sync::watch, time::timeout};
 use uuid::Uuid;
+
+pub fn session_url(provider: &str, id: &str) -> String {
+    if provider.starts_with("codex") {
+        format!("codex://threads/{id}")
+    } else {
+        format!("claude://resume?session={id}")
+    }
+}
 
 pub struct Executor {
     engine: Arc<Engine>,
@@ -29,18 +37,18 @@ pub struct Execution<'a> {
 
 #[derive(Serialize)]
 pub struct Activity {
-    session: String,
+    pub session: String,
     title: String,
     cwd: String,
-    progress: Option<String>,
-    approval: Option<Decision>,
+    pub progress: Option<String>,
+    pub approval: Option<Decision>,
     turn: Option<String>,
 }
 
 #[derive(Serialize)]
-struct Decision {
-    id: String,
-    text: String,
+pub struct Decision {
+    pub id: String,
+    pub text: String,
 }
 
 impl Engine {
@@ -76,6 +84,49 @@ impl Executor {
         Ok(Self {
             engine: Engine::build(Storage { dir }, config, None, None),
         })
+    }
+
+    pub fn configured(home: PathBuf) -> Result<Self> {
+        Ok(Self {
+            engine: Engine::new(home, None)?,
+        })
+    }
+
+    pub fn task(&self, text: &str) -> Result<(Route, Execution<'_>)> {
+        let text = text.trim();
+        let (route, prompt) = match self.engine.shortcut(text) {
+            Some(destination) => destination,
+            None => (
+                self.engine
+                    .read(|s| s.defaults.clone())
+                    .context("Missing defaults.")?,
+                text,
+            ),
+        };
+        ensure!(
+            !prompt.is_empty(),
+            "Include a task after the command and project."
+        );
+        ensure!(
+            prompt.encode_utf16().count() <= 32000,
+            "Task exceeds 32,000 characters."
+        );
+        let (provider, cwd) = self.engine.config.resolve(&route)?;
+        let command = self.engine.config.command_for(provider)?;
+        Ok((
+            route,
+            Execution {
+                command,
+                cwd,
+                session: None,
+                title: None,
+                prompt: prompt.into(),
+            },
+        ))
+    }
+
+    pub fn changes(&self) -> watch::Receiver<()> {
+        self.engine.changes()
     }
 
     pub fn active(&self) -> Vec<Activity> {

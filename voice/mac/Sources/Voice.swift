@@ -7,7 +7,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let overlay = Overlay()
     private let hotkey = Hotkey()
     private let menu = NSMenu()
-    private var capture: (recorder: Recording, codex: Codex)?
+    private let delegation = Delegation()
+    private var capture: (recorder: Recording, codex: Codex, taskOnly: Bool)?
     private var timer: Timer?
     private var pendingClip: (audio: Data, mode: DictationMode)?
     private var pendingText: String?
@@ -83,6 +84,10 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.sectionHeader(title: "When Recording"))
             addShortcut("Finish", symbol: "checkmark", keys: "fn", action: #selector(finishDictation), enabled: recording)
             addShortcut("Shorten", symbol: "sparkles", keys: "fn ⌃", action: #selector(shorten), enabled: recording)
+            if Delegation.installed {
+                addShortcut("Delegate", symbol: "paperplane", keys: "fn ⌥", action: #selector(delegateTask),
+                            enabled: !delegation.active && (recording || (!busy && trusted && microphoneAllowed)))
+            }
             addShortcut("Cancel", symbol: "xmark", keys: "esc", action: #selector(cancel), enabled: busy)
             if !busy && (!trusted || !microphoneAllowed || paused) {
                 menu.addItem(.separator())
@@ -162,7 +167,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func toggle(_ mode: DictationMode) {
         guard transcription == nil else { return }
         if capture != nil { finish(mode); return }
-        guard mode == .regular, !chatGPTOpen, !loggingIn else { return }
+        let taskOnly = mode == .delegate
+        guard !loggingIn, taskOnly ? (Delegation.installed && !delegation.active) : (mode == .regular && !chatGPTOpen) else { return }
         cancel()
         guard authenticated == true else {
             refreshAccount()
@@ -177,7 +183,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pendingText = nil
         guard Insertion()?.secure == false else { notice("Private field · dictation paused"); return }
         do {
-            capture = (try Recording(), Codex())
+            capture = (try Recording(), Codex(), taskOnly)
             overlay.listen()
             icon("record.circle.fill")
             let tick = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
@@ -195,10 +201,15 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func startDictation() { toggle(.regular) }
     @objc private func finishDictation() { finish(.regular) }
+    @objc private func delegateTask() { toggle(.delegate) }
     @objc private func shorten() { finish(.shorten) }
 
     private func finish(_ mode: DictationMode) {
         guard let capture else { return }
+        if capture.taskOnly && mode != .delegate {
+            notice("Task cancelled · use Fn + Option to delegate", warning: false)
+            return
+        }
         stopCapture()
         do {
             guard let clip = try capture.recorder.finish() else { cancel(); return }
@@ -216,7 +227,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func send(using codex: Codex, retrying: Bool = false) {
         guard let (audio, mode) = pendingClip, transcription == nil else { return }
         dismissal?.cancel()
-        let target = Insertion()
+        let target = mode == .delegate ? nil : Insertion()
         overlay.wait()
         icon("ellipsis.circle")
         transcription = Task {
@@ -225,6 +236,16 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard !Task.isCancelled else { return }
                 guard !text.isEmpty else {
                     if retrying { notice("No transcript was returned") } else { cancel() }
+                    return
+                }
+                if mode == .delegate {
+                    cancel()
+                    if Delegation.installed && !delegation.active {
+                        delegation.start(text)
+                    } else {
+                        pendingText = text
+                        notice(delegation.active ? "Agent busy · Copy task" : "Install agent-run · Copy task", warning: false)
+                    }
                     return
                 }
                 overlay.hide()

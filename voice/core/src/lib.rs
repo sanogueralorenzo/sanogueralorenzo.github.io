@@ -1,12 +1,13 @@
-use agent_engine::Engine;
+mod shorten;
 use anyhow::{Result, bail, ensure};
-use axum::body::Bytes;
+use bytes::Bytes;
 use reqwest::{
     Client,
     multipart::{Form, Part},
     redirect::Policy,
 };
 use serde::{Deserialize, Serialize};
+pub use shorten::rewrite as shorten;
 use std::time::Duration;
 
 #[derive(Deserialize, Serialize)]
@@ -15,7 +16,12 @@ pub struct Transcript {
     pub text: String,
 }
 
-pub async fn transcribe(engine: &Engine, mime: &str, bytes: Bytes) -> Result<Transcript> {
+pub async fn transcribe<F: Future<Output = Result<String>>>(
+    mime: &str,
+    bytes: Bytes,
+    should_shorten: bool,
+    authorize: impl Fn(bool) -> F,
+) -> Result<Transcript> {
     let ext = match mime {
         "audio/mp4" => "m4a",
         "audio/webm" => "webm",
@@ -29,13 +35,13 @@ pub async fn transcribe(engine: &Engine, mime: &str, bytes: Bytes) -> Result<Tra
         .timeout(Duration::from_secs(45))
         .build()?;
     for refresh in [false, true] {
-        let token = engine.chatgpt_token(refresh).await?;
+        let token = authorize(refresh).await?;
         let part = Part::stream_with_length(bytes.clone(), bytes.len() as u64)
             .file_name(format!("audio.{ext}"))
             .mime_str(mime)?;
         let res = client
             .post("https://chatgpt.com/backend-api/transcribe")
-            .bearer_auth(token)
+            .bearer_auth(&token)
             .multipart(Form::new().part("file", part))
             .send()
             .await?;
@@ -50,7 +56,14 @@ pub async fn transcribe(engine: &Engine, mime: &str, bytes: Bytes) -> Result<Tra
         let result = res.json::<Transcript>().await?;
         let text = result.text.trim();
         ensure!(!text.is_empty(), "No speech detected. Try recording again.");
-        return Ok(Transcript { text: text.into() });
+        let text = if should_shorten {
+            shorten(&client, &token, text)
+                .await
+                .unwrap_or_else(|_| text.into())
+        } else {
+            text.into()
+        };
+        return Ok(Transcript { text });
     }
     bail!("Sign into Codex again on the host.")
 }

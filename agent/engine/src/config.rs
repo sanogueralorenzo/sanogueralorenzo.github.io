@@ -191,6 +191,13 @@ impl Config {
         })
     }
 
+    pub(crate) fn command_for(&self, provider: &str) -> Result<&str> {
+        self.commands
+            .iter()
+            .find_map(|(name, id)| (id == provider).then_some(name.as_str()))
+            .context("Declare a command for this provider in config.json")
+    }
+
     pub(crate) fn provider(&self, command: &str) -> Result<&str> {
         self.commands
             .get(command)

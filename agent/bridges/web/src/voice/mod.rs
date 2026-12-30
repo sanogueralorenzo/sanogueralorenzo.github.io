@@ -1,9 +1,7 @@
-mod dictation;
 mod web;
 
 use agent_engine::Realtime;
 use anyhow::{Context, Result, ensure};
-pub use dictation::transcribe;
 use serde_json::json;
 use std::{
     env,
