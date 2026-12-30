@@ -7,14 +7,19 @@ import android.os.HandlerThread
 import java.io.File
 import java.io.FileDescriptor
 import java.io.RandomAccessFile
+import kotlin.math.sqrt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal suspend fun record(context: Context, finish: CompletableDeferred<Unit>): ByteArray =
+internal suspend fun record(context: Context, finish: CompletableDeferred<Unit>, onLevel: (Float) -> Unit): ByteArray =
     withContext(Dispatchers.IO) {
         val thread = HandlerThread("Voice recorder").apply { start() }
         try {
@@ -22,7 +27,7 @@ internal suspend fun record(context: Context, finish: CompletableDeferred<Unit>)
                 val file = File.createTempFile("dictation-", ".m4a", context.cacheDir)
                 RandomAccessFile(file, "rw").use { audio ->
                     check(file.delete())
-                    capture(context, audio.fd, finish)
+                    capture(context, audio.fd, finish, onLevel)
                     ensureActive()
                     audio.seek(0)
                     ByteArray(audio.length().toInt()).also(audio::readFully)
@@ -33,7 +38,12 @@ internal suspend fun record(context: Context, finish: CompletableDeferred<Unit>)
         }
     }
 
-private suspend fun capture(context: Context, output: FileDescriptor, finish: CompletableDeferred<Unit>) {
+private suspend fun capture(
+    context: Context,
+    output: FileDescriptor,
+    finish: CompletableDeferred<Unit>,
+    onLevel: (Float) -> Unit
+) {
     val recorder = MediaRecorder(context)
     try {
         recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -53,10 +63,26 @@ private suspend fun capture(context: Context, output: FileDescriptor, finish: Co
         recorder.prepare()
         currentCoroutineContext().ensureActive()
         recorder.start()
-        finish.await()
+        coroutineScope {
+            val meter = launch { recorder.monitorLevel(onLevel) }
+            finish.await()
+            meter.cancel()
+        }
         currentCoroutineContext().ensureActive()
         recorder.stop()
     } finally {
         recorder.release()
+    }
+}
+
+private suspend fun MediaRecorder.monitorLevel(onLevel: (Float) -> Unit) {
+    while (currentCoroutineContext().isActive) {
+        val peak = try {
+            maxAmplitude
+        } catch (_: RuntimeException) {
+            return
+        }
+        onLevel(sqrt(((peak - 120) / 16_000f).coerceIn(0f, 1f)))
+        delay(40)
     }
 }

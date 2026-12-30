@@ -34,6 +34,7 @@ internal class OverlayDictation(
 
     private class Session(val job: Job) {
         val finish = CompletableDeferred<Unit>()
+        @Volatile var level = 0f
         var shorten = false
             private set
 
@@ -49,6 +50,7 @@ internal class OverlayDictation(
     }
 
     val state get() = session?.state ?: DictationState.Idle
+    val level get() = session?.level ?: 0f
     val recording get() = state == DictationState.Recording
 
     fun tap() {
@@ -75,7 +77,7 @@ internal class OverlayDictation(
             update()
             try {
                 val field = editor.capture() ?: return@launch notifyUser("Select a non-private text field first.")
-                val audio = foreground.record(active.finish)
+                val audio = foreground.record(active.finish) { active.level = it }
                 update()
                 val result = api.transcribe(audio, active.shorten)
                 ensureActive()

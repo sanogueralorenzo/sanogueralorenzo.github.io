@@ -3,53 +3,76 @@ package com.sanogueralorenzo.voice.overlay
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import androidx.core.graphics.withScale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
 
 internal class DictationBadge {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val sparkle = Path().apply {
+        moveTo(0f, -1f)
+        cubicTo(.16f, -.3f, .3f, -.16f, 1f, 0f)
+        cubicTo(.3f, .16f, .16f, .3f, 0f, 1f)
+        cubicTo(-.16f, .3f, -.3f, .16f, -1f, 0f)
+        cubicTo(-.3f, -.16f, -.16f, -.3f, 0f, -1f)
+        close()
+    }
 
     fun draw(
         canvas: Canvas,
         state: DictationState,
         size: Float,
-        angle: Float = 0f
+        phase: Float = 0f,
+        level: Float = .75f
     ) = canvas.withScale(size / 36f, size / 36f) {
-        paint.style = Paint.Style.FILL
-        paint.color = when (state) {
-            DictationState.Recording -> 0xFFD51E47.toInt()
-            DictationState.Transcribing -> 0xFF364EDC.toInt()
-            DictationState.Shortening -> 0xFF00786B.toInt()
-            DictationState.Idle -> return@withScale
-        }
+        if (state == DictationState.Idle) return@withScale
+        paint.color = 0xFF141B25.toInt()
         drawCircle(18f, 18f, 18f, paint)
-        paint.style = Paint.Style.STROKE
         paint.color = Color.WHITE
-        if (state == DictationState.Recording) {
-            paint.strokeWidth = 2.8f
-            drawLine(9f, 16f, 9f, 20f, paint)
-            drawLine(13.5f, 12f, 13.5f, 24f, paint)
-            drawLine(18f, 9f, 18f, 27f, paint)
-            drawLine(22.5f, 14f, 22.5f, 22f, paint)
-            drawLine(27f, 16f, 27f, 20f, paint)
-            return@withScale
+        when (state) {
+            DictationState.Recording -> waveform(level, phase)
+            DictationState.Transcribing -> dots(phase)
+            DictationState.Shortening -> shorten(phase)
+            DictationState.Idle -> Unit
         }
+    }
 
-        paint.strokeWidth = 2f
-        paint.alpha = 60
-        drawCircle(18f, 18f, 15f, paint)
-        paint.alpha = 255
-        drawArc(3f, 3f, 33f, 33f, angle - 90f, 100f, false, paint)
-        paint.strokeWidth = 2.5f
-        if (state == DictationState.Transcribing) {
-            drawLine(11f, 13f, 25f, 13f, paint)
-            drawLine(11f, 18f, 25f, 18f, paint)
-            drawLine(11f, 23f, 19f, 23f, paint)
-        } else {
-            drawLine(14f, 10f, 18f, 13.5f, paint)
-            drawLine(18f, 13.5f, 22f, 10f, paint)
-            drawLine(10f, 18f, 26f, 18f, paint)
-            drawLine(14f, 26f, 18f, 22.5f, paint)
-            drawLine(18f, 22.5f, 22f, 26f, paint)
+    private fun Canvas.waveform(level: Float, phase: Float) {
+        paint.strokeWidth = 2.85f
+        val ripple = sin(phase * 6 * PI).toFloat() * level
+        bar(9f, 1f + 2.6f * level - ripple)
+        bar(13.5f, 2f + 5.6f * level + ripple)
+        bar(18f, 3f + 6.6f * level)
+        bar(22.5f, 2f + 5.1f * level - ripple)
+        bar(27f, 1f + 2.5f * level + ripple)
+    }
+
+    private fun Canvas.bar(x: Float, height: Float) = drawLine(x, 18f - height, x, 18f + height, paint)
+
+    private fun Canvas.dots(phase: Float) {
+        repeat(3) { index ->
+            val progress = ((phase - index * .1125f) / .475f).coerceIn(0f, 1f)
+            val bounce = sin(PI * progress).toFloat()
+            drawCircle(10.8f + index * 7.2f, 18f - 2.6f * bounce * bounce, 2.12f, paint)
         }
+    }
+
+    private fun Canvas.shorten(phase: Float) {
+        val shrink = ease((phase - .075f) / .31f) - ease((phase - .775f) / .225f)
+        paint.strokeWidth = 2.6f
+        drawLine(9f, 13f, 18.3f - 2.2f * shrink, 13f, paint)
+        drawLine(9f, 18.5f, 26f - 4.7f * shrink, 18.5f, paint)
+        drawLine(9f, 24f, 21f - 5.1f * shrink, 24f, paint)
+        val radius = 4.4f + 1.7f * ease(1f - abs(phase - .38f) / .32f)
+        translate(24.8f, 11f)
+        scale(radius, radius)
+        drawPath(sparkle, paint)
+    }
+
+    private fun ease(value: Float): Float {
+        val t = value.coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
     }
 }

@@ -12,18 +12,27 @@ import android.view.animation.LinearInterpolator
 
 private const val SIZE = 144
 
-internal class KeyboardIndicator(private val service: AccessibilityService) {
+internal class KeyboardIndicator(
+    private val service: AccessibilityService,
+    private val dictation: OverlayDictation
+) {
     private val control = SurfaceControl.Builder().setName("Voice")
         .setBufferSize(SIZE, SIZE).setFormat(PixelFormat.RGBA_8888).build()
     private val surface = Surface(control)
     private val badge = DictationBadge()
-    private val spinner = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 1100
+    private var level = 0f
+    private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
             try {
-                draw(it.animatedFraction * 360f)
+                if (drawn == DictationState.Recording) {
+                    val peak = dictation.level
+                    if (peak == 0f && level == 0f) return@addUpdateListener
+                    level += (peak - level) * if (peak > level) .4f else .14f
+                    if (level < .01f) level = 0f
+                }
+                draw(it.animatedFraction)
             } catch (_: RuntimeException) {
                 cancel()
             }
@@ -38,10 +47,15 @@ internal class KeyboardIndicator(private val service: AccessibilityService) {
             windowId = id
         }
         if (drawn != state) {
-            spinner.cancel()
+            animator.cancel()
             drawn = state
+            val animate = ValueAnimator.areAnimatorsEnabled()
+            level = if (animate) 0f else .75f
             draw(0f)
-            if (state != DictationState.Recording && ValueAnimator.areAnimatorsEnabled()) spinner.start()
+            if (animate) {
+                animator.duration = if (state == DictationState.Shortening) 2000L else 1200L
+                animator.start()
+            }
         }
         val scale = frame.width().toFloat() / SIZE
         SurfaceControl.Transaction().use {
@@ -51,7 +65,7 @@ internal class KeyboardIndicator(private val service: AccessibilityService) {
     }
 
     fun hide() {
-        spinner.cancel()
+        animator.cancel()
         if (windowId == null) return
         SurfaceControl.Transaction().use { it.setVisibility(control, false).reparent(control, null).apply() }
         windowId = null
@@ -64,11 +78,11 @@ internal class KeyboardIndicator(private val service: AccessibilityService) {
         control.release()
     }
 
-    private fun draw(angle: Float) {
+    private fun draw(phase: Float) {
         val canvas = surface.lockCanvas(null)
         try {
             canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-            badge.draw(canvas, drawn, canvas.width.toFloat(), angle)
+            badge.draw(canvas, drawn, canvas.width.toFloat(), phase, level)
         } finally {
             surface.unlockCanvasAndPost(canvas)
         }

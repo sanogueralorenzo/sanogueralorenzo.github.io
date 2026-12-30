@@ -39,7 +39,7 @@ internal class KeyboardOverlay(
             return
         }
         try {
-            val badge = indicator ?: KeyboardIndicator(service).also { indicator = it }
+            val badge = indicator ?: KeyboardIndicator(service, dictation).also { indicator = it }
             badge.show(keyboard.id, frame, keyboard.origin, state)
         } catch (_: RuntimeException) {
             indicator?.release()
