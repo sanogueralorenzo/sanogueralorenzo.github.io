@@ -73,14 +73,16 @@ def start(home):
         raise ValueError("Agent Bridge is not set up. Run agent-bridge setup.")
     with control(home):
         pid = running(home)
-        if not pid and health():
+        if pid:
+            if not health(pid):
+                raise RuntimeError("Agent Bridge is running but unresponsive. Check the log.")
+            print("Agent Bridge is already running.")
+            return
+        if health():
             raise RuntimeError(
                 f"Another bridge is using port {PORT}. Stop it before starting this one."
             )
         refresh(home)
-        if pid:
-            print("Agent Bridge is already running.")
-            return
         logs = home / "logs"
         logs.mkdir(parents=True, exist_ok=True, mode=0o700)
         logs.chmod(0o700)

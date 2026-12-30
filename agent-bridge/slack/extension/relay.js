@@ -49,17 +49,30 @@
     }
     if (data.type === "cancel" && active.delete(data.id)) port?.postMessage({ type: "cancel", id: data.id });
   }
-  function dispose() {
-    stopped = true;
+  function disconnect() {
     clearTimeout(retry);
-    window.removeEventListener("message", message);
-    window.removeEventListener("pagehide", dispose);
     const current = port;
     port = null;
+    status = null;
     active.clear();
     if (chrome.runtime?.id) current?.disconnect();
   }
+  function hide(event) {
+    if (event.persisted) disconnect();
+    else dispose();
+  }
+  function restore(event) {
+    if (event.persisted) connect();
+  }
+  function dispose() {
+    stopped = true;
+    window.removeEventListener("message", message);
+    window.removeEventListener("pagehide", hide);
+    window.removeEventListener("pageshow", restore);
+    disconnect();
+  }
   window.addEventListener("message", message);
-  window.addEventListener("pagehide", dispose, { once: true });
+  window.addEventListener("pagehide", hide);
+  window.addEventListener("pageshow", restore);
   connect();
 })();

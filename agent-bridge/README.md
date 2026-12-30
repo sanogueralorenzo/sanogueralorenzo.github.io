@@ -16,9 +16,8 @@ and a C compiler. Install and sign in to Codex or Claude Code.
 2. Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**,
    and select **Load unpacked**. Choose the extension folder printed by the installer
    and keep Developer mode enabled.
-3. Configure at least one integration. Edit the corresponding file under
-   `~/.local/share/agent-bridge/` and replace the example paths with your own.
-   Leave the file for any unused integration unchanged.
+3. Configure at least one integration under `~/.local/share/agent-bridge/`.
+   Add your paths to the empty map using the examples below.
 
    - [Slack example](slack/README.md#configure) — map project names to local folders in `integrations/slack/config.json`.
    - [GitHub example](github/README.md#configure) — map repositories to local Git checkouts in `integrations/github/config.json`.
@@ -36,9 +35,9 @@ agent-bridge status  # Check the bridge and extension pairing
 agent-bridge stop    # Stop the bridge and cancel pending work
 ```
 
-Start the bridge after login. To apply updates or config changes, wait for
-requests to finish, then stop and start the bridge. Add `~/.local/bin` to
-your `PATH` if the command isn't found.
+Start the bridge after login. Running `start` again leaves a running bridge
+unchanged. To apply updates or config changes, wait for requests to finish,
+then stop and start the bridge. Add `~/.local/bin` to your `PATH` if needed.
 
 The bridge keeps session IDs and handled requests in memory. Restarting it
 starts fresh conversations on the next request. Your existing chats remain
@@ -49,10 +48,11 @@ Setup adds `chat` for Codex and `claude` for Claude Code when installed.
 
 ## Worktrees
 
-Before each Git request, the bridge fast-forwards a clean, detached worktree
-to the PR head for GitHub or `origin/main` for Slack. If local changes, a
-checked-out branch or diverging history prevent the update, the bridge keeps
-the current files and reports both revisions and the reason in its reply.
+GitHub comments and reviews use the PR head. All requests in a submitted
+review share one worktree update. Slack requests use `origin/main`.
+The bridge only fast-forwards clean, detached worktrees. If local changes,
+a checked-out branch or diverging history prevent an update, the reply
+reports both revisions and the reason.
 
 [![Slack integration](slack/banner.png)](slack/README.md)
 

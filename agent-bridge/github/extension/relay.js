@@ -3,7 +3,8 @@
   const controller = window.__agentBridgeGitHubRelay = new AbortController();
   const { signal } = controller;
   window.addEventListener("message", event => {
-    if (!chrome.runtime?.id || event.source !== window || event.origin !== location.origin || event.data?.source !== "agent-bridge-github-observer") return;
+    if (!chrome.runtime?.id) return controller.abort();
+    if (event.source !== window || event.origin !== location.origin || event.data?.source !== "agent-bridge-github-observer") return;
     const { data } = event.data;
     void chrome.runtime.sendMessage({ type: "github-published", data }).then(() => {
       if (data?.kind === "review" && Number.isSafeInteger(data.id)) {

@@ -26,12 +26,9 @@ impl Runner {
         let endpoint = event.comment_endpoint();
         let is_review = matches!(event.kind, Kind::Review { .. });
         let summary = if let Kind::Review { id } = &event.kind {
-            tokio::time::sleep(Duration::from_secs(2)).await;
-            let review: api::Review =
-                api::get(&format!("{}/reviews/{id}", event.pull_endpoint())).await?;
-            if !review.published_by(&viewer.login) {
+            let Some(review) = api::published_review(event, id.get(), &viewer.login).await? else {
                 return Ok(Vec::new());
-            }
+            };
             review.summary(event, id.get())
         } else {
             None
@@ -82,6 +79,23 @@ impl Runner {
         history: Vec<api::Comment>,
         batch: &mut Batch,
     ) -> Result<(), String> {
+        if batch.requests.is_empty() {
+            return Ok(());
+        }
+        let pull: api::Pull = api::get(&event.pull_endpoint()).await?;
+        let title = pull
+            .title
+            .as_deref()
+            .map(str::trim)
+            .filter(|title| !title.is_empty())
+            .map(|title| format!("PR: {title}"));
+        let worktree = worktree::prepare(
+            &self.worktrees,
+            &self.repos[&event.repo],
+            event,
+            &pull.head.sha,
+        )
+        .await?;
         let mut outcome = Ok(());
         for comment in &history {
             if batch.requests.is_empty() {
@@ -95,20 +109,6 @@ impl Runner {
             } else {
                 None
             };
-            let pull: api::Pull = api::get(&event.pull_endpoint()).await?;
-            let title = pull
-                .title
-                .as_deref()
-                .map(str::trim)
-                .filter(|title| !title.is_empty())
-                .map(|title| format!("PR: {title}"));
-            let worktree = worktree::prepare(
-                &self.worktrees,
-                &self.repos[&event.repo],
-                event,
-                &pull.head.sha,
-            )
-            .await?;
             for (keyword, session) in pending.agents {
                 let job = Request {
                     event,

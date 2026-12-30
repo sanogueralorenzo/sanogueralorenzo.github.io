@@ -366,15 +366,19 @@
   function dispose() {
     disposed = true; end();
     for (const cleanup of watchers) cleanup();
-    page.removeEventListener("message", onMessage); page.removeEventListener("pagehide", dispose);
+    page.removeEventListener("message", onMessage);
   }
   page.addEventListener("message", onMessage);
-  page.addEventListener("pagehide", dispose, { once: true });
   const watchers = [];
   function watch(target, event, callback) {
     target?.addEventListener(event, callback);
     watchers.push(() => target?.removeEventListener(event, callback));
   }
+  watch(page, "pagehide", event => {
+    if (!event.persisted) return dispose();
+    settings = { keywords: [], projects: [] };
+    end();
+  });
   watch(page, "storage", event => { if (event.key === "localConfig_v2" || event.key === null) sync(); });
   for (const event of ["popstate", "hashchange", "pageshow", "focus", "online"]) watch(page, event, sync);
   watch(page.navigation, "currententrychange", sync);

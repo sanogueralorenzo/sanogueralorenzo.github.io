@@ -15,26 +15,22 @@ pub struct Reply {
 
 impl Reply {
     pub fn author(&self) -> Option<&'static str> {
-        match self.chat_url.as_deref()?.split_once("://")?.0 {
-            "codex" => Some("Codex"),
-            "claude" => Some("Claude"),
-            _ => None,
-        }
+        parse_native_session_url(self.chat_url.as_deref()?).map(|(author, _)| author)
     }
 
     pub fn native_session(&self) -> Option<&str> {
         let (_, id) = parse_native_session_url(self.chat_url.as_deref()?)?;
-        (id == self.session && SESSION_UUID.is_match(id)).then_some(id)
+        (id == self.session).then_some(id)
     }
 }
 
 pub fn parse_native_session_url(url: &str) -> Option<(&'static str, &str)> {
-    if let Some(id) = url.strip_prefix("codex://threads/") {
-        Some(("Codex", id))
+    let (author, id) = if let Some(id) = url.strip_prefix("codex://threads/") {
+        ("Codex", id)
     } else {
-        url.strip_prefix("claude://resume?session=")
-            .map(|id| ("Claude", id))
-    }
+        ("Claude", url.strip_prefix("claude://resume?session=")?)
+    };
+    SESSION_UUID.is_match(id).then_some((author, id))
 }
 
 pub(super) fn valid_chat_url(url: &str, session: &str) -> bool {
@@ -43,10 +39,11 @@ pub(super) fn valid_chat_url(url: &str, session: &str) -> bool {
             .chars()
             .any(|c| c.is_whitespace() || c.is_control() || "()[]<>\\\"".contains(c))
         && match parse_native_session_url(url) {
-            Some(("Claude", id)) => id == session && SESSION_UUID.is_match(id),
-            _ => url.parse::<Uri>().is_ok_and(|uri| {
-                matches!(uri.scheme_str(), Some("http" | "https" | "codex"))
-                    && uri.authority().is_some()
+            Some((author, id)) => {
+                id == session || (author == "Codex" && !SESSION_UUID.is_match(session))
+            }
+            None => url.parse::<Uri>().is_ok_and(|uri| {
+                matches!(uri.scheme_str(), Some("http" | "https")) && uri.authority().is_some()
             }),
         }
 }

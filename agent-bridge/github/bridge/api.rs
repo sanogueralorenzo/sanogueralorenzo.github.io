@@ -43,23 +43,38 @@ impl Comment {
 
 #[derive(Deserialize)]
 pub struct Review {
-    pub body: Option<String>,
-    pub node_id: Option<String>,
-    pub user: User,
-    pub submitted_at: Option<String>,
-    pub state: String,
+    body: Option<String>,
+    node_id: Option<String>,
+    user: User,
+    submitted_at: Option<String>,
+    state: String,
+}
+
+pub async fn published_review(
+    event: &super::Event,
+    id: u64,
+    viewer: &str,
+) -> Result<Option<Review>, String> {
+    let endpoint = format!("{}/reviews/{id}", event.pull_endpoint());
+    for delay in [2, 1] {
+        tokio::time::sleep(Duration::from_secs(delay)).await;
+        let review: Review = get(&endpoint).await?;
+        if review.user.login != viewer {
+            return Ok(None);
+        }
+        if review.state == "PENDING" || review.submitted_at.is_none() {
+            continue;
+        }
+        return Ok(matches!(
+            review.state.as_str(),
+            "APPROVED" | "COMMENTED" | "CHANGES_REQUESTED"
+        )
+        .then_some(review));
+    }
+    Err(format!("GitHub still reports review {id} as pending"))
 }
 
 impl Review {
-    pub fn published_by(&self, viewer: &str) -> bool {
-        self.user.login == viewer
-            && self.submitted_at.is_some()
-            && matches!(
-                self.state.as_str(),
-                "APPROVED" | "COMMENTED" | "CHANGES_REQUESTED"
-            )
-    }
-
     pub fn summary(self, event: &super::Event, id: u64) -> Option<Comment> {
         Some(Comment {
             summary: true,
@@ -94,11 +109,13 @@ async fn gh(args: &[&str], endpoint: &str, body: Option<Vec<u8>>) -> Result<Vec<
         .args(args)
         .arg(endpoint)
         .env("GH_PROMPT_DISABLED", "1");
-    crate::command::output(&mut command, body, 32 * 1024 * 1024)
-        .await
-        .map_err(|_| {
-            "GitHub API request failed. Check `gh auth status` and repository access.".into()
-        })
+    timeout(
+        Duration::from_secs(60),
+        crate::command::output(&mut command, body, 32 * 1024 * 1024),
+    )
+    .await
+    .map_err(|_| "GitHub API request timed out")?
+    .map_err(|_| "GitHub API request failed. Check `gh auth status` and repository access.".into())
 }
 
 pub async fn login_ready() -> bool {

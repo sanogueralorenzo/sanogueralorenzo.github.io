@@ -67,6 +67,7 @@ async fn fetch(checkout: &Path, event: &Event) -> Result<(), String> {
         &[
             "fetch",
             "--no-tags",
+            "--no-recurse-submodules",
             "--no-write-fetch-head",
             "--",
             &remote,
