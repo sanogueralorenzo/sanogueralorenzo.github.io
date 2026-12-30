@@ -74,7 +74,7 @@ fun VoiceHomeScreen(onOpenMicPosition: () -> Unit) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Gesture("Start", "Tap the mic and speak.")
                 Gesture("Finish", "Tap again to insert text.")
-                Gesture("Shorten", "Hold for 0.15 seconds.")
+                Gesture("Shorten", "Hold to shorten it.")
             }
         }
         state.email?.let { email ->

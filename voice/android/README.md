@@ -8,7 +8,7 @@ Voice uses the mic on your usual keyboard for cloud dictation. It works independ
 2. Open Voice, choose **Continue with ChatGPT**, authorize Codex in your browser and return to Voice. If you used plan sharing, sign in again.
 3. Allow microphone access and enable Voice under **Settings → Accessibility**. Use **Mic position** to align the invisible touch target with your keyboard’s mic. Portrait and landscape positions are saved separately.
 
-Touch the mic to start recording immediately. On the second touch, release before 150 ms to insert the transcript or hold for 150 ms to shorten it. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.
+Touch the mic to start recording immediately. Tap again to insert the transcript or long-press to shorten it first. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.
 
 ## Data
 
