@@ -69,7 +69,7 @@ class VoiceApi(private val account: ChatGptAccount) {
                 .header("originator", ORIGINATOR)
                 .apply { if (auth.workspace.isNotBlank()) header("ChatGPT-Account-Id", auth.workspace) }
                 .build()
-            return Http.request(authorized) { read(it.body!!.source()) }
+            return Http.request(authorized) { read(it.body.source()) }
         }
         val auth = account.authorization()
         return try {

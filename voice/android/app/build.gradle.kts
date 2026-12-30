@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "com.sanogueralorenzo.voice"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {

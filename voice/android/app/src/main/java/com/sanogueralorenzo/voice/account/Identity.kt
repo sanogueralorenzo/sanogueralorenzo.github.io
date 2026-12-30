@@ -18,7 +18,7 @@ internal suspend fun verifyIdentity(token: String, client: String, nonce: String
     val header = JSONObject(decode(parts[0]).decodeToString())
     require(header.getString("alg") == "RS256")
     val request = Request.Builder().url("$ISSUER/.well-known/jwks.json").build()
-    val keys = Http.request(request) { JSONObject(it.body!!.string()).getJSONArray("keys") }
+    val keys = Http.request(request) { JSONObject(it.body.string()).getJSONArray("keys") }
     val key = (0 until keys.length()).map(keys::getJSONObject).first {
         it.getString("kid") == header.getString("kid") && it.getString("kty") == "RSA"
     }

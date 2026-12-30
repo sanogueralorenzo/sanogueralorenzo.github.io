@@ -25,7 +25,7 @@ private fun JSONObject.requestBody() = toString().toRequestBody("application/jso
 
 internal suspend fun exchange(body: RequestBody): JSONObject {
     val request = Request.Builder().url("$ISSUER/oauth/token").post(body).build()
-    val tokens = Http.request(request) { JSONObject(it.body!!.string()) }
+    val tokens = Http.request(request) { JSONObject(it.body.string()) }
     require(tokens.getString("access_token").isNotBlank())
     require(tokens.optString("token_type", "Bearer").equals("Bearer", ignoreCase = true))
     val lifetime = tokens.optLong("expires_in", 3600)

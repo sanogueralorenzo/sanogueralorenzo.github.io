@@ -15,6 +15,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
+internal enum class DictationState(val description: String) {
+    Idle("Voice dictation"),
+    Recording("Finish dictation. Hold to shorten."),
+    Transcribing("Cancel transcription"),
+    Shortening("Cancel shortening")
+}
+
 internal class OverlayDictation(
     private val service: AccessibilityService,
     private val api: VoiceApi,
@@ -26,12 +33,9 @@ internal class OverlayDictation(
     private var finish: CompletableDeferred<Boolean>? = null
     private var session: Job? = null
 
+    var state = DictationState.Idle
+        private set
     val recording get() = finish?.isCompleted == false
-    val description get() = when {
-        recording -> "Finish dictation. Hold to shorten."
-        session != null -> "Cancel dictation"
-        else -> "Voice dictation"
-    }
 
     fun tap() {
         when {
@@ -52,6 +56,7 @@ internal class OverlayDictation(
     private fun start() {
         val request = CompletableDeferred<Boolean>()
         finish = request
+        state = DictationState.Recording
         session = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val field = editor.capture() ?: return@launch notifyUser("Select a non-private text field first.")
@@ -67,6 +72,7 @@ internal class OverlayDictation(
                 } finally {
                     foreground.stop()
                 }
+                state = if (clip.shorten) DictationState.Shortening else DictationState.Transcribing
                 update()
                 val result = api.transcribe(clip.audio, clip.shorten)
                 ensureActive()
@@ -77,6 +83,7 @@ internal class OverlayDictation(
                 ensureActive()
                 notifyUser(error.userMessage())
             } finally {
+                state = DictationState.Idle
                 finish = null
                 session = null
                 update()

@@ -38,6 +38,7 @@ class OverlayAccessibilityService : AccessibilityService() {
     private var hideJob: Job? = null
     private val dictation by lazy { OverlayDictation(this, graph.voiceApi, scope, ::update) }
     private var window: OverlayWindow? = null
+    private var indicator: KeyboardIndicator? = null
 
     private fun createWindow(): OverlayWindow {
         val type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
@@ -52,8 +53,12 @@ class OverlayAccessibilityService : AccessibilityService() {
         override fun onReceive(context: Context, intent: Intent) = dictation.cancel()
     }
 
-    override fun onServiceConnected() {
+    override fun onCreate() {
+        super.onCreate()
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onServiceConnected() {
         scope.launch {
             for (event in updates) render()
         }
@@ -78,16 +83,29 @@ class OverlayAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = dictation.cancel()
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(screenOff) }
+        unregisterReceiver(screenOff)
         scope.cancel()
         dictation.cancel()
-        window?.hide()
+        hideMic()
+        if (Build.VERSION.SDK_INT >= 34) indicator?.release()
         super.onDestroy()
     }
 
-    private fun keyboardBounds(): Rect? {
-        val keyboard = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } ?: return null
-        return Rect().also(keyboard::getBoundsInScreen)
+    private fun hideMic() {
+        window?.hide()
+        if (Build.VERSION.SDK_INT >= 34) indicator?.hide()
+    }
+
+    private data class Keyboard(val id: Int, val bounds: Rect, val origin: Rect?)
+
+    private fun keyboardWindow() = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+
+    private fun keyboard(active: Boolean): Keyboard? {
+        val window = keyboardWindow() ?: return null
+        val origin = if (active && Build.VERSION.SDK_INT >= 34) {
+            window.root?.let { Rect().also(it::getBoundsInScreen) }
+        } else null
+        return Keyboard(window.id, Rect().also(window::getBoundsInScreen), origin)
     }
 
     private fun update() {
@@ -98,20 +116,21 @@ class OverlayAccessibilityService : AccessibilityService() {
         val current = positions
         val permitted = current != null && withContext(Dispatchers.IO) { repository.hasRecordAudioPermission() }
         if (!permitted) {
-            window?.hide()
+            hideMic()
             dictation.cancel()
             return
         }
-        val bounds = withContext(Dispatchers.IO) { keyboardBounds() }
-        if (positions != current) return
-        if (bounds == null) {
-            window?.hide()
+        val state = dictation.state
+        val keyboard = withContext(Dispatchers.IO) { keyboard(state != DictationState.Idle) }
+        if (positions != current || dictation.state != state) return
+        if (keyboard == null) {
+            hideMic()
             if (dictation.recording && hideJob == null) {
                 hideJob = scope.launch {
                     delay(200)
-                    val hidden = withContext(Dispatchers.IO) { keyboardBounds() == null }
+                    val hidden = withContext(Dispatchers.IO) { keyboardWindow() == null }
                     hideJob = null
-                    if (hidden) dictation.cancel()
+                    if (hidden && dictation.recording) dictation.cancel()
                 }
             }
             return
@@ -119,9 +138,24 @@ class OverlayAccessibilityService : AccessibilityService() {
         hideJob?.cancel()
         hideJob = null
         val overlay = window ?: createWindow().also { window = it }
+        val bounds = keyboard.bounds
         val layout = overlayLayout(overlay.view, bounds.top.takeIf { bounds.height() > 0 })
-        overlay.view.contentDescription = dictation.description
-        overlay.show(layout.frame(layout.config(current)))
+        val frame = layout.frame(layout.config(current))
+        overlay.view.contentDescription = state.description
+        overlay.show(frame)
+        if (Build.VERSION.SDK_INT < 34) return
+        if (keyboard.origin == null || !bounds.contains(frame.centerX(), frame.centerY())) {
+            indicator?.hide()
+            return
+        }
+        try {
+            val badge = indicator ?: KeyboardIndicator(this).also { indicator = it }
+            frame.offset(-keyboard.origin.left, -keyboard.origin.top)
+            badge.show(keyboard.id, frame, state)
+        } catch (_: RuntimeException) {
+            indicator?.release()
+            indicator = null
+        }
     }
 
     @Suppress("DEPRECATION")

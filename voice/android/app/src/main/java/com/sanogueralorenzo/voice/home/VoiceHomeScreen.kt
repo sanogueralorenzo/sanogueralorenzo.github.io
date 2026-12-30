@@ -92,7 +92,7 @@ fun VoiceHomeScreen(onOpenMicPosition: () -> Unit) {
                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
                 Text(
-                    "Voice places an invisible button over your keyboard’s mic and uses Accessibility to insert text into the field you’re editing.",
+                    "Voice places a button over your keyboard’s mic and uses Accessibility to insert text into the field you’re editing.",
                     style = typography.bodyMedium, color = colors.onSurfaceVariant
                 )
                 SetupAction(Icons.Rounded.Tune, "Mic position", false, "Adjust", onOpenMicPosition)

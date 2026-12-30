@@ -4,7 +4,7 @@
     <string name="main_done">Done</string>
     <string name="product_mic_position_title">Position the mic</string>
     <string name="overlay_position_instructions_body">Drag the dot onto your keyboard’s mic. Use the arrows for precise placement.</string>
-    <string name="overlay_position_mic_indicator_note">The dot is visible only during setup.</string>
+    <string name="overlay_position_mic_indicator_note">The control is invisible when Voice is idle.</string>
     <string name="overlay_position_size_label">Size: %1$ddp</string>
     <string name="overlay_position_size_decrease">Make smaller</string>
     <string name="overlay_position_size_increase">Make larger</string>
