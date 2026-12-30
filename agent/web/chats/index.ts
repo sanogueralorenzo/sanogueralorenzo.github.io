@@ -12,6 +12,7 @@ import { showReference } from '../conversation/prompt'
 import { $, dialog, toast } from '../ui'
 import { watch, type Updates } from './watch'
 import { openChats } from './directory'
+import { bindSessionLinks } from './links'
 import { navigation } from './navigation'
 import { openSettings, renderDefaults } from './settings'
 import { openModels } from './models'
@@ -32,6 +33,7 @@ export function startChats(params: URLSearchParams) {
     if (state.current) openHistory(state.current)
   })
   historyDialog.addEventListener('close', feed.read)
+  bindSessionLinks(read, feed.thread)
   const bar = destinationBar(read, feed.thread)
   const renderNavigation = navigation(read, showChats, showSettings, bar.open)
 

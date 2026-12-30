@@ -3,7 +3,7 @@ import { api } from '../connection'
 import { button, el } from '../ui'
 import { inlineMedia, lazyMedia, mediaKind, mediaLink, raster } from './media'
 
-const sessionLink = /^(?:codex:\/\/threads\/|claude:\/\/resume\?session=)[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
+export const sessionLink = /^(?:codex:\/\/threads\/|claude:\/\/resume\?session=)([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i
 
 function local(path: string) {
   return !/^(?:[a-z][\w+.-]*:|\/\/)/i.test(path) &&
