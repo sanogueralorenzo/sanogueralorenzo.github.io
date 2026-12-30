@@ -36,8 +36,8 @@ Agent requires both defaults in `~/.agent/config.json`. Set `defaultCommand` to 
 ```json
 {
   "commands": {
-    "chat": { "provider": "codex" },
-    "claude": { "provider": "claude" },
+    "chat": { "provider": "codex", "home": "~/.codex" },
+    "claude": { "provider": "claude", "home": "~/.claude" },
     "work": { "provider": "codex", "home": "~/.codex-work" },
     "claude-work": { "provider": "claude", "home": "~/.claude-work" }
   },

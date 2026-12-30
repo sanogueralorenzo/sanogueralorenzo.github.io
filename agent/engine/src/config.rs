@@ -101,6 +101,14 @@ pub fn provider_home(home: &Path, agent: &str, isolated: bool) -> PathBuf {
         .unwrap_or_else(|| home.join(format!(".{agent}")))
 }
 
+fn cli_home(folder: PathBuf) -> Result<PathBuf> {
+    if !folder.try_exists()? {
+        return Ok(folder);
+    }
+    ensure!(folder.is_dir(), "Invalid CLI home: {}", folder.display());
+    Ok(folder.canonicalize()?)
+}
+
 impl Config {
     pub(crate) fn load(home: PathBuf, isolated: bool) -> Result<(Self, Route)> {
         let cfg = Settings::read(&home)?;
@@ -121,8 +129,8 @@ impl Config {
         let mut providers = IndexMap::new();
         let mut known = HashSet::new();
         for agent in ["codex", "claude"] {
-            let folder = provider_home(&home, agent, isolated);
-            known.insert(folder.canonicalize().unwrap_or_else(|_| folder.clone()));
+            let folder = cli_home(provider_home(&home, agent, isolated))?;
+            known.insert(folder.clone());
             providers.insert(
                 agent.to_owned(),
                 Provider {
@@ -139,14 +147,13 @@ impl Config {
                 matches!(agent.as_str(), "codex" | "claude"),
                 "Unknown provider: {agent}"
             );
-            let provider = if let Some(value) = command.home {
-                let folder = path(&home, &value)?;
-                let folder = if folder.try_exists()? {
-                    ensure!(folder.is_dir(), "Invalid CLI home for {label}");
-                    folder.canonicalize()?
-                } else {
-                    folder
-                };
+            let folder = command
+                .home
+                .map(|value| cli_home(path(&home, &value)?))
+                .transpose()?;
+            let provider = if let Some(folder) = folder
+                && folder != providers[&agent].home
+            {
                 ensure!(
                     known.insert(folder.clone()),
                     "Duplicate CLI home for {label}"
