@@ -34,7 +34,7 @@ internal class AccessibilityEditor(private val service: AccessibilityService) {
             val source = if (isHint) "" else original
             val from = minOf(start, end).takeIf { it in 0..source.length } ?: source.length
             val to = maxOf(start, end).takeIf { it in from..source.length } ?: source.length
-            val prefix = if (from > 0 && !source[from - 1].isWhitespace()) " " else ""
+            val prefix = if (start >= 0 && end >= 0 && from > 0 && !source[from - 1].isWhitespace()) " " else ""
             val suffix = if (to < source.length && source[to].isLetterOrDigit()) " " else ""
             val text = prefix + transcript + suffix
             if (Build.VERSION.SDK_INT >= 33) {

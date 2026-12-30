@@ -1,6 +1,8 @@
 # Voice for Android
 
-Voice uses the mic on your usual keyboard for cloud dictation. It works independently of Voice for Mac. It needs internet access and an eligible ChatGPT account with plan usage and GPT-6.3 Astra access.
+Voice uses the mic on your usual keyboard for cloud dictation. It works independently of Voice for Mac.
+
+**Current limitation** — ChatGPT plan sharing rejects audio input, so dictation and Shorten cannot produce a transcript with this sign-in. Disable Voice in Android Accessibility to use your keyboard’s built-in mic.
 
 ## Setup
 

@@ -38,7 +38,12 @@ class VoiceApi(private val account: ChatGptAccount) {
         } else null
         val recording = JSONObject().put("type", "input_audio")
             .put("audio_url", "data:audio/mp4;base64," + Base64.encodeToString(audio, Base64.NO_WRAP))
-        val text = response(ASTRA, TRANSCRIBE, recording)
+        val text = try {
+            response(ASTRA, TRANSCRIBE, recording)
+        } catch (error: HttpError) {
+            if (error.code == UNSUPPORTED && error.param == "input") throw DictationError(AUDIO_UNAVAILABLE)
+            throw error
+        }
         if (text.isEmpty()) throw DictationError("No speech detected.")
         if (rewrite == null) return@withContext text
         try {
@@ -107,6 +112,8 @@ class VoiceApi(private val account: ChatGptAccount) {
                     val failure = event.optJSONObject("response")?.optJSONObject("error")
                         ?: event.optJSONObject("error") ?: event
                     throw DictationError(when (failure.optString("code")) {
+                        UNSUPPORTED -> if (failure.optString("param") == "input") AUDIO_UNAVAILABLE
+                            else "ChatGPT doesn’t support this request."
                         "subscription_sharing_usage_limit_exceeded", "rate_limit_exceeded" ->
                             "ChatGPT usage limit reached. Try again later."
                         "model_not_found", "subscription_sharing_usage_unavailable" ->
@@ -119,6 +126,8 @@ class VoiceApi(private val account: ChatGptAccount) {
     }
 
     private companion object {
+        const val UNSUPPORTED = "subscription_sharing_unsupported_capability"
+        const val AUDIO_UNAVAILABLE = "ChatGPT sign-in doesn’t support audio transcription."
         const val ASTRA = "gpt-6.3-astra"
         const val LUNA = "gpt-6-luna"
         const val TRANSCRIBE = "Transcribe only the spoken words in the recording. Preserve the original language, " +

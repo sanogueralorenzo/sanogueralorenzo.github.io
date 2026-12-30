@@ -77,6 +77,10 @@ fun VoiceHomeScreen(onOpenMicPosition: () -> Unit) {
                 Gesture("Shorten", "Hold to shorten it.")
             }
         }
+        Text(
+            "ChatGPT sign-in currently blocks audio transcription. To use your keyboard’s mic, turn off Voice in Accessibility.",
+            style = typography.bodyMedium, color = colors.error
+        )
         state.email?.let { email ->
             Column {
                 SetupAction(Icons.Rounded.Mic, "Microphone", state.microphone, if (denied) "Settings" else "Allow") {
@@ -108,7 +112,7 @@ fun VoiceHomeScreen(onOpenMicPosition: () -> Unit) {
             }
         } ?: Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                "Voice sends your recording to OpenAI when you finish. Shorten also sends the transcript. Both use your ChatGPT plan and require internet access.",
+                "Voice sends recordings to OpenAI for transcription. Shorten sends the transcript in a separate request.",
                 style = typography.bodyMedium, color = colors.onSurfaceVariant
             )
             if (state.connecting) {
