@@ -11,14 +11,8 @@ import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import org.json.JSONObject
 
-internal class HttpError(val status: Int, val code: String?, val param: String?) : IOException()
-
-private fun Response.failure(): HttpError {
-    val error = runCatching { JSONObject(peekBody(8192).string()).optJSONObject("error") }.getOrNull()
-    return HttpError(code, error?.optString("code"), error?.optString("param"))
-}
+internal class HttpError(val status: Int) : IOException()
 
 internal fun <T> withVoiceTrafficTag(block: () -> T): T {
     val previous = TrafficStats.getThreadStatsTag()
@@ -51,7 +45,7 @@ internal object Http {
                 override fun onResponse(call: Call, response: Response) {
                     try {
                         val result = response.use {
-                            if (!it.isSuccessful) throw it.failure()
+                            if (!it.isSuccessful) throw HttpError(it.code)
                             read(it)
                         }
                         continuation.resume(result)

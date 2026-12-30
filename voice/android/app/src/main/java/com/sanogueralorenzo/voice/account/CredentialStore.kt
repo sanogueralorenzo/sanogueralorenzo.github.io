@@ -6,7 +6,6 @@ import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import java.io.File
 import java.security.KeyStore
-import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -30,14 +29,15 @@ internal class CredentialStore(context: Context) {
     }
 
     fun load(): JSONObject {
-        if (!file.baseFile.exists()) {
-            return JSONObject().put("host", "urn:uuid:${UUID.randomUUID()}").put("accounts", JSONArray()).also(::save)
-        }
+        if (!file.baseFile.exists()) return emptyAccount()
         val bytes = file.readFully()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 0, 12))
-        return JSONObject(cipher.doFinal(bytes, 12, bytes.size - 12).decodeToString())
+        val record = JSONObject(cipher.doFinal(bytes, 12, bytes.size - 12).decodeToString())
+        return if (record.optString("client") == CODEX_CLIENT) record else emptyAccount()
     }
+
+    private fun emptyAccount() = JSONObject().put("client", CODEX_CLIENT).put("accounts", JSONArray())
 
     fun save(record: JSONObject) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")

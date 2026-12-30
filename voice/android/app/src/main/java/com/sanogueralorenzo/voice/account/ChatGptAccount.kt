@@ -15,18 +15,24 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
-internal suspend fun exchange(client: String, form: FormBody.Builder): JSONObject {
-    val request = Request.Builder().url("$ISSUER/api/accounts/oauth/token")
-        .post(form.add("client_id", client).add("resource", RESOURCE).build()).build()
+private fun JSONObject.requestBody() = toString().toRequestBody("application/json".toMediaType())
+
+internal suspend fun exchange(body: RequestBody): JSONObject {
+    val request = Request.Builder().url("$ISSUER/oauth/token").post(body).build()
     val tokens = Http.request(request) { JSONObject(it.body!!.string()) }
     require(tokens.getString("access_token").isNotBlank())
-    require(tokens.getString("token_type").equals("Bearer", ignoreCase = true))
-    return tokens.put("expires", System.currentTimeMillis() + tokens.getLong("expires_in") * 1000)
+    require(tokens.optString("token_type", "Bearer").equals("Bearer", ignoreCase = true))
+    val lifetime = tokens.optLong("expires_in", 3600)
+    return tokens.put("expires", System.currentTimeMillis() + lifetime * 1000)
 }
+
+internal class Authorization(val token: String, val workspace: String)
 
 data class AccountState(val active: String? = null, val saved: List<String> = emptyList())
 
@@ -48,11 +54,8 @@ class ChatGptAccount(private val context: Context) {
             check(!data.has("active"))
             val accounts = data.getJSONArray("accounts")
             val account = index?.let(accounts::getJSONObject) ?: JSONObject()
-            val tokens = withTimeout(300_000) {
-                authorize(context, data.getString("host"), account).getJSONObject("tokens")
-            }
-            checkScope(tokens)
-            check(tokens.getString("refresh_token").isNotBlank())
+            withTimeout(300_000) { authorize(context, account) }
+            check(account.getJSONObject("tokens").getString("refresh_token").isNotBlank())
             val selected = index ?: accounts.length()
             accounts.put(selected, account)
             save(data.put("active", selected))
@@ -67,11 +70,9 @@ class ChatGptAccount(private val context: Context) {
             current.value = current.value.copy(active = null)
             try {
                 if (refresh.isNullOrBlank()) return@withLock true
-                val request = Request.Builder().url("$ISSUER/api/accounts/oauth/revoke")
-                    .post(FormBody.Builder()
-                        .add("client_id", account.getString("client"))
-                        .add("token", refresh)
-                        .add("token_type_hint", "refresh_token").build()).build()
+                val body = JSONObject().put("client_id", CODEX_CLIENT)
+                    .put("token", refresh).put("token_type_hint", "refresh_token")
+                val request = Request.Builder().url("$ISSUER/oauth/revoke").post(body.requestBody()).build()
                 for (attempt in 0..1) {
                     try {
                         withTimeout(5000) { Http.request(request) { Unit } }
@@ -88,44 +89,34 @@ class ChatGptAccount(private val context: Context) {
         }
     }
 
-    internal suspend fun accessToken(rejected: String? = null): String = withContext(Dispatchers.IO) {
+    internal suspend fun authorization(rejected: Authorization? = null): Authorization = withContext(Dispatchers.IO) {
         lock.withLock {
             val data = store.load()
             val account = data.activeAccount() ?: throw SignInError("Sign in to ChatGPT in Voice.")
             val tokens = account.getJSONObject("tokens")
             val access = tokens.getString("access_token")
-            if (access != rejected && tokens.getLong("expires") > System.currentTimeMillis() + 60_000) {
-                return@withLock access
+            val workspace = account.optString("workspace")
+            if (rejected != null && rejected.workspace != workspace) throw SignInError("Account changed. Try again.")
+            if (access != rejected?.token && tokens.getLong("expires") > System.currentTimeMillis() + 60_000) {
+                return@withLock Authorization(access, workspace)
             }
             withContext(NonCancellable) {
                 val updated = try {
-                    exchange(account.getString("client"), FormBody.Builder()
-                        .add("grant_type", "refresh_token")
-                        .add("refresh_token", tokens.getString("refresh_token")))
+                    exchange(JSONObject().put("client_id", CODEX_CLIENT)
+                        .put("grant_type", "refresh_token")
+                        .put("refresh_token", tokens.getString("refresh_token")).requestBody())
                 } catch (error: HttpError) {
                     if (error.status !in listOf(400, 401, 403)) throw error
                     clearSession(data)
                     throw SignInError("Sign in to ChatGPT again in Voice.")
                 }
-                for (key in listOf("refresh_token", "scope", "id_token")) {
-                    if (!updated.has(key)) updated.put(key, tokens.getString(key))
-                }
-                try {
-                    checkScope(updated)
-                } catch (error: SignInError) {
-                    clearSession(data)
-                    throw error
+                if (updated.optString("refresh_token").isBlank()) {
+                    updated.put("refresh_token", tokens.getString("refresh_token"))
                 }
                 account.put("tokens", updated)
                 save(data)
-                updated.getString("access_token")
+                Authorization(updated.getString("access_token"), workspace)
             }
-        }
-    }
-
-    private fun checkScope(tokens: JSONObject) {
-        if (PLAN_SCOPE !in tokens.optString("scope").split(" ")) {
-            throw SignInError("Allow ChatGPT plan usage when signing in.")
         }
     }
 
