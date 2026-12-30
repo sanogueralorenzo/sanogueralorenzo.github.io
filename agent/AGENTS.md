@@ -1,7 +1,11 @@
 # Agent
 
-- Keep provider behavior, account resolution and session lifecycle in `engine/`. Build it independently with `cargo build --locked` from that directory.
-- Keep browser assets, pairing, Tailscale, dictation and live voice in `bridges/web/`. Run `npm --prefix web run build` before building the host there.
-- Keep Slack and GitHub routing, worktrees, reply delivery and popup controls in `bridges/extensions/`. Build with `cargo build --locked --manifest-path bridge/Cargo.toml` there.
-- Each bridge must install with only its directory and Engine. Keep bridge-specific dependencies, credentials and configuration local to that bridge. Check each affected install in isolation.
-- Put future clients under `bridges/`. Reserve cross-session coordination for a future Orchestrator.
+- Follow the repository’s `AGENTS.md`.
+- Keep provider integrations, configuration, sessions and execution in Engine.
+- Keep interfaces, routing and delivery in their respective bridges.
+- Bridges depend only on Engine, never on other bridges.
+- Each bridge must be independently installable and configurable.
+- Keep bridge-specific dependencies and credentials inside each bridge.
+- Share behavior through Engine. Avoid duplicating provider logic.
+- Reserve cross-session coordination for Orchestrator.
+- Verify affected bridges in isolation.
