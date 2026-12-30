@@ -9,7 +9,11 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-internal class DictationBadge {
+private const val CHARCOAL = 0xFF141B25.toInt()
+
+internal class DictationBadge(val dark: Boolean) {
+    private val background = if (dark) Color.WHITE else CHARCOAL
+    private val foreground = if (dark) CHARCOAL else Color.WHITE
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val sparkle = Path().apply {
         moveTo(0f, -1f)
@@ -28,9 +32,9 @@ internal class DictationBadge {
         level: Float = .75f
     ) = canvas.withScale(size / 36f, size / 36f) {
         if (state == DictationState.Idle) return@withScale
-        paint.color = 0xFF141B25.toInt()
+        paint.color = background
         drawCircle(18f, 18f, 18f, paint)
-        paint.color = Color.WHITE
+        paint.color = foreground
         when (state) {
             DictationState.Recording -> waveform(level, phase)
             DictationState.Transcribing -> dots(phase)

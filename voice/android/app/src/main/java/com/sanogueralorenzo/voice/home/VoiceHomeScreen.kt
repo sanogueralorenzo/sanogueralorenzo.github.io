@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -211,7 +212,8 @@ private fun AccessRow(icon: ImageVector, name: String, enabled: Boolean, label: 
 
 @Composable
 private fun Gesture(state: DictationState, instruction: String) {
-    val badge = remember { DictationBadge() }
+    val dark = isSystemInDarkTheme()
+    val badge = remember(dark) { DictationBadge(dark) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Canvas(Modifier.size(30.dp)) { badge.draw(drawContext.canvas.nativeCanvas, state, size.minDimension) }
         Text(instruction, style = MaterialTheme.typography.bodyMedium)

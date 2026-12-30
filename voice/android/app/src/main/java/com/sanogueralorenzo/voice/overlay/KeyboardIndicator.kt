@@ -19,7 +19,7 @@ internal class KeyboardIndicator(
     private val control = SurfaceControl.Builder().setName("Voice")
         .setBufferSize(SIZE, SIZE).setFormat(PixelFormat.RGBA_8888).build()
     private val surface = Surface(control)
-    private val badge = DictationBadge()
+    private var badge = DictationBadge(service.resources.configuration.isNightModeActive)
     private var level = 0f
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         repeatCount = ValueAnimator.INFINITE
@@ -45,6 +45,11 @@ internal class KeyboardIndicator(
         if (windowId != id) {
             service.attachAccessibilityOverlayToWindow(id, control)
             windowId = id
+        }
+        val dark = service.resources.configuration.isNightModeActive
+        if (badge.dark != dark) {
+            badge = DictationBadge(dark)
+            if (drawn == state) draw(animator.animatedFraction)
         }
         if (drawn != state) {
             animator.cancel()

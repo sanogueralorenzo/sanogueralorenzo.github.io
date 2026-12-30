@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import com.sanogueralorenzo.voice.VoiceApp
@@ -60,6 +61,11 @@ class OverlayAccessibilityService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        update()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = update()
