@@ -9,8 +9,10 @@ import android.graphics.Rect
 import android.view.Surface
 import android.view.SurfaceControl
 import android.view.animation.LinearInterpolator
+import kotlin.math.abs
 
 private const val SIZE = 144
+private const val SAMPLE_MS = 90L
 
 internal class KeyboardIndicator(
     private val service: AccessibilityService,
@@ -20,18 +22,15 @@ internal class KeyboardIndicator(
         .setBufferSize(SIZE, SIZE).setFormat(PixelFormat.RGBA_8888).build()
     private val surface = Surface(control)
     private var badge = DictationBadge(service.resources.configuration.isNightModeActive)
-    private var level = 0f
+    private val peaks = FloatArray(5)
+    private val levels = FloatArray(peaks.size)
+    private var lastSample = 0L
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
             try {
-                if (drawn == DictationState.Recording) {
-                    val peak = dictation.level
-                    if (peak == 0f && level == 0f) return@addUpdateListener
-                    level += (peak - level) * if (peak > level) .4f else .14f
-                    if (level < .01f) level = 0f
-                }
+                if (drawn == DictationState.Recording && !advanceWaveform(it.currentPlayTime)) return@addUpdateListener
                 draw(it.animatedFraction)
             } catch (_: RuntimeException) {
                 cancel()
@@ -55,7 +54,11 @@ internal class KeyboardIndicator(
             animator.cancel()
             drawn = state
             val animate = ValueAnimator.areAnimatorsEnabled()
-            level = if (animate) 0f else .75f
+            if (state == DictationState.Recording) {
+                peaks.fill(0f)
+                levels.fill(0f)
+                lastSample = 0L
+            }
             draw(0f)
             if (animate) {
                 animator.duration = if (state == DictationState.Shortening) 2000L else 1200L
@@ -83,11 +86,28 @@ internal class KeyboardIndicator(
         control.release()
     }
 
+    private fun advanceWaveform(time: Long): Boolean {
+        val sample = time / SAMPLE_MS
+        if (sample != lastSample) {
+            peaks.copyInto(peaks, startIndex = 1)
+            lastSample = sample
+        }
+        peaks[peaks.lastIndex] = dictation.level
+        var changed = false
+        for (i in levels.indices) {
+            val delta = peaks[i] - levels[i]
+            if (delta == 0f) continue
+            levels[i] = if (abs(delta) < .01f) peaks[i] else levels[i] + delta * .35f
+            changed = true
+        }
+        return changed
+    }
+
     private fun draw(phase: Float) {
         val canvas = surface.lockCanvas(null)
         try {
             canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-            badge.draw(canvas, drawn, canvas.width.toFloat(), phase, level)
+            badge.draw(canvas, drawn, canvas.width.toFloat(), phase, levels)
         } finally {
             surface.unlockCanvasAndPost(canvas)
         }

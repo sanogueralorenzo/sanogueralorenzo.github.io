@@ -19,6 +19,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val NOISE_FLOOR = 220
+
 internal suspend fun record(context: Context, finish: CompletableDeferred<Unit>, onLevel: (Float) -> Unit): ByteArray =
     withContext(Dispatchers.IO) {
         val thread = HandlerThread("Voice recorder").apply { start() }
@@ -82,7 +84,8 @@ private suspend fun MediaRecorder.monitorLevel(onLevel: (Float) -> Unit) {
         } catch (_: RuntimeException) {
             return
         }
-        onLevel(sqrt(((peak - 120) / 16_000f).coerceIn(0f, 1f)))
+        val amplitude = (peak - NOISE_FLOOR).coerceAtLeast(0)
+        onLevel(sqrt(amplitude.toFloat() / (Short.MAX_VALUE - NOISE_FLOOR)))
         delay(40)
     }
 }

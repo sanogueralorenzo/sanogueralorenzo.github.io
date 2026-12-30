@@ -9,6 +9,8 @@ import kotlin.math.sin
 
 private const val CHARCOAL = 0xFF141B25.toInt()
 
+private val previewLevels = floatArrayOf(.25f, .9f, .45f, .7f, .2f)
+
 internal class DictationBadge(val dark: Boolean) {
     private val background = if (dark) Color.WHITE else CHARCOAL
     private val foreground = if (dark) CHARCOAL else Color.WHITE
@@ -19,31 +21,29 @@ internal class DictationBadge(val dark: Boolean) {
         state: DictationState,
         size: Float,
         phase: Float = 0f,
-        level: Float = .75f
+        levels: FloatArray = previewLevels
     ) = canvas.withScale(size / 36f, size / 36f) {
         if (state == DictationState.Idle) return@withScale
         paint.color = background
         drawCircle(18f, 18f, 18f, paint)
         paint.color = foreground
         when (state) {
-            DictationState.Recording -> waveform(level, phase)
+            DictationState.Recording -> waveform(levels)
             DictationState.Transcribing -> dots(phase)
             DictationState.Shortening -> shorten(phase)
             DictationState.Idle -> Unit
         }
     }
 
-    private fun Canvas.waveform(level: Float, phase: Float) {
+    private fun Canvas.waveform(levels: FloatArray) {
         paint.strokeWidth = 2.85f
-        val ripple = sin(phase * 6 * PI).toFloat() * level
-        bar(9f, 1f + 2.6f * level - ripple)
-        bar(13.5f, 2f + 5.6f * level + ripple)
-        bar(18f, 3f + 6.6f * level)
-        bar(22.5f, 2f + 5.1f * level - ripple)
-        bar(27f, 1f + 2.5f * level + ripple)
+        levels.forEachIndexed { index, level ->
+            val x = 9f + index * 4.5f
+            val height = level * 9f
+            if (height == 0f) drawCircle(x, 18f, paint.strokeWidth / 2f, paint)
+            else drawLine(x, 18f - height, x, 18f + height, paint)
+        }
     }
-
-    private fun Canvas.bar(x: Float, height: Float) = drawLine(x, 18f - height, x, 18f + height, paint)
 
     private fun Canvas.dots(phase: Float) {
         repeat(3) { index ->

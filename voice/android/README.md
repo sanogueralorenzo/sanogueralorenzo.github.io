@@ -10,7 +10,7 @@ Voice requires Android 17 or newer (API 37+). It uses your keyboard’s mic for 
 
 Touch the mic to start recording immediately. Tap again to insert the transcript or long-press to shorten it first. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.
 
-The waveform responds to your voice while recording. Bouncing dots mean transcription. Shrinking lines mean Shorten. The indicator moves with the keyboard and stays hidden when idle.
+During recording, the waveform moves from right to left and settles into five dots during pauses. Bouncing dots mean transcription. Shrinking lines mean Shorten. The indicator moves with the keyboard and stays hidden when idle.
 
 ## Data
 
