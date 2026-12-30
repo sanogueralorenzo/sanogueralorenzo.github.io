@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityService
 import android.widget.Toast
 import com.sanogueralorenzo.voice.account.SignInError
 import com.sanogueralorenzo.voice.dictation.DictationError
-import com.sanogueralorenzo.voice.dictation.record
 import com.sanogueralorenzo.voice.dictation.VoiceApi
 import com.sanogueralorenzo.voice.network.HttpError
 import kotlinx.coroutines.CancellationException
@@ -13,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 internal enum class DictationState(val description: String) {
@@ -30,51 +30,54 @@ internal class OverlayDictation(
 ) {
     private val editor = AccessibilityEditor(service)
     private val foreground = OverlayRecordingForeground(service)
-    private var finish: CompletableDeferred<Boolean>? = null
-    private var session: Job? = null
+    private var session: Session? = null
 
-    var state = DictationState.Idle
-        private set
-    val recording get() = finish?.isCompleted == false
+    private class Session(val job: Job) {
+        val finish = CompletableDeferred<Unit>()
+        var shorten = false
+            private set
 
-    fun tap() {
-        when {
-            recording -> finish?.complete(false)
-            session != null -> cancel()
-            else -> start()
+        val state get() = when {
+            !finish.isCompleted -> DictationState.Recording
+            shorten -> DictationState.Shortening
+            else -> DictationState.Transcribing
+        }
+
+        fun stop(shorten: Boolean) {
+            if (finish.complete(Unit)) this.shorten = shorten
         }
     }
 
-    fun shorten() {
-        finish?.complete(true)
+    val state get() = session?.state ?: DictationState.Idle
+    val recording get() = state == DictationState.Recording
+
+    fun tap() {
+        when (state) {
+            DictationState.Idle -> start()
+            DictationState.Recording -> stop(shorten = false)
+            DictationState.Transcribing, DictationState.Shortening -> cancel()
+        }
+    }
+
+    fun stop(shorten: Boolean) {
+        session?.stop(shorten)
+        update()
     }
 
     fun cancel() {
-        session?.cancel()
+        session?.job?.cancel()
     }
 
     private fun start() {
-        val request = CompletableDeferred<Boolean>()
-        finish = request
-        state = DictationState.Recording
-        session = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val active = Session(coroutineContext.job)
+            session = active
+            update()
             try {
                 val field = editor.capture() ?: return@launch notifyUser("Select a non-private text field first.")
-                val clip = try {
-                    foreground.start()
-                    record(service, request)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: DictationError) {
-                    throw error
-                } catch (_: Exception) {
-                    throw DictationError("Couldn’t record audio. Check microphone access and try again.")
-                } finally {
-                    foreground.stop()
-                }
-                state = if (clip.shorten) DictationState.Shortening else DictationState.Transcribing
+                val audio = foreground.record(active.finish)
                 update()
-                val result = api.transcribe(clip.audio, clip.shorten)
+                val result = api.transcribe(audio, active.shorten)
                 ensureActive()
                 if (!field.insert(result)) notifyUser("Text field changed. Dictation wasn’t inserted.")
             } catch (error: CancellationException) {
@@ -83,13 +86,10 @@ internal class OverlayDictation(
                 ensureActive()
                 notifyUser(error.userMessage())
             } finally {
-                state = DictationState.Idle
-                finish = null
                 session = null
                 update()
             }
         }
-        update()
     }
 
     private fun Exception.userMessage(): String = when (this) {

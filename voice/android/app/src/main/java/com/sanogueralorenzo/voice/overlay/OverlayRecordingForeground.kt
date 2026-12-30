@@ -6,10 +6,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.pm.ServiceInfo
 import com.sanogueralorenzo.voice.R
+import com.sanogueralorenzo.voice.dictation.DictationError
+import com.sanogueralorenzo.voice.dictation.record
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Owns the microphone foreground-service notification required while Overlay records. */
 internal class OverlayRecordingForeground(
     private val service: AccessibilityService
 ) {
@@ -31,12 +34,17 @@ internal class OverlayRecordingForeground(
             .build()
     }
 
-    suspend fun start() {
+    suspend fun record(finish: CompletableDeferred<Unit>): ByteArray = try {
         val ready = withContext(Dispatchers.IO) { notification }
         service.startForeground(NOTIFICATION_ID, ready, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-    }
-
-    fun stop() {
+        record(service, finish)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: DictationError) {
+        throw error
+    } catch (_: Exception) {
+        throw DictationError("Couldn’t record audio. Check microphone access and try again.")
+    } finally {
         service.stopForeground(AccessibilityService.STOP_FOREGROUND_REMOVE)
     }
 

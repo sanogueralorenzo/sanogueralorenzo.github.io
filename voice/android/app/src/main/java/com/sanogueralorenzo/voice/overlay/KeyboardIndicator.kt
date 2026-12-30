@@ -19,7 +19,7 @@ internal class KeyboardIndicator(private val service: AccessibilityService) {
     private var windowId: Int? = null
     private var drawn = DictationState.Idle
 
-    fun show(id: Int, frame: Rect, state: DictationState) {
+    fun show(id: Int, frame: Rect, origin: Rect, state: DictationState) {
         if (windowId != id) {
             service.attachAccessibilityOverlayToWindow(id, control)
             windowId = id
@@ -35,7 +35,7 @@ internal class KeyboardIndicator(private val service: AccessibilityService) {
         }
         val scale = frame.width().toFloat() / SIZE
         SurfaceControl.Transaction().use {
-            it.setPosition(control, frame.left.toFloat(), frame.top.toFloat())
+            it.setPosition(control, (frame.left - origin.left).toFloat(), (frame.top - origin.top).toFloat())
                 .setScale(control, scale, scale).setLayer(control, 1).setVisibility(control, true).apply()
         }
     }

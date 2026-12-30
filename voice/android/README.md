@@ -5,7 +5,7 @@ Voice requires Android 17 or newer (API 37+). It uses your keyboard’s mic for 
 ## Setup
 
 1. Build with JDK 17 or newer and Android SDK 37.2, then run `./gradlew :app:installDebug`.
-2. Open Voice, choose **Continue with ChatGPT**, authorize Codex in your browser and return to Voice. If you used plan sharing, sign in again.
+2. Open Voice, choose **Continue with ChatGPT**, authorize Codex in your browser and return to Voice.
 3. Allow microphone access and enable Voice under **Settings → Accessibility**. Use **Mic position** to align the touch target with your keyboard’s mic. Portrait and landscape positions are saved separately.
 
 Touch the mic to start recording immediately. Tap again to insert the transcript or long-press to shorten it first. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.

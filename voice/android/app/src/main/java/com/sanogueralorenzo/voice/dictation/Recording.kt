@@ -14,9 +14,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-internal class Recording(val audio: ByteArray, val shorten: Boolean)
-
-internal suspend fun record(context: Context, finish: CompletableDeferred<Boolean>): Recording =
+internal suspend fun record(context: Context, finish: CompletableDeferred<Unit>): ByteArray =
     withContext(Dispatchers.IO) {
         val thread = HandlerThread("Voice recorder").apply { start() }
         try {
@@ -24,10 +22,10 @@ internal suspend fun record(context: Context, finish: CompletableDeferred<Boolea
                 val file = File.createTempFile("dictation-", ".m4a", context.cacheDir)
                 RandomAccessFile(file, "rw").use { audio ->
                     check(file.delete())
-                    val shorten = capture(context, audio.fd, finish)
+                    capture(context, audio.fd, finish)
                     ensureActive()
                     audio.seek(0)
-                    Recording(ByteArray(audio.length().toInt()).also(audio::readFully), shorten)
+                    ByteArray(audio.length().toInt()).also(audio::readFully)
                 }
             }
         } finally {
@@ -35,7 +33,7 @@ internal suspend fun record(context: Context, finish: CompletableDeferred<Boolea
         }
     }
 
-private suspend fun capture(context: Context, output: FileDescriptor, finish: CompletableDeferred<Boolean>): Boolean {
+private suspend fun capture(context: Context, output: FileDescriptor, finish: CompletableDeferred<Unit>) {
     val recorder = MediaRecorder(context)
     try {
         recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -47,7 +45,7 @@ private suspend fun capture(context: Context, output: FileDescriptor, finish: Co
         recorder.setOutputFile(output)
         recorder.setMaxDuration(600_000)
         recorder.setOnInfoListener { _, what, _ ->
-            if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) finish.complete(false)
+            if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) finish.complete(Unit)
         }
         recorder.setOnErrorListener { _, _, _ ->
             finish.completeExceptionally(DictationError("Recording interrupted."))
@@ -55,10 +53,9 @@ private suspend fun capture(context: Context, output: FileDescriptor, finish: Co
         recorder.prepare()
         currentCoroutineContext().ensureActive()
         recorder.start()
-        val shorten = finish.await()
+        finish.await()
         currentCoroutineContext().ensureActive()
         recorder.stop()
-        return shorten
     } finally {
         recorder.release()
     }

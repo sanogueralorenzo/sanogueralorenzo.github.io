@@ -11,5 +11,5 @@ import androidx.compose.ui.platform.LocalContext
 fun VoiceTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    MaterialTheme(colorScheme = colors, typography = Typography, content = content)
+    MaterialTheme(colorScheme = colors, content = content)
 }

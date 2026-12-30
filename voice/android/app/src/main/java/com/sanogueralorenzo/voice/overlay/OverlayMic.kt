@@ -13,7 +13,7 @@ internal fun createOverlayMic(context: Context, dictation: OverlayDictation): Vi
         isClickable = true
         isHapticFeedbackEnabled = false
         setOnLongClickListener {
-            dictation.shorten()
+            dictation.stop(shorten = true)
             true
         }
     }

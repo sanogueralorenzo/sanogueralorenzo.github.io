@@ -21,6 +21,8 @@ internal class OverlayWindow(val view: View, type: Int, parent: IBinder? = null)
         layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
     }
 
+    val currentWindowMetrics get() = manager.currentWindowMetrics
+
     fun show(frame: Rect) {
         val attached = view.parent != null
         if (attached && params.x == frame.left && params.y == frame.top && params.width == frame.width()) return
