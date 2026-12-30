@@ -64,16 +64,32 @@
     } catch {}
   }
 
+  async function publish(response, request) {
+    const data = await publication(response, request);
+    if (!active || !data) return;
+    window.postMessage({ source: "agent-bridge-github-observer", data }, location.origin);
+    if (data.kind !== "review") return;
+    await new Promise(resolve => {
+      const event = `agent-bridge-github-review-${data.id}`;
+      const timer = window.setTimeout(finish, 1500);
+      function finish() {
+        window.clearTimeout(timer);
+        window.removeEventListener(event, finish);
+        resolve();
+      }
+      window.addEventListener(event, finish);
+    });
+  }
+
   function observe(input, init) {
     const request = capture(input, init);
     const pending = Reflect.apply(fetchRequest, this, arguments);
-    if (request) {
-      void pending.then(async response => {
-        const data = await publication(response, request);
-        if (active && data) window.postMessage({ source: "agent-bridge-github-observer", data }, location.origin);
-      }).catch(() => {});
-    }
-    return pending;
+    if (!request) return pending;
+    return pending.then(async response => {
+      const delivery = publish(response, request).catch(() => {});
+      if (request.operation === "submit_review") await delivery;
+      return response;
+    });
   }
   window.fetch = observe;
   window.agentBridgeGitHub = {

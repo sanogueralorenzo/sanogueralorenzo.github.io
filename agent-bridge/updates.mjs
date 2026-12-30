@@ -13,13 +13,11 @@ async function checkBuild() {
   }
 }
 
-async function attachTabs() {
-  for (const { matches, js, world } of manifest.content_scripts) {
-    const tabs = await chrome.tabs.query({ url: matches, discarded: false });
-    await Promise.allSettled(tabs.map(({ id }) => chrome.scripting.executeScript({
-      target: { tabId: id }, files: js, world,
-    })));
-  }
+async function attachTabs({ matches, js, world }) {
+  const tabs = await chrome.tabs.query({ url: matches, discarded: false });
+  await Promise.allSettled(tabs.map(({ id }) => chrome.scripting.executeScript({
+    target: { tabId: id }, files: js, world, injectImmediately: true,
+  })));
 }
 
 function schedule() {
@@ -30,7 +28,7 @@ function schedule() {
 chrome.runtime.onStartup.addListener(schedule);
 chrome.runtime.onInstalled.addListener(() => {
   schedule();
-  void attachTabs();
+  void Promise.allSettled(manifest.content_scripts.map(attachTabs));
 });
 chrome.alarms.onAlarm.addListener(({ name }) => {
   if (name === alarm) void checkBuild();

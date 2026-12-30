@@ -4,7 +4,12 @@
   const { signal } = controller;
   window.addEventListener("message", event => {
     if (!chrome.runtime?.id || event.source !== window || event.origin !== location.origin || event.data?.source !== "agent-bridge-github-observer") return;
-    void chrome.runtime.sendMessage({ type: "github-published", data: event.data.data }).catch(() => {});
+    const { data } = event.data;
+    void chrome.runtime.sendMessage({ type: "github-published", data }).then(() => {
+      if (data?.kind === "review" && Number.isSafeInteger(data.id)) {
+        window.dispatchEvent(new Event(`agent-bridge-github-review-${data.id}`));
+      }
+    }).catch(() => {});
   }, { signal });
 
   window.addEventListener("click", event => {
