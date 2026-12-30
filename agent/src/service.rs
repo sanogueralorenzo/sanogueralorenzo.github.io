@@ -8,10 +8,10 @@ use rustix::process::{Pid, Signal, kill_process};
 use std::{
     env,
     fs::File,
-    io::{Read, Write},
+    io::{self, Read, Seek, SeekFrom, Write},
     os::unix::{fs::OpenOptionsExt, process::CommandExt},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Command, ExitCode, Stdio},
     time::Duration,
 };
 use tokio::signal::unix::{SignalKind, signal};
@@ -47,27 +47,33 @@ fn running(access: &Access) -> Result<Option<u32>> {
     }
 }
 
-pub fn manage(home: &Path, action: &str, tailscale: bool) -> Result<()> {
+pub fn manage(home: &Path, action: &str, tailscale: bool) -> Result<ExitCode> {
     let access = Access::new(home)?;
     let pid = running(&access)?;
     match (action, pid) {
         ("start", None) => {
             let path = access.storage.dir.join("host.log");
-            let log = File::options()
+            let mut log = File::options()
                 .create(true)
+                .read(true)
                 .append(true)
                 .mode(0o600)
                 .open(&path)?;
+            let offset = log.metadata()?.len();
             let mut child = Command::new(env::current_exe()?)
                 .arg("serve")
                 .args(tailscale.then_some("--tailscale"))
                 .process_group(0)
                 .stdin(Stdio::null())
                 .stdout(log.try_clone()?)
-                .stderr(log)
+                .stderr(log.try_clone()?)
                 .spawn()?;
             for _ in 0..100 {
                 if child.try_wait()?.is_some() {
+                    log.seek(SeekFrom::Start(offset))?;
+                    if io::copy(&mut log, &mut io::stderr())? > 0 {
+                        return Ok(ExitCode::FAILURE);
+                    }
                     break;
                 }
                 if running(&access)? == Some(child.id()) {
@@ -78,7 +84,7 @@ pub fn manage(home: &Path, action: &str, tailscale: bool) -> Result<()> {
                     } else {
                         println!("Agent started. Run agent pair.");
                     }
-                    return Ok(());
+                    return Ok(ExitCode::SUCCESS);
                 }
                 std::thread::sleep(Duration::from_millis(80));
             }
@@ -94,7 +100,7 @@ pub fn manage(home: &Path, action: &str, tailscale: bool) -> Result<()> {
             for _ in 0..100 {
                 if running(&access)?.is_none() {
                     println!("Agent stopped.");
-                    return Ok(());
+                    return Ok(ExitCode::SUCCESS);
                 }
                 std::thread::sleep(Duration::from_millis(50));
             }
@@ -106,7 +112,7 @@ pub fn manage(home: &Path, action: &str, tailscale: bool) -> Result<()> {
         (_, Some(pid)) => println!("Agent is running on http://127.0.0.1:4188 (PID {pid})."),
         (_, None) => println!("Agent is stopped."),
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 pub async fn serve(home: PathBuf, tailscale: bool) -> Result<()> {

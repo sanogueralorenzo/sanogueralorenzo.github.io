@@ -8,16 +8,16 @@ mod voice;
 
 use access::Access;
 use anyhow::{Context, Result, bail};
-use std::env;
+use std::{env, process::ExitCode};
 
 #[tokio::main(worker_threads = 2)]
-async fn main() -> Result<()> {
+async fn main() -> Result<ExitCode> {
     const USAGE: &str = "Use agent start [--tailscale], stop, status, pair [--tailscale|revoke], serve, voice [thread-id] or mock.";
     let args: Vec<_> = env::args().skip(1).collect();
     let command = args.first().map(String::as_str);
     if matches!(command, Some("--help" | "-h")) {
         println!("{USAGE}");
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     let option = match args.as_slice() {
         [] | [_] => None,
@@ -30,9 +30,9 @@ async fn main() -> Result<()> {
             Access::new(&home)?.print_link(option).await
         }
         (Some(action @ ("start" | "stop" | "status")), None) => {
-            service::manage(&home, action, false)
+            return service::manage(&home, action, false);
         }
-        (Some("start"), Some("--tailscale")) => service::manage(&home, "start", true),
+        (Some("start"), Some("--tailscale")) => return service::manage(&home, "start", true),
         (Some("voice"), thread) => voice::cli(home, thread).await,
         (Some("mock"), None) => mock::run().await,
         (None | Some("serve"), None) => service::serve(home, false).await,
@@ -40,5 +40,6 @@ async fn main() -> Result<()> {
             service::serve(home, true).await
         }
         _ => bail!(USAGE),
-    }
+    }?;
+    Ok(ExitCode::SUCCESS)
 }
