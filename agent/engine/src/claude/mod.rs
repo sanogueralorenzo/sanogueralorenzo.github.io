@@ -37,6 +37,7 @@ enum Output {
         duration_ms: Option<u64>,
         is_error: Option<bool>,
         result: Option<String>,
+        session_id: Option<String>,
     },
     #[serde(other)]
     Other,
@@ -157,8 +158,16 @@ pub async fn send(
             "Claude is already working on this request."
         );
     }
-    let cwd = host.store.lock().threads[key].session.cwd.clone();
-    let mut child = Command::new("claude")
+    let mut command = Command::new("claude");
+    let cwd = {
+        let store = host.store.lock();
+        let session = &store.threads[key].session;
+        if fresh && store.defaults.is_none() && !session.title.is_empty() {
+            command.arg("--name").arg(&session.title);
+        }
+        session.cwd.clone()
+    };
+    let mut child = command
         .args([
             "-p",
             if fresh { "--session-id" } else { "--resume" },
@@ -247,10 +256,16 @@ pub async fn send(
                 is_error,
                 result,
                 duration_ms: duration,
+                session_id,
             } = v
             {
                 duration_ms = duration;
-                if is_error == Some(true) {
+                if session_id
+                    .as_deref()
+                    .is_some_and(|id| key.split_once(':').unwrap().1 != id)
+                {
+                    error = "Invalid session returned by Claude.".into();
+                } else if is_error == Some(true) {
                     error = result.unwrap_or_else(|| "Claude could not finish.".into());
                 } else {
                     error.clear();

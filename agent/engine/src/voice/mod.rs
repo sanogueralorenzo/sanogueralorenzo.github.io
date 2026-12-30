@@ -1,6 +1,8 @@
+#[cfg(feature = "dictation")]
 mod dictation;
 mod transcript;
 
+#[cfg(feature = "dictation")]
 pub use dictation::Transcript;
 pub(crate) use transcript::prompt;
 

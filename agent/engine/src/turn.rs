@@ -186,6 +186,8 @@ impl Thread {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Control {
     Approve { id: String, allow: bool },
     Stop { turn: String },

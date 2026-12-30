@@ -1,0 +1,104 @@
+use super::message::Event;
+use crate::agent::{self, Command, Commands};
+use regex::Regex;
+use serde::Deserialize;
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    path::{Path, PathBuf},
+    sync::LazyLock,
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Raw {
+    projects: BTreeMap<String, String>,
+}
+pub struct Config {
+    pub projects: BTreeMap<String, PathBuf>,
+    pub commands: Commands,
+}
+pub struct Route<'a> {
+    pub commands: Vec<(String, &'a Command)>,
+    pub project: Option<PathBuf>,
+    pub request: String,
+    pub stop: bool,
+}
+fn path(text: &str) -> Result<PathBuf, String> {
+    let p = if text == "~" || text.starts_with("~/") {
+        PathBuf::from(env::var_os("HOME").ok_or("HOME is missing")?)
+            .join(text.strip_prefix("~/").unwrap_or(""))
+    } else {
+        PathBuf::from(text)
+    };
+    if !p.is_absolute() || !p.is_dir() {
+        return Err(format!(
+            "Slack project must point to an existing absolute directory: {text}"
+        ));
+    }
+    fs::canonicalize(p).map_err(|_| format!("Cannot resolve Slack project directory: {text}"))
+}
+impl Config {
+    pub fn load(home: &Path, commands: Commands) -> Result<Option<Self>, String> {
+        let source = match fs::read(home.join("integrations/slack/config.json")) {
+            Ok(source) => source,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err("Cannot read Slack configuration".into()),
+        };
+        let raw: Raw = serde_json::from_slice(&source).map_err(
+            |_| "Invalid Slack config. Provide a projects map in integrations/slack/config.json.",
+        )?;
+        static ALIAS: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"\A[a-z][a-z0-9_-]*\z").unwrap());
+        let mut projects = BTreeMap::new();
+        for (alias, directory) in raw.projects {
+            if !ALIAS.is_match(&alias) {
+                return Err("Invalid project alias".into());
+            }
+            projects.insert(alias, path(&directory)?);
+        }
+        if projects.is_empty() {
+            return Ok(None);
+        }
+        if projects
+            .keys()
+            .any(|alias| commands.entries.contains_key(alias))
+        {
+            return Err("Slack project aliases must differ from command keywords".into());
+        }
+        Ok(Some(Self { commands, projects }))
+    }
+    pub fn route(
+        &self,
+        event: &Event,
+        thread_project: impl FnOnce() -> Option<PathBuf>,
+    ) -> Option<Route<'_>> {
+        let (commands, request) = agent::route(&self.commands, &event.text).ok()?;
+        let stop = commands.len() == 1 && request.eq_ignore_ascii_case("stop");
+        let (first, rest) = request
+            .split_once(char::is_whitespace)
+            .unwrap_or((request, ""));
+        let key = first.to_ascii_lowercase();
+        if self.commands.entries.contains_key(&key) {
+            return None;
+        }
+        let (project, request) = if stop {
+            (None, request)
+        } else if let Some(project) = self.projects.get(&key) {
+            (Some(project.clone()), rest.trim_start())
+        } else if event.ts != event.thread_ts {
+            (Some(thread_project()?), request)
+        } else {
+            return None;
+        };
+        if request.is_empty() {
+            return None;
+        }
+        Some(Route {
+            commands,
+            project,
+            request: request.into(),
+            stop,
+        })
+    }
+}

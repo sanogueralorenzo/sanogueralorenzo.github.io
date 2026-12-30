@@ -110,6 +110,18 @@ impl Codex {
                 .kill_on_drop(true)
                 .output()
                 .await?;
+            if !output.status.success() {
+                let diagnostic = String::from_utf8_lossy(&output.stderr).to_ascii_lowercase();
+                if ["oauth token", "not logged in", "unauthorized"]
+                    .iter()
+                    .any(|text| diagnostic.contains(text))
+                {
+                    bail!("Not logged in to Codex. Run codex login.");
+                }
+                bail!(
+                    "Cannot check Codex. Start the Codex daemon with codex app-server daemon start."
+                );
+            }
             let data: Daemon = serde_json::from_slice(&output.stdout)?;
             ensure!(
                 data.status == "running",

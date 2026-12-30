@@ -1,3 +1,6 @@
 /target/
-/web/node_modules/
-/web/dist/
+/engine/target/
+/bridges/web/target/
+/bridges/web/web/node_modules/
+/bridges/web/web/dist/
+/bridges/extensions/bridge/target/

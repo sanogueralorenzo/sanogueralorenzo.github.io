@@ -51,7 +51,7 @@ export default {
     },
     {
       name: "Agent Bridge",
-      path: "agent-bridge",
+      path: "agent/bridges/extensions",
       mark: "M3 28V16a13 13 0 0 1 26 0v12M10 28V16a6 6 0 0 1 12 0v12",
       description: "Agents in Slack and GitHub",
     },

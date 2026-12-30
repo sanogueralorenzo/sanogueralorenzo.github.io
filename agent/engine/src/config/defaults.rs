@@ -13,12 +13,23 @@ pub enum DefaultChange {
 
 impl Engine {
     pub fn defaults(&self) -> Result<(&str, &Path)> {
-        self.config.resolve(&self.store.lock().defaults)
+        self.config.resolve(
+            self.store
+                .lock()
+                .defaults
+                .as_ref()
+                .context("Choose a destination.")?,
+        )
     }
 
     pub fn set_default(&self, change: DefaultChange) -> Result<()> {
         let _guard = self.storage.lock()?;
-        let mut route = self.store.lock().defaults.clone();
+        let mut route = self
+            .store
+            .lock()
+            .defaults
+            .clone()
+            .context("Choose a destination.")?;
         let mut settings = Settings::read(&self.config.home)?;
         match change {
             DefaultChange::Provider(provider) => {
@@ -41,7 +52,7 @@ impl Engine {
         writeln!(file)?;
         file.persist(self.storage.dir.join("config.json"))?;
         let mut store = self.store.lock();
-        store.defaults = route;
+        store.defaults = Some(route);
         store.defaults_changed = store.signal();
         Ok(())
     }

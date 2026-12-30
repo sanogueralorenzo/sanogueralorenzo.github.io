@@ -21,13 +21,21 @@ impl Engine {
             if let Some(provider) = self.config.provider_keyword(first) {
                 match self.config.project_keyword(second) {
                     Some(project) => (provider, project, prompt),
-                    None => (provider, self.store.lock().defaults.project.clone(), rest),
+                    None => (
+                        provider,
+                        self.store.lock().defaults.as_ref()?.project.clone(),
+                        rest,
+                    ),
                 }
             } else {
                 let project = self.config.project_keyword(first)?;
                 match self.config.provider_keyword(second) {
                     Some(provider) => (provider, project, prompt),
-                    None => (self.store.lock().defaults.provider.clone(), project, rest),
+                    None => (
+                        self.store.lock().defaults.as_ref()?.provider.clone(),
+                        project,
+                        rest,
+                    ),
                 }
             };
         Some((Route { provider, project }, prompt))

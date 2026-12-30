@@ -380,10 +380,13 @@ impl Codex {
             .request::<ThreadReply>("thread/resume", json!({"threadId":id,"excludeTurns":true}))
             .await
         {
-            Ok(r) => Ok((
-                r.thread.status.is_some_and(|s| s.kind == "active"),
-                r.settings,
-            )),
+            Ok(r) => {
+                ensure!(r.thread.id == id, "Invalid session returned by Codex.");
+                Ok((
+                    r.thread.status.is_some_and(|s| s.kind == "active"),
+                    r.settings,
+                ))
+            }
             Err(e)
                 if e.downcast_ref::<Rejected>().is_some_and(|r| {
                     r.code == -32600 && r.message.contains("already has an active writer")

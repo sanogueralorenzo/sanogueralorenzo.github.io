@@ -2,6 +2,7 @@ mod claude;
 mod codex;
 mod config;
 mod delivery;
+mod execution;
 mod history;
 mod pins;
 mod queue;
@@ -16,8 +17,9 @@ pub use codex::{
     goals::{Goal, GoalAction},
     messages::{Queued, message},
 };
-pub use config::{Config, DefaultChange, Route};
+pub use config::{Command, Config, DefaultChange, Route};
 pub use delivery::{Delivery, Destination, SendMessage};
+pub use execution::{Activity, Execution, Executor};
 pub use history::{Exchange, PAGE, State, Subscription, Summary};
 pub use queue::{QueueAction, QueueChange, Recovery};
 pub use sessions::{Engine, Event, EventKind, Store};

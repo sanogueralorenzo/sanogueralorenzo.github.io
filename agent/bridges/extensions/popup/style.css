@@ -1,0 +1,20 @@
+:root { color-scheme: light dark; font: 13px/1.4 system-ui, sans-serif; background: #fff; color: #1d1c1d; }
+* { box-sizing: border-box; }
+body { width: 152px; margin: 0; padding: 12px; }
+.connection { display: flex; align-items: center; gap: 10px; }
+img { flex-shrink: 0; }
+.connection + .connection { margin-top: 10px; }
+.connection > span:first-of-type { font-weight: 600; }
+.dot { width: 7px; height: 7px; margin-left: auto; flex-shrink: 0; border-radius: 50%; background: #949497; }
+.dot[data-connected="true"] { background: #2bac76; }
+@media (prefers-color-scheme: dark) {
+  :root { background: #1a1d21; color: #d1d2d3; }
+  .github-icon { filter: invert(1); }
+}
+body:has(article) { width: 336px; }
+article { margin-top: 12px; padding-top: 12px; border-top: 1px solid #8885; overflow-wrap: anywhere; }
+article small { display: block; opacity: .78; margin: 4px 0 8px; }
+article p, pre { margin: 8px 0; white-space: pre-wrap; }
+pre { padding: 8px; background: #8882; border-radius: 6px; }
+button { min-height: 30px; padding: 4px 10px; margin-right: 6px; font: inherit; cursor: pointer; }
+#error { margin-bottom: 0; }

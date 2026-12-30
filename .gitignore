@@ -21,4 +21,3 @@ ekkzo/cli/codex-*/target/
 ekkzo/cli/*/target/
 harness/target/
 harness/.state/
-agent-bridge/bridge/target/

@@ -50,7 +50,7 @@ pub struct Store {
     pub(crate) history: HistoryLog,
     pub(crate) pins: Pins,
     pub pins_changed: u64,
-    pub defaults: Route,
+    pub defaults: Option<Route>,
     pub defaults_changed: u64,
     events: broadcast::Sender<Event>,
     pub(crate) threads: HashMap<String, Thread>,
@@ -159,8 +159,17 @@ impl Engine {
     pub fn new(home: PathBuf, socket: Option<PathBuf>) -> Result<Arc<Self>> {
         let storage = Storage::new(&home)?;
         let (config, defaults) = Config::load(home, socket.is_some())?;
+        Ok(Self::build(storage, config, Some(defaults), socket))
+    }
+
+    pub(crate) fn build(
+        storage: Storage,
+        config: Config,
+        defaults: Option<Route>,
+        socket: Option<PathBuf>,
+    ) -> Arc<Self> {
         let version = now();
-        Ok(Arc::new_cyclic(|host| {
+        Arc::new_cyclic(|host| {
             let codex = config
                 .providers
                 .iter()
@@ -197,7 +206,7 @@ impl Engine {
                 receipts: Mutex::default(),
                 locks: Mutex::default(),
             }
-        }))
+        })
     }
 
     pub(crate) fn disconnected(&self, name: &str) {

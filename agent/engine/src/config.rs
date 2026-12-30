@@ -28,10 +28,10 @@ impl Settings {
     }
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize, Eq, Hash, PartialEq)]
 #[serde(deny_unknown_fields)]
-struct Command {
-    provider: String,
+pub struct Command {
+    pub provider: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     home: Option<String>,
 }
@@ -125,6 +125,21 @@ impl Config {
             projects.contains_key(&project),
             "Unknown defaultProject in config.json"
         );
+        let mut config = Self::from_commands(home, cfg.commands, isolated)?;
+        config.projects = projects;
+        let provider = config
+            .commands
+            .get(&cfg.default_command.to_ascii_lowercase())
+            .context("Unknown defaultCommand in config.json")?
+            .clone();
+        Ok((config, Route { provider, project }))
+    }
+
+    pub(crate) fn from_commands(
+        home: PathBuf,
+        entries: impl IntoIterator<Item = (String, Command)>,
+        isolated: bool,
+    ) -> Result<Self> {
         let mut providers = IndexMap::new();
         let mut known = HashSet::new();
         for agent in ["codex", "claude"] {
@@ -139,7 +154,7 @@ impl Config {
             );
         }
         let mut commands = IndexMap::new();
-        for (label, command) in cfg.commands {
+        for (label, command) in entries {
             let name = alias(&label)?;
             let agent = command.provider;
             ensure!(
@@ -177,19 +192,19 @@ impl Config {
                 "Duplicate command: {label}"
             );
         }
-        let provider = commands
-            .get(&cfg.default_command.to_ascii_lowercase())
-            .context("Unknown defaultCommand in config.json")?
-            .clone();
-        Ok((
-            Self {
-                home,
-                providers,
-                projects,
-                commands,
-            },
-            Route { provider, project },
-        ))
+        Ok(Self {
+            home,
+            providers,
+            commands,
+            projects: IndexMap::new(),
+        })
+    }
+
+    pub(crate) fn provider(&self, command: &str) -> Result<&str> {
+        self.commands
+            .get(command)
+            .map(String::as_str)
+            .context("Unknown command")
     }
 
     pub fn resolve(&self, route: &Route) -> Result<(&str, &Path)> {

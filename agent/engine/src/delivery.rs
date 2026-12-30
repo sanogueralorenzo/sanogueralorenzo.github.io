@@ -3,7 +3,6 @@ use crate::{
     CommandError, Engine, Exchange, GoalAction, Route, claude,
     codex::{goals, messages},
     sharing,
-    turn::Session,
 };
 use anyhow::{Context, Result, ensure};
 use goals::Goal;
@@ -17,7 +16,6 @@ use std::{
 };
 use target::Target;
 use tokio::sync::watch;
-use uuid::Uuid;
 
 pub enum Destination {
     New(Route),
@@ -247,19 +245,8 @@ impl Engine {
             s
         } else {
             let (_, folder) = destination.context("Choose a project.")?;
-            ensure!(folder.is_dir(), "Folder unavailable. Check config.json");
-            let (id, settings) = if let Some(api) = api {
-                api.start(folder).await?
-            } else {
-                (Uuid::new_v4().to_string(), Default::default())
-            };
-            Session {
-                key: format!("{name}:{id}"),
-                settings,
-                title: crate::turn::title(display),
-                cwd: folder.to_string_lossy().into_owned(),
-                ..Default::default()
-            }
+            self.create_session(name, folder, crate::turn::title(display))
+                .await?
         };
         let key = session.key.clone();
         let _guard = self.lock(key.clone())?;
@@ -301,15 +288,7 @@ impl Engine {
                     messages::submission(id, format!("agent-{request}:"), &prompt, image)
                 });
                 api.start_turn(params).await.map(|turn_id| {
-                    let mut store = self.store.lock();
-                    if let Some(run) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut())
-                        && run.busy
-                        && run.id == request
-                    {
-                        run.id = turn_id;
-                        run.interruptible = true;
-                        store.changed(&key);
-                    }
+                    self.started(&key, request, turn_id);
                 })
             }
         } else {
@@ -327,5 +306,16 @@ impl Engine {
             api.auto_title(id, folder, goal.unwrap_or(display));
         }
         Ok(None)
+    }
+    pub(crate) fn started(&self, key: &str, request: &str, turn_id: String) {
+        let mut store = self.store.lock();
+        if let Some(run) = store.threads.get_mut(key).and_then(|t| t.turn.as_mut())
+            && run.busy
+            && run.id == request
+        {
+            run.id = turn_id;
+            run.interruptible = true;
+            store.changed(key);
+        }
     }
 }
