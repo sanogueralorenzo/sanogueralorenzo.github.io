@@ -29,7 +29,7 @@ class SetupTests(unittest.TestCase):
 
     def configure(self):
         with patch("configuration.shutil.which", return_value=sys.executable):
-            return configure(self.home, self.checkout, self.binary)
+            return configure(self.home, self.binary)
 
     def test_install_and_update_prepare_the_extension_and_preserve_state(self):
         with (

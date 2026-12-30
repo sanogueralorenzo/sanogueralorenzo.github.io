@@ -137,6 +137,7 @@ pub async fn send(
     home: &Path,
     fresh: bool,
     prompt: String,
+    title: Option<&str>,
 ) -> Result<()> {
     let id = key.split_once(':').context("Missing request.")?.1;
     if !fresh {
@@ -159,14 +160,10 @@ pub async fn send(
         );
     }
     let mut command = Command::new("claude");
-    let cwd = {
-        let store = host.store.lock();
-        let session = &store.threads[key].session;
-        if fresh && store.defaults.is_none() && !session.title.is_empty() {
-            command.arg("--name").arg(&session.title);
-        }
-        session.cwd.clone()
-    };
+    let cwd = host.store.lock().threads[key].session.cwd.clone();
+    if fresh && let Some(name) = title {
+        command.arg("--name").arg(name);
+    }
     let mut child = command
         .args([
             "-p",

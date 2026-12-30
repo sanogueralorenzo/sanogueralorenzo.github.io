@@ -3,8 +3,7 @@ mod feed;
 mod files;
 mod input;
 mod reply;
-mod voice;
-use crate::{Access, mock::Panel, push};
+use crate::{Access, mock::Panel, push, voice};
 use agent_engine::{Engine, MEDIA_MB};
 use anyhow::{Context, Result};
 use axum::{
@@ -158,7 +157,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             })
             .into_response());
         }
-        return Ok(Json(host.engine.transcribe(&mime, audio).await?).into_response());
+        return Ok(Json(voice::transcribe(&host.engine, &mime, audio).await?).into_response());
     }
     if mime != "application/json" {
         return Ok(StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response());

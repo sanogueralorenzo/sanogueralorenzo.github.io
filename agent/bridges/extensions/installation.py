@@ -28,7 +28,7 @@ def launcher(home, checkout):
 def setup(home, checkout):
     stop(home)
     binary = build(home, checkout)
-    keywords = configure(home, checkout, binary)
+    keywords = configure(home, binary)
     extension = prepare(checkout, home)
     executable = launcher(home, checkout)
     print("Agent Bridge installed with keywords " + " / ".join(keywords))

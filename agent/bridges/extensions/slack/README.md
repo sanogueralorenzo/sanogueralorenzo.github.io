@@ -16,7 +16,7 @@ Map each project name to an existing folder. Git is optional.
 }
 ```
 
-Use lowercase project names distinct from [command keywords](../agents/README.md).
+Use lowercase project names distinct from [command keywords](../COMMANDS.md).
 Messages match both case-insensitively.
 
 ## Usage
@@ -37,13 +37,7 @@ incomplete prompts and new threads without a matching project.
 Replies appear as you in the thread. Click **Codex ↗** or **Claude ↗** to
 open the saved session on the bridge computer.
 
-Each agent gets one session per project in a thread. Titles use
-`Slack: <first sentence>` without URLs, capped at 80 characters.
-Link-only prompts use `Slack: Shared link`. Follow-ups include unseen
-thread messages with speaker labels. Agents keep their native permissions.
-
-Git projects use a [worktree](../README.md#worktrees) per thread.
-Paired agents share one refresh. Outside Git, agents edit the original files.
+Each agent keeps one session per project and thread. Follow-ups include unseen messages with speaker labels. Git projects use a [worktree](../README.md#worktrees) per thread. Outside Git, agents edit the original files.
 
 ## Recovery
 

@@ -25,7 +25,7 @@ def create_config(path, settings):
         file.write("\n")
 
 
-def configure(home, checkout, binary):
+def configure(home, binary):
     config = home / "config.json"
     if not config.exists():
         commands = {

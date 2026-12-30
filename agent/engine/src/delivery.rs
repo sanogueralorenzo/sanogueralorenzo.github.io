@@ -292,7 +292,7 @@ impl Engine {
                 })
             }
         } else {
-            claude::send(self.clone(), &key, &provider.home, fresh, prompt).await
+            claude::send(self.clone(), &key, &provider.home, fresh, prompt, None).await
         };
         if let Err(error) = result {
             let mut store = self.store.lock();

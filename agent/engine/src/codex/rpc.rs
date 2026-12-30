@@ -87,17 +87,6 @@ impl Frame<'_> {
 }
 
 impl Codex {
-    pub async fn chatgpt_account(self: &Arc<Self>) -> Result<bool> {
-        #[derive(Deserialize)]
-        struct Account {
-            account: Option<super::history::Kind>,
-        }
-        let result: Account = self
-            .request("account/read", json!({"refreshToken":false}))
-            .await?;
-        Ok(result.account.is_some_and(|a| a.kind == "chatgpt"))
-    }
-
     async fn open(&self) -> Result<Socket> {
         let path = if let Some(path) = &self.socket {
             path.clone()

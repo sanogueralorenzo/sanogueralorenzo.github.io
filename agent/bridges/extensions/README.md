@@ -34,22 +34,11 @@ Codex approval requests or stop work. Slack and GitHub receive the final reply.
 
 ## Commands and files
 
-```sh
-agent-bridge start   # Start the bridge and check for updates
-agent-bridge status  # Check the bridge and extension pairing
-agent-bridge stop    # Stop the bridge and cancel pending work
-```
+Setup adds `chat` for Codex and `claude` for Claude Code when installed. Both integrations share [commands](COMMANDS.md) in `~/.local/share/agent-bridge/config.json`.
 
-Start the bridge after login. Running `start` again leaves a running bridge
-unchanged. To apply updates or config changes, wait for requests to finish,
-then stop and start the bridge. Add `~/.local/bin` to your `PATH` if needed.
+Add `~/.local/bin` to your PATH. Run `agent-bridge start` after login and `agent-bridge status` to check pairing. To update or reload settings, wait for requests to finish, then run `agent-bridge stop` and `agent-bridge start`.
 
-The bridge keeps session IDs and handled requests in memory. Restarting it
-starts fresh conversations on the next request. Your existing chats remain
-in Codex and Claude, and local worktrees stay on disk.
-
-Both integrations share [commands](agents/README.md) in `~/.local/share/agent-bridge/config.json`.
-Setup adds `chat` for Codex and `claude` for Claude Code when installed.
+Stopping cancels pending requests. Restarting clears thread associations. Saved CLI chats and worktrees remain on disk.
 
 ## Worktrees
 

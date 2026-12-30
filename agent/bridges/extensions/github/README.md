@@ -20,7 +20,7 @@ start in the matching directory inside each PR worktree.
 ## Usage
 
 Open a pull request in Chrome or Edge. Publish a comment or reply starting
-with a [command](../agents/README.md), such as `chat explain this` or
+with a [command](../COMMANDS.md), such as `chat explain this` or
 `claude review this`. You can also start a review summary with a command
 when approving, commenting or requesting changes. Inline requests run first.
 The summary reply links to the review in the PR conversation.

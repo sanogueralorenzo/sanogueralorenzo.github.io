@@ -182,7 +182,7 @@ impl Listed {
     fn session(self, provider: &str, state: Option<ReadState>) -> Session {
         let title = self
             .name
-            .unwrap_or_else(|| crate::voice::prompt(self.preview));
+            .unwrap_or_else(|| super::transcript::prompt(self.preview));
         Session {
             key: format!("{provider}:{}", self.id),
             title: crate::turn::title(&title),

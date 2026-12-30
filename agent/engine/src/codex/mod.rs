@@ -1,3 +1,4 @@
+mod account;
 pub mod goals;
 mod history;
 pub mod messages;
@@ -5,8 +6,10 @@ mod models;
 pub use models::{Model, Models};
 mod pins;
 mod read;
+pub mod realtime;
 mod rpc;
 mod titles;
+mod transcript;
 pub use rpc::Rejected;
 
 use crate::{
@@ -53,7 +56,7 @@ pub struct Codex {
     home: PathBuf,
     socket: Option<PathBuf>,
     host: Weak<Engine>,
-    pub(crate) voice: crate::voice::Signals,
+    pub(crate) voice: realtime::Signals,
     titles: titles::Titles,
     channel: Mutex<Option<rpc::Channel>>,
     pub reconnecting: Mutex<()>,

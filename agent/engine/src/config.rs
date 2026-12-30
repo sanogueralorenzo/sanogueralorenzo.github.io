@@ -140,19 +140,8 @@ impl Config {
         entries: impl IntoIterator<Item = (String, Command)>,
         isolated: bool,
     ) -> Result<Self> {
-        let mut providers = IndexMap::new();
+        let mut providers = IndexMap::<String, Provider>::new();
         let mut known = HashSet::new();
-        for agent in ["codex", "claude"] {
-            let folder = cli_home(provider_home(&home, agent, isolated))?;
-            known.insert(folder.clone());
-            providers.insert(
-                agent.to_owned(),
-                Provider {
-                    home: folder,
-                    codex: agent == "codex",
-                },
-            );
-        }
         let mut commands = IndexMap::new();
         for (label, command) in entries {
             let name = alias(&label)?;
@@ -161,32 +150,34 @@ impl Config {
                 matches!(agent.as_str(), "codex" | "claude"),
                 "Unknown provider: {agent}"
             );
-            let folder = command
-                .home
-                .map(|value| cli_home(path(&home, &value)?))
-                .transpose()?;
-            let provider = if let Some(folder) = folder
-                && folder != providers[&agent].home
-            {
+            let default = provider_home(&home, &agent, isolated);
+            let default = default.canonicalize().unwrap_or(default);
+            let folder = cli_home(match command.home {
+                Some(value) => path(&home, &value)?,
+                None => default.clone(),
+            })?;
+            let provider = if folder == default {
+                agent.clone()
+            } else {
+                let prefix = format!("{agent}-");
+                let account = name.strip_prefix(&prefix).unwrap_or(&name);
+                format!("{prefix}{account}")
+            };
+            if let Some(existing) = providers.get(&provider) {
+                ensure!(existing.home == folder, "Duplicate provider: {provider}");
+            } else {
                 ensure!(
                     known.insert(folder.clone()),
                     "Duplicate CLI home for {label}"
                 );
-                let prefix = format!("{agent}-");
-                let account = name.strip_prefix(&prefix).unwrap_or(&name);
-                let id = format!("{prefix}{account}");
-                let provider = Provider {
-                    home: folder,
-                    codex: agent == "codex",
-                };
-                ensure!(
-                    providers.insert(id.clone(), provider).is_none(),
-                    "Duplicate provider: {id}"
+                providers.insert(
+                    provider.clone(),
+                    Provider {
+                        home: folder,
+                        codex: agent == "codex",
+                    },
                 );
-                id
-            } else {
-                agent
-            };
+            }
             ensure!(
                 commands.insert(name, provider).is_none(),
                 "Duplicate command: {label}"

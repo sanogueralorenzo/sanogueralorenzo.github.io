@@ -5,8 +5,9 @@ use super::{
     reply::{Reply, valid_chat_url},
 };
 use crate::command::Group;
+use agent_engine::Execution;
 use serde::Deserialize;
-use std::{path::Path, process::Stdio};
+use std::process::Stdio;
 use tokio::{
     io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader},
     process::Command as Process,
@@ -107,7 +108,7 @@ async fn output(
             Frame::Error { error } => {
                 result = Output::Failure(HookError::from_parts(&error.code, &error.provider))
             }
-            Frame::Answer(mut reply) => {
+            Frame::Answer(reply) => {
                 validate_session(&reply.session, announced.as_deref().or(expected))?;
                 if reply.answer.trim().is_empty()
                     || reply.answer.chars().count() > 12000
@@ -118,23 +119,27 @@ async fn output(
                 {
                     return Err(invalid());
                 }
-                if reply.answer.len() != reply.answer.trim().len() {
-                    reply.answer = reply.answer.trim().into();
-                }
-                result = Output::Answer(reply);
+                result = Output::Answer(Reply {
+                    answer: reply.answer.trim().to_owned(),
+                    ..reply
+                });
             }
         }
     }
 }
 pub async fn execute(
     command: &Custom,
-    prompt: String,
-    workspace: &Path,
-    session: Option<&str>,
-    title: Option<&str>,
+    input: Execution<'_>,
     cancel: &Cancel,
     mut checkpoint: impl FnMut(&str),
 ) -> WorkResult<Reply> {
+    let Execution {
+        prompt,
+        cwd,
+        session,
+        title,
+        ..
+    } = input;
     let args = if session.is_some() {
         &command.resume
     } else {
@@ -151,7 +156,7 @@ pub async fn execute(
             a
         }
     }))
-    .current_dir(workspace)
+    .current_dir(cwd)
     .stdin(Stdio::piped())
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())

@@ -1,12 +1,4 @@
-#[cfg(feature = "dictation")]
-mod dictation;
-mod transcript;
-
-#[cfg(feature = "dictation")]
-pub use dictation::Transcript;
-pub(crate) use transcript::prompt;
-
-use crate::{Engine, Route, Storage, Thread, codex::Codex, config::provider_home};
+use crate::{Engine, Session, Storage, Thread, codex::Codex, config::provider_home};
 use anyhow::{Context, Result, anyhow, ensure};
 use parking_lot::Mutex;
 use serde::Deserialize;
@@ -95,18 +87,12 @@ impl Signals {
     }
 }
 
-pub async fn connecting<T>(setup: impl Future<Output = Result<T>>) -> Result<T> {
-    timeout(Duration::from_secs(30), setup)
-        .await
-        .context("Voice connection timed out.")?
-}
-
-pub struct Call {
+pub struct Realtime {
     api: Arc<Codex>,
     lock: Option<File>,
 }
 
-impl Call {
+impl Realtime {
     pub fn local(home: &Path) -> Result<Self> {
         let api = Arc::new(Codex::new(
             "codex".into(),
@@ -144,10 +130,6 @@ impl Call {
         cwd: &Path,
         offer: String,
     ) -> Result<(String, String, mpsc::Receiver<Result<String>>)> {
-        ensure!(
-            offer.starts_with("v=0") && offer.len() <= 65536 && offer.contains("m=audio "),
-            "Invalid voice offer."
-        );
         let api = &self.api;
         ensure!(
             api.chatgpt_account().await?,
@@ -195,66 +177,33 @@ impl Call {
     }
 }
 
-impl Drop for Call {
+impl Drop for Realtime {
     fn drop(&mut self) {
         self.stop();
     }
 }
 
-pub struct Connection {
-    pub call: Call,
-    pub session: String,
-    pub answer: String,
-    pub events: mpsc::Receiver<Result<String>>,
-    folder: Option<String>,
-}
-
 impl Engine {
-    pub async fn call(&self, key: &str, route: Option<Route>, offer: String) -> Result<Connection> {
-        let (provider, folder, thread) = if key.is_empty() {
-            let (provider, folder) = match route {
-                Some(route) => self.config.resolve(&route)?,
-                None => self.defaults()?,
-            };
-            (provider, folder, None)
-        } else {
-            let (provider, id) = key.split_once(':').context("Select a Codex chat.")?;
-            let store = self.store.lock();
-            let chat = store.threads.get(key).context("Select the chat again.")?;
-            ensure!(
-                !chat.session.busy,
-                "Wait for the current turn to finish before calling."
-            );
-            (provider, self.config.home.as_path(), Some(id))
-        };
+    pub fn realtime(&self, provider: &str) -> Result<Realtime> {
         let api = self
             .codex
             .get(provider)
             .context("Live voice requires a Codex chat.")?;
-        let mut call = Call::new(api, &self.storage)?;
-        let (id, answer, events) = connecting(call.connect(thread, folder, offer)).await?;
-
-        Ok(Connection {
-            call,
-            session: format!("{provider}:{id}"),
-            answer,
-            events,
-            folder: thread
-                .is_none()
-                .then(|| folder.to_string_lossy().into_owned()),
-        })
+        Realtime::new(api, &self.storage)
     }
 
-    pub fn register_call(&self, connection: &Connection) {
-        if let Some(folder) = &connection.folder {
-            let mut chat = Thread::default();
-            chat.session.key = connection.session.clone();
-            chat.session.cwd = folder.clone();
-            self.store
-                .lock()
-                .threads
-                .entry(connection.session.clone())
-                .or_insert(chat);
-        }
+    pub fn register_realtime(&self, key: &str, cwd: &Path) {
+        self.store
+            .lock()
+            .threads
+            .entry(key.to_owned())
+            .or_insert_with(|| Thread {
+                session: Session {
+                    key: key.to_owned(),
+                    cwd: cwd.to_string_lossy().into_owned(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
     }
 }

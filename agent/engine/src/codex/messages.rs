@@ -67,7 +67,7 @@ pub fn message<'a>(parts: impl Iterator<Item = &'a str>) -> String {
     if text.is_empty() {
         "[Attachment]".into()
     } else {
-        crate::voice::prompt(text)
+        super::transcript::prompt(text)
     }
 }
 

@@ -10,16 +10,16 @@ mod sessions;
 mod sharing;
 mod storage;
 mod turn;
-pub mod voice;
 
 pub use codex::{
     Model, Models,
     goals::{Goal, GoalAction},
     messages::{Queued, message},
+    realtime::Realtime,
 };
 pub use config::{Command, Config, DefaultChange, Route};
 pub use delivery::{Delivery, Destination, SendMessage};
-pub use execution::{Activity, Execution, Executor};
+pub use execution::{Activity, Execution, ExecutionError, Executor};
 pub use history::{Exchange, PAGE, State, Subscription, Summary};
 pub use queue::{QueueAction, QueueChange, Recovery};
 pub use sessions::{Engine, Event, EventKind, Store};

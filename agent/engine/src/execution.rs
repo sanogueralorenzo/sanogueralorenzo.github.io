@@ -1,3 +1,6 @@
+mod error;
+pub use error::ExecutionError;
+
 use crate::{
     Command, Config, Control, Engine, Session, Storage, claude, codex::messages, turn::title,
 };
@@ -105,6 +108,17 @@ impl Executor {
     pub async fn execute(
         &self,
         input: Execution<'_>,
+        cancel: watch::Receiver<bool>,
+        checkpoint: impl FnOnce(&str),
+    ) -> Result<(String, String), ExecutionError> {
+        self.run(input, cancel, checkpoint)
+            .await
+            .map_err(Into::into)
+    }
+
+    async fn run(
+        &self,
+        input: Execution<'_>,
         mut cancel: watch::Receiver<bool>,
         checkpoint: impl FnOnce(&str),
     ) -> Result<(String, String)> {
@@ -117,7 +131,8 @@ impl Executor {
             "Workspace missing."
         );
         ensure!(!*cancel.borrow(), "Cancelled");
-        let title = title(input.title.unwrap_or(&input.prompt));
+        let name_hint = input.title.map(title).filter(|name| !name.is_empty());
+        let title = name_hint.clone().unwrap_or_else(|| title(&input.prompt));
         let session = match input.session {
             Some(id) => Session {
                 key: format!("{name}:{id}"),
@@ -129,7 +144,7 @@ impl Executor {
         };
         let key = session.key.clone();
         let _lock = engine.lock(key.clone())?;
-        let id = key.split_once(':').unwrap().1;
+        let id = key.split_once(':').context("Invalid session")?.1;
         ensure!(
             Uuid::parse_str(id).is_ok_and(|v| v.to_string() == id),
             "Invalid session"
@@ -138,12 +153,9 @@ impl Executor {
         if let Some(api) = api {
             if fresh {
                 checkpoint(id);
-                if input.title.is_some() && !session.title.is_empty() {
+                if let Some(name) = name_hint.as_deref() {
                     let _ = api
-                        .execute(
-                            "thread/name/set",
-                            json!({"threadId":id,"name":session.title}),
-                        )
+                        .execute("thread/name/set", json!({"threadId":id,"name":name}))
                         .await;
                 }
             } else {
@@ -165,7 +177,15 @@ impl Executor {
             let turn = api.start_turn(params).await?;
             engine.started(&key, &request, turn);
         } else {
-            claude::send(engine.clone(), &key, &provider.home, fresh, input.prompt).await?;
+            claude::send(
+                engine.clone(),
+                &key,
+                &provider.home,
+                fresh,
+                input.prompt,
+                name_hint.as_deref(),
+            )
+            .await?;
         }
         let finish = self.finish(&key, &mut changes);
         tokio::pin!(finish);
