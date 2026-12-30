@@ -26,7 +26,7 @@ internal fun createOverlayMic(context: Context, dictation: OverlayDictation): Vi
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            starting = !dictation.recording
+            starting = dictation.state != DictationState.Recording
             if (starting) performClick()
         }
         if (!starting) return super.onTouchEvent(event)

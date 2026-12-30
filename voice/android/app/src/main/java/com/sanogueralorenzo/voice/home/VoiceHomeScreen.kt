@@ -83,7 +83,7 @@ fun VoiceHomeScreen(onOpenMicPosition: () -> Unit) {
             if (email != null) KeyboardSettings(state, model::refresh, onOpenMicPosition)
             Section("How to dictate") {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Gesture(DictationState.Recording, "Tap the mic to start recording.")
+                    Gesture(DictationState.Recording, "Tap the mic. Speak when five dots appear.")
                     Gesture(DictationState.Transcribing, "Tap again to insert the transcript.")
                     Gesture(DictationState.Shortening, "Hold instead to shorten it first.")
                 }

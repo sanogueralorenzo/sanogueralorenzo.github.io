@@ -28,6 +28,11 @@ internal class DictationBadge(val dark: Boolean) {
         drawCircle(18f, 18f, 18f, paint)
         paint.color = foreground
         when (state) {
+            DictationState.Starting -> {
+                val halfWidth = 3f + 6f * ease(phase)
+                paint.strokeWidth = 2.85f
+                drawLine(18f - halfWidth, 18f, 18f + halfWidth, 18f, paint)
+            }
             DictationState.Recording -> waveform(levels)
             DictationState.Transcribing -> dots(phase)
             DictationState.Shortening -> shorten(phase)

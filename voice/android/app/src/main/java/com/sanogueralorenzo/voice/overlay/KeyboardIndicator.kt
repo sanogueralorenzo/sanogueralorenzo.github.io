@@ -26,7 +26,6 @@ internal class KeyboardIndicator(
     private val levels = FloatArray(peaks.size)
     private var lastSample = 0L
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-        repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
             try {
@@ -59,9 +58,15 @@ internal class KeyboardIndicator(
                 levels.fill(0f)
                 lastSample = 0L
             }
-            draw(0f)
+            val starting = state == DictationState.Starting
+            draw(if (starting && !animate) 1f else 0f)
             if (animate) {
-                animator.duration = if (state == DictationState.Shortening) 2000L else 1200L
+                animator.repeatCount = if (starting) 0 else ValueAnimator.INFINITE
+                animator.duration = when (state) {
+                    DictationState.Starting -> 140L
+                    DictationState.Shortening -> 2000L
+                    else -> 1200L
+                }
                 animator.start()
             }
         }

@@ -34,10 +34,14 @@ internal class OverlayRecordingForeground(
             .build()
     }
 
-    suspend fun record(finish: CompletableDeferred<Unit>, onLevel: (Float) -> Unit): ByteArray = try {
+    suspend fun record(
+        finish: CompletableDeferred<Unit>,
+        onReady: () -> Unit,
+        onLevel: (Float) -> Unit
+    ): ByteArray = try {
         val ready = withContext(Dispatchers.IO) { notification }
         service.startForeground(NOTIFICATION_ID, ready, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        record(service, finish, onLevel)
+        record(service, finish, onReady, onLevel)
     } catch (error: CancellationException) {
         throw error
     } catch (error: DictationError) {

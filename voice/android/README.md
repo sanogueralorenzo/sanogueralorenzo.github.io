@@ -8,7 +8,7 @@ Voice requires Android 17 or newer (API 37+). It uses your keyboard’s mic for 
 2. Open Voice, choose **Continue with ChatGPT**, authorize Codex in your browser and return to Voice.
 3. Allow microphone access and enable Voice under **Settings → Accessibility**. Use **Mic position** to align the touch target with your keyboard’s mic. Portrait and landscape positions are saved separately.
 
-Touch the mic to start recording immediately. Tap again to insert the transcript or long-press to shorten it first. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.
+Touch the mic. A line appears while the microphone starts. Speak when it turns into five dots. Tap again to insert the transcript or long-press to shorten it first. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.
 
 During recording, the waveform moves from right to left and settles into five dots during pauses. Bouncing dots mean transcription. Shrinking lines mean Shorten. The indicator moves with the keyboard and stays hidden when idle.
 

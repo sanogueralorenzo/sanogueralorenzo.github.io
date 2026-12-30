@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 
 internal enum class DictationState(val description: String) {
     Idle("Voice dictation"),
-    Recording("Finish dictation. Hold to shorten."),
+    Starting("Starting microphone. Tap to cancel."),
+    Recording("Ready to speak. Tap to finish or hold to shorten."),
     Transcribing("Cancel transcription"),
     Shortening("Cancel shortening")
 }
@@ -34,11 +35,13 @@ internal class OverlayDictation(
 
     private class Session(val job: Job) {
         val finish = CompletableDeferred<Unit>()
+        @Volatile var ready = false
         @Volatile var level = 0f
         var shorten = false
             private set
 
         val state get() = when {
+            !ready -> DictationState.Starting
             !finish.isCompleted -> DictationState.Recording
             shorten -> DictationState.Shortening
             else -> DictationState.Transcribing
@@ -51,13 +54,13 @@ internal class OverlayDictation(
 
     val state get() = session?.state ?: DictationState.Idle
     val level get() = session?.level ?: 0f
-    val recording get() = state == DictationState.Recording
+    val capturing get() = session?.finish?.isCompleted == false
 
     fun tap() {
         when (state) {
             DictationState.Idle -> start()
             DictationState.Recording -> stop(shorten = false)
-            DictationState.Transcribing, DictationState.Shortening -> cancel()
+            DictationState.Starting, DictationState.Transcribing, DictationState.Shortening -> cancel()
         }
     }
 
@@ -77,7 +80,14 @@ internal class OverlayDictation(
             update()
             try {
                 val field = editor.capture() ?: return@launch notifyUser("Select a non-private text field first.")
-                val audio = foreground.record(active.finish) { active.level = it }
+                val audio = foreground.record(
+                    active.finish,
+                    onReady = {
+                        active.ready = true
+                        update()
+                    },
+                    onLevel = { active.level = it }
+                )
                 update()
                 val result = api.transcribe(audio, active.shorten)
                 ensureActive()

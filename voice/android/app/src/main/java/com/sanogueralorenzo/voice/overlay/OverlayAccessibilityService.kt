@@ -105,12 +105,12 @@ class OverlayAccessibilityService : AccessibilityService() {
             return
         }
         overlay.hide()
-        if (dictation.recording && hideJob == null) {
+        if (dictation.capturing && hideJob == null) {
             hideJob = scope.launch {
                 delay(200)
                 val hidden = withContext(Dispatchers.IO) { keyboardWindow() == null }
                 hideJob = null
-                if (hidden && dictation.recording) dictation.cancel()
+                if (hidden && dictation.capturing) dictation.cancel()
             }
         }
     }

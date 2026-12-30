@@ -18,10 +18,16 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val NOISE_FLOOR = 220
 
-internal suspend fun record(context: Context, finish: CompletableDeferred<Unit>, onLevel: (Float) -> Unit): ByteArray =
+internal suspend fun record(
+    context: Context,
+    finish: CompletableDeferred<Unit>,
+    onReady: () -> Unit,
+    onLevel: (Float) -> Unit
+): ByteArray =
     withContext(Dispatchers.IO) {
         val thread = HandlerThread("Voice recorder").apply { start() }
         try {
@@ -29,7 +35,7 @@ internal suspend fun record(context: Context, finish: CompletableDeferred<Unit>,
                 val file = File.createTempFile("dictation-", ".m4a", context.cacheDir)
                 RandomAccessFile(file, "rw").use { audio ->
                     check(file.delete())
-                    capture(context, audio.fd, finish, onLevel)
+                    capture(context, audio.fd, finish, onReady, onLevel)
                     ensureActive()
                     audio.seek(0)
                     ByteArray(audio.length().toInt()).also(audio::readFully)
@@ -44,6 +50,7 @@ private suspend fun capture(
     context: Context,
     output: FileDescriptor,
     finish: CompletableDeferred<Unit>,
+    onReady: () -> Unit,
     onLevel: (Float) -> Unit
 ) {
     val recorder = MediaRecorder(context)
@@ -65,6 +72,11 @@ private suspend fun capture(
         recorder.prepare()
         currentCoroutineContext().ensureActive()
         recorder.start()
+        withTimeoutOrNull(3_000) {
+            while (recorder.activeRecordingConfiguration?.isClientSilenced != false) delay(10)
+        } ?: throw DictationError("Microphone unavailable. Check microphone access and try again.")
+        currentCoroutineContext().ensureActive()
+        onReady()
         coroutineScope {
             val meter = launch { recorder.monitorLevel(onLevel) }
             finish.await()
