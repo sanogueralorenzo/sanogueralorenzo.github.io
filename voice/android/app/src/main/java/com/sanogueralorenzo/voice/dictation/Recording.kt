@@ -2,7 +2,6 @@ package com.sanogueralorenzo.voice.dictation
 
 import android.content.Context
 import android.media.MediaRecorder
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import java.io.File
@@ -36,9 +35,8 @@ internal suspend fun record(context: Context, finish: CompletableDeferred<Boolea
         }
     }
 
-@Suppress("DEPRECATION")
 private suspend fun capture(context: Context, output: FileDescriptor, finish: CompletableDeferred<Boolean>): Boolean {
-    val recorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
+    val recorder = MediaRecorder(context)
     try {
         recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
         recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)

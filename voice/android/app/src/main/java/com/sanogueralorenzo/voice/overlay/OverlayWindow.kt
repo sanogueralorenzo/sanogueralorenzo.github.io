@@ -2,7 +2,6 @@ package com.sanogueralorenzo.voice.overlay
 
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.View
@@ -18,10 +17,8 @@ internal class OverlayWindow(val view: View, type: Int, parent: IBinder? = null)
     ).apply {
         token = parent
         gravity = Gravity.TOP or Gravity.LEFT
-        if (Build.VERSION.SDK_INT >= 30) {
-            setFitInsetsTypes(0)
-            layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        }
+        setFitInsetsTypes(0)
+        layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
     }
 
     fun show(frame: Rect) {

@@ -1,6 +1,6 @@
 # Voice for Android
 
-Voice uses the mic on your usual keyboard for cloud dictation. It works independently of Voice for Mac.
+Voice requires Android 14 or newer (API 34+). It uses your keyboard’s mic for cloud dictation and works independently of Voice for Mac.
 
 ## Setup
 
@@ -10,7 +10,7 @@ Voice uses the mic on your usual keyboard for cloud dictation. It works independ
 
 Touch the mic to start recording immediately. Tap again to insert the transcript or long-press to shorten it first. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.
 
-On Android 14 and newer, a red waveform shows recording, blue dots show transcription and teal lines show Shorten. The indicator moves with the keyboard and stays hidden when idle.
+A red waveform shows recording, blue dots show transcription and teal lines show Shorten. The indicator moves with the keyboard and stays hidden when idle.
 
 ## Data
 

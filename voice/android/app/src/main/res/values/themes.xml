@@ -4,6 +4,8 @@
     <style name="Theme.Voice" parent="android:Theme.Material.Light.NoActionBar" />
 
     <style name="Theme.Voice.Launch" parent="Theme.Voice">
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
         <item name="android:windowBackground">@color/splash_background</item>
     </style>
 </resources>

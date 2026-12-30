@@ -1,7 +1,6 @@
 package com.sanogueralorenzo.voice.overlay
 
 import android.accessibilityservice.AccessibilityService
-import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.Dispatchers
@@ -30,24 +29,21 @@ internal class AccessibilityEditor(private val service: AccessibilityService) {
 
         suspend fun insert(transcript: String): Boolean {
             val node = withContext(Dispatchers.IO) { unchanged() } ?: return false
-            val isHint = Build.VERSION.SDK_INT >= 26 && node.isShowingHintText
-            val source = if (isHint) "" else original
+            val source = if (node.isShowingHintText) "" else original
             val from = minOf(start, end).takeIf { it in 0..source.length } ?: source.length
             val to = maxOf(start, end).takeIf { it in from..source.length } ?: source.length
             val prefix = if (start >= 0 && end >= 0 && from > 0 && !source[from - 1].isWhitespace()) " " else ""
             val suffix = if (to < source.length && source[to].isLetterOrDigit()) " " else ""
             val text = prefix + transcript + suffix
-            if (Build.VERSION.SDK_INT >= 33) {
-                val connection = service.inputMethod?.currentInputConnection
-                if (connection != null) {
-                    val available = withContext(Dispatchers.IO) {
-                        val usable = connection.getSurroundingText(0, 0, 0) != null
-                        if (unchanged() == null) null else usable
-                    } ?: return false
-                    if (available) {
-                        connection.commitText(text, 1, null)
-                        return true
-                    }
+            val connection = service.inputMethod?.currentInputConnection
+            if (connection != null) {
+                val available = withContext(Dispatchers.IO) {
+                    val usable = connection.getSurroundingText(0, 0, 0) != null
+                    if (unchanged() == null) null else usable
+                } ?: return false
+                if (available) {
+                    connection.commitText(text, 1, null)
+                    return true
                 }
             }
             if (source.isNotEmpty() && (start !in 0..source.length || end !in 0..source.length)) return false

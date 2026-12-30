@@ -9,11 +9,9 @@ import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.view.Surface
 import android.view.SurfaceControl
-import androidx.annotation.RequiresApi
 
 private const val SIZE = 144
 
-@RequiresApi(34)
 internal class KeyboardIndicator(private val service: AccessibilityService) {
     private val control = SurfaceControl.Builder().setName("Voice")
         .setBufferSize(SIZE, SIZE).setFormat(PixelFormat.RGBA_8888).build()

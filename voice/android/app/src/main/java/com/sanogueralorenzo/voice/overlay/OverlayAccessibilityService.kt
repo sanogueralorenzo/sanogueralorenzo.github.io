@@ -5,17 +5,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
-import android.os.Build
 import android.view.Display
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import com.sanogueralorenzo.voice.VoiceApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -42,10 +39,8 @@ class OverlayAccessibilityService : AccessibilityService() {
 
     private fun createWindow(): OverlayWindow {
         val type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-        val context = if (Build.VERSION.SDK_INT >= 31) {
-            val display = requireNotNull(getSystemService(DisplayManager::class.java)).getDisplay(Display.DEFAULT_DISPLAY)
-            createWindowContext(display, type, null)
-        } else this
+        val display = requireNotNull(getSystemService(DisplayManager::class.java)).getDisplay(Display.DEFAULT_DISPLAY)
+        val context = createWindowContext(display, type, null)
         return OverlayWindow(createOverlayMic(context, dictation), type)
     }
 
@@ -55,7 +50,7 @@ class OverlayAccessibilityService : AccessibilityService() {
 
     override fun onCreate() {
         super.onCreate()
-        ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED)
     }
 
     override fun onServiceConnected() {
@@ -87,13 +82,13 @@ class OverlayAccessibilityService : AccessibilityService() {
         scope.cancel()
         dictation.cancel()
         hideMic()
-        if (Build.VERSION.SDK_INT >= 34) indicator?.release()
+        indicator?.release()
         super.onDestroy()
     }
 
     private fun hideMic() {
         window?.hide()
-        if (Build.VERSION.SDK_INT >= 34) indicator?.hide()
+        indicator?.hide()
     }
 
     private data class Keyboard(val id: Int, val bounds: Rect, val origin: Rect?)
@@ -102,7 +97,7 @@ class OverlayAccessibilityService : AccessibilityService() {
 
     private fun keyboard(active: Boolean): Keyboard? {
         val window = keyboardWindow() ?: return null
-        val origin = if (active && Build.VERSION.SDK_INT >= 34) {
+        val origin = if (active) {
             window.root?.let { Rect().also(it::getBoundsInScreen) }
         } else null
         return Keyboard(window.id, Rect().also(window::getBoundsInScreen), origin)
@@ -143,7 +138,6 @@ class OverlayAccessibilityService : AccessibilityService() {
         val frame = layout.frame(layout.config(current))
         overlay.view.contentDescription = state.description
         overlay.show(frame)
-        if (Build.VERSION.SDK_INT < 34) return
         if (keyboard.origin == null || !bounds.contains(frame.centerX(), frame.centerY())) {
             indicator?.hide()
             return
@@ -158,19 +152,12 @@ class OverlayAccessibilityService : AccessibilityService() {
         }
     }
 
-    @Suppress("DEPRECATION")
     private fun overlayLayout(view: View, keyboardTop: Int?): OverlayLayout {
         val manager = requireNotNull(view.context.getSystemService(WindowManager::class.java))
         val density = view.resources.displayMetrics.density
-        if (Build.VERSION.SDK_INT >= 30) {
-            val metrics = manager.currentWindowMetrics
-            val bounds = metrics.bounds
-            val right = metrics.windowInsets.displayCutout?.safeInsetRight ?: 0
-            return OverlayLayout(bounds.width(), bounds.height(), keyboardTop, density, right)
-        }
-        val display = manager.defaultDisplay
-        val size = Point().also(display::getRealSize)
-        val right = if (Build.VERSION.SDK_INT >= 29) display.cutout?.safeInsetRight ?: 0 else 0
-        return OverlayLayout(size.x, size.y, keyboardTop, density, right)
+        val metrics = manager.currentWindowMetrics
+        val bounds = metrics.bounds
+        val right = metrics.windowInsets.displayCutout?.safeInsetRight ?: 0
+        return OverlayLayout(bounds.width(), bounds.height(), keyboardTop, density, right)
     }
 }
