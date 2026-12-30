@@ -1,45 +1,14 @@
 mod access;
-mod claude;
-mod codex;
-mod config;
-mod delivery;
-mod feed;
 mod mock;
-mod pins;
 mod push;
-mod queue;
 mod server;
 mod service;
-mod sessions;
-mod sharing;
 mod tailscale;
-mod turn;
 mod voice;
 
 use access::Access;
 use anyhow::{Context, Result, bail};
-use config::Config;
-use sessions::Host;
-use std::{
-    env,
-    time::{SystemTime, UNIX_EPOCH},
-};
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
-}
-
-#[derive(Debug)]
-struct Missing(&'static str);
-impl std::fmt::Display for Missing {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.0)
-    }
-}
-impl std::error::Error for Missing {}
+use std::env;
 
 #[tokio::main(worker_threads = 2)]
 async fn main() -> Result<()> {

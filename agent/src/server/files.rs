@@ -1,6 +1,8 @@
+use super::Host;
 use super::Reply;
 use super::{Action, Input};
-use crate::{Host, Missing, access::Device, feed::Row};
+use crate::access::Device;
+use agent_engine::Exchange;
 use anyhow::{Context, Result, ensure};
 use axum::{
     extract::Request,
@@ -18,6 +20,15 @@ use std::{
 use tokio::{fs, process::Command};
 use tower_http::services::ServeFile;
 use uuid::Uuid;
+
+#[derive(Debug)]
+pub(super) struct Missing(&'static str);
+impl std::fmt::Display for Missing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+impl std::error::Error for Missing {}
 
 const LIFE: Duration = Duration::from_secs(3600);
 
@@ -50,9 +61,9 @@ fn linked(answer: &str, target: &str) -> bool {
             || answer.lines().any(|line| line.trim() == target))
 }
 
-async fn resolve(host: &Host, row: &Row, target: &str) -> Result<PathBuf> {
-    let home = &host.config.home;
-    let shared = host.access.0.join("shared");
+async fn resolve(host: &Host, row: &Exchange, target: &str) -> Result<PathBuf> {
+    let home = &host.engine.config.home;
+    let shared = host.access.storage.dir.join("shared");
     let (root, relative) = if target.is_empty() {
         let path = Path::new(&row.upload);
         ensure!(
@@ -84,7 +95,7 @@ async fn resolve(host: &Host, row: &Row, target: &str) -> Result<PathBuf> {
             roots.push(cwd.to_owned());
         }
         if let Some((name, thread)) = row.key.split_once(':')
-            && let Some(provider) = host.config.providers.get(name)
+            && let Some(provider) = host.engine.config.providers.get(name)
             && provider.codex
         {
             roots.push(provider.home.join("generated_images"));
@@ -139,7 +150,7 @@ impl Files {
     pub async fn prepare(
         &self,
         host: &Host,
-        row: &Row,
+        row: &Exchange,
         input: &Input,
         local: bool,
         mut device: Device,

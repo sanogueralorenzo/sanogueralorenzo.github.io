@@ -1,183 +1,89 @@
-mod cli;
-mod dictation;
-mod transcript;
-mod web;
+use agent_engine::voice::{Call, connecting};
+use anyhow::{Context, Result, ensure};
+use serde_json::json;
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    process::Command,
+};
 
-pub use cli::cli;
-pub use dictation::transcribe;
-pub use transcript::prompt;
-pub use web::web;
-
-use crate::{Access, codex::Codex};
-use anyhow::{Context, Result, anyhow, ensure};
-use parking_lot::Mutex;
-use serde::Deserialize;
-use serde_json::{json, value::RawValue};
-use std::{fs::File, path::Path, sync::Arc, time::Duration};
-use tokio::{sync::mpsc, time::timeout};
-
-#[derive(Default)]
-pub struct Signals(Mutex<Option<Listener>>);
-
-struct Listener {
-    thread: String,
-    title_folder: Option<std::path::PathBuf>,
-    events: mpsc::Sender<Result<String>>,
+fn audio(dir: &Path) -> Command {
+    #[cfg(target_os = "macos")]
+    {
+        Command::new(dir.join("audio/call"))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let mut command = Command::new("node");
+        command
+            .current_dir(dir)
+            .args(["--input-type=module", "-e", include_str!("linux.mjs")]);
+        command
+    }
 }
 
-impl Signals {
-    pub fn connected_to(&self, id: &str) -> bool {
-        self.0.lock().as_ref().is_some_and(|call| call.thread == id)
-    }
-
-    pub fn notify(&self, api: &Arc<Codex>, method: &str, params: &RawValue) {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Event<'a> {
-            thread_id: &'a str,
-            sdp: Option<String>,
-            message: Option<String>,
-            role: Option<String>,
-            text: Option<String>,
-        }
-        if !matches!(
-            method,
-            "thread/realtime/transcript/done"
-                | "thread/realtime/sdp"
-                | "thread/realtime/error"
-                | "thread/realtime/closed"
-        ) {
-            return;
-        }
-        let mut active = self.0.lock();
-        let Some(listener) = active.as_mut() else {
-            return;
-        };
-        if method == "thread/realtime/transcript/done" && listener.title_folder.is_none() {
-            return;
-        }
-        let Ok(event) = serde_json::from_str::<Event>(params.get()) else {
-            return;
-        };
-        if listener.thread != event.thread_id {
-            return;
-        }
-        if method == "thread/realtime/transcript/done" {
-            if event.role.as_deref() == Some("user")
-                && let Some(text) = event.text.filter(|t| !t.trim().is_empty())
-                && let Some(folder) = listener.title_folder.take()
-            {
-                api.auto_title(&listener.thread, &folder, &text);
+pub async fn cli(home: PathBuf, target: Option<&str>) -> Result<()> {
+    let dir = home.join(".local/lib/agent");
+    let mut call = Call::local(&home)?;
+    let cwd = env::current_dir()?;
+    let thread = match target {
+        Some(id) => Some(id.to_owned()),
+        None => call.latest(&cwd).await?,
+    };
+    eprintln!(
+        "Connecting to Codex · {} · Ctrl+C to end",
+        thread.as_deref().unwrap_or("new chat")
+    );
+    let mut child = audio(&dir)
+        .process_group(0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .context("Run agent/install.sh to install voice support.")?;
+    let mut output = BufReader::new(child.stdout.take().unwrap()).lines();
+    let mut input = child.stdin.take().unwrap();
+    let listen = async {
+        let mut events = connecting(async {
+            let line = output.next_line().await?.context("Cannot start audio. Check microphone permission.")?;
+            let offer = serde_json::from_str(&line)?;
+            let (_, answer, mut events) = call.connect(thread.as_deref(), &cwd, offer).await?;
+            input.write_all(format!("{}\n", json!(answer)).as_bytes()).await?;
+            tokio::select! {
+                line = output.next_line() => ensure!(line?.as_deref() == Some("ready"), "Audio connection failed."),
+                event = events.recv() => {
+                    event.transpose()?;
+                    anyhow::bail!("Voice ended before connecting.");
+                }
             }
-            return;
+            Ok(events)
+        }).await?;
+        eprintln!("Listening · Speak to interrupt · Ctrl+C to end");
+        tokio::select! {
+            event = events.recv() => { event.transpose()?; }
+            status = child.wait() => ensure!(status?.success(), "Audio disconnected."),
         }
-        if method == "thread/realtime/closed" {
-            active.take();
-            return;
-        }
-        let result = match event.sdp {
-            Some(sdp) => Ok(sdp),
-            None => Err(anyhow!(
-                "{}",
-                event
-                    .message
-                    .as_deref()
-                    .unwrap_or("Voice connection failed.")
-            )),
-        };
-        let _ = listener.events.try_send(result);
-    }
-
-    pub fn disconnect(&self) {
-        if let Some(listener) = self.0.lock().take() {
-            let _ = listener
-                .events
-                .try_send(Err(anyhow!("Voice connection lost.")));
-        }
-    }
-}
-
-async fn connecting<T>(setup: impl Future<Output = Result<T>>) -> Result<T> {
-    timeout(Duration::from_secs(30), setup)
+        Ok(())
+    };
+    let result = tokio::select! {
+        _ = tokio::signal::ctrl_c() => Ok(()),
+        result = listen => result,
+    };
+    let stop = call.stop();
+    drop(input);
+    if tokio::time::timeout(Duration::from_millis(500), child.wait())
         .await
-        .context("Voice connection timed out.")?
-}
-
-struct Call {
-    api: Arc<Codex>,
-    lock: Option<File>,
-}
-
-impl Call {
-    fn new(api: &Arc<Codex>, access: &Access) -> Result<Self> {
-        let lock = File::open(&access.0)?;
-        lock.try_lock()
-            .context("End the current voice call first.")?;
-        Ok(Self {
-            api: api.clone(),
-            lock: Some(lock),
-        })
+        .is_err()
+    {
+        let _ = child.kill().await;
     }
-
-    async fn connect(
-        &mut self,
-        thread: Option<&str>,
-        cwd: &Path,
-        offer: String,
-    ) -> Result<(String, String, mpsc::Receiver<Result<String>>)> {
-        ensure!(
-            offer.starts_with("v=0") && offer.len() <= 65536 && offer.contains("m=audio "),
-            "Invalid voice offer."
-        );
-        let api = &self.api;
-        ensure!(
-            api.chatgpt_account().await?,
-            "Sign in to Codex with ChatGPT for voice."
-        );
-        let id = if let Some(id) = thread {
-            api.resume(id).await?;
-            id.to_owned()
-        } else {
-            api.start(cwd).await?.0
-        };
-        let (tx, mut events) = mpsc::channel(2);
-        let request = json!({
-            "threadId":id, "version":"v3", "outputModality":"audio",
-            "includeStartupContext":true, "transport":{"type":"webrtc","sdp":offer}
-        });
-        *api.voice.0.lock() = Some(Listener {
-            thread: id.clone(),
-            title_folder: thread.is_none().then(|| cwd.to_owned()),
-            events: tx,
-        });
-        if let Err(error) = api.execute("thread/realtime/start", request).await {
-            api.voice.0.lock().take();
-            return Err(error);
-        }
-        let answer = events
-            .recv()
-            .await
-            .context("Voice ended before connecting.")??;
-        Ok((id, answer, events))
+    if let Some(stop) = stop {
+        let _ = stop.await;
     }
-
-    fn stop(&mut self) -> Option<tokio::task::JoinHandle<()>> {
-        let lock = self.lock.take()?;
-        let listener = self.api.voice.0.lock().take()?;
-        let api = self.api.clone();
-        Some(tokio::spawn(async move {
-            let _lock = lock;
-            let _ = timeout(
-                Duration::from_secs(3),
-                api.execute("thread/realtime/stop", json!({"threadId":listener.thread})),
-            )
-            .await;
-        }))
-    }
-}
-
-impl Drop for Call {
-    fn drop(&mut self) {
-        self.stop();
-    }
+    result
 }

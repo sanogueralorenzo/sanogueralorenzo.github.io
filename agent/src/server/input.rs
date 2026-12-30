@@ -1,8 +1,11 @@
 use super::Reply;
-use crate::{Host, codex::goals::Goal, sharing};
+use crate::server::Host;
+use agent_engine::{
+    Control, DefaultChange, Delivery, Destination, Goal, GoalAction, ModelSettings, Models,
+    QueueAction, QueueChange, Route, SendMessage, Shared,
+};
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
-use std::sync::Arc;
 
 #[derive(Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -42,10 +45,6 @@ pub enum Action {
     PauseGoal,
     ResumeGoal,
     ClearGoal,
-    #[serde(skip)]
-    ShowGoal,
-    #[serde(skip)]
-    SetGoal,
 }
 
 #[derive(Deserialize)]
@@ -67,10 +66,10 @@ pub struct Input {
     #[serde(default)]
     pub direct: bool,
     pub session: Option<String>,
-    pub settings: Option<crate::turn::ModelSettings>,
-    pub change: Option<crate::config::DefaultChange>,
+    pub settings: Option<ModelSettings>,
+    pub change: Option<DefaultChange>,
     pub sdp: Option<String>,
-    pub route: Option<crate::config::Route>,
+    pub route: Option<Route>,
     #[serde(default)]
     pub index: usize,
     #[serde(default)]
@@ -82,7 +81,7 @@ pub struct Input {
     pub expected_revision: Option<String>,
     pub request: Option<String>,
     pub expected_goal: Option<Goal>,
-    pub shared: Option<sharing::Shared>,
+    pub shared: Option<Shared>,
 
     pub approval_id: Option<String>,
     #[serde(default)]
@@ -90,17 +89,76 @@ pub struct Input {
 }
 
 impl Host {
-    fn active_session(&self, id: &str) -> Result<String> {
-        let store = self.store.lock();
-        let row = store.feed.rows.get(id).context("Request unavailable.")?;
-        ensure!(
-            store.feed.latest.get(&row.key) == Some(&row.id),
-            "This action is no longer available."
-        );
-        Ok(row.key.clone())
+    pub(super) fn session_for(&self, id: &str) -> Result<String> {
+        self.engine.read(|store| {
+            store
+                .exchange(id)
+                .map(|row| row.key.clone())
+                .context("Original message unavailable.")
+        })
     }
 
-    pub async fn handle(self: &Arc<Self>, input: Input) -> Result<Reply> {
+    fn active_session(&self, id: &str) -> Result<String> {
+        self.engine.read(|store| {
+            let row = store.exchange(id).context("Request unavailable.")?;
+            ensure!(
+                store
+                    .latest(&row.key)
+                    .is_some_and(|latest| latest.id == row.id),
+                "This action is no longer available."
+            );
+            Ok(row.key.clone())
+        })
+    }
+
+    async fn deliver(&self, input: Input) -> Result<Delivery> {
+        let request = input.request.context("Missing message ID.")?;
+        if input.action == Action::Receipt {
+            return self.engine.receipt(request).await;
+        }
+        let destination = if let Some(route) = input.route {
+            Destination::New(route)
+        } else if !input.direct && input.key.is_empty() {
+            Destination::Shortcut(input.session)
+        } else if let Some(session) = input.session {
+            Destination::Session(session)
+        } else if !input.key.is_empty() {
+            if self.engine.read(|store| store.recent().next().is_none()) {
+                self.engine.recent().await;
+            }
+            Destination::Session(self.session_for(&input.key)?)
+        } else {
+            Destination::Latest
+        };
+        self.engine
+            .send(
+                request,
+                SendMessage {
+                    destination,
+                    text: input.text,
+                    shared: input.shared,
+                    recovery_id: input.recovery_id,
+                },
+            )
+            .await
+    }
+
+    async fn models(&self, key: &str, change: Option<ModelSettings>) -> Result<Reply> {
+        Ok(match self.engine.models(key, change).await? {
+            Models::Available {
+                models,
+                model,
+                effort,
+            } => Reply::Models {
+                models,
+                model,
+                effort,
+            },
+            Models::Settings(settings) => Reply::Settings(settings),
+        })
+    }
+
+    pub async fn handle(&self, input: Input) -> Result<Reply> {
         if matches!(input.action, Action::Send | Action::Receipt) {
             return self.deliver(input).await.map(Reply::Delivery);
         }
@@ -108,11 +166,11 @@ impl Host {
             let archive = input.action == Action::Archive;
             let key = if archive {
                 let session = input.session.context("Missing conversation.")?;
-                if !self.store.lock().feed.latest.contains_key(&session) {
-                    self.open_chat(&session).await?;
+                if self.engine.read(|store| store.latest(&session).is_none()) {
+                    self.engine.open_chat(&session).await?;
                 }
                 if input.key.is_empty() {
-                    self.check_archive(&session, input.since).await?;
+                    self.engine.check_archive(&session, input.since).await?;
                 } else {
                     ensure!(
                         self.active_session(&input.key)? == session,
@@ -123,7 +181,7 @@ impl Host {
             } else {
                 input.key
             };
-            let host = self.clone();
+            let host = self.engine.clone();
             tokio::spawn(async move { host.archive(&key, archive).await }).await??;
             return Ok(Reply::Empty {});
         }
@@ -131,7 +189,7 @@ impl Host {
             let change = input
                 .change
                 .context("Choose a default provider or project.")?;
-            let host = self.clone();
+            let host = self.engine.clone();
             tokio::task::spawn_blocking(move || host.set_default(change)).await??;
             return Ok(Reply::Empty {});
         }
@@ -146,31 +204,74 @@ impl Host {
                 return self.models(&key, Some(settings)).await;
             }
             Action::EditQueued | Action::RemoveQueued | Action::Steer | Action::DismissSteer => {
-                let host = self.clone();
-                tokio::spawn(async move { host.change_queue(&key, input).await }).await??;
+                let host = self.engine.clone();
+                let change = if input.action == Action::DismissSteer {
+                    QueueChange::Dismiss {
+                        recovery_id: input.recovery_id.context("Missing message.")?,
+                    }
+                } else {
+                    QueueChange::Update {
+                        queued_id: input.queued_id.context("Missing message.")?,
+                        expected_text: input
+                            .expected_text
+                            .context("That queued message changed. Review it and try again.")?,
+                        turn: input.turn.context("This action is no longer available.")?,
+                        action: match input.action {
+                            Action::EditQueued => QueueAction::Edit(input.text),
+                            Action::RemoveQueued => QueueAction::Remove,
+                            _ => QueueAction::Steer,
+                        },
+                    }
+                };
+                tokio::spawn(async move { host.change_queue(&key, change).await }).await??;
             }
             Action::PauseGoal | Action::ResumeGoal | Action::EditGoal | Action::ClearGoal => {
+                let action = match input.action {
+                    Action::PauseGoal => GoalAction::Pause,
+                    Action::ResumeGoal => GoalAction::Resume,
+                    Action::ClearGoal => GoalAction::Clear,
+                    _ => GoalAction::Edit(&input.text),
+                };
                 let goal = self
-                    .change_goal(
-                        &key,
-                        input.action,
-                        &input.text,
-                        input.expected_goal.as_ref(),
-                    )
+                    .engine
+                    .change_goal(&key, action, input.expected_goal.as_ref())
                     .await?;
                 return Ok(Reply::Goal { goal });
             }
             Action::MarkRead => {
-                self.mark_read(
-                    &key,
-                    input
-                        .expected_revision
-                        .as_deref()
-                        .context("Missing read revision.")?,
-                )
-                .await?
+                self.engine
+                    .mark_read(
+                        &key,
+                        input
+                            .expected_revision
+                            .as_deref()
+                            .context("Missing read revision.")?,
+                    )
+                    .await?
             }
-            Action::Stop | Action::Approve => self.control(&key, input).await?,
+            Action::Stop => {
+                self.engine
+                    .control(
+                        &key,
+                        Control::Stop {
+                            turn: input.turn.context("This action is no longer available.")?,
+                        },
+                    )
+                    .await?
+            }
+            Action::Approve => {
+                self.engine
+                    .control(
+                        &key,
+                        Control::Approve {
+                            id: input
+                                .approval_id
+                                .context("This approval is no longer available.")?,
+                            allow: input.allow,
+                        },
+                    )
+                    .await?
+            }
             _ => bail!("This action is no longer available."),
         }
         Ok(Reply::Empty {})

@@ -1,8 +1,11 @@
 mod assets;
+mod feed;
 mod files;
 mod input;
 mod reply;
-use crate::{Host, Missing, mock::Panel, sharing::MEDIA_MB, voice};
+mod voice;
+use crate::{Access, mock::Panel, push};
+use agent_engine::{Engine, MEDIA_MB};
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -15,7 +18,35 @@ use axum::{
 use futures_util::StreamExt;
 pub use input::{Action, Input};
 pub use reply::Reply;
-use std::{sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
+
+pub struct Host {
+    pub engine: Arc<Engine>,
+    pub access: Access,
+    computer: String,
+}
+
+impl Host {
+    pub fn new(home: PathBuf, socket: Option<PathBuf>) -> Result<Arc<Self>> {
+        let access = Access::new(&home)?;
+        let isolated = socket.is_some();
+        let engine = Engine::new(home, socket)?;
+        if !isolated {
+            push::start(access.clone(), engine.events());
+        }
+        let computer = hostname::get()?
+            .to_string_lossy()
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        Ok(Arc::new(Self {
+            engine,
+            access,
+            computer,
+        }))
+    }
+}
 
 #[derive(Clone)]
 struct App {
@@ -57,18 +88,12 @@ async fn handle(State(app): State<App>, req: Request) -> Response {
     match dispatch(app, req).await {
         Ok(res) => res,
         Err(e) => {
-            let status = if e.is::<Missing>() {
+            let status = if e.is::<files::Missing>() {
                 StatusCode::NOT_FOUND
             } else {
                 StatusCode::BAD_REQUEST
             };
-            (
-                status,
-                Json(Reply::Error {
-                    error: e.to_string().chars().take(350).collect(),
-                }),
-            )
-                .into_response()
+            (status, Json(Reply::error(&e))).into_response()
         }
     }
 }
@@ -133,9 +158,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             })
             .into_response());
         }
-        return Ok(
-            Json(voice::transcribe(&host.codex["codex"], &mime, audio).await?).into_response(),
-        );
+        return Ok(Json(host.engine.transcribe(&mime, audio).await?).into_response());
     }
     if mime != "application/json" {
         return Ok(StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response());
@@ -227,7 +250,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             Json(Reply::Empty {}).into_response()
         }
         Action::File | Action::OpenFile => {
-            let row = host.reference(&input.key).await?;
+            let row = host.engine.reference(&input.key).await?;
             Json(
                 app.files
                     .prepare(&host, &row, &input, local, host.access.device(&token))
@@ -235,25 +258,15 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             )
             .into_response()
         }
-        Action::Progress => Json(host.progress(&input.key).await?).into_response(),
+        Action::Progress => Json(host.engine.progress(&input.key).await?).into_response(),
         Action::Message => {
-            let row = host.reference(&input.key).await?;
+            let row = host.engine.reference(&input.key).await?;
             host.message_response(&row)?
         }
-        Action::Image => {
-            let row = host.message(&input.key).await?;
-            let image = row
-                .body()
-                .images
-                .get(input.index)
-                .context("Image unavailable.")?;
-            let (provider, id) = row.key.split_once(':').context("Missing provider.")?;
-            let api = host.codex.get(provider).context("Provider unavailable.")?;
-            Json(Reply::Image {
-                url: api.image(id, &row.turn, image).await?,
-            })
-            .into_response()
-        }
+        Action::Image => Json(Reply::Image {
+            url: host.engine.image(&input.key, input.index).await?,
+        })
+        .into_response(),
         Action::Older => host.older(&input.before, &input.sessions).await?,
         Action::History => host.history(&input.before, input.limit).await?,
         Action::Directory | Action::Archived => Json(
@@ -261,10 +274,20 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
                 .await,
         )
         .into_response(),
-        Action::Pin => Json(Reply::Pins {
-            pins: host.pin(&input.key, input.allow).await?,
-        })
-        .into_response(),
+        Action::Pin => {
+            let key = if input.allow {
+                host.session_for(&input.key)?
+            } else {
+                input.key
+            };
+            host.engine.pin(&key, input.allow).await?;
+            Json(Reply::Pins {
+                pins: host
+                    .engine
+                    .read(|store| feed::shortcuts(store, &host.engine.config)),
+            })
+            .into_response()
+        }
         _ => Json(host.handle(input).await?).into_response(),
     };
     Ok(if device.allowed() {

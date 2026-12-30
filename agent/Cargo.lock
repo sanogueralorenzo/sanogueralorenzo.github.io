@@ -51,6 +51,7 @@ dependencies = [
 name = "agent"
 version = "1.0.0"
 dependencies = [
+ "agent-engine",
  "anyhow",
  "async-stream",
  "axum",
@@ -58,7 +59,6 @@ dependencies = [
  "futures-util",
  "hostname",
  "indexmap",
- "notify",
  "parking_lot",
  "percent-encoding",
  "qrcode",
@@ -70,12 +70,33 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
- "time",
  "tokio",
- "tokio-tungstenite",
  "tower-http",
  "uuid",
  "web-push",
+]
+
+[[package]]
+name = "agent-engine"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "indexmap",
+ "notify",
+ "parking_lot",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "time",
+ "tokio",
+ "tokio-tungstenite",
+ "uuid",
 ]
 
 [[package]]

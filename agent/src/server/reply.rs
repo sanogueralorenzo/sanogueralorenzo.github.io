@@ -1,9 +1,5 @@
-use crate::{
-    codex::{Model, goals::Goal},
-    delivery::Delivery,
-    pins::Shortcut,
-    turn::ModelSettings,
-};
+use super::feed::Shortcut;
+use agent_engine::{CommandError, Delivery, Goal, Model, ModelSettings};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -48,4 +44,19 @@ pub enum Reply {
         enabled: bool,
     },
     Delivery(Delivery),
+}
+
+impl Reply {
+    pub(super) fn error(error: &anyhow::Error) -> Self {
+        let hint = match error.downcast_ref::<CommandError>() {
+            Some(CommandError::TurnChanged) => " Review your draft before sending.",
+            Some(CommandError::Starting) => " Your draft is saved.",
+            Some(CommandError::Unconfirmed) => " Your draft is still here.",
+            Some(CommandError::ModelUnavailable) => " Reopen the model menu.",
+            _ => "",
+        };
+        Self::Error {
+            error: format!("{error}{hint}").chars().take(350).collect(),
+        }
+    }
 }

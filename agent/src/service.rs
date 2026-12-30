@@ -1,4 +1,8 @@
-use crate::{Access, Host, server, sharing, tailscale};
+use crate::{
+    Access,
+    server::{self, Host},
+    tailscale,
+};
 use anyhow::{Context, Result, bail};
 use rustix::process::{Pid, Signal, kill_process};
 use std::{
@@ -19,7 +23,7 @@ fn lock(access: &Access) -> Result<File> {
         .mode(0o600)
         .read(true)
         .write(true)
-        .open(access.0.join("host.lock"))?)
+        .open(access.storage.dir.join("host.lock"))?)
 }
 
 fn claim(access: &Access) -> Result<File> {
@@ -48,7 +52,7 @@ pub fn manage(home: &Path, action: &str, tailscale: bool) -> Result<()> {
     let pid = running(&access)?;
     match (action, pid) {
         ("start", None) => {
-            let path = access.0.join("host.log");
+            let path = access.storage.dir.join("host.log");
             let log = File::options()
                 .create(true)
                 .append(true)
@@ -107,16 +111,15 @@ pub fn manage(home: &Path, action: &str, tailscale: bool) -> Result<()> {
 
 pub async fn serve(home: PathBuf, tailscale: bool) -> Result<()> {
     let host = Host::new(home, None)?;
-    tokio::spawn(sharing::expire(host.access.0.clone()));
     let app = server::router(host.clone(), None);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:4188").await?;
     let mut term = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let _lock = claim(&host.access)?;
-    host.run();
     println!("Agent listening at http://127.0.0.1:4188");
     let mut proxy = None;
     let result = tokio::select! {
+        _ = host.engine.clone().run() => Ok(()),
         result = axum::serve(listener, app) => result.map_err(Into::into),
         _ = term.recv() => Ok(()),
         _ = interrupt.recv() => Ok(()),

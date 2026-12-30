@@ -1,6 +1,6 @@
 mod model;
 
-use crate::{Host, server};
+use crate::server::{self, Host};
 use anyhow::{Context, Result, bail, ensure};
 use axum::{
     Json, Router,
@@ -204,7 +204,6 @@ stream_idle_timeout_ms = 3600000
         host: host.clone(),
         address: address.clone(),
     };
-    host.run();
     let app = server::router(host.clone(), Some(panel.clone()));
     let routes = Router::new()
         .route(
@@ -231,6 +230,7 @@ stream_idle_timeout_ms = 3600000
     println!("Workspace: {} · Ctrl+C to remove", home.display());
     tokio::select! {
         status = child.wait() => bail!("Isolated Codex stopped: {}", status?),
+        _ = host.engine.clone().run() => {},
         result = axum::serve(listener, routes) => result?,
         _ = tokio::signal::ctrl_c() => {},
         _ = term.recv() => {},

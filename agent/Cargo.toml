@@ -1,3 +1,6 @@
+[workspace]
+members = ["engine"]
+
 [package]
 name = "agent"
 version = "1.0.0"
@@ -5,6 +8,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+agent-engine = { path = "engine" }
 anyhow = "1"
 async-stream = "0.3"
 axum = "0.8"
@@ -12,21 +16,18 @@ base64 = "0.22"
 futures-util = "0.3"
 hostname = "0.4"
 indexmap = { version = "2", features = ["serde"] }
-notify = "8"
 parking_lot = "0.12"
 percent-encoding = "2"
 qrcode = { version = "0.14", default-features = false }
 rand = "0.9"
 regex = "1"
-reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 sha2 = "0.10"
 tempfile = "3"
-time = { version = "0.3", default-features = false, features = ["parsing"] }
 tokio = { version = "1", features = ["full"] }
-tokio-tungstenite = "0.29"
 tower-http = { version = "0.6", features = ["fs"] }
 web-push = { version = "0.11", default-features = false }
 uuid = { version = "1", features = ["v4"] }

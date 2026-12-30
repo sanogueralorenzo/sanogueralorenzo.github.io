@@ -1,40 +1,41 @@
 use crate::access::{Access, Device};
 use crate::server::Reply;
+use agent_engine::{Event, EventKind};
 use anyhow::{Result, ensure};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use reqwest::{Client, StatusCode, Url};
 use serde::Serialize;
-
-#[derive(Serialize)]
-pub struct Alert {
-    pub id: String,
-    pub status: &'static str,
-    pub title: String,
-}
 use std::{collections::HashMap, time::Duration};
-use tokio::sync::mpsc;
+use tokio::sync::broadcast;
 use web_push::{
     ContentEncoding, SubscriptionInfo, VapidSignatureBuilder, WebPushMessageBuilder,
     request_builder,
 };
+
+#[derive(Serialize)]
+struct Alert {
+    id: String,
+    status: &'static str,
+    title: String,
+}
 
 type Subscribers = HashMap<String, SubscriptionInfo>;
 const FILE: &str = "notifications.json";
 
 impl Access {
     fn signing_key(&self) -> Result<String> {
-        let _lock = self.lock()?;
-        let mut key: String = self.read("push-key")?;
+        let _lock = self.storage.lock()?;
+        let mut key: String = self.storage.read("push-key")?;
         if key.is_empty() {
             key = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
-            self.write("push-key", &key)?;
+            self.storage.write("push-key", &key)?;
         }
         Ok(key)
     }
 
     pub fn push_settings(&self, device: &Device) -> Result<Reply> {
         let key = VapidSignatureBuilder::from_base64_no_sub(&self.signing_key()?)?;
-        let entries: Subscribers = self.read(FILE)?;
+        let entries: Subscribers = self.storage.read(FILE)?;
         Ok(Reply::Notifications {
             public_key: URL_SAFE_NO_PAD.encode(key.get_public_key()),
             enabled: entries.contains_key(&device.id),
@@ -63,20 +64,20 @@ impl Access {
             info.endpoint = url.to_string();
             request(&self.signing_key()?, info, b"{}")?;
         }
-        let _lock = self.lock()?;
+        let _lock = self.storage.lock()?;
         ensure!(device.allowed(), "Device disconnected.");
-        let mut entries: Subscribers = self.read(FILE)?;
+        let mut entries: Subscribers = self.storage.read(FILE)?;
         if let Some(sub) = sub {
             entries.retain(|_, v| v.endpoint != sub.endpoint);
             entries.insert(device.id.clone(), sub);
         } else {
             entries.remove(&device.id);
         }
-        self.write(FILE, entries)
+        self.storage.write(FILE, entries)
     }
 
     pub fn remove_notifications(&self, id: Option<&str>) -> Result<()> {
-        let mut entries: Subscribers = self.read(FILE)?;
+        let mut entries: Subscribers = self.storage.read(FILE)?;
         if entries.is_empty() {
             return Ok(());
         }
@@ -85,7 +86,7 @@ impl Access {
         } else {
             entries.clear();
         }
-        self.write(FILE, entries)
+        self.storage.write(FILE, entries)
     }
 }
 
@@ -111,15 +112,34 @@ fn request(key: &str, info: &SubscriptionInfo, content: &[u8]) -> Result<reqwest
     Ok(req)
 }
 
-pub fn start(access: Access, isolated: bool) -> mpsc::Sender<Alert> {
-    let (tx, mut rx) = mpsc::channel::<Alert>(128);
+pub fn start(access: Access, mut events: broadcast::Receiver<Event>) {
     tokio::spawn(async move {
         let mut client = None;
-        while let Some(event) = rx.recv().await {
-            let Ok(entries) = access.read::<Subscribers>(FILE) else {
+        loop {
+            let event = match events.recv().await {
+                Ok(event) => event,
+                Err(broadcast::error::RecvError::Closed) => return,
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    eprintln!("Push notification backlog full.");
+                    continue;
+                }
+            };
+            let status = match event.kind {
+                EventKind::ApprovalRequested { .. } => "Approval needed",
+                EventKind::Completed => "Finished",
+                EventKind::Failed(_) => "Failed",
+                EventKind::Stopped => continue,
+            };
+            let event = Alert {
+                id: event.request,
+                title: event.title,
+                status,
+            };
+
+            let Ok(entries) = access.storage.read::<Subscribers>(FILE) else {
                 continue;
             };
-            if entries.is_empty() || isolated {
+            if entries.is_empty() {
                 continue;
             }
             let Ok(key) = access.signing_key() else {
@@ -144,8 +164,8 @@ pub fn start(access: Access, isolated: bool) -> mpsc::Sender<Alert> {
                     continue;
                 };
                 if matches!(response.status(), StatusCode::GONE | StatusCode::NOT_FOUND)
-                    && let Ok(_guard) = access.lock()
-                    && let Ok(current) = access.read::<Subscribers>(FILE)
+                    && let Ok(_guard) = access.storage.lock()
+                    && let Ok(current) = access.storage.read::<Subscribers>(FILE)
                     && current.get(&id) == Some(&info)
                 {
                     let _ = access.remove_notifications(Some(&id));
@@ -153,5 +173,4 @@ pub fn start(access: Access, isolated: bool) -> mpsc::Sender<Alert> {
             }
         }
     });
-    tx
 }

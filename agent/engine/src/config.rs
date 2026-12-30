@@ -1,0 +1,223 @@
+mod defaults;
+mod shortcuts;
+use anyhow::{Context, Result, ensure};
+pub use defaults::DefaultChange;
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
+
+use std::{
+    collections::HashSet,
+    env, fs,
+    path::{Path, PathBuf},
+};
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Settings {
+    commands: IndexMap<String, String>,
+    default_command: Option<String>,
+    default_project: Option<String>,
+    projects: IndexMap<String, String>,
+    instances: IndexMap<String, IndexMap<String, String>>,
+}
+
+pub struct Provider {
+    pub home: PathBuf,
+    pub codex: bool,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+pub struct Route {
+    pub provider: String,
+    pub project: String,
+}
+
+pub struct Config {
+    pub home: PathBuf,
+    pub providers: IndexMap<String, Provider>,
+    pub projects: IndexMap<String, PathBuf>,
+    commands: IndexMap<String, String>,
+}
+
+fn path(home: &Path, value: &str) -> Result<PathBuf> {
+    let path = Path::new(value);
+    let path = if let Ok(rest) = path.strip_prefix("~") {
+        home.join(rest)
+    } else {
+        path.to_owned()
+    };
+    ensure!(
+        path.is_absolute(),
+        "Use absolute paths or ~/ in config.json"
+    );
+    let mut clean = PathBuf::new();
+    for part in path.components() {
+        if part == std::path::Component::ParentDir {
+            clean.pop();
+        } else {
+            clean.push(part);
+        }
+    }
+    Ok(clean)
+}
+
+fn alias(label: &str) -> Result<String> {
+    let name = label.to_ascii_lowercase();
+    ensure!(
+        name.starts_with(|c: char| c.is_ascii_lowercase())
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
+        "Invalid keyword: {label}"
+    );
+    Ok(name)
+}
+
+pub fn provider_home(home: &Path, agent: &str, isolated: bool) -> PathBuf {
+    let var = if agent == "codex" {
+        "CODEX_HOME"
+    } else {
+        "CLAUDE_CONFIG_DIR"
+    };
+    env::var_os(var)
+        .filter(|_| !isolated)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(format!(".{agent}")))
+}
+
+impl Config {
+    pub(crate) fn load(home: PathBuf, isolated: bool) -> Result<(Self, Route)> {
+        let file = home.join(".agent/config.json");
+        let cfg: Settings = match fs::read(&file) {
+            Ok(bytes) => serde_json::from_slice(&bytes).context("Invalid config.json")?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
+            Err(e) => return Err(e.into()),
+        };
+        let mut projects = IndexMap::new();
+        for (name, folder) in cfg.projects {
+            ensure!(
+                projects
+                    .insert(alias(&name)?, path(&home, &folder)?)
+                    .is_none(),
+                "Duplicate project: {name}"
+            );
+        }
+        let project = match cfg.default_project {
+            Some(label) => {
+                let name = alias(&label)?;
+                ensure!(
+                    projects.contains_key(&name),
+                    "Unknown defaultProject in config.json"
+                );
+                name
+            }
+            None => "~".into(),
+        };
+        let mut commands = IndexMap::new();
+        for (label, agent) in &cfg.commands {
+            ensure!(
+                matches!(agent.as_str(), "codex" | "claude"),
+                "Unknown agent: {agent}"
+            );
+            ensure!(
+                (1..=40).contains(&label.len()) && label.bytes().all(|b| b.is_ascii_graphic()),
+                "Invalid command: {label}"
+            );
+            ensure!(
+                commands
+                    .insert(label.to_ascii_lowercase(), agent.clone())
+                    .is_none(),
+                "Duplicate command: {label}"
+            );
+        }
+        let mut providers = IndexMap::new();
+        let mut known = HashSet::new();
+        for agent in ["codex", "claude"] {
+            let folder = provider_home(&home, agent, isolated);
+            if let Ok(real) = folder.canonicalize() {
+                known.insert(real);
+            }
+            providers.insert(
+                agent.to_owned(),
+                Provider {
+                    home: folder,
+                    codex: agent == "codex",
+                },
+            );
+        }
+        for (label, homes) in cfg.instances {
+            let name = alias(&label)?;
+            for (agent, value) in homes {
+                if agent == "defaultCommand" {
+                    continue;
+                }
+                ensure!(
+                    matches!(agent.as_str(), "codex" | "claude"),
+                    "Unknown agent: {agent}"
+                );
+                let folder = path(&home, &value)?;
+                if !folder.is_dir() {
+                    continue;
+                }
+                let folder = folder.canonicalize()?;
+                ensure!(
+                    known.insert(folder.clone()),
+                    "Duplicate CLI home for {label}"
+                );
+                let provider = format!("{agent}-{name}");
+                for (command, base) in &cfg.commands {
+                    if base != &agent {
+                        continue;
+                    }
+                    let label = format!("{command}-{name}").to_ascii_lowercase();
+                    ensure!(
+                        commands.insert(label.clone(), provider.clone()).is_none(),
+                        "Duplicate command: {label}"
+                    );
+                }
+                providers.insert(
+                    provider,
+                    Provider {
+                        home: folder,
+                        codex: agent == "codex",
+                    },
+                );
+            }
+        }
+        let provider = match cfg.default_command {
+            Some(command) => {
+                let name = command.to_ascii_lowercase();
+                commands
+                    .get(&name)
+                    .cloned()
+                    .or_else(|| providers.contains_key(&name).then_some(name))
+                    .context("Unknown defaultCommand in config.json")?
+            }
+            None => "codex".into(),
+        };
+        Ok((
+            Self {
+                home,
+                providers,
+                projects,
+                commands,
+            },
+            Route { provider, project },
+        ))
+    }
+
+    pub fn resolve(&self, route: &Route) -> Result<(&str, &Path)> {
+        let (provider, _) = self
+            .providers
+            .get_key_value(&route.provider)
+            .context("Select an available provider.")?;
+        let folder = if route.project == "~" {
+            &self.home
+        } else {
+            self.projects
+                .get(&route.project)
+                .context("Select an available project.")?
+        };
+        Ok((provider, folder))
+    }
+}

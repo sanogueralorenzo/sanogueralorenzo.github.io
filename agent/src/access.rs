@@ -1,14 +1,14 @@
-use crate::now;
+use agent_engine::{Storage, now};
 use anyhow::{Result, ensure};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use qrcode::{QrCode, render::unicode};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
     fs::{self, File},
-    io::{ErrorKind, Read},
-    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+    io::Read,
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
 
@@ -21,7 +21,9 @@ struct Invitation {
 type Devices = HashMap<String, u64>;
 
 #[derive(Clone)]
-pub struct Access(pub PathBuf);
+pub struct Access {
+    pub storage: Storage,
+}
 
 pub struct Device {
     path: PathBuf,
@@ -68,40 +70,14 @@ fn digest(value: &str) -> String {
 
 impl Access {
     pub fn new(home: &Path) -> Result<Self> {
-        let dir = home.join(".agent");
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&dir)?;
-        Ok(Self(dir))
+        Ok(Self {
+            storage: Storage::new(home)?,
+        })
     }
-    pub fn lock(&self) -> Result<File> {
-        let f = File::options()
-            .create(true)
-            .append(true)
-            .mode(0o600)
-            .open(self.0.join("lock"))?;
-        f.lock()?;
-        Ok(f)
-    }
-    pub fn write(&self, name: &str, value: impl Serialize) -> Result<()> {
-        let temp = tempfile::NamedTempFile::new_in(&self.0)?;
-        serde_json::to_writer(temp.as_file(), &value)?;
-        temp.persist(self.0.join(name))?;
-        Ok(())
-    }
-    pub fn read<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T> {
-        match fs::read(self.0.join(name)) {
-            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),
-            Err(e) => Err(e.into()),
-        }
-    }
-
     pub fn invite(&self) -> Result<String> {
-        let _lock = self.lock()?;
+        let _lock = self.storage.lock()?;
         let code = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 12]>());
-        self.write(
+        self.storage.write(
             "invitation",
             Invitation {
                 hash: digest(&code),
@@ -111,21 +87,21 @@ impl Access {
         Ok(code)
     }
     pub fn pair(&self, code: &str) -> Result<Option<String>> {
-        let _lock = self.lock()?;
-        let invite: Invitation = self.read("invitation")?;
+        let _lock = self.storage.lock()?;
+        let invite: Invitation = self.storage.read("invitation")?;
         if code.is_empty() || invite.hash != digest(code) || invite.expires < now() {
             return Ok(None);
         }
-        fs::remove_file(self.0.join("invitation"))?;
+        fs::remove_file(self.storage.dir.join("invitation"))?;
         let token = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
-        let mut known: Devices = self.read("devices")?;
+        let mut known: Devices = self.storage.read("devices")?;
         known.insert(digest(&token), now());
-        self.write("devices", known)?;
+        self.storage.write("devices", known)?;
         Ok(Some(token))
     }
     pub fn device(&self, token: &str) -> Device {
         Device {
-            path: self.0.join("devices"),
+            path: self.storage.dir.join("devices"),
             id: if token.is_empty() {
                 String::new()
             } else {
@@ -135,18 +111,18 @@ impl Access {
         }
     }
     pub fn revoke(&self, token: Option<&str>) -> Result<()> {
-        let _lock = self.lock()?;
+        let _lock = self.storage.lock()?;
         self.remove_notifications(token.map(digest).as_deref())?;
         if let Some(token) = token {
-            let mut devices: Devices = self.read("devices")?;
+            let mut devices: Devices = self.storage.read("devices")?;
             devices.remove(&digest(token));
-            self.write("devices", devices)
+            self.storage.write("devices", devices)
         } else {
-            let path = self.0.join("invitation");
+            let path = self.storage.dir.join("invitation");
             if path.try_exists()? {
                 fs::remove_file(path)?;
             }
-            self.write("devices", Devices::new())
+            self.storage.write("devices", Devices::new())
         }
     }
     pub async fn print_link(&self, target: Option<&str>) -> Result<()> {

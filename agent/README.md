@@ -17,6 +17,10 @@ Open the single-use link within five minutes. Paired devices can read local Code
 
 Start Agent manually after each reboot. Use `agent status` and `agent stop` to manage the host. Restart after installing a build. Tabs reload when they reconnect and detect a web update. Only the visible draft survives a reload. Calls, recordings and unsaved edits are interrupted.
 
+## Engine
+
+Run `cargo build --locked -p agent-engine` to build the Rust library without Node or web assets. The `agent` executable adds the CLI, HTTP server and embedded web app.
+
 ## Phone access
 
 Connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop the local host, run `agent start --tailscale`, then `agent pair --tailscale`. Open the link on your phone. For the installed web app, add the site to your home screen and paste a fresh link inside it.

@@ -52,7 +52,7 @@ pub fn response(panel: Panel, input: &Value) -> Response {
         Some(p) if p["type"] == "function_call_output" => {
             format!("Tool result · {}", p["output"].as_str().unwrap_or_default())
         }
-        Some(p) => crate::codex::messages::message(
+        Some(p) => agent_engine::message(
             p["content"]
                 .as_array()
                 .into_iter()
