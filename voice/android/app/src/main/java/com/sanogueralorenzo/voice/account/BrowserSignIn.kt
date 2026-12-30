@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Base64
 import androidx.core.net.toUri
+import com.sanogueralorenzo.voice.network.withVoiceTrafficTag
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.io.IOException
@@ -32,7 +33,8 @@ internal suspend fun authorize(context: Context, host: String, account: JSONObje
     val nonce = secret()
     val verifier = secret()
     val previous = account.optString("client")
-    val (redirect, callback) = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { listener ->
+    val server = withVoiceTrafficTag { ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")) }
+    val (redirect, callback) = server.use { listener ->
         val redirect = "http://127.0.0.1:${listener.localPort}/auth/callback"
         val uri = "$ISSUER/api/accounts/authorize".toUri().buildUpon()
             .appendQueryParameter("client_id", previous.ifBlank { "dynamic_agent_client" })
@@ -76,7 +78,7 @@ private suspend fun ServerSocket.callback(state: String): Uri {
     while (true) {
         currentCoroutineContext().ensureActive()
         try {
-            accept().use { socket ->
+            withVoiceTrafficTag { accept() }.use { socket ->
                 socket.soTimeout = 2000
                 val line = socket.source().buffer().readUtf8LineStrict(16384)
                 if (!line.startsWith("GET /auth/callback?")) return@use

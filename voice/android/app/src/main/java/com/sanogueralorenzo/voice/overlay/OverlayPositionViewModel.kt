@@ -5,6 +5,8 @@ import com.airbnb.mvrx.MavericksViewModel
 import com.airbnb.mvrx.MavericksViewModelFactory
 import com.airbnb.mvrx.ViewModelContext
 import com.sanogueralorenzo.voice.VoiceApp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 data class OverlayPositionState(
     val positions: OverlayPositions? = null,
@@ -21,7 +23,7 @@ class OverlayPositionViewModel(
 
     fun setPositioning(active: Boolean) {
         repository.setPositioning(active)
-        if (active) {
+        if (active) viewModelScope.launch(Dispatchers.IO) {
             val enabled = repository.isAccessibilityServiceEnabled()
             setState { copy(accessibilityServiceEnabled = enabled) }
         }

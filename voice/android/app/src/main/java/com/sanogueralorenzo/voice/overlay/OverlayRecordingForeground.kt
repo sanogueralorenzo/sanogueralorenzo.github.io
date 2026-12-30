@@ -7,12 +7,14 @@ import android.app.NotificationManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.sanogueralorenzo.voice.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Owns the microphone foreground-service notification required while Overlay records. */
 internal class OverlayRecordingForeground(
     private val service: AccessibilityService
 ) {
-    fun start() {
+    private val notification: Notification by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = service.getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(
@@ -24,7 +26,7 @@ internal class OverlayRecordingForeground(
             )
         }
 
-        val notification: Notification = NotificationCompat.Builder(
+        NotificationCompat.Builder(
             service,
             NOTIFICATION_CHANNEL_ID
         )
@@ -33,15 +35,18 @@ internal class OverlayRecordingForeground(
             .setContentText(service.getString(R.string.overlay_notification_text))
             .setOngoing(true)
             .build()
+    }
 
+    suspend fun start() {
+        val ready = withContext(Dispatchers.IO) { notification }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             service.startForeground(
                 NOTIFICATION_ID,
-                notification,
+                ready,
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             )
         } else {
-            service.startForeground(NOTIFICATION_ID, notification)
+            service.startForeground(NOTIFICATION_ID, ready)
         }
     }
 

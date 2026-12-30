@@ -33,7 +33,7 @@ data class AccountState(val active: String? = null, val saved: List<String> = em
 @Inject
 @SingleIn(AppScope::class)
 class ChatGptAccount(private val context: Context) {
-    private val store = CredentialStore(context)
+    private val store by lazy { CredentialStore(context) }
     private val lock = Mutex()
     private val current = MutableStateFlow(AccountState())
     val state = current.asStateFlow()

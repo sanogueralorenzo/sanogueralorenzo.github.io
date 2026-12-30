@@ -9,6 +9,7 @@ import com.sanogueralorenzo.voice.account.ChatGptAccount
 import com.sanogueralorenzo.voice.account.SignInError
 import com.sanogueralorenzo.voice.overlay.OverlayRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
@@ -41,9 +42,11 @@ class VoiceHomeViewModel(
     }
 
     fun refresh() {
-        val permission = overlay.hasRecordAudioPermission()
-        val service = overlay.isAccessibilityServiceEnabled()
-        setState { copy(microphone = permission, accessibility = service) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val permission = overlay.hasRecordAudioPermission()
+            val service = overlay.isAccessibilityServiceEnabled()
+            setState { copy(microphone = permission, accessibility = service) }
+        }
     }
 
     fun signIn(index: Int? = null) {

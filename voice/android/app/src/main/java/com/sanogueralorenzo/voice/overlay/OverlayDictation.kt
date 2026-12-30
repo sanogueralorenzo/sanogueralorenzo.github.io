@@ -4,18 +4,16 @@ import android.accessibilityservice.AccessibilityService
 import android.widget.Toast
 import com.sanogueralorenzo.voice.account.SignInError
 import com.sanogueralorenzo.voice.dictation.DictationError
-import com.sanogueralorenzo.voice.dictation.Recording
+import com.sanogueralorenzo.voice.dictation.record
 import com.sanogueralorenzo.voice.dictation.VoiceApi
 import com.sanogueralorenzo.voice.network.HttpError
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal class OverlayDictation(
     private val service: AccessibilityService,
@@ -23,58 +21,54 @@ internal class OverlayDictation(
     private val scope: CoroutineScope,
     private val update: () -> Unit
 ) {
-    private data class Capture(val mic: Recording, val target: AccessibilityEditor.Target)
-
     private val editor = AccessibilityEditor(service)
     private val foreground = OverlayRecordingForeground(service)
-    private var capture: Capture? = null
-    private var processing: Job? = null
+    private var finish: CompletableDeferred<Boolean>? = null
+    private var session: Job? = null
 
-    val recording get() = capture != null
+    val recording get() = finish?.isCompleted == false
     val description get() = when {
         recording -> "Finish dictation. Hold to shorten."
-        processing != null -> "Cancel dictation"
+        session != null -> "Cancel dictation"
         else -> "Voice dictation"
     }
 
     fun tap() {
         when {
-            processing != null -> cancel()
-            recording -> finish(shorten = false)
+            recording -> finish?.complete(false)
+            session != null -> cancel()
             else -> start()
         }
     }
 
-    fun shorten() = finish(shorten = true)
-
-    private fun start() {
-        val field = editor.capture() ?: return notifyUser("Select a non-private text field first.")
-        try {
-            foreground.start()
-            val mic = Recording.start(service, onFailure = {
-                cancel()
-                notifyUser("Recording interrupted.")
-            }, onLimit = { finish(shorten = false) })
-            capture = Capture(mic, field)
-        } catch (_: Exception) {
-            foreground.stop()
-            notifyUser("Couldn’t start recording. Check microphone access.")
-        }
-        update()
+    fun shorten() {
+        finish?.complete(true)
     }
 
-    private fun finish(shorten: Boolean) {
-        val (mic, field) = capture ?: return
-        capture = null
-        processing = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+    fun cancel() {
+        session?.cancel()
+    }
+
+    private fun start() {
+        val request = CompletableDeferred<Boolean>()
+        finish = request
+        session = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                val audio = try {
-                    withContext(NonCancellable + Dispatchers.IO) { mic.finish() }
+                val field = editor.capture() ?: return@launch notifyUser("Select a non-private text field first.")
+                val clip = try {
+                    foreground.start()
+                    record(service, request)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: DictationError) {
+                    throw error
+                } catch (_: Exception) {
+                    throw DictationError("Couldn’t record audio. Check microphone access and try again.")
                 } finally {
                     foreground.stop()
                 }
-                ensureActive()
-                val result = api.transcribe(audio, shorten)
+                update()
+                val result = api.transcribe(clip.audio, clip.shorten)
                 ensureActive()
                 if (!field.insert(result)) notifyUser("Text field changed. Dictation wasn’t inserted.")
             } catch (error: CancellationException) {
@@ -83,19 +77,11 @@ internal class OverlayDictation(
                 ensureActive()
                 notifyUser(error.userMessage())
             } finally {
-                processing = null
+                finish = null
+                session = null
                 update()
             }
         }
-        update()
-    }
-
-    fun cancel() {
-        processing?.cancel()
-        val current = capture ?: return
-        capture = null
-        current.mic.close()
-        foreground.stop()
         update()
     }
 

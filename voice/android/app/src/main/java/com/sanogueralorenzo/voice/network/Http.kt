@@ -1,5 +1,6 @@
 package com.sanogueralorenzo.voice.network
 
+import android.net.TrafficStats
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -13,8 +14,19 @@ import okhttp3.Response
 
 internal class HttpError(val status: Int) : IOException()
 
+internal fun <T> withVoiceTrafficTag(block: () -> T): T {
+    val previous = TrafficStats.getThreadStatsTag()
+    TrafficStats.setThreadStatsTag(1)
+    return try {
+        block()
+    } finally {
+        if (previous == -1) TrafficStats.clearThreadStatsTag() else TrafficStats.setThreadStatsTag(previous)
+    }
+}
+
 internal object Http {
     private val client = OkHttpClient.Builder()
+        .addInterceptor { chain -> withVoiceTrafficTag { chain.proceed(chain.request()) } }
         .followRedirects(false)
         .retryOnConnectionFailure(false)
         .callTimeout(60, TimeUnit.SECONDS)

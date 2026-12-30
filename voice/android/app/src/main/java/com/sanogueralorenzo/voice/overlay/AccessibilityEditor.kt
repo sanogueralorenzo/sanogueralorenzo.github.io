@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal class AccessibilityEditor(private val service: AccessibilityService) {
@@ -12,7 +13,9 @@ internal class AccessibilityEditor(private val service: AccessibilityService) {
         ?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         ?.takeIf { it.isEditable && it.isEnabled && !it.isPassword }
 
-    fun capture(): Target? = focused()?.let { Target(it) }
+    suspend fun capture(): Target? = withContext(Dispatchers.IO) {
+        focused()?.let { Target(it) }
+    }
 
     inner class Target internal constructor(private val field: AccessibilityNodeInfo) {
         private val original = field.text?.toString().orEmpty()
@@ -26,7 +29,7 @@ internal class AccessibilityEditor(private val service: AccessibilityService) {
         }
 
         suspend fun insert(transcript: String): Boolean {
-            val node = unchanged() ?: return false
+            val node = withContext(Dispatchers.IO) { unchanged() } ?: return false
             val isHint = Build.VERSION.SDK_INT >= 26 && node.isShowingHintText
             val source = if (isHint) "" else original
             val from = minOf(start, end).takeIf { it in 0..source.length } ?: source.length
@@ -37,8 +40,10 @@ internal class AccessibilityEditor(private val service: AccessibilityService) {
             if (Build.VERSION.SDK_INT >= 33) {
                 val connection = service.inputMethod?.currentInputConnection
                 if (connection != null) {
-                    val available = withContext(Dispatchers.IO) { connection.getSurroundingText(0, 0, 0) != null }
-                    if (unchanged() == null) return false
+                    val available = withContext(Dispatchers.IO) {
+                        val usable = connection.getSurroundingText(0, 0, 0) != null
+                        if (unchanged() == null) null else usable
+                    } ?: return false
                     if (available) {
                         connection.commitText(text, 1, null)
                         return true
@@ -46,12 +51,19 @@ internal class AccessibilityEditor(private val service: AccessibilityService) {
                 }
             }
             if (source.isNotEmpty() && (start !in 0..source.length || end !in 0..source.length)) return false
-            val value = source.replaceRange(from, to, text)
+            return withContext(Dispatchers.IO) {
+                val value = source.replaceRange(from, to, text)
+                val current = unchanged() ?: return@withContext false
+                ensureActive()
+                replace(current, value, from + text.length)
+            }
+        }
+
+        private fun replace(node: AccessibilityNodeInfo, value: String, cursor: Int): Boolean {
             val inserted = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             })
             if (inserted) {
-                val cursor = from + text.length
                 node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
                     putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor)
                     putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor)

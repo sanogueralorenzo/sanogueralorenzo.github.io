@@ -56,7 +56,7 @@ private class PositionKeys(prefix: String) {
 @SingleIn(AppScope::class)
 class OverlayRepository(private val context: Context) {
     private val store = context.overlayDataStore
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val positioning = MutableStateFlow(false)
 
     private val portrait = PositionKeys("overlay_bubble")
