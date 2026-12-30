@@ -45,15 +45,7 @@ class OverlayAccessibilityService : AccessibilityService() {
             val display = requireNotNull(getSystemService(DisplayManager::class.java)).getDisplay(Display.DEFAULT_DISPLAY)
             createWindowContext(display, type, null)
         } else this
-        val mic = View(context).apply {
-            isHapticFeedbackEnabled = false
-            setOnClickListener { dictation.tap() }
-            setOnLongClickListener {
-                dictation.shorten()
-                true
-            }
-        }
-        return OverlayWindow(mic, type)
+        return OverlayWindow(createOverlayMic(context, dictation), type)
     }
 
     private val screenOff = object : BroadcastReceiver() {

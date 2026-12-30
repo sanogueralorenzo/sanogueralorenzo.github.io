@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 internal class AccessibilityEditor(private val service: AccessibilityService) {
     private fun focused() = service.rootInActiveWindow
         ?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        ?.takeIf { it.isEditable && it.isEnabled && !it.isPassword }
+        ?.takeIf { it.refresh() && it.isFocused && it.isEditable && it.isEnabled && !it.isPassword }
 
     suspend fun capture(): Target? = withContext(Dispatchers.IO) {
         focused()?.let { Target(it) }
