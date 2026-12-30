@@ -10,7 +10,7 @@ Voice requires Android 17 or newer (API 37+). It uses your keyboard’s mic for 
 
 Touch the mic to start recording immediately. Tap again to insert the transcript or long-press to shorten it first. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.
 
-A red waveform shows recording, blue dots show transcription and teal lines show Shorten. The indicator moves with the keyboard and stays hidden when idle.
+A red waveform shows recording. Blue text lines mean transcription and teal inward arrows mean Shorten. A ring spins while processing. The indicator moves with the keyboard and stays hidden when idle.
 
 ## Data
 
