@@ -1,17 +1,25 @@
 import { ChevronRight, createElement } from 'lucide'
 import { api } from '../connection'
-import type { Row } from '../chats/types'
+import type { ProgressUpdate, Row } from '../chats/types'
 import { el } from '../ui'
 import { markdown } from './format'
+import { toolLabel } from './tools'
 
-export type Progress = { id: string; text: string | null; count: number }
+export type Progress = { id: string; text: Row['progress']; count: number }
 
 export function withProgress(row: Row, update: Progress): Row {
   return { ...row, progress: update.text, progressCount: update.count }
 }
 
+function renderUpdate(update: ProgressUpdate) {
+  if (typeof update === 'string') return markdown(update, '')
+  const entry = el('div', 'answer')
+  entry.append(toolLabel(update))
+  return entry
+}
+
 export function workingReply(progress: Row['progress'], body = el('div', 'answer working')) {
-  if (progress) body.replaceChildren(...markdown(progress, '').childNodes)
+  if (progress) body.replaceChildren(...renderUpdate(progress).childNodes)
   else body.replaceChildren(el('span', 'work-text', 'Working…'))
   body.classList.toggle('waiting', !progress)
   body.setAttribute('role', 'status')
@@ -68,7 +76,7 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
     }
   }
 
-  let request: Promise<string[]> | undefined
+  let request: Promise<ProgressUpdate[]> | undefined
   async function load() {
     if (!details.open) {
       list.replaceChildren()
@@ -87,7 +95,7 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
     }
     if (!list.childElementCount) list.textContent = updates.length ? '' : 'No updates available.'
     for (const update of updates.slice(list.childElementCount, working ? count : undefined))
-      list.append(markdown(update, ''))
+      list.append(renderUpdate(update))
   }
   details.ontoggle = load
   if (details.open) void load()

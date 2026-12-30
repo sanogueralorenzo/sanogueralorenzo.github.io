@@ -3,12 +3,17 @@ export type Shortcut = Thread & Readonly<{ key: string; updated: number }>
 export type Chat = Shortcut & Readonly<{ configuredProject?: boolean; working?: boolean }>
 export type Route = Readonly<{ provider: string; project: string }>
 export type Destinations = Route & Readonly<{ providers: readonly string[]; projects: readonly string[] }>
+export type ToolCall = Readonly<{
+  tool: 'browser' | 'terminal' | 'read' | 'edit' | 'search' | 'folder' | 'web' | 'image' | 'agent' | 'plan' | 'wait' | 'other'
+  title: string
+}>
+export type ProgressUpdate = string | ToolCall
 export type Row = Thread & Readonly<{
   session: string
   model: string | null
   effort: string | null
   configuredProject: boolean
-  progress: string | null
+  progress: ProgressUpdate | null
   progressCount: number
   durationMs: number | null
   completed: number | null

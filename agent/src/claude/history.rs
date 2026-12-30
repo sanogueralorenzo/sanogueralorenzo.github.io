@@ -1,4 +1,4 @@
-use super::{Content, Message, Part};
+use super::Message;
 use crate::turn::{Session, Turn};
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -122,14 +122,7 @@ pub(super) fn message(entry: &Entry, title: &mut String, cwd: &mut String) -> Op
     if entry.is_sidechain == Some(true) || entry.is_meta == Some(true) {
         return None;
     }
-    let text = match &entry.message.as_ref()?.content {
-        Content::Text(text) => text.clone(),
-        Content::Parts(parts) => parts
-            .iter()
-            .filter_map(Part::text)
-            .collect::<Vec<_>>()
-            .join("\n"),
-    };
+    let text = entry.message.as_ref()?.text();
     if text.is_empty() {
         return None;
     }
@@ -176,10 +169,11 @@ async fn read(
             let Ok(entry) = serde_json::from_str::<Entry>(&line) else {
                 continue;
             };
-            let Some(text) = message(&entry, &mut session.title, &mut session.cwd) else {
-                continue;
-            };
+            let text = message(&entry, &mut session.title, &mut session.cwd);
             if entry.kind == "user" {
+                let Some(text) = text else {
+                    continue;
+                };
                 if !current.id.is_empty() {
                     turns.push_front(current);
                     turns.truncate(limit + 1);
@@ -190,6 +184,8 @@ async fn read(
                     ..Default::default()
                 };
             } else if entry.kind == "assistant"
+                && entry.is_sidechain != Some(true)
+                && entry.is_meta != Some(true)
                 && !current.question.is_empty()
                 && let Some(uuid) = entry.uuid.as_deref()
                 && let Some(message) = entry.message.as_ref()
@@ -198,10 +194,20 @@ async fn read(
                 if let Some(settings) = super::settings(message, effort) {
                     session.settings = settings;
                 }
-                if message.stop_reason.as_deref() == Some("tool_use") {
-                    current.progress.push(text);
+                let has_text = text.is_some();
+                let mut pending = text.unwrap_or_else(|| std::mem::take(&mut current.answer));
+                let updates = message.progress(&mut pending);
+                if !updates.is_empty() {
+                    current.progress.extend(updates);
+                    current.id.clear();
+                    current.answer.clear();
                     continue;
                 }
+                if !has_text {
+                    current.answer = pending;
+                    continue;
+                }
+                let text = pending;
                 if before.as_deref() == Some(uuid) {
                     current = Turn::default();
                     break;
@@ -223,6 +229,8 @@ async fn read(
                     if found.len() == targets.len() {
                         break;
                     }
+                } else {
+                    current.answer = text;
                 }
             }
         }

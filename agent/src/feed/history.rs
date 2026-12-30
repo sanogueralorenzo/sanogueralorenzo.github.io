@@ -4,7 +4,7 @@ use crate::{
     codex::goals::Goal,
     now,
     sessions::Store,
-    turn::{Session, Turn},
+    turn::{Session, Turn, progress::Update},
 };
 use anyhow::{Context, Result};
 use axum::{
@@ -387,7 +387,7 @@ impl Host {
             .context("Missing turn.")
     }
 
-    pub async fn progress(&self, id: &str) -> Result<Vec<String>> {
+    pub async fn progress(&self, id: &str) -> Result<Vec<Update>> {
         let (key, turn) = {
             let store = self.store.lock();
             let row = store.feed.row(id)?;

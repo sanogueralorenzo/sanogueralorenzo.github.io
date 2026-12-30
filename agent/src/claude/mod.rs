@@ -1,6 +1,12 @@
 mod history;
 mod pins;
-use crate::{Host, turn::ModelSettings};
+use crate::{
+    Host,
+    turn::{
+        ModelSettings,
+        progress::{Tool, Update, commentary},
+    },
+};
 use anyhow::{Context, Result, ensure};
 pub use history::{exchanges, sessions, turns, updated};
 pub use pins::{Catalog, directory, pin, pins};
@@ -59,7 +65,14 @@ enum Part {
     Text {
         text: String,
     },
-    ToolUse,
+    #[serde(alias = "server_tool_use", alias = "mcp_tool_use")]
+    ToolUse {
+        #[serde(default)]
+        name: String,
+        server_name: Option<String>,
+        #[serde(default)]
+        input: serde_json::Value,
+    },
     #[serde(other)]
     Other,
 }
@@ -70,6 +83,51 @@ impl Part {
             Self::Text { text } => Some(text),
             _ => None,
         }
+    }
+}
+
+impl Message {
+    fn tools(&self) -> Vec<Update> {
+        let Content::Parts(parts) = &self.content else {
+            return vec![];
+        };
+        parts
+            .iter()
+            .filter_map(|part| match part {
+                Part::ToolUse {
+                    name,
+                    server_name,
+                    input,
+                } => Some(Tool::named(
+                    server_name.as_deref().unwrap_or_default(),
+                    name,
+                    input,
+                )),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn text(&self) -> String {
+        match &self.content {
+            Content::Text(text) => text.clone(),
+            Content::Parts(parts) => parts
+                .iter()
+                .filter_map(Part::text)
+                .collect::<Vec<_>>()
+                .join("\n"),
+        }
+    }
+
+    fn progress(&self, pending: &mut String) -> Vec<Update> {
+        let tools = self.tools();
+        if tools.is_empty() && self.stop_reason.as_deref() != Some("tool_use") {
+            return Vec::new();
+        }
+        let mut updates = Vec::new();
+        commentary(&mut updates, std::mem::take(pending));
+        updates.extend(tools);
+        updates
     }
 }
 
@@ -208,18 +266,15 @@ pub async fn send(
                 if let Some(settings) = settings(&message, per_turn_effort.or(effort).as_deref()) {
                     host.store.lock().set_model(&key, &settings);
                 }
-                let Content::Parts(items) = message.content else {
-                    continue;
-                };
-                if let Some(text) = items.iter().rev().find_map(Part::text) {
-                    pending = text.to_owned();
+                let text = message.text();
+                if !text.is_empty() {
+                    pending = text;
                 }
-                if items.iter().any(|item| matches!(item, Part::ToolUse))
-                    && !pending.trim().is_empty()
-                {
+                let updates = message.progress(&mut pending);
+                if !updates.is_empty() {
                     let mut store = host.store.lock();
                     if let Some(turn) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut()) {
-                        turn.progress.push(std::mem::take(&mut pending));
+                        turn.progress.extend(updates);
                         store.progress_changed(&key);
                     }
                 }

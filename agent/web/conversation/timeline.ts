@@ -67,7 +67,7 @@ export function timeline(openHistory: () => void) {
   function expand(row: Row, previous: Row | undefined, progress: boolean) {
     const old = entries.get(row.session)
     const article = old?.row.id === row.id ? old.node.querySelector('article') : null
-    if (progress && article && updateProgress(article, row)) return
+    if (progress && old && article && updateProgress(article, row)) return put(summary(row), old.node)
     const same = article && old && sameHeading(old.row, row) && previous?.text === row.text
     const node = same ? old.node : selectedCard(row, openHistory, row.text)
     const response = message(row, { previous, article: article ?? undefined })

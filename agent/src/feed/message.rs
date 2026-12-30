@@ -2,7 +2,7 @@ use super::{Row, State};
 use crate::{
     Config, Host,
     queue::Recovery,
-    turn::{Session, Thread, Turn},
+    turn::{Session, Thread, Turn, progress::Update},
 };
 use anyhow::{Context, Result};
 use axum::{
@@ -15,7 +15,7 @@ use std::path::Path;
 #[derive(Serialize)]
 pub(super) struct Progress<'a> {
     id: &'a str,
-    text: Option<&'a String>,
+    text: Option<&'a Update>,
     count: usize,
 }
 
@@ -52,7 +52,7 @@ pub(super) struct Message<'a> {
     title: &'a str,
     model: Option<&'a str>,
     effort: Option<&'a str>,
-    progress: Option<&'a str>,
+    progress: Option<&'a Update>,
     progress_count: usize,
     duration_ms: Option<u64>,
     text: &'a str,
@@ -99,11 +99,10 @@ impl Row {
             title: &session.title,
             model: current.and_then(|t| t.session.settings.model.as_deref()),
             effort: current.and_then(|t| t.session.settings.effort.as_deref()),
-            progress: turn
-                .filter(|t| t.busy)
-                .and_then(|t| t.progress.last())
-                .map(String::as_str),
-            progress_count: turn.map_or(self.progress_count, Turn::progress_count),
+            progress: turn.filter(|t| t.busy).and_then(|t| t.progress.last()),
+            progress_count: turn
+                .map_or(0, Turn::progress_count)
+                .max(self.progress_count),
             duration_ms: self.duration_ms,
             text: &body.text,
             quote: &body.quote,
