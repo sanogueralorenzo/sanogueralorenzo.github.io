@@ -2,7 +2,6 @@ use super::{
     Codex,
     read::ReadState,
     rpc::{Page, Rejected},
-    tools::{Action, Change},
 };
 use crate::turn::{Image, ModelSettings, Session, Turn, progress::commentary};
 use anyhow::{Result, ensure};
@@ -45,36 +44,17 @@ pub(super) struct Part {
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
-pub(super) enum Body {
+pub(super) enum Item {
     UserMessage {
+        id: String,
         #[serde(rename = "clientId")]
         client_id: Option<String>,
         #[serde(rename = "startedAtMs")]
         started: Option<u64>,
         content: Vec<Part>,
     },
-    CommandExecution {
-        #[serde(rename = "commandActions", default)]
-        actions: Vec<Action>,
-    },
-    FileChange {
-        changes: Vec<Change>,
-    },
-    #[serde(alias = "dynamicToolCall")]
-    McpToolCall {
-        #[serde(alias = "namespace")]
-        server: Option<String>,
-        tool: String,
-        #[serde(default)]
-        arguments: serde_json::Value,
-    },
-    CollabAgentToolCall {
-        tool: String,
-    },
-    WebSearch,
-    ImageView,
-    Sleep,
     ImageGeneration {
+        id: String,
         status: String,
     },
     AgentMessage {
@@ -83,14 +63,6 @@ pub(super) enum Body {
     },
     #[serde(other)]
     Other,
-}
-
-#[derive(Deserialize)]
-pub(super) struct Item {
-    #[serde(default)]
-    pub id: String,
-    #[serde(flatten)]
-    pub body: Body,
 }
 
 #[derive(Deserialize)]
@@ -117,14 +89,10 @@ struct SavedItem {
 }
 
 impl Turn {
-    pub(super) fn append(&mut self, Item { id, body }: Item) {
-        if !self.running_tools.remove(&id)
-            && let Some(update) = body.tool()
-        {
-            self.progress.push(update);
-        }
-        match body {
-            Body::UserMessage {
+    pub(super) fn append(&mut self, item: Item) {
+        match item {
+            Item::UserMessage {
+                id,
                 content,
                 client_id,
                 started,
@@ -151,18 +119,20 @@ impl Turn {
                     }
                 }
             }
-            Body::AgentMessage { text, phase } => {
+            Item::AgentMessage { text, phase } => {
                 if phase.as_deref() != Some("commentary") {
                     self.answer = text;
-                } else {
-                    commentary(&mut self.progress, text);
+                } else if let Some(update) = commentary(text) {
+                    self.progress.push(update);
                 }
             }
-            Body::ImageGeneration { status } if status == "completed" => self.images.push(Image {
-                item: id,
-                index: 0,
-                generated: true,
-            }),
+            Item::ImageGeneration { id, status } if status == "completed" => {
+                self.images.push(Image {
+                    item: id,
+                    index: 0,
+                    generated: true,
+                })
+            }
             _ => {}
         }
     }
@@ -177,19 +147,7 @@ impl From<History> for Turn {
             saved_progress: t.metadata.map_or(0, |page| {
                 page.data
                     .iter()
-                    .filter(|item| {
-                        matches!(
-                            item.record.kind.as_str(),
-                            "commentary"
-                                | "command"
-                                | "fileEdits"
-                                | "mcpToolCall"
-                                | "agent"
-                                | "generatedImage"
-                                | "webSearch"
-                                | "toolCard"
-                        )
-                    })
+                    .filter(|item| item.record.kind == "commentary")
                     .count()
             }),
             busy: t.status == "inProgress",

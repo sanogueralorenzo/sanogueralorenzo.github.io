@@ -1,25 +1,17 @@
 import { ChevronRight, createElement } from 'lucide'
 import { api } from '../connection'
-import type { ProgressUpdate, Row } from '../chats/types'
+import type { Row } from '../chats/types'
 import { el } from '../ui'
 import { markdown } from './format'
-import { toolLabel } from './tools'
 
-export type Progress = { id: string; text: Row['progress']; count: number }
+export type Progress = { id: string; text: string | null; count: number }
 
 export function withProgress(row: Row, update: Progress): Row {
   return { ...row, progress: update.text, progressCount: update.count }
 }
 
-function renderUpdate(update: ProgressUpdate) {
-  if (typeof update === 'string') return markdown(update, '')
-  const entry = el('div', 'answer')
-  entry.append(toolLabel(update))
-  return entry
-}
-
 export function workingReply(progress: Row['progress'], body = el('div', 'answer working')) {
-  if (progress) body.replaceChildren(...renderUpdate(progress).childNodes)
+  if (progress) body.replaceChildren(...markdown(progress, '').childNodes)
   else body.replaceChildren(el('span', 'work-text', 'Working…'))
   body.classList.toggle('waiting', !progress)
   body.setAttribute('role', 'status')
@@ -76,7 +68,7 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
     }
   }
 
-  let request: Promise<ProgressUpdate[]> | undefined
+  let request: Promise<string[]> | undefined
   async function load() {
     if (!details.open) {
       list.replaceChildren()
@@ -93,9 +85,10 @@ export function appendProgress(article: HTMLElement, { id, state, durationMs, pr
       if (!list.childElementCount) list.textContent = 'Couldn’t load updates. Reopen to retry.'
       return
     }
-    if (!list.childElementCount) list.textContent = updates.length ? '' : 'No updates available.'
+    if (!updates.length && !working) return details.remove()
+    if (!list.childElementCount) list.textContent = ''
     for (const update of updates.slice(list.childElementCount, working ? count : undefined))
-      list.append(renderUpdate(update))
+      list.append(markdown(update, ''))
   }
   details.ontoggle = load
   if (details.open) void load()

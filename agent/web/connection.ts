@@ -1,6 +1,6 @@
 import type { Directory } from './chats/directory'
 import type { Model, Settings } from './chats/models'
-import type { Card, ProgressUpdate, Route, Row, Shortcut } from './chats/types'
+import type { Card, Route, Row, Shortcut } from './chats/types'
 import type { Goal } from './conversation/activity/goal'
 import type { FileInfo } from './conversation/files'
 
@@ -27,7 +27,7 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   dictate: { text: string }
   file: FileInfo
   message: Row
-  progress: ProgressUpdate[]
+  progress: string[]
   image: { url: string }
 }
 

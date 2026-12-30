@@ -240,7 +240,6 @@ impl Host {
                 }
                 if run.busy && run.progress.is_empty() {
                     run.progress = std::mem::take(&mut old.progress);
-                    run.running_tools = std::mem::take(&mut old.running_tools);
                 }
                 run.approvals = std::mem::take(&mut old.approvals);
             }

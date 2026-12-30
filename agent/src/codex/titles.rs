@@ -1,4 +1,4 @@
-use super::{Body, Codex, Event};
+use super::{Codex, Event, Item};
 use anyhow::{Context, Result, ensure};
 use parking_lot::Mutex;
 use serde::Deserialize;
@@ -49,8 +49,7 @@ impl Titles {
     pub(super) fn notify(&self, method: &str, event: &Event) {
         match method {
             "item/completed" => {
-                if let Some(Body::AgentMessage { text, phase }) =
-                    event.item.as_ref().map(|item| &item.body)
+                if let Some(Item::AgentMessage { text, phase }) = &event.item
                     && phase.as_deref() != Some("commentary")
                     && let Some(pending) = self.0.lock().get_mut(&event.thread_id)
                 {

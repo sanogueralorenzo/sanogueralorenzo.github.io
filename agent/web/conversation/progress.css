@@ -63,12 +63,3 @@
 .progress-list > .answer + .answer {
   margin-top: 12px;
 }
-.tool-label {
-  --icon-size: var(--icon-small);
-  overflow-wrap: anywhere;
-}
-.tool-label svg {
-  vertical-align: -0.16em;
-  margin-right: 7px;
-  color: var(--sub);
-}

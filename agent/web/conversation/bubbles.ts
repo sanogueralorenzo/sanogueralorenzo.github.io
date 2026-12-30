@@ -7,7 +7,6 @@ import { api } from '../connection'
 import { button, el } from '../ui'
 import { cardActions } from './swipe'
 import { previewText } from './format'
-import { toolLabel } from './tools'
 
 function projectInfo(row: Card) {
   const { icon, account, label } = providerBadge(row.session, row.project)
@@ -25,7 +24,7 @@ export function summary(row: Card): Card {
   const { id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed } = row
   return {
     id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed,
-    answer: unread ? row.answer.slice(0, 512) : '', progress: typeof row.progress === 'string' ? row.progress.slice(0, 512) : row.progress,
+    answer: unread ? row.answer.slice(0, 512) : '', progress: row.progress?.slice(0, 512),
   }
 }
 
@@ -73,9 +72,9 @@ function heading(row: Card, title: HTMLElement, current: boolean, prompt?: strin
 export function updatePreview(card: HTMLElement, row: Card) {
   const text = row.state === 'reconnecting' ? 'Reconnecting…'
     : row.state === 'working' ? row.progress || 'Working…' : row.answer
-  const preview = typeof text === 'string' ? previewText(text, 300) : toolLabel(text)
-  card.querySelector('.reply-preview')!.replaceChildren(preview)
-  card.querySelector<HTMLElement>('.card-title')!.ariaDescription = typeof preview === 'string' ? preview : preview.textContent
+  const preview = previewText(text, 300)
+  card.querySelector('.reply-preview')!.textContent = preview
+  card.querySelector<HTMLElement>('.card-title')!.ariaDescription = preview
 }
 
 export function compactCard(row: Card) {

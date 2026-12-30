@@ -2,10 +2,7 @@ mod history;
 mod pins;
 use crate::{
     Host,
-    turn::{
-        ModelSettings,
-        progress::{Tool, Update, commentary},
-    },
+    turn::{ModelSettings, progress::commentary},
 };
 use anyhow::{Context, Result, ensure};
 pub use history::{exchanges, sessions, turns, updated};
@@ -66,13 +63,7 @@ enum Part {
         text: String,
     },
     #[serde(alias = "server_tool_use", alias = "mcp_tool_use")]
-    ToolUse {
-        #[serde(default)]
-        name: String,
-        server_name: Option<String>,
-        #[serde(default)]
-        input: serde_json::Value,
-    },
+    ToolUse,
     #[serde(other)]
     Other,
 }
@@ -87,25 +78,9 @@ impl Part {
 }
 
 impl Message {
-    fn tools(&self) -> Vec<Update> {
-        let Content::Parts(parts) = &self.content else {
-            return vec![];
-        };
-        parts
-            .iter()
-            .filter_map(|part| match part {
-                Part::ToolUse {
-                    name,
-                    server_name,
-                    input,
-                } => Some(Tool::named(
-                    server_name.as_deref().unwrap_or_default(),
-                    name,
-                    input,
-                )),
-                _ => None,
-            })
-            .collect()
+    fn uses_tool(&self) -> bool {
+        self.stop_reason.as_deref() == Some("tool_use")
+            || matches!(&self.content, Content::Parts(parts) if parts.iter().any(|part| matches!(part, Part::ToolUse)))
     }
 
     fn text(&self) -> String {
@@ -117,17 +92,6 @@ impl Message {
                 .collect::<Vec<_>>()
                 .join("\n"),
         }
-    }
-
-    fn progress(&self, pending: &mut String) -> Vec<Update> {
-        let tools = self.tools();
-        if tools.is_empty() && self.stop_reason.as_deref() != Some("tool_use") {
-            return Vec::new();
-        }
-        let mut updates = Vec::new();
-        commentary(&mut updates, std::mem::take(pending));
-        updates.extend(tools);
-        updates
     }
 }
 
@@ -270,11 +234,12 @@ pub async fn send(
                 if !text.is_empty() {
                     pending = text;
                 }
-                let updates = message.progress(&mut pending);
-                if !updates.is_empty() {
+                if message.uses_tool()
+                    && let Some(update) = commentary(std::mem::take(&mut pending))
+                {
                     let mut store = host.store.lock();
                     if let Some(turn) = store.threads.get_mut(&key).and_then(|t| t.turn.as_mut()) {
-                        turn.progress.extend(updates);
+                        turn.progress.push(update);
                         store.progress_changed(&key);
                     }
                 }

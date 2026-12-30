@@ -2,7 +2,7 @@ use super::{Feed, PAGE, Row, State};
 use crate::{
     Config,
     sessions::Store,
-    turn::{Session, Thread, progress::Update},
+    turn::{Session, Thread},
 };
 use serde::Serialize;
 
@@ -14,7 +14,7 @@ pub(super) struct Card<'a> {
     title: &'a str,
     answer: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
-    progress: Option<Update<&'a str>>,
+    progress: Option<&'a str>,
     project: &'a str,
     configured_project: bool,
     unread: Option<&'a str>,
@@ -66,7 +66,7 @@ impl<'a> Card<'a> {
                 .as_ref()
                 .filter(|t| t.busy)
                 .and_then(|t| t.progress.last())
-                .map(Update::preview),
+                .map(|text| &text[..text.floor_char_boundary(512)]),
             turn: turn.map(|t| t.id.as_str()),
             can_stop: turn.is_some(),
             created: row.created,

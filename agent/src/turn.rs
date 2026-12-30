@@ -7,7 +7,6 @@ use crate::{
     server::{Action, Input},
 };
 use anyhow::{Context, Result, ensure};
-use progress::Update;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::VecDeque;
@@ -55,8 +54,7 @@ pub struct Turn {
     pub question: String,
     pub steers: Vec<String>,
     pub answer: String,
-    pub progress: Vec<Update>,
-    pub running_tools: std::collections::HashSet<String>,
+    pub progress: Vec<String>,
     pub images: Vec<Image>,
     pub busy: bool,
     pub stopped: bool,
@@ -174,7 +172,6 @@ impl Thread {
             t.busy = false;
             t.saved_progress = t.progress_count();
             t.progress.clear();
-            t.running_tools.clear();
             t.stopped = stopped;
             t.error = error.into();
             if stopped {

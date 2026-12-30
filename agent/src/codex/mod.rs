@@ -7,14 +7,13 @@ mod pins;
 mod read;
 mod rpc;
 mod titles;
-mod tools;
 pub use rpc::Rejected;
 
 use crate::{
     Host, now,
     turn::{Approval, ModelSettings},
 };
-use history::{Body, Failure, Item};
+use history::{Failure, Item};
 
 use serde::Deserialize;
 
@@ -176,23 +175,11 @@ impl Codex {
         } else {
             match (method, p.item) {
                 ("turn/started", _) => {}
-                ("item/started", Some(item)) => {
-                    if matches!(item.body, Body::UserMessage { .. }) {
-                        run.append(item);
-                    } else {
-                        if let Some(update) = item.body.tool()
-                            && run.running_tools.insert(item.id)
-                        {
-                            run.progress.push(update);
-                            store.progress_changed(&key);
-                        }
-                        return;
-                    }
-                }
-                ("item/completed", Some(item)) => {
-                    if matches!(item.body, Body::UserMessage { .. }) {
-                        return;
-                    }
+                ("item/started", Some(item @ Item::UserMessage { .. })) => run.append(item),
+                (
+                    "item/completed",
+                    Some(item @ (Item::ImageGeneration { .. } | Item::AgentMessage { .. })),
+                ) => {
                     let count = run.progress.len();
                     run.append(item);
                     if run.progress.len() != count {

@@ -1,5 +1,5 @@
 use super::Message;
-use crate::turn::{Session, Turn};
+use crate::turn::{Session, Turn, progress::commentary};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use std::{
@@ -194,20 +194,16 @@ async fn read(
                 if let Some(settings) = super::settings(message, effort) {
                     session.settings = settings;
                 }
-                let has_text = text.is_some();
-                let mut pending = text.unwrap_or_else(|| std::mem::take(&mut current.answer));
-                let updates = message.progress(&mut pending);
-                if !updates.is_empty() {
-                    current.progress.extend(updates);
+                if message.uses_tool() {
+                    let pending = text.unwrap_or_else(|| std::mem::take(&mut current.answer));
+                    if let Some(update) = commentary(pending) {
+                        current.progress.push(update);
+                    }
                     current.id.clear();
                     current.answer.clear();
                     continue;
                 }
-                if !has_text {
-                    current.answer = pending;
-                    continue;
-                }
-                let text = pending;
+                let Some(text) = text else { continue };
                 if before.as_deref() == Some(uuid) {
                     current = Turn::default();
                     break;
