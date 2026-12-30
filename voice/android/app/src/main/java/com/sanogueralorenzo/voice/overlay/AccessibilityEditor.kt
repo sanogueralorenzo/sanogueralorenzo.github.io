@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal class AccessibilityEditor(private val service: AccessibilityService) {
     private fun focused() = service.rootInActiveWindow
@@ -17,12 +19,14 @@ internal class AccessibilityEditor(private val service: AccessibilityService) {
         private val start = field.textSelectionStart
         private val end = field.textSelectionEnd
 
-        fun insert(transcript: String): Boolean {
-            val node = focused() ?: return false
-            if (node != field || node.windowId != field.windowId ||
-                node.text?.toString().orEmpty() != original ||
-                node.textSelectionStart != start || node.textSelectionEnd != end
-            ) return false
+        private fun unchanged() = focused()?.takeIf {
+            it == field && it.windowId == field.windowId &&
+                it.text?.toString().orEmpty() == original &&
+                it.textSelectionStart == start && it.textSelectionEnd == end
+        }
+
+        suspend fun insert(transcript: String): Boolean {
+            val node = unchanged() ?: return false
             val isHint = Build.VERSION.SDK_INT >= 26 && node.isShowingHintText
             val source = if (isHint) "" else original
             val from = minOf(start, end).takeIf { it in 0..source.length } ?: source.length
@@ -31,12 +35,17 @@ internal class AccessibilityEditor(private val service: AccessibilityService) {
             val suffix = if (to < source.length && source[to].isLetterOrDigit()) " " else ""
             val text = prefix + transcript + suffix
             if (Build.VERSION.SDK_INT >= 33) {
-                service.inputMethod?.currentInputConnection?.let {
-                    it.commitText(text, 1, null)
-                    return true
+                val connection = service.inputMethod?.currentInputConnection
+                if (connection != null) {
+                    val available = withContext(Dispatchers.IO) { connection.getSurroundingText(0, 0, 0) != null }
+                    if (unchanged() == null) return false
+                    if (available) {
+                        connection.commitText(text, 1, null)
+                        return true
+                    }
                 }
             }
-            if (source.isNotEmpty() && (start < 0 || end < 0)) return false
+            if (source.isNotEmpty() && (start !in 0..source.length || end !in 0..source.length)) return false
             val value = source.replaceRange(from, to, text)
             val inserted = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)

@@ -2,15 +2,21 @@ package com.sanogueralorenzo.voice.overlay
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
@@ -18,13 +24,17 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,103 +48,89 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.airbnb.mvrx.compose.collectAsStateWithLifecycle
 import com.airbnb.mvrx.compose.mavericksViewModel
 import com.sanogueralorenzo.voice.R
-import com.sanogueralorenzo.voice.ui.OnLifecycle
-import com.sanogueralorenzo.voice.ui.components.DestinationScaffold
-import kotlinx.coroutines.delay
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 fun OverlayPositionScreen(
     onBack: () -> Unit
 ) {
     val viewModel = mavericksViewModel<OverlayPositionViewModel, OverlayPositionState>()
     val state by viewModel.collectAsStateWithLifecycle()
-    var numberInput by rememberSaveable { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf("") }
     val inputFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val hostView = LocalView.current
-    val positionPreview = remember(hostView) {
-        OverlayPositionPreview(
-            hostView = hostView,
-            onPositionChanged = viewModel::setBubblePosition,
-            onDefaultPositionChanged = viewModel::setDefaultBubblePosition
-        )
-    }
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val density = LocalDensity.current
+    val size = LocalWindowInfo.current.containerSize
+    val imeHeight = WindowInsets.ime.getBottom(density)
+    val layout = OverlayLayout(size.width, size.height, size.height - imeHeight, density.density)
+    val config = state.positions?.let(layout::config)
+    val keyboardVisible = WindowInsets.isImeVisible
+    val compact = layout.landscape && keyboardVisible
+    fun update(change: (OverlayConfig) -> OverlayConfig) = viewModel.update(layout.landscape, change)
 
-    DisposableEffect(positionPreview) {
-        OverlayAccessibilityService.setPositioningActive(true)
-        onDispose {
-            positionPreview.dismiss()
-            OverlayAccessibilityService.setPositioningActive(false)
+    if (lifecycle == Lifecycle.State.RESUMED) {
+        DisposableEffect(viewModel) {
+            viewModel.setPositioning(true)
+            onDispose { viewModel.setPositioning(false) }
         }
-    }
-
-    LaunchedEffect(
-        positionPreview,
-        state.positionLoaded,
-        state.bubbleX,
-        state.bubbleY,
-        state.bubbleSizeDp,
-        state.hasCustomBubblePosition
-    ) {
-        if (state.positionLoaded) {
-            positionPreview.show(
-                x = state.bubbleX,
-                y = state.bubbleY,
-                sizeDp = state.bubbleSizeDp,
-                hasCustomPosition = state.hasCustomBubblePosition
-            )
-        } else {
-            positionPreview.dismiss()
+        LaunchedEffect(Unit) {
+            inputFocusRequester.requestFocus()
+            keyboardController?.show()
         }
-    }
-
-    LaunchedEffect(Unit) {
-        delay(KEYBOARD_SHOW_DELAY_MS)
-        inputFocusRequester.requestFocus()
-        keyboardController?.show()
-    }
-
-    OnLifecycle(Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME) {
-        viewModel.refreshStatus()
-        OverlayAccessibilityService.setPositioningActive(true)
-        if (state.positionLoaded) {
-            positionPreview.show(
-                x = state.bubbleX,
-                y = state.bubbleY,
-                sizeDp = state.bubbleSizeDp,
-                hasCustomPosition = state.hasCustomBubblePosition
-            )
-        }
-    }
-    OnLifecycle(Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP) {
-        positionPreview.dismiss()
-        OverlayAccessibilityService.setPositioningActive(false)
-    }
-
-    DestinationScaffold(
-        title = stringResource(R.string.product_mic_position_title),
-        onBack = onBack,
-        actions = {
-            TextButton(onClick = {
-                keyboardController?.hide()
-                onBack()
-            }) {
-                Text(text = stringResource(R.string.main_done))
+        if (config != null && keyboardVisible) {
+            OverlayPositionPreview(config, layout) { position ->
+                update { it.copy(position = position) }
             }
+        }
+    }
+
+    val controls: @Composable () -> Unit = {
+        if (config != null) {
+            PositionControls(
+                sizeDp = config.sizeDp,
+                compact = compact,
+                onResize = { delta -> update { layout.resize(it, delta) } },
+                onNudge = { x, y -> update { layout.nudge(it, x, y) } }
+            )
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.product_mic_position_title), maxLines = 1) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.main_back))
+                    }
+                },
+                actions = {
+                    if (compact) controls()
+                    TextButton(onClick = {
+                        keyboardController?.hide()
+                        onBack()
+                    }) { Text(stringResource(R.string.main_done)) }
+                }
+            )
         }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .imePadding()
                 .padding(horizontal = 20.dp)
         ) {
@@ -145,14 +141,9 @@ fun OverlayPositionScreen(
                     .padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                PositionInstructions()
-                if (state.positionLoaded) {
-                    PositionControls(
-                        bubbleSizeDp = state.bubbleSizeDp,
-                        onDecreaseSize = { viewModel.adjustBubbleSizeDp(-1) },
-                        onIncreaseSize = { viewModel.adjustBubbleSizeDp(1) },
-                        onNudge = viewModel::nudgeBubblePosition
-                    )
+                if (!compact) {
+                    PositionInstructions()
+                    if (keyboardVisible) controls()
                 }
 
                 if (!state.accessibilityServiceEnabled) {
@@ -165,15 +156,15 @@ fun OverlayPositionScreen(
             }
 
             TextField(
-                value = numberInput,
-                onValueChange = { value -> numberInput = value },
+                value = message,
+                onValueChange = { value -> message = value },
                 placeholder = {
                     Text(text = stringResource(R.string.overlay_position_message_placeholder))
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(inputFocusRequester)
-                    .padding(top = 12.dp, bottom = 16.dp),
+                    .padding(vertical = if (compact) 0.dp else 12.dp),
                 singleLine = true
             )
         }
@@ -200,93 +191,54 @@ private fun PositionInstructions() {
 
 @Composable
 private fun PositionControls(
-    bubbleSizeDp: Int,
-    onDecreaseSize: () -> Unit,
-    onIncreaseSize: () -> Unit,
-    onNudge: (deltaXDp: Int, deltaYDp: Int) -> Unit
+    sizeDp: Int,
+    compact: Boolean,
+    onResize: (Int) -> Unit,
+    onNudge: (Int, Int) -> Unit
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.overlay_position_size_label, bubbleSizeDp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                ControlButton(
-                    icon = Icons.Rounded.Remove,
-                    contentDescription = stringResource(R.string.overlay_position_size_decrease),
-                    onClick = onDecreaseSize
-                )
-                ControlButton(
-                    icon = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.overlay_position_size_increase),
-                    onClick = onIncreaseSize
-                )
-            }
-
-            HorizontalDivider()
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.overlay_position_nudge_label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                ControlButton(
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = stringResource(R.string.overlay_position_nudge_left),
-                    onClick = { onNudge(-1, 0) }
-                )
-                ControlButton(
-                    icon = Icons.Rounded.KeyboardArrowUp,
-                    contentDescription = stringResource(R.string.overlay_position_nudge_up),
-                    onClick = { onNudge(0, -1) }
-                )
-                ControlButton(
-                    icon = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.overlay_position_nudge_down),
-                    onClick = { onNudge(0, 1) }
-                )
-                ControlButton(
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.overlay_position_nudge_right),
-                    onClick = { onNudge(1, 0) }
-                )
+    val resize: @Composable () -> Unit = {
+        ControlButton(Icons.Rounded.Remove, R.string.overlay_position_size_decrease) { onResize(-1) }
+        ControlButton(Icons.Rounded.Add, R.string.overlay_position_size_increase) { onResize(1) }
+    }
+    val arrows: @Composable () -> Unit = {
+        ControlButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, R.string.overlay_position_nudge_left) { onNudge(-1, 0) }
+        ControlButton(Icons.Rounded.KeyboardArrowUp, R.string.overlay_position_nudge_up) { onNudge(0, -1) }
+        ControlButton(Icons.Rounded.KeyboardArrowDown, R.string.overlay_position_nudge_down) { onNudge(0, 1) }
+        ControlButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, R.string.overlay_position_nudge_right) { onNudge(1, 0) }
+    }
+    val size = stringResource(R.string.overlay_position_size_label, sizeDp)
+    if (compact) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(size, style = MaterialTheme.typography.bodyMedium)
+            resize()
+            arrows()
+        }
+    } else {
+        ElevatedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ControlRow(size, resize)
+                HorizontalDivider()
+                ControlRow(stringResource(R.string.overlay_position_nudge_label), arrows)
             }
         }
     }
 }
 
 @Composable
-private fun ControlButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit
-) {
-    FilledTonalIconButton(
-        modifier = Modifier.size(CONTROL_BUTTON_SIZE),
-        onClick = onClick
+private fun ControlRow(label: String, controls: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription
-        )
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        controls()
     }
 }
 
-private val CONTROL_BUTTON_SIZE = 40.dp
-private const val KEYBOARD_SHOW_DELAY_MS = 200L
+@Composable
+private fun ControlButton(icon: ImageVector, description: Int, onClick: () -> Unit) {
+    FilledTonalIconButton(modifier = Modifier.size(40.dp), onClick = onClick) {
+        Icon(icon, stringResource(description))
+    }
+}

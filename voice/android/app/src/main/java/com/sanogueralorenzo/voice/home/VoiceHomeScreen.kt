@@ -42,10 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.airbnb.mvrx.compose.collectAsStateWithLifecycle
 import com.airbnb.mvrx.compose.mavericksViewModel
 import com.sanogueralorenzo.voice.R
-import com.sanogueralorenzo.voice.ui.OnLifecycle
 
 @Composable
 fun VoiceHomeScreen(onOpenMicPosition: () -> Unit) {
@@ -57,7 +57,7 @@ fun VoiceHomeScreen(onOpenMicPosition: () -> Unit) {
         denied = !granted
         model.refresh()
     }
-    OnLifecycle(Lifecycle.Event.ON_RESUME) { model.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     Column(

@@ -4,7 +4,7 @@
     <string name="main_done">Done</string>
     <string name="product_mic_position_title">Position the mic</string>
     <string name="overlay_position_instructions_body">Drag the dot onto your keyboard’s mic. Use the arrows for precise placement.</string>
-    <string name="overlay_position_mic_indicator_note">It stays visible here. During use, it disappears when your keyboard closes.</string>
+    <string name="overlay_position_mic_indicator_note">The dot is visible only during setup.</string>
     <string name="overlay_position_size_label">Size: %1$ddp</string>
     <string name="overlay_position_size_decrease">Make smaller</string>
     <string name="overlay_position_size_increase">Make larger</string>
@@ -14,7 +14,7 @@
     <string name="overlay_position_nudge_left">Move left</string>
     <string name="overlay_position_nudge_down">Move down</string>
     <string name="overlay_position_nudge_right">Move right</string>
-    <string name="overlay_position_enable_accessibility_note">Enable Voice in Accessibility first to preview and position the dot.</string>
+    <string name="overlay_position_enable_accessibility_note">Enable Voice in Accessibility to use dictation.</string>
     <string name="overlay_notification_channel">Overlay recording</string>
     <string name="overlay_notification_title">Voice is listening</string>
     <string name="overlay_notification_text">Tap to finish or hold to shorten.</string>

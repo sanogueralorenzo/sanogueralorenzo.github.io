@@ -6,192 +6,118 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Point
+import android.graphics.Rect
 import android.os.Build
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.sanogueralorenzo.voice.VoiceApp
-import com.sanogueralorenzo.voice.account.SignInError
-import com.sanogueralorenzo.voice.dictation.DictationError
-import com.sanogueralorenzo.voice.dictation.Recording
-import com.sanogueralorenzo.voice.network.HttpError
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class OverlayAccessibilityService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val graph by lazy { (application as VoiceApp).appGraph }
     private val repository by lazy { graph.overlayRepository }
-    private val editor = AccessibilityEditor(this)
-    private val foreground = OverlayRecordingForeground(this)
-    private var recording: Recording? = null
-    private var target: AccessibilityEditor.Target? = null
-    private var processing: Job? = null
+    private var positions: OverlayPositions? = null
     private var hideJob: Job? = null
+    private val dictation by lazy { OverlayDictation(this, graph.voiceApi, scope, ::update) }
     private val window by lazy {
-        OverlayWindowController(this, repository, onTap = {
-            when {
-                processing != null -> cancel()
-                recording != null -> finish(shorten = false)
-                else -> start()
+        val mic = View(this).apply {
+            isHapticFeedbackEnabled = false
+            setOnClickListener { dictation.tap() }
+            setOnLongClickListener {
+                dictation.shorten()
+                true
             }
-        }, onLongPress = {
-            if (recording != null) finish(shorten = true)
-            true
-        })
+        }
+        OverlayWindow(mic, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
     }
     private val screenOff = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = cancel()
+        override fun onReceive(context: Context, intent: Intent) = dictation.cancel()
     }
 
     override fun onServiceConnected() {
-        runningService = this
         if (Build.VERSION.SDK_INT >= 33) {
             serviceInfo = serviceInfo.apply {
                 flags = flags or AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR
             }
         }
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
-        window.observeSettings(scope)
         scope.launch {
-            repository.readConfig()
             try {
                 graph.account.restore()
             } catch (_: Exception) {
-                notifyUser("Open Voice to check your saved account.")
+                Toast.makeText(this@OverlayAccessibilityService, "Open Voice to check your saved account.", Toast.LENGTH_SHORT).show()
             }
-            graph.account.state.collect { account ->
-                if (account.active == null) cancel()
+            combine(repository.livePositions, graph.account.state) { value, account ->
+                value.takeIf { account.active != null }
+            }.collect {
+                positions = it
                 update()
             }
         }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = update()
-    override fun onInterrupt() = cancel()
+    override fun onInterrupt() = dictation.cancel()
 
     override fun onDestroy() {
-        if (runningService === this) runningService = null
         runCatching { unregisterReceiver(screenOff) }
         scope.cancel()
-        cancel()
+        dictation.cancel()
         window.hide()
         super.onDestroy()
     }
 
-    private fun keyboardVisible() = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    private fun keyboard() = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
 
     private fun update() {
         if (!scope.isActive) return
-        if (positioningActive || graph.account.state.value.active == null || !repository.hasRecordAudioPermission()) {
+        val current = positions
+        if (current == null || !repository.hasRecordAudioPermission()) {
             window.hide()
+            dictation.cancel()
             return
         }
-        if (!keyboardVisible()) {
+        val keyboard = keyboard()
+        if (keyboard == null) {
             window.hide()
-            if (recording != null && hideJob == null) {
+            if (dictation.recording && hideJob == null) {
                 hideJob = scope.launch {
                     delay(200)
-                    if (!keyboardVisible()) cancel()
+                    hideJob = null
+                    if (keyboard() == null) dictation.cancel()
                 }
             }
             return
         }
         hideJob?.cancel()
         hideJob = null
-        window.show(repository.currentConfig(), when {
-            recording != null -> "Finish dictation. Hold to shorten."
-            processing != null -> "Cancel dictation"
-            else -> "Voice dictation"
-        })
+        val bounds = Rect().also(keyboard::getBoundsInScreen)
+        val display = displaySize()
+        val top = bounds.top.takeIf { bounds.height() > 0 }
+        val layout = OverlayLayout(display.x, display.y, top, resources.displayMetrics.density)
+        window.view.contentDescription = dictation.description
+        window.show(layout.frame(layout.config(current)))
     }
 
-    private fun start() {
-        val field = editor.capture() ?: return notifyUser("Select a non-private text field first.")
-        try {
-            foreground.start()
-            target = field
-            recording = Recording.start(this, onFailure = {
-                cancel()
-                notifyUser("Recording interrupted.")
-            }, onLimit = { finish(shorten = false) })
-            update()
-        } catch (_: Exception) {
-            cancel()
-            notifyUser("Couldn’t start recording. Check microphone access.")
-        }
-    }
-
-    private fun finish(shorten: Boolean) {
-        val mic = recording ?: return
-        val field = target ?: return
-        recording = null
-        target = null
-        processing = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                val audio = try {
-                    withContext(NonCancellable + Dispatchers.IO) { mic.finish() }
-                } finally {
-                    foreground.stop()
-                }
-                ensureActive()
-                val result = graph.voiceApi.transcribe(audio, shorten)
-                ensureActive()
-                if (!field.insert(result)) notifyUser("Text field changed. Dictation wasn’t inserted.")
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                notifyUser(when (error) {
-                    is SignInError -> error.reason
-                    is DictationError -> error.reason
-                    is HttpError -> when (error.status) {
-                        401 -> "Sign in again in Voice."
-                        403, 404 -> "Check ChatGPT plan access for audio."
-                        429 -> "ChatGPT usage limit reached. Try again later."
-                        else -> "ChatGPT couldn’t transcribe this recording."
-                    }
-                    else -> "Dictation failed. Check your connection and try again."
-                })
-            } finally {
-                processing = null
-                update()
-            }
-        }
-        update()
-    }
-
-    private fun cancel() {
-        hideJob?.cancel()
-        hideJob = null
-        processing?.cancel()
-        recording?.close()
-        recording = null
-        target = null
-        foreground.stop()
-        update()
-    }
-
-    private fun notifyUser(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-
-    companion object {
-        private var runningService: OverlayAccessibilityService? = null
-        private var positioningActive = false
-
-        fun setPositioningActive(active: Boolean) {
-            positioningActive = active
-            runningService?.update()
-        }
+    @Suppress("DEPRECATION")
+    private fun displaySize(): Point {
+        val manager = requireNotNull(getSystemService(WindowManager::class.java))
+        if (Build.VERSION.SDK_INT < 30) return Point().also(manager.defaultDisplay::getRealSize)
+        val bounds = manager.currentWindowMetrics.bounds
+        return Point(bounds.width(), bounds.height())
     }
 }

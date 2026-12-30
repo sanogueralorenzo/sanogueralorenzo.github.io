@@ -6,7 +6,7 @@ Voice uses the mic on your usual keyboard for cloud dictation. It works independ
 
 1. Build with JDK 17 or newer and Android SDK 37, then run `./gradlew :app:installDebug`.
 2. Open Voice, choose **Continue with ChatGPT**, authorize plan usage in your browser and return to Voice.
-3. Allow microphone access and enable Voice under **Settings → Accessibility**. Use **Mic position** to align the invisible touch target with your keyboard’s mic.
+3. Allow microphone access and enable Voice under **Settings → Accessibility**. Use **Mic position** to align the invisible touch target with your keyboard’s mic. Portrait and landscape positions are saved separately.
 
 Tap the mic to start. Tap again to insert the transcript or hold to shorten it first. Close the keyboard to discard a recording. Tap while processing to cancel. Recordings stop at ten minutes.
 
