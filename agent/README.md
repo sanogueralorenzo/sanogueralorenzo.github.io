@@ -31,19 +31,23 @@ Enable result and approval notifications in **Settings** on each device. On iPho
 
 ## Projects and providers
 
-Edit `~/.agent/config.json` and restart Agent. Sign in to each CLI account you configure.
+Edit `~/.agent/config.json` and restart Agent. Each command selects a provider and optionally a separate CLI home. Sign in to each account using its configured home.
 
 ```json
 {
-  "commands": { "chat": "codex", "claude": "claude" },
+  "commands": {
+    "chat": { "provider": "codex" },
+    "claude": { "provider": "claude" },
+    "work": { "provider": "codex", "home": "~/.codex-work" },
+    "claude-work": { "provider": "claude", "home": "~/.claude-work" }
+  },
   "defaultCommand": "chat",
   "defaultProject": "personal",
-  "projects": { "personal": "~/Projects/personal", "mobile": "~/Projects/mobile" },
-  "instances": { "work": { "codex": "~/.codex-work" } }
+  "projects": { "personal": "~/Projects/personal", "mobile": "~/Projects/mobile" }
 }
 ```
 
-In the main composer, type or dictate a project (`mobile`, `home`), a provider command (`chat`, `claude`, `chat-work`), or both in either order. Agent fills in the missing default. Send the shortcut alone to open a draft or add instructions to start a new chat. “Mobile, fix login!” sends only “fix login!” to the default provider in mobile. Card dictation and explicitly chosen new chats keep their destination.
+In the main composer, type or dictate a project (`mobile`, `home`), a command (`chat`, `work`), or both in either order. Agent fills in the missing default. Send the shortcut alone to open a draft or add instructions to start a new chat. “Work mobile, fix login!” sends only “fix login!” to Codex Work in mobile. Card dictation and explicitly chosen new chats keep their destination.
 
 ## Chat
 

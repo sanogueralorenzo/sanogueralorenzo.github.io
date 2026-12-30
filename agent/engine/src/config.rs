@@ -12,13 +12,19 @@ use std::{
 };
 
 #[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 struct Settings {
-    commands: IndexMap<String, String>,
+    commands: IndexMap<String, Command>,
     default_command: Option<String>,
     default_project: Option<String>,
     projects: IndexMap<String, String>,
-    instances: IndexMap<String, IndexMap<String, String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Command {
+    provider: String,
+    home: Option<String>,
 }
 
 pub struct Provider {
@@ -113,30 +119,11 @@ impl Config {
             }
             None => "~".into(),
         };
-        let mut commands = IndexMap::new();
-        for (label, agent) in &cfg.commands {
-            ensure!(
-                matches!(agent.as_str(), "codex" | "claude"),
-                "Unknown agent: {agent}"
-            );
-            ensure!(
-                (1..=40).contains(&label.len()) && label.bytes().all(|b| b.is_ascii_graphic()),
-                "Invalid command: {label}"
-            );
-            ensure!(
-                commands
-                    .insert(label.to_ascii_lowercase(), agent.clone())
-                    .is_none(),
-                "Duplicate command: {label}"
-            );
-        }
         let mut providers = IndexMap::new();
         let mut known = HashSet::new();
         for agent in ["codex", "claude"] {
             let folder = provider_home(&home, agent, isolated);
-            if let Ok(real) = folder.canonicalize() {
-                known.insert(real);
-            }
+            known.insert(folder.canonicalize().unwrap_or_else(|_| folder.clone()));
             providers.insert(
                 agent.to_owned(),
                 Provider {
@@ -145,44 +132,45 @@ impl Config {
                 },
             );
         }
-        for (label, homes) in cfg.instances {
+        let mut commands = IndexMap::new();
+        for (label, command) in cfg.commands {
             let name = alias(&label)?;
-            for (agent, value) in homes {
-                if agent == "defaultCommand" {
-                    continue;
-                }
-                ensure!(
-                    matches!(agent.as_str(), "codex" | "claude"),
-                    "Unknown agent: {agent}"
-                );
+            let agent = command.provider;
+            ensure!(
+                matches!(agent.as_str(), "codex" | "claude"),
+                "Unknown provider: {agent}"
+            );
+            let provider = if let Some(value) = command.home {
                 let folder = path(&home, &value)?;
-                if !folder.is_dir() {
-                    continue;
-                }
-                let folder = folder.canonicalize()?;
+                let folder = if folder.try_exists()? {
+                    ensure!(folder.is_dir(), "Invalid CLI home for {label}");
+                    folder.canonicalize()?
+                } else {
+                    folder
+                };
                 ensure!(
                     known.insert(folder.clone()),
                     "Duplicate CLI home for {label}"
                 );
-                let provider = format!("{agent}-{name}");
-                for (command, base) in &cfg.commands {
-                    if base != &agent {
-                        continue;
-                    }
-                    let label = format!("{command}-{name}").to_ascii_lowercase();
-                    ensure!(
-                        commands.insert(label.clone(), provider.clone()).is_none(),
-                        "Duplicate command: {label}"
-                    );
-                }
-                providers.insert(
-                    provider,
-                    Provider {
-                        home: folder,
-                        codex: agent == "codex",
-                    },
+                let prefix = format!("{agent}-");
+                let account = name.strip_prefix(&prefix).unwrap_or(&name);
+                let id = format!("{prefix}{account}");
+                let provider = Provider {
+                    home: folder,
+                    codex: agent == "codex",
+                };
+                ensure!(
+                    providers.insert(id.clone(), provider).is_none(),
+                    "Duplicate provider: {id}"
                 );
-            }
+                id
+            } else {
+                agent
+            };
+            ensure!(
+                commands.insert(name, provider).is_none(),
+                "Duplicate command: {label}"
+            );
         }
         let provider = match cfg.default_command {
             Some(command) => {
@@ -190,7 +178,7 @@ impl Config {
                 commands
                     .get(&name)
                     .cloned()
-                    .or_else(|| providers.contains_key(&name).then_some(name))
+                    .or_else(|| matches!(name.as_str(), "codex" | "claude").then_some(name))
                     .context("Unknown defaultCommand in config.json")?
             }
             None => "codex".into(),
