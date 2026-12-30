@@ -127,18 +127,24 @@ class OverlayAccessibilityService : AccessibilityService() {
         hideJob?.cancel()
         hideJob = null
         val overlay = window ?: createWindow().also { window = it }
-        val display = displaySize(overlay.view.context)
-        val top = bounds.top.takeIf { bounds.height() > 0 }
-        val layout = OverlayLayout(display.x, display.y, top, overlay.view.resources.displayMetrics.density)
+        val layout = overlayLayout(overlay.view, bounds.top.takeIf { bounds.height() > 0 })
         overlay.view.contentDescription = dictation.description
         overlay.show(layout.frame(layout.config(current)))
     }
 
     @Suppress("DEPRECATION")
-    private fun displaySize(context: Context): Point {
-        val manager = requireNotNull(context.getSystemService(WindowManager::class.java))
-        if (Build.VERSION.SDK_INT < 30) return Point().also(manager.defaultDisplay::getRealSize)
-        val bounds = manager.currentWindowMetrics.bounds
-        return Point(bounds.width(), bounds.height())
+    private fun overlayLayout(view: View, keyboardTop: Int?): OverlayLayout {
+        val manager = requireNotNull(view.context.getSystemService(WindowManager::class.java))
+        val density = view.resources.displayMetrics.density
+        if (Build.VERSION.SDK_INT >= 30) {
+            val metrics = manager.currentWindowMetrics
+            val bounds = metrics.bounds
+            val right = metrics.windowInsets.displayCutout?.safeInsetRight ?: 0
+            return OverlayLayout(bounds.width(), bounds.height(), keyboardTop, density, right)
+        }
+        val display = manager.defaultDisplay
+        val size = Point().also(display::getRealSize)
+        val right = if (Build.VERSION.SDK_INT >= 29) display.cutout?.safeInsetRight ?: 0 else 0
+        return OverlayLayout(size.x, size.y, keyboardTop, density, right)
     }
 }

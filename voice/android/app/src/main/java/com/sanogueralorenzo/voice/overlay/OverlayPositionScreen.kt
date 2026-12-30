@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -49,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -74,7 +76,8 @@ fun OverlayPositionScreen(
     val density = LocalDensity.current
     val size = LocalWindowInfo.current.containerSize
     val imeHeight = WindowInsets.ime.getBottom(density)
-    val layout = OverlayLayout(size.width, size.height, size.height - imeHeight, density.density)
+    val cutoutRight = WindowInsets.displayCutout.getRight(density, LocalLayoutDirection.current)
+    val layout = OverlayLayout(size.width, size.height, size.height - imeHeight, density.density, cutoutRight)
     val config = state.positions?.let(layout::config)
     val keyboardVisible = WindowInsets.isImeVisible
     val compact = layout.landscape && keyboardVisible

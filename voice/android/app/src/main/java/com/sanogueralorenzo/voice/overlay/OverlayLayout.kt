@@ -7,7 +7,8 @@ internal data class OverlayLayout(
     val width: Int,
     val height: Int,
     val keyboardTop: Int?,
-    val density: Float
+    val density: Float,
+    val cutoutRight: Int
 ) {
     val landscape get() = width > height
 
@@ -15,7 +16,9 @@ internal data class OverlayLayout(
 
     fun frame(config: OverlayConfig): Rect {
         val size = px(config.sizeDp)
-        val (x, y) = config.position ?: OverlayDefaultPosition.calculate(width, height, keyboardTop, size, density)
+        val (x, y) = config.position ?: OverlayDefaultPosition.calculate(
+            width, height, keyboardTop, size, density, cutoutRight
+        )
         return constrained(x, y, size)
     }
 

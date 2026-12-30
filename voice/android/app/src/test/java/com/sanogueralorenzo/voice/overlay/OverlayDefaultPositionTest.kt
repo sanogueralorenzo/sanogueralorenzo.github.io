@@ -21,11 +21,12 @@ class OverlayDefaultPositionTest {
     @Test
     fun anchorsToSamsungKeyboardInLandscape() {
         assertEquals(
-            2216 to 524,
+            2111 to 521,
             OverlayDefaultPosition.calculate(
                 displayWidthPx = 2340,
                 displayHeightPx = 1080,
                 keyboardTopPx = 517,
+                cutoutRightPx = 103,
                 bubbleSizePx = 101,
                 density = 450f / 160f
             )
@@ -35,7 +36,7 @@ class OverlayDefaultPositionTest {
     @Test
     fun usesLandscapeFallbackWhenKeyboardBoundsAreUnavailable() {
         assertEquals(
-            2216 to 525,
+            2214 to 521,
             OverlayDefaultPosition.calculate(
                 displayWidthPx = 2340,
                 displayHeightPx = 1080,
