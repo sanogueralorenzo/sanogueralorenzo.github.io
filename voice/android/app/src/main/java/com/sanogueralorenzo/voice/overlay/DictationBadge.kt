@@ -3,10 +3,8 @@ package com.sanogueralorenzo.voice.overlay
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import androidx.core.graphics.withScale
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.sin
 
 private const val CHARCOAL = 0xFF141B25.toInt()
@@ -15,14 +13,6 @@ internal class DictationBadge(val dark: Boolean) {
     private val background = if (dark) Color.WHITE else CHARCOAL
     private val foreground = if (dark) CHARCOAL else Color.WHITE
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
-    private val sparkle = Path().apply {
-        moveTo(0f, -1f)
-        cubicTo(.16f, -.3f, .3f, -.16f, 1f, 0f)
-        cubicTo(.3f, .16f, .16f, .3f, 0f, 1f)
-        cubicTo(-.16f, .3f, -.3f, .16f, -1f, 0f)
-        cubicTo(-.3f, -.16f, -.16f, -.3f, 0f, -1f)
-        close()
-    }
 
     fun draw(
         canvas: Canvas,
@@ -65,14 +55,11 @@ internal class DictationBadge(val dark: Boolean) {
 
     private fun Canvas.shorten(phase: Float) {
         val shrink = ease((phase - .075f) / .31f) - ease((phase - .775f) / .225f)
+        val inset = 2.5f * shrink
         paint.strokeWidth = 2.6f
-        drawLine(9f, 13f, 18.3f - 2.2f * shrink, 13f, paint)
-        drawLine(9f, 18.5f, 26f - 4.7f * shrink, 18.5f, paint)
-        drawLine(9f, 24f, 21f - 5.1f * shrink, 24f, paint)
-        val radius = 4.4f + 1.7f * ease(1f - abs(phase - .38f) / .32f)
-        translate(24.8f, 11f)
-        scale(radius, radius)
-        drawPath(sparkle, paint)
+        drawLine(9.5f + inset, 12.5f, 26.5f - inset, 12.5f, paint)
+        drawLine(9.5f + inset, 18f, 24f - inset, 18f, paint)
+        drawLine(9.5f + inset, 23.5f, 20f - inset, 23.5f, paint)
     }
 
     private fun ease(value: Float): Float {
