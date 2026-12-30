@@ -5,6 +5,30 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 impl Host {
+    pub async fn check_archive(&self, key: &str, updated: u64) -> Result<()> {
+        let (provider, id) = key.split_once(':').context("Missing provider.")?;
+        let latest = if let Some(api) = self.codex.get(provider) {
+            let session = api.session(id).await?;
+            ensure!(
+                !session.busy,
+                "Finish this conversation’s pending work before archiving."
+            );
+            session.updated
+        } else {
+            let config = self
+                .config
+                .providers
+                .get(provider)
+                .context("Provider unavailable.")?;
+            claude::updated(&config.home, id).await?
+        };
+        ensure!(
+            latest == updated,
+            "Conversation changed. Open it before archiving."
+        );
+        Ok(())
+    }
+
     pub async fn archive(self: &Arc<Self>, key: &str, archive: bool) -> Result<()> {
         let _guard = self.lock(key.to_owned())?;
         let (provider, id) = key.split_once(':').context("Missing provider.")?;
@@ -37,6 +61,7 @@ impl Host {
                 .get(provider)
                 .context("Provider unavailable.")?;
             claude::update(&config.home, id, action).await?;
+            self.pin_sync.lock().await.remove(key);
         }
         if archive {
             let mut history = self.paging.lock().await;

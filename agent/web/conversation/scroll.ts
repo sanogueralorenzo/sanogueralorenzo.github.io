@@ -47,3 +47,23 @@ resize.observe(conversation)
 icon(jump, 'Latest messages', ArrowDown)
 jump.onclick = bottom
 main.onscroll = updateScroll
+
+const indicators = new Set<Element>()
+const visibility = new IntersectionObserver(changes => {
+  for (const change of changes) change.target.classList.toggle('offscreen', !change.isIntersecting)
+}, { root: main })
+
+conversation.addEventListener('animationstart', event => {
+  const node = event.target
+  if (!(node instanceof Element) || !node.matches('.busy, .work-text')) return
+  indicators.add(node)
+  visibility.observe(node)
+})
+
+new MutationObserver(() => {
+  for (const node of indicators) {
+    if (node.isConnected) continue
+    visibility.unobserve(node)
+    indicators.delete(node)
+  }
+}).observe(conversation, { childList: true, subtree: true })

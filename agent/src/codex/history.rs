@@ -166,6 +166,7 @@ impl From<History> for Turn {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Listed {
+    status: Option<Kind>,
     name: Option<String>,
     preview: String,
     id: String,
@@ -188,6 +189,7 @@ impl Listed {
             cwd: self.cwd,
             settings: self.settings,
             updated: self.updated_at * 1000 + 999,
+            busy: self.status.is_some_and(|s| s.kind == "active"),
             unread: state.and_then(ReadState::unread),
             ..Default::default()
         }

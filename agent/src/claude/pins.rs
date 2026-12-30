@@ -1,6 +1,7 @@
 use super::history::{Entry, message, transcript, transcripts};
 use crate::turn::Session;
 use anyhow::{Result, ensure};
+use indexmap::IndexMap;
 use std::{
     collections::HashMap,
     fs::File,
@@ -8,7 +9,52 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub type Catalog = HashMap<String, (Session, String)>;
+type Entries = IndexMap<String, (Session, String)>;
+
+#[derive(Default)]
+pub struct Catalog {
+    active: HashMap<String, Entries>,
+    archived: HashMap<String, Entries>,
+}
+
+impl Catalog {
+    pub fn remove(&mut self, key: &str) {
+        if let Some((name, _)) = key.split_once(':')
+            && let Some(entries) = self.active.get_mut(name)
+        {
+            entries.shift_remove(key);
+        }
+    }
+
+    pub fn session(&self, provider: &str, key: &str) -> Option<Session> {
+        self.active.get(provider)?.get(key).map(|(s, _)| s.clone())
+    }
+
+    pub async fn page(
+        &mut self,
+        provider: &str,
+        home: &Path,
+        after: Option<&(u64, String)>,
+        count: usize,
+    ) -> Result<Vec<Session>> {
+        if !self.active.contains_key(provider) {
+            pins(provider, home, self).await?;
+        }
+        let entries = &self.active[provider];
+        let start = after.map_or(0, |(time, key)| {
+            entries
+                .as_slice()
+                .partition_point(|k, (s, _)| (s.updated, k) >= (*time, key))
+        });
+        Ok(entries[start..]
+            .values()
+            .map(|(s, _)| s)
+            .filter(|s| !s.title.is_empty())
+            .take(count)
+            .cloned()
+            .collect())
+    }
+}
 
 async fn inspect(path: PathBuf, mut session: Session) -> Result<(Session, String)> {
     tokio::task::spawn_blocking(move || {
@@ -44,10 +90,17 @@ async fn select(
     include: impl Fn(&Session, &str) -> bool,
 ) -> Result<Vec<Session>> {
     let mut selected = vec![];
-    let mut checked = HashMap::new();
-    for (session, path) in transcripts(provider, home, archived).await? {
+    let index = if archived {
+        &mut catalog.archived
+    } else {
+        &mut catalog.active
+    };
+    let files = transcripts(provider, home, archived).await?;
+    let mut cached = index.remove(provider).unwrap_or_default();
+    let mut checked = Entries::with_capacity(files.len());
+    for (session, path) in files {
         let key = session.key.clone();
-        let (session, tag) = match catalog.remove(&key) {
+        let (session, tag) = match cached.swap_remove(&key) {
             Some((cached, tag)) if cached.updated == session.updated => (cached, tag),
             _ => inspect(path, session).await?,
         };
@@ -56,11 +109,10 @@ async fn select(
         }
         checked.insert(key, (session, tag));
     }
-    let prefix = format!("{provider}:");
     if !archived {
-        catalog.retain(|key, _| !key.starts_with(&prefix));
+        checked.sort_unstable_by(|a, (x, _), b, (y, _)| (y.updated, b).cmp(&(x.updated, a)));
     }
-    catalog.extend(checked);
+    index.insert(provider.to_owned(), checked);
     Ok(selected)
 }
 

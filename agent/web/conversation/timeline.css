@@ -182,3 +182,7 @@ body:has(#jump[hidden]) main {
     --muted: inherit;
   }
 }
+
+#conversation .offscreen {
+  animation-play-state: paused;
+}

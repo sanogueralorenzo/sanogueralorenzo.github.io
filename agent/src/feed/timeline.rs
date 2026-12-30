@@ -1,11 +1,15 @@
 use super::{Feed, PAGE, Row, State};
-use crate::{Config, sessions::Store, turn::Thread};
+use crate::{
+    Config,
+    sessions::Store,
+    turn::{Session, Thread},
+};
 use serde::Serialize;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Card<'a> {
-    id: &'a str,
+    id: Option<&'a str>,
     session: &'a str,
     title: &'a str,
     answer: &'a str,
@@ -22,11 +26,30 @@ pub(super) struct Card<'a> {
 }
 
 impl<'a> Card<'a> {
+    pub(super) fn title(config: &'a Config, session: &'a Session) -> Self {
+        let (project, configured_project) = config.project_label(&session.cwd);
+        Self {
+            id: None,
+            session: &session.key,
+            title: &session.title,
+            answer: "",
+            progress: None,
+            project,
+            configured_project,
+            unread: None,
+            state: State::Ready,
+            turn: None,
+            can_stop: false,
+            created: session.updated,
+            completed: Some(session.updated),
+        }
+    }
+
     pub(super) fn new(config: &'a Config, row: &'a Row, thread: &'a Thread) -> Self {
         let turn = thread.turn.as_ref().filter(|turn| turn.can_stop());
         let (project, configured_project) = config.project_label(&row.cwd);
         Self {
-            id: &row.id,
+            id: Some(&row.id),
             session: &row.key,
             title: &thread.session.title,
             answer: if row.state == State::Ready {

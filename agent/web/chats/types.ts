@@ -35,12 +35,12 @@ export type Row = Thread & Readonly<{
 }>
 
 export type Card = Pick<Row,
-  'id' | 'session' | 'title' | 'answer' | 'project' | 'configuredProject' | 'state' | 'turn' | 'canStop' | 'unread' | 'created' | 'completed'>
-  & Partial<Pick<Row, 'progress'>>
+  'session' | 'title' | 'answer' | 'project' | 'configuredProject' | 'state' | 'turn' | 'canStop' | 'unread' | 'created' | 'completed'>
+  & Partial<Pick<Row, 'progress'>> & Readonly<{ id: string | null }>
 
 export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>
 
-export function isActive(row: Recent) {
+export function isActive(row: Pick<Recent, 'state'>) {
   return row.state === 'working' || row.state === 'reconnecting'
 }
 

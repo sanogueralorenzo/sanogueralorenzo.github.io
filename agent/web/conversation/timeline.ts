@@ -3,20 +3,12 @@ import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
 import { selectedSession } from '../composer/drafts'
 import { $, dialog, el } from '../ui'
-import { compactCard, selectedCard, showAccounts, updatePreview, type Entry } from './bubbles'
+import { compactCard, selectedCard, showAccounts, summary, updatePreview, type Entry } from './bubbles'
 import { renderSending, showConversation } from './index'
 import { message } from './messages'
 import { olderChats } from './older'
 import { updateProgress } from './progress'
 import { followLatest, revealCard, updateScroll } from './scroll'
-
-function summary(row: Card): Card {
-  const { id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed } = row
-  return {
-    id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed,
-    answer: unread ? row.answer.slice(0, 512) : '', progress: row.progress?.slice(0, 512),
-  }
-}
 
 function sameHeading(a: Card, b: Card) {
   return a.id === b.id && a.project === b.project && a.title === b.title &&
@@ -126,7 +118,7 @@ export function timeline(openHistory: () => void) {
         if (entry && !older.locations.has(session)) older.append(entry.row)
       }
       for (const [session, entry] of entries) {
-        if (keep.has(entry.row.id)) continue
+        if (entry.row.id === null || keep.has(entry.row.id)) continue
         if (older.locations.has(session) && !entry.node.classList.contains('current')) continue
         older.forget(session)
         entry.node.remove()
@@ -138,13 +130,12 @@ export function timeline(openHistory: () => void) {
       older.forget(row.session)
       collapse(row)
     }
-    if (current && entries.get(current.session)?.row.id !== current.id) older.forget(current.session)
+    if (current) {
+      const existing = entries.get(current.session)
+      if (!existing || (existing.row.id && existing.row.id !== current.id)) older.forget(current.session)
+    }
     if (force && !current) select()
     if (current && (data.current || progress)) expand(current, previous, !!progress)
-    if (previous && previous.session !== current?.session) {
-      const page = older.locations.get(previous.session)
-      if (page) older.release(page)
-    }
     if (reorder) entries = feedOrder(entries.values())
     const changed = previous?.session !== current?.session
     if (force || timeline || data.current) return layout(changed || (force && !current))

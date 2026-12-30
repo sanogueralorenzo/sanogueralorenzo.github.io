@@ -25,17 +25,18 @@ function collapse(card: HTMLElement, duration: number) {
 }
 
 export function archive(row: Card, card: HTMLElement, activate: () => number) {
-  if (pending.has(row.id)) return
+  const key = row.id ?? row.session
+  if (pending.has(key)) return
   if (hasDraft(row.session)) return toast('Send or clear your draft before archiving.')
   const selected = selectedSession() === row.session
   const duration = activate()
-  const transition = api('archive', { key: row.id, session: row.session }).then(async () => {
+  const transition = api('archive', { key: row.id ?? undefined, session: row.session, since: row.created }).then(async () => {
     if (card.isConnected) await collapse(card, duration).finished
     const page = card.closest('.session-page')
     if (page) card.dispatchEvent(new CustomEvent('archived', { bubbles: true, detail: row.session }))
     showUndo(row, selected, !!page)
-  }).finally(() => pending.delete(row.id))
-  pending.set(row.id, transition)
+  }).finally(() => pending.delete(key))
+  pending.set(key, transition)
   return transition
 }
 

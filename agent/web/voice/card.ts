@@ -5,13 +5,13 @@ import { deliver, uncertainDelivery } from '../delivery'
 import { button, dialog, el, sheet, toast } from '../ui'
 import { capture } from './index'
 
-export async function dictateTo({ id, session, project, title }: Card) {
+export async function dictateTo({ session, project, title }: Card) {
   if (document.querySelector(':modal') || !replyTo(session, { focus: false })) return
   const destination = [projectLabel(project), title].filter(Boolean).join(' · ')
   const result = await capture({ mode: 'dictate', destination }).catch(toast)
   if (!result || result instanceof File) return
 
-  const message = { key: id, text: result.text }
+  const message = { session, direct: true, text: result.text }
   async function send(request: string = crypto.randomUUID()) {
     try {
       const { goal } = await deliver(message, request)

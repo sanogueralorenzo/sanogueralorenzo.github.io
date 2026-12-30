@@ -1,6 +1,6 @@
 use super::{PAGE, Row, timeline::Card};
 use crate::{
-    Host, claude,
+    Host,
     turn::{Session, Thread},
 };
 use anyhow::{Context, Result, ensure};
@@ -26,13 +26,27 @@ struct Source<'a> {
 }
 
 impl Source<'_> {
-    async fn fill(&mut self, host: &Host) -> Result<()> {
+    async fn fill(&mut self, host: &Host, exclude: usize) -> Result<()> {
+        if !host.codex.contains_key(self.name) {
+            let home = &host.config.providers[self.name].home;
+            self.rows = host
+                .pin_sync
+                .lock()
+                .await
+                .page(
+                    self.name,
+                    home,
+                    self.position.after.as_ref(),
+                    PAGE + exclude + 1,
+                )
+                .await?
+                .into();
+            return Ok(());
+        }
         loop {
-            let cursor = self.position.cursor.as_deref();
-            let (mut rows, next) = host.list(self.name, cursor).await?;
-            if !host.codex.contains_key(self.name) {
-                rows.sort_unstable_by(|a, b| (b.updated, &b.key).cmp(&(a.updated, &a.key)));
-            }
+            let (rows, next) = host
+                .list(self.name, self.position.cursor.as_deref())
+                .await?;
             let skip = self.position.after.as_ref().map_or(0, |(time, key)| {
                 rows.iter().position(|s| s.key == *key).map_or_else(
                     || rows.partition_point(|s| s.updated >= *time),
@@ -66,33 +80,36 @@ struct Page<'a> {
     next: Option<String>,
 }
 
+enum Summary {
+    Title(Session),
+    Preview(Box<(Row, Thread)>),
+}
+
 impl Host {
-    async fn summary(&self, mut session: Session) -> Result<Option<(Row, Thread)>> {
+    async fn summary(&self, session: Session) -> Result<Option<Summary>> {
         let (provider, id) = session.key.split_once(':').context("Missing provider.")?;
-        let turn = if let Some(api) = self.codex.get(provider) {
-            if session.updated == 0 {
-                let (metadata, turn) = tokio::try_join!(api.session(id), api.read(id))?;
-                session = metadata;
-                turn
+        let Some(api) = self.codex.get(provider) else {
+            let metadata = if session.updated == 0 {
+                self.pin_sync.lock().await.session(provider, &session.key)
             } else {
-                api.read(id).await?
-            }
-        } else {
-            let config = self
-                .config
-                .providers
-                .get(provider)
-                .context("Provider unavailable.")?;
-            let (mut turns, _, details) = claude::turns(&config.home, id, None, 1).await?;
-            session.title = details.title;
-            session.cwd = details.cwd;
-            turns.pop()
+                Some(session)
+            };
+            return Ok(metadata.map(Summary::Title));
         };
-        Ok(turn.map(|turn| {
-            let mut row = Row::from_turn(&session.key, &session.cwd, turn);
-            let thread = row.thread(false, &session, None);
+        let metadata = if session.updated == 0 {
+            Some(api.session(id).await?)
+        } else {
+            None
+        };
+        let details = metadata.as_ref().unwrap_or(&session);
+        if !details.busy && details.unread.is_none() && !details.title.is_empty() {
+            return Ok(Some(Summary::Title(metadata.unwrap_or(session))));
+        }
+        Ok(api.read(id).await?.map(|turn| {
+            let mut row = Row::from_turn(&details.key, &details.cwd, turn);
+            let thread = row.thread(false, details, None);
             row.unload();
-            (row, thread)
+            Summary::Preview(Box::new((row, thread)))
         }))
     }
 
@@ -116,7 +133,6 @@ impl Host {
                 next: None,
             });
         }
-        futures_util::future::try_join_all(sources.iter_mut().map(|s| s.fill(self))).await?;
         let mut seen: HashSet<_> = self
             .store
             .lock()
@@ -125,6 +141,8 @@ impl Host {
             .into_iter()
             .map(|r| r.key.clone())
             .collect();
+        futures_util::future::try_join_all(sources.iter_mut().map(|s| s.fill(self, seen.len())))
+            .await?;
         while sessions.len() < PAGE {
             let Some(source) = sources
                 .iter_mut()
@@ -140,7 +158,7 @@ impl Host {
             }
             if source.rows.is_empty() && source.next.is_some() && sessions.len() < PAGE {
                 source.advance();
-                source.fill(self).await?;
+                source.fill(self, seen.len()).await?;
             }
         }
         let more: BTreeMap<_, _> = sources
@@ -184,7 +202,10 @@ impl Host {
         let items = rows
             .iter()
             .filter_map(|row| row.as_ref().ok()?.as_ref())
-            .map(|(row, thread)| Card::new(&self.config, row, thread))
+            .map(|summary| match summary {
+                Summary::Title(session) => Card::title(&self.config, session),
+                Summary::Preview(pair) => Card::new(&self.config, &pair.0, &pair.1),
+            })
             .collect();
         Ok(Json(Page { items, next }).into_response())
     }

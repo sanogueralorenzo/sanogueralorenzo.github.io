@@ -64,6 +64,8 @@ pub struct Input {
     pub limit: Option<usize>,
     #[serde(default)]
     pub since: u64,
+    #[serde(default)]
+    pub direct: bool,
     pub session: Option<String>,
     pub settings: Option<crate::turn::ModelSettings>,
     pub change: Option<crate::config::DefaultChange>,
@@ -109,10 +111,14 @@ impl Host {
                 if !self.store.lock().feed.latest.contains_key(&session) {
                     self.open_chat(&session).await?;
                 }
-                ensure!(
-                    self.active_session(&input.key)? == session,
-                    "Conversation changed."
-                );
+                if input.key.is_empty() {
+                    self.check_archive(&session, input.since).await?;
+                } else {
+                    ensure!(
+                        self.active_session(&input.key)? == session,
+                        "Conversation changed."
+                    );
+                }
                 session
             } else {
                 input.key

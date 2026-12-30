@@ -78,6 +78,16 @@ pub(super) async fn transcripts(
     .await?
 }
 
+pub async fn updated(home: &Path, id: &str) -> Result<u64> {
+    let home = home.to_owned();
+    let id = id.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let time = transcript(&home, &id)?.metadata()?.modified()?;
+        Ok(time.duration_since(std::time::UNIX_EPOCH)?.as_millis() as u64)
+    })
+    .await?
+}
+
 pub(super) fn transcript(home: &Path, id: &str) -> Result<PathBuf> {
     let file = format!("{}.jsonl", Uuid::parse_str(id)?);
     fs::read_dir(home.join("projects"))?

@@ -17,7 +17,7 @@ export function updateUnread(previous: readonly Recent[], rows: readonly Recent[
 }
 
 export function markVisibleRead(visible?: Card) {
-  if (!visible || document.hidden || dialog.open) return
+  if (!visible?.id || document.hidden || dialog.open) return
   local.delete(visible.session)
   const revision = visible.unread
   if (!revision || reading.has(visible.session) || isActive(visible)) return
@@ -27,7 +27,7 @@ export function markVisibleRead(visible?: Card) {
   })
 }
 
-export function isUnread(item: Recent | Chat) {
+export function isUnread(item: Pick<Recent, 'session' | 'state' | 'unread'> | Chat) {
   if ('session' in item) return !isActive(item) && (!!item.unread || local.has(item.session))
   return !item.working && (!!item.unread || local.has(item.key))
 }

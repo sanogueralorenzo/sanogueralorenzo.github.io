@@ -20,6 +20,14 @@ function projectInfo(row: Card) {
   return info
 }
 
+export function summary(row: Card): Card {
+  const { id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed } = row
+  return {
+    id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed,
+    answer: unread ? row.answer.slice(0, 512) : '', progress: row.progress?.slice(0, 512),
+  }
+}
+
 export type Entry = { row: Card; node: HTMLElement }
 
 export function showAccounts(cards: readonly Entry[]) {

@@ -103,7 +103,8 @@ impl Host {
         let text = input.text.trim();
         let (target, destination, text) = match &input.route {
             Some(route) => (Target::default(), Some(self.config.resolve(route)?), text),
-            None if input.key.is_empty()
+            None if !input.direct
+                && input.key.is_empty()
                 && let Some((route, prompt)) = self.shortcut(text) =>
             {
                 if prompt.is_empty() && input.shared.is_none() {
