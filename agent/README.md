@@ -31,7 +31,7 @@ Enable result and approval notifications in **Settings** on each device. On iPho
 
 ## Projects and providers
 
-Agent requires both defaults in `~/.agent/config.json`. Set `defaultCommand` to a key in `commands` and `defaultProject` to a key in `projects` or `~` for your home directory. Sign in to each account using its configured CLI home and restart Agent after edits.
+Agent requires both defaults in `~/.agent/config.json`. Set `defaultCommand` to a key in `commands` and `defaultProject` to a key in `projects`. A project's path sets the working directory. Each command's `home` selects the CLI account directory. Restart Agent after edits.
 
 ```json
 {
@@ -43,7 +43,7 @@ Agent requires both defaults in `~/.agent/config.json`. Set `defaultCommand` to 
   },
   "defaultCommand": "chat",
   "defaultProject": "personal",
-  "projects": { "personal": "~/Projects/personal", "mobile": "~/Projects/mobile" }
+  "projects": { "personal": "~/Projects/personal", "mobile": "~/Projects/mobile", "home": "~/" }
 }
 ```
 

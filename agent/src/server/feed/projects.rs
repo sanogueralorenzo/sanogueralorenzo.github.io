@@ -5,7 +5,7 @@ use std::path::Path;
 #[derive(Serialize)]
 pub(super) struct Destinations<'a> {
     providers: Vec<&'a String>,
-    projects: Vec<&'a str>,
+    projects: Vec<&'a String>,
     #[serde(flatten)]
     defaults: &'a Route,
 }
@@ -13,12 +13,7 @@ pub(super) struct Destinations<'a> {
 pub(super) fn destinations<'a>(config: &'a Config, defaults: &'a Route) -> Destinations<'a> {
     Destinations {
         providers: config.providers.keys().collect(),
-        projects: config
-            .projects
-            .keys()
-            .map(String::as_str)
-            .chain(["~"])
-            .collect(),
+        projects: config.projects.keys().collect(),
         defaults,
     }
 }
@@ -28,15 +23,13 @@ pub(super) fn project_label<'a>(config: &'a Config, cwd: &'a str) -> (&'a str, b
     if let Some((name, _)) = config
         .projects
         .iter()
-        .filter(|(_, folder)| path.starts_with(folder))
+        .filter(|&(_, folder)| {
+            path == folder || (folder != &config.home && path.starts_with(folder))
+        })
         .max_by_key(|(_, folder)| folder.components().count())
     {
         return (name, true);
     }
-    let folder = if path == config.home {
-        "~"
-    } else {
-        path.file_name().and_then(|s| s.to_str()).unwrap_or(cwd)
-    };
+    let folder = path.file_name().and_then(|s| s.to_str()).unwrap_or(cwd);
     (folder, false)
 }

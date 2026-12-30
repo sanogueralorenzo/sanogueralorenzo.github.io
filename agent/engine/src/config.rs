@@ -17,7 +17,6 @@ struct Settings {
     default_command: String,
     default_project: String,
     commands: IndexMap<String, Command>,
-    #[serde(default)]
     projects: IndexMap<String, String>,
 }
 
@@ -123,7 +122,7 @@ impl Config {
         }
         let project = cfg.default_project.to_ascii_lowercase();
         ensure!(
-            project == "~" || projects.contains_key(&project),
+            projects.contains_key(&project),
             "Unknown defaultProject in config.json"
         );
         let mut providers = IndexMap::new();
@@ -198,13 +197,10 @@ impl Config {
             .providers
             .get_key_value(&route.provider)
             .context("Select an available provider.")?;
-        let folder = if route.project == "~" {
-            &self.home
-        } else {
-            self.projects
-                .get(&route.project)
-                .context("Select an available project.")?
-        };
+        let folder = self
+            .projects
+            .get(&route.project)
+            .context("Select an available project.")?;
         Ok((provider, folder))
     }
 }

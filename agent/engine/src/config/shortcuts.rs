@@ -44,10 +44,7 @@ impl super::Config {
     }
 
     fn project_keyword(&self, text: &str) -> Option<String> {
-        match keyword(text).to_ascii_lowercase() {
-            name if self.projects.contains_key(&name) => Some(name),
-            name if matches!(name.as_str(), "home" | "~") => Some("~".into()),
-            _ => None,
-        }
+        let name = keyword(text).to_ascii_lowercase();
+        self.projects.contains_key(&name).then_some(name)
     }
 }

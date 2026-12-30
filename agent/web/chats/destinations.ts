@@ -5,7 +5,7 @@ import type { Destinations, Route } from './types'
 
 export function destinationLabel(field: keyof Route, value: string) {
   if (field === 'provider') return providerBadge(value)
-  return { icon: createElement(value === '~' ? House : Folder), label: projectLabel(value) }
+  return { icon: createElement(value === 'home' ? House : Folder), label: projectLabel(value) }
 }
 
 export function destinationList(options: Destinations, field: keyof Route, choose: (value: string) => unknown, more = false) {

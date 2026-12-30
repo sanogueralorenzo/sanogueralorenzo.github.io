@@ -30,7 +30,7 @@ function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number
   const projects = new Set<string>()
   const sorted = [...chats.values()].sort((a, b) => b.updated - a.updated)
   for (const chat of sorted) {
-    const project = chat.configuredProject || chat.project === '~' ? chat.project : ''
+    const project = chat.configuredProject ? chat.project : ''
     if (project && chat.updated > cutoff) projects.add(project)
     const group = groups.get(project)
     if (group) group.push(chat)

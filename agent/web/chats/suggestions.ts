@@ -46,7 +46,7 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     const { rows } = read()
     return rows.flatMap(({ session }) => {
       const card = thread(session)
-      if (session === selected || !card || card.project !== project || (!card.configuredProject && project !== '~')) return []
+      if (session === selected || !card?.configuredProject || card.project !== project) return []
       return [{ key: session, project, title: card.title, updated: card.completed ?? card.created }]
     })
   }
@@ -97,7 +97,7 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
       const term = search?.slice(1).trim()
       display(items.filter(chat => term !== undefined
         ? chat.title.toLowerCase().includes(term)
-        : chat.project === project && chat.key !== session && (chat.configuredProject || project === '~')))
+        : chat.configuredProject && chat.project === project && chat.key !== session))
     }).catch(error => {
       if (!list.contains(options)) return
       if (!search) return display(local)
@@ -164,7 +164,7 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     const { message, sending } = currentDraft()
     if (!destinations || destination(message) !== target) return
     const value = message.route || sending ? '' : input.value.toLowerCase()
-    const project = destinations.projects.find(name => name === value || projectLabel(name) === value)
+    const project = destinations.projects.find(name => name === value)
     const next = project || (/^@[^\n]*$/.test(value) ? value : '')
     if (next !== query) {
       query = next
