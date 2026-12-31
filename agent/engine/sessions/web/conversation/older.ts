@@ -7,6 +7,8 @@ import { compactCard, showAccounts, summary, type Entry } from './bubbles'
 
 type Page = { keys: string[]; height: number; node?: HTMLElement }
 
+const overscan = 600
+
 export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>) {
   const main = $('main')
   const edge = el('div')
@@ -176,7 +178,7 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
     for (const page of pages) {
       const node = page.node
       if (node) page.height = node.getBoundingClientRect().height
-      if (y + page.height < top - 600 || y > bottom + 600) {
+      if (y + page.height < top - overscan || y > bottom + overscan) {
         if (node || requests.has(page)) release(page)
       } else if (!node) void load(page)
       if (node !== page.node) changed = true
@@ -184,7 +186,7 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
     }
     if (changed) layout()
     if (cursor === null || edge.childElementCount) return
-    if (main.scrollTop < 160 && (main.scrollTop === 0 || !$('#jump').hidden)) void load(null)
+    if (main.scrollTop < overscan && (main.scrollTop === 0 || !$('#jump').hidden)) void load(null)
   }
 
   function check() {
