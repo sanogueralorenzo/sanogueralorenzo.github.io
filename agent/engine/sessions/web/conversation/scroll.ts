@@ -4,12 +4,15 @@ import { $, icon } from '../ui'
 const main = $('main')
 const conversation = $('#conversation')
 const jump = $('#jump')
+let position = main.scrollTop
+let fade = 0
 
 export function nearBottom() {
   return main.scrollHeight - main.scrollTop - main.clientHeight <= 2
 }
 
 export function updateScroll() {
+  position = main.scrollTop
   const hide = nearBottom()
   if (jump.hidden !== hide) jump.hidden = hide
 }
@@ -32,7 +35,14 @@ resize.observe(main)
 resize.observe(conversation)
 icon(jump, 'Latest messages', ArrowDown)
 jump.onclick = bottom
-main.onscroll = updateScroll
+main.onscroll = () => {
+  const previous = position
+  updateScroll()
+  if (position === previous || (position < previous && jump.hidden)) return
+  main.classList.add('scrolling')
+  clearTimeout(fade)
+  fade = window.setTimeout(() => main.classList.remove('scrolling'), 800)
+}
 
 const indicators = new Set<Element>()
 const visibility = new IntersectionObserver(changes => {

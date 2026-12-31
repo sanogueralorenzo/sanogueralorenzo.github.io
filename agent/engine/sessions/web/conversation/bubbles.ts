@@ -54,7 +54,10 @@ function heading(row: Card, title: HTMLElement, current: boolean) {
   title.append(threadName(row.title))
   header.append(title)
   const unread = !current && isUnread(row)
-  if (!current && !unread && row.state === 'ready' && !row.approval) return header
+  if (!current && !unread && row.state === 'ready' && !row.approval) {
+    header.classList.add('read')
+    return header
+  }
   if (unread) {
     const dot = el('span', 'unread-dot')
     dot.setAttribute('role', 'img')

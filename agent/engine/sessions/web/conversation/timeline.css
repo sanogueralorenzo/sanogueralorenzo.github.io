@@ -30,8 +30,23 @@ main {
   padding: 5px 20px 14px;
   font-size: 0.9375rem;
 }
-#timeline .compact:has(> .source:only-child) {
+#timeline .compact:has(> .read) {
   padding-block: 3px 5px;
+  opacity: var(--read-opacity, 0.38);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .compact:has(> .read) {
+    transition: opacity var(--feedback);
+  }
+}
+main.scrolling,
+.compact:has(:focus-visible) {
+  --read-opacity: 1;
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  main {
+    --read-opacity: 1;
+  }
 }
 #timeline .bubble::after {
   content: '';
@@ -73,6 +88,7 @@ main {
 }
 @media (hover: hover) {
   .compact:hover {
+    --read-opacity: 1;
     background: var(--muted);
   }
 }
