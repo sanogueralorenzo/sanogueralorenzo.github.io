@@ -23,7 +23,7 @@ agent pair
 
 Open the single-use link within five minutes. Paired devices can read local Codex and Claude Code histories and use your CLI permissions in the original working folders. Run `agent pair revoke` to disconnect all devices.
 
-Start Agent manually after each reboot. Use `agent status` and `agent stop` to manage the host. Restart after installing a build. Tabs reload when they reconnect and detect a web update. Only the visible draft survives a reload. Calls, recordings and unsaved edits are interrupted.
+Start Agent manually after each reboot. Use `agent status` and `agent stop` to manage the host. Restart after installing a build. Tabs with unsent drafts defer automatic updates. Reloading clears drafts, attachments and transcript history and interrupts calls and recordings.
 
 ## Phone access
 

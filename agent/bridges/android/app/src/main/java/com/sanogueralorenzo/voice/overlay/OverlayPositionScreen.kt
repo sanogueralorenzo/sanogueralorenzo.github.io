@@ -42,7 +42,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +68,7 @@ fun OverlayPositionScreen(
 ) {
     val viewModel = mavericksViewModel<OverlayPositionViewModel, OverlayPositionState>()
     val state by viewModel.collectAsStateWithLifecycle()
-    var message by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
     val inputFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()

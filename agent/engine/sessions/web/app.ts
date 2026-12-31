@@ -3,6 +3,10 @@ import { api } from './connection'
 import { startChats } from './chats'
 import { $, toast } from './ui'
 
+if (!native) {
+  localStorage.removeItem('draft')
+  localStorage.removeItem('voice-history')
+}
 const params = new URLSearchParams(location.search)
 
 function start() {

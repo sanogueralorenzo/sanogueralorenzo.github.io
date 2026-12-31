@@ -42,7 +42,7 @@ class Draft {
 }
 
 const parked = new Map<string, Draft>()
-let draft = new Draft(JSON.parse(localStorage.draft || '{"text":""}'))
+let draft = new Draft({ text: '' })
 
 export function currentDraft() {
   return draft
@@ -91,8 +91,8 @@ export function changeRoute(route: Route) {
   draft.edit({ route })
 }
 
-export function hasParkedDrafts() {
-  return [...parked.values()].some(unsent)
+export function hasDrafts() {
+  return unsent(draft) || [...parked.values()].some(unsent)
 }
 
 export function finishSend(owner: Draft, session: string | undefined, sent: Message) {

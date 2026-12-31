@@ -10,7 +10,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
     private let menu = NSMenu()
     private let workspace = Workspace()
     @Published private(set) var recording = false
-    private var capture: (recorder: Recording, codex: Codex, taskOnly: Bool)?
+    private var capture: (recorder: Recording, taskOnly: Bool)?
     private var timer: Timer?
     private var pendingClip: (audio: Data, mode: DictationMode)?
     private var pendingText: String?
@@ -30,7 +30,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         overlay.onDismiss = { [weak self] in self?.cancel() }
         overlay.onAction = { [weak self] in
             guard let self else { return }
-            if self.pendingText != nil { self.copyText() } else { self.send(using: Codex(), retrying: true) }
+            if self.pendingText != nil { self.copyText() } else { self.send(retrying: true) }
         }
         hotkey.toggle = { [weak self] mode in self?.toggle(mode) }
         hotkey.cancel = { [weak self] in self?.cancel() }
@@ -139,7 +139,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
     }
 
     func menuDidClose(_ menu: NSMenu) {
-        if !loggingIn && capture == nil && transcription == nil { refreshAccount() }
+        if authenticated != true && !loggingIn && capture == nil && transcription == nil { refreshAccount() }
     }
 
     @objc private func refreshAccount() {
@@ -202,7 +202,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         pendingText = nil
         guard taskOnly || Insertion()?.secure == false else { notice("Private field · dictation paused"); return }
         do {
-            capture = (try Recording(), Codex(), taskOnly)
+            capture = (try Recording(), taskOnly)
             recording = true
             overlay.listen()
             icon("record.circle.fill")
@@ -234,7 +234,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         do {
             guard let clip = try capture.recorder.finish() else { cancel(); return }
             pendingClip = (clip, mode)
-            send(using: capture.codex)
+            send()
         } catch { notice(error.localizedDescription) }
     }
 
@@ -245,7 +245,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         recording = false
     }
 
-    private func send(using codex: Codex, retrying: Bool = false) {
+    private func send(retrying: Bool = false) {
         guard let (audio, mode) = pendingClip, transcription == nil else { return }
         dismissal?.cancel()
         let target = mode == .delegate ? nil : Insertion()
@@ -253,7 +253,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         icon("ellipsis.circle")
         transcription = Task {
             do {
-                let text = try await codex.transcribe(audio, shorten: mode == .shorten)
+                let text = try await Codex().transcribe(audio, shorten: mode == .shorten)
                 guard !Task.isCancelled else { return }
                 guard !text.isEmpty else {
                     if retrying { notice("No transcript was returned") } else { cancel() }

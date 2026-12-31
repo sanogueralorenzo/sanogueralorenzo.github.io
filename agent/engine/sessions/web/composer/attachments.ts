@@ -97,15 +97,13 @@ export function attachments(changed: () => void) {
 }
 
 export async function sharedDraft(share: string | null) {
-  if (!window.caches || !share || !/^[a-f0-9-]{36}$/.test(share)) return
-  const cache = await caches.open('sharing')
-  const key = '/share/' + share
-  const data = await (await cache.match(key))?.formData()
-  if (!data) return
+  if (!share || !/^[a-f0-9-]{36}$/.test(share)) return
+  const response = await fetch('/share/' + share, { cache: 'no-store' })
+  if (!response.ok) throw Error('The share expired. Share it again.')
+  const data = await response.formData()
   return {
     text: data.get('text') || data.get('title'),
     url: data.get('url'),
     file: data.get('file'),
-    remove: () => cache.delete(key),
   }
 }

@@ -10,6 +10,7 @@ final class SessionHost: @unchecked Sendable {
         let url: URL
         let token: String
     }
+    let http = URLSession(configuration: .ephemeral)
     private let endpoint: Endpoint
     private let process: Process
     private let input: Pipe
@@ -56,7 +57,7 @@ final class SessionHost: @unchecked Sendable {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "action": "delegate", "request": UUID().uuidString.lowercased(), "text": text
         ])
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, _) = try await http.data(for: request)
         let result = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         if let message = result?["error"] as? String { throw AgentError(message) }
         guard let session = result?["session"] as? String else {

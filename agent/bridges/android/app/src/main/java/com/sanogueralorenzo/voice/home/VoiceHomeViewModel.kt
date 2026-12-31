@@ -16,7 +16,6 @@ import kotlinx.coroutines.launch
 
 data class VoiceHomeState(
     val email: String? = null,
-    val savedAccounts: List<String> = emptyList(),
     val microphone: Boolean = false,
     val accessibility: Boolean = false,
     val connecting: Boolean = false,
@@ -31,7 +30,7 @@ class VoiceHomeViewModel(
     private var login: Job? = null
 
     init {
-        account.state.setOnEach { copy(email = it.active, savedAccounts = it.saved) }
+        account.state.setOnEach { copy(email = it.active) }
         viewModelScope.launch {
             try {
                 account.restore()
@@ -49,12 +48,12 @@ class VoiceHomeViewModel(
         }
     }
 
-    fun signIn(index: Int? = null) {
+    fun signIn() {
         if (login?.isActive == true) return
         login = viewModelScope.launch {
             setState { copy(connecting = true, message = null) }
             val result = try {
-                account.signIn(index)
+                account.signIn()
                 null
             } catch (_: TimeoutCancellationException) {
                 "Sign-in timed out. Try again."

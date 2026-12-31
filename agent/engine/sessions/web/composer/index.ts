@@ -4,7 +4,6 @@ import { bindInput } from './input'
 import { isActive, type Route, type Row, type Thread } from '../chats/types'
 import { deliver, sharedFile, uncertainDelivery } from '../delivery'
 import { changeRoute, currentDraft, finishSend, hasDraft, switchDraft } from './drafts'
-import { restoreFile, saveDraft } from './storage'
 import { capture, endCall, type Mode } from '../voice'
 import { $, button, icon, toast, dialog } from '../ui'
 
@@ -23,7 +22,6 @@ function refresh() {
   send.hidden = !message.text.trim() && !message.file
   mic.hidden = !send.hidden
   send.disabled = !!sending
-  saveDraft()
   draftChanged()
 }
 function changed() {
@@ -56,7 +54,6 @@ export function followChat(row?: Row, fallback?: Thread, defaultProvider?: strin
       showDraft()
     } else {
       currentDraft().bindSession(row.session)
-      saveDraft()
     }
   }
 }
@@ -124,7 +121,6 @@ async function voice(mode: Mode) {
       route: owner.message.route,
       onStart(session) {
         owner.bindSession(session)
-        saveDraft()
         targetChanged()
       },
     } : { mode }, recordingChanged)
@@ -153,20 +149,10 @@ export async function initComposer(share: string | null, onTarget: () => void, o
   text.oninput = changed
   bindInput(text, submit, allChats, files.attach)
   const owner = currentDraft()
-  owner.picking = true
-  try {
-    await restoreFile()
-  } finally {
-    owner.picking = false
-    draftChanged()
-  }
-  if (owner !== currentDraft()) return
-  if (owner.message.file) showDraft()
   const shared = await sharedDraft(share)
   if (shared && owner === currentDraft()) {
     text.value = [text.value, shared.text, shared.url].filter(Boolean).join('\n')
     changed()
-    if (shared.file instanceof File && !files.attach(shared.file, owner)) return
-    await shared.remove()
+    if (shared.file instanceof File) files.attach(shared.file, owner)
   }
 }

@@ -1,35 +1,25 @@
-import { button, el, nestedSheet, toast } from '../ui'
+import { button, el, nestedSheet } from '../ui'
 import { native, rememberNative } from '../native'
 
 type Entry = { at: number; text: string }
-const key = 'voice-history'
-
-function entries(): Entry[] | null {
-  return JSON.parse(localStorage.getItem(key) || 'null')
-}
+let entries: Entry[] | undefined
 
 export function rememberTranscript(text: string) {
-  try {
-    if (native) return rememberNative(text)
-    const previous = entries()
-    if (previous) localStorage.setItem(key, JSON.stringify([{ at: Date.now(), text }, ...previous.slice(0, 49)]))
-  } catch {
-    toast('Could not save to transcription history.')
-  }
+  if (native) return rememberNative(text)
+  if (entries) entries = [{ at: Date.now(), text }, ...entries.slice(0, 49)]
 }
 
 export function voiceHistory(back: () => void) {
   const show = () => voiceHistory(back)
-  const saved = entries()
+  const saved = entries
   nestedSheet('Transcription history', back,
-    el('p', '', 'Keep the last 50 transcripts in this browser only. Turning history off deletes them. No audio is saved.'),
+    el('p', '', 'Keep up to 50 transcripts in memory until you refresh or close this tab.'),
     button(saved ? 'Turn off and delete' : 'Turn on history', () => {
-      if (saved) localStorage.removeItem(key)
-      else localStorage.setItem(key, '[]')
+      entries = saved ? undefined : []
       show()
     }),
     ...(saved?.length ? [
-      button('Clear history', () => { localStorage.setItem(key, '[]'); show() }),
+      button('Clear history', () => { entries = []; show() }),
       ...saved.flatMap(({ at, text }) => [
         el('h3', 'defaults-heading', new Date(at).toLocaleString()),
         el('p', 'transcription', text),

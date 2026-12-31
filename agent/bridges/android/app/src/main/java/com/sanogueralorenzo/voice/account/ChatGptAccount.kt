@@ -3,6 +3,7 @@ package com.sanogueralorenzo.voice.account
 import android.content.Context
 import com.sanogueralorenzo.voice.network.Http
 import com.sanogueralorenzo.voice.network.HttpError
+import com.sanogueralorenzo.voice.dictation.Transcripts
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -19,6 +20,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 
 private fun JSONObject.requestBody() = toString().toRequestBody("application/json".toMediaType())
@@ -34,11 +36,11 @@ internal suspend fun exchange(body: RequestBody): JSONObject {
 
 internal class Authorization(val token: String, val workspace: String)
 
-data class AccountState(val active: String? = null, val saved: List<String> = emptyList())
+data class AccountState(val active: String? = null)
 
 @Inject
 @SingleIn(AppScope::class)
-class ChatGptAccount(private val context: Context) {
+class ChatGptAccount(private val context: Context, private val history: Transcripts) {
     private val store by lazy { CredentialStore(context) }
     private val lock = Mutex()
     private val current = MutableStateFlow(AccountState())
@@ -48,17 +50,14 @@ class ChatGptAccount(private val context: Context) {
         lock.withLock { publish(store.load()) }
     }
 
-    suspend fun signIn(index: Int?) = withContext(Dispatchers.IO) {
+    suspend fun signIn() = withContext(Dispatchers.IO) {
         lock.withLock {
             val data = store.load()
             check(!data.has("active"))
-            val accounts = data.getJSONArray("accounts")
-            val account = index?.let(accounts::getJSONObject) ?: JSONObject()
-            withTimeout(300_000) { authorize(context, account) }
+            val account = withTimeout(300_000) { authorize(context) }
             check(account.getJSONObject("tokens").getString("refresh_token").isNotBlank())
-            val selected = index ?: accounts.length()
-            accounts.put(selected, account)
-            save(data.put("active", selected))
+            data.put("accounts", JSONArray().put(account))
+            save(data.put("active", 0))
         }
     }
 
@@ -84,7 +83,7 @@ class ChatGptAccount(private val context: Context) {
                 }
                 false
             } finally {
-                clearSession(data)
+                clearSession()
             }
         }
     }
@@ -107,12 +106,13 @@ class ChatGptAccount(private val context: Context) {
                         .put("refresh_token", tokens.getString("refresh_token")).requestBody())
                 } catch (error: HttpError) {
                     if (error.status !in listOf(400, 401, 403)) throw error
-                    clearSession(data)
+                    clearSession()
                     throw SignInError("Sign in to ChatGPT again in Voice.")
                 }
                 if (updated.optString("refresh_token").isBlank()) {
                     updated.put("refresh_token", tokens.getString("refresh_token"))
                 }
+                updated.remove("id_token")
                 account.put("tokens", updated)
                 save(data)
                 Authorization(updated.getString("access_token"), workspace)
@@ -122,10 +122,10 @@ class ChatGptAccount(private val context: Context) {
 
     private fun JSONObject.activeAccount() = getJSONArray("accounts").optJSONObject(optInt("active", -1))
 
-    private fun clearSession(data: JSONObject) {
-        data.activeAccount()?.remove("tokens")
-        data.remove("active")
-        save(data)
+    private fun clearSession() {
+        store.clear()
+        history.enable(false)
+        current.value = AccountState()
     }
 
     private fun save(data: JSONObject) {
@@ -134,11 +134,6 @@ class ChatGptAccount(private val context: Context) {
     }
 
     private fun publish(data: JSONObject) {
-        val accounts = data.getJSONArray("accounts")
-        val emails = (0 until accounts.length()).map { accounts.getJSONObject(it).getString("email") }
-        val labels = emails.mapIndexed { index, email ->
-            if (emails.count { it == email } > 1) "$email · ${index + 1}" else email
-        }
-        current.value = AccountState(labels.getOrNull(data.optInt("active", -1)), labels)
+        current.value = AccountState(data.activeAccount()?.getString("email"))
     }
 }

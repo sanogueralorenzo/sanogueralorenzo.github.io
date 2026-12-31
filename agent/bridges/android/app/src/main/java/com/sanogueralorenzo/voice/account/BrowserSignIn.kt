@@ -26,7 +26,7 @@ internal const val ORIGINATOR = "voice_android"
 
 internal class SignInError(val reason: String) : Exception()
 
-internal suspend fun authorize(context: Context, account: JSONObject) {
+internal suspend fun authorize(context: Context): JSONObject {
     val random = SecureRandom()
     fun encode(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
     fun secret() = encode(ByteArray(32).also(random::nextBytes))
@@ -45,9 +45,6 @@ internal suspend fun authorize(context: Context, account: JSONObject) {
             .appendQueryParameter("originator", ORIGINATOR)
             .appendQueryParameter("codex_cli_simplified_flow", "true")
             .appendQueryParameter("id_token_add_organizations", "true")
-            .apply {
-                account.optString("email").takeIf { '@' in it }?.let { appendQueryParameter("login_hint", it) }
-            }
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("redirect_uri", redirect)
             .appendQueryParameter("scope", "openid profile email offline_access")
@@ -69,11 +66,8 @@ internal suspend fun authorize(context: Context, account: JSONObject) {
         .add("code_verifier", verifier)
         .add("redirect_uri", redirect).build())
     val identity = verifyIdentity(tokens.getString("id_token"), CODEX_CLIENT, nonce)
-    val subject = identity.getString("sub")
-    if (account.has("subject") && account.getString("subject") != subject) {
-        throw SignInError("Select the same ChatGPT account or choose Use another account.")
-    }
-    account.put("subject", subject)
+    tokens.remove("id_token")
+    return JSONObject()
         .put("email", identity.optString("email", "ChatGPT"))
         .put("workspace", identity.optJSONObject("https://api.openai.com/auth")?.optString("chatgpt_account_id"))
         .put("tokens", tokens)

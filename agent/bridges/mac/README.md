@@ -11,7 +11,7 @@ Install the [Codex CLI](https://developers.openai.com/codex/cli/), open Agent an
 - Tap **Fn** to record, then **Fn** again to insert or **Fn + Control** to shorten first. **Esc** cancels. Ordinary dictation pauses while the ChatGPT desktop app is open.
 - **Fn + Option** finishes a recording as a task. Press it twice to start and send a task without a text field. You can also choose **Record task** in Voice.
 
-Voice uses the personal Codex login in `~/.codex`. Recordings go to OpenAI. Shortening sends the transcript separately. Recordings stop after ten minutes. **Settings** can keep the last 50 transcripts in a private file on this Mac. History starts off. Turning it off deletes the file.
+Voice uses the personal Codex login in `~/.codex`. Recordings go to OpenAI. Shortening sends the transcript separately. Recordings stop after ten minutes. Enable history in **Settings** to keep up to 50 transcripts in memory. History and notification settings reset when you quit Agent.
 
 ## Sessions
 

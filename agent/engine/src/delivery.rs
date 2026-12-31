@@ -76,7 +76,11 @@ impl Engine {
         request: String,
         message: Option<SendMessage>,
     ) -> Result<Delivery> {
-        if self.store.lock().history.rows.is_empty() {
+        if !matches!(
+            message.as_ref().map(|m| &m.destination),
+            Some(Destination::Delegate)
+        ) && self.store.lock().history.rows.is_empty()
+        {
             self.recent().await;
         }
         ensure!(
@@ -232,7 +236,7 @@ impl Engine {
             None
         };
         let file = shared.as_ref().map(|s| s.name.clone()).unwrap_or_default();
-        let (prompt, image) = sharing::attach(&self.storage.dir, display, shared).await?;
+        let (prompt, image) = sharing::attach(self, display, shared).await?;
         if let Some(pending) = &target.pending_request
             && goal.is_none()
         {

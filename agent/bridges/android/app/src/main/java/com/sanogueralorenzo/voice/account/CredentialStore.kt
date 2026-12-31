@@ -14,5 +14,7 @@ internal class CredentialStore(context: Context) {
 
     private fun emptyAccount() = JSONObject().put("client", CODEX_CLIENT).put("accounts", JSONArray())
 
+    fun clear() = file.clear()
+
     fun save(record: JSONObject) = file.write(record.toString())
 }

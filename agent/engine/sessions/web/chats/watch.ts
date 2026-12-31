@@ -1,7 +1,7 @@
 import { events, post } from '../connection'
 import type { Card, Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
-import { currentDraft } from '../composer/drafts'
+import { currentDraft, hasDrafts } from '../composer/drafts'
 import type { Activity } from '../conversation/activity'
 import { archiveTransitions } from '../conversation/archive'
 import type { Progress } from '../conversation/progress'
@@ -60,9 +60,11 @@ export function watch(update: (changes: Updates) => void) {
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
       if (version && version !== document.documentElement.dataset.version) {
-        sleep()
-        location.reload()
-        return
+        if (!hasDrafts()) {
+          sleep()
+          location.reload()
+          return
+        }
       }
       for await (const data of events<Updates>(response, heartbeat)) {
         const transitions = archiveTransitions(data.timeline?.ids)
@@ -70,7 +72,7 @@ export function watch(update: (changes: Updates) => void) {
         if (active.signal.aborted) return
         tries = 0
         if (!data.active) clearTimeout(timer)
-        status(data.problem || '')
+        status(data.problem || (version && version !== document.documentElement.dataset.version ? 'Update available. Refresh after sending your drafts.' : ''))
         update(data)
       }
     } catch (e) {
@@ -80,7 +82,7 @@ export function watch(update: (changes: Updates) => void) {
       clearTimeout(timer)
       if (connection?.controller === active) {
         connection = undefined
-        status('Reconnecting… Your draft is saved on this device.')
+        status('Reconnecting… Keep this view open to retain your draft.')
         retry = window.setTimeout(connect, Math.min(15000, 500 * 2 ** tries++))
       }
     }

@@ -4,9 +4,10 @@ import android.content.Context
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.HandlerThread
-import java.io.File
+import android.system.Os
+import android.system.OsConstants
 import java.io.FileDescriptor
-import java.io.RandomAccessFile
+import java.io.FileInputStream
 import kotlin.math.sqrt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -32,13 +33,14 @@ internal suspend fun record(
         val thread = HandlerThread("Voice recorder").apply { start() }
         try {
             withContext(Handler(thread.looper).asCoroutineDispatcher()) {
-                val file = File.createTempFile("dictation-", ".m4a", context.cacheDir)
-                RandomAccessFile(file, "rw").use { audio ->
-                    check(file.delete())
-                    capture(context, audio.fd, finish, onReady, onLevel)
+                val audio = Os.memfd_create("dictation", 0)
+                try {
+                    capture(context, audio, finish, onReady, onLevel)
                     ensureActive()
-                    audio.seek(0)
-                    ByteArray(audio.length().toInt()).also(audio::readFully)
+                    Os.lseek(audio, 0, OsConstants.SEEK_SET)
+                    FileInputStream(audio).use { it.readBytes() }
+                } finally {
+                    Os.close(audio)
                 }
             }
         } finally {

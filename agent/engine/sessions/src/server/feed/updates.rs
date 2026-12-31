@@ -171,6 +171,7 @@ impl Host {
     ) -> impl Stream<Item = Result<String>> + Send + 'static {
         let mut changes = self.engine.changes();
         async_stream::try_stream! {
+            let _history = self.engine.watch_history();
             let host = self.clone();
             tokio::spawn(async move { host.engine.refresh_all_pins().await; });
             self.engine.recent().await;

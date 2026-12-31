@@ -1,11 +1,32 @@
 use crate::Engine;
 use notify::{RecursiveMode, Watcher};
-use std::{collections::HashSet, time::Duration};
+use std::{collections::HashSet, sync::Arc, time::Duration};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
+pub(crate) struct Observation(tokio::task::JoinHandle<()>);
+
+impl Drop for Observation {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 impl Engine {
-    pub(crate) async fn observe(&self) {
+    pub fn watch_history(self: &Arc<Self>) -> impl Send + use<> {
+        let mut current = self.observation.lock();
+        if let Some(observation) = current.upgrade() {
+            return observation;
+        }
+        let engine = self.clone();
+        let observation = Arc::new(Observation(tokio::spawn(async move {
+            engine.observe().await;
+        })));
+        *current = Arc::downgrade(&observation);
+        observation
+    }
+
+    async fn observe(&self) {
         let (tx, mut rx) = mpsc::channel(256);
         let mut watchers = vec![];
         for (name, provider) in &self.config.providers {
@@ -14,9 +35,6 @@ impl Engine {
             } else {
                 "projects"
             });
-            if provider.home.is_dir() && !folder.exists() {
-                let _ = std::fs::create_dir(&folder);
-            }
             let Ok(root) = folder.canonicalize() else {
                 continue;
             };

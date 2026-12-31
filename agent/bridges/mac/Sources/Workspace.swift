@@ -14,7 +14,7 @@ final class Workspace: NSObject, ObservableObject, UNUserNotificationCenterDeleg
     @Published var client: SessionView?
     @Published var problem: String?
     @Published var active = false
-    @Published var notifications = UserDefaults.standard.bool(forKey: "sessionAlerts")
+    @Published var notifications = false
     @Published var warning: String?
     private var window: NSWindow?
     private var host: SessionHost?
@@ -31,7 +31,6 @@ final class Workspace: NSObject, ObservableObject, UNUserNotificationCenterDeleg
             panel.isReleasedWhenClosed = false
             panel.contentView = NSHostingView(rootView: Dashboard(workspace: self, voice: voice, history: history))
             panel.center()
-            panel.setFrameAutosaveName("Agent")
             window = panel
             UNUserNotificationCenter.current().delegate = self
         }
@@ -89,7 +88,6 @@ final class Workspace: NSObject, ObservableObject, UNUserNotificationCenterDeleg
                 }
                 warning = nil
                 notifications = enabled
-                UserDefaults.standard.set(enabled, forKey: "sessionAlerts")
                 listen()
             } catch { warning = error.localizedDescription }
         }
@@ -101,7 +99,7 @@ final class Workspace: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         alerts = Task {
             while !Task.isCancelled && host.running {
                 do {
-                    let (bytes, _) = try await URLSession.shared.bytes(for: host.request("events"))
+                    let (bytes, _) = try await host.http.bytes(for: host.request("events"))
                     for try await line in bytes.lines {
                         try Task.checkCancellation()
                         if line.isEmpty { continue }
@@ -194,24 +192,23 @@ private struct Dashboard: View {
                                     Text(item.text).textSelection(.enabled)
                                 }
                             }
-                        } else { Text("History is off. Enable it in Settings to save text on this Mac.") }
+                        } else { Text("History is off. Enable it in Settings to keep recent text in memory.") }
                     }
                 }.formStyle(.grouped)
             case .settings:
                 Form {
                     account
                     Section("Privacy") {
-                        Toggle("Save transcription history", isOn: Binding(get: { history.entries != nil },
-                            set: { history.save($0 ? [] : nil) }))
-                        Text("Keep the last 50 transcripts on this Mac. Turning this off deletes them. No audio is saved.")
-                        if history.entries != nil { Button("Clear history") { history.save([]) } }
-                        if let error = history.error { Text(error).foregroundStyle(.red) }
+                        Toggle("Keep recent transcripts in memory", isOn: Binding(get: { history.entries != nil },
+                            set: { history.entries = $0 ? [] : nil }))
+                        Text("Keep up to 50 transcripts until you turn this off or quit Agent.")
+                        if history.entries != nil { Button("Clear history") { history.entries = [] } }
                     }
                     Section("Sessions") {
                         Toggle("Notify when a task finishes or needs approval", isOn: Binding(
                             get: { workspace.notifications }, set: workspace.setAlerts))
                         if let warning = workspace.warning { Text(warning).foregroundStyle(.red) }
-                        Text("Sessions use the local Agent configuration in ~/.agent/config.json.")
+                        Text("Notifications reset when you quit Agent. Sessions use the local Agent configuration in ~/.agent/config.json.")
                     }
                 }.formStyle(.grouped)
             }

@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -44,7 +45,7 @@ fun AppRoot(launch: Intent?, consumed: () -> Unit) {
     val agent = (LocalContext.current.applicationContext as VoiceApp).appGraph.agentLink
     val state by agent.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Voice) }
-    var requested by rememberSaveable { mutableStateOf<String?>(null) }
+    var requested by remember { mutableStateOf<String?>(null) }
     var assistant by rememberSaveable { mutableStateOf(false) }
     var loaded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(launch, state.open) {

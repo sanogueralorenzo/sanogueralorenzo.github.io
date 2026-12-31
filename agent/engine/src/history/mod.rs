@@ -1,4 +1,5 @@
 mod activity;
+pub(crate) use activity::Observation;
 mod archive;
 mod directory;
 mod load;

@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.edit
 import com.sanogueralorenzo.voice.MainActivity
 import com.sanogueralorenzo.voice.R
 import kotlinx.coroutines.CoroutineScope
@@ -22,8 +21,7 @@ import okhttp3.Call
 import org.json.JSONObject
 
 internal class Alerts(private val context: Context) {
-    private val settings = context.getSharedPreferences("sessions", Context.MODE_PRIVATE)
-    private val active = MutableStateFlow(settings.getBoolean("alerts", false))
+    private val active = MutableStateFlow(false)
     val enabled = active.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -32,7 +30,6 @@ internal class Alerts(private val context: Context) {
     @Volatile private var call: Call? = null
 
     fun enable(value: Boolean) {
-        settings.edit { putBoolean("alerts", value) }
         active.value = value
         attach(host)
     }

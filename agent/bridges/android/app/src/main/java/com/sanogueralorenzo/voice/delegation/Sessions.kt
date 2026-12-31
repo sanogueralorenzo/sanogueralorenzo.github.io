@@ -198,7 +198,7 @@ internal fun Sessions(host: Host, session: String?, opened: () -> Unit, visible:
     val browser = remember(host) {
         WebView(context).apply {
             settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
+            settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
             settings.allowContentAccess = false
             settings.allowFileAccess = false
             transport.attach(this)

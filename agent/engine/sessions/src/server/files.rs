@@ -63,15 +63,18 @@ fn linked(answer: &str, target: &str) -> bool {
 
 async fn resolve(host: &Host, row: &Exchange, target: &str) -> Result<PathBuf> {
     let home = &host.engine.config.home;
-    let shared = host.access.storage.dir.join("shared");
     let (root, relative) = if target.is_empty() {
+        let shared = host
+            .engine
+            .upload_folder()
+            .context(Missing("Attachment expired."))?;
         let path = Path::new(&row.upload);
         ensure!(
-            path.parent() == Some(&shared),
+            path.parent() == Some(shared),
             Missing("Attachment unavailable.")
         );
         (
-            shared,
+            shared.to_owned(),
             PathBuf::from(path.file_name().context("Attachment unavailable.")?),
         )
     } else {

@@ -20,7 +20,7 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 
 ## Voice
 
-**Settings → Transcription history** can keep the last 50 transcripts in this browser. History starts off. Turning it off or disconnecting deletes saved transcripts. Audio is never saved in transcription history.
+**Settings → Transcription history** can keep up to 50 transcripts in memory. History starts off. Refreshing or closing the tab clears history, drafts and attachments. Pairing survives a refresh.
 
 Tap the microphone to dictate. The arrow sends the transcript. **Shorten and review** prepares a shorter draft for review. If rewriting fails, you get the original transcript.
 

@@ -13,6 +13,8 @@ Install one or more bridges. Android and Mac each combine **Sessions**, **Voice*
 
 Mac, Android and Web use the [same session interface](engine/sessions/web) and [controls](bridges/web/USAGE.md). Choose a chat to reply, approve an action, view progress or queue a follow-up. Delegating from Voice starts a new chat with the configured defaults unless you say a command or project.
 
+Clients retain sign-in and pairing credentials. Drafts, recordings and optional transcript history stay in memory. Engine reads sessions from the provider CLIs on demand. The CLIs keep their own history. Attachments that require a file path use temporary files that expire after an hour.
+
 ## Session hosts
 
 Mac, CLI and Web read `~/.agent/config.json`. Both defaults are required. Each project must exist.

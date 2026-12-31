@@ -92,6 +92,7 @@ fun VoiceHomeScreen(settings: Boolean, assistant: Boolean, consumed: () -> Unit,
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (email == null) SignIn(state, model::signIn, model::cancelSignIn)
             if (settings) {
+                Text("Sign-in and pairing stay on this phone. Mic position, swipe and alert settings reset when Android stops Agent.")
                 if (email != null) {
                     AccountSettings(email, model::signOut)
                     KeyboardSettings(state, model::refresh, onOpenMicPosition)
@@ -99,10 +100,10 @@ fun VoiceHomeScreen(settings: Boolean, assistant: Boolean, consumed: () -> Unit,
                 Section("Transcription history") {
                     Column(Modifier.padding(18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Save text on this phone", Modifier.weight(1f))
+                            Text("Keep recent transcripts in memory", Modifier.weight(1f))
                             Switch(checked = entries != null, onCheckedChange = history::enable)
                         }
-                        Text("Keep up to 50 encrypted transcripts. Turning this off deletes them. No audio is saved.")
+                        Text("Keep up to 50 transcripts until you turn this off or the app process ends.")
                         if (!entries.isNullOrEmpty()) TextButton(onClick = { history.enable(true) }) { Text("Clear history") }
                     }
                 }
@@ -283,7 +284,7 @@ private fun AccountSettings(email: String, signOut: () -> Unit) {
 }
 
 @Composable
-private fun SignIn(state: VoiceHomeState, signIn: (Int?) -> Unit, cancel: () -> Unit) {
+private fun SignIn(state: VoiceHomeState, signIn: () -> Unit, cancel: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             "Sign in through Codex on this phone. Voice sends recordings to OpenAI for transcription. Shorten sends the transcript separately.",
@@ -294,16 +295,7 @@ private fun SignIn(state: VoiceHomeState, signIn: (Int?) -> Unit, cancel: () -> 
                 Text("Finish signing in using your browser.")
                 TextButton(onClick = cancel) { Text("Cancel") }
             }
-            state.savedAccounts.isNotEmpty() -> {
-                Column {
-                    Text("Choose a ChatGPT account", fontWeight = FontWeight.Medium)
-                    state.savedAccounts.forEachIndexed { index, label ->
-                        TextButton(onClick = { signIn(index) }) { Text(label) }
-                    }
-                    TextButton(onClick = { signIn(null) }) { Text("Use another account") }
-                }
-            }
-            else -> Button(onClick = { signIn(null) }, modifier = Modifier.fillMaxWidth()) {
+            else -> Button(onClick = signIn, modifier = Modifier.fillMaxWidth()) {
                 Text("Continue with ChatGPT", modifier = Modifier.padding(vertical = 6.dp))
             }
         }

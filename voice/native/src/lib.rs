@@ -32,7 +32,11 @@ unsafe extern "C" fn voice_transcribe(
         .build();
     let response = match runtime {
         Ok(rt) => match rt.block_on(transcribe_once(
-            "audio/mp4",
+            if cfg!(target_os = "macos") {
+                "audio/wav"
+            } else {
+                "audio/mp4"
+            },
             bytes.into(),
             shorten != 0,
             account,

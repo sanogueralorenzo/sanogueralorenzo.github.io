@@ -4,7 +4,7 @@ import { replyTo } from '../composer'
 import { ChevronRight, Clock3, LogOut, Pin, PinOff, RefreshCw, SlidersHorizontal, createElement } from 'lucide'
 import { api, forget } from '../connection'
 import type { Chats, ChangePin, Destinations, Route, Row } from './types'
-import { hasParkedDrafts } from '../composer/drafts'
+import { hasDrafts } from '../composer/drafts'
 import { button, confirmAction, dialog, el, nestedSheet, sheet, toast } from '../ui'
 import { destinationLabel, destinationList } from './destinations'
 import { notifications } from './notifications'
@@ -80,8 +80,8 @@ export function openSettings(read: () => Chats, change: ChangePin, openModels: (
     ] : []),
     ...(native ? [] : [notifications(), button('Transcription history', () => voiceHistory(show), Clock3, true)]),
     button('Refresh', () => {
-      if (!hasParkedDrafts()) return location.reload()
-      confirmAction('Refresh', 'Refreshing will discard unsent drafts in other chats.', () => location.reload())
+      if (!hasDrafts()) return location.reload()
+      confirmAction('Refresh', 'Refreshing will discard all unsent drafts and attachments.', () => location.reload())
     }, RefreshCw, true),
     ...(native ? [] : [disconnect]),
   )

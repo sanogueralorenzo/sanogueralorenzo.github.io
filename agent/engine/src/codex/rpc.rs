@@ -197,10 +197,27 @@ impl Codex {
     ) {
         let mut next = 0i64;
         let mut pending = HashMap::<i64, Reply>::new();
+        let mut idle = tokio::time::interval(Duration::from_secs(60));
+        idle.reset();
         loop {
             tokio::select! {
+                _ = idle.tick() => {
+                    pending.retain(|_, reply| !reply.is_closed());
+                    let Some(api) = provider.upgrade() else { break };
+                    if !pending.is_empty() || api.voice.active() { continue }
+                    let Ok(mut channel) = api.channel.try_lock() else { continue };
+                    if rx.sender_strong_count() != 1 || !rx.is_empty() { continue }
+                    if api.host.upgrade().is_some_and(|host| host.read(|store| {
+                        store.has_clients() || store.threads.values().any(|t| {
+                            t.managed() && t.session.key.split_once(':').is_some_and(|(name, _)| name == api.name)
+                        })
+                    })) { continue }
+                    channel.take();
+                    return
+                }
                 call = rx.recv() => {
                     let Some(mut call) = call else { break };
+                    idle.reset();
                     if let Some(reply) = call.reply {
                         if reply.is_closed() { continue }
                         next += 1;

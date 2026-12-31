@@ -16,6 +16,10 @@ struct Listener {
 }
 
 impl Signals {
+    pub(super) fn active(&self) -> bool {
+        self.0.lock().is_some()
+    }
+
     pub(crate) fn connected_to(&self, id: &str) -> bool {
         self.0.lock().as_ref().is_some_and(|call| call.thread == id)
     }

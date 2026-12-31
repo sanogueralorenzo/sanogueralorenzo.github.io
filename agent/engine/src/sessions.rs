@@ -41,6 +41,8 @@ pub struct Engine {
     pub(crate) codex: HashMap<String, Arc<Codex>>,
     pub(crate) store: Mutex<Store>,
     pub(crate) pin_sync: tokio::sync::Mutex<crate::claude::Catalog>,
+    pub(crate) observation: Mutex<std::sync::Weak<crate::history::Observation>>,
+    pub(crate) uploads: tokio::sync::OnceCell<tempfile::TempDir>,
     pub(crate) paging: tokio::sync::Mutex<History>,
     pub(crate) receipts: Mutex<Receipts>,
     pub(crate) locks: Mutex<HashSet<String>>,
@@ -191,6 +193,8 @@ impl Engine {
                 storage,
                 codex,
                 pin_sync: Default::default(),
+                observation: Default::default(),
+                uploads: Default::default(),
                 paging: Default::default(),
                 store: Mutex::new(Store {
                     threads: HashMap::new(),
@@ -325,16 +329,7 @@ impl Engine {
     }
 
     pub async fn run(self: Arc<Self>) {
-        tokio::join!(
-            self.observe(),
-            self.reconnect(),
-            crate::sharing::expire(self.storage.dir.clone())
-        );
-    }
-
-    async fn reconnect(&self) {
         let mut changes = self.changes();
-        self.recent().await;
         loop {
             changes.borrow_and_update();
             let lost = self

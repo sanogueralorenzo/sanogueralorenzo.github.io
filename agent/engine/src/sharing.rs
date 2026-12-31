@@ -1,13 +1,11 @@
+use crate::Engine as Agent;
 use anyhow::{Result, bail, ensure};
 use base64::{
     Engine,
     engine::general_purpose::{STANDARD, STANDARD_NO_PAD},
 };
 use serde::Deserialize;
-use std::{
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{path::Path, time::Duration};
 use tokio::{fs, io::AsyncWriteExt};
 use uuid::Uuid;
 
@@ -45,40 +43,14 @@ const TYPES: &[(&str, &str)] = &[
     ("video/x-matroska", "mkv"),
 ];
 
-pub async fn expire(path: PathBuf) {
-    let mut timer = tokio::time::interval(Duration::from_secs(3600));
-    loop {
-        timer.tick().await;
-        let Ok(mut entries) = fs::read_dir(path.join("shared")).await else {
-            continue;
-        };
-        while let Ok(Some(entry)) = entries.next_entry().await {
-            let file = entry.path();
-            let Some((stem, ext)) = file
-                .file_name()
-                .and_then(|s| s.to_str())
-                .and_then(|s| s.rsplit_once('.'))
-            else {
-                continue;
-            };
-            if Uuid::parse_str(stem).is_err()
-                || !(matches!(ext, "txt" | "pdf" | "docx") || TYPES.iter().any(|(_, e)| e == &ext))
-            {
-                continue;
-            }
-            if let Ok(meta) = entry.metadata().await
-                && meta.is_file()
-                && let Ok(t) = meta.modified()
-                && t.elapsed().is_ok_and(|age| age.as_secs() > 86400)
-            {
-                let _ = fs::remove_file(file).await;
-            }
-        }
+impl Agent {
+    pub fn upload_folder(&self) -> Option<&Path> {
+        self.uploads.get().map(tempfile::TempDir::path)
     }
 }
 
 pub async fn attach(
-    dir: &Path,
+    engine: &Agent,
     text: &str,
     shared: Option<Shared>,
 ) -> Result<(String, Option<String>)> {
@@ -129,13 +101,11 @@ pub async fn attach(
             }
         }
     };
-    let folder = dir.join("shared");
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(&folder)
+    let folder = engine
+        .uploads
+        .get_or_try_init(|| async { tempfile::Builder::new().prefix("agent-files-").tempdir() })
         .await?;
-    let path = folder.join(format!("{}.{ext}", Uuid::new_v4()));
+    let path = folder.path().join(format!("{}.{ext}", Uuid::new_v4()));
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -144,5 +114,10 @@ pub async fn attach(
         .await?;
     file.write_all(&bytes).await?;
     file.flush().await?;
-    Ok((format!("{prompt}\nShared file: {}", path.display()), None))
+    let prompt = format!("{prompt}\nShared file: {}", path.display());
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(3600)).await;
+        let _ = fs::remove_file(path).await;
+    });
+    Ok((prompt, None))
 }
