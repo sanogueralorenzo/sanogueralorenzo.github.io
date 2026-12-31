@@ -17,8 +17,10 @@ Tap the keyboard mic and speak when five dots appear. Tap again to insert, hold 
 
 Set up the [CLI host](../cli#android-host). In **Sessions**, choose **Pair Agent**, paste the private code and allow local network access if prompted. You can use [chat controls](../web/USAGE.md) without signing into Voice. Allow notifications for approvals and results while connected. To unpair, use **Settings → Forget computer**.
 
-## Delegate
+## Voice tasks
 
-Pair a computer and sign in to ChatGPT. Choose Agent as the default digital assistant and use your phone’s assistant gesture, or long-press the Agent icon and drag **Delegate** to your home screen. The shortcut works with your current assistant.
+Pair a computer and sign in to ChatGPT. For a new task, choose Agent as the default digital assistant and use your phone’s assistant gesture, or long-press the Agent icon and drag **Delegate** to your home screen. The shortcut works with your current assistant.
 
 Speak when **Listening** appears. Tap **Send task** to open Sessions for progress, approvals and follow-ups. Cancel or leave to discard the recording. Delegation uses the microphone without keyboard Accessibility access.
+
+To reply from anywhere, edit Quick Settings and add **Agent reply**. Select a chat in Sessions, tap the tile, check the title and speak. Tap **Send reply** to continue that chat. Switching chats before sending cancels delivery. The tile works with your existing assistant and needs no keyboard Accessibility access.

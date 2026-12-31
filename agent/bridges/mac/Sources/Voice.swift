@@ -7,12 +7,12 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let overlay = Overlay()
     private let hotkey = Hotkey()
     private let menu = NSMenu()
-    private let workspace = Workspace()
-    private var capture: (recorder: Recording, taskOnly: Bool)?
+    private lazy var workspace = Workspace()
+    private var capture: (recorder: Recording, mode: DictationMode, session: String?)?
     private var timer: Timer?
-    private var pendingClip: (audio: Data, mode: DictationMode)?
+    private var pendingClip: (audio: Data, mode: DictationMode, session: String?)?
     private var pendingText: String?
-    private var transcription: Task<Void, Never>?
+    private var processing: Task<Void, Never>?
     private var dismissal: Task<Void, Never>?
     private var authenticated: Bool?
     private var checking = false
@@ -21,7 +21,6 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var trusted = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        workspace.voice = self
         menu.delegate = self
         item.menu = menu
         icon("waveform")
@@ -74,7 +73,9 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(configured ? "Edit Configuration…" : "Set Up Sessions…", #selector(configuration))
         menu.addItem(.separator())
         let shortcuts = NSMenu()
-        for (label, keys) in [("Dictate", "fn"), ("Shorten", "fn ⌃"), ("Delegate", "fn ⌥"), ("Cancel", "esc")] {
+        var actions = [("Dictate", "fn"), ("Shorten", "fn ⌃")]
+        if configured { actions += [("New task", "fn ⌥"), ("Reply to chat", "fn ⇧")] }
+        for (label, keys) in actions + [("Cancel", "esc")] {
             let item = shortcuts.addItem(withTitle: label, action: nil, keyEquivalent: "")
             let style = NSMutableParagraphStyle()
             style.tabStops = [NSTextTab(textAlignment: .right, location: 150)]
@@ -86,7 +87,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Allow Microphone…", #selector(microphone))
         }
         if chatGPTOpen { add("Fn paused while ChatGPT is open") }
-        if capture != nil || transcription != nil || pendingClip != nil {
+        if capture != nil || processing != nil || pendingClip != nil {
             add("Cancel Dictation", #selector(cancel))
         }
         if loggingIn {
@@ -126,13 +127,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
-    func recover(_ text: String) {
-        pendingText = text
-        notice("Couldn’t confirm delivery · Copy task", warning: false)
-    }
-
     func menuDidClose(_ menu: NSMenu) {
-        if authenticated != true && !loggingIn && capture == nil && transcription == nil { refreshAccount() }
+        if authenticated != true && !loggingIn && capture == nil && processing == nil { refreshAccount() }
     }
 
     @objc private func refreshAccount() {
@@ -177,25 +173,42 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func toggle(_ mode: DictationMode) {
-        guard transcription == nil else { return }
+        guard processing == nil else { return }
         if capture != nil { finish(mode); return }
-        let taskOnly = mode == .delegate
-        guard !loggingIn, taskOnly ? !workspace.active : (mode == .regular && !chatGPTOpen) else { return }
+        guard !loggingIn, mode.usesSessions ? !workspace.active : (mode == .regular && !chatGPTOpen) else { return }
         cancel()
+        guard !mode.usesSessions || configured else { notice("Set up Sessions in the Agent menu"); return }
         guard authenticated == true else {
             refreshAccount()
             notice(authError ?? "Log in from the Agent menu")
             return
         }
-        guard taskOnly || AXIsProcessTrusted() else { notice("Allow Accessibility in the Agent menu"); return }
+        guard mode.usesSessions || AXIsProcessTrusted() else { notice("Allow Accessibility in the Agent menu"); return }
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
             microphone()
             return
         }
-        guard taskOnly || Insertion()?.secure == false else { notice("Private field · dictation paused"); return }
+        guard mode.usesSessions || Insertion()?.secure == false else { notice("Private field · dictation paused"); return }
+        if mode != .reply { return record(mode) }
+        overlay.show("Finding selected chat…", warning: false)
+        processing = Task {
+            do {
+                let chat = try await workspace.selected()
+                guard !Task.isCancelled else { return }
+                processing = nil
+                record(.reply, chat: chat)
+            } catch {
+                guard !Task.isCancelled else { return }
+                processing = nil
+                notice(error.localizedDescription)
+            }
+        }
+    }
+
+    private func record(_ mode: DictationMode, chat: (session: String, title: String)? = nil) {
         do {
-            capture = (try Recording(), taskOnly)
-            overlay.listen()
+            capture = (try Recording(), mode, chat?.session)
+            overlay.listen(replyTo: chat?.title)
             icon("record.circle.fill")
             let tick = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
                 Task { @MainActor in
@@ -212,14 +225,15 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func finish(_ mode: DictationMode) {
         guard let capture else { return }
-        if capture.taskOnly && mode != .delegate {
-            notice("Task cancelled · use Fn + Option to delegate", warning: false)
+        if (capture.mode.usesSessions && mode != capture.mode) || (mode == .reply && capture.session == nil) {
+            notice("Recording cancelled · use the same shortcut twice", warning: false)
             return
         }
+        if mode.usesSessions && !configured { notice("Set up Sessions in the Agent menu"); return }
         stopCapture()
         do {
             guard let clip = try capture.recorder.finish() else { cancel(); return }
-            pendingClip = (clip, mode)
+            pendingClip = (clip, mode, capture.session)
             send()
         } catch { notice(error.localizedDescription) }
     }
@@ -231,17 +245,17 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func transcribePending() async throws -> String? {
-        guard let (audio, mode) = pendingClip else { return nil }
+        guard let (audio, mode, _) = pendingClip else { return nil }
         return try await Codex().transcribe(audio, shorten: mode == .shorten)
     }
 
     private func send(retrying: Bool = false) {
-        guard let mode = pendingClip?.mode, transcription == nil else { return }
+        guard let mode = pendingClip?.mode, processing == nil else { return }
         dismissal?.cancel()
-        let target = mode == .delegate ? nil : Insertion()
+        let target = mode.usesSessions ? nil : Insertion()
         overlay.wait()
         icon("ellipsis.circle")
-        transcription = Task {
+        processing = Task {
             do {
                 guard !Task.isCancelled, let text = try await transcribePending() else { return }
                 guard !Task.isCancelled else { return }
@@ -249,10 +263,14 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     if retrying { notice("No transcript was returned") } else { cancel() }
                     return
                 }
+                let session = pendingClip?.session
                 pendingClip = nil
-                if mode == .delegate {
+                if mode.usesSessions {
                     cancel()
-                    if workspace.active { recover(text) } else { workspace.start(text) }
+                    workspace.send(text, replyTo: session) { [weak self] error in
+                        self?.pendingText = text
+                        self?.notice((error as? AgentError)?.localizedDescription ?? "Check Sessions before retrying", warning: false)
+                    }
                     return
                 }
                 overlay.hide()
@@ -265,7 +283,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                transcription = nil
+                processing = nil
                 if case VoiceError.login = error {
                     authenticated = false
                     notice(error.localizedDescription)
@@ -290,8 +308,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func cancel() {
         dismissal?.cancel()
-        transcription?.cancel()
-        transcription = nil
+        processing?.cancel()
+        processing = nil
         stopCapture()
         pendingClip = nil
         pendingText = nil

@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.sanogueralorenzo.voice.MainActivity
@@ -41,11 +42,17 @@ import com.sanogueralorenzo.voice.dictation.record
 import com.sanogueralorenzo.voice.ui.theme.VoiceTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-class DelegateActivity : ComponentActivity() {
+class DelegateActivity : VoiceTaskActivity(reply = false)
+class ReplyActivity : VoiceTaskActivity(reply = true)
+
+abstract class VoiceTaskActivity(private val reply: Boolean) : ComponentActivity() {
+    private var chatTitle by mutableStateOf<String?>(null)
     private val stop = CompletableDeferred<Unit>()
     private var capture: Job? = null
     private var requesting = false
@@ -54,12 +61,12 @@ class DelegateActivity : ComponentActivity() {
     private var sending by mutableStateOf(false)
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         requesting = false
-        if (!granted) open("agent.SETTINGS", "Allow microphone access to delegate.")
+        if (!granted) open("agent.SETTINGS", "Allow microphone access to record.")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.action != Intent.ACTION_ASSIST || savedInstanceState != null) {
+        if ((!reply && intent.action != Intent.ACTION_ASSIST) || savedInstanceState != null) {
             finish()
             return
         }
@@ -81,13 +88,16 @@ class DelegateActivity : ComponentActivity() {
                                 ready -> "Listening…"
                                 else -> "Preparing…"
                             }, style = MaterialTheme.typography.headlineSmall)
+                            chatTitle?.let {
+                                Text("Reply to $it", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 TextButton(onClick = { finish() }) { Text("Cancel") }
                                 Button(enabled = ready && !sending, onClick = {
                                     sending = true
                                     if (!stop.complete(Unit)) sending = false
                                 }) {
-                                    Text("Send task")
+                                    Text(if (reply) "Send reply" else "Send task")
                                 }
                             }
                         }
@@ -104,20 +114,22 @@ class DelegateActivity : ComponentActivity() {
             val graph = (application as VoiceApp).appGraph
             val agent = graph.agentLink
             val state = agent.state.first { !it.busy || it.address != null }
-            if (state.address == null) return@launch open("agent.SESSION", "Pair a computer to delegate.")
+            val host = agent.host ?: return@launch open("agent.SESSION", "Pair a computer in Sessions.")
             if (state.busy) return@launch open("agent.SESSION", "A task is already being sent.")
             try {
                 graph.account.restore()
                 if (graph.account.state.value.active == null) {
-                    return@launch open("agent.SETTINGS", "Sign in to delegate by voice.")
+                    return@launch open("agent.SETTINGS", "Sign in to use voice.")
                 }
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                     requesting = true
                     microphone.launch(Manifest.permission.RECORD_AUDIO)
                     return@launch
                 }
-                val audio = record(this@DelegateActivity, stop, { ready = true }, { level = it })
-                if (sending && agent.delegate(audio)) {
+                val chat = if (reply) withContext(Dispatchers.IO) { host.selected() } else null
+                chatTitle = chat?.title
+                val audio = record(this@VoiceTaskActivity, stop, { ready = true }, { level = it })
+                if (sending && agent.send(host, chat?.session) { graph.voiceApi.transcribe(audio, shorten = false) }) {
                     open("agent.SESSION")
                 } else {
                     audio.fill(0)
@@ -126,7 +138,12 @@ class DelegateActivity : ComponentActivity() {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                open("agent.SESSION", (error as? DictationError)?.reason ?: "Couldn’t record a task.")
+                val reason = when {
+                    error is DictationError -> error.reason
+                    reply && chatTitle == null -> "Check the connection and select a chat in Sessions."
+                    else -> "Couldn’t record. Try again."
+                }
+                open("agent.SESSION", reason)
             }
         }
     }
@@ -135,7 +152,7 @@ class DelegateActivity : ComponentActivity() {
         super.onPause()
         capture?.cancel()
         capture = null
-        if (!requesting) finish()
+        if (!requesting && !isFinishing) finish()
     }
 
     private fun open(action: String, message: String? = null) {

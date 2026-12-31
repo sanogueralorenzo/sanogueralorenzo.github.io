@@ -10,7 +10,6 @@ final class Workspace: NSObject, UNUserNotificationCenterDelegate {
     private var host: SessionHost?
     private var starting: Task<SessionHost, Error>?
     private var alerts: Task<Void, Never>?
-    weak var voice: Voice?
 
     func show(session: String? = nil) {
         Task {
@@ -58,18 +57,22 @@ final class Workspace: NSObject, UNUserNotificationCenterDelegate {
         return launched
     }
 
-    func start(_ text: String) {
-        guard !active else { return }
+    func selected() async throws -> (session: String, title: String) {
+        try await connect().selected()
+    }
+
+    func send(_ text: String, replyTo session: String?, failed: @escaping (Error) -> Void) {
+        guard !active else { return failed(AgentError("A task is already being sent.")) }
         active = true
         Task {
             defer { active = false }
             do {
                 let server = try await connect()
                 present()
-                let session = try await server.delegate(text)
-                client?.open(session)
+                let key = try await server.send(text, replyTo: session)
+                client?.open(key)
             } catch {
-                voice?.recover(text)
+                failed(error)
             }
         }
     }

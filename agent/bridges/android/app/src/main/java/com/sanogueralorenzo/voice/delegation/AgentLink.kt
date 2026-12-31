@@ -2,7 +2,6 @@ package com.sanogueralorenzo.voice.delegation
 
 import android.content.Context
 import com.sanogueralorenzo.voice.account.EncryptedFile
-import com.sanogueralorenzo.voice.dictation.VoiceApi
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -23,7 +22,7 @@ data class AgentStatus(
 
 @Inject
 @SingleIn(AppScope::class)
-class AgentLink(private val context: Context, private val api: VoiceApi) {
+class AgentLink(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val credentials by lazy { EncryptedFile(context, "agent", "voice.agent") }
     private val current = MutableStateFlow(AgentStatus(busy = true))
@@ -77,15 +76,14 @@ class AgentLink(private val context: Context, private val api: VoiceApi) {
         }
     }
 
-    fun delegate(audio: ByteArray): Boolean {
-        val target = host ?: return false
-        if (current.value.busy) return false
+    internal fun send(target: Host, replyTo: String?, transcribe: suspend () -> String): Boolean {
+        if (target !== host || current.value.busy) return false
         current.value = AgentStatus(target.address, busy = true, message = "Transcribing…")
         scope.launch {
             try {
-                val prompt = api.transcribe(audio, shorten = false)
-                current.value = current.value.copy(message = "Starting session…")
-                val session = withContext(Dispatchers.IO) { target.delegate(prompt) }
+                val prompt = transcribe()
+                current.value = current.value.copy(message = if (replyTo == null) "Starting session…" else "Sending reply…")
+                val session = withContext(Dispatchers.IO) { target.send(prompt, replyTo) }
                 current.value = AgentStatus(target.address, open = session)
             } catch (e: Exception) {
                 current.value = AgentStatus(target.address, message = e.message ?: "Couldn’t send. Check Sessions before retrying.")

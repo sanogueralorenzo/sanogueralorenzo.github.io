@@ -26,6 +26,10 @@ pub enum Reply {
         mac: bool,
         size: u64,
     },
+    Selected {
+        session: String,
+        title: String,
+    },
     Pins {
         pins: Vec<Shortcut>,
     },

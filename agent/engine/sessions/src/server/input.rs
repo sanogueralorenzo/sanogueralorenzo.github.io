@@ -32,6 +32,8 @@ pub enum Action {
     File,
     OpenFile,
     Watch,
+    Selected,
+    Reply,
     Voice,
 
     Send,
@@ -122,6 +124,13 @@ impl Host {
         }
         let destination = if input.action == Action::Delegate {
             Destination::Delegate
+        } else if input.action == Action::Reply {
+            let session = input.session.context("Missing reply destination.")?;
+            ensure!(
+                !session.is_empty() && self.selections.current() == session,
+                "Selected chat changed. Record your reply again."
+            );
+            Destination::Session(session)
         } else if let Some(route) = input.route {
             Destination::New(route)
         } else if !input.direct && input.key.is_empty() {
@@ -167,9 +176,27 @@ impl Host {
     pub async fn handle(self: &Arc<Self>, input: Input) -> Result<Reply> {
         if matches!(
             input.action,
-            Action::Send | Action::Delegate | Action::Receipt
+            Action::Send | Action::Delegate | Action::Reply | Action::Receipt
         ) {
             return self.deliver(input).await.map(Reply::Delivery);
+        }
+        if input.action == Action::Selected {
+            let session = self.selections.current();
+            ensure!(!session.is_empty(), "Select a chat in Sessions first.");
+            self.engine.open_chat(&session).await?;
+            let title = self
+                .engine
+                .read(|store| {
+                    store
+                        .thread(&session)
+                        .map(|thread| thread.session.title.clone())
+                })
+                .context("Selected chat unavailable.")?;
+            ensure!(
+                self.selections.current() == session,
+                "Selected chat changed. Try again."
+            );
+            return Ok(Reply::Selected { session, title });
         }
         if matches!(input.action, Action::Archive | Action::Unarchive) {
             let archive = input.action == Action::Archive;

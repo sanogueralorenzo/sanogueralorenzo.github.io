@@ -42,6 +42,25 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".delegation.ReplyActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.reply"
+            android:theme="@style/Theme.Voice.Delegate" />
+
+        <service
+            android:name=".delegation.ReplyTile"
+            android:exported="true"
+            android:icon="@drawable/ic_reply"
+            android:label="@string/agent_reply"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".overlay.OverlayAccessibilityService"
             android:enabled="true"

@@ -1,7 +1,9 @@
 import AppKit
 
 enum DictationMode {
-    case regular, shorten, delegate
+    case regular, shorten, delegate, reply
+
+    var usesSessions: Bool { self == .delegate || self == .reply }
 }
 
 final class Hotkey {
@@ -27,21 +29,21 @@ final class Hotkey {
         if event.type == .keyDown {
             pending = nil
             if event.keyCode == 53 { cancel?() }
-        } else if !flags.intersection([.command, .shift]).isEmpty || flags.contains([.control, .option]) {
+            return
+        }
+        if event.keyCode == 63 && !flags.contains(.function) {
+            let mode = pending
             pending = nil
-        } else if event.keyCode == 63 {
-            if flags.contains(.function) {
-                pending = flags.contains(.option) ? .delegate : flags.contains(.control) ? .shorten : .regular
-            } else if let mode = pending {
-                pending = nil
-                toggle?(mode)
-            }
-        } else if (event.keyCode == 58 || event.keyCode == 61) && pending != nil {
-            pending = .delegate
-        } else if (event.keyCode == 59 || event.keyCode == 62) && pending != nil {
-            pending = .shorten
-        } else {
-            pending = nil
+            if let mode { toggle?(mode) }
+            return
+        }
+        guard event.keyCode == 63 || pending != nil else { return }
+        switch flags.intersection([.command, .shift, .control, .option]) {
+        case []: if event.keyCode == 63 { pending = .regular }
+        case .control: pending = .shorten
+        case .option: pending = .delegate
+        case .shift: pending = .reply
+        default: pending = nil
         }
     }
 

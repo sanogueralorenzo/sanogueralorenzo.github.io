@@ -13,6 +13,8 @@ Install one or more bridges. Use the Mac menu bar or Android **Settings** to set
 
 Mac, Android and Web use the [same session interface](engine/sessions/web) and [controls](bridges/web/USAGE.md). Choose a chat to reply, approve an action, view progress or queue a follow-up. Delegating from Voice starts a new chat with the configured defaults unless you say a command or project.
 
+Use **Fn + Shift** on Mac or the **Agent reply** Quick Settings tile on Android to reply to the selected chat. Replies keep the same project and provider.
+
 Clients keep credentials and local preferences. Unsent drafts stay in memory. Voice keeps no transcript history. Allow notifications for approvals and results from each connected host.
 
 Engine fetches history from the provider CLIs as needed and releases idle views and connections. Closing a view leaves tasks, approvals and queued follow-ups running. Temporary attachments stay available until their turn ends or the queued message is removed. The CLIs keep their own history.

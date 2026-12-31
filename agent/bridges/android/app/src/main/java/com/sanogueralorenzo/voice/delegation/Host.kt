@@ -69,12 +69,29 @@ internal class Host(pairing: String) {
             .apply { if (range != null) header("Range", range) }.build())
     }
 
-    fun delegate(text: String): String {
-        val body = JSONObject().put("action", "delegate").put("text", text).put("request", UUID.randomUUID())
-        post("api", body.toString().encodeToByteArray()).execute().use {
+    private fun api(body: JSONObject): JSONObject {
+        val call = post("api", body.toString().encodeToByteArray())
+        if (body.getString("action") == "selected") call.timeout().timeout(10, TimeUnit.SECONDS)
+        return call.execute().use {
             val result = JSONObject(it.body.string())
             if (!it.isSuccessful) throw IOException(result.optString("error"))
-            return result.opt("session") as? String ?: throw IOException("Include a task after the command.")
+            result
         }
     }
+
+    fun selected(): SelectedChat {
+        val result = api(JSONObject().put("action", "selected"))
+        return SelectedChat(result.getString("session"), result.getString("title").ifBlank { "Untitled conversation" })
+    }
+
+    fun send(text: String, replyTo: String?): String {
+        val result = api(JSONObject()
+            .put("action", if (replyTo == null) "delegate" else "reply")
+            .put("session", replyTo)
+            .put("text", text)
+            .put("request", UUID.randomUUID()))
+        return replyTo ?: result.opt("session") as? String ?: throw IOException("Include a task after the command.")
+    }
 }
+
+internal data class SelectedChat(val session: String, val title: String)

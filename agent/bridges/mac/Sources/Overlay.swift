@@ -59,12 +59,20 @@ final class Overlay: NSPanel {
 
     func hide() {
         spinner.layer?.removeAllAnimations()
+        message.stringValue = ""
         orderOut(nil)
     }
 
-    func listen() {
-        let width: CGFloat = 72
+    func listen(replyTo title: String?) {
+        message.stringValue = title.map { "Reply to " + $0 } ?? ""
+        let labelWidth = min(260, ceil(message.intrinsicContentSize.width))
+        let width: CGFloat = title == nil ? 72 : 84 + labelWidth
         present(width: width)
+        if title != nil {
+            message.textColor = .white
+            message.frame = NSRect(x: 72, y: 7, width: labelWidth, height: 16)
+            message.isHidden = false
+        }
         meter.frame = NSRect(x: 8, y: 7, width: 56, height: 16)
         meter.isHidden = false
         meter.reset()

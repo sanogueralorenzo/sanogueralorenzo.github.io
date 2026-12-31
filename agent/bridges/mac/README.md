@@ -10,6 +10,7 @@ Install the [Codex CLI](https://developers.openai.com/codex/cli/), open the Agen
 
 - Tap **Fn** to record, then **Fn** again to insert or **Fn + Control** to shorten first. **Esc** cancels. Ordinary dictation pauses while the ChatGPT desktop app is open.
 - **Fn + Option** finishes a recording as a task. Press it twice to start and send a task without a text field.
+- **Fn + Shift** starts a reply to the selected chat. Check the title above the Dock, speak, then press **Fn + Shift** again to send. **Esc** cancels. Switching chats before sending cancels delivery.
 
 Voice uses the personal Codex login in `~/.codex`. Recordings go to OpenAI. Shortening sends the transcript separately. Recordings stop after ten minutes. If transcription or insertion fails, you have up to 30 seconds to retry or copy the text.
 

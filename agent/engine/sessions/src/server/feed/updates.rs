@@ -195,16 +195,23 @@ impl Host {
                 if matches!(view, View::Open(_)) {
                     self.selections.publish(choice);
                 }
-            } else if session.as_deref().is_some_and(|key| !key.is_empty()) {
-                selections.mark_changed();
+            } else if let Some(key) = session.as_ref().filter(|key| !key.is_empty()) {
+                if shared.is_none() && matches!(view, View::Open(_)) && !selections.has_changed()? {
+                    self.selections.publish(Selection::new(key.clone()));
+                } else {
+                    selections.mark_changed();
+                }
             }
             let mut cursor = Cursor::default();
             let mut heartbeat = interval(Duration::from_secs(45));
             loop {
                 changes.borrow_and_update();
-                if matches!(view, View::Latest) {
-                    let key = self.engine.read(latest_session);
-                    view = View::select(&self.engine, key.as_deref()).await;
+                if matches!(view, View::Latest) && let Some(key) = self.engine.read(latest_session) {
+                    let choice = Selection::new(key);
+                    view = View::select(&self.engine, Some(&choice.session)).await;
+                    if matches!(view, View::Open(_)) && !selections.has_changed()? {
+                        self.selections.publish(choice);
+                    }
                 }
                 let update = self.engine.read(|store| cursor.update(store, &view, &self));
                 if let Some(data) = update? {
@@ -215,7 +222,11 @@ impl Host {
                     result = selections.changed() => {
                         if result.is_err() { return; }
                         let selection = selections.borrow_and_update().clone();
-                        if !selection.session.is_empty() && session.as_ref() != Some(&selection.session) {
+                        let selected = match &view {
+                            View::Open(sub) => Some(sub.key()),
+                            _ => session.as_deref(),
+                        };
+                        if !selection.session.is_empty() && selected != Some(selection.session.as_str()) {
                             yield format!("{}\n", serde_json::json!({ "selection": selection.session }));
                         }
                     }

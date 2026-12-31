@@ -65,6 +65,10 @@ impl Selections {
         Ok(peers)
     }
 
+    pub fn current(&self) -> String {
+        self.state.borrow().session.clone()
+    }
+
     pub fn subscribe(&self) -> watch::Receiver<Selection> {
         self.state.subscribe()
     }
