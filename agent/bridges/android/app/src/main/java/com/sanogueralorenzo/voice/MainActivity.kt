@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun accept(intent: Intent) {
-        if (intent.action in listOf(Intent.ACTION_ASSIST, "agent.SESSION", "agent.VOICE")) launch.value = intent
+        if (intent.action in listOf(Intent.ACTION_ASSIST, "agent.SESSION")) launch.value = intent
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -15,6 +15,7 @@ use web_push::{
 #[derive(Serialize)]
 struct Alert {
     id: String,
+    session: String,
     status: &'static str,
     title: String,
 }
@@ -33,46 +34,41 @@ impl Access {
         Ok(key)
     }
 
-    pub fn push_settings(&self, device: &Device) -> Result<Reply> {
+    pub fn push_settings(&self) -> Result<Reply> {
         let key = VapidSignatureBuilder::from_base64_no_sub(&self.signing_key()?)?;
-        let entries: Subscribers = self.storage.read(FILE)?;
         Ok(Reply::Notifications {
             public_key: URL_SAFE_NO_PAD.encode(key.get_public_key()),
-            enabled: entries.contains_key(&device.id),
         })
     }
 
-    pub fn subscribe(&self, device: &mut Device, mut sub: Option<SubscriptionInfo>) -> Result<()> {
-        if let Some(info) = sub.as_mut() {
-            let url = Url::parse(&info.endpoint)?;
-            let host = url.host_str().unwrap_or_default();
-            ensure!(
-                url.scheme() == "https"
-                    && url.port().is_none()
-                    && url.username().is_empty()
-                    && url.password().is_none()
-                    && (matches!(
-                        host,
-                        "fcm.googleapis.com"
-                            | "updates.push.services.mozilla.com"
-                            | "web.push.apple.com"
-                    ) || host.ends_with(".notify.windows.com")
-                        || host.ends_with(".push.apple.com")
-                        || host.ends_with(".push.services.mozilla.com")),
-                "This browser's push service is unsupported."
-            );
-            info.endpoint = url.to_string();
-            request(&self.signing_key()?, info, b"{}")?;
-        }
+    pub fn subscribe(&self, device: &mut Device, mut info: SubscriptionInfo) -> Result<()> {
+        let url = Url::parse(&info.endpoint)?;
+        let host = url.host_str().unwrap_or_default();
+        ensure!(
+            url.scheme() == "https"
+                && url.port().is_none()
+                && url.username().is_empty()
+                && url.password().is_none()
+                && (matches!(
+                    host,
+                    "fcm.googleapis.com"
+                        | "updates.push.services.mozilla.com"
+                        | "web.push.apple.com"
+                ) || host.ends_with(".notify.windows.com")
+                    || host.ends_with(".push.apple.com")
+                    || host.ends_with(".push.services.mozilla.com")),
+            "This browser's push service is unsupported."
+        );
+        info.endpoint = url.to_string();
+        request(&self.signing_key()?, &info, b"{}")?;
         let _lock = self.storage.lock()?;
         ensure!(device.allowed(), "Device disconnected.");
         let mut entries: Subscribers = self.storage.read(FILE)?;
-        if let Some(sub) = sub {
-            entries.retain(|_, v| v.endpoint != sub.endpoint);
-            entries.insert(device.id.clone(), sub);
-        } else {
-            entries.remove(&device.id);
+        if entries.get(&device.id) == Some(&info) {
+            return Ok(());
         }
+        entries.retain(|_, v| v.endpoint != info.endpoint);
+        entries.insert(device.id.clone(), info);
         self.storage.write(FILE, entries)
     }
 
@@ -132,6 +128,7 @@ pub fn start(access: Access, mut events: broadcast::Receiver<Event>) {
             };
             let event = Alert {
                 id: event.request,
+                session: event.session,
                 title: event.title,
                 status,
             };

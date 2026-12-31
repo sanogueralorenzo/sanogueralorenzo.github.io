@@ -6,13 +6,13 @@ Run `make` here and move `.build/Agent.app` to Applications. Quit Voice before o
 
 ## Voice
 
-Install the [Codex CLI](https://developers.openai.com/codex/cli/), open Agent and sign in to ChatGPT. Allow microphone access. Allow Accessibility for global shortcuts and text insertion. Set the macOS Globe key to **Do Nothing** if it also triggers another action.
+Install the [Codex CLI](https://developers.openai.com/codex/cli/), open the Agent menu bar icon and sign in with Codex. Allow microphone access. Allow Accessibility for global shortcuts and text insertion. Set the macOS Globe key to **Do Nothing** if it also triggers another action.
 
 - Tap **Fn** to record, then **Fn** again to insert or **Fn + Control** to shorten first. **Esc** cancels. Ordinary dictation pauses while the ChatGPT desktop app is open.
-- **Fn + Option** finishes a recording as a task. Press it twice to start and send a task without a text field. You can also choose **Record task** in Voice.
+- **Fn + Option** finishes a recording as a task. Press it twice to start and send a task without a text field.
 
-Voice uses the personal Codex login in `~/.codex`. Recordings go to OpenAI. Shortening sends the transcript separately. Recordings stop after ten minutes. Enable history in **Settings** to keep up to 50 transcripts in memory. Quitting Agent clears the transcripts and keeps your preferences. If transcription or insertion fails, you have up to 30 seconds to retry or copy the text.
+Voice uses the personal Codex login in `~/.codex`. Recordings go to OpenAI. Shortening sends the transcript separately. Recordings stop after ten minutes. If transcription or insertion fails, you have up to 30 seconds to retry or copy the text.
 
 ## Sessions
 
-Follow [Session hosts](../../README.md#session-hosts) to enable local [chat controls](../web/USAGE.md) and delegation. The app starts its bundled Engine on loopback when needed. Neither a Web installation nor Agent CLI is required. Enable notifications in **Settings** to receive approvals and completion alerts while Sessions is connected.
+Follow [Session hosts](../../README.md#session-hosts) to enable local [chat controls](../web/USAGE.md) and delegation. The app starts its bundled Engine on loopback when needed. Neither a Web installation nor Agent CLI is required. Open **Sessions** or **Edit Configuration** from the menu bar. Allow macOS notifications for approvals and results while connected.

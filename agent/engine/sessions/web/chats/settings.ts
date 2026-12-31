@@ -1,5 +1,4 @@
 import { native } from '../native'
-import { voiceHistory } from '../voice/history'
 import { replyTo } from '../composer'
 import { ChevronRight, Clock3, LogOut, Pin, PinOff, RefreshCw, SlidersHorizontal, createElement } from 'lucide'
 import { api, forget } from '../connection'
@@ -7,7 +6,6 @@ import type { Chats, ChangePin, Destinations, Route, Row } from './types'
 import { hasDrafts } from '../composer/drafts'
 import { button, confirmAction, dialog, el, nestedSheet, sheet, toast } from '../ui'
 import { destinationLabel, destinationList } from './destinations'
-import { notifications } from './notifications'
 
 function pinAction({ session, id }: Row, pinned: boolean, change: ChangePin) {
   return button(
@@ -78,7 +76,6 @@ export function openSettings(read: () => Chats, change: ChangePin, openModels: (
       button('Model and reasoning', openModels, SlidersHorizontal, true),
       pinAction(current, pins.some(p => p.key === current.session), change),
     ] : []),
-    ...(native ? [] : [notifications(), button('Transcription history', () => voiceHistory(show), Clock3, true)]),
     button('Refresh', () => {
       if (!hasDrafts()) return location.reload()
       confirmAction('Refresh', 'Refreshing will discard all unsent drafts and attachments.', () => location.reload())

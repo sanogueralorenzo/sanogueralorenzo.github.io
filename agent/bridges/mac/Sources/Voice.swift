@@ -1,25 +1,23 @@
 import AppKit
 import AVFoundation
-import Combine
 
 @MainActor
-final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDelegate {
+final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let overlay = Overlay()
     private let hotkey = Hotkey()
     private let menu = NSMenu()
     private let workspace = Workspace()
-    @Published private(set) var recording = false
     private var capture: (recorder: Recording, taskOnly: Bool)?
     private var timer: Timer?
     private var pendingClip: (audio: Data, mode: DictationMode)?
     private var pendingText: String?
     private var transcription: Task<Void, Never>?
     private var dismissal: Task<Void, Never>?
-    @Published private(set) var authenticated: Bool?
+    private var authenticated: Bool?
     private var checking = false
-    @Published private(set) var loggingIn = false
-    @Published private(set) var authError: String?
+    private var loggingIn = false
+    private var authError: String?
     private var trusted = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -36,7 +34,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         hotkey.cancel = { [weak self] in self?.cancel() }
         checkAccess()
         refreshAccount()
-        workspace.show(.voice)
+        if configured { workspace.show() }
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkAccess() }
         }
@@ -64,42 +62,32 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         entry.target = self
     }
 
-    private func addShortcut(_ title: String, symbol: String, keys: String, action: Selector, enabled: Bool) {
-        let entry = menu.addItem(withTitle: title, action: enabled ? action : nil, keyEquivalent: "")
-        entry.target = self
-        entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        let style = NSMutableParagraphStyle()
-        style.tabStops = [NSTextTab(textAlignment: .right, location: 180)]
-        let label = NSMutableAttributedString(string: title + "\t", attributes: [.paragraphStyle: style])
-        label.append(NSAttributedString(string: keys, attributes: [.foregroundColor: NSColor.secondaryLabelColor]))
-        entry.attributedTitle = label
+    private var config: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".agent/config.json")
     }
+
+    private var configured: Bool { FileManager.default.fileExists(atPath: config.path) }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        add("Sessions", #selector(openSessions))
-        add("Voice", #selector(openVoice))
-        add("Settings…", #selector(openSettings))
+        if configured { add("Sessions", #selector(openSessions)) }
+        add(configured ? "Edit Configuration…" : "Set Up Sessions…", #selector(configuration))
         menu.addItem(.separator())
-        let recording = capture != nil
-        let busy = recording || transcription != nil || pendingClip != nil
-        if busy || authenticated == true {
-            let microphoneAllowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-            let paused = chatGPTOpen
-            addShortcut("Start Dictation", symbol: "record.circle", keys: "fn", action: #selector(startDictation),
-                        enabled: !busy && trusted && microphoneAllowed && !paused)
-            menu.addItem(.sectionHeader(title: "When Recording"))
-            addShortcut("Finish", symbol: "checkmark", keys: "fn", action: #selector(finishDictation), enabled: recording)
-            addShortcut("Shorten", symbol: "sparkles", keys: "fn ⌃", action: #selector(shorten), enabled: recording)
-            addShortcut("Delegate", symbol: "paperplane", keys: "fn ⌥", action: #selector(delegateTask),
-                        enabled: !workspace.active && (recording || (!busy && microphoneAllowed)))
-            addShortcut("Cancel", symbol: "xmark", keys: "esc", action: #selector(cancel), enabled: busy)
-            if !busy && (!trusted || !microphoneAllowed || paused) {
-                menu.addItem(.separator())
-                if !trusted { add("Allow Accessibility…", #selector(access)) }
-                if !microphoneAllowed { add("Allow Microphone…", #selector(microphone)) }
-                if paused { add("Fn paused while ChatGPT is open") }
-            }
+        let shortcuts = NSMenu()
+        for (label, keys) in [("Dictate", "fn"), ("Shorten", "fn ⌃"), ("Delegate", "fn ⌥"), ("Cancel", "esc")] {
+            let item = shortcuts.addItem(withTitle: label, action: nil, keyEquivalent: "")
+            let style = NSMutableParagraphStyle()
+            style.tabStops = [NSTextTab(textAlignment: .right, location: 150)]
+            item.attributedTitle = NSAttributedString(string: label + "\t" + keys, attributes: [.paragraphStyle: style])
+        }
+        menu.addItem(withTitle: "Voice Shortcuts", action: nil, keyEquivalent: "").submenu = shortcuts
+        if !trusted { add("Allow Accessibility…", #selector(access)) }
+        if AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
+            add("Allow Microphone…", #selector(microphone))
+        }
+        if chatGPTOpen { add("Fn paused while ChatGPT is open") }
+        if capture != nil || transcription != nil || pendingClip != nil {
+            add("Cancel Dictation", #selector(cancel))
         }
         if loggingIn {
             add("Waiting for browser login…")
@@ -107,7 +95,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
             add(authError)
             add("Check again", #selector(refreshAccount))
         } else if authenticated == false {
-            add("Log in", #selector(login))
+            add("Sign in with Codex…", #selector(login))
         } else if authenticated == nil {
             add("Checking Codex…")
         }
@@ -117,19 +105,24 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
             add("Discard dictation", #selector(discard))
         }
         menu.addItem(.separator())
-        addShortcut("Quit Agent", symbol: "power", keys: "⌘ Q", action: #selector(quit), enabled: true)
-        let quitKey = menu.addItem(withTitle: "Quit Agent", action: #selector(quit), keyEquivalent: "q")
-        quitKey.target = self
-        quitKey.isHidden = true
-        quitKey.allowsKeyEquivalentWhenHidden = true
+        menu.addItem(withTitle: "Quit Agent", action: #selector(quit), keyEquivalent: "q").target = self
     }
 
-    @objc private func openSessions() { workspace.show(.sessions) }
-    @objc private func openVoice() { workspace.show(.voice) }
-    @objc private func openSettings() { workspace.show(.settings) }
+    @objc private func openSessions() {
+        workspace.show()
+    }
+
+    @objc private func configuration() {
+        if configured {
+            NSWorkspace.shared.open([config], withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
+                                    configuration: NSWorkspace.OpenConfiguration())
+        } else {
+            NSWorkspace.shared.open(URL(string: "https://github.com/sanogueralorenzo/sanogueralorenzo.github.io/tree/main/agent#session-hosts")!)
+        }
+    }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        workspace.show(workspace.area)
+        if configured { workspace.show() } else { item.button?.performClick(nil) }
         return true
     }
 
@@ -199,11 +192,9 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
             microphone()
             return
         }
-        pendingText = nil
         guard taskOnly || Insertion()?.secure == false else { notice("Private field · dictation paused"); return }
         do {
             capture = (try Recording(), taskOnly)
-            recording = true
             overlay.listen()
             icon("record.circle.fill")
             let tick = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
@@ -218,11 +209,6 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
             RunLoop.main.add(tick, forMode: .common)
         } catch { notice(error.localizedDescription) }
     }
-
-    @objc private func startDictation() { toggle(.regular) }
-    @objc private func finishDictation() { finish(.regular) }
-    @objc func delegateTask() { toggle(.delegate) }
-    @objc private func shorten() { finish(.shorten) }
 
     private func finish(_ mode: DictationMode) {
         guard let capture else { return }
@@ -242,7 +228,6 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         timer?.invalidate()
         timer = nil
         capture = nil
-        recording = false
     }
 
     private func transcribePending() async throws -> String? {
@@ -265,7 +250,6 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
                     return
                 }
                 pendingClip = nil
-                workspace.history.remember(text)
                 if mode == .delegate {
                     cancel()
                     if workspace.active { recover(text) } else { workspace.start(text) }

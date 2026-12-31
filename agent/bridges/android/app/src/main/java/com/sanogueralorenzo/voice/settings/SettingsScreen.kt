@@ -1,13 +1,11 @@
-package com.sanogueralorenzo.voice.home
+package com.sanogueralorenzo.voice.settings
 
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -38,16 +36,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -58,22 +52,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.airbnb.mvrx.compose.collectAsStateWithLifecycle
 import com.airbnb.mvrx.compose.mavericksViewModel
-import com.sanogueralorenzo.voice.R
 import com.sanogueralorenzo.voice.delegation.AgentCard
-import com.sanogueralorenzo.voice.delegation.Recorder
 import com.sanogueralorenzo.voice.VoiceApp
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Switch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.text.DateFormat
-import java.util.Date
-import com.sanogueralorenzo.voice.overlay.DictationBadge
-import com.sanogueralorenzo.voice.overlay.DictationState
 
 @Composable
-fun VoiceHomeScreen(settings: Boolean, assistant: Boolean, consumed: () -> Unit, onOpenMicPosition: () -> Unit) {
-    val model = mavericksViewModel<VoiceHomeViewModel, VoiceHomeState>()
+fun SettingsScreen(onOpenMicPosition: () -> Unit) {
+    val model = mavericksViewModel<SettingsViewModel, SettingsState>()
     val state by model.collectAsStateWithLifecycle()
+    val agent = (LocalContext.current.applicationContext as VoiceApp).appGraph.agentLink
+    val connection by agent.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
 
     Column(
@@ -84,67 +72,16 @@ fun VoiceHomeScreen(settings: Boolean, assistant: Boolean, consumed: () -> Unit,
             Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            val history = (LocalContext.current.applicationContext as VoiceApp).appGraph.history
-            val entries by history.entries.collectAsStateWithLifecycle()
-            val email = state.email
-            if (settings) Text("Settings", style = MaterialTheme.typography.headlineLarge)
-            else VoiceHeader(state)
+            Text("Settings", style = MaterialTheme.typography.headlineLarge)
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (email == null) SignIn(state, model::signIn, model::cancelSignIn)
-            if (settings) {
-                if (email != null) {
-                    AccountSettings(email, model::signOut)
-                    KeyboardSettings(state, model::refresh, onOpenMicPosition)
-                }
-                Section("Transcription history") {
-                    Column(Modifier.padding(18.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Keep recent transcripts in memory", Modifier.weight(1f))
-                            Switch(checked = entries != null, onCheckedChange = history::enable)
-                        }
-                        Text("Keep up to 50 transcripts until you turn this off or the app process ends.")
-                        if (!entries.isNullOrEmpty()) TextButton(onClick = { history.enable(true) }) { Text("Clear history") }
-                    }
-                }
-                Section("Sessions") { AgentCard() }
+            val email = state.email
+            if (email == null) {
+                SignIn(state, model::signIn, model::cancelSignIn)
             } else {
-                if (email != null && (!state.microphone || !state.accessibility)) KeyboardSettings(state, model::refresh, onOpenMicPosition)
-                Recorder(email != null && state.microphone, assistant, consumed)
-                Section("Keyboard dictation") {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Gesture(DictationState.Recording, "Tap the mic. Speak when five dots appear.")
-                        Gesture(DictationState.Transcribing, "Tap again to insert the transcript.")
-                        Gesture(DictationState.Shortening, "Hold instead to shorten it first.")
-                    }
-                }
-                entries?.let { items ->
-                    Section("Transcriptions") {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (items.isEmpty()) Text("Your next transcript will appear here.")
-                            items.forEach {
-                                Text(DateFormat.getDateTimeInstance().format(Date(it.time)), style = MaterialTheme.typography.labelMedium)
-                                SelectionContainer { Text(it.text) }
-                            }
-                        }
-                    }
-                }
+                KeyboardSettings(state, model::refresh, onOpenMicPosition)
+                AccountSettings(email, model::signOut)
             }
-        }
-    }
-}
-
-@Composable
-private fun VoiceHeader(state: VoiceHomeState) {
-    val subtitle = when {
-        state.email == null -> "Dictate from your keyboard"
-        state.microphone && state.accessibility -> "Ready to dictate"
-        else -> "Finish setup to start dictating"
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(painterResource(R.drawable.ic_logo), null, Modifier.size(60.dp), tint = Color.Unspecified)
-        Column {
-            Text("Voice", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (connection.address != null) Section("Sessions") { AgentCard() }
         }
     }
 }
@@ -167,7 +104,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun KeyboardSettings(state: VoiceHomeState, refresh: () -> Unit, onOpenMicPosition: () -> Unit) {
+private fun KeyboardSettings(state: SettingsState, refresh: () -> Unit, onOpenMicPosition: () -> Unit) {
     val context = LocalContext.current
     var denied by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -247,16 +184,6 @@ private fun AccessRow(icon: ImageVector, name: String, enabled: Boolean, label: 
 }
 
 @Composable
-private fun Gesture(state: DictationState, instruction: String) {
-    val dark = isSystemInDarkTheme()
-    val badge = remember(dark) { DictationBadge(dark) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Canvas(Modifier.size(30.dp)) { badge.draw(drawContext.canvas.nativeCanvas, state, size.minDimension) }
-        Text(instruction, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
 private fun AccountSettings(email: String, signOut: () -> Unit) {
     val context = LocalContext.current
     Section("ChatGPT account") {
@@ -283,12 +210,9 @@ private fun AccountSettings(email: String, signOut: () -> Unit) {
 }
 
 @Composable
-private fun SignIn(state: VoiceHomeState, signIn: () -> Unit, cancel: () -> Unit) {
+private fun SignIn(state: SettingsState, signIn: () -> Unit, cancel: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            "Sign in through Codex on this phone. Voice sends recordings to OpenAI for transcription. Shorten sends the transcript separately.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text("Keyboard dictation", style = MaterialTheme.typography.titleMedium)
         when {
             state.connecting -> {
                 Text("Finish signing in using your browser.")

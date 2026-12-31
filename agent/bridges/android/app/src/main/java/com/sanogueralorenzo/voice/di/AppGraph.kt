@@ -3,7 +3,6 @@ package com.sanogueralorenzo.voice.di
 import android.app.Application
 import android.content.Context
 import com.sanogueralorenzo.voice.account.ChatGptAccount
-import com.sanogueralorenzo.voice.dictation.Transcripts
 import com.sanogueralorenzo.voice.dictation.VoiceApi
 import com.sanogueralorenzo.voice.delegation.AgentLink
 import com.sanogueralorenzo.voice.overlay.OverlayRepository
@@ -18,7 +17,6 @@ interface AppGraph {
     val agentLink: AgentLink
     val account: ChatGptAccount
     val voiceApi: VoiceApi
-    val history: Transcripts
     val overlayRepository: OverlayRepository
 
     @Provides

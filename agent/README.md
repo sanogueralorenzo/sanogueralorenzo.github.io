@@ -1,6 +1,6 @@
 # Agent
 
-Install one or more bridges. Android and Mac each combine **Sessions**, **Voice** and **Settings** in one app. Voice needs a ChatGPT sign-in and internet access. You can dictate and shorten without pairing, Tailscale or Agent configuration.
+Install one or more bridges. Use the Mac menu bar or Android **Settings** to set up keyboard dictation independently of **Sessions**. Voice needs a ChatGPT sign-in and internet access. You can dictate and shorten without pairing, Tailscale or Agent configuration.
 
 | Area | Purpose |
 | --- | --- |
@@ -13,7 +13,7 @@ Install one or more bridges. Android and Mac each combine **Sessions**, **Voice*
 
 Mac, Android and Web use the [same session interface](engine/sessions/web) and [controls](bridges/web/USAGE.md). Choose a chat to reply, approve an action, view progress or queue a follow-up. Delegating from Voice starts a new chat with the configured defaults unless you say a command or project.
 
-Clients keep credentials and local preferences. Unsent drafts and optional transcript history live in memory. Voice releases audio after transcription or cancellation.
+Clients keep credentials and local preferences. Unsent drafts stay in memory. Voice keeps no transcript history. Allow notifications for approvals and results from each connected host.
 
 Engine fetches history from the provider CLIs as needed and releases idle views and connections. Closing a view leaves tasks, approvals and queued follow-ups running. Temporary attachments stay available until their turn ends or the queued message is removed. The CLIs keep their own history.
 

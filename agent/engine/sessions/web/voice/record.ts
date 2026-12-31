@@ -1,4 +1,3 @@
-import { rememberTranscript } from './history'
 import { ArrowUp, AudioLines, Sparkles, X, createElement } from 'lucide'
 import { clock, record as capture, waveform } from '../../../../../voice/web'
 import { api } from '../connection'
@@ -62,6 +61,5 @@ export async function record(
   if (signal.aborted) return
   const text = response.text?.trim()
   if (!text) throw Error('No speech detected.')
-  rememberTranscript(text)
   return { text, send }
 }

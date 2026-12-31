@@ -24,7 +24,7 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   pin: { pins: Shortcut[] }
   models: Settings & { models: Model[] }
   setModel: Settings
-  notifications: { publicKey: string; enabled: boolean }
+  notifications: { publicKey: string }
   dictate: { text: string }
   shorten: { text: string }
   file: FileInfo
@@ -35,7 +35,6 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
 
 export function forget() {
   localStorage.removeItem('device')
-  localStorage.removeItem('historyEnabled')
   location.replace('/')
 }
 export async function post(action: string, data: object = {}, signal?: AbortSignal) {

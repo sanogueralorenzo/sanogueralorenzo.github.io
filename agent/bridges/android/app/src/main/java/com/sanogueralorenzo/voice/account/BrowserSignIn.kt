@@ -84,7 +84,7 @@ private suspend fun ServerSocket.callback(state: String): Uri {
                 if (!line.startsWith("GET /auth/callback?")) return@use
                 val uri = line.substringAfter(' ').substringBefore(' ').toUri()
                 if (uri.getQueryParameter("state") != state) return@use
-                val message = "Return to Voice to finish signing in. You can close this tab."
+                val message = "Return to Agent to finish signing in. You can close this tab."
                 val response = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n" +
                     "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: ${message.length}\r\n\r\n$message"
                 socket.getOutputStream().write(response.toByteArray())

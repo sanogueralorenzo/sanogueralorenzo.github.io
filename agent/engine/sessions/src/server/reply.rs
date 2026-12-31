@@ -41,7 +41,6 @@ pub enum Reply {
     Notifications {
         #[serde(rename = "publicKey")]
         public_key: String,
-        enabled: bool,
     },
     Delivery(Delivery),
 }

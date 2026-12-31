@@ -1,4 +1,4 @@
-package com.sanogueralorenzo.voice.home
+package com.sanogueralorenzo.voice.settings
 
 import com.airbnb.mvrx.MavericksState
 import com.airbnb.mvrx.MavericksViewModel
@@ -14,7 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 
-data class VoiceHomeState(
+data class SettingsState(
     val email: String? = null,
     val microphone: Boolean = false,
     val accessibility: Boolean = false,
@@ -22,11 +22,11 @@ data class VoiceHomeState(
     val message: String? = null
 ) : MavericksState
 
-class VoiceHomeViewModel(
-    initialState: VoiceHomeState,
+class SettingsViewModel(
+    initialState: SettingsState,
     private val account: ChatGptAccount,
     private val overlay: OverlayRepository
-) : MavericksViewModel<VoiceHomeState>(initialState) {
+) : MavericksViewModel<SettingsState>(initialState) {
     private var login: Job? = null
 
     init {
@@ -75,7 +75,7 @@ class VoiceHomeViewModel(
     fun signOut() {
         viewModelScope.launch {
             val message = try {
-                if (account.signOut()) null else "Signed out locally. Remove Voice in ChatGPT settings to disconnect."
+                if (account.signOut()) null else "Signed out locally. Remove Agent in ChatGPT settings to disconnect."
             } catch (_: Exception) {
                 "Couldn’t finish signing out. Check ChatGPT settings."
             }
@@ -83,10 +83,10 @@ class VoiceHomeViewModel(
         }
     }
 
-    companion object : MavericksViewModelFactory<VoiceHomeViewModel, VoiceHomeState> {
-        override fun create(viewModelContext: ViewModelContext, state: VoiceHomeState): VoiceHomeViewModel {
+    companion object : MavericksViewModelFactory<SettingsViewModel, SettingsState> {
+        override fun create(viewModelContext: ViewModelContext, state: SettingsState): SettingsViewModel {
             val graph = viewModelContext.app<VoiceApp>().appGraph
-            return VoiceHomeViewModel(state, graph.account, graph.overlayRepository)
+            return SettingsViewModel(state, graph.account, graph.overlayRepository)
         }
     }
 }

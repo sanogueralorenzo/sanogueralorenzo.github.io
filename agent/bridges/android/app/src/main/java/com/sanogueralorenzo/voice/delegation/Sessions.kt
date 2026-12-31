@@ -27,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import com.sanogueralorenzo.voice.VoiceApp
 import java.io.FilterInputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +40,6 @@ import org.json.JSONObject
 
 private class Transport(private val context: Context, private val host: Host) : WebViewClient() {
     private val calls = ConcurrentHashMap<String, Call>()
-    private val history = (context.applicationContext as VoiceApp).appGraph.history
     private val policy = "default-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob: https:; object-src 'none'; frame-src 'none'; base-uri 'none'"
     private val file = Regex("/files/[a-f0-9-]{36}")
 
@@ -94,9 +92,6 @@ private class Transport(private val context: Context, private val host: Host) : 
 
     @JavascriptInterface
     fun cancel(id: String) { calls.remove(id)?.cancel() }
-
-    @JavascriptInterface
-    fun remember(text: String) { history.remember(text) }
 
     fun close() {
         calls.values.forEach { it.cancel() }

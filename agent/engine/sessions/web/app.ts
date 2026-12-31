@@ -1,11 +1,13 @@
 import { native, android } from './native'
 import { api } from './connection'
+import { notifications } from './chats/notifications'
 import { startChats } from './chats'
 import { $, toast } from './ui'
 
 if (!native) {
   localStorage.removeItem('draft')
   localStorage.removeItem('voice-history')
+  localStorage.removeItem('historyEnabled')
 }
 const params = new URLSearchParams(location.search)
 
@@ -33,6 +35,7 @@ function start() {
   $('main').hidden = $('footer').hidden = false
   $('#pair').hidden = true
   startChats(params)
+  if (!native) notifications()
 }
 async function pair(code: string) {
   try {

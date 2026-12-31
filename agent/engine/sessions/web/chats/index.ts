@@ -92,7 +92,8 @@ export function startChats(params: URLSearchParams) {
     else void showReference(id).catch(toast)
   }
   navigator.serviceWorker?.addEventListener('message', event => {
-    attention = event.data.message
+    requested = event.data.session
+    attention = requested ? null : event.data.message
     locate()
   })
 

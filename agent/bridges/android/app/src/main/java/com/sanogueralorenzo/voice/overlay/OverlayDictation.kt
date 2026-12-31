@@ -32,11 +32,10 @@ internal class OverlayDictation(
     private val service: AccessibilityService,
     private val api: VoiceApi,
     private val agent: AgentLink,
-    private val repository: OverlayRepository,
     private val scope: CoroutineScope,
     private val update: () -> Unit
 ) {
-    val canDelegate get() = repository.swipeToDelegate.value && agent.state.value.address != null
+    val canDelegate get() = agent.state.value.address != null
     private val editor = AccessibilityEditor(service)
     private val foreground = OverlayRecordingForeground(service)
     private var session: Session? = null
@@ -105,7 +104,7 @@ internal class OverlayDictation(
                 if (active.action == Finish.Delegate) {
                     if (!agent.delegate(audio)) return@launch notifyUser("Agent unavailable.")
                     val intent = Intent(service, MainActivity::class.java)
-                        .setAction("agent.VOICE")
+                        .setAction("agent.SESSION")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     runCatching { service.startActivity(intent) }
                         .onFailure { notifyUser("Open Agent for task progress.") }

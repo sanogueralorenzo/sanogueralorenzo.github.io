@@ -3,7 +3,6 @@ package com.sanogueralorenzo.voice.account
 import android.content.Context
 import com.sanogueralorenzo.voice.network.Http
 import com.sanogueralorenzo.voice.network.HttpError
-import com.sanogueralorenzo.voice.dictation.Transcripts
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -40,7 +39,7 @@ data class AccountState(val active: String? = null)
 
 @Inject
 @SingleIn(AppScope::class)
-class ChatGptAccount(private val context: Context, private val history: Transcripts) {
+class ChatGptAccount(private val context: Context) {
     private val store by lazy { CredentialStore(context) }
     private val lock = Mutex()
     private val current = MutableStateFlow(AccountState())
@@ -91,7 +90,7 @@ class ChatGptAccount(private val context: Context, private val history: Transcri
     internal suspend fun authorization(rejected: Authorization? = null): Authorization = withContext(Dispatchers.IO) {
         lock.withLock {
             val data = store.load()
-            val account = data.activeAccount() ?: throw SignInError("Sign in to ChatGPT in Voice.")
+            val account = data.activeAccount() ?: throw SignInError("Sign in to ChatGPT in Agent.")
             val tokens = account.getJSONObject("tokens")
             val access = tokens.getString("access_token")
             val workspace = account.optString("workspace")
@@ -107,7 +106,7 @@ class ChatGptAccount(private val context: Context, private val history: Transcri
                 } catch (error: HttpError) {
                     if (error.status !in listOf(400, 401, 403)) throw error
                     clearSession()
-                    throw SignInError("Sign in to ChatGPT again in Voice.")
+                    throw SignInError("Sign in to ChatGPT again in Agent.")
                 }
                 if (updated.optString("refresh_token").isBlank()) {
                     updated.put("refresh_token", tokens.getString("refresh_token"))
@@ -124,7 +123,6 @@ class ChatGptAccount(private val context: Context, private val history: Transcri
 
     private fun clearSession() {
         store.clear()
-        history.enable(false)
         current.value = AccountState()
     }
 

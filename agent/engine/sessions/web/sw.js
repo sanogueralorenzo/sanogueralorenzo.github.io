@@ -27,26 +27,26 @@ self.addEventListener('fetch', e => {
   }
 })
 self.addEventListener('push', (event) => {
-  const { status, title, id } = event.data.json()
+  const { status, title, id, session } = event.data.json()
   event.waitUntil(
     self.registration.showNotification('Agent · ' + status, {
       body: title,
       icon: '/192.png',
       tag: id,
-      data: id,
+      data: { message: id, session },
     }),
   )
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const id = event.notification.data
+  const { message, session } = event.notification.data
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window' })
       if (windows.length) {
         const client = await windows[0].focus()
-        client.postMessage({ message: id })
-      } else await self.clients.openWindow('/?message=' + encodeURIComponent(id))
+        client.postMessage({ message, session })
+      } else await self.clients.openWindow('/?session=' + encodeURIComponent(session))
     })(),
   )
 })

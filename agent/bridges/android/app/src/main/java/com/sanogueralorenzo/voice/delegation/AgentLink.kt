@@ -30,7 +30,9 @@ class AgentLink(private val context: Context, private val api: VoiceApi) {
     val state = current.asStateFlow()
     internal var host: Host? = null
         private set
-    internal val alerts = Alerts(context)
+    private val alerts = Alerts(context)
+
+    internal fun refreshAlerts() = alerts.attach(host)
 
     init {
         scope.launch {
@@ -65,7 +67,6 @@ class AgentLink(private val context: Context, private val api: VoiceApi) {
 
     fun forget() {
         if (current.value.busy) return
-        alerts.enable(false)
         alerts.attach(null)
         host?.let { android.webkit.WebStorage.getInstance().deleteOrigin(it.origin) }
         host = null

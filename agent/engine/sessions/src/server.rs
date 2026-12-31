@@ -292,10 +292,13 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
     }
     let response = match input.action {
         #[cfg(feature = "browser")]
-        Action::Notifications => Json(host.access.push_settings(&device)?).into_response(),
+        Action::Notifications => Json(host.access.push_settings()?).into_response(),
         #[cfg(feature = "browser")]
         Action::Subscribe => {
-            host.access.subscribe(&mut device, input.subscription)?;
+            host.access.subscribe(
+                &mut device,
+                input.subscription.context("Missing subscription.")?,
+            )?;
             Json(Reply::Empty {}).into_response()
         }
         Action::File | Action::OpenFile => {

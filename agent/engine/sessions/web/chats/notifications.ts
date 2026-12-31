@@ -1,61 +1,44 @@
-import { Bell, BellOff } from 'lucide'
 import { api } from '../connection'
-import { button, el, icon, toast } from '../ui'
+import { toast } from '../ui'
 
 export function notifications() {
-  if (!('Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator)) {
-    return el(
-      'p',
-      '',
-      'Notifications require a supported browser. On iPhone or iPad, add Agent to your Home Screen and open it there.',
-    )
-  }
-  let enabled = false
-  let publicKey: string
-  const toggle = button('Notifications', async () => {
-    if (!enabled && (await Notification.requestPermission()) !== 'granted') {
-      throw Error('Allow notifications for Agent in your browser settings.')
-    }
-    const { pushManager } = await navigator.serviceWorker.ready
-    const sub = await pushManager.getSubscription()
-    if (enabled) {
-      await api('subscribe')
-      await sub?.unsubscribe()
-    } else {
-      const subscription =
-        sub ||
-        (await pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: Uint8Array.from(
-            atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')),
-            (c) => c.charCodeAt(0),
-          ),
-        }))
+  if (!('Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator)) return
+  let updating = false
+
+  async function sync() {
+    if (updating || !localStorage.device || Notification.permission !== 'granted') return
+    updating = true
+    try {
+      const { publicKey } = await api('notifications')
+      const { pushManager } = await navigator.serviceWorker.ready
+      const key = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+      let subscription = await pushManager.getSubscription()
+      const current = subscription?.options.applicationServerKey
+      if (subscription && current && new Uint8Array(current).toString() !== key.toString()) {
+        await subscription.unsubscribe()
+        subscription = null
+      }
+      subscription ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
       await api('subscribe', { subscription })
+    } catch (error) {
+      if (navigator.onLine) toast(error)
+    } finally {
+      updating = false
     }
-    show(!enabled)
-  })
-  function show(value: boolean) {
-    enabled = value
-    const name = enabled ? 'Turn off notifications' : 'Turn on notifications'
-    icon(toggle, name, enabled ? BellOff : Bell)
-    toggle.append(name)
-    toggle.disabled = false
   }
-  toggle.disabled = true
-  void Promise.all([
-    api('notifications'),
-    Notification.permission === 'granted'
-      ? navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription())
-      : null,
-  ])
-    .then(([settings, sub]) => {
-      publicKey = settings.publicKey
-      show(!!sub && settings.enabled)
-    })
-    .catch((err) => {
-      toggle.textContent = 'Notifications unavailable'
-      toast(err)
-    })
-  return toggle
+
+  if (Notification.permission === 'default') {
+    const ask = async (event: Event) => {
+      if (!event.isTrusted || event.target instanceof Element && event.target.closest('#mic, input[type=file]')) return
+      document.removeEventListener('click', ask)
+      document.removeEventListener('keydown', ask)
+      if (Notification.permission === 'default') await Notification.requestPermission().catch(() => {})
+      void sync()
+    }
+    document.addEventListener('click', ask)
+    document.addEventListener('keydown', ask)
+  }
+  window.addEventListener('online', sync)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void sync() })
+  void sync()
 }

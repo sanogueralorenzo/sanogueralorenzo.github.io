@@ -23,7 +23,7 @@ agent pair
 
 Open the single-use link within five minutes. Paired devices can read local Codex and Claude Code histories and use your CLI permissions in the original working folders. Run `agent pair revoke` to disconnect all devices.
 
-Start Agent manually after each reboot. Use `agent status` and `agent stop` to manage the host. Restart after installing a build. Tabs with unsent drafts defer automatic updates. Reloading clears drafts, attachments and transcript history and interrupts calls and recordings.
+Start Agent manually after each reboot. Use `agent status` and `agent stop` to manage the host. Restart after installing a build. Tabs with unsent drafts defer automatic updates. Reloading clears drafts and attachments and interrupts calls and recordings.
 
 ## Phone access
 
@@ -31,7 +31,7 @@ Connect both devices to the same tailnet with MagicDNS and HTTPS enabled. Stop t
 
 With `--tailscale`, Agent stays available at http://127.0.0.1:4188/ while Tailscale is offline and retries phone access until you run `agent stop`. Plain `agent start` runs locally only.
 
-Enable result and approval notifications in **Settings** on each device. On iPhone or iPad, open Agent from the Home Screen first.
+Allow notifications when the browser asks after pairing to receive approvals and results. On iPhone or iPad, open Agent from the Home Screen first.
 
 ## Projects and providers
 

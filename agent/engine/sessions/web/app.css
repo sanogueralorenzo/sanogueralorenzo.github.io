@@ -12,5 +12,3 @@
     padding-block: 4px calc(4px + env(safe-area-inset-bottom));
   }
 }
-
-.transcription { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }

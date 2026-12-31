@@ -1,34 +1,26 @@
 import WebKit
 
 @MainActor
-final class SessionView: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+final class SessionView: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let browser: WKWebView
     private let host: SessionHost
-    private let remember: (String) -> Void
     private var pending: String?
 
-    init(host: SessionHost, remember: @escaping (String) -> Void) {
+    init(host: SessionHost) {
         self.host = host
-        self.remember = remember
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         let script = "if(location.origin==='\(host.url.absoluteString)')window.agentToken='\(host.token)'"
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         browser = WKWebView(frame: .zero, configuration: config)
         super.init()
-        config.userContentController.add(self, name: "transcript")
         browser.navigationDelegate = self
         browser.uiDelegate = self
         browser.load(URLRequest(url: host.url))
     }
 
     func close() {
-        browser.configuration.userContentController.removeScriptMessageHandler(forName: "transcript")
         browser.stopLoading()
-    }
-
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        if message.frameInfo.isMainFrame, let text = message.body as? String { remember(text) }
     }
 
     func open(_ session: String) {

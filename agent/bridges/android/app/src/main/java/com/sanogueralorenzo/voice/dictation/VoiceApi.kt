@@ -43,7 +43,7 @@ internal object NativeVoice {
 
 @Inject
 @SingleIn(AppScope::class)
-class VoiceApi(private val account: ChatGptAccount, private val history: Transcripts) {
+class VoiceApi(private val account: ChatGptAccount) {
     suspend fun transcribe(audio: ByteArray, shorten: Boolean): String = try {
         recognize(audio, shorten)
     } finally {
@@ -63,6 +63,6 @@ class VoiceApi(private val account: ChatGptAccount, private val history: Transcr
         val status = result.optInt("status")
         if (status != 0) throw HttpError(status)
         if (result.has("error")) throw DictationError(result.getString("error"))
-        result.getString("text").also(history::remember)
+        result.getString("text")
     }
 }

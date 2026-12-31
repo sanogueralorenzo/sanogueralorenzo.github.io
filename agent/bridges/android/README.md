@@ -7,16 +7,14 @@ rustup target add aarch64-linux-android x86_64-linux-android
 ./gradlew :app:installDebug
 ```
 
-## Voice
+## Keyboard dictation
 
-Choose **Continue with ChatGPT**, sign in on this phone and allow microphone access. Tap **Record** and choose **Dictate** or **Shorten**. Both work without a computer, pairing, Tailscale or Accessibility.
+In **Settings**, choose **Continue with ChatGPT**, allow microphone access and enable Agent under Android Accessibility. Use **Mic position** to align the overlay with the keyboard mic. No computer, pairing or Tailscale is needed.
 
-For keyboard dictation, enable Agent under Android Accessibility. In Agent, use **Settings → Mic position** to align the control with the keyboard mic. Tap to record and speak when five dots appear. Tap again to insert, hold to shorten, or close the keyboard to discard.
-
-Audio goes to OpenAI and shortening sends the transcript separately. Field contents stay on the phone. History starts off. Enable it in **Settings** to keep up to 50 transcripts in memory. Stopping Agent clears the transcripts. Sign-in, pairing, mic position, swipe, alerts and the history preference survive restarts.
+Tap the keyboard mic and speak when five dots appear. Tap again to insert, hold to shorten or close the keyboard to discard. Audio goes to OpenAI. Shortening sends the transcript separately. Field contents stay on the phone.
 
 ## Sessions
 
-Set up the [optional CLI host](../cli#android-host). In **Sessions**, choose **Pair Agent**, paste the private code and allow local network access if prompted. Pairing enables [chat controls](../web/USAGE.md) without signing into Voice. **Settings** lets you forget the computer or enable alerts while the app is connected.
+Set up the [CLI host](../cli#android-host). In **Sessions**, choose **Pair Agent**, paste the private code and allow local network access if prompted. You can use [chat controls](../web/USAGE.md) without signing into Voice. Allow notifications for approvals and results while connected. To unpair, use **Settings → Forget computer**.
 
-Choose **Record → Delegate** to start a task. To launch Voice from Android, select Agent as your digital assistant where supported. You can also enable **Swipe up** in Settings and swipe up from the keyboard mic during a recording. The task opens in Sessions for approvals, progress and follow-ups.
+Once paired, swipe up from the keyboard mic during a recording to send a task. Sessions opens for approvals, progress and follow-ups. Selecting Agent as your Android assistant also opens Sessions.

@@ -2,24 +2,17 @@ interface Android {
   prepare(id: string, content: string, mime: string, shorten: boolean): void
   subscribe(id: string): void
   cancel(id: string): void
-  remember(text: string): void
 }
 
 const platform = window as Window & {
   AgentAndroid?: Android
   agentToken?: string
   agentUpdate?: (id: string, status: number, line: string | null) => void
-  webkit?: { messageHandlers?: { transcript?: { postMessage(text: string): void } } }
 }
 
 export const android = platform.AgentAndroid
 export const desktop = platform.agentToken
 export const native = !!(android || desktop)
-
-export function rememberNative(text: string) {
-  android?.remember(text)
-  platform.webkit?.messageHandlers?.transcript?.postMessage(text)
-}
 
 const streams = new Map<string, ReadableStreamDefaultController<Uint8Array>>()
 if (android) platform.agentUpdate = (id, status, line) => {

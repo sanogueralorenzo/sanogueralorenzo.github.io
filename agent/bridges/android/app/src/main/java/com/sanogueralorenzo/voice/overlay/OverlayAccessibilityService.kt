@@ -30,7 +30,7 @@ class OverlayAccessibilityService : AccessibilityService() {
     private val updates = Channel<Unit>(Channel.CONFLATED)
     private var hideJob: Job? = null
     private val dictation by lazy {
-        OverlayDictation(this, graph.voiceApi, graph.agentLink, repository, scope, ::update)
+        OverlayDictation(this, graph.voiceApi, graph.agentLink, scope, ::update)
     }
     private val overlay by lazy { KeyboardOverlay(this, dictation) }
 
@@ -50,7 +50,7 @@ class OverlayAccessibilityService : AccessibilityService() {
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                Toast.makeText(this@OverlayAccessibilityService, "Open Voice to check your saved account.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@OverlayAccessibilityService, "Open Agent to check your saved account.", Toast.LENGTH_SHORT).show()
             }
             combine(repository.livePositions, graph.account.state) { value, account ->
                 value.takeIf { account.active != null }
