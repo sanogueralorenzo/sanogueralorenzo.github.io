@@ -131,7 +131,7 @@ async fn resolve(host: &Host, row: &Exchange, target: &str) -> Result<PathBuf> {
     let allowed = [
         "mp4", "m4v", "webm", "mov", "mkv", "3gp", "ogv", "mp3", "wav", "m4a", "ogg", "aac",
         "flac", "opus", "oga", "weba", "png", "jpg", "jpeg", "webp", "gif", "avif", "bmp", "apng",
-        "jfif", "svg", "pdf", "txt", "docx", "xlsx", "pptx", "csv", "md",
+        "jfif", "svg", "pdf", "txt", "docx", "xlsx", "pptx", "csv", "md", "html", "htm",
     ];
     ensure!(
         allowed.contains(&ext.as_str()),
@@ -149,6 +149,12 @@ async fn resolve(host: &Host, row: &Exchange, target: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
+fn html(path: &Path) -> bool {
+    path.extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"))
+}
+
 impl Files {
     pub async fn prepare(
         &self,
@@ -161,6 +167,7 @@ impl Files {
         let path = resolve(host, row, &input.text).await?;
         ensure!(device.allowed(), "Device disconnected.");
         if input.action == Action::OpenFile {
+            ensure!(!html(&path), "Preview this page in Agent.");
             ensure!(local, "Open this file from the host browser.");
             ensure!(
                 fs::metadata(&path).await?.permissions().mode() & 0o111 == 0,
@@ -175,6 +182,13 @@ impl Files {
             ensure!(status.success(), "No application could open this file.");
             return Ok(Reply::Empty {});
         }
+        let size = tokio::time::timeout(Duration::from_secs(8), fs::File::open(&path))
+            .await
+            .context("File access timed out. Check for a permission prompt on the host.")?
+            .context("Agent could not read this file. Check folder permissions on the host.")?
+            .metadata()
+            .await?
+            .len();
         let file = path.file_name().context("Missing file name.")?;
         let name = Path::new(&row.file);
         let name = if input.text.is_empty() && name.extension() == path.extension() {
@@ -188,7 +202,7 @@ impl Files {
             name: name.to_string_lossy().into_owned(),
             local,
             mac: cfg!(target_os = "macos"),
-            size: fs::metadata(&path).await?.len(),
+            size,
         };
         let mut grants = self.0.lock();
         grants.retain(|_, g| g.created.elapsed() < LIFE);
@@ -222,11 +236,25 @@ impl Files {
             fs::canonicalize(&path).await.as_ref().ok() == Some(&path),
             Missing("File unavailable.")
         );
+        let preview = html(&path) && req.uri().query() == Some("preview");
         let mut response = ServeFile::new(path).try_call(req).await?.into_response();
         let headers = response.headers_mut();
+        let policy = if preview {
+            headers.insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("text/html; charset=utf-8"),
+            );
+            headers.insert(
+                header::X_FRAME_OPTIONS,
+                HeaderValue::from_static("SAMEORIGIN"),
+            );
+            "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+        } else {
+            "default-src 'none'; sandbox"
+        };
         headers.insert(
             header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static("default-src 'none'; sandbox"),
+            HeaderValue::from_static(policy),
         );
         headers.insert(
             "cross-origin-resource-policy",

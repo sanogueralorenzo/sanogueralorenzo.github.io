@@ -7,15 +7,16 @@ export function previousReply(row: Row, prior?: Row) {
   const container = el('div', 'prior-reply')
   function show(reply: Row) {
     if (!reply.answer || reply.session !== row.session) return
-    const answer = markdown(reply.answer, reply.id)
-    for (const media of answer.querySelectorAll('.inline-media')) media.remove()
-    if (!answer.textContent.trim()) return
     const details = el('details')
     const summary = el('summary')
     summary.ariaDescription = 'Previous reply'
-    const preview = el('span', 'reply-preview', previewText(reply.answer, 512))
+    const preview = el('span', 'reply-preview', previewText(reply.answer, 512) || 'Previous reply')
     summary.append(preview, el('span', '', 'Collapse reply'))
-    details.append(summary, answer)
+    details.append(summary)
+    details.ontoggle = () => {
+      if (details.open) details.append(markdown(reply.answer, reply.id))
+      else details.replaceChildren(summary)
+    }
     container.replaceChildren(details)
   }
   async function load() {

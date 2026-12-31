@@ -21,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +39,8 @@ import org.json.JSONObject
 private class Transport(
     private val context: Context,
     private val host: Host,
-    private val onDialog: (Boolean) -> Unit
+    private val onDialog: (Boolean) -> Unit,
+    private val onPreview: (HtmlPreview) -> Unit
 ) : WebViewClient() {
     private val calls = ConcurrentHashMap<String, Call>()
     private val policy = "default-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob: https:; object-src 'none'; frame-src 'none'; base-uri 'none'"
@@ -47,6 +49,12 @@ private class Transport(
     @JavascriptInterface
     fun dialog(open: Boolean) {
         browser.post { onDialog(open) }
+    }
+
+    @JavascriptInterface
+    fun preview(name: String, html: String) {
+        val page = HtmlPreview(name, Base64.encodeToString(html.encodeToByteArray(), Base64.NO_WRAP))
+        browser.post { onPreview(page) }
     }
 
     @JavascriptInterface
@@ -176,7 +184,9 @@ internal fun rememberSessions(
 ): WebView {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val transport = remember(host) { Transport(context, host, onDialog) }
+    val preview = remember(host) { mutableStateOf<HtmlPreview?>(null) }
+    val transport = remember(host) { Transport(context, host, onDialog) { preview.value = it } }
+    preview.value?.let { PreviewDialog(it) { preview.value = null } }
     val prompts = remember(host) { Prompts() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
         prompts.upload?.onReceiveValue(it.takeIf { files -> files.isNotEmpty() }?.toTypedArray())

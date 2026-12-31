@@ -62,6 +62,27 @@
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+.file-preview[open] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: var(--screen);
+  max-height: none;
+  margin: 0;
+  padding-top: env(safe-area-inset-top);
+  border: 0;
+  border-radius: 0;
+}
+.file-preview h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-preview iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
 .full-image:popover-open {
   position: fixed;
   inset: 0;

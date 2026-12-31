@@ -1,5 +1,6 @@
 interface Android {
   dialog(open: boolean): void
+  preview(name: string, html: string): void
   prepare(id: string, content: string, mime: string, shorten: boolean): void
   subscribe(id: string): void
   cancel(id: string): void

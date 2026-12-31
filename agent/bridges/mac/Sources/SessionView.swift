@@ -40,7 +40,13 @@ final class SessionView: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
-        if url.scheme == host.url.scheme && url.host == host.url.host && url.port == host.url.port {
+        let local = url.scheme == host.url.scheme && url.host == host.url.host && url.port == host.url.port
+        if action.targetFrame?.isMainFrame == false {
+            let preview = local && url.path.hasPrefix("/files/") && url.query == "preview"
+            decisionHandler(preview ? .allow : .cancel)
+            return
+        }
+        if local {
             if action.shouldPerformDownload || url.path.hasPrefix("/files/") { decisionHandler(.download) }
             else { decisionHandler(url.path == "/" || url.path.isEmpty ? .allow : .cancel) }
             return
