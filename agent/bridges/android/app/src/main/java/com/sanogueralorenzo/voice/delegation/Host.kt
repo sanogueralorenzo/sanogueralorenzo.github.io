@@ -44,6 +44,10 @@ internal class Host(pairing: String) {
         val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
         client = OkHttpClient.Builder()
             .sslSocketFactory(tls.socketFactory, trust)
+            .addNetworkInterceptor { chain ->
+                chain.connection()?.socket()?.tcpNoDelay = true
+                chain.proceed(chain.request())
+            }
             .readTimeout(100, TimeUnit.SECONDS)
             .followRedirects(false)
             .retryOnConnectionFailure(false)

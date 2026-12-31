@@ -56,13 +56,14 @@ pub async fn serve() -> Result<()> {
         File::open(store.dir.join(FILE)).context("Run agent-run pair IP:PORT first.")?,
     )?;
     let provider = tokio_rustls::rustls::crypto::aws_lc_rs::default_provider();
-    let tls = ServerConfig::builder_with_provider(Arc::new(provider))
+    let mut tls = ServerConfig::builder_with_provider(Arc::new(provider))
         .with_safe_default_protocol_versions()?
         .with_no_client_auth()
         .with_single_cert(
             vec![CertificateDer::from(STANDARD.decode(pairing.certificate)?)],
             PrivatePkcs8KeyDer::from(STANDARD.decode(pairing.key)?).into(),
         )?;
+    tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
     let home = std::env::home_dir().context("Missing home directory.")?;
     let host = Host::native(home, &pairing.token)?;
     let config = RustlsConfig::from_config(Arc::new(tls));
