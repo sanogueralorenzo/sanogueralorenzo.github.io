@@ -142,13 +142,15 @@ body:has(#jump[hidden]) main {
   -webkit-box-orient: vertical;
   overflow: hidden;
   max-height: 2lh;
-  margin: -5px 0 6px;
   font-weight: 400;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.compact .reply-preview {
+  margin: -5px 0 6px;
+}
 .compact .project-info,
-.reply-preview {
+.compact .reply-preview {
   color: color-mix(in srgb, var(--sub) 65%, var(--ink));
 }
 .source:has(.unread-dot) + .reply-preview {
@@ -164,6 +166,16 @@ body:has(#jump[hidden]) main {
   padding: 5px 0;
   color: var(--sub);
   font-size: var(--label);
+}
+.prior-reply summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--hit);
+  cursor: pointer;
+}
+.prior-reply details:not([open]) summary > :last-child,
+.prior-reply details[open] .reply-preview {
+  display: none;
 }
 .pending {
   height: 3lh;

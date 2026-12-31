@@ -1,7 +1,7 @@
 import type { Row } from '../chats/types'
 import { api } from '../connection'
 import { button, el } from '../ui'
-import { markdown } from './format'
+import { markdown, previewText } from './format'
 
 export function previousReply(row: Row, prior?: Row) {
   const container = el('div', 'prior-reply')
@@ -9,7 +9,14 @@ export function previousReply(row: Row, prior?: Row) {
     if (!reply.answer || reply.session !== row.session) return
     const answer = markdown(reply.answer, reply.id)
     for (const media of answer.querySelectorAll('.inline-media')) media.remove()
-    if (answer.textContent.trim()) container.replaceChildren(answer)
+    if (!answer.textContent.trim()) return
+    const details = el('details')
+    const summary = el('summary')
+    summary.ariaDescription = 'Previous reply'
+    const preview = el('span', 'reply-preview', previewText(reply.answer, 512))
+    summary.append(preview, el('span', '', 'Collapse reply'))
+    details.append(summary, answer)
+    container.replaceChildren(details)
   }
   async function load() {
     try {
