@@ -31,7 +31,7 @@ main {
   font-size: 0.9375rem;
 }
 #timeline .compact:has(> .read) {
-  padding-block: 3px;
+  padding-block: 3px 4px;
   opacity: var(--read-opacity, 0.38);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -61,20 +61,10 @@ body:has(#jump:not([hidden])),
 #timeline .source:not(.read) {
   margin-bottom: -2px;
 }
-#timeline .source.read {
-  display: grid;
-  grid-template-columns: var(--hit) 1fr var(--hit);
-  margin-inline: -10px;
-}
 #timeline .card-title {
   flex: 1;
   justify-content: flex-start;
   background: transparent;
-}
-#timeline .read .card-title {
-  grid-column: 2;
-  margin-right: 0;
-  justify-content: center;
 }
 .bubble.current {
   background: light-dark(#f3f8ff, #152133);
