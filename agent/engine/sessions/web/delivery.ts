@@ -11,17 +11,16 @@ export async function sharedFile(file: File) {
 }
 
 export function uncertainDelivery(error: unknown) {
-  return error instanceof TypeError || error instanceof DOMException ||
+  return error instanceof TypeError || error instanceof DOMException || error instanceof SyntaxError ||
     (error instanceof Error && error.message.startsWith('Delivery unconfirmed'))
 }
 
-export async function deliver(fields: object, id = crypto.randomUUID() as string) {
+export async function deliver(fields: object, id: string = crypto.randomUUID(), signal?: AbortSignal) {
   const body = { ...fields, request: id }
   try {
-    return await api('send', body)
+    return await api('send', body, signal)
   } catch (e) {
-    if (e instanceof TypeError || e instanceof DOMException)
-      return await api('receipt', { request: id })
-    throw e
+    if (!uncertainDelivery(e) || signal?.aborted) throw e
+    return api('receipt', { request: id }, AbortSignal.timeout(2000))
   }
 }

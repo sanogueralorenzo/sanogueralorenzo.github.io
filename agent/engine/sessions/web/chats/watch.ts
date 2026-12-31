@@ -31,7 +31,7 @@ function selection() {
   return { session: route ? '' : session }
 }
 
-export function watch(update: (changes: Updates) => void) {
+export function watch(update: (changes: Updates) => void, follow: (session: string) => void) {
   const banner = $('#status')
   function status(value: string) {
     if (banner.textContent === value) return
@@ -46,7 +46,8 @@ export function watch(update: (changes: Updates) => void) {
     connection = undefined
     clearTimeout(retry)
   }
-  async function connect() {
+  const connect = () => subscribe(false)
+  async function subscribe(select: boolean) {
     sleep()
     if (document.hidden || !navigator.onLine) return
     const target = selection()
@@ -59,7 +60,7 @@ export function watch(update: (changes: Updates) => void) {
     }
     try {
       heartbeat()
-      const response = await post('watch', target, active.signal)
+      const response = await post('watch', { ...target, select }, active.signal)
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
       if (version && version !== document.documentElement.dataset.version) {
@@ -69,8 +70,12 @@ export function watch(update: (changes: Updates) => void) {
           return
         }
       }
-      for await (const data of events<Updates>(response, heartbeat)) {
+      for await (const data of events<Updates | { selection: string }>(response, heartbeat)) {
         if (active.signal.aborted) return
+        if ('selection' in data) {
+          if (data.selection !== selection().session) follow(data.selection)
+          continue
+        }
         const transitions = archiveTransitions(data.timeline?.ids)
         if (transitions) await transitions
         if (active.signal.aborted) return
@@ -100,10 +105,10 @@ export function watch(update: (changes: Updates) => void) {
   })
   document.addEventListener('visibilitychange', connect)
   void connect()
-  return () => {
+  return (select = false) => {
     const { session } = selection()
     if (session !== undefined && connection?.session === session) return
     tries = 0
-    void connect()
+    void subscribe(select)
   }
 }

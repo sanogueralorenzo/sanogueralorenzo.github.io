@@ -6,7 +6,7 @@ use super::{
     timeline::{Timeline, Window, timeline},
     viewing::View,
 };
-use crate::server::Host;
+use crate::server::{Host, selection::Selection};
 use agent_engine::{Goal, PAGE, Queued, State, Store};
 use anyhow::Result;
 use futures_util::Stream;
@@ -171,14 +171,32 @@ impl Host {
     pub fn updates(
         self: Arc<Self>,
         session: Option<String>,
+        select: bool,
     ) -> impl Stream<Item = Result<String>> + Send + 'static {
         let mut changes = self.engine.changes();
+        let mut selections = self.selections.subscribe();
+        let choice = session
+            .clone()
+            .filter(|s| select && !s.is_empty())
+            .map(Selection::new);
         async_stream::try_stream! {
             let _history = self.engine.watch_history();
             let host = self.clone();
             tokio::spawn(async move { host.engine.refresh_all_pins().await; });
             self.engine.recent().await;
-            let mut view = View::select(&self.engine, session.as_deref()).await;
+            let latest = selections.borrow().clone();
+            let shared = (!latest.session.is_empty()).then_some(latest.session.as_str());
+            let mut view = View::select(&self.engine, session.as_deref().or(shared)).await;
+            if session.is_none() && matches!(view, View::Unavailable) {
+                view = View::Latest;
+            }
+            if let Some(choice) = choice {
+                if matches!(view, View::Open(_)) {
+                    self.selections.publish(choice);
+                }
+            } else if session.as_deref().is_some_and(|key| !key.is_empty()) {
+                selections.mark_changed();
+            }
             let mut cursor = Cursor::default();
             let mut heartbeat = interval(Duration::from_secs(45));
             loop {
@@ -196,6 +214,13 @@ impl Host {
                     heartbeat.reset();
                 }
                 tokio::select! {
+                    result = selections.changed() => {
+                        if result.is_err() { return; }
+                        let selection = selections.borrow_and_update().clone();
+                        if !selection.session.is_empty() && session.as_ref() != Some(&selection.session) {
+                            yield format!("{}\n", serde_json::json!({ "selection": selection.session }));
+                        }
+                    }
                     result = changes.changed() => if result.is_err() { return; },
                     _ = heartbeat.tick(), if cursor.active => yield "\n".into(),
                 }

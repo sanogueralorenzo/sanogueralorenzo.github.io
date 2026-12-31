@@ -1,4 +1,4 @@
-import { ArrowUp, Mic, Phone } from 'lucide'
+import { ArrowUp, Mic, Phone, X } from 'lucide'
 import { attachments, sharedDraft } from './attachments'
 import { bindInput } from './input'
 import { isActive, type Route, type Row, type Thread } from '../chats/types'
@@ -15,10 +15,17 @@ const mic = $<HTMLButtonElement>('#mic'),
   send = $<HTMLButtonElement>('#send')
 const files = attachments(refresh)
 export const attachmentBar = files.bar(() => voice('attach'))
-let targetChanged: () => void
+const failure = $('#send-failure')
+failure.append(button('Retry', submit), button('Dismiss error', () => {
+  currentDraft().failure = undefined
+  failure.hidden = true
+}, X))
+let targetChanged: (select?: boolean) => void
 let draftChanged: () => void
 function refresh() {
-  const { message, sending } = currentDraft()
+  const { message, sending, failure: error } = currentDraft()
+  failure.hidden = !error
+  if (error) $('#send-failure span').textContent = error
   send.hidden = !message.text.trim() && !message.file
   mic.hidden = !send.hidden
   send.disabled = !!sending
@@ -60,12 +67,12 @@ export function followChat(row?: Row, fallback?: Thread, defaultProvider?: strin
 export function allChats() {
   openDraft({})
 }
-export function replyTo(session: string, { clearText = false, focus = matchMedia('(pointer: fine)').matches } = {}) {
+export function replyTo(session: string, { clearText = false, select = true, focus = matchMedia('(pointer: fine)').matches } = {}) {
   if (currentDraft().sending || $('#compose').hidden) return false
   if (clearText) currentDraft().edit({ text: '' })
   switchDraft({ session })
   showDraft()
-  targetChanged()
+  targetChanged(select)
   if (focus) text.focus({ preventScroll: true })
   return true
 }
@@ -83,22 +90,24 @@ async function submit() {
   const owner = currentDraft()
   const sent = owner.beginSend()
   if (!sent) return
-  refresh()
   const { text: prompt, file, route, session, request } = sent
   const fields = { text: prompt.trim(), route, session }
   try {
+    refresh()
     const shared = file ? await sharedFile(file) : undefined
-    const result = await deliver({ ...fields, shared }, request)
+    const result = await deliver({ ...fields, shared }, request, file ? undefined : AbortSignal.timeout(10000))
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
     if (owner.message.request !== request && result.route) return
     const visible = finishSend(owner, result.session || session, sent)
     if (!visible) return
     if (result.route) return newChat(result.route)
     showDraft()
-    targetChanged()
+    targetChanged(!!result.session && result.session !== session)
   } catch (e) {
-    toast(e)
-    if (!uncertainDelivery(e)) owner.clearRequest()
+    if (owner.message.request !== request) return toast(e)
+    const uncertain = uncertainDelivery(e)
+    const reason = e instanceof Error && e.message || 'Couldn’t send.'
+    owner.fail(uncertain ? 'Delivery unconfirmed.' : reason, uncertain)
   } finally {
     if (owner.sending) {
       owner.sending = undefined
@@ -121,7 +130,7 @@ async function voice(mode: Mode) {
       route: owner.message.route,
       onStart(session) {
         owner.bindSession(session)
-        targetChanged()
+        targetChanged(true)
       },
     } : { mode }, recordingChanged)
     if (!result) return
@@ -135,7 +144,7 @@ async function voice(mode: Mode) {
     toast(error)
   }
 }
-export async function initComposer(share: string | null, onTarget: () => void, onDraft: () => void) {
+export async function initComposer(share: string | null, onTarget: (select?: boolean) => void, onDraft: () => void) {
   targetChanged = onTarget
   draftChanged = onDraft
   icon(mic, 'Dictate', Mic)

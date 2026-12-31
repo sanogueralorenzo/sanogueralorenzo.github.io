@@ -11,6 +11,20 @@
   border-radius: 27px;
   box-shadow: 0 3px 14px var(--lift);
 }
+#send-failure {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 0 18px;
+  font-size: var(--label);
+}
+#send-failure span {
+  flex: 1;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+  max-height: 5lh;
+  overflow: auto;
+}
 #dock:has(#queue-edit) #file {
   display: none;
 }

@@ -53,6 +53,7 @@ export async function post(action: string, data: object = {}, signal?: AbortSign
   })
   if (!res.ok) {
     if (res.status === 401 && !native && action !== 'pair') forget()
+    if (res.status >= 500 && (action === 'send' || action === 'receipt')) throw Error('Delivery unconfirmed.')
     throw Error((await res.json().catch(() => null))?.error || 'Could not reach Agent.')
   }
   return res

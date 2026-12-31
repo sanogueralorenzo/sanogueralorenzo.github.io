@@ -1,5 +1,5 @@
 import { historyDialog, openHistory, renderHistory } from '../conversation/history'
-import { currentDraft, hasDraft, selectedSession } from '../composer/drafts'
+import { currentDraft, hasDraft, selectedSession, unsent } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { destinationBar } from './suggestions'
 import { api } from '../connection'
@@ -106,7 +106,7 @@ export function startChats(params: URLSearchParams) {
       historyDialog.close()
       if (!hasDraft(previous.session)) {
         const last = feed.render(data, undefined, previous, false)
-        if (!last || !replyTo(last, { focus: false })) allChats()
+        if (!last || !replyTo(last, { focus: false, select: false })) allChats()
         return
       }
       toast('Chat archived on another device. Select a chat for your draft.')
@@ -147,10 +147,16 @@ export function startChats(params: URLSearchParams) {
     $('#transcript').replaceChildren()
   })
 
-  const subscribe = watch(render)
-  void initComposer(params.get('share'), () => {
+  const subscribe = watch(render, session => {
+    const draft = currentDraft()
+    if (document.hidden || requested || attention || draft.message.route || unsent(draft) ||
+        $('#compose').hidden ||
+        document.querySelector(':modal, :popover-open, #queue-edit, .hangup')) return
+    replyTo(session, { focus: false, select: false })
+  })
+  void initComposer(params.get('share'), select => {
     $('#transcript').replaceChildren()
-    if (!state.current || state.current.session !== selectedSession()) subscribe()
+    if (!state.current || state.current.session !== selectedSession()) subscribe(select)
     render({}, true)
   }, draftChanged).catch(toast)
 }

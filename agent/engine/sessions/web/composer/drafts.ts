@@ -12,6 +12,7 @@ class Draft {
   constructor(public message: Message) {}
   picking?: boolean
   sending?: string
+  failure?: string
   recording?: boolean
 
   get hasContent() {
@@ -19,6 +20,7 @@ class Draft {
   }
 
   edit(changes: Partial<Omit<Message, 'request'>>) {
+    this.failure = undefined
     this.message = { ...this.message, ...changes, request: undefined }
   }
 
@@ -26,8 +28,9 @@ class Draft {
     this.message = { ...this.message, session, route: undefined }
   }
 
-  clearRequest() {
-    this.message = { ...this.message, request: undefined }
+  fail(reason: string, uncertain: boolean) {
+    if (!uncertain) this.message = { ...this.message, request: undefined }
+    this.failure = reason
   }
 
   beginSend() {
@@ -35,6 +38,7 @@ class Draft {
     if (this.sending || (!text.trim() && !file)) return
     const request = this.message.request ?? crypto.randomUUID()
     const sent = { ...this.message, request } as const
+    this.failure = undefined
     this.message = sent
     this.sending = request
     return sent
@@ -60,7 +64,7 @@ export function selectedSession() {
   return draft.message.session
 }
 
-function unsent(d: Draft) {
+export function unsent(d: Draft) {
   return !!(d.hasContent || d.picking || d.recording || d.sending)
 }
 

@@ -53,7 +53,7 @@
 #suggestions > button {
   color: var(--sub);
 }
-#dock:has(#record:not([hidden]), #queue-edit) :is(#suggestions, #destination-bar) {
+#dock:has(#record:not([hidden]), #queue-edit) :is(#suggestions, #destination-bar, #send-failure) {
   display: none;
 }
 #sheet .defaults-heading {

@@ -4,6 +4,7 @@ mod feed;
 mod files;
 mod input;
 mod reply;
+mod selection;
 #[cfg(feature = "browser")]
 use crate::push;
 use crate::{Access, voice};
@@ -26,6 +27,7 @@ pub struct Host {
     pub engine: Arc<Engine>,
     pub access: Access,
     computer: String,
+    selections: selection::Selections,
 }
 
 impl Host {
@@ -53,6 +55,7 @@ impl Host {
             .unwrap_or_default()
             .to_owned();
         Ok(Arc::new(Self {
+            selections: selection::Selections::new(&access.storage.dir)?,
             engine,
             access,
             computer,
@@ -262,7 +265,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         .await;
     }
     if matches!(input.action, Action::Watch) {
-        let updates = host.clone().updates(input.session);
+        let updates = host.clone().updates(input.session, input.select);
         let mut connection = app.monitor.map(|connect| connect());
         let body = async_stream::stream! {
             tokio::pin!(updates);

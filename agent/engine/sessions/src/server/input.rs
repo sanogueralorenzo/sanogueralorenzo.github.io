@@ -6,6 +6,7 @@ use agent_engine::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -67,6 +68,8 @@ pub struct Input {
     pub since: u64,
     #[serde(default)]
     pub direct: bool,
+    #[serde(default)]
+    pub select: bool,
     pub session: Option<String>,
     pub settings: Option<ModelSettings>,
     pub change: Option<DefaultChange>,
@@ -162,7 +165,7 @@ impl Host {
         })
     }
 
-    pub async fn handle(&self, input: Input) -> Result<Reply> {
+    pub async fn handle(self: &Arc<Self>, input: Input) -> Result<Reply> {
         if matches!(
             input.action,
             Action::Send | Action::Delegate | Action::Receipt
@@ -188,8 +191,15 @@ impl Host {
             } else {
                 input.key
             };
-            let host = self.engine.clone();
-            tokio::spawn(async move { host.archive(&key, archive).await }).await??;
+            let host = self.clone();
+            tokio::spawn(async move {
+                host.engine.archive(&key, archive).await?;
+                if archive {
+                    host.selections.archived(&key);
+                }
+                Ok::<_, anyhow::Error>(())
+            })
+            .await??;
             return Ok(Reply::Empty {});
         }
         if input.action == Action::SetDefault {
