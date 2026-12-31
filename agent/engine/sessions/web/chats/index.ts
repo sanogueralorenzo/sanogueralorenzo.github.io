@@ -40,7 +40,7 @@ export function startChats(params: URLSearchParams) {
   historyDialog.addEventListener('close', feed.read)
   bindSessionLinks(read, feed.thread)
   const bar = destinationBar(read, feed.thread)
-  const renderNavigation = navigation(read, showChats, showSettings, bar.open)
+  const renderNavigation = navigation(read, showChats, showSettings)
 
   function draftChanged() {
     renderSending()

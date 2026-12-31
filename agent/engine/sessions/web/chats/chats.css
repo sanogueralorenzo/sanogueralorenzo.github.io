@@ -1,9 +1,5 @@
 #destination-bar {
-  display: flex;
-  --icon-size: var(--icon-small);
-}
-#destination-bar button {
-  flex: 1;
+  width: 100%;
   justify-content: flex-start;
   min-width: 0;
   padding: 6px 18px;
@@ -11,10 +7,6 @@
   border-radius: 24px;
   color: var(--sub);
   font-size: var(--meta);
-}
-#reveal-chat:not([hidden]) + #destination {
-  flex: none;
-  padding-left: 10px;
 }
 #destination-bar .provider-icon {
   width: 16px;
@@ -36,14 +28,8 @@
   margin-right: 8px;
   color: var(--sub);
 }
-#destination-bar svg {
-  margin-left: auto;
-}
-#destination-bar.in-view:has([aria-expanded=false]) {
+#destination-bar.in-view {
   display: none;
-}
-#destination[aria-expanded=false] svg {
-  rotate: 180deg;
 }
 #suggestions {
   display: flex;
@@ -186,11 +172,6 @@ dialog:has(.chat-list:not(.destinations)) {
   white-space: nowrap;
   font-size: var(--caption);
   color: var(--ink);
-}
-@container (width < 19em) {
-  .chat-tools:has(:nth-child(6 of :not([hidden]))) button {
-    flex-basis: 30%;
-  }
 }
 @container (width < 17.5em) {
   .chat-tools button {

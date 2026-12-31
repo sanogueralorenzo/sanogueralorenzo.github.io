@@ -16,7 +16,7 @@ export function bindSelection(neighbor: (card: Element, up: boolean) => Element 
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     if (event.target !== text && event.target !== document.body && event.target !== $('main')) return
     const session = selectedSession()
-    const ready = () => session && !hasDraft(session) && canCompose() && $('#destination').ariaExpanded !== 'true'
+    const ready = () => session && !hasDraft(session) && canCompose() && $('#suggestions').hidden
     if (!ready()) return
     const current = document.querySelector('#timeline .current')
     if (!current) return

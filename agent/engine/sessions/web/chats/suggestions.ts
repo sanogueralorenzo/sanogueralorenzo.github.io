@@ -1,7 +1,7 @@
-import { ChevronDown, Folder, SquarePen, createElement } from 'lucide'
+import { SquarePen } from 'lucide'
 import { api } from '../connection'
 import { revealCard } from '../conversation/scroll'
-import { changeProject, newChat, replyTo } from '../composer'
+import { changeProject, replyTo } from '../composer'
 import { currentDraft, destination } from '../composer/drafts'
 import { $, button, el, toast } from '../ui'
 import type { Card, Chat, Chats } from './types'
@@ -13,10 +13,7 @@ import { age } from './shortcuts'
 export function destinationBar(read: () => Chats, thread: (session?: string) => Card | undefined) {
   const input = $<HTMLTextAreaElement>('#compose textarea')
   const bar = $('#destination-bar')
-  const reveal = $('#reveal-chat')
-  const toggle = $('#destination')
   const list = $('#suggestions')
-  const chevron = createElement(ChevronDown)
   let catalog: Promise<Directory> | undefined
   let target: string | undefined
   let query = ''
@@ -39,7 +36,6 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
 
   function close() {
     list.hidden = true
-    toggle.ariaExpanded = 'false'
     list.replaceChildren()
     catalog = undefined
     index = -1
@@ -55,22 +51,14 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
   }
 
   function show(project: string, search?: string) {
-    const { destinations } = read()
-    if (!destinations) return
-    const { route, session } = currentDraft().message
+    const { session } = currentDraft().message
     const options = el('div', 'recents')
     list.replaceChildren(options)
-    if (query && !search) {
+    if (!search) {
       list.append(button('New chat in ' + projectLabel(project), () => {
         $<HTMLFormElement>('#composer').requestSubmit()
       }, SquarePen, true))
-    } else if (!search) {
-      list.append(button(route ? 'Change project or provider' : 'New chat…', () => {
-        close()
-        pickDestination(destinations, route ? changeProject : newChat)
-      }, route ? Folder : SquarePen, true))
     }
-    toggle.ariaExpanded = 'true'
     index = -1
     list.hidden = !!search
 
@@ -80,7 +68,7 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
       for (const chat of matches.slice(0, search ? 4 : 3)) {
         const item = threadButton(chat.key, search ? chat : { ...chat, project: '' }, () => {
           close()
-          replyTo(chat.key, { clearText: !!query, focus: true })
+          replyTo(chat.key, { clearText: true, focus: true })
         })
         if (!search && chat.updated) item.append(el('small', 'chat-meta', age(chat.updated)))
         options.append(item)
@@ -110,7 +98,7 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
   }
 
   input.addEventListener('keydown', event => {
-    if (event.isComposing || toggle.ariaExpanded !== 'true' || event.shiftKey || event.metaKey || event.ctrlKey) return
+    if (event.isComposing || !list.hasChildNodes() || event.shiftKey || event.metaKey || event.ctrlKey) return
     const items = list.querySelectorAll<HTMLButtonElement>('.thread-button')
     if (event.key === 'Escape') close()
     else if (event.key === 'Enter') {
@@ -127,18 +115,13 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     event.stopImmediatePropagation()
   }, true)
 
-  function open() {
-    if (query.startsWith('@')) return show('', query)
-    const project = query || toggle.dataset.project
-    if (!project) return toast('Waiting for Agent to connect.')
-    show(project)
-  }
-
-  reveal.onclick = () => {
+  bar.onclick = () => {
     close()
-    if (observedCard) revealCard(observedCard)
+    if (observedCard) return revealCard(observedCard)
+    const { destinations } = read()
+    const { message, sending } = currentDraft()
+    if (destinations && !message.session && !sending) pickDestination(destinations, changeProject)
   }
-  toggle.onclick = () => toggle.ariaExpanded === 'true' ? close() : open()
 
   function render() {
     const { current, destinations } = read()
@@ -151,24 +134,15 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     const title = session ? selected?.title || 'Untitled conversation' : 'New chat'
     const { icon, label } = providerBadge(provider, active.project)
     const name = el('span', 'thread-name', title)
-    reveal.hidden = !session
-    reveal.replaceChildren()
-    reveal.ariaLabel = reveal.title = 'Go to ' + title
-    toggle.replaceChildren(chevron)
-    toggle.dataset.project = active.project
-    toggle.ariaLabel = toggle.title = session ? 'Switch destination' : [label, title].join(' · ')
-    const heading = session ? reveal : toggle
-    heading.prepend(icon, el('span', 'destination-project', label), name)
+    bar.replaceChildren(icon, el('span', 'destination-project', label), name)
+    bar.ariaLabel = bar.title = session ? 'Go to ' + title : 'Choose project or provider for ' + label
     bar.hidden = !!session && !selected
     const key = destination(message)
-    const switched = key !== target
+    if (key === target) return
     target = key
-    if (switched) {
-      close()
-      query = ''
-    }
-    if (route && switched && !message.text && !message.file) show(route.project)
-    if (switched) suggest()
+    close()
+    query = ''
+    suggest()
   }
 
   function suggest() {
@@ -183,7 +157,7 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
       if (project) show(project)
       else if (next) show('', next)
       else close()
-    } else if (!next && (message.text || sending || message.file) && !list.hidden) close()
+    }
   }
-  return { render, suggest, open, trackSelection }
+  return { render, suggest, trackSelection }
 }

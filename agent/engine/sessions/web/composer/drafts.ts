@@ -84,7 +84,7 @@ export function newDrafts() {
 }
 
 export function changeRoute(route: Route) {
-  if (!draft.message.route || draft.sending) throw Error('Wait for the message to finish sending.')
+  if (draft.message.session || draft.sending) throw Error('Wait for the message to finish sending.')
   if (!unsent(draft)) return switchDraft({ route })
   if (parked.has(routeKey(route)))
     throw Error('That destination already has a draft. Open it in Chats.')

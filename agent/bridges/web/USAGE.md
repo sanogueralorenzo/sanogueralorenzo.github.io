@@ -12,8 +12,8 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 - Follow a Codex or Claude session link in a reply to select that chat in Agent. Your draft stays with the original chat.
 - Select a card to reply. Its outline marks the destination. With an empty composer, use ↑ and ↓ to select adjacent cards. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
 - Swipe left on a finished chat or select it and use the top-right archive button. Archiving the selected chat selects the last remaining card. Undo within five seconds to restore it, or use **Chats → Archived chats** later.
-- Choose **Search** in the four-square menu or press Cmd/Ctrl+K to find chats. Choose **Switch** to see recent chats or change project and provider. When the selected card is offscreen, tap its name above the composer to scroll back to it. Use the chevron beside the name to switch chats. Type `@title` to search.
-- **New chat** uses **Settings → New chat defaults** and keeps the feed visible. The conversation starts with your first message.
+- Choose **Search** in the four-square menu or press Cmd/Ctrl+K to find chats. When the selected card is offscreen, tap its name above the composer to scroll back to it. Type `@title` to search.
+- **New chat** uses **Settings → New chat defaults** and keeps the feed visible. Tap the new chat label above the composer to change the project or provider before sending.
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn.
 - Send `/goal` with an objective to set a goal or alone to check its status.
 - Attach one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. Remote media loads on request.
