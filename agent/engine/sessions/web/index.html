@@ -31,11 +31,6 @@
       </form>
     </section>
     <div id="toast" role="alert" hidden></div>
-    <header id="sessions" hidden>
-      <h1>Sessions</h1>
-      <button id="search" aria-keyshortcuts="Control+k Meta+k"></button>
-      <button id="switch-chat" popovertarget="chat-actions"></button>
-    </header>
     <main hidden tabindex="0">
       <section id="empty" hidden>
         <h1>What can I do for you?</h1>
@@ -55,7 +50,7 @@
         <form id="composer">
           <div id="file" hidden></div>
           <div id="compose" class="message-input">
-            <button type="button" id="open-history" aria-haspopup="dialog" hidden></button>
+            <button type="button" id="switch-chat" popovertarget="chat-actions" aria-keyshortcuts="Control+k Meta+k"></button>
             <textarea
               autocomplete="off"
               rows="1"

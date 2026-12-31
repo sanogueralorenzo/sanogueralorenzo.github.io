@@ -10,10 +10,10 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 
 - The latest request is at the bottom. Each chat shows its latest answer or progress. Scroll up for older chats in batches of 16.
 - Follow a Codex or Claude session link in a reply to select that chat in Agent. Your draft stays with the original chat.
-- Select a chat to read the full reply and mark it read. The blue row is your reply destination. With an empty composer, use ↑ and ↓ to switch chats. Tap the history icon or the selected title for prompts, earlier turns and progress details.
+- Select a chat to read the full reply and mark it read. The blue row is your reply destination. With an empty composer, use ↑ and ↓ to switch chats. Tap the selected chat’s title or history icon for prompts, earlier turns and progress details.
 - Swipe left on a finished chat or select it and use the top-right archive button. Archiving the selected chat selects the last remaining card. Undo within five seconds to restore it, or use **Search → Archived chats** later.
-- Tap the search icon or press Cmd/Ctrl+K to find chats. When the selected card is offscreen, tap its name above the composer to scroll back to it. Type `@title` to search.
-- Open chat actions at the top right for attachments, settings and **New chat**. A new chat uses **Settings → New chat defaults** and keeps the feed visible. Tap the new chat label above the composer to change the project or provider before sending.
+- Choose **Search** in the four-square menu beside the message field or press Cmd/Ctrl+K to find chats. When the selected card is offscreen, tap its name above the composer to scroll back to it. Type `@title` to search.
+- The same menu has attachments, settings and **New chat**. A new chat uses **Settings → New chat defaults** and keeps the feed visible. Tap the new chat label above the composer to change the project or provider before sending.
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn.
 - Send `/goal` with an objective to set a goal or alone to check its status.
 - Attach one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. Remote media loads on request.
@@ -24,6 +24,6 @@ Tap the microphone to dictate. The arrow sends the transcript. **Shorten and rev
 
 Swipe right on a card or hover over another card and click its microphone to select it and dictate. Only the dictation is sent. Your draft and attachment stay in the composer.
 
-Choose **Call** in chat actions for live voice. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
+Choose **Call** in the four-square menu for live voice. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
 
 Run `agent voice` for the latest Codex chat in the current folder or `agent voice <thread-id>` for a specific chat. Press Ctrl+C to hang up. CLI audio requires macOS 14+ with Xcode Command Line Tools or Linux with `pacat` (PulseAudio or PipeWire).

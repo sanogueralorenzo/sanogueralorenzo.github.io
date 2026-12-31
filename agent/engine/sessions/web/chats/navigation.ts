@@ -1,8 +1,7 @@
-import { ArrowLeft, Ellipsis, LayoutGrid, Paperclip, Search, Settings, SquarePen } from 'lucide'
+import { ArrowLeft, LayoutGrid, Paperclip, Search, Settings, SquarePen } from 'lucide'
 import type { Chats } from './types'
 import { attachmentBar, call, newChat } from '../composer'
 import { $, button, el, icon, toast } from '../ui'
-import { android } from '../native'
 import { isUnread } from './unread'
 import { currentDraft } from '../composer/drafts'
 
@@ -11,9 +10,7 @@ const menu = $('#chat-actions')
 
 export function navigation(read: () => Chats, openChats: () => void, openSettings: () => void) {
   const settings = button('Settings', openSettings, Settings, true)
-  const search = $('#search')
-  icon(search, 'Search chats', Search)
-  search.onclick = openChats
+  const search = button('Search', openChats, Search, true)
   const start = button('New chat', () => {
     const { destinations } = read()
     if (!destinations) return toast('Waiting for Agent to connect.')
@@ -30,9 +27,10 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
     attach.focus({ preventScroll: true })
   }, ArrowLeft)
   attachmentBar.prepend(back)
-  actions.append(start, attach, call, settings)
-  icon(switchChat, 'Chat actions', android ? LayoutGrid : Ellipsis)
+  actions.append(search, start, attach, call, settings)
+  icon(switchChat, 'Chats and actions', LayoutGrid)
   switchChat.onclick = event => {
+    search.autofocus = event.detail === 0
     if (event.detail && switchChat.matches(':focus-visible')) switchChat.blur()
   }
   menu.onbeforetoggle = event => {
@@ -44,7 +42,7 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
   }
   document.addEventListener('keydown', event => {
     if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return
-    if (document.querySelector(':modal') || !search.getClientRects().length) return
+    if (document.querySelector(':modal') || !switchChat.getClientRects().length) return
     event.preventDefault()
     menu.hidePopover()
     openChats()
@@ -55,8 +53,8 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
     const unread =
       rows.some(row => row.session !== selected?.session && isUnread(row)) ||
       pins.some(pin => pin.key !== selected?.session && isUnread(pin) && !rows.some(row => row.session === pin.key))
-    search.classList.toggle('unread', unread)
-    search.ariaDescription = unread ? 'Unread replies' : null
+    switchChat.classList.toggle('unread', unread)
+    switchChat.ariaDescription = unread ? 'Unread replies' : null
     start.hidden = !!currentDraft().message.route
   }
 }

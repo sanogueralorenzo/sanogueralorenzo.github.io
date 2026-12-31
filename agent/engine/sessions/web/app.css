@@ -4,35 +4,11 @@
 @import './chats/chats.css';
 @import './voice/voice.css';
 
-#sessions {
-  display: flex;
-  align-items: center;
-  flex: none;
-  width: min(100%, var(--width));
-  margin-inline: auto;
-  padding: 8px 12px 8px 20px;
-  border-bottom: 1px solid var(--edge);
+.android main {
+  scroll-padding-top: 56px;
 }
-#sessions h1 {
-  margin: 0 auto 0 0;
-  font-size: 1.45rem;
-  letter-spacing: -0.04em;
-}
-#sessions button {
-  width: var(--hit);
-  height: var(--hit);
-  color: var(--ink);
-}
-.android #sessions {
-  padding-right: 56px;
-}
-body:has(#compose[hidden]) #sessions button {
-  visibility: hidden;
-}
-@media (max-height: 360px) {
-  #sessions {
-    padding-block: 0;
-  }
+.android #conversation {
+  padding-top: 56px;
 }
 .short footer {
   padding-block: 4px;

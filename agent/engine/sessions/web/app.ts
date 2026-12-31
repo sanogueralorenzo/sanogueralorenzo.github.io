@@ -32,7 +32,7 @@ function start() {
     window.addEventListener('pageshow', fit)
     document.addEventListener('visibilitychange', fit)
   }
-  $('#sessions').hidden = $('main').hidden = $('footer').hidden = false
+  $('main').hidden = $('footer').hidden = false
   $('#pair').hidden = true
   startChats(params)
   if (!native) notifications()

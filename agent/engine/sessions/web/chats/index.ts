@@ -1,4 +1,3 @@
-import { History } from 'lucide'
 import { historyDialog, openHistory, renderHistory } from '../conversation/history'
 import { currentDraft, hasDraft, selectedSession } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
@@ -10,7 +9,7 @@ import { allChats, followChat, initComposer, replyTo } from '../composer'
 import { renderActivity } from '../conversation/activity'
 import { renderSending } from '../conversation'
 import { showReference } from '../conversation/prompt'
-import { $, dialog, icon, toast } from '../ui'
+import { $, dialog, toast } from '../ui'
 import { watch, type Updates } from './watch'
 import { openChats } from './directory'
 import { bindSessionLinks } from './links'
@@ -35,13 +34,9 @@ export function startChats(params: URLSearchParams) {
   let attention = params.get('message')
   let refreshList: (() => void) | undefined
   const read = () => state
-  const history = $('#open-history')
-  icon(history, 'Chat history', History)
-  const showHistory = () => {
+  const feed = timeline(() => {
     if (state.current) openHistory(state.current)
-  }
-  history.onclick = showHistory
-  const feed = timeline(showHistory)
+  })
   historyDialog.addEventListener('close', feed.read)
   bindSessionLinks(read, feed.thread)
   const bar = destinationBar(read, feed.thread)
@@ -132,7 +127,6 @@ export function startChats(params: URLSearchParams) {
     if (data.destinations) renderDefaults(data.destinations)
     if (directoryChanged) refreshList?.()
     if (changed || data.destinations) {
-      history.hidden = !current
       followChat(current, removed ? undefined : feed.thread(target), state.destinations?.provider)
       bar.render()
     }

@@ -1,4 +1,4 @@
-import { CornerUpLeft, Square, createElement } from 'lucide'
+import { History, Square } from 'lucide'
 import { projectLabel, providerBadge, threadName } from '../chats/labels'
 import { isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
@@ -50,7 +50,6 @@ export function showAccounts(cards: readonly Entry[]) {
 function heading(row: Card, title: HTMLElement, current: boolean) {
   const header = el('div', 'source')
   title.className = 'card-title'
-  if (current && title instanceof HTMLButtonElement) title.append(createElement(CornerUpLeft))
   title.append(threadName(row.title))
   if (!current && isUnread(row)) {
     const unread = el('span', 'unread-dot')
@@ -121,9 +120,8 @@ export function selectedCard(row: Card, openHistory: () => void) {
   const card = el('section', 'bubble current')
   card.dataset.session = row.session
   card.ariaCurrent = 'true'
-  const open = button('', openHistory)
+  const open = button('Chat history · ' + (row.title || projectLabel(row.project)), openHistory, History)
   open.ariaHasPopup = 'dialog'
-  open.title = 'Chat history · ' + (row.title || projectLabel(row.project))
   const header = heading(row, open, true)
   cardActions(card, header, row)
   card.append(header)
