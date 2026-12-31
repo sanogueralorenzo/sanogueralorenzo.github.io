@@ -39,7 +39,7 @@ main {
     transition: opacity var(--feedback);
   }
 }
-main.scrolling,
+body:has(#jump:not([hidden])),
 .compact:has(:focus-visible) {
   --read-opacity: 1;
 }
