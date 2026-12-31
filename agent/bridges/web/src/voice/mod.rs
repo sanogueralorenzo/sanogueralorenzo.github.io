@@ -1,4 +1,4 @@
-mod web;
+use agent_sessions::voice::{connecting, validate};
 
 use agent_engine::Realtime;
 use anyhow::{Context, Result, ensure};
@@ -13,21 +13,6 @@ use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     process::Command,
 };
-pub use web::web;
-
-async fn connecting<T>(setup: impl Future<Output = Result<T>>) -> Result<T> {
-    tokio::time::timeout(Duration::from_secs(30), setup)
-        .await
-        .context("Voice connection timed out.")?
-}
-
-fn validate(offer: &str) -> Result<()> {
-    ensure!(
-        offer.starts_with("v=0") && offer.len() <= 65536 && offer.contains("m=audio "),
-        "Invalid voice offer."
-    );
-    Ok(())
-}
 
 fn audio(dir: &Path) -> Command {
     #[cfg(target_os = "macos")]

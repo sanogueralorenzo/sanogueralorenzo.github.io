@@ -1,12 +1,8 @@
-mod access;
 mod mock;
-mod push;
-mod server;
 mod service;
 mod tailscale;
 mod voice;
-
-use access::Access;
+use agent_sessions::Access;
 use anyhow::{Context, Result, bail};
 use std::{env, process::ExitCode};
 
@@ -27,7 +23,7 @@ async fn main() -> Result<ExitCode> {
     let home = env::home_dir().context("Missing home directory.")?;
     match (command, option) {
         (Some("pair"), None | Some("--tailscale" | "revoke")) => {
-            Access::new(&home)?.print_link(option).await
+            service::print_link(&Access::new(&home)?, option).await
         }
         (Some(action @ ("start" | "stop" | "status")), None) => {
             return service::manage(&home, action, false);

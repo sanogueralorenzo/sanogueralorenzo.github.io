@@ -1,9 +1,10 @@
-use crate::{
+use crate::tailscale;
+use agent_sessions::{
     Access,
     server::{self, Host},
-    tailscale,
 };
 use anyhow::{Context, Result, bail};
+use qrcode::{QrCode, render::unicode};
 use rustix::process::{Pid, Signal, kill_process};
 use std::{
     env,
@@ -135,4 +136,27 @@ pub async fn serve(home: PathBuf, tailscale: bool) -> Result<()> {
         proxy.stop().await;
     }
     result
+}
+
+pub async fn print_link(access: &Access, target: Option<&str>) -> Result<()> {
+    match target {
+        Some("revoke") => {
+            access.revoke(None)?;
+            println!("All devices disconnected.");
+        }
+        _ => {
+            let origin = if target == Some("--tailscale") {
+                crate::tailscale::address().await?
+            } else {
+                "http://127.0.0.1:4188".into()
+            };
+            let link = format!("{origin}/#{}", access.invite()?);
+            println!(
+                "{}",
+                QrCode::new(&link)?.render::<unicode::Dense1x2>().build()
+            );
+            println!("Single use, expires in five minutes.\n{link}");
+        }
+    }
+    Ok(())
 }

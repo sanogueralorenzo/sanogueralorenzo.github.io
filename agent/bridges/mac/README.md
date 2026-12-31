@@ -1,0 +1,18 @@
+# Agent for Mac
+
+Build on macOS 14 or newer with Xcode Command Line Tools, stable Rust and Node.js 22+ with npm. For a sparse checkout include `agent/bridges/mac`, `agent/engine` and `voice`.
+
+Run `make` here and move `.build/Agent.app` to Applications. Quit Voice before opening Agent. The default signature is ad hoc. Rebuilding may require regranting permissions. To sign with your own identity use `make SIGN_IDENTITY="Apple Development"`.
+
+## Voice
+
+Install the [Codex CLI](https://developers.openai.com/codex/cli/), open Agent and sign in to ChatGPT. Allow microphone access. Allow Accessibility for global shortcuts and text insertion. Set the macOS Globe key to **Do Nothing** if it also triggers another action.
+
+- Tap **Fn** to record, then **Fn** again to insert or **Fn + Control** to shorten first. **Esc** cancels. Ordinary dictation pauses while the ChatGPT desktop app is open.
+- **Fn + Option** finishes a recording as a task. Press it twice to start and send a task without a text field. You can also choose **Record task** in Voice.
+
+Voice uses the personal Codex login in `~/.codex`. Recordings go to OpenAI. Shortening sends the transcript separately. Recordings stop after ten minutes. **Settings** can keep the last 50 transcripts in a private file on this Mac. History starts off. Turning it off deletes the file.
+
+## Sessions
+
+Follow [Session hosts](../../README.md#session-hosts) to enable local [chat controls](../web/USAGE.md) and delegation. The app starts its bundled Engine on loopback when needed. Neither a Web installation nor Agent CLI is required. Enable notifications in **Settings** to receive approvals and completion alerts while Sessions is connected.

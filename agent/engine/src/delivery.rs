@@ -22,6 +22,7 @@ pub enum Destination {
     Session(String),
     Latest,
     Shortcut(Option<String>),
+    Delegate,
 }
 
 pub struct SendMessage {
@@ -125,7 +126,9 @@ impl Engine {
         let text = input.text.trim();
         let (target, destination, text) = match &input.destination {
             Destination::New(route) => (Target::default(), Some(self.config.resolve(route)?), text),
-            Destination::Shortcut(_) if let Some((route, prompt)) = self.shortcut(text) => {
+            Destination::Shortcut(_) | Destination::Delegate
+                if let Some((route, prompt)) = self.shortcut(text) =>
+            {
                 if prompt.is_empty() && input.shared.is_none() {
                     return Ok(Delivery::Route { route });
                 }
@@ -135,6 +138,7 @@ impl Engine {
                     prompt,
                 )
             }
+            Destination::Delegate => (Target::default(), Some(self.defaults()?), text),
             Destination::Session(key) | Destination::Shortcut(Some(key)) => {
                 (self.conversation(Some(key), text)?, None, text)
             }

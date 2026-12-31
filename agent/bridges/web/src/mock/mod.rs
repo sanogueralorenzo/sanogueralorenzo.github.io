@@ -1,7 +1,7 @@
 mod model;
 
-use crate::server::{self, Host};
 use agent_engine::Storage;
+use agent_sessions::server::{self, Host};
 use anyhow::{Context, Result, bail, ensure};
 use axum::{
     Json, Router,
@@ -214,7 +214,16 @@ stream_idle_timeout_ms = 3600000
         host: host.clone(),
         address: address.clone(),
     };
-    let app = server::router(host.clone(), Some(panel.clone()));
+    let app = server::router(
+        host.clone(),
+        Some(Arc::new({
+            let panel = panel.clone();
+            move || {
+                let connection = panel.connect();
+                (connection.disconnect.clone(), Box::new(connection))
+            }
+        })),
+    );
     let routes = Router::new()
         .route(
             "/mock",

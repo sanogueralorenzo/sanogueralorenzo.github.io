@@ -1,15 +1,9 @@
 # Voice
 
-Dictate into a text field, shorten a message or delegate a task to [Agent CLI](../agent/bridges/cli). Dictation and Shorten work independently of Agent.
+Shared dictation and shortening for [Agent on Android](../agent/bridges/android), [Mac](../agent/bridges/mac) and [Web](../agent/bridges/web). The native apps work without a session host.
 
-- [Android](android/) uses your keyboard mic or records a task directly in Voice. Delegation requires a paired host.
-- [Mac](mac/) uses Fn to dictate, Fn + Control to shorten and Fn + Option to delegate through a local CLI.
+- [Core](core) transcribes audio through OpenAI and optionally shortens the text. If shortening fails, it returns the original transcript.
+- [Native](native) exposes Core to Kotlin and Swift through a static Rust library and C interface. Each app supplies its own account and owns recording, insertion and optional history.
+- [Web](web) provides browser recording, waveform and timer controls.
 
-Both apps send recordings to OpenAI. Delegate sends the original transcript to Agent and opens a new session.
-
-## Shared libraries
-
-- [Web](web/) exports `record`, `waveform` and `clock` from `index.ts`. The caller owns the controls and the abort signal.
-- [Core](core/) exposes Rust `transcribe` with a token callback and optional rewriting, plus `shorten` for text alone. Build with `cargo build --locked --manifest-path voice/core/Cargo.toml` from the repository root.
-
-[Agent Web UI](../agent/bridges/web) uses both libraries. Neither requires a Voice app.
+Build with `cargo build --locked --manifest-path voice/native/Cargo.toml` from the repository root.

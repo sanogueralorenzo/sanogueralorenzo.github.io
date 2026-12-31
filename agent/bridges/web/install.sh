@@ -13,8 +13,8 @@ case "$(uname)" in
         ;;
 esac
 npm install --prefix "$lib" --no-save --omit=optional --legacy-peer-deps --ignore-scripts "$@"
-npm --prefix web ci
-npm --prefix web run build
+npm --prefix ../../engine/sessions/web ci
+npm --prefix ../../engine/sessions/web run build
 cargo build --release --locked
 
 umask 077

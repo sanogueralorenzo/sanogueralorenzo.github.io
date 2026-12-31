@@ -52,29 +52,20 @@ name = "agent"
 version = "1.0.0"
 dependencies = [
  "agent-engine",
+ "agent-sessions",
  "anyhow",
  "async-stream",
  "axum",
- "base64 0.22.1",
- "futures-util",
- "hostname",
  "indexmap",
  "parking_lot",
- "percent-encoding",
  "qrcode",
- "rand 0.9.5",
  "regex",
- "reqwest",
  "rustix",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "tempfile",
  "tokio",
- "tower-http",
  "uuid",
- "voice-core",
- "web-push",
 ]
 
 [[package]]
@@ -97,6 +88,33 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "uuid",
+]
+
+[[package]]
+name = "agent-sessions"
+version = "1.0.0"
+dependencies = [
+ "agent-engine",
+ "anyhow",
+ "async-stream",
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "hostname",
+ "indexmap",
+ "parking_lot",
+ "percent-encoding",
+ "rand 0.9.5",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "tokio",
+ "tower-http",
+ "uuid",
+ "voice-core",
+ "web-push",
 ]
 
 [[package]]
