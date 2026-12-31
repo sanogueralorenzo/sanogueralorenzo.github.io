@@ -3,7 +3,7 @@ use super::{
     message::{Message, Progress},
     projects::{Destinations, destinations},
     shortcuts,
-    timeline::{Timeline, Window, ordered},
+    timeline::{Timeline, Window, latest_session, ordered},
     viewing::View,
 };
 use crate::server::{Host, selection::Selection};
@@ -203,7 +203,7 @@ impl Host {
             loop {
                 changes.borrow_and_update();
                 if matches!(view, View::Latest) {
-                    let key = self.engine.read(|store| ordered(store).first().map(|row| row.key.clone()));
+                    let key = self.engine.read(latest_session);
                     view = View::select(&self.engine, key.as_deref()).await;
                 }
                 let update = self.engine.read(|store| cursor.update(store, &view, &self));

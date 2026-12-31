@@ -6,9 +6,8 @@ import { currentDraft, destination } from '../composer/drafts'
 import { $, button, el, toast } from '../ui'
 import type { Card, Chat, Chats } from './types'
 import type { Directory } from './directory'
-import { projectLabel, providerBadge, threadButton } from './labels'
+import { age, projectLabel, providerBadge, threadButton } from './labels'
 import { pickDestination } from './destinations'
-import { age } from './shortcuts'
 
 export function destinationBar(read: () => Chats, thread: (session?: string) => Card | undefined) {
   const input = $<HTMLTextAreaElement>('#compose textarea')

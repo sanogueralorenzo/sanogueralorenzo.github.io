@@ -1,11 +1,10 @@
 import { History, Square } from 'lucide'
-import { projectLabel, providerBadge, threadName } from '../chats/labels'
+import { projectLabel, providerBadge, threadName, timestamp, unreadDot } from '../chats/labels'
 import { activityTime, isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
 import { api } from '../connection'
 import { button, el } from '../ui'
-import { age } from '../chats/shortcuts'
 import { appendApproval } from './approval'
 import { cardActions } from './swipe'
 import { previewText } from './format'
@@ -22,17 +21,18 @@ function projectInfo(row: Card) {
   return info
 }
 
-export function summary(row: Card | Row): Card {
+export function summary(row: Row): Card {
   const { id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed } = row
-  const preview = isUnread(row) ? row.answer.trimStart().slice(0, 512) : ''
+  const answer = isUnread(row)
+    ? row.answer.trimStart().slice(0, 512) || (row.images.includes('generated') ? 'Image' : '')
+    : ''
   return {
     id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed,
-    answer: preview || (unread && 'images' in row && row.images.includes('generated') ? 'Image' : ''),
-    progress: row.progress?.slice(0, 512), approval: row.approval,
+    answer, progress: row.progress?.slice(0, 512), approval: row.approval,
   }
 }
 
-export type Entry = { row: Card; node: HTMLElement }
+export type Entry = Readonly<{ row: Card; node: HTMLElement }>
 
 export function showAccounts(cards: readonly Entry[]) {
   const providers = new Map<string, string>()
@@ -58,12 +58,7 @@ function heading(row: Card, title: HTMLElement, current: boolean) {
     header.classList.add('read')
     return header
   }
-  if (unread) {
-    const dot = el('span', 'unread-dot')
-    dot.setAttribute('role', 'img')
-    dot.ariaLabel = dot.title = 'Unread'
-    title.append(dot)
-  }
+  if (unread) title.append(unreadDot())
   title.append(projectInfo(row))
   const status = el('span', 'card-status')
   if (row.approval) status.append(el('span', 'review', 'Review'))
@@ -74,11 +69,7 @@ function heading(row: Card, title: HTMLElement, current: boolean) {
       indicator.ariaLabel = indicator.title = row.state === 'reconnecting' ? 'Reconnecting' : 'Working'
       status.append(indicator)
     }
-    const updated = activityTime(row)
-    const time = el('time', '', age(updated))
-    time.dateTime = new Date(updated).toISOString()
-    time.title = new Date(updated).toLocaleString()
-    status.append(time)
+    status.append(timestamp(activityTime(row)))
   }
   if (title instanceof HTMLButtonElement && row.state === 'working' && row.canStop && row.turn !== null) {
     const stop = button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)

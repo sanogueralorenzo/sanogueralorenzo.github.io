@@ -4,13 +4,13 @@ import { bindSelection } from '../composer/input'
 import { api } from '../connection'
 import { $, button, el } from '../ui'
 import { updateScroll } from './scroll'
-import { compactCard, showAccounts, summary, type Entry } from './bubbles'
+import { compactCard, showAccounts, type Entry } from './bubbles'
 
 type Page = { keys: string[]; height: number; node?: HTMLElement }
 
 const overscan = 600
 
-export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>) {
+export function olderChats(root: HTMLElement, entries: Map<string, Entry>) {
   const main = $('main')
   const edge = el('div')
   const pages: Page[] = []
@@ -53,7 +53,7 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
   function release(page: Page) {
     cancel(page)
     if (!page.node || page.node.querySelector('.current, :focus, .swipe-feedback, [inert]')) return
-    for (const key of page.keys) entries().delete(key)
+    for (const key of page.keys) entries.delete(key)
     page.node = undefined
   }
 
@@ -71,7 +71,7 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
   function mount(page: Page, rows: Card[]) {
     const cards = rows.map(row => ({ row, node: compactCard(row) }))
     for (const card of cards) {
-      entries().set(card.row.session, card)
+      entries.set(card.row.session, card)
       locations.set(card.row.session, page)
     }
     showAccounts(cards)
@@ -81,11 +81,11 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
   }
 
   function append(row: Card) {
-    entries().get(row.session)?.node.remove()
+    entries.get(row.session)?.node.remove()
     const last = pages.at(-1)
     if (last?.node?.querySelector('.bubble') && last.keys.length < pageSize) {
       const node = compactCard(row)
-      entries().set(row.session, { row, node })
+      entries.set(row.session, { row, node })
       locations.set(row.session, last)
       last.keys.push(row.session)
       last.node.append(node)
@@ -100,13 +100,13 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
 
   root.addEventListener('archived', event => {
     const key = (event as CustomEvent<string>).detail
-    entries().get(key)?.node.remove()
-    entries().delete(key)
+    entries.get(key)?.node.remove()
+    entries.delete(key)
     forget(key)
   })
   root.addEventListener('restored', event => {
     const row = (event as CustomEvent<Card>).detail
-    if (!locations.has(row.session) && !entries().has(row.session)) append(summary(row))
+    if (!locations.has(row.session) && !entries.has(row.session)) append(row)
   })
 
   function load(page: Page | null) {
@@ -132,7 +132,7 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
         if (rows.length) mount(page, rows)
         layout()
       } else {
-        const rows = result.items.filter(row => !locations.has(row.session) && !entries().has(row.session))
+        const rows = result.items.filter(row => !locations.has(row.session) && !entries.has(row.session))
         cursor = result.next === cursor ? null : result.next
         edge.replaceChildren()
         if (rows.length) {

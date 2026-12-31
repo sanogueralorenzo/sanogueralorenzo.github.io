@@ -1,5 +1,5 @@
 import { activityTime, type Card, type Row } from '../chats/types'
-import { age } from '../chats/shortcuts'
+import { refreshTimes } from '../chats/labels'
 import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
 import { selectedSession } from '../composer/drafts'
@@ -18,22 +18,13 @@ function sameHeading(a: Card, b: Card) {
     a.created === b.created && a.completed === b.completed
 }
 
-function feedOrder(entries: Iterable<Entry>) {
-  const cards = Array.from(entries).sort((a, b) => activityTime(a.row) - activityTime(b.row))
-  return new Map(cards.map(entry => [entry.row.session, entry]))
-}
-
 export function timeline(openHistory: () => void) {
   const root = $('#timeline')
   const main = $('main')
-  window.setInterval(() => {
-    for (const time of root.querySelectorAll('time')) {
-      const label = age(Date.parse(time.dateTime))
-      if (time.textContent !== label) time.textContent = label
-    }
-  }, 60000)
-  let entries = new Map<string, Entry>()
-  const older = olderChats(root, () => entries)
+  const jump = $('#jump')
+  const entries = new Map<string, Entry>()
+  const older = olderChats(root, entries)
+  window.setInterval(() => refreshTimes(root), 60000)
 
   function thread(session?: string) {
     return session ? entries.get(session)?.row : undefined
@@ -69,14 +60,15 @@ export function timeline(openHistory: () => void) {
   }
 
   function expand(row: Row, previous: Row | undefined, progress: boolean) {
+    const card = summary(row)
     const old = entries.get(row.session)
     const article = old?.row.id === row.id ? old.node.querySelector('article') : null
-    if (progress && old && article && updateProgress(article, row)) return put(summary(row), old.node)
+    if (progress && old && article && updateProgress(article, row)) return put(card, old.node)
     const same = article && old && sameHeading(old.row, row)
-    const node = same ? old.node : selectedCard(row, openHistory)
+    const node = same ? old.node : selectedCard(card, openHistory)
     const response = message(row, { previous, article: article ?? undefined })
     if (response.parentElement !== node) node.append(response)
-    put(summary(row), node)
+    put(card, node)
   }
 
   function select() {
@@ -91,7 +83,9 @@ export function timeline(openHistory: () => void) {
   }
 
   function layout(reveal: boolean, restore?: () => void) {
-    const cards = Array.from(entries.values()).filter(card => !older.locations.has(card.row.session))
+    const cards = Array.from(entries.values())
+      .filter(({ row }) => !older.locations.has(row.session))
+      .sort((a, b) => activityTime(a.row) - activityTime(b.row))
     showAccounts(cards)
     for (const [index, { node }] of cards.entries()) {
       const at = root.children[older.count + index]
@@ -99,18 +93,20 @@ export function timeline(openHistory: () => void) {
     }
     root.hidden = false
     showConversation()
-    const last = cards.at(-1)
     const selected = reveal && root.querySelector('.current')
     if (selected) revealCard(selected)
     else if (restore) restore()
     else bottom()
     older.check()
     read()
-    return last?.row.session
+    return cards.at(-1)?.row.session
   }
 
-  function readingPosition(moving: ReadonlySet<string>) {
-    if ($('#jump').hidden) return
+  function readingPosition(rows: readonly Card[], current?: Row) {
+    if (jump.hidden) return
+    const moving = new Set<string>()
+    for (const row of rows) if (newActivity(row)) moving.add(row.session)
+    if (current && newActivity(current)) moving.add(current.session)
     const top = main.getBoundingClientRect().top
     for (const node of root.querySelectorAll('.bubble')) {
       const key = node.getAttribute('data-session')!
@@ -131,12 +127,10 @@ export function timeline(openHistory: () => void) {
     if (!force && !timeline && !data.current && !progress) return
     const arrived = current?.state === 'ready' && previous?.state === 'working'
     const reveal = current
-      ? previous?.id !== current.id || (previous.deferred && !current.deferred) || (arrived && $('#jump').hidden === true)
+      ? previous?.id !== current.id || (previous.deferred && !current.deferred) || (arrived && jump.hidden === true)
       : force
-    const moving = new Set<string>()
-    for (const row of timeline?.rows ?? []) if (newActivity(row)) moving.add(row.session)
-    if (data.current && current && newActivity(current)) moving.add(current.session)
-    const restore = !reveal && (timeline || data.current) ? readingPosition(moving) : undefined
+    const rows = timeline?.rows ?? []
+    const restore = !reveal && (timeline || data.current) ? readingPosition(rows, current) : undefined
     if (timeline?.ids) {
       const keep = new Set(timeline.ids)
       for (const session of timeline.displaced ?? []) {
@@ -151,7 +145,7 @@ export function timeline(openHistory: () => void) {
         entries.delete(session)
       }
     }
-    for (const row of timeline?.rows ?? []) {
+    for (const row of rows) {
       older.forget(row.session)
       collapse(row)
     }
@@ -161,7 +155,6 @@ export function timeline(openHistory: () => void) {
     }
     if (force && !current) select()
     if (current && (data.current || progress)) expand(current, previous, !!progress)
-    if (moving.size) entries = feedOrder(entries.values())
     if (force || timeline || data.current) return layout(reveal, restore)
     renderSending()
   }

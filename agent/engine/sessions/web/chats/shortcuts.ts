@@ -2,17 +2,9 @@ import { Clock3, Pencil, createElement } from 'lucide'
 import { newChat, replyTo } from '../composer'
 import { hasDraft, newDrafts } from '../composer/drafts'
 import { button, dialog, el } from '../ui'
-import { projectLabel, threadButton } from './labels'
+import { projectLabel, threadButton, timestamp, unreadDot } from './labels'
 import type { Chat, Row } from './types'
 import { isUnread } from './unread'
-
-export function age(updated: number) {
-  const minutes = Math.floor((Date.now() - updated) / 60000)
-  if (minutes < 1) return 'now'
-  if (minutes < 60) return minutes + 'm'
-  if (minutes < 1440) return Math.floor(minutes / 60) + 'h'
-  return Math.floor(minutes / 1440) + 'd'
-}
 
 export function shortcut(item: Chat, current?: Row) {
   const open = threadButton(item.key, item, () => {
@@ -22,12 +14,7 @@ export function shortcut(item: Chat, current?: Row) {
   open.dataset.focusKey = 'chat:' + item.key
   if (item.key === current?.session) open.setAttribute('aria-current', 'true')
   const meta = el('small', 'chat-meta')
-  if (current?.session !== item.key && isUnread(item)) {
-    const dot = el('span', 'unread-dot')
-    dot.setAttribute('role', 'img')
-    dot.setAttribute('aria-label', 'Unread')
-    meta.append(dot)
-  }
+  if (current?.session !== item.key && isUnread(item)) meta.append(unreadDot())
   const state = item.working ? 'Working' : hasDraft(item.key) ? 'Draft' : ''
   if (state) {
     const mark = createElement(state === 'Working' ? Clock3 : Pencil)
@@ -37,13 +24,7 @@ export function shortcut(item: Chat, current?: Row) {
     meta.title = state
     meta.append(mark)
   }
-  if (item.updated) {
-    const time = el('time', '', age(item.updated))
-    const date = new Date(item.updated)
-    time.dateTime = date.toISOString()
-    time.title = date.toLocaleString()
-    meta.append(time)
-  }
+  if (item.updated) meta.append(timestamp(item.updated))
   open.append(meta)
   return open
 }

@@ -86,16 +86,25 @@ pub(super) struct Timeline<'a> {
     rows: Vec<Card<'a>>,
 }
 
+fn activity(row: &Exchange) -> (u64, u64) {
+    let updated = if row.state == State::Ready {
+        row.completed.unwrap_or(row.created)
+    } else {
+        row.created
+    };
+    (updated, row.seq)
+}
+
+pub(super) fn latest_session(store: &Store) -> Option<String> {
+    store
+        .recent()
+        .max_by_key(|row| activity(row))
+        .map(|row| row.key.clone())
+}
+
 pub(super) fn ordered(store: &Store) -> Vec<&Exchange> {
     let mut rows: Vec<_> = store.recent().collect();
-    rows.sort_unstable_by_key(|row| {
-        let updated = if row.state == State::Ready {
-            row.completed.unwrap_or(row.created)
-        } else {
-            row.created
-        };
-        std::cmp::Reverse((updated, row.seq))
-    });
+    rows.sort_unstable_by_key(|row| std::cmp::Reverse(activity(row)));
     rows
 }
 

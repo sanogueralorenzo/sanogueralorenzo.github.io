@@ -3,9 +3,9 @@ import { archivedChats } from '../conversation/archive'
 import { api } from '../connection'
 import { newChat } from '../composer'
 import { isActive, type Chat, type Chats, type ChangePin, type Shortcut } from './types'
-import { age, draftShortcuts, shortcut } from './shortcuts'
+import { draftShortcuts, shortcut } from './shortcuts'
 import { $, button, dialog, el, sheet, toast } from '../ui'
-import { projectLabel } from './labels'
+import { projectLabel, refreshTimes } from './labels'
 import { isUnread } from './unread'
 import { pickDestination } from './destinations'
 
@@ -203,9 +203,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
   }
   refreshList()
   show()
-  const timer = window.setInterval(() => {
-    for (const time of list.querySelectorAll('time')) time.textContent = age(Date.parse(time.dateTime))
-  }, 30000)
+  const timer = window.setInterval(() => refreshTimes(list), 30000)
   dialog.addEventListener('beforetoggle', () => {
     requests.abort()
     clearInterval(timer)

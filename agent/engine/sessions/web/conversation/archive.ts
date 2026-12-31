@@ -53,7 +53,7 @@ function showUndo(row: Card, selected: boolean, older: boolean) {
     await api('unarchive', { key: row.session })
     dismiss()
     if (older) $('#timeline').dispatchEvent(new CustomEvent('restored', { detail: row }))
-    if (selected && !currentDraft().hasContent) replyTo(row.session, { focus: false })
+    if (selected && !currentDraft().busy) replyTo(row.session, { focus: false })
   })
   undo.ariaDescription = 'Restore ' + title
   notice.append(timer, el('span', '', title), undo)

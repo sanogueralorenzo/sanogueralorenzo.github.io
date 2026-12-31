@@ -1,5 +1,5 @@
 import { historyDialog, openHistory, renderHistory } from '../conversation/history'
-import { currentDraft, hasDraft, selectedSession } from '../composer/drafts'
+import { currentDraft, selectedSession } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { destinationBar } from './suggestions'
 import { api } from '../connection'
@@ -103,7 +103,7 @@ export function startChats(params: URLSearchParams) {
       !data.timeline.ids.includes(previous.id)
     if (removed) {
       historyDialog.close()
-      if (!hasDraft(previous.session)) {
+      if (!currentDraft().busy) {
         const last = feed.render(data, undefined, previous, false)
         if (!last || !replyTo(last, { focus: false, select: false })) allChats()
         return
