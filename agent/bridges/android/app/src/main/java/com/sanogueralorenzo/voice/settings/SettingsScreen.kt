@@ -57,7 +57,7 @@ import com.sanogueralorenzo.voice.VoiceApp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun SettingsScreen(onOpenMicPosition: () -> Unit) {
+fun SettingsScreen(modifier: Modifier = Modifier, onOpenMicPosition: () -> Unit) {
     val model = mavericksViewModel<SettingsViewModel, SettingsState>()
     val state by model.collectAsStateWithLifecycle()
     val agent = (LocalContext.current.applicationContext as VoiceApp).appGraph.agentLink
@@ -65,14 +65,13 @@ fun SettingsScreen(onOpenMicPosition: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
             Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Text("Settings", style = MaterialTheme.typography.headlineLarge)
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             val email = state.email
             if (email == null) {

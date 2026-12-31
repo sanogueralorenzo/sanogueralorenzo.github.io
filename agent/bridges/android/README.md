@@ -9,7 +9,7 @@ rustup target add aarch64-linux-android x86_64-linux-android
 
 ## Keyboard dictation
 
-In **Settings**, choose **Continue with ChatGPT**, allow microphone access and enable Agent under Android Accessibility. Use **Mic position** to align the overlay with the keyboard mic. No computer, pairing or Tailscale is needed.
+Tap **⋮** at the top right to open **Settings**. Choose **Continue with ChatGPT**, allow microphone access and enable Agent under Android Accessibility. Use **Mic position** to align the overlay with the keyboard mic. No computer, pairing or Tailscale is needed.
 
 Tap the keyboard mic and speak when five dots appear. Tap again to insert, hold to shorten or close the keyboard to discard. Audio goes to OpenAI. Shortening sends the transcript separately. Field contents stay on the phone.
 

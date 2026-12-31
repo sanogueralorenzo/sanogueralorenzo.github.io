@@ -18,15 +18,12 @@ import androidx.core.net.toUri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import java.io.FilterInputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -162,7 +159,7 @@ private class Prompts {
 }
 
 @Composable
-internal fun Sessions(host: Host, session: String?, opened: () -> Unit, visible: Boolean) {
+internal fun rememberSessions(host: Host, session: String?, opened: () -> Unit): WebView {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val transport = remember(host) { Transport(context, host) }
@@ -239,5 +236,5 @@ internal fun Sessions(host: Host, session: String?, opened: () -> Unit, visible:
             browser.destroy()
         }
     }
-    if (visible) AndroidView(factory = { browser }, modifier = Modifier.fillMaxSize())
+    return browser
 }
