@@ -64,6 +64,8 @@ struct Update<'a> {
     problem: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     computer: Option<&'a str>,
+    #[serde(rename = "pageSize", skip_serializing_if = "Option::is_none")]
+    page_size: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     destinations: Option<Destinations<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -156,6 +158,7 @@ impl Cursor {
             progress,
             activity,
             computer: initial.then_some(&host.computer),
+            page_size: initial.then_some(PAGE),
             destinations,
         };
         let mut line = serde_json::to_string(&data)?;

@@ -6,6 +6,7 @@ import { historyDialog } from '../conversation/history'
 import { revealCard } from '../conversation/scroll'
 import { dialog, toast } from '../ui'
 import type { Chats, Thread } from './types'
+import { pageSize } from './watch'
 
 export function bindSessionLinks(read: () => Chats, thread: (session: string) => Thread | undefined) {
   let pending: AbortController | undefined
@@ -28,8 +29,8 @@ export function bindSessionLinks(read: () => Chats, thread: (session: string) =>
       const draft = currentDraft()
       pending = new AbortController()
       const { signal } = pending
-      for (let i = 0; !session && i < sessions.length; i += 10) {
-        const keys = sessions.slice(i, i + 10)
+      for (let i = 0; !session && i < sessions.length; i += pageSize) {
+        const keys = sessions.slice(i, i + pageSize)
         const result = await api('older', { sessions: keys }, signal).catch(() => null)
         if (signal.aborted || !link.isConnected || draft !== currentDraft()) return
         session = result?.items.find(row => keys.includes(row.session))?.session

@@ -1,4 +1,5 @@
 import type { Card } from '../chats/types'
+import { pageSize } from '../chats/watch'
 import { bindSelection } from '../composer/input'
 import { api } from '../connection'
 import { $, button, el } from '../ui'
@@ -82,7 +83,7 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
   function append(row: Card) {
     entries().get(row.session)?.node.remove()
     const last = pages.at(-1)
-    if (last?.node?.querySelector('.bubble') && last.keys.length < 10) {
+    if (last?.node?.querySelector('.bubble') && last.keys.length < pageSize) {
       const node = compactCard(row)
       entries().set(row.session, { row, node })
       locations.set(row.session, last)

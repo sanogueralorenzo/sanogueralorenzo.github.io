@@ -6,7 +6,10 @@ import type { Activity } from '../conversation/activity'
 import { archiveTransitions } from '../conversation/archive'
 import type { Progress } from '../conversation/progress'
 
+export let pageSize: number
+
 export type Updates = {
+  pageSize?: number
   timeline?: {
     ids?: string[]
     displaced?: string[]
@@ -71,6 +74,7 @@ export function watch(update: (changes: Updates) => void) {
         const transitions = archiveTransitions(data.timeline?.ids)
         if (transitions) await transitions
         if (active.signal.aborted) return
+        if (data.pageSize) pageSize = data.pageSize
         tries = 0
         if (!data.active) clearTimeout(timer)
         status(data.problem || (version && version !== document.documentElement.dataset.version ? 'Update available. Refresh after sending your drafts.' : ''))

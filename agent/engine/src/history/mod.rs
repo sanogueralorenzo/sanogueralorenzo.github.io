@@ -21,7 +21,7 @@ use std::{
 };
 pub use subscription::Subscription;
 
-pub const PAGE: usize = 10;
+pub const PAGE: usize = 16;
 
 #[derive(Default, Clone)]
 pub struct Exchange {

@@ -51,7 +51,7 @@ async function loadEarlier() {
   edge.ariaBusy = 'true'
   edge.replaceChildren()
   try {
-    const { items, more } = await api('history', { before: request.before, limit: 10 }, request.controller.signal)
+    const { items, more } = await api('history', { before: request.before }, request.controller.signal)
     if (page !== request) return
     const parents = new Map(items.map(row => [row.id, row]))
     const anchor = edge.nextElementSibling ?? latest

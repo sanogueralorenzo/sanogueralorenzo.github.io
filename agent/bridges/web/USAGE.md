@@ -8,7 +8,7 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 
 ## Chat
 
-- Scroll up in the feed to load older chats ten at a time. Only selecting a chat marks it read.
+- Scroll up to load older chats or earlier exchanges in batches of 16. Only selecting a chat marks it read.
 - Follow a Codex or Claude session link in a reply to select that chat in Agent. Your draft stays with the original chat.
 - Select a card to reply. Its outline marks the destination. With an empty composer, use ↑ and ↓ to select adjacent cards. Tap the selected title for read-only history. Scroll up to load earlier exchanges. Choose **Back to conversation** or press Escape to return to your draft.
 - Swipe left on a finished chat or select it and use the top-right archive button. Archiving the selected chat selects the last remaining card. Undo within five seconds to restore it, or use **Chats → Archived chats** later.
