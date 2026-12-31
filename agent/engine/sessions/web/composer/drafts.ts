@@ -15,6 +15,10 @@ class Draft {
   failure?: string
   recording?: boolean
 
+  get busy() {
+    return !!(this.picking || this.recording || this.sending)
+  }
+
   get hasContent() {
     return !!(this.message.text || this.message.file)
   }
@@ -64,8 +68,8 @@ export function selectedSession() {
   return draft.message.session
 }
 
-export function unsent(d: Draft) {
-  return !!(d.hasContent || d.picking || d.recording || d.sending)
+function unsent(d: Draft) {
+  return d.hasContent || d.busy
 }
 
 export function switchDraft(target: Pick<Message, 'route' | 'session'>) {
@@ -95,8 +99,8 @@ export function changeRoute(route: Route) {
   draft.edit({ route })
 }
 
-export function hasDrafts() {
-  return unsent(draft) || [...parked.values()].some(unsent)
+export function composerBusy() {
+  return draft.busy || [...parked.values()].some(d => d.busy)
 }
 
 export function finishSend(owner: Draft, session: string | undefined, sent: Message) {

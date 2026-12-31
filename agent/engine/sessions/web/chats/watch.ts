@@ -1,7 +1,7 @@
 import { events, post } from '../connection'
 import type { Card, Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
-import { currentDraft, hasDrafts } from '../composer/drafts'
+import { currentDraft, composerBusy } from '../composer/drafts'
 import type { Activity } from '../conversation/activity'
 import { archiveTransitions } from '../conversation/archive'
 import type { Progress } from '../conversation/progress'
@@ -63,12 +63,11 @@ export function watch(update: (changes: Updates) => void, follow: (session: stri
       const response = await post('watch', { ...target, select }, active.signal)
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
-      if (version && version !== document.documentElement.dataset.version) {
-        if (!hasDrafts()) {
-          sleep()
-          location.reload()
-          return
-        }
+      const outdated = version && version !== document.documentElement.dataset.version
+      if (outdated && !composerBusy()) {
+        sleep()
+        location.reload()
+        return
       }
       for await (const data of events<Updates | { selection: string }>(response, heartbeat)) {
         if (active.signal.aborted) return
@@ -82,7 +81,7 @@ export function watch(update: (changes: Updates) => void, follow: (session: stri
         if (data.pageSize) pageSize = data.pageSize
         tries = 0
         if (!data.active) clearTimeout(timer)
-        status(data.problem || (version && version !== document.documentElement.dataset.version ? 'Update available. Refresh after sending your drafts.' : ''))
+        status(data.problem || (outdated ? 'Update available. Refresh when ready.' : ''))
         update(data)
       }
     } catch (e) {
@@ -92,7 +91,7 @@ export function watch(update: (changes: Updates) => void, follow: (session: stri
       clearTimeout(timer)
       if (connection?.controller === active) {
         connection = undefined
-        status('Reconnecting… Keep this view open to retain your draft.')
+        status('Reconnecting…')
         retry = window.setTimeout(connect, Math.min(15000, 500 * 2 ** tries++))
       }
     }

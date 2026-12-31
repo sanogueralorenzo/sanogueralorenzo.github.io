@@ -8,4 +8,5 @@
 - Keep bridge-specific dependencies and credentials inside each bridge.
 - Share behavior through Engine. Avoid duplicating provider logic.
 - Reserve cross-session coordination for Orchestrator.
+- Never let unsent drafts block updates, testing, or session switching.
 - Verify affected bridges in isolation.

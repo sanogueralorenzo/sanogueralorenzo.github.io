@@ -1,5 +1,5 @@
 import { historyDialog, openHistory, renderHistory } from '../conversation/history'
-import { currentDraft, hasDraft, selectedSession, unsent } from '../composer/drafts'
+import { currentDraft, hasDraft, selectedSession } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { destinationBar } from './suggestions'
 import { api } from '../connection'
@@ -86,9 +86,8 @@ export function startChats(params: URLSearchParams) {
     const id = attention
     attention = null
     const row = state.rows.find(r => r.id === id)
-    const { message, sending, hasContent } = currentDraft()
-    if (row && row.session !== state.current?.session && !message.route && !$('#compose').hidden &&
-        !hasContent && !sending && !historyDialog.open) replyTo(row.session, { focus: false })
+    const { busy } = currentDraft()
+    if (row && row.session !== state.current?.session && !busy && !$('#compose').hidden && !historyDialog.open) replyTo(row.session, { focus: false })
     else void showReference(id).catch(toast)
   }
   navigator.serviceWorker?.addEventListener('message', event => {
@@ -148,9 +147,7 @@ export function startChats(params: URLSearchParams) {
   })
 
   const subscribe = watch(render, session => {
-    const draft = currentDraft()
-    if (document.hidden || requested || attention || draft.message.route || unsent(draft) ||
-        $('#compose').hidden ||
+    if (document.hidden || requested || attention || currentDraft().busy || $('#compose').hidden ||
         document.querySelector(':modal, :popover-open, #queue-edit, .hangup')) return
     replyTo(session, { focus: false, select: false })
   })
