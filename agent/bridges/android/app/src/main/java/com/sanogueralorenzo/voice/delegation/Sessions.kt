@@ -35,10 +35,19 @@ import okhttp3.Response
 import java.io.IOException
 import org.json.JSONObject
 
-private class Transport(private val context: Context, private val host: Host) : WebViewClient() {
+private class Transport(
+    private val context: Context,
+    private val host: Host,
+    private val onDialog: (Boolean) -> Unit
+) : WebViewClient() {
     private val calls = ConcurrentHashMap<String, Call>()
     private val policy = "default-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob: https:; object-src 'none'; frame-src 'none'; base-uri 'none'"
     private val file = Regex("/files/[a-f0-9-]{36}")
+
+    @JavascriptInterface
+    fun dialog(open: Boolean) {
+        browser.post { onDialog(open) }
+    }
 
     @JavascriptInterface
     fun prepare(id: String, content: String, mime: String, shorten: Boolean) {
@@ -159,10 +168,15 @@ private class Prompts {
 }
 
 @Composable
-internal fun rememberSessions(host: Host, session: String?, opened: () -> Unit): WebView {
+internal fun rememberSessions(
+    host: Host,
+    session: String?,
+    opened: () -> Unit,
+    onDialog: (Boolean) -> Unit
+): WebView {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val transport = remember(host) { Transport(context, host) }
+    val transport = remember(host) { Transport(context, host, onDialog) }
     val prompts = remember(host) { Prompts() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
         prompts.upload?.onReceiveValue(it.takeIf { files -> files.isNotEmpty() }?.toTypedArray())

@@ -1,4 +1,5 @@
 interface Android {
+  dialog(open: boolean): void
   prepare(id: string, content: string, mime: string, shorten: boolean): void
   subscribe(id: string): void
   cancel(id: string): void
@@ -13,6 +14,13 @@ const platform = window as Window & {
 export const android = platform.AgentAndroid
 export const desktop = platform.agentToken
 export const native = !!(android || desktop)
+
+if (android) {
+  document.body.classList.add('android')
+  document.addEventListener('toggle', () => {
+    android.dialog(!!document.querySelector('dialog[open], :popover-open'))
+  }, true)
+}
 
 const streams = new Map<string, ReadableStreamDefaultController<Uint8Array>>()
 if (android) platform.agentUpdate = (id, status, line) => {

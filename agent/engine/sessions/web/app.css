@@ -4,6 +4,9 @@
 @import './chats/chats.css';
 @import './voice/voice.css';
 
+.android #conversation {
+  padding-top: 56px;
+}
 .short footer {
   padding-block: 4px;
 }

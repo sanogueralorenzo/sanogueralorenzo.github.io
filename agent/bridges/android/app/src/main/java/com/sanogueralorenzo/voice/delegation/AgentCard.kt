@@ -33,7 +33,7 @@ internal fun AgentCard() {
     val state by agent.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (state.address == null) {
-            Text("Connect a computer", style = MaterialTheme.typography.titleLarge)
+            Text("Connect a computer", Modifier.padding(end = 48.dp), style = MaterialTheme.typography.titleLarge)
             PairAgent(agent, state.busy)
             state.message?.let { Text(it) }
             return@Column
