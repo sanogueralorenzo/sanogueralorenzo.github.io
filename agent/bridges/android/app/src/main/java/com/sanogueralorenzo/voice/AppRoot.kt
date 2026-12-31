@@ -68,7 +68,7 @@ fun AppRoot(launch: Intent?, consumed: () -> Unit) {
         if (launch == null && state.open == null) return@LaunchedEffect
         nav.popBackStack("home", false)
         requested = state.open ?: launch?.getStringExtra("session")
-        selected = Tab.Sessions
+        selected = if (launch?.action == "agent.SETTINGS") Tab.Settings else Tab.Sessions
         consumed()
         agent.opened()
     }

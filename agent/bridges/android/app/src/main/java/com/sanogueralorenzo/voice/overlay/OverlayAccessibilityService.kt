@@ -30,7 +30,7 @@ class OverlayAccessibilityService : AccessibilityService() {
     private val updates = Channel<Unit>(Channel.CONFLATED)
     private var hideJob: Job? = null
     private val dictation by lazy {
-        OverlayDictation(this, graph.voiceApi, graph.agentLink, scope, ::update)
+        OverlayDictation(this, graph.voiceApi, scope, ::update)
     }
     private val overlay by lazy { KeyboardOverlay(this, dictation) }
 

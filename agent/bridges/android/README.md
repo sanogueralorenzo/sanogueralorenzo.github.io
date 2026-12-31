@@ -17,4 +17,8 @@ Tap the keyboard mic and speak when five dots appear. Tap again to insert, hold 
 
 Set up the [CLI host](../cli#android-host). In **Sessions**, choose **Pair Agent**, paste the private code and allow local network access if prompted. You can use [chat controls](../web/USAGE.md) without signing into Voice. Allow notifications for approvals and results while connected. To unpair, use **Settings → Forget computer**.
 
-Once paired, swipe up from the keyboard mic during a recording to send a task. Sessions opens for approvals, progress and follow-ups. Selecting Agent as your Android assistant also opens Sessions.
+## Delegate
+
+Pair a computer and sign in to ChatGPT. Choose Agent as the default digital assistant and use your phone’s assistant gesture, or long-press the Agent icon and drag **Delegate** to your home screen. The shortcut works with your current assistant.
+
+Speak when **Listening** appears. Tap **Send task** to open Sessions for progress, approvals and follow-ups. Cancel or leave to discard the recording. Delegation uses the microphone without keyboard Accessibility access.

@@ -17,12 +17,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun accept(intent: Intent) {
-        if (intent.action in listOf(Intent.ACTION_ASSIST, "agent.SESSION")) launch.value = intent
+        if (intent.action in listOf("agent.SETTINGS", "agent.SESSION")) launch.value = intent
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null || intent.action == Intent.ACTION_ASSIST) accept(intent)
+        if (savedInstanceState == null) accept(intent)
         enableEdgeToEdge()
         setContent {
             VoiceTheme {

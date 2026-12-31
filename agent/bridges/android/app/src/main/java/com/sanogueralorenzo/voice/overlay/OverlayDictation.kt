@@ -1,10 +1,7 @@
 package com.sanogueralorenzo.voice.overlay
 
 import android.accessibilityservice.AccessibilityService
-import android.content.Intent
 import android.widget.Toast
-import com.sanogueralorenzo.voice.MainActivity
-import com.sanogueralorenzo.voice.delegation.AgentLink
 import com.sanogueralorenzo.voice.account.SignInError
 import com.sanogueralorenzo.voice.dictation.DictationError
 import com.sanogueralorenzo.voice.dictation.VoiceApi
@@ -26,16 +23,14 @@ internal enum class DictationState(val description: String) {
     Shortening("Cancel shortening")
 }
 
-internal enum class Finish { Insert, Shorten, Delegate }
+internal enum class Finish { Insert, Shorten }
 
 internal class OverlayDictation(
     private val service: AccessibilityService,
     private val api: VoiceApi,
-    private val agent: AgentLink,
     private val scope: CoroutineScope,
     private val update: () -> Unit
 ) {
-    val canDelegate get() = agent.state.value.address != null
     private val editor = AccessibilityEditor(service)
     private val foreground = OverlayRecordingForeground(service)
     private var session: Session? = null
@@ -73,9 +68,6 @@ internal class OverlayDictation(
 
     fun stop(action: Finish) {
         if (state != DictationState.Recording) return
-        if (action == Finish.Delegate && (!canDelegate || agent.state.value.busy)) {
-            return notifyUser("Agent unavailable.")
-        }
         session?.stop(action)
         update()
     }
@@ -101,15 +93,6 @@ internal class OverlayDictation(
                 )
                 update()
                 ensureActive()
-                if (active.action == Finish.Delegate) {
-                    if (!agent.delegate(audio)) return@launch notifyUser("Agent unavailable.")
-                    val intent = Intent(service, MainActivity::class.java)
-                        .setAction("agent.SESSION")
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    runCatching { service.startActivity(intent) }
-                        .onFailure { notifyUser("Open Agent for task progress.") }
-                    return@launch
-                }
                 val result = api.transcribe(audio, active.action == Finish.Shorten)
                 ensureActive()
                 if (!field.insert(result)) notifyUser("Text field changed. Dictation wasn’t inserted.")

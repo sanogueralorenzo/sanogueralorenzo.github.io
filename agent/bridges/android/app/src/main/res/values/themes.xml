@@ -8,4 +8,10 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
         <item name="android:windowBackground">@color/splash_background</item>
     </style>
+    <style name="Theme.Voice.Delegate" parent="Theme.Voice">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.42</item>
+    </style>
 </resources>

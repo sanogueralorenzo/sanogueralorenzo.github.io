@@ -1,0 +1,147 @@
+package com.sanogueralorenzo.voice.delegation
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import com.sanogueralorenzo.voice.MainActivity
+import com.sanogueralorenzo.voice.VoiceApp
+import com.sanogueralorenzo.voice.dictation.DictationError
+import com.sanogueralorenzo.voice.dictation.record
+import com.sanogueralorenzo.voice.ui.theme.VoiceTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+class DelegateActivity : ComponentActivity() {
+    private val stop = CompletableDeferred<Unit>()
+    private var capture: Job? = null
+    private var requesting = false
+    private var ready by mutableStateOf(false)
+    private var level by mutableFloatStateOf(0f)
+    private var sending by mutableStateOf(false)
+    private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        requesting = false
+        if (!granted) open("agent.SETTINGS", "Allow microphone access to delegate.")
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (intent.action != Intent.ACTION_ASSIST || savedInstanceState != null) {
+            finish()
+            return
+        }
+        enableEdgeToEdge()
+        setContent {
+            VoiceTheme {
+                Box(Modifier.fillMaxSize().navigationBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomCenter) {
+                    Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 4.dp) {
+                        Column(
+                            Modifier.widthIn(min = 280.dp).padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Mic, null, Modifier.size((32 + level * 24).dp), MaterialTheme.colorScheme.primary)
+                            }
+                            Text(when {
+                                sending -> "Sending…"
+                                ready -> "Listening…"
+                                else -> "Preparing…"
+                            }, style = MaterialTheme.typography.headlineSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                TextButton(onClick = { finish() }) { Text("Cancel") }
+                                Button(enabled = ready && !sending, onClick = {
+                                    sending = true
+                                    if (!stop.complete(Unit)) sending = false
+                                }) {
+                                    Text("Send task")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (isFinishing || requesting || capture != null) return
+        capture = lifecycleScope.launch {
+            val graph = (application as VoiceApp).appGraph
+            val agent = graph.agentLink
+            val state = agent.state.first { !it.busy || it.address != null }
+            if (state.address == null) return@launch open("agent.SESSION", "Pair a computer to delegate.")
+            if (state.busy) return@launch open("agent.SESSION", "A task is already being sent.")
+            try {
+                graph.account.restore()
+                if (graph.account.state.value.active == null) {
+                    return@launch open("agent.SETTINGS", "Sign in to delegate by voice.")
+                }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    requesting = true
+                    microphone.launch(Manifest.permission.RECORD_AUDIO)
+                    return@launch
+                }
+                val audio = record(this@DelegateActivity, stop, { ready = true }, { level = it })
+                if (sending && agent.delegate(audio)) {
+                    open("agent.SESSION")
+                } else {
+                    audio.fill(0)
+                    open("agent.SESSION", "Recording ended without sending.")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                open("agent.SESSION", (error as? DictationError)?.reason ?: "Couldn’t record a task.")
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        capture?.cancel()
+        capture = null
+        if (!requesting) finish()
+    }
+
+    private fun open(action: String, message: String? = null) {
+        message?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
+        startActivity(Intent(this, MainActivity::class.java).setAction(action)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        finish()
+    }
+}

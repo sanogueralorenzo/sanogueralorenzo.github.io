@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Agent</string>
+    <string name="delegate">Delegate</string>
     <string name="main_back">Back</string>
     <string name="main_done">Done</string>
     <string name="product_mic_position_title">Position the mic</string>
