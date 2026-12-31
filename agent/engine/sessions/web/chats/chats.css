@@ -1,14 +1,22 @@
-#destination {
+#destination-bar {
+  display: flex;
+  --icon-size: var(--icon-small);
+}
+#destination-bar button {
+  flex: 1;
   justify-content: flex-start;
-  width: 100%;
+  min-width: 0;
   padding: 6px 18px;
   min-height: var(--hit);
   border-radius: 24px;
   color: var(--sub);
   font-size: var(--meta);
-  --icon-size: var(--icon-small);
 }
-#destination .provider-icon {
+#reveal-chat:not([hidden]) + #destination {
+  flex: none;
+  padding-left: 10px;
+}
+#destination-bar .provider-icon {
   width: 16px;
   height: 16px;
 }
@@ -18,20 +26,20 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-#destination .thread-name {
+#destination-bar .thread-name {
   min-width: 0;
   text-align: left;
   color: var(--ink);
 }
-#destination .thread-name::before {
+#destination-bar .thread-name::before {
   content: '·';
   margin-right: 8px;
   color: var(--sub);
 }
-#destination svg {
+#destination-bar svg {
   margin-left: auto;
 }
-#destination.in-view[aria-expanded=false] {
+#destination-bar.in-view:has([aria-expanded=false]) {
   display: none;
 }
 #destination[aria-expanded=false] svg {
@@ -59,7 +67,7 @@
 #suggestions > button {
   color: var(--sub);
 }
-#dock:has(#record:not([hidden]), #queue-edit) :is(#suggestions, #destination) {
+#dock:has(#record:not([hidden]), #queue-edit) :is(#suggestions, #destination-bar) {
   display: none;
 }
 #sheet .defaults-heading {

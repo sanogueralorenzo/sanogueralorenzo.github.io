@@ -44,7 +44,10 @@
       <button id="jump" aria-label="Latest messages" hidden></button>
       <div id="status" role="status" hidden></div>
       <div id="dock">
-        <button id="destination" type="button" aria-controls="suggestions" aria-expanded="false" hidden></button>
+        <div id="destination-bar" hidden>
+          <button id="reveal-chat" type="button" aria-controls="timeline"></button>
+          <button id="destination" type="button" aria-controls="suggestions" aria-expanded="false"></button>
+        </div>
         <div id="suggestions" class="chat-list" hidden></div>
         <form id="composer">
           <div id="file" hidden></div>

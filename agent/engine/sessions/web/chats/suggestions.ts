@@ -1,5 +1,6 @@
 import { ChevronDown, Folder, SquarePen, createElement } from 'lucide'
 import { api } from '../connection'
+import { revealCard } from '../conversation/scroll'
 import { changeProject, newChat, replyTo } from '../composer'
 import { currentDraft, destination } from '../composer/drafts'
 import { $, button, el, toast } from '../ui'
@@ -11,6 +12,8 @@ import { age } from './shortcuts'
 
 export function destinationBar(read: () => Chats, thread: (session?: string) => Card | undefined) {
   const input = $<HTMLTextAreaElement>('#compose textarea')
+  const bar = $('#destination-bar')
+  const reveal = $('#reveal-chat')
   const toggle = $('#destination')
   const list = $('#suggestions')
   const chevron = createElement(ChevronDown)
@@ -21,7 +24,7 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
   let observedCard: Element | null = null
   const visibility = new IntersectionObserver(entries => {
     for (const entry of entries) {
-      if (entry.target === observedCard) toggle.classList.toggle('in-view', entry.isIntersecting)
+      if (entry.target === observedCard) bar.classList.toggle('in-view', entry.isIntersecting)
     }
   }, { root: $('main') })
 
@@ -29,7 +32,7 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     const card = document.querySelector('#timeline .current')
     if (card === observedCard) return
     visibility.disconnect()
-    if (!card || !observedCard) toggle.classList.toggle('in-view', !!card)
+    if (!card || !observedCard) bar.classList.toggle('in-view', !!card)
     observedCard = card
     if (card) visibility.observe(card)
   }
@@ -131,6 +134,10 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     show(project)
   }
 
+  reveal.onclick = () => {
+    close()
+    if (observedCard) revealCard(observedCard)
+  }
   toggle.onclick = () => toggle.ariaExpanded === 'true' ? close() : open()
 
   function render() {
@@ -144,10 +151,15 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     const title = session ? selected?.title || 'Untitled conversation' : 'New chat'
     const { icon, label } = providerBadge(provider, active.project)
     const name = el('span', 'thread-name', title)
-    toggle.replaceChildren(icon, el('span', 'destination-project', label), name, chevron)
+    reveal.hidden = !session
+    reveal.replaceChildren()
+    reveal.ariaLabel = reveal.title = 'Go to ' + title
+    toggle.replaceChildren(chevron)
     toggle.dataset.project = active.project
-    toggle.title = [label, title].join(' · ')
-    toggle.hidden = !!session && !selected
+    toggle.ariaLabel = toggle.title = session ? 'Switch destination' : [label, title].join(' · ')
+    const heading = session ? reveal : toggle
+    heading.prepend(icon, el('span', 'destination-project', label), name)
+    bar.hidden = !!session && !selected
     const key = destination(message)
     const switched = key !== target
     target = key
