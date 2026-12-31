@@ -5,9 +5,9 @@ use base64::{
     engine::general_purpose::{STANDARD, STANDARD_NO_PAD},
 };
 use serde::Deserialize;
-use std::{path::Path, time::Duration};
+use std::path::Path;
+use tempfile::TempPath;
 use tokio::{fs, io::AsyncWriteExt};
-use uuid::Uuid;
 
 #[derive(Deserialize)]
 pub struct Shared {
@@ -53,9 +53,9 @@ pub async fn attach(
     engine: &Agent,
     text: &str,
     shared: Option<Shared>,
-) -> Result<(String, Option<String>)> {
+) -> Result<(String, Option<String>, Option<TempPath>)> {
     let Some(shared) = shared else {
-        return Ok((text.into(), None));
+        return Ok((text.into(), None, None));
     };
     let name = shared.name;
     ensure!(
@@ -66,7 +66,7 @@ pub async fn attach(
     let data = shared.data.as_str();
     let prompt = format!("{text}\n\n{name}");
     if mime.is_empty() && data.is_empty() {
-        return Ok((prompt, None));
+        return Ok((prompt, None, None));
     }
     let media = TYPES.iter().find(|(t, _)| *t == mime);
     let limit = if mime.starts_with("audio/") || mime.starts_with("video/") {
@@ -88,6 +88,7 @@ pub async fn attach(
             return Ok((
                 prompt,
                 Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes))),
+                None,
             ));
         }
         "application/pdf" => "pdf",
@@ -105,19 +106,13 @@ pub async fn attach(
         .uploads
         .get_or_try_init(|| async { tempfile::Builder::new().prefix("agent-files-").tempdir() })
         .await?;
-    let path = folder.path().join(format!("{}.{ext}", Uuid::new_v4()));
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&path)
-        .await?;
+    let (file, path) = tempfile::Builder::new()
+        .suffix(&format!(".{ext}"))
+        .tempfile_in(folder.path())?
+        .into_parts();
+    let mut file = fs::File::from_std(file);
     file.write_all(&bytes).await?;
     file.flush().await?;
     let prompt = format!("{prompt}\nShared file: {}", path.display());
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(3600)).await;
-        let _ = fs::remove_file(path).await;
-    });
-    Ok((prompt, None))
+    Ok((prompt, None, Some(path)))
 }

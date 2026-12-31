@@ -13,7 +13,9 @@ Install one or more bridges. Android and Mac each combine **Sessions**, **Voice*
 
 Mac, Android and Web use the [same session interface](engine/sessions/web) and [controls](bridges/web/USAGE.md). Choose a chat to reply, approve an action, view progress or queue a follow-up. Delegating from Voice starts a new chat with the configured defaults unless you say a command or project.
 
-Clients retain sign-in and pairing credentials. Drafts, recordings and optional transcript history stay in memory. Engine reads sessions from the provider CLIs on demand. The CLIs keep their own history. Attachments that require a file path use temporary files that expire after an hour.
+Clients keep credentials and local preferences. Unsent drafts and optional transcript history live in memory. Voice releases audio after transcription or cancellation.
+
+Engine fetches history from the provider CLIs as needed and releases idle views and connections. Closing a view leaves tasks, approvals and queued follow-ups running. Temporary attachments stay available until their turn ends or the queued message is removed. The CLIs keep their own history.
 
 ## Session hosts
 

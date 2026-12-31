@@ -8,7 +8,13 @@ struct Transcript: Identifiable {
 
 @MainActor
 final class Transcripts: ObservableObject {
-    @Published var entries: [Transcript]?
+    @Published private(set) var entries: [Transcript]? =
+        UserDefaults.standard.bool(forKey: "voiceHistory") ? [] : nil
+
+    func enable(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: "voiceHistory")
+        entries = enabled ? [] : nil
+    }
 
     func remember(_ text: String) {
         guard let entries else { return }

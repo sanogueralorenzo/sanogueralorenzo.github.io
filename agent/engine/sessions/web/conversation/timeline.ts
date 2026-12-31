@@ -142,5 +142,13 @@ export function timeline(openHistory: () => void) {
     renderSending()
   }
 
-  return { render, read, thread }
+  function clear() {
+    older.clear()
+    entries.clear()
+    root.replaceChildren()
+    lastReply = undefined
+    showConversation()
+  }
+
+  return { render, read, thread, clear }
 }

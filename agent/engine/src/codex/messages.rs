@@ -25,7 +25,7 @@ struct Deleted {
 pub struct Submission {
     id: String,
     input: Vec<InputPart>,
-    client_user_message_id: Option<String>,
+    pub(crate) client_user_message_id: Option<String>,
     responsesapi_client_metadata: Option<Value>,
 }
 

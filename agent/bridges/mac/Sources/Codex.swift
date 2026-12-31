@@ -15,6 +15,11 @@ enum VoiceError: LocalizedError {
     }
 }
 
+private final class VoiceRequestHandle: @unchecked Sendable {
+    let value = voice_request()!
+    deinit { voice_release(value) }
+}
+
 final class Codex: Sendable {
     private let startup = Task { try await Server() }
     deinit { startup.cancel() }
@@ -163,15 +168,18 @@ final class Codex: Sendable {
         for refresh in [false, true] {
             let token = try await server.authorization(refresh: refresh)
             try Task.checkCancellation()
-            let result = try await Task.detached {
+            let request = VoiceRequestHandle()
+            let result = try await withTaskCancellationHandler {
                 try audio.withUnsafeBytes { bytes -> Result in
-                    guard let pointer = voice_transcribe(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count,
+                    guard let pointer = voice_transcribe(request.value, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count,
                                                           token, "", "voice_mac", shorten ? 1 : 0)
                     else { throw VoiceError.unavailable }
                     defer { voice_free(pointer) }
                     return try JSONDecoder().decode(Result.self, from: Data(bytes: pointer, count: strlen(pointer)))
                 }
-            }.value
+            } onCancel: {
+                voice_cancel(request.value)
+            }
             try Task.checkCancellation()
             if result.status == 401 { continue }
             if let status = result.status, status != 0 { throw VoiceError.request(status) }

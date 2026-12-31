@@ -1,9 +1,26 @@
 use serde_json::json;
 use std::ffi::{CStr, CString, c_char, c_int};
+use tokio::sync::Notify;
 use voice_core::{Account, status, transcribe_once};
 
 #[unsafe(no_mangle)]
+extern "C" fn voice_request() -> *mut Notify {
+    Box::into_raw(Box::new(Notify::new()))
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn voice_cancel(request: *mut Notify) {
+    unsafe { &*request }.notify_one();
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn voice_release(request: *mut Notify) {
+    unsafe { drop(Box::from_raw(request)) }
+}
+
+#[unsafe(no_mangle)]
 unsafe extern "C" fn voice_transcribe(
+    request: *mut Notify,
     audio: *const u8,
     length: usize,
     token: *const c_char,
@@ -31,21 +48,17 @@ unsafe extern "C" fn voice_transcribe(
         .enable_all()
         .build();
     let response = match runtime {
-        Ok(rt) => match rt.block_on(transcribe_once(
-            if cfg!(target_os = "macos") {
-                "audio/wav"
-            } else {
-                "audio/mp4"
-            },
-            bytes.into(),
-            shorten != 0,
-            account,
-        )) {
-            Ok(result) => json!(result),
-            Err(error) => {
-                json!({"status":status(&error).unwrap_or_default(),"error":error.to_string()})
+        Ok(rt) => rt.block_on(async {
+            let mime = if cfg!(target_os = "macos") { "audio/wav" } else { "audio/mp4" };
+            tokio::select! {
+                biased;
+                _ = unsafe { &*request }.notified() => json!({"error":"Cancelled"}),
+                result = transcribe_once(mime, bytes.into(), shorten != 0, account) => match result {
+                    Ok(result) => json!(result),
+                    Err(error) => json!({"status":status(&error).unwrap_or_default(),"error":error.to_string()}),
+                }
             }
-        },
+        }),
         Err(_) => json!({"error":"Voice is unavailable."}),
     };
     CString::new(response.to_string()).unwrap().into_raw()

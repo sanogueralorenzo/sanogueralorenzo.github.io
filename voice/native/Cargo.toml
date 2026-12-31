@@ -9,7 +9,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 voice-core = { path = "../core" }
-tokio = { version = "1", features = ["rt", "time", "net"] }
+tokio = { version = "1", features = ["rt", "time", "net", "sync", "macros"] }
 serde_json = "1"
 
 [profile.release]

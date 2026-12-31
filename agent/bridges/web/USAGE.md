@@ -20,7 +20,7 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 
 ## Voice
 
-**Settings → Transcription history** can keep up to 50 transcripts in memory. History starts off. Refreshing or closing the tab clears history, drafts and attachments. Pairing survives a refresh.
+**Settings → Transcription history** can keep up to 50 transcripts in memory. History starts off. Refreshing or closing the tab clears history, drafts and attachments. Pairing and the history preference survive a refresh.
 
 Tap the microphone to dictate. The arrow sends the transcript. **Shorten and review** prepares a shorter draft for review. If rewriting fails, you get the original transcript.
 

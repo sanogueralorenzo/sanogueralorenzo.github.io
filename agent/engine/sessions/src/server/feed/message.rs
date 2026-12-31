@@ -107,8 +107,10 @@ impl<'a> Message<'a> {
             text: &body.text,
             quote: &body.quote,
             file: &row.file,
-            upload_extension: Path::new(&row.upload)
-                .extension()
+            upload_extension: row
+                .active()
+                .then(|| Path::new(&row.upload).extension())
+                .flatten()
                 .and_then(|ext| ext.to_str()),
             state: row.status(current),
             error: &row.error,

@@ -8,12 +8,7 @@ use anyhow::{Context, Result, ensure};
 use goals::Goal;
 use serde::Serialize;
 use serde_json::Value;
-use std::{
-    collections::HashMap,
-    path::Path,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 use target::Target;
 use tokio::sync::watch;
 
@@ -45,12 +40,15 @@ pub enum Delivery {
     },
 }
 
+const RECEIPT_LIFETIME: Duration = Duration::from_secs(600);
+
 type Receipt = std::result::Result<Delivery, CommandError>;
-pub type Receipts = HashMap<String, (Instant, watch::Receiver<Option<Receipt>>)>;
+pub type Receipts = HashMap<String, watch::Receiver<Option<Receipt>>>;
 pub(crate) struct Lock<'a>(&'a Engine, String);
 impl Drop for Lock<'_> {
     fn drop(&mut self) {
         self.0.locks.lock().remove(&self.1);
+        self.0.idle.notify_one();
     }
 }
 
@@ -78,7 +76,7 @@ impl Engine {
     ) -> Result<Delivery> {
         if !matches!(
             message.as_ref().map(|m| &m.destination),
-            Some(Destination::Delegate)
+            Some(Destination::Delegate | Destination::New(_))
         ) && self.store.lock().history.rows.is_empty()
         {
             self.recent().await;
@@ -92,8 +90,7 @@ impl Engine {
         );
         let mut receipt = {
             let mut receipts = self.receipts.lock();
-            receipts.retain(|_, (time, _)| time.elapsed() < Duration::from_secs(600));
-            if let Some((_, rx)) = receipts.get(&request) {
+            if let Some(rx) = receipts.get(&request) {
                 rx.clone()
             } else {
                 if let Some(row) = self.store.lock().history.rows.get(&request) {
@@ -105,7 +102,7 @@ impl Engine {
                 }
                 let message = message.context(CommandError::Unconfirmed)?;
                 let (tx, rx) = watch::channel(None);
-                receipts.insert(request.clone(), (Instant::now(), rx.clone()));
+                receipts.insert(request.clone(), rx.clone());
                 let host = self.clone();
                 tokio::spawn(async move {
                     let result = host.submit(message, &request).await.map_err(|e| {
@@ -113,6 +110,13 @@ impl Engine {
                             .unwrap_or_else(|e| CommandError::Other(e.to_string()))
                     });
                     tx.send_replace(Some(result));
+                    let weak = Arc::downgrade(&host);
+                    drop(tx);
+                    drop(host);
+                    tokio::time::sleep(RECEIPT_LIFETIME).await;
+                    if let Some(engine) = weak.upgrade() {
+                        engine.receipts.lock().remove(&request);
+                    }
                 });
                 rx
             }
@@ -236,17 +240,27 @@ impl Engine {
             None
         };
         let file = shared.as_ref().map(|s| s.name.clone()).unwrap_or_default();
-        let (prompt, image) = sharing::attach(self, display, shared).await?;
+        let (prompt, image, upload) = sharing::attach(self, display, shared).await?;
         if let Some(pending) = &target.pending_request
             && goal.is_none()
         {
             self.wait_for_turn(key, pending).await?;
             let api = api.context("Queuing requires Codex.")?;
             let id = key.split_once(':').context("Missing thread.")?.1;
-            let params = recovery.unwrap_or_else(|| {
-                messages::submission(id, format!("agent-queue-{request}"), &prompt, image)
-            });
-            api.execute("thread/queue/add", params).await?;
+            let client = format!("agent-queue-{request}");
+            let params = recovery
+                .unwrap_or_else(|| messages::submission(id, client.clone(), &prompt, image));
+            if let Some(path) = upload {
+                let mut store = self.store.lock();
+                let thread = store.threads.get_mut(key).context("Session unavailable.")?;
+                thread.queued_uploads.insert(client.clone(), path);
+            }
+            if let Err(error) = api.execute("thread/queue/add", params).await {
+                if let Some(thread) = self.store.lock().threads.get_mut(key) {
+                    thread.queued_uploads.remove(&client);
+                }
+                return Err(error);
+            }
             return Ok(None);
         }
         let mut session = if let Some(s) = target.session {
@@ -273,10 +287,8 @@ impl Engine {
                 "This request is already running."
             );
             let mut row = Exchange::new(request.into(), display.into());
-            if !file.is_empty()
-                && let Some((_, path)) = prompt.rsplit_once("\nShared file: ")
-            {
-                row.upload = path.into();
+            if let Some(path) = &upload {
+                row.upload = path.to_string_lossy().into_owned();
             }
             row.file = file;
             store.history.track(row, &key, &session.cwd);
@@ -284,6 +296,9 @@ impl Engine {
 
             thread.session = session;
             thread.begin(request, &prompt);
+            if let Some(path) = upload {
+                thread.turn.as_mut().unwrap().uploads.push(path);
+            }
             store.changed(&key);
         }
         let result = if let Some(api) = api {

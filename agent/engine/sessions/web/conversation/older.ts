@@ -1,5 +1,4 @@
-import { isActive, type Card } from '../chats/types'
-import { isUnread } from '../chats/unread'
+import type { Card } from '../chats/types'
 import { bindSelection } from '../composer/input'
 import { api } from '../connection'
 import { $, button, el } from '../ui'
@@ -14,7 +13,6 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
   const pages: Page[] = []
   const locations = new Map<string, Page>()
   const requests = new Map<Page | null, { controller: AbortController; done: Promise<void> }>()
-  const cache = new Map<Page, { rows: Card[]; expires: number }>()
   let blocks: HTMLElement[] = []
   let cursor: string | null = ''
   let frame = 0
@@ -52,11 +50,6 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
   function release(page: Page) {
     cancel(page)
     if (!page.node || page.node.querySelector('.current, :focus, .swipe-feedback, [inert]')) return
-    const rows = page.keys.map(key => entries().get(key)?.row)
-    if (rows.every((row): row is Card => !!row && !isActive(row) && !isUnread(row))) {
-      cache.set(page, { rows: rows.map(summary), expires: Date.now() + 60_000 })
-      if (cache.size > 8) cache.delete(cache.keys().next().value!)
-    }
     for (const key of page.keys) entries().delete(key)
     page.node = undefined
   }
@@ -65,7 +58,6 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
     const page = locations.get(session)
     if (!page) return
     locations.delete(session)
-    cache.delete(page)
     page.keys = page.keys.filter(key => key !== session)
     if (page.keys.length) return
     cancel(page)
@@ -162,11 +154,16 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
     }
   }
 
-  function restore(page: Page) {
-    const cached = cache.get(page)
-    cache.delete(page)
-    if (!cached || cached.expires <= Date.now()) return load(page)
-    mount(page, cached.rows)
+  function clear() {
+    for (const request of requests.values()) request.controller.abort()
+    requests.clear()
+    locations.clear()
+    pages.length = 0
+    blocks = []
+    cursor = ''
+    edge.replaceChildren()
+    cancelAnimationFrame(frame)
+    frame = 0
   }
 
   function refresh() {
@@ -181,7 +178,7 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
       if (node) page.height = node.getBoundingClientRect().height
       if (y + page.height < top - 600 || y > bottom + 600) {
         if (node || requests.has(page)) release(page)
-      } else if (!node) void restore(page)
+      } else if (!node) void load(page)
       if (node !== page.node) changed = true
       y += page.height
     }
@@ -208,10 +205,7 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
     const page = pages[next]
     const child = up ? 'lastElementChild' : 'firstElementChild'
     if (page.node) return page.node[child]
-    const pending = restore(page)
-    if (pending) return pending.then(() => page.node?.[child] ?? null)
-    layout()
-    return page.node?.[child] ?? null
+    return load(page).then(() => page.node?.[child] ?? null)
   })
 
   root.before(edge)
@@ -219,5 +213,5 @@ export function olderChats(root: HTMLElement, entries: () => Map<string, Entry>)
   const resize = new ResizeObserver(check)
   resize.observe(main)
   resize.observe(root)
-  return { check, append, forget, locations, get count() { return blocks.length } }
+  return { clear, check, append, forget, locations, get count() { return blocks.length } }
 }

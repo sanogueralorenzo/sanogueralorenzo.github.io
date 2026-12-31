@@ -41,6 +41,7 @@ pub struct Engine {
     pub(crate) codex: HashMap<String, Arc<Codex>>,
     pub(crate) store: Mutex<Store>,
     pub(crate) pin_sync: tokio::sync::Mutex<crate::claude::Catalog>,
+    pub(crate) idle: tokio::sync::Notify,
     pub(crate) observation: Mutex<std::sync::Weak<crate::history::Observation>>,
     pub(crate) uploads: tokio::sync::OnceCell<tempfile::TempDir>,
     pub(crate) paging: tokio::sync::Mutex<History>,
@@ -193,6 +194,7 @@ impl Engine {
                 storage,
                 codex,
                 pin_sync: Default::default(),
+                idle: Default::default(),
                 observation: Default::default(),
                 uploads: Default::default(),
                 paging: Default::default(),
@@ -295,6 +297,9 @@ impl Engine {
                 if run.answer.is_empty() {
                     run.answer = std::mem::take(&mut old.answer);
                 }
+                if run.busy {
+                    run.uploads = std::mem::take(&mut old.uploads);
+                }
                 if run.busy && run.progress.is_empty() {
                     run.progress = std::mem::take(&mut old.progress);
                 }
@@ -302,7 +307,11 @@ impl Engine {
             }
             t.session.busy = run.busy;
             t.session.waiting = !run.approvals.is_empty();
+            let client = run.client_id.clone();
             t.turn = Some(run);
+            if let Some(client) = client {
+                t.accept_upload(&client);
+            }
         } else if !active {
             t.finish("Delivery interrupted. Check before sending again.", false);
         }
@@ -330,6 +339,7 @@ impl Engine {
 
     pub async fn run(self: Arc<Self>) {
         let mut changes = self.changes();
+        let mut release = false;
         loop {
             changes.borrow_and_update();
             let lost = self
@@ -341,8 +351,13 @@ impl Engine {
                 .map(|(key, _)| key.clone())
                 .collect::<Vec<_>>();
             if lost.is_empty() {
-                if changes.changed().await.is_err() {
-                    return;
+                tokio::select! {
+                    _ = self.idle.notified() => release = true,
+                    _ = changes.changed() => release = !self.store.lock().has_clients(),
+                    _ = tokio::time::sleep(std::time::Duration::from_secs(2)), if release => {
+                        self.release_history().await;
+                        release = false;
+                    }
                 }
             } else {
                 for key in lost {

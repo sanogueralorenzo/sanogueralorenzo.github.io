@@ -117,7 +117,10 @@ internal fun Recorder(ready: Boolean, assistant: Boolean, consumed: () -> Unit) 
         result = null
         capture = CompletableDeferred()
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { capture = null }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        capture = null
+        result = null
+    }
     val finish = capture
     LaunchedEffect(finish) {
         if (finish == null) return@LaunchedEffect
@@ -161,6 +164,9 @@ internal fun Recorder(ready: Boolean, assistant: Boolean, consumed: () -> Unit) 
             }
         }
         state.message?.let { Text(it) }
-        result?.let { SelectionContainer { Text(it) } }
+        result?.let {
+            SelectionContainer { Text(it) }
+            TextButton(onClick = { result = null }) { Text("Dismiss") }
+        }
     }
 }

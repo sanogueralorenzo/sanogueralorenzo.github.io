@@ -70,7 +70,12 @@ impl Store {
         first: bool,
     ) {
         let key = &session.key;
-        if first && self.threads.get(key).is_some_and(|t| t.owned()) {
+        if first
+            && self
+                .threads
+                .get(key)
+                .is_some_and(|t| t.owned() || !t.queued_uploads.is_empty() || t.recovery.is_some())
+        {
             return;
         }
         let cursor = next.filter(|s| !s.is_empty());

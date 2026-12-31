@@ -178,7 +178,17 @@ impl Codex {
         } else {
             match (method, p.item) {
                 ("turn/started", _) => {}
-                ("item/started", Some(item @ Item::UserMessage { .. })) => run.append(item),
+                ("item/started", Some(item @ Item::UserMessage { .. })) => {
+                    if let Item::UserMessage {
+                        client_id: Some(client),
+                        ..
+                    } = &item
+                        && let Some(path) = thread.queued_uploads.remove(client)
+                    {
+                        run.uploads.push(path);
+                    }
+                    run.append(item);
+                }
                 (
                     "item/completed",
                     Some(item @ (Item::ImageGeneration { .. } | Item::AgentMessage { .. })),

@@ -245,20 +245,26 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         recording = false
     }
 
+    private func transcribePending() async throws -> String? {
+        guard let (audio, mode) = pendingClip else { return nil }
+        return try await Codex().transcribe(audio, shorten: mode == .shorten)
+    }
+
     private func send(retrying: Bool = false) {
-        guard let (audio, mode) = pendingClip, transcription == nil else { return }
+        guard let mode = pendingClip?.mode, transcription == nil else { return }
         dismissal?.cancel()
         let target = mode == .delegate ? nil : Insertion()
         overlay.wait()
         icon("ellipsis.circle")
         transcription = Task {
             do {
-                let text = try await Codex().transcribe(audio, shorten: mode == .shorten)
+                guard !Task.isCancelled, let text = try await transcribePending() else { return }
                 guard !Task.isCancelled else { return }
                 guard !text.isEmpty else {
                     if retrying { notice("No transcript was returned") } else { cancel() }
                     return
                 }
+                pendingClip = nil
                 workspace.history.remember(text)
                 if mode == .delegate {
                     cancel()
@@ -304,6 +310,7 @@ final class Voice: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDele
         transcription = nil
         stopCapture()
         pendingClip = nil
+        pendingText = nil
         overlay.hide()
         icon("waveform")
     }

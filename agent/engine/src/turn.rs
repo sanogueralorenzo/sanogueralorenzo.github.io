@@ -47,6 +47,7 @@ pub struct Approval {
 pub struct Turn {
     pub id: String,
     pub(crate) client_id: Option<String>,
+    pub(crate) uploads: Vec<tempfile::TempPath>,
     pub(crate) created: u64,
     pub duration_ms: Option<u64>,
     pub(crate) saved_progress: usize,
@@ -101,6 +102,7 @@ pub struct Thread {
     pub activity_revision: u64,
     pub progress_revision: u64,
     pub(crate) queue: Queue,
+    pub(crate) queued_uploads: std::collections::HashMap<String, tempfile::TempPath>,
     pub recovery: Option<Recovery>,
     pub(crate) disconnected: bool,
 }
@@ -119,6 +121,14 @@ impl Thread {
         self.goal = None;
         if let Some(run) = &mut self.turn {
             run.queue = None;
+        }
+    }
+
+    pub(crate) fn accept_upload(&mut self, client: &str) {
+        if let Some(path) = self.queued_uploads.remove(client)
+            && let Some(run) = self.turn.as_mut().filter(|r| r.busy)
+        {
+            run.uploads.push(path);
         }
     }
 
@@ -168,15 +178,12 @@ impl Thread {
     }
     pub(crate) fn finish(&mut self, error: &str, stopped: bool) {
         if let Some(t) = self.turn.as_mut().filter(|t| t.busy) {
+            t.uploads.clear();
             t.busy = false;
             t.saved_progress = t.progress_count();
-            t.progress.clear();
+            t.progress = Vec::new();
             t.stopped = stopped;
             t.error = error.into();
-            if stopped {
-                t.queue = None;
-                t.queued = false;
-            }
             t.interrupt = None;
             t.approvals.clear();
             self.session.busy = false;

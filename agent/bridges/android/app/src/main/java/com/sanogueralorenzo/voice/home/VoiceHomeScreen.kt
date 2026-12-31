@@ -92,7 +92,6 @@ fun VoiceHomeScreen(settings: Boolean, assistant: Boolean, consumed: () -> Unit,
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (email == null) SignIn(state, model::signIn, model::cancelSignIn)
             if (settings) {
-                Text("Sign-in and pairing stay on this phone. Mic position, swipe and alert settings reset when Android stops Agent.")
                 if (email != null) {
                     AccountSettings(email, model::signOut)
                     KeyboardSettings(state, model::refresh, onOpenMicPosition)

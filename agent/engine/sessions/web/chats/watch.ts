@@ -67,6 +67,7 @@ export function watch(update: (changes: Updates) => void) {
         }
       }
       for await (const data of events<Updates>(response, heartbeat)) {
+        if (active.signal.aborted) return
         const transitions = archiveTransitions(data.timeline?.ids)
         if (transitions) await transitions
         if (active.signal.aborted) return

@@ -14,7 +14,7 @@ final class Workspace: NSObject, ObservableObject, UNUserNotificationCenterDeleg
     @Published var client: SessionView?
     @Published var problem: String?
     @Published var active = false
-    @Published var notifications = false
+    @Published var notifications = UserDefaults.standard.bool(forKey: "sessionAlerts")
     @Published var warning: String?
     private var window: NSWindow?
     private var host: SessionHost?
@@ -87,6 +87,7 @@ final class Workspace: NSObject, ObservableObject, UNUserNotificationCenterDeleg
                     guard granted else { throw AgentError("Allow notifications in System Settings.") }
                 }
                 warning = nil
+                UserDefaults.standard.set(enabled, forKey: "sessionAlerts")
                 notifications = enabled
                 listen()
             } catch { warning = error.localizedDescription }
@@ -200,15 +201,15 @@ private struct Dashboard: View {
                     account
                     Section("Privacy") {
                         Toggle("Keep recent transcripts in memory", isOn: Binding(get: { history.entries != nil },
-                            set: { history.entries = $0 ? [] : nil }))
+                            set: history.enable))
                         Text("Keep up to 50 transcripts until you turn this off or quit Agent.")
-                        if history.entries != nil { Button("Clear history") { history.entries = [] } }
+                        if history.entries != nil { Button("Clear history") { history.enable(true) } }
                     }
                     Section("Sessions") {
                         Toggle("Notify when a task finishes or needs approval", isOn: Binding(
                             get: { workspace.notifications }, set: workspace.setAlerts))
                         if let warning = workspace.warning { Text(warning).foregroundStyle(.red) }
-                        Text("Notifications reset when you quit Agent. Sessions use the local Agent configuration in ~/.agent/config.json.")
+                        Text("Sessions use the local Agent configuration in ~/.agent/config.json.")
                     }
                 }.formStyle(.grouped)
             }

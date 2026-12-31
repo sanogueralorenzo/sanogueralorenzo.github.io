@@ -137,6 +137,15 @@ export function startChats(params: URLSearchParams) {
     locate()
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || dialog.open || $('#compose').hidden) return
+    historyDialog.close()
+    renderActivity()
+    feed.clear()
+    state = { rows: [], pins: [] }
+    $('#transcript').replaceChildren()
+  })
+
   const subscribe = watch(render)
   void initComposer(params.get('share'), () => {
     $('#transcript').replaceChildren()

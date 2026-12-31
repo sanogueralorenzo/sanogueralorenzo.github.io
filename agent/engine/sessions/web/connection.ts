@@ -35,6 +35,7 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
 
 export function forget() {
   localStorage.removeItem('device')
+  localStorage.removeItem('historyEnabled')
   location.replace('/')
 }
 export async function post(action: string, data: object = {}, signal?: AbortSignal) {

@@ -125,7 +125,10 @@ impl Exchange {
     }
 
     fn unload(&mut self) {
-        if self.state == State::Ready && !self.turn.is_empty() {
+        if !self.active()
+            && !self.turn.is_empty()
+            && (self.state != State::Failed || self.turn != self.id)
+        {
             self.body = None;
         }
     }
@@ -243,6 +246,17 @@ pub struct HistoryLog {
 }
 
 impl HistoryLog {
+    pub(super) fn retain_active(&mut self, threads: &HashMap<String, Thread>) {
+        if threads.is_empty() {
+            *self = Self::default();
+            return;
+        }
+        self.latest.retain(|key, _| threads.contains_key(key));
+        self.rows.retain(|_, row| threads.contains_key(&row.key));
+        self.cursors.retain(|key, _| threads.contains_key(key));
+        self.failure = None;
+    }
+
     pub fn has_earlier(&self, row: &Exchange) -> bool {
         row.previous.is_some()
             || self.cursors.contains_key(&row.key)
@@ -348,7 +362,11 @@ impl HistoryLog {
             if let Some(body) = &row.body {
                 body.reply_preview().clone_into(&mut thread.reply_preview);
             }
+        }
+        if !turn.busy {
             turn.question = String::new();
+            turn.answer = String::new();
+            turn.images = Vec::new();
             turn.steers = Vec::new();
             if !self.subscribers.contains_key(key) {
                 row.unload();

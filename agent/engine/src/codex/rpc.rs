@@ -197,7 +197,7 @@ impl Codex {
     ) {
         let mut next = 0i64;
         let mut pending = HashMap::<i64, Reply>::new();
-        let mut idle = tokio::time::interval(Duration::from_secs(60));
+        let mut idle = tokio::time::interval(Duration::from_secs(5));
         idle.reset();
         loop {
             tokio::select! {

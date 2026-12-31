@@ -13,7 +13,7 @@ Choose **Continue with ChatGPT**, sign in on this phone and allow microphone acc
 
 For keyboard dictation, enable Agent under Android Accessibility. In Agent, use **Settings → Mic position** to align the control with the keyboard mic. Tap to record and speak when five dots appear. Tap again to insert, hold to shorten, or close the keyboard to discard.
 
-Audio goes to OpenAI and shortening sends the transcript separately. Field contents stay on the phone. History starts off. Enable it in **Settings** to keep up to 50 transcripts in memory. History, mic position, swipe and alert settings reset when Android stops the app. Sign-in and pairing survive restarts.
+Audio goes to OpenAI and shortening sends the transcript separately. Field contents stay on the phone. History starts off. Enable it in **Settings** to keep up to 50 transcripts in memory. Stopping Agent clears the transcripts. Sign-in, pairing, mic position, swipe, alerts and the history preference survive restarts.
 
 ## Sessions
 

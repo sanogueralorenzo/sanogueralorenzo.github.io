@@ -4,11 +4,15 @@ use std::{collections::HashSet, sync::Arc, time::Duration};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-pub(crate) struct Observation(tokio::task::JoinHandle<()>);
+pub(crate) struct Observation {
+    job: tokio::task::JoinHandle<()>,
+    engine: Arc<Engine>,
+}
 
 impl Drop for Observation {
     fn drop(&mut self) {
-        self.0.abort();
+        self.job.abort();
+        self.engine.idle.notify_one();
     }
 }
 
@@ -19,11 +23,38 @@ impl Engine {
             return observation;
         }
         let engine = self.clone();
-        let observation = Arc::new(Observation(tokio::spawn(async move {
-            engine.observe().await;
-        })));
+        let observation = Arc::new(Observation {
+            job: tokio::spawn(async move { engine.observe().await }),
+            engine: self.clone(),
+        });
         *current = Arc::downgrade(&observation);
         observation
+    }
+
+    pub(crate) async fn release_history(&self) {
+        let mut paging = self.paging.lock().await;
+        let mut catalog = self.pin_sync.lock().await;
+        let mut store = self.store.lock();
+        if store.has_clients()
+            || !store.history.subscribers.is_empty()
+            || !self.locks.lock().is_empty()
+        {
+            return;
+        }
+        *paging = Default::default();
+        *catalog = Default::default();
+        store.pins = Default::default();
+        store.threads.retain(|_, thread| {
+            thread.managed()
+                || thread.recovery.is_some()
+                || !thread.queued_uploads.is_empty()
+                || thread
+                    .turn
+                    .as_ref()
+                    .is_some_and(|turn| turn.queued || !turn.approvals.is_empty())
+        });
+        let store = &mut *store;
+        store.history.retain_active(&store.threads);
     }
 
     async fn observe(&self) {

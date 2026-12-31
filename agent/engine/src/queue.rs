@@ -171,7 +171,26 @@ impl Engine {
     pub async fn change_queue(&self, key: &str, cmd: QueueChange) -> Result<()> {
         let _guard = self.lock(format!("queue:{key}"))?;
         let (turn, queued_id, expected_text, action) = match cmd {
-            QueueChange::Dismiss { recovery_id } => return self.discard(key, &recovery_id),
+            QueueChange::Dismiss { recovery_id } => {
+                let pending = self.store.lock().threads.get(key).and_then(|thread| {
+                    let recovery = thread.recovery.as_ref().filter(|r| r.id == recovery_id)?;
+                    let client = recovery.submission["clientUserMessageId"].as_str()?;
+                    thread
+                        .queued_uploads
+                        .contains_key(client)
+                        .then(|| (recovery.queued_id.clone(), client.to_owned()))
+                });
+                if let Some((queued, client)) = pending {
+                    let (name, id) = key.split_once(':').context("Missing thread.")?;
+                    let api = self.codex.get(name).context("Provider unavailable.")?;
+                    if api.queued(id, &queued, Some(&client)).await?.is_none()
+                        && let Some(thread) = self.store.lock().threads.get_mut(key)
+                    {
+                        thread.queued_uploads.remove(&client);
+                    }
+                }
+                return self.discard(key, &recovery_id);
+            }
             QueueChange::Update {
                 turn,
                 queued_id,
@@ -220,9 +239,15 @@ impl Engine {
             );
             return api.edit(id, item, text).await;
         }
+        let client = item.client_user_message_id.clone();
         let deleted = api.delete(id, &queued_id).await;
         if action == QueueAction::Remove {
             ensure!(deleted?, "That message is no longer queued.");
+            if let Some(client) = client
+                && let Some(thread) = self.store.lock().threads.get_mut(key)
+            {
+                thread.queued_uploads.remove(&client);
+            }
             return Ok(());
         }
         let submission = item.params(id);
@@ -235,7 +260,14 @@ impl Engine {
                     .steer(key, &turn, submission.clone(), entry.text.clone())
                     .await
                 {
-                    Ok(()) => return Ok(()),
+                    Ok(()) => {
+                        if let Some(client) = client
+                            && let Some(thread) = self.store.lock().threads.get_mut(key)
+                        {
+                            thread.accept_upload(&client);
+                        }
+                        return Ok(());
+                    }
                     Err(e) if e.is::<Rejected>() => {
                         if api
                             .execute("thread/queue/add", submission.clone())
