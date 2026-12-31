@@ -14,7 +14,7 @@ use axum::{
 };
 use message::Message;
 use serde::Serialize;
-use timeline::{Card, timeline};
+use timeline::{Card, ordered, timeline};
 
 #[derive(Serialize)]
 pub struct Shortcut {
@@ -61,7 +61,7 @@ impl Host {
         }
         let exclude = if keys.is_empty() {
             self.engine.read(|store| {
-                timeline(store)
+                timeline(ordered(store))
                     .into_iter()
                     .map(|row| row.key.clone())
                     .collect()

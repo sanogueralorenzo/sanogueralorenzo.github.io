@@ -38,6 +38,10 @@ export type Card = Pick<Row,
   'session' | 'title' | 'answer' | 'project' | 'configuredProject' | 'state' | 'turn' | 'canStop' | 'unread' | 'created' | 'completed'>
   & Partial<Pick<Row, 'progress' | 'approval'>> & Readonly<{ id: string | null }>
 
+export function activityTime(row: Pick<Card, 'state' | 'created' | 'completed'>) {
+  return row.state === 'ready' ? row.completed ?? row.created : row.created
+}
+
 export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>
 
 export function isActive(row: Pick<Recent, 'state'>) {

@@ -1,6 +1,6 @@
 import { History, Square } from 'lucide'
 import { projectLabel, providerBadge, threadName } from '../chats/labels'
-import { isActive, type Card, type Row } from '../chats/types'
+import { activityTime, isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
 import { api } from '../connection'
@@ -24,9 +24,10 @@ function projectInfo(row: Card) {
 
 export function summary(row: Card | Row): Card {
   const { id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed } = row
+  const preview = isUnread(row) ? row.answer.trimStart().slice(0, 512) : ''
   return {
     id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed,
-    answer: row.answer.trimStart().slice(0, 512) || ('images' in row && row.images.includes('generated') ? 'Image' : ''),
+    answer: preview || (unread && 'images' in row && row.images.includes('generated') ? 'Image' : ''),
     progress: row.progress?.slice(0, 512), approval: row.approval,
   }
 }
@@ -51,14 +52,16 @@ function heading(row: Card, title: HTMLElement, current: boolean) {
   const header = el('div', 'source')
   title.className = 'card-title'
   title.append(threadName(row.title))
-  if (!current && isUnread(row)) {
-    const unread = el('span', 'unread-dot')
-    unread.setAttribute('role', 'img')
-    unread.ariaLabel = unread.title = 'Unread'
-    title.append(unread)
+  header.append(title)
+  const unread = !current && isUnread(row)
+  if (!current && !unread && row.state === 'ready' && !row.approval) return header
+  if (unread) {
+    const dot = el('span', 'unread-dot')
+    dot.setAttribute('role', 'img')
+    dot.ariaLabel = dot.title = 'Unread'
+    title.append(dot)
   }
   title.append(projectInfo(row))
-  header.append(title)
   const status = el('span', 'card-status')
   if (row.approval) status.append(el('span', 'review', 'Review'))
   else {
@@ -68,7 +71,7 @@ function heading(row: Card, title: HTMLElement, current: boolean) {
       indicator.ariaLabel = indicator.title = row.state === 'reconnecting' ? 'Reconnecting' : 'Working'
       status.append(indicator)
     }
-    const updated = row.created
+    const updated = activityTime(row)
     const time = el('time', '', age(updated))
     time.dateTime = new Date(updated).toISOString()
     time.title = new Date(updated).toLocaleString()
@@ -102,7 +105,7 @@ export function compactCard(row: Card) {
   cardActions(card, header, row)
   card.append(header)
   if (row.approval) appendApproval(card, row)
-  else if (row.answer || row.state !== 'ready') {
+  else if (row.state !== 'ready' || (row.answer && isUnread(row))) {
     card.append(el('span', 'reply-preview'))
     updatePreview(card, row)
   }

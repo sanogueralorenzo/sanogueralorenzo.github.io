@@ -8,7 +8,8 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 
 ## Chat
 
-- The latest request is at the bottom. Each chat shows its latest answer or progress. Scroll up for older chats in batches of 16.
+- New requests and final replies move to the bottom. Progress and approval requests stay in place. Scroll up for older chats in batches of 16.
+- Read chats show just the title. Unread replies show up to two lines. Approve or decline a request without switching chats.
 - Follow a Codex or Claude session link in a reply to select that chat in Agent. Your draft stays with the original chat.
 - Select a chat to read the full reply and mark it read. The blue row is your reply destination. With an empty composer, use ↑ and ↓ to switch chats. Tap the selected chat’s title or history icon for prompts, earlier turns and progress details.
 - Swipe left on a finished chat or select it and use the top-right archive button. Archiving the selected chat selects the last remaining card. Undo within five seconds to restore it, or use **Search → Archived chats** later.

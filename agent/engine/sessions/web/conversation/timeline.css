@@ -30,6 +30,9 @@ main {
   padding: 5px 20px 14px;
   font-size: 0.9375rem;
 }
+#timeline .compact:has(> .source:only-child) {
+  padding-block: 3px 5px;
+}
 #timeline .bubble::after {
   content: '';
   position: absolute;

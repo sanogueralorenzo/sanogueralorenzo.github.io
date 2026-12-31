@@ -51,7 +51,9 @@ impl<'a> Card<'a> {
             id: Some(&row.id),
             session: &row.key,
             title: &thread.session.title,
-            answer: if row.state == State::Ready {
+            answer: if row.state == State::Ready
+                && (thread.session.unread.is_some() || row.key.starts_with("claude"))
+            {
                 &thread.reply_preview
             } else {
                 ""
@@ -84,18 +86,29 @@ pub(super) struct Timeline<'a> {
     rows: Vec<Card<'a>>,
 }
 
-pub(super) fn timeline(store: &Store) -> Vec<&Exchange> {
+pub(super) fn ordered(store: &Store) -> Vec<&Exchange> {
+    let mut rows: Vec<_> = store.recent().collect();
+    rows.sort_unstable_by_key(|row| {
+        let updated = if row.state == State::Ready {
+            row.completed.unwrap_or(row.created)
+        } else {
+            row.created
+        };
+        std::cmp::Reverse((updated, row.seq))
+    });
+    rows
+}
+
+pub(super) fn timeline(mut rows: Vec<&Exchange>) -> Vec<&Exchange> {
     let mut finished = 0;
-    store
-        .recent()
-        .filter(|row| {
-            if row.active() {
-                return true;
-            }
-            finished += 1;
-            finished <= PAGE
-        })
-        .collect()
+    rows.retain(|row| {
+        if row.active() {
+            return true;
+        }
+        finished += 1;
+        finished <= PAGE
+    });
+    rows
 }
 
 #[derive(Default)]
@@ -108,10 +121,11 @@ impl Window {
         config: &'a Config,
         since: u64,
         current: Option<&str>,
+        recent: Option<Vec<&'a Exchange>>,
     ) -> Option<Timeline<'a>> {
         let mut rows = Vec::new();
-        let previous = if since == 0 || store.summary_revision() > since {
-            let mut turns = timeline(store);
+        let previous = if let Some(recent) = recent {
+            let mut turns = timeline(recent);
             if let Some(id) = current
                 && !turns.iter().any(|row| row.id == id)
             {

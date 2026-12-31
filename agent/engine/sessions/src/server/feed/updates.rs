@@ -3,11 +3,11 @@ use super::{
     message::{Message, Progress},
     projects::{Destinations, destinations},
     shortcuts,
-    timeline::{Timeline, Window},
+    timeline::{Timeline, Window, ordered},
     viewing::View,
 };
 use crate::server::{Host, selection::Selection};
-use agent_engine::{Goal, PAGE, Queued, State, Store};
+use agent_engine::{Exchange, Goal, PAGE, Queued, State, Store};
 use anyhow::Result;
 use futures_util::Stream;
 use serde::Serialize;
@@ -32,9 +32,8 @@ struct Cursor {
     problem: Option<String>,
 }
 
-fn recent_chats(store: &Store) -> Vec<Recent> {
-    store
-        .recent()
+fn recent_chats(store: &Store, rows: &[&Exchange]) -> Vec<Recent> {
+    rows.iter()
         .enumerate()
         .filter_map(|(index, row)| {
             let thread = store.thread(&row.key)?;
@@ -88,8 +87,9 @@ impl Cursor {
         let initial = since == 0;
         let previous_active = self.active;
         let mut recent = None;
-        if initial || store.summary_revision() > since {
-            let rows = recent_chats(store);
+        let sessions = (initial || store.summary_revision() > since).then(|| ordered(store));
+        if let Some(sessions) = &sessions {
+            let rows = recent_chats(store, sessions);
             if initial || self.recent != rows {
                 self.recent = rows;
                 recent = Some(self.recent.as_slice());
@@ -133,6 +133,7 @@ impl Cursor {
             &host.engine.config,
             since,
             selected.map(|(row, _)| row.id.as_str()),
+            sessions,
         );
         self.since = store.version;
         if self.active == previous_active
@@ -202,7 +203,7 @@ impl Host {
             loop {
                 changes.borrow_and_update();
                 if matches!(view, View::Latest) {
-                    let key = self.engine.read(|store| store.recent().next().map(|row| row.key.clone()));
+                    let key = self.engine.read(|store| ordered(store).first().map(|row| row.key.clone()));
                     view = View::select(&self.engine, key.as_deref()).await;
                 }
                 let update = self.engine.read(|store| cursor.update(store, &view, &self));

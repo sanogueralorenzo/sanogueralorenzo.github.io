@@ -79,6 +79,20 @@ impl Engine {
     async fn summary(&self, session: Session) -> Result<Option<Summary>> {
         let (provider, id) = session.key.split_once(':').context("Missing provider.")?;
         let api = self.codex.get(provider);
+        let metadata = if session.updated != 0 {
+            None
+        } else if let Some(api) = api {
+            Some(api.session(id).await?)
+        } else {
+            let Some(session) = self.pin_sync.lock().await.session(provider, &session.key) else {
+                return Ok(None);
+            };
+            Some(session)
+        };
+        let details = metadata.as_ref().unwrap_or(&session);
+        if !details.busy && details.unread.is_none() && !details.title.is_empty() {
+            return Ok(Some(Summary::Title(metadata.unwrap_or(session))));
+        }
         let turn = if let Some(api) = api {
             api.read(id).await
         } else {
@@ -91,20 +105,11 @@ impl Engine {
                 .await
                 .map(|(mut turns, _, _)| turns.pop())
         };
-        let session = if session.updated != 0 {
-            session
-        } else if let Some(api) = api {
-            api.session(id).await?
-        } else if let Some(metadata) = self.pin_sync.lock().await.session(provider, &session.key) {
-            metadata
-        } else {
-            return Ok(None);
-        };
         let Ok(Some(turn)) = turn else {
-            return Ok(Some(Summary::Title(session)));
+            return Ok(Some(Summary::Title(metadata.unwrap_or(session))));
         };
-        let mut row = Exchange::from_turn(&session.key, &session.cwd, turn);
-        let thread = row.thread(false, &session, None);
+        let mut row = Exchange::from_turn(&details.key, &details.cwd, turn);
+        let thread = row.thread(false, details, None);
         row.unload();
         Ok(Some(Summary::Preview(Box::new((row, thread)))))
     }
