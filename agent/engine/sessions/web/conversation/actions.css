@@ -13,29 +13,13 @@
 .card-archive {
   margin-right: -10px;
 }
-.card-status:has(.busy) + .card-archive,
+.card-archive:disabled,
 .current:has(> .pending, #sending) .card-archive,
 body:has(#compose[hidden]) :is(.card-mic, .card-archive),
 .compact:not(:focus-within) .card-mic {
   display: none;
 }
 @media (hover: hover) {
-  .source:has(.unread-dot) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--hit);
-    margin-right: -10px;
-  }
-  .source:has(.unread-dot) .card-title {
-    margin-right: 0;
-  }
-  .source:has(.unread-dot) > :is(.card-status, .card-mic) {
-    grid-area: 1 / 2;
-    justify-self: center;
-    margin-right: 0;
-  }
-  body:not(:has(#compose[hidden])) .compact:is(:hover, :focus-within) .card-status:has(.unread-dot) {
-    visibility: hidden;
-  }
   .compact:hover:not(:focus-within) .card-mic {
     display: inline-flex;
   }
@@ -47,10 +31,6 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive),
   .compact:not(:has(:focus-visible)) .card-mic {
     display: none;
   }
-}
-.bubble:has(> .swipe-feedback:not([hidden])) {
-  position: relative;
-  opacity: 1;
 }
 .bubble[inert] {
   overflow: hidden;

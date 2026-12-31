@@ -63,7 +63,6 @@ pub struct Input {
     pub before: String,
     #[serde(default)]
     pub sessions: Vec<String>,
-    pub limit: Option<usize>,
     #[serde(default)]
     pub since: u64,
     #[serde(default)]

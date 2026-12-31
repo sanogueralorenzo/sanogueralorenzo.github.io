@@ -205,6 +205,7 @@ footer {
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
+  border-top: 1px solid var(--edge);
   padding: 7px 12px calc(10px + env(safe-area-inset-bottom));
 }
 textarea::placeholder,

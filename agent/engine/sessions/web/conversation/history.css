@@ -35,6 +35,12 @@
 }
 #exchanges article {
   padding: 4px 14px 14px;
+  margin: 10px -5px 0;
+  border-radius: 20px;
+  background: var(--muted);
+}
+#exchanges article > * {
+  --muted: var(--paper);
 }
 #latest article {
   margin-top: 16px;

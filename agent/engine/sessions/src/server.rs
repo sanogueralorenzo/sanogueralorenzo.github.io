@@ -325,7 +325,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         })
         .into_response(),
         Action::Older => host.older(&input.before, &input.sessions).await?,
-        Action::History => host.history(&input.before, input.limit).await?,
+        Action::History => host.history(&input.before).await?,
         Action::Directory | Action::Archived => Json(
             host.directory(input.since, input.action == Action::Archived)
                 .await,

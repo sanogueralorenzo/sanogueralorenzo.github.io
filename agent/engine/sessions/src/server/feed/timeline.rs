@@ -1,4 +1,4 @@
-use super::projects::project_label;
+use super::{message::Approval, projects::project_label};
 use agent_engine::{Config, Exchange, PAGE, Session, State, Store, Thread};
 use serde::Serialize;
 
@@ -11,6 +11,8 @@ pub(super) struct Card<'a> {
     answer: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     progress: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    approval: Option<Approval<'a>>,
     project: &'a str,
     configured_project: bool,
     unread: Option<&'a str>,
@@ -30,9 +32,10 @@ impl<'a> Card<'a> {
             title: &session.title,
             answer: "",
             progress: None,
+            approval: None,
             project,
             configured_project,
-            unread: None,
+            unread: session.unread.as_deref(),
             state: State::Ready,
             turn: None,
             can_stop: false,
@@ -57,6 +60,7 @@ impl<'a> Card<'a> {
             configured_project,
             unread: thread.session.unread.as_deref(),
             state: row.status(Some(thread)),
+            approval: Approval::pending(thread.turn.as_ref()),
             progress: thread
                 .turn
                 .as_ref()
@@ -81,15 +85,17 @@ pub(super) struct Timeline<'a> {
 }
 
 pub(super) fn timeline(store: &Store) -> Vec<&Exchange> {
-    let (mut active, mut finished): (Vec<_>, Vec<_>) = store.recent().partition(|row| row.active());
-    let order = |row: &&Exchange| std::cmp::Reverse((row.completed, row.seq));
-    if finished.len() > PAGE {
-        finished.select_nth_unstable_by_key(PAGE, order);
-        finished.truncate(PAGE);
-    }
-    finished.sort_unstable_by_key(order);
-    finished.append(&mut active);
-    finished
+    let mut finished = 0;
+    store
+        .recent()
+        .filter(|row| {
+            if row.active() {
+                return true;
+            }
+            finished += 1;
+            finished <= PAGE
+        })
+        .collect()
 }
 
 #[derive(Default)]

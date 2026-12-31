@@ -1,6 +1,6 @@
 use super::{Exchange, PAGE};
 use crate::{
-    Engine,
+    Engine, claude,
     turn::{Session, Thread},
 };
 use anyhow::{Context, Result, ensure};
@@ -78,29 +78,35 @@ pub enum Summary {
 impl Engine {
     async fn summary(&self, session: Session) -> Result<Option<Summary>> {
         let (provider, id) = session.key.split_once(':').context("Missing provider.")?;
-        let Some(api) = self.codex.get(provider) else {
-            let metadata = if session.updated == 0 {
-                self.pin_sync.lock().await.session(provider, &session.key)
-            } else {
-                Some(session)
-            };
-            return Ok(metadata.map(Summary::Title));
-        };
-        let metadata = if session.updated == 0 {
-            Some(api.session(id).await?)
+        let api = self.codex.get(provider);
+        let turn = if let Some(api) = api {
+            api.read(id).await
         } else {
-            None
+            let config = self
+                .config
+                .providers
+                .get(provider)
+                .context("Provider unavailable.")?;
+            claude::turns(&config.home, id, None, 1)
+                .await
+                .map(|(mut turns, _, _)| turns.pop())
         };
-        let details = metadata.as_ref().unwrap_or(&session);
-        if !details.busy && details.unread.is_none() && !details.title.is_empty() {
-            return Ok(Some(Summary::Title(metadata.unwrap_or(session))));
-        }
-        Ok(api.read(id).await?.map(|turn| {
-            let mut row = Exchange::from_turn(&details.key, &details.cwd, turn);
-            let thread = row.thread(false, details, None);
-            row.unload();
-            Summary::Preview(Box::new((row, thread)))
-        }))
+        let session = if session.updated != 0 {
+            session
+        } else if let Some(api) = api {
+            api.session(id).await?
+        } else if let Some(metadata) = self.pin_sync.lock().await.session(provider, &session.key) {
+            metadata
+        } else {
+            return Ok(None);
+        };
+        let Ok(Some(turn)) = turn else {
+            return Ok(Some(Summary::Title(session)));
+        };
+        let mut row = Exchange::from_turn(&session.key, &session.cwd, turn);
+        let thread = row.thread(false, &session, None);
+        row.unload();
+        Ok(Some(Summary::Preview(Box::new((row, thread)))))
     }
 
     async fn older_sessions(

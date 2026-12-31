@@ -411,12 +411,7 @@ impl Engine {
         Ok(row)
     }
 
-    pub async fn history(
-        &self,
-        before: &str,
-        limit: Option<usize>,
-    ) -> Result<(Vec<Exchange>, bool, Session)> {
-        let limit = limit.unwrap_or(PAGE).clamp(1, PAGE);
+    pub async fn history(&self, before: &str) -> Result<(Vec<Exchange>, bool, Session)> {
         let paging = self.paging.lock().await;
         let (mut rows, more, session) = loop {
             let (mut session, cursor) = {
@@ -428,12 +423,12 @@ impl Engine {
                     .values()
                     .rev()
                     .filter(|row| &row.key == key)
-                    .take(limit + 1)
+                    .take(PAGE + 1)
                     .collect::<Vec<_>>();
                 let cursor = history.cursors.get(key);
-                if rows.len() >= limit || cursor.is_none() {
-                    let more = rows.len() > limit || cursor.is_some();
-                    rows.truncate(limit);
+                if rows.len() >= PAGE || cursor.is_none() {
+                    let more = rows.len() > PAGE || cursor.is_some();
+                    rows.truncate(PAGE);
                     let session = store.threads[key].session.clone();
                     let rows = rows.into_iter().rev().cloned().collect::<Vec<_>>();
                     for row in &rows {
@@ -443,7 +438,7 @@ impl Engine {
                 }
                 (store.threads[key].session.clone(), cursor.cloned())
             };
-            let (turns, next, _) = self.turns(&mut session, cursor.as_deref(), limit).await?;
+            let (turns, next, _) = self.turns(&mut session, cursor.as_deref(), PAGE).await?;
             anyhow::ensure!(next != cursor, "Earlier messages unavailable.");
             let mut store = self.store.lock();
             store.import(session, turns, next, None, false);

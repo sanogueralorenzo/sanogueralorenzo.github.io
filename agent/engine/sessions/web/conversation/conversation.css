@@ -56,13 +56,32 @@ summary::-webkit-details-marker {
   margin: 16px 0;
 }
 .approval {
-  margin-bottom: 0;
+  cursor: auto;
 }
 .approval pre {
-  background: var(--paper);
-  padding: 10px 12px;
-  margin: 10px 0;
-  border-radius: 10px;
+  background: none;
+  font: inherit;
+  padding: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.decisions {
+  display: flex;
+  margin-top: 10px;
+  gap: 8px;
+}
+.decisions button {
+  padding: 6px 16px;
+  font-size: var(--meta);
+}
+.decisions .primary,
+#compose .primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.decisions button:not(.primary) {
+  color: var(--ink);
+  border: 1px solid var(--edge);
 }
 .error {
   color: var(--danger);

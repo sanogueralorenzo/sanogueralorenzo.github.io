@@ -14,7 +14,7 @@ export function showConversation() {
   if (request && !document.getElementById('m-' + request)) {
     const card = $('#timeline .current') || outgoing
     const article = card.querySelector('article') || card
-    const working = article.querySelector('.work-label, .working.waiting')
+    const working = article.querySelector('.working.waiting')
     const host = working || article
     if (sending.parentElement !== host) {
       host.insertBefore(sending, working ? working.firstChild : article.querySelector(':scope > #activity'))

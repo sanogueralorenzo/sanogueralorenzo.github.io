@@ -1,4 +1,4 @@
-body:has(#jump[hidden]) main {
+main {
   overflow-anchor: none;
 }
 .session-page {
@@ -15,81 +15,81 @@ body:has(#jump[hidden]) main {
   margin-right: auto;
   min-width: 0;
   min-height: var(--hit);
-  font-size: var(--meta);
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 620;
+  letter-spacing: -0.02em;
   color: var(--ink);
 }
-.current > .source {
-  margin-bottom: -4px;
+#timeline {
+  margin-inline: -17px;
+  --blue: light-dark(#095ada, #90baff);
+  --line: light-dark(#e7e9ec, #303337);
 }
-.bubble {
-  background: var(--muted);
-  border-radius: 20px;
-  margin: 10px -5px 0;
-}
-.bubble.compact {
-  background: transparent;
-  cursor: pointer;
-  margin-top: 2px;
-  opacity: 0.72;
-  transition: opacity var(--feedback);
-  padding: 2px 14px;
-  text-align: left;
-  font-size: var(--meta);
-  color: var(--ink);
-}
-.compact.update {
+#timeline .bubble {
   position: relative;
-  background: var(--muted);
-  margin-top: 10px;
-  padding-block: 4px;
-  opacity: 1;
+  padding: 5px 20px 14px;
+  font-size: 0.9375rem;
 }
-.update:has(+ .update) {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-.update + .update {
-  margin-top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-.update + .update::before {
+#timeline .bubble::after {
   content: '';
   position: absolute;
-  inset: 0 14px auto;
+  inset: auto 20px 0;
   height: 1px;
-  background: var(--edge);
+  background: var(--line);
 }
-.bubble.compact:focus-within {
-  opacity: 1;
+#timeline > .bubble:last-child::after {
+  display: none;
+}
+#timeline .source {
+  margin-bottom: -2px;
+}
+#timeline .card-title {
+  flex: 1;
+  justify-content: flex-start;
+  background: transparent;
+}
+.bubble.current {
+  background: light-dark(#f3f8ff, #152133);
+}
+#timeline .current::before {
+  content: '';
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 3px;
+  background: var(--blue);
+  border-radius: 0 3px 3px 0;
+}
+.current .card-title {
+  color: var(--blue);
+}
+.current .card-title svg {
+  stroke-width: 2.2;
+}
+.bubble.compact {
+  cursor: pointer;
 }
 @media (hover: hover) {
-  .bubble.compact:hover {
-    opacity: 1;
+  .compact:hover {
+    background: var(--muted);
   }
-}
-.compact .card-title {
-  justify-content: flex-start;
-  flex: 1;
-}
-.compact .card-title:hover {
-  background: none;
 }
 .card-status {
   display: inline-flex;
   align-items: center;
   flex: none;
-  height: 24px;
-  padding-inline: 12px;
-  margin-right: -4px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  gap: 7px;
+  color: var(--sub);
+  font-size: var(--caption);
+  font-variant-numeric: tabular-nums;
+}
+.card-status .review {
+  color: light-dark(#a24d04, #ffc381);
+  font-weight: 550;
 }
 .card-status .busy {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--accent);
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--blue, var(--accent));
   border-right-color: transparent;
   border-radius: 50%;
   animation: spin 1s linear infinite;
@@ -101,37 +101,31 @@ body:has(#jump[hidden]) main {
   --icon-size: 12px;
   width: var(--hit);
   height: var(--hit);
-  margin-right: -12px;
+  margin-inline: -6px -10px;
   padding: 0;
   border-radius: 50%;
-  background: transparent;
   color: var(--ink);
 }
 .stop svg {
   fill: currentColor;
 }
-@media (hover: hover) {
-  .card-status:has(.stop:enabled:hover) {
-    background: color-mix(in srgb, var(--accent) 22%, transparent);
-  }
-}
 .project-info {
   display: inline-flex;
   align-items: center;
-  flex: none;
-  max-width: min(32vw, 210px);
+  min-width: 0;
+  max-width: min(28vw, 190px);
   gap: 5px;
   color: var(--sub);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 400;
+  letter-spacing: normal;
 }
 .project-info .provider-icon {
   width: 13px;
   height: 13px;
-  opacity: 0.5;
+  opacity: 0.65;
 }
 .project-info > span {
-  opacity: 0.94;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -142,59 +136,17 @@ body:has(#jump[hidden]) main {
   -webkit-box-orient: vertical;
   overflow: hidden;
   max-height: 2lh;
-  font-weight: 400;
-  line-height: 1.4;
+  color: light-dark(#373e49, #d9dce1);
+  font-size: 0.90625rem;
+  line-height: 1.46;
   overflow-wrap: anywhere;
-}
-.compact .reply-preview {
-  margin: -5px 0 6px;
-}
-.compact .project-info,
-.compact .reply-preview {
-  color: color-mix(in srgb, var(--sub) 65%, var(--ink));
-}
-.source:has(.unread-dot) + .reply-preview {
-  color: var(--ink);
-}
-.bubble > * {
-  --muted: var(--paper);
 }
 #timeline article {
   padding: 0;
 }
-.prior-reply:not(:empty) {
-  padding: 5px 0;
-  color: var(--sub);
-  font-size: var(--label);
-}
-.prior-reply summary {
-  display: flex;
-  align-items: center;
-  min-height: var(--hit);
-  cursor: pointer;
-}
-.prior-reply details:not([open]) summary > :last-child,
-.prior-reply details[open] .reply-preview {
-  display: none;
-}
 .pending {
-  height: 3lh;
-  border-radius: 12px;
-  background: var(--muted);
+  height: 2lh;
 }
-
-.bubble.current {
-  scroll-margin-top: 10px;
-  padding: 4px 14px 14px;
-  background: light-dark(var(--muted), var(--paper));
-  box-shadow: inset 0 0 0 2px light-dark(var(--accent), #aaa);
-}
-@media (prefers-color-scheme: dark) {
-  .bubble.current > * {
-    --muted: inherit;
-  }
-}
-
 #conversation .offscreen {
   animation-play-state: paused;
 }

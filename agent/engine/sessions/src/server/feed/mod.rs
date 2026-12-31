@@ -39,13 +39,13 @@ pub fn shortcuts(store: &Store, config: &Config) -> Vec<Shortcut> {
 }
 
 impl Host {
-    pub async fn history(&self, before: &str, limit: Option<usize>) -> Result<Response> {
+    pub async fn history(&self, before: &str) -> Result<Response> {
         #[derive(Serialize)]
         struct Page<'a> {
             items: Vec<Message<'a>>,
             more: bool,
         }
-        let (rows, more, session) = self.engine.history(before, limit).await?;
+        let (rows, more, session) = self.engine.history(before).await?;
         let items = rows
             .iter()
             .map(|row| Message::new(row, &self.engine.config, &session, None, false, 0))

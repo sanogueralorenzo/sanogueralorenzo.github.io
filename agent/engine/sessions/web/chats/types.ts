@@ -36,7 +36,7 @@ export type Row = Thread & Readonly<{
 
 export type Card = Pick<Row,
   'session' | 'title' | 'answer' | 'project' | 'configuredProject' | 'state' | 'turn' | 'canStop' | 'unread' | 'created' | 'completed'>
-  & Partial<Pick<Row, 'progress'>> & Readonly<{ id: string | null }>
+  & Partial<Pick<Row, 'progress' | 'approval'>> & Readonly<{ id: string | null }>
 
 export type Recent = Pick<Row, 'id' | 'session' | 'created' | 'state' | 'unread'>
 

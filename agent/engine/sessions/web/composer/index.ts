@@ -53,8 +53,9 @@ export function followChat(row?: Row, fallback?: Thread, defaultProvider?: strin
   call.disabled = !!row && isActive(row)
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
   const title = (row ?? fallback)?.title
-  const action = row?.canStop && row.codex ? 'Queue in' : 'Message'
+  const action = row?.canStop && row.codex ? 'Queue in' : 'Reply to'
   text.ariaLabel = title ? action + ' ' + title : 'Message Agent'
+  text.placeholder = title ? text.ariaLabel + '…' : 'Message…'
   if (row && !draft.session && !draft.route) {
     if (!currentDraft().hasContent && hasDraft(row.session)) {
       switchDraft({ session: row.session })

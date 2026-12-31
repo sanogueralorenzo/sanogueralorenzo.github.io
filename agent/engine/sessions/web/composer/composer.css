@@ -1,6 +1,5 @@
 #dock {
   grid-area: 2 / 1;
-  anchor-name: --dock;
   justify-self: center;
   width: 100%;
   display: flex;
@@ -54,7 +53,7 @@
   gap: 6px;
 }
 .message-input {
-  gap: 0;
+  gap: 4px;
   align-items: flex-end;
 }
 .message-input textarea {
@@ -121,10 +120,7 @@
   background-color: var(--muted);
 }
 .composer-menu {
-  position-anchor: --dock;
-  inset: auto auto calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom)) 12px;
-  left: anchor(left);
-  bottom: min(calc(anchor(top) + 8px), calc(100% - var(--top) - 56px - 4px - env(safe-area-inset-top)));
+  inset: calc(var(--top) + 54px + env(safe-area-inset-top)) max(12px, (100% - var(--width)) / 2 + 12px) auto auto;
   max-height: calc(var(--screen) - 85px);
   margin: 0;
   padding: 5px;

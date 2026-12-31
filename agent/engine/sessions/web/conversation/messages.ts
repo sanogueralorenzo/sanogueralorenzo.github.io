@@ -7,7 +7,7 @@ import { appendPrompt } from './prompt'
 import { appendProgress, workingReply } from './progress'
 import { markdown } from './format'
 import { appendImages } from './media'
-import { previousReply } from './replies'
+import { appendApproval } from './approval'
 
 type Options = {
   parent?: Row
@@ -17,7 +17,7 @@ type Options = {
 }
 
 function isWorking(row: Row) {
-  return row.state === 'working' && (!row.approval || !!row.progress)
+  return row.state === 'working' && !row.approval
 }
 
 function sameAnswer(row: Row, other: Row) {
@@ -32,15 +32,9 @@ export function message(row: Row, { parent, previous, article: existing, readOnl
   const article = el('article')
   if (readOnly) article.className = 'bubble'
   article.id = (readOnly ? 'h-' : 'm-') + id
-  const call = (action: 'approve' | 'dismissSteer', fields: object = {}) =>
-    api(action, { key: id, turn: row.turn, ...fields })
-  if (!readOnly && row.earlier) {
-    const prior = previous?.id === row.previous ? previous : undefined
-    article.append(existing?.querySelector(':scope > .prior-reply') || previousReply(row, prior))
-  }
-  appendPrompt(article, row, previous?.id === row.parent ? previous : parent, existing)
+  if (readOnly) appendPrompt(article, row, previous?.id === row.parent ? previous : parent, existing)
   const working = isWorking(row)
-  appendProgress(article, row, existing)
+  if (readOnly) appendProgress(article, row, existing)
   if (working || answer || row.images.includes('generated')) {
     const cached = existing && previous && sameAnswer(row, previous) && existing.querySelector<HTMLElement>(':scope > .answer')
     const body = cached || (working ? workingReply(row.progress) : markdown(answer, id))
@@ -48,18 +42,8 @@ export function message(row: Row, { parent, previous, article: existing, readOnl
     article.append(body)
   }
   if (row.error) article.append(el('p', 'error', row.error))
-  if (approval) {
-    const panel = el('div', 'panel approval')
-    panel.append(el('strong', '', readOnly ? 'Waiting for approval' : 'Allow this action?'), el('pre', '', approval.text))
-    if (!readOnly) {
-      const allow = button('Allow', () => call('approve', { approvalId: approval.id, allow: true }))
-      allow.className = 'primary'
-      const choices = el('div', 'choices')
-      choices.append(button('Decline', () => call('approve', { approvalId: approval.id, allow: false })), allow)
-      panel.append(choices)
-    }
-    article.append(panel)
-  } else if (!working && row.state !== 'ready') {
+  if (approval) appendApproval(article, row, readOnly)
+  else if (!working && row.state !== 'ready') {
     const state = el('div', 'state')
     state.setAttribute('role', 'status')
     const label = row.state === 'stopped' ? 'Stopped' : row.state === 'reconnecting' ? 'Reconnecting' : 'Couldn’t finish'
@@ -76,7 +60,7 @@ export function message(row: Row, { parent, previous, article: existing, readOnl
     panel.append(
       el('p', '', 'Check delivery before resending “' + row.recovery.text + '”'),
       button('Resend', () => deliver(data)),
-      button('Dismiss', () => call('dismissSteer', data)),
+      button('Dismiss', () => api('dismissSteer', { ...data, turn: row.turn })),
     )
     article.append(panel)
   }

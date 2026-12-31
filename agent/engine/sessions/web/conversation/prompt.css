@@ -49,7 +49,6 @@
 .prompt:not([open]) + .prompt-media {
   display: none;
 }
-.bubble.current > article > .prompt-media,
 #latest > article > .prompt-media {
   display: block;
 }

@@ -118,7 +118,7 @@
   min-width: 0;
   gap: 10px;
 }
-#switch-chat {
+#search {
   position: relative;
 }
 .unread::before,
@@ -132,7 +132,7 @@
 .unread::before {
   content: '';
 }
-#switch-chat.unread::before {
+#search.unread::before {
   position: absolute;
   top: calc(50% - 13px);
   left: calc(50% + 5px);
@@ -176,9 +176,6 @@ dialog:has(.chat-list:not(.destinations)) {
 @container (width < 17.5em) {
   .chat-tools button {
     flex-basis: 40%;
-  }
-  .chat-tools:has(:nth-child(5 of :not([hidden]))) button {
-    flex-basis: 30%;
   }
 }
 .title:has(.chat-search) {

@@ -31,9 +31,19 @@ impl<'a> Progress<'a> {
 }
 
 #[derive(Serialize)]
-struct Approval<'a> {
+pub(super) struct Approval<'a> {
     id: &'a str,
     text: &'a str,
+}
+
+impl<'a> Approval<'a> {
+    pub(super) fn pending(turn: Option<&'a Turn>) -> Option<Self> {
+        let approval = turn?.approvals.front()?;
+        Some(Self {
+            id: &approval.id,
+            text: &approval.text,
+        })
+    }
 }
 
 #[derive(Serialize)]
@@ -121,10 +131,7 @@ impl<'a> Message<'a> {
                 .collect(),
             steers: &body.steers,
             turn: turn.map(|r| r.id.as_str()),
-            approval: turn.and_then(|r| r.approvals.front()).map(|a| Approval {
-                id: &a.id,
-                text: &a.text,
-            }),
+            approval: Approval::pending(turn),
             recovery: current.and_then(|t| t.recovery.as_ref()),
             codex: row.key.starts_with("codex"),
             can_stop: turn.is_some_and(Turn::can_stop),

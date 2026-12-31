@@ -42,7 +42,7 @@ function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number
 }
 
 export function openChats(read: () => Chats, change: ChangePin) {
-  $('#switch-chat').focus({ preventScroll: true })
+  $('#search').focus({ preventScroll: true })
   const list = el('div', 'chat-list')
   const search = el('input', 'search')
   search.type = 'search'
