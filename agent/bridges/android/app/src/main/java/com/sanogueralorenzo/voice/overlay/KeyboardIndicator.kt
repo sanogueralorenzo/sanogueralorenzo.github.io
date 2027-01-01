@@ -25,12 +25,17 @@ internal class KeyboardIndicator(
     private val peaks = FloatArray(5)
     private val levels = FloatArray(peaks.size)
     private var lastSample = 0L
+    private var phase = 0f
+    private var pulseOffset = 0f
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         interpolator = LinearInterpolator()
         addUpdateListener {
             try {
-                if (drawn == DictationState.Recording && !advanceWaveform(it.currentPlayTime)) return@addUpdateListener
-                draw(it.animatedFraction)
+                phase = if (drawn == DictationState.Recording) {
+                    if (!advanceWaveform(it.currentPlayTime) && phase >= 1f) return@addUpdateListener
+                    (pulseOffset + it.currentPlayTime.toFloat() / PULSE_MS).coerceAtMost(1f)
+                } else it.animatedFraction
+                draw()
             } catch (_: RuntimeException) {
                 cancel()
             }
@@ -47,23 +52,29 @@ internal class KeyboardIndicator(
         val dark = service.resources.configuration.isNightModeActive
         if (badge.dark != dark) {
             badge = DictationBadge(dark)
-            if (drawn == state) draw(animator.animatedFraction)
+            if (drawn == state) draw()
         }
         if (drawn != state) {
             animator.cancel()
-            drawn = state
             val animate = ValueAnimator.areAnimatorsEnabled()
+            phase = when {
+                !animate -> 1f
+                drawn == DictationState.Starting && state == DictationState.Recording -> phase
+                else -> 0f
+            }
+            drawn = state
             if (state == DictationState.Recording) {
+                pulseOffset = phase
                 peaks.fill(0f)
                 levels.fill(0f)
                 lastSample = 0L
             }
             val starting = state == DictationState.Starting
-            draw(if (starting && !animate) 1f else 0f)
+            draw()
             if (animate) {
                 animator.repeatCount = if (starting) 0 else ValueAnimator.INFINITE
                 animator.duration = when (state) {
-                    DictationState.Starting -> 140L
+                    DictationState.Starting -> PULSE_MS
                     DictationState.Shortening -> 2000L
                     else -> 1200L
                 }
@@ -108,7 +119,7 @@ internal class KeyboardIndicator(
         return changed
     }
 
-    private fun draw(phase: Float) {
+    private fun draw() {
         val canvas = surface.lockCanvas(null)
         try {
             canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)

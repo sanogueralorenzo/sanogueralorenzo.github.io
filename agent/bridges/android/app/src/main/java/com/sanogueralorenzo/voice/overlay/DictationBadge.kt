@@ -7,6 +7,7 @@ import androidx.core.graphics.withScale
 import kotlin.math.PI
 import kotlin.math.sin
 
+internal const val PULSE_MS = 375L
 private const val CHARCOAL = 0xFF141B25.toInt()
 
 private val previewLevels = floatArrayOf(.25f, .9f, .45f, .7f, .2f)
@@ -28,26 +29,28 @@ internal class DictationBadge(val dark: Boolean) {
         drawCircle(18f, 18f, 18f, paint)
         paint.color = foreground
         when (state) {
-            DictationState.Starting -> {
-                val halfWidth = 3f + 6f * ease(phase)
-                paint.strokeWidth = 2.85f
-                drawLine(18f - halfWidth, 18f, 18f + halfWidth, 18f, paint)
-            }
-            DictationState.Recording -> waveform(levels)
+            DictationState.Starting, DictationState.Recording -> waveform(levels, phase, state == DictationState.Starting)
             DictationState.Transcribing -> dots(phase)
             DictationState.Shortening -> shorten(phase)
             DictationState.Idle -> Unit
         }
     }
 
-    private fun Canvas.waveform(levels: FloatArray) {
+    private fun Canvas.waveform(levels: FloatArray, phase: Float, starting: Boolean) {
         paint.strokeWidth = 2.85f
         levels.forEachIndexed { index, level ->
             val x = 9f + index * 4.5f
-            val height = level * 9f
+            val base = if (starting) .16f else level
+            val height = 9f * maxOf(base, pulse(phase, index))
             if (height == 0f) drawCircle(x, 18f, paint.strokeWidth / 2f, paint)
             else drawLine(x, 18f - height, x, 18f + height, paint)
         }
+    }
+
+    private fun pulse(phase: Float, index: Int): Float {
+        if (phase >= 1f) return 0f
+        val time = phase * PULSE_MS - index * 27.5f
+        return ease(time / 90f) - ease((time - 115f) / 150f)
     }
 
     private fun Canvas.dots(phase: Float) {
