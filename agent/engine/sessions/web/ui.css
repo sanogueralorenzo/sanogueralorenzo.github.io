@@ -208,7 +208,6 @@ footer {
   border-top: 1px solid var(--edge);
   padding: 7px 12px calc(10px + env(safe-area-inset-bottom));
 }
-textarea::placeholder,
 input::placeholder {
   color: var(--sub);
 }

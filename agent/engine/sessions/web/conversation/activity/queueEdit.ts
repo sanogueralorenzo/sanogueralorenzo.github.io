@@ -17,7 +17,6 @@ export function editQueued(line: HTMLElement, target: QueueTarget) {
   field.rows = 1
   field.maxLength = draft.maxLength
   field.ariaLabel = 'Edit queued message'
-  field.placeholder = 'Edit queued message…'
   field.value = target.expectedText
 
   function close() {
