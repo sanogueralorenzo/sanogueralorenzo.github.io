@@ -125,22 +125,31 @@ async function voice(mode: Mode) {
     if (owner === currentDraft()) draftChanged()
   }
   try {
-    const result = await capture(mode === 'call' ? {
-      mode,
-      session: owner.message.session,
-      route: owner.message.route,
-      onStart(session) {
-        owner.bindSession(session)
-        targetChanged(true)
-      },
-    } : { mode }, recordingChanged)
-    if (!result) return
-    if (result instanceof File) return files.attach(result, owner)
-    owner.edit({ text: [owner.message.text.trimEnd(), result.text].filter(Boolean).join(' ') })
-    if (currentDraft() !== owner) return toast('Dictation saved in the original chat.')
-    text.value = owner.message.text
-    refresh()
-    if (result.send) await submit()
+    if (mode === 'call') {
+      await capture({
+        mode,
+        session: owner.message.session,
+        route: owner.message.route,
+        onStart(session) {
+          owner.bindSession(session)
+          targetChanged(true)
+        },
+      }, recordingChanged)
+    } else if (mode === 'attach') {
+      const file = await capture({ mode }, recordingChanged)
+      if (file) return files.attach(file, owner)
+    } else {
+      await capture({
+        mode,
+        async onTranscript(transcript, send) {
+          owner.edit({ text: [owner.message.text.trimEnd(), transcript].filter(Boolean).join(' ') })
+          if (currentDraft() !== owner) return toast('Dictation saved in the original chat.')
+          text.value = owner.message.text
+          refresh()
+          if (send) await submit()
+        },
+      }, recordingChanged)
+    }
   } catch (error) {
     toast(error)
   }

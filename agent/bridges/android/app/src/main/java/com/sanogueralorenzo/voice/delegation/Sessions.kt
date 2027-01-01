@@ -58,9 +58,9 @@ private class Transport(
     }
 
     @JavascriptInterface
-    fun prepare(id: String, content: String, mime: String, shorten: Boolean) {
+    fun prepare(id: String, content: String, mime: String) {
         calls[id] = if (mime == "application/json") host.post("api", content.encodeToByteArray())
-        else host.post("dictate", Base64.decode(content, Base64.DEFAULT), mime, shorten)
+        else host.post("dictate", Base64.decode(content, Base64.DEFAULT), mime)
     }
 
     private lateinit var browser: WebView

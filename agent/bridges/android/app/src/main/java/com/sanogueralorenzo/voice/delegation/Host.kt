@@ -54,11 +54,10 @@ internal class Host(pairing: String) {
             .build()
     }
 
-    fun post(path: String, body: ByteArray = byteArrayOf(), mime: String = "application/json", shorten: Boolean = false): Call {
+    fun post(path: String, body: ByteArray = byteArrayOf(), mime: String = "application/json"): Call {
         val request = Request.Builder().url("https://$address/$path")
             .header("Authorization", "Bearer $token")
             .post(body.toRequestBody(mime.toMediaType()))
-            .apply { if (shorten) header("X-Voice-Shorten", "1") }
             .build()
         return client.newCall(request)
     }

@@ -19,37 +19,54 @@
   color: var(--sub);
   font-size: var(--label);
   font-weight: 500;
+}
+button + .record-status:last-child {
   margin-right: calc(var(--hit) + 6px);
 }
+.voice-bars {
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 20px;
+}
+.voice-bars i {
+  width: 3px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--ink);
+}
 .record-status svg {
-  stroke-width: 2;
-  color: var(--accent);
+  --icon-size: 22px;
+  fill: var(--ink);
+  stroke: var(--ink);
 }
-.record-status,
-#record canvas {
-  animation: fade-in var(--feedback);
+.record-status path:not(:first-child) {
+  stroke: var(--paper);
+  stroke-width: 3;
 }
-.record-status path {
-  transform-origin: center;
-  animation: voice-level 800ms ease-in-out infinite alternate;
+@media (prefers-reduced-motion: no-preference) {
+  .voice-bars {
+    animation: mic-start 150ms ease-in-out;
+  }
+  .voice-bars i {
+    transition: height 75ms ease-out;
+  }
+  .record-status path:not(:first-child) {
+    animation: chat-dot 1.2s ease-in-out infinite;
+  }
+  .record-status path:nth-child(3) {
+    animation-delay: 162ms;
+  }
+  .record-status path:nth-child(4) {
+    animation-delay: 324ms;
+  }
 }
-.record-status path:nth-child(even) {
-  animation-delay: -800ms;
+@keyframes mic-start {
+  from { opacity: 0; transform: scaleY(0); }
 }
-.record-status path:nth-child(3n) {
-  animation-delay: -400ms;
-}
-@keyframes voice-level {
-  from { transform: scaleY(0.38); }
-  to { transform: scaleY(1.1); }
-}
-#record canvas {
-  min-width: 0;
-  flex: 1;
-  width: 0;
-  height: 26px;
-  mask: linear-gradient(to right, transparent, black 16%);
-  color: var(--accent);
+@keyframes chat-dot {
+  0%, 46%, 100% { opacity: 0.44; }
+  23% { opacity: 1; }
 }
 #dock:has(.hangup) {
   background: transparent;

@@ -1,7 +1,7 @@
 interface Android {
   dialog(open: boolean): void
   preview(name: string, html: string): void
-  prepare(id: string, content: string, mime: string, shorten: boolean): void
+  prepare(id: string, content: string, mime: string): void
   subscribe(id: string): void
   cancel(id: string): void
 }
@@ -38,12 +38,12 @@ if (android) platform.agentUpdate = (id, status, line) => {
 
 export async function androidPost(client: Android, body: string | Blob, action: string, signal?: AbortSignal) {
   const id = crypto.randomUUID()
-  if (typeof body === 'string') client.prepare(id, body, 'application/json', false)
+  if (typeof body === 'string') client.prepare(id, body, 'application/json')
   else {
     const bytes = new Uint8Array(await body.arrayBuffer())
     let data = ''
     for (let i = 0; i < bytes.length; i += 16384) data += String.fromCharCode(...bytes.subarray(i, i + 16384))
-    client.prepare(id, btoa(data), body.type.split(';')[0], action === 'shorten')
+    client.prepare(id, btoa(data), body.type.split(';')[0])
   }
   const abort = () => {
     client.cancel(id)

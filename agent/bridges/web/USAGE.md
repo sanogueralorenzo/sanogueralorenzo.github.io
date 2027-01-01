@@ -21,7 +21,7 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 
 ## Voice
 
-Tap the microphone to dictate. The arrow sends the transcript. **Shorten and review** prepares a shorter draft for review. If rewriting fails, you get the original transcript.
+Tap the microphone and speak when four bars appear. Tap the arrow to send the transcript or **×** to cancel. A chat bubble appears while sending. At two minutes, recording stops for review without sending.
 
 Swipe right on a card or hover over another card and click its microphone to select it and dictate. Only the dictation is sent. Your draft and attachment stay in the composer.
 

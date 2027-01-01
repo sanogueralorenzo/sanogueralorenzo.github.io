@@ -26,7 +26,6 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   setModel: Settings
   notifications: { publicKey: string }
   dictate: { text: string }
-  shorten: { text: string }
   file: FileInfo
   message: Row
   progress: string[]
@@ -46,7 +45,6 @@ export async function post(action: string, data: object = {}, signal?: AbortSign
     signal,
     headers: {
       'Content-Type': audio ? data.type.split(';')[0] : 'application/json',
-      ...(audio && action === 'shorten' ? { 'X-Voice-Shorten': '1' } : {}),
       Authorization: 'Bearer ' + (desktop || localStorage.device || ''),
     },
     body,
