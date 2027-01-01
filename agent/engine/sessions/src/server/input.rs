@@ -87,7 +87,8 @@ pub struct Input {
     pub expected_revision: Option<String>,
     pub request: Option<String>,
     pub expected_goal: Option<Goal>,
-    pub shared: Option<Shared>,
+    #[serde(default)]
+    pub shared: Vec<Shared>,
 
     pub approval_id: Option<String>,
     #[serde(default)]

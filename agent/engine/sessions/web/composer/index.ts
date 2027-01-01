@@ -21,15 +21,15 @@ failure.append(button('Retry', submit), button('Dismiss error', () => {
   failure.hidden = true
 }, X))
 let targetChanged: (select?: boolean) => void
-let draftChanged: () => void
-function refresh() {
-  const { message, sending, failure: error } = currentDraft()
-  failure.hidden = !error
+let draftChanged: (voiceChanged: boolean) => void
+function refresh(voiceChanged = false) {
+  const { message, sending, recording, failure: error } = currentDraft()
+  failure.hidden = !error || !!recording
   if (error) $('#send-failure span').textContent = error
-  send.hidden = !message.text.trim() && !message.file
-  mic.hidden = !send.hidden
+  send.hidden = !!recording || (!message.text.trim() && !message.files?.length)
+  mic.classList.toggle('primary', send.hidden)
   send.disabled = !!sending
-  draftChanged()
+  draftChanged(voiceChanged)
 }
 function changed() {
   currentDraft().edit({ text: text.value })
@@ -37,13 +37,14 @@ function changed() {
 }
 function openDraft(target: { session?: string; route?: Route }) {
   endCall()
+  if (currentDraft().recording) return
   switchDraft(target)
   showDraft()
   targetChanged()
 }
 function showDraft() {
   text.value = currentDraft().message.text
-  files.renderFile()
+  files.renderFiles()
   refresh()
 }
 export function followChat(row?: Row, fallback?: Thread, defaultProvider?: string) {
@@ -56,7 +57,7 @@ export function followChat(row?: Row, fallback?: Thread, defaultProvider?: strin
   const action = row?.canStop && row.codex ? 'Queue in' : 'Reply to'
   text.ariaLabel = title ? action + ' ' + title : 'Message Agent'
   if (row && !draft.session && !draft.route) {
-    if (!currentDraft().hasContent && hasDraft(row.session)) {
+    if (!currentDraft().busy && !currentDraft().hasContent && hasDraft(row.session)) {
       switchDraft({ session: row.session })
       showDraft()
     } else {
@@ -68,7 +69,7 @@ export function allChats() {
   openDraft({})
 }
 export function replyTo(session: string, { clearText = false, select = true, focus = matchMedia('(pointer: fine)').matches } = {}) {
-  if (currentDraft().sending || $('#compose').hidden) return false
+  if (currentDraft().busy || $('#compose').hidden) return false
   if (clearText) currentDraft().edit({ text: '' })
   switchDraft({ session })
   showDraft()
@@ -81,26 +82,34 @@ export function newChat(route: Route) {
   text.focus({ preventScroll: true })
 }
 export function changeProject(route: Route) {
+  if (currentDraft().recording) return
   changeRoute(route)
   showDraft()
   targetChanged()
   text.focus({ preventScroll: true })
 }
 async function submit() {
+  if (currentDraft().recording) return mic.click()
+  await sendMessage()
+}
+async function sendMessage() {
   const owner = currentDraft()
   const sent = owner.beginSend()
   if (!sent) return
-  const { text: prompt, file, route, session, request } = sent
-  const fields = { text: prompt.trim(), route, session }
+  const { text: prompt, files, route, session, direct, request } = sent
+  const fields = { text: prompt.trim(), route, session, direct }
   try {
     refresh()
-    const shared = file ? await sharedFile(file) : undefined
-    const result = await deliver({ ...fields, shared }, request, file ? undefined : AbortSignal.timeout(10000))
+    const shared = files?.length ? await Promise.all(files.map(sharedFile)) : undefined
+    const result = await deliver({ ...fields, shared }, request, shared ? undefined : AbortSignal.timeout(10000))
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
     if (owner.message.request !== request && result.route) return
     const visible = finishSend(owner, result.session || session, sent)
     if (!visible) return
-    if (result.route) return newChat(result.route)
+    if (result.route) {
+      owner.recording = false
+      return newChat(result.route)
+    }
     showDraft()
     targetChanged(!!result.session && result.session !== session)
   } catch (e) {
@@ -108,6 +117,7 @@ async function submit() {
     const uncertain = uncertainDelivery(e)
     const reason = e instanceof Error && e.message || 'Couldn’t send.'
     owner.fail(uncertain ? 'Delivery unconfirmed.' : reason, uncertain)
+    if (owner === currentDraft()) text.value = owner.message.text
   } finally {
     if (owner.sending) {
       owner.sending = undefined
@@ -115,13 +125,17 @@ async function submit() {
     }
   }
 }
-async function voice(mode: Mode) {
+export function dictateTo(session: string) {
+  if (document.querySelector(':modal') || !replyTo(session, { focus: false })) return
+  return voice('dictate', true)
+}
+async function voice(mode: Mode, direct = false) {
   const owner = currentDraft()
-  if (owner.sending) return
+  if (owner.busy) return
   dialog.close()
   function recordingChanged(active: boolean) {
     owner.recording = active
-    if (owner === currentDraft()) draftChanged()
+    refresh(true)
   }
   try {
     if (mode === 'call') {
@@ -136,16 +150,15 @@ async function voice(mode: Mode) {
       }, recordingChanged)
     } else if (mode === 'attach') {
       const file = await capture({ mode }, recordingChanged)
-      if (file) return files.attach(file, owner)
+      if (file) return files.attach([file], owner)
     } else {
       await capture({
         mode,
-        async onTranscript(transcript, send) {
-          owner.edit({ text: [owner.message.text.trimEnd(), transcript].filter(Boolean).join(' ') })
-          if (currentDraft() !== owner) return toast('Dictation saved in the original chat.')
-          text.value = owner.message.text
-          refresh()
-          if (send) await submit()
+        mic,
+        async onTranscript(transcript) {
+          owner.edit({ text: [transcript, owner.message.text.trim()].filter(Boolean).join('\n'), direct })
+          if (owner !== currentDraft()) return toast('Dictation saved in the original chat.')
+          await sendMessage()
         },
       }, recordingChanged)
     }
@@ -153,7 +166,7 @@ async function voice(mode: Mode) {
     toast(error)
   }
 }
-export async function initComposer(share: string | null, onTarget: (select?: boolean) => void, onDraft: () => void) {
+export async function initComposer(share: string | null, onTarget: (select?: boolean) => void, onDraft: (voiceChanged: boolean) => void) {
   targetChanged = onTarget
   draftChanged = onDraft
   icon(mic, 'Dictate', Mic)
@@ -171,6 +184,6 @@ export async function initComposer(share: string | null, onTarget: (select?: boo
   if (shared && owner === currentDraft()) {
     text.value = [text.value, shared.text, shared.url].filter(Boolean).join('\n')
     changed()
-    if (shared.file instanceof File) files.attach(shared.file, owner)
+    if (shared.file instanceof File) files.attach([shared.file], owner)
   }
 }

@@ -117,8 +117,8 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     close()
     if (observedCard) return revealCard(observedCard)
     const { destinations } = read()
-    const { message, sending } = currentDraft()
-    if (destinations && !message.session && !sending) pickDestination(destinations, changeProject)
+    const { message, busy } = currentDraft()
+    if (destinations && !message.session && !busy) pickDestination(destinations, changeProject)
   }
 
   function render() {
@@ -145,9 +145,9 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
 
   function suggest() {
     const { destinations } = read()
-    const { message, sending } = currentDraft()
+    const { message, busy } = currentDraft()
     if (!destinations || destination(message) !== target) return
-    const value = message.route || sending ? '' : input.value.toLowerCase()
+    const value = message.route || busy ? '' : input.value.toLowerCase()
     const project = destinations.projects.find(name => name === value)
     const next = project || (/^@[^\n]*$/.test(value) ? value : '')
     if (next !== query) {

@@ -2,6 +2,10 @@
   margin-block: 4px;
   font-size: var(--label);
 }
+.prompt > :is(.attachment, small) {
+  display: block;
+  margin-top: 4px;
+}
 .prompt summary {
   --icon-size: var(--icon-small);
   display: flex;

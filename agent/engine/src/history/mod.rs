@@ -29,8 +29,8 @@ pub struct Exchange {
     pub previous: Option<String>,
     body: Option<Arc<Body>>,
     approval: Option<String>,
-    pub file: String,
-    pub upload: String,
+    pub files: Vec<String>,
+    pub uploads: Vec<std::path::PathBuf>,
     pub state: State,
     pub key: String,
     pub cwd: String,
@@ -99,19 +99,17 @@ impl Exchange {
         }
     }
     fn prompt(&mut self, question: &str) {
-        let path = question.rsplit_once("\nShared file: ");
-        if let Some((_, file)) = path {
-            self.upload = file.into();
-        }
-        let mut text = path.map_or(question, |(body, _)| body);
-        if (path.is_some() || self.body().images.iter().any(|image| !image.generated))
-            && let Some((body, file)) = text.rsplit_once("\n\n")
+        let mut parts = question.split("\nShared file: ");
+        let mut text = parts.next().unwrap_or_default();
+        self.uploads = parts.map(Into::into).collect();
+        if (!self.uploads.is_empty() || self.body().images.iter().any(|image| !image.generated))
+            && let Some((body, names)) = text.rsplit_once("\n\n")
         {
-            self.file = file.into();
+            self.files = names.lines().map(str::to_owned).collect();
             text = body;
-        } else if !self.file.is_empty() {
+        } else if !self.files.is_empty() {
             text = text
-                .strip_suffix(&format!("\n\n{}", self.file))
+                .strip_suffix(&format!("\n\n{}", self.files.join("\n")))
                 .unwrap_or(text);
         }
         if let Some((quote, body)) = text

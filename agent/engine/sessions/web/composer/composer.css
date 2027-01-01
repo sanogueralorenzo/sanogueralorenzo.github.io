@@ -48,7 +48,7 @@
 }
 .message-input,
 #record,
-#file {
+#file > div {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -72,7 +72,7 @@
 .short .message-input textarea {
   max-height: 88px;
 }
-#record span,
+#record > span,
 #file span {
   flex: 1;
   min-width: 0;
@@ -87,6 +87,8 @@
   margin-bottom: 5px;
   color: var(--sub);
   padding-left: 12px;
+  max-height: 25dvh;
+  overflow-y: auto;
 }
 #file img {
   height: 54px;

@@ -42,7 +42,8 @@ export function startChats(params: URLSearchParams) {
   const bar = destinationBar(read, feed.thread)
   const renderNavigation = navigation(read, showChats, showSettings)
 
-  function draftChanged() {
+  function draftChanged(voiceChanged = false) {
+    if (voiceChanged) renderNavigation()
     renderSending()
     bar.suggest()
   }

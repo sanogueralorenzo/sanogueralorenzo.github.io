@@ -1,3 +1,4 @@
+import { currentDraft } from '../composer/drafts'
 import { $ } from '../ui'
 import { suspendActivity } from '../conversation/activity'
 import { call, type CallTarget } from './call'
@@ -24,8 +25,10 @@ export async function capture(target: Capture, onActiveChange?: (active: boolean
   const bar = $('#record')
   const compose = $('#compose')
   suspendActivity(signal)
-  compose.hidden = true
-  bar.hidden = false
+  if (mode !== 'dictate') {
+    compose.hidden = true
+    bar.hidden = false
+  }
   signal.onabort = () => {
     active = undefined
     bar.hidden = true
@@ -41,7 +44,7 @@ export async function capture(target: Capture, onActiveChange?: (active: boolean
     if (event.key === 'Escape' && !document.querySelector(':modal')) controller.abort()
   }, { signal })
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && mode !== 'call') hide()
+    if (document.hidden && mode !== 'call' && !currentDraft().picking) hide()
   }, { signal })
   window.addEventListener('pagehide', hide, { signal })
   try {

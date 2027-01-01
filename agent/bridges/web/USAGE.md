@@ -17,13 +17,13 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 - The same menu has attachments, settings and **New chat**. A new chat uses **Settings → New chat defaults** and keeps the feed visible. Tap the new chat label above the composer to change the project or provider before sending.
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn. Select a stopped chat and tap the play icon to resume.
 - Send `/goal` with an objective to set a goal or alone to check its status.
-- Attach one file per Codex message, up to 24 MB for audio or video and 6 MB otherwise. Remote media loads on request.
+- Attach files to a Codex message up to 24 MB total. Each file other than audio or video can be up to 6 MB. Remote media loads on request.
 
 ## Voice
 
-Tap the microphone and speak when four bars appear. Tap the arrow to send the transcript or **×** to cancel. A chat bubble appears while sending. At two minutes, recording stops for review without sending.
+Tap the microphone and speak when four bars appear in the button. Add text or files before or during recording. Tap the bars to send or **×** to cancel and keep your draft. At two minutes, recording ends and sends automatically.
 
-Swipe right on a card or hover over another card and click its microphone to select it and dictate. Only the dictation is sent. Your draft and attachment stay in the composer.
+The button shows a chat bubble while sending the transcript followed by your text and attachments. Swipe right on a card or click its microphone to dictate with that chat’s draft.
 
 Choose **Call** in the four-square menu for live voice. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
 

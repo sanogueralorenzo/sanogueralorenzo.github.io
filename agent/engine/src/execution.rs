@@ -224,7 +224,8 @@ impl Executor {
         }
         let _active = Active { engine, key: &key };
         if let Some(api) = api {
-            let params = messages::submission(id, format!("agent-{request}:"), &input.prompt, None);
+            let params =
+                messages::submission(id, format!("agent-{request}:"), &input.prompt, Vec::new());
             let turn = api.start_turn(params).await?;
             engine.started(&key, &request, turn);
         } else {

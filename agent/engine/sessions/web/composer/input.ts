@@ -42,7 +42,7 @@ export function bindInput(
   text: HTMLTextAreaElement,
   submit: () => Promise<void>,
   cancelNewChat: () => void,
-  attach: (file: File) => void,
+  attach: (files: File[]) => void,
 ) {
   document.addEventListener('keydown', event => focusOnTyping(event, text))
   dialog.addEventListener('click', () => {
@@ -54,7 +54,7 @@ export function bindInput(
   })
   text.onkeydown = (e) => {
     if (e.key === 'Escape' && canCompose()) {
-      if (currentDraft().message.route) cancelNewChat()
+      if (currentDraft().message.route && !currentDraft().recording) cancelNewChat()
       text.blur()
     }
     if (submits(e)) {
@@ -64,15 +64,15 @@ export function bindInput(
   }
   document.addEventListener('paste', (e) => {
     if (!canCompose()) return
-    const file = e.clipboardData?.files[0]
-    if (file) {
+    const files = e.clipboardData?.files
+    if (files?.length) {
       e.preventDefault()
-      attach(file)
+      attach(Array.from(files))
     }
   })
   document.addEventListener('dragover', (e) => e.preventDefault())
   document.addEventListener('drop', (e) => {
     e.preventDefault()
-    if (canCompose() && e.dataTransfer?.files[0]) attach(e.dataTransfer.files[0])
+    if (canCompose() && e.dataTransfer?.files.length) attach(Array.from(e.dataTransfer.files))
   })
 }

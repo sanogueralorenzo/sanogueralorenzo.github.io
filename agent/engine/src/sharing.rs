@@ -12,9 +12,8 @@ use tokio::{fs, io::AsyncWriteExt};
 #[derive(Deserialize)]
 pub struct Shared {
     pub name: String,
-    #[serde(default, rename = "type")]
+    #[serde(rename = "type")]
     pub mime: String,
-    #[serde(default)]
     pub data: String,
 }
 
@@ -49,53 +48,79 @@ impl Agent {
     }
 }
 
-pub async fn attach(
-    engine: &Agent,
-    text: &str,
-    shared: Option<Shared>,
-) -> Result<(String, Option<String>, Option<TempPath>)> {
-    let Some(shared) = shared else {
-        return Ok((text.into(), None, None));
-    };
-    let name = shared.name;
-    ensure!(
-        !name.trim().is_empty() && name.encode_utf16().count() <= 32000,
-        "Share up to 32,000 characters."
-    );
-    let mime = shared.mime.as_str();
-    let data = shared.data.as_str();
-    let prompt = format!("{text}\n\n{name}");
-    if mime.is_empty() && data.is_empty() {
-        return Ok((prompt, None, None));
-    }
-    let media = TYPES.iter().find(|(t, _)| *t == mime);
-    let limit = if mime.starts_with("audio/") || mime.starts_with("video/") {
-        MEDIA_MB
-    } else {
-        6
-    };
-    let bytes = if data.len().is_multiple_of(4) {
-        STANDARD.decode(data)?
-    } else {
-        STANDARD_NO_PAD.decode(data)?
-    };
-    ensure!(
-        !bytes.is_empty() && bytes.len() <= limit * 1024 * 1024,
-        "Share a file up to {limit} MB."
-    );
-    let ext = match mime {
-        "image/png" | "image/webp" | "image/jpeg" => {
-            return Ok((
-                prompt,
-                Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes))),
-                None,
-            ));
+pub struct Attachments {
+    pub prompt: String,
+    pub names: Vec<String>,
+    pub images: Vec<String>,
+    pub uploads: Vec<TempPath>,
+}
+
+pub async fn attach(engine: &Agent, text: &str, shared: Vec<Shared>) -> Result<Attachments> {
+    let mut names = Vec::new();
+    let mut image_names = Vec::new();
+    let mut images = Vec::new();
+    let mut uploads = Vec::new();
+    let mut total = 0;
+    for file in shared {
+        let name = file.name;
+        ensure!(
+            !name.trim().is_empty()
+                && !name.contains(['\n', '\r'])
+                && name.encode_utf16().count() <= 32000,
+            "Invalid attachment name."
+        );
+        let mime = file.mime.as_str();
+        let bytes = if file.data.len().is_multiple_of(4) {
+            STANDARD.decode(file.data)?
+        } else {
+            STANDARD_NO_PAD.decode(file.data)?
+        };
+        total += bytes.len();
+        ensure!(
+            total <= MEDIA_MB * 1024 * 1024,
+            "Share up to {MEDIA_MB} MB per message."
+        );
+        let limit = if mime.starts_with("audio/") || mime.starts_with("video/") {
+            MEDIA_MB
+        } else {
+            6
+        };
+        ensure!(
+            !bytes.is_empty() && bytes.len() <= limit * 1024 * 1024,
+            "Share a file up to {limit} MB."
+        );
+        if matches!(mime, "image/png" | "image/webp" | "image/jpeg") {
+            images.push(format!("data:{mime};base64,{}", STANDARD.encode(bytes)));
+            image_names.push(name);
+        } else {
+            uploads.push(upload(engine, mime, &bytes).await?);
+            names.push(name);
         }
+    }
+    names.extend(image_names);
+    let mut prompt = text.to_owned();
+    if !names.is_empty() {
+        prompt.push_str("\n\n");
+        prompt.push_str(&names.join("\n"));
+        for path in &uploads {
+            prompt.push_str(&format!("\nShared file: {}", path.display()));
+        }
+    }
+    Ok(Attachments {
+        prompt,
+        names,
+        uploads,
+        images,
+    })
+}
+
+async fn upload(engine: &Agent, mime: &str, bytes: &[u8]) -> Result<TempPath> {
+    let ext = match mime {
         "application/pdf" => "pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => "docx",
         t if t.starts_with("text/") => "txt",
         _ => {
-            if let Some((_, ext)) = media {
+            if let Some((_, ext)) = TYPES.iter().find(|(t, _)| *t == mime) {
                 ext
             } else {
                 bail!("Share a supported image, audio, video, PDF, DOCX or text file.")
@@ -107,12 +132,12 @@ pub async fn attach(
         .get_or_try_init(|| async { tempfile::Builder::new().prefix("agent-files-").tempdir() })
         .await?;
     let (file, path) = tempfile::Builder::new()
+        .prefix("upload-")
         .suffix(&format!(".{ext}"))
         .tempfile_in(folder.path())?
         .into_parts();
     let mut file = fs::File::from_std(file);
-    file.write_all(&bytes).await?;
+    file.write_all(bytes).await?;
     file.flush().await?;
-    let prompt = format!("{prompt}\nShared file: {}", path.display());
-    Ok((prompt, None, Some(path)))
+    Ok(path)
 }

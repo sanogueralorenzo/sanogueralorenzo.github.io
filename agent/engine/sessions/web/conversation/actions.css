@@ -24,7 +24,7 @@
 }
 .card-archive:disabled,
 .current:has(> .pending, #sending) .card-archive,
-body:has(#compose[hidden]) :is(.card-mic, .card-archive),
+body:has(#compose[hidden], #compose .voice-bars, #mic.processing) :is(.card-mic, .card-archive),
 .compact:not(:focus-within) .card-mic {
   display: none;
 }

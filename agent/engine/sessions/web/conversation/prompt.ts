@@ -27,9 +27,9 @@ export function appendPrompt(article: HTMLElement, row: Row, parent?: Row, previ
     if (previous) article.append(...previous.querySelectorAll(':scope > :is(.prompt, .prompt-media)'))
     return
   }
-  const { id, text, file, images, quote, uploadExtension, steers } = row
-  const attached = !!file || !!uploadExtension || images.includes('upload')
-  const original = text || file || (attached ? 'Image' : quote || row.parent ? 'Earlier message' : '')
+  const { id, text, files, images, quote, steers } = row
+  const attached = !!files.length || images.includes('upload')
+  const original = text || files[0]?.name || (attached ? 'Image' : quote || row.parent ? 'Earlier message' : '')
   if (!original && !steers.length) return
 
   const old = previous?.querySelector<HTMLDetailsElement>(':scope > .prompt')
@@ -56,12 +56,19 @@ export function appendPrompt(article: HTMLElement, row: Row, parent?: Row, previ
   }
   const existing = previous?.querySelector<HTMLElement>(':scope > .prompt-media')
   const media = existing || el('div', 'prompt-media')
-  if (uploadExtension) {
-    const kind = mediaKind('.' + uploadExtension)
+  const links = old?.querySelectorAll(':scope > .attachment')
+  let link = 0
+  files.forEach(({ name, extension }, index) => {
+    if (!extension) {
+      if (text) prompt.append(el('small', '', name))
+      return
+    }
+    const kind = mediaKind('.' + extension)
+    if (kind && existing) return
     const target = kind ? media : prompt
-    if (!target.querySelector('.attachment'))
-      target.append(old?.querySelector('.attachment') || fileLink(id, '', file, kind))
-  } else if (text && file) prompt.append(el('small', '', file))
+    const cached = kind ? undefined : links?.[link++]
+    target.append(cached ?? fileLink(id, '', name, kind, index))
+  })
   appendImages(media, row, 'upload')
   if (!existing && text.includes('https://')) appendLinks(media, text)
   if (media.childElementCount) article.append(media)

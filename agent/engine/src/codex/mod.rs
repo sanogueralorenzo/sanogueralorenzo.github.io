@@ -183,9 +183,9 @@ impl Codex {
                         client_id: Some(client),
                         ..
                     } = &item
-                        && let Some(path) = thread.queued_uploads.remove(client)
+                        && let Some(paths) = thread.queued_uploads.remove(client)
                     {
-                        run.uploads.push(path);
+                        run.uploads.extend(paths);
                     }
                     run.append(item);
                 }

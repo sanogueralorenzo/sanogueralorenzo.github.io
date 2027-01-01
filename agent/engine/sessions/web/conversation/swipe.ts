@@ -2,7 +2,7 @@ import { Archive, Mic, createElement } from 'lucide'
 import { isActive, type Card } from '../chats/types'
 import { currentDraft } from '../composer/drafts'
 import { $, button, el } from '../ui'
-import { dictateTo } from '../voice/card'
+import { dictateTo } from '../composer'
 import { archive } from './archive'
 
 const duration = 300
@@ -18,9 +18,9 @@ export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
     return duration
   }
   const mic = button('Dictate to ' + name, () => {
-    if (currentDraft().sending) return
+    if (currentDraft().busy) return
     activate(mic)
-    return dictateTo(row)
+    return dictateTo(row.session)
   }, Mic)
   const box = button('Archive ' + name, () => archive(row, card, () => activate(box)), Archive)
   box.disabled = isActive(row)
@@ -29,7 +29,7 @@ export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
   if (card.classList.contains('compact')) header.insertBefore(mic, header.querySelector('.card-status'))
   else header.insertBefore(box, header.querySelector('.turn-control'))
   card.addEventListener('touchstart', event => {
-    if (event.touches.length !== 1 || $('#compose').hidden || !getSelection()?.isCollapsed) return
+    if (event.touches.length !== 1 || currentDraft().recording || $('#compose').hidden || !getSelection()?.isCollapsed) return
     if (event.target instanceof Element && event.target.closest('button:not(.card-title), a, input, textarea, pre, video, audio, table')) return
     swipe(card, event.touches[0], mic, box)
   }, { passive: true })
@@ -143,7 +143,7 @@ function swipe(card: HTMLElement, start: Touch, mic: HTMLButtonElement, box: HTM
     gesture.show(dx)
   }
   function finish(event: TouchEvent) {
-    if (event.touches.length || !card.isConnected || $('#compose').hidden) return close()
+    if (event.touches.length || !card.isConnected || currentDraft().recording || $('#compose').hidden) return close()
     controller.abort()
     gesture?.finish(distance(event.changedTouches[0]))
   }

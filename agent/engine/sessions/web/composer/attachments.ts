@@ -4,45 +4,53 @@ import { currentDraft } from './drafts'
 
 const fileBox = $('#file')
 
-declare function showOpenFilePicker(): Promise<FileSystemFileHandle[]>
-
 export function attachments(changed: () => void) {
-  function attach(file?: File, owner = currentDraft()) {
-    if (file) {
+  function attach(added: File[], owner = currentDraft()) {
+    const files = [...(owner.message.files ?? []), ...added]
+    for (const file of added) {
       const limit = /^(video|audio)\//.test(file.type) ? 24 : 6
-      if (!file.size || file.size > limit * 1024 * 1024) {
-        toast('Choose a nonempty file up to ' + limit + ' MB.')
-        return false
-      }
+      if (!file.size || file.size > limit * 1024 * 1024)
+        return toast('Choose a nonempty file up to ' + limit + ' MB.')
     }
-    owner.edit({ file })
+    if (files.reduce((total, file) => total + file.size, 0) > 24 * 1024 * 1024)
+      return toast('Attach up to 24 MB per message.')
+    owner.edit({ files })
     if (currentDraft() === owner) {
-      renderFile()
+      renderFiles()
       changed()
     }
-    return true
   }
-  function renderFile() {
-    const file = currentDraft().message.file
-    const preview = fileBox.querySelector<HTMLMediaElement | HTMLImageElement>('img, audio')
-    if (preview) URL.revokeObjectURL(preview.src)
+
+  function renderFiles() {
+    const owner = currentDraft()
+    const files = owner.message.files ?? []
+    for (const preview of fileBox.querySelectorAll<HTMLMediaElement | HTMLImageElement>('img, audio'))
+      URL.revokeObjectURL(preview.src)
     fileBox.replaceChildren()
-    fileBox.hidden = !file
-    if (file) {
+    fileBox.hidden = !files.length
+    files.forEach((file, index) => {
+      const row = el('div')
       if (file.type.startsWith('image/')) {
         const image = el('img')
         image.src = URL.createObjectURL(file)
         image.alt = ''
-        fileBox.append(image)
+        row.append(image)
       }
       if (file.type.startsWith('audio/')) {
         const player = el('audio')
         player.src = URL.createObjectURL(file)
         player.controls = true
-        fileBox.append(player)
-      } else fileBox.append(el('span', '', file.name))
-      fileBox.append(button('Remove attachment', () => attach(), X))
-    }
+        row.append(player)
+      } else row.append(el('span', '', file.name))
+      const remove = button('Remove attachment', () => {
+        owner.edit({ files: files.filter((_, i) => i !== index) })
+        renderFiles()
+        changed()
+      }, X)
+      remove.ariaDescription = file.name
+      row.append(remove)
+      fileBox.append(row)
+    })
   }
 
   function bar(recordAudio: () => void) {
@@ -52,48 +60,34 @@ export function attachments(changed: () => void) {
         const input = el('input')
         input.type = 'file'
         input.accept = accept
+        input.multiple = !capture
         if (capture) input.setAttribute('capture', 'environment')
-        owner.picking = true
-        input.oncancel = input.onchange = () => {
-          owner.picking = false
-          if (input.files?.[0] && attach(input.files[0], owner)) return
-          if (owner === currentDraft()) changed()
-        }
+        owner.picking = new Promise<void>(resolve => {
+          input.oncancel = input.onchange = () => {
+            owner.picking = undefined
+            if (input.files?.length) attach(Array.from(input.files), owner)
+            else if (owner === currentDraft()) changed()
+            resolve()
+          }
+        })
         input.click()
       }, kind)
-    }
-
-    function filesButton() {
-      if (typeof showOpenFilePicker !== 'function')
-        return picker('Files', 'image/*,video/*,audio/*,text/*,.pdf,.docx,.md,.json', FileText)
-      return button('Files', async () => {
-        const owner = currentDraft()
-        owner.picking = true
-        try {
-          const [handle] = await showOpenFilePicker()
-          attach(await handle.getFile(), owner)
-        } catch (error) {
-          if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
-        } finally {
-          owner.picking = false
-          if (owner === currentDraft()) changed()
-        }
-      }, FileText)
     }
 
     const controls = el('div', 'attachments')
     controls.setAttribute('role', 'group')
     controls.setAttribute('aria-label', 'Attachments')
     if (navigator.maxTouchPoints) controls.append(picker('Camera', 'image/*', Camera, true))
+    const audio = button('Record audio', recordAudio, AudioLines)
     controls.append(
       picker('Gallery', 'image/*,video/*', Images),
-      filesButton(),
-      button('Record audio', recordAudio, AudioLines),
+      picker('Files', 'image/*,video/*,audio/*,text/*,.pdf,.docx,.md,.json', FileText),
+      audio,
     )
-    return controls
+    return { controls, audio }
   }
 
-  return { attach, renderFile, bar }
+  return { attach, renderFiles, bar }
 }
 
 export async function sharedDraft(share: string | null) {

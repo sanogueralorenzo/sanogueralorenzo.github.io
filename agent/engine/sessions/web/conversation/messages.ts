@@ -22,7 +22,7 @@ function isWorking(row: Row) {
 function sameAnswer(row: Row, other: Row) {
   return row.state === other.state && isWorking(row) === isWorking(other) &&
     row.answer === other.answer && row.progress === other.progress &&
-    row.uploadExtension === other.uploadExtension && row.images.length === other.images.length &&
+    row.images.length === other.images.length &&
     row.images.every((kind, i) => kind === other.images[i])
 }
 

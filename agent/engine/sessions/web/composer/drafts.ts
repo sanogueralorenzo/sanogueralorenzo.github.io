@@ -4,13 +4,14 @@ type Message = Readonly<{
   text: string
   session?: string
   route?: Route
-  file?: File
+  files?: readonly File[]
+  direct?: boolean
   request?: string
 }>
 
 class Draft {
   constructor(public message: Message) {}
-  picking?: boolean
+  picking?: Promise<void>
   sending?: string
   failure?: string
   recording?: boolean
@@ -20,7 +21,7 @@ class Draft {
   }
 
   get hasContent() {
-    return !!(this.message.text || this.message.file)
+    return !!(this.message.text || this.message.files?.length)
   }
 
   edit(changes: Partial<Omit<Message, 'request'>>) {
@@ -38,8 +39,8 @@ class Draft {
   }
 
   beginSend() {
-    const { text, file } = this.message
-    if (this.sending || (!text.trim() && !file)) return
+    const { text, files } = this.message
+    if (this.sending || (!text.trim() && !files?.length)) return
     const request = this.message.request ?? crypto.randomUUID()
     const sent = { ...this.message, request } as const
     this.failure = undefined
@@ -85,8 +86,8 @@ export function hasDraft(session: string) {
 }
 
 export function newDrafts() {
-  return Array.from(parked.values()).flatMap(({ message: { route, text, file } }) => {
-    const label = text.trim().slice(0, 100) || file?.name
+  return Array.from(parked.values()).flatMap(({ message: { route, text, files } }) => {
+    const label = text.trim().slice(0, 100) || files?.[0]?.name
     return route && label ? [{ route, label }] : []
   })
 }
@@ -105,11 +106,12 @@ export function composerBusy() {
 
 export function finishSend(owner: Draft, session: string | undefined, sent: Message) {
   const visible = owner === draft
-  const { text, file } = owner.message
+  const { text, files } = owner.message
   const key = destination(sent)
   owner.edit({
     text: text === sent.text ? '' : text,
-    file: file === sent.file ? undefined : file,
+    files: files?.filter(file => !sent.files?.includes(file)),
+    direct: undefined,
   })
   owner.sending = undefined
   if (session) owner.bindSession(session)

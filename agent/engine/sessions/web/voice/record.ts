@@ -1,12 +1,13 @@
-import { ArrowUp, MessageCircleMore, X, createElement } from 'lucide'
+import { MessageCircleMore, Mic, X } from 'lucide'
 import { clock, record as capture, waveform } from '../../../../../voice/web'
+import { currentDraft } from '../composer/drafts'
 import { api } from '../connection'
-import { button, el } from '../ui'
+import { button, el, icon } from '../ui'
 
 export type Recording = { mode: 'attach' } | {
   mode: 'dictate'
-  destination?: string
-  onTranscript: (text: string, send: boolean) => Promise<void>
+  mic: HTMLButtonElement
+  onTranscript: (text: string) => Promise<void>
 }
 
 export async function record(
@@ -17,29 +18,52 @@ export async function record(
 ) {
   const { signal } = controller
   const cancel = button('Cancel recording', () => controller.abort(), X)
-  const status = el('div', 'record-status', 'Starting mic')
-  status.setAttribute('role', 'status')
-  bar.replaceChildren(cancel, status)
-  let send = false
+  const mic = target.mode === 'dictate' ? target.mic : undefined
+  const wave = el('span', 'voice-bars')
+  wave.setAttribute('aria-hidden', 'true')
+  if (mic) {
+    const start = mic.onclick
+    mic.before(cancel)
+    mic.disabled = true
+    mic.ariaLabel = mic.title = 'Starting mic'
+    signal.addEventListener('abort', () => {
+      cancel.remove()
+      mic.classList.remove('processing')
+      icon(mic, 'Dictate', Mic)
+      mic.onclick = start
+      mic.disabled = false
+    }, { once: true })
+  } else {
+    const status = el('div', 'record-status', 'Starting mic')
+    status.setAttribute('role', 'status')
+    bar.replaceChildren(cancel, status)
+  }
   let timer: number | undefined
   let stopWaveform: (() => void) | undefined
+  let send = false
   const audio = await capture(signal, (stream, stop) => {
-    const meter = el('time')
-    const wave = el('div', 'voice-bars')
-    wave.setAttribute('aria-hidden', 'true')
-    const finish = target.mode === 'dictate'
-      ? button('Send dictation', () => { send = true; stop() }, ArrowUp)
-      : button('Attach', stop)
-    finish.className = target.mode === 'dictate' ? 'primary' : 'attach'
-    if (target.mode === 'dictate' && target.destination) {
-      finish.title = 'Send dictation to ' + target.destination
-      finish.ariaDescription = target.destination
+    if (mic) {
+      const finish = () => {
+        send = true
+        mic.disabled = true
+        stop()
+      }
+      mic.replaceChildren(wave)
+      mic.ariaLabel = mic.title = 'Send dictation'
+      mic.onclick = finish
+      mic.disabled = false
+      timer = window.setTimeout(finish, 120000)
+    } else {
+      const meter = el('time')
+      const finish = button('Attach', stop)
+      finish.className = 'attach'
+      const status = bar.querySelector('.record-status')!
+      status.replaceChildren(wave, meter)
+      status.ariaLabel = 'Recording'
+      bar.append(finish)
+      timer = clock(meter, stop)
     }
-    status.replaceChildren(wave, meter)
-    status.ariaLabel = 'Recording'
-    bar.append(finish)
     stopWaveform = waveform(stream, wave)
-    timer = clock(meter, stop)
   }).finally(() => {
     clearInterval(timer)
     stopWaveform?.()
@@ -51,14 +75,16 @@ export async function record(
     const extension = mime === 'audio/mp4' ? 'm4a' : mime === 'audio/webm' ? 'weba' : 'ogg'
     return new File([audio], 'Recording.' + extension, { type: mime })
   }
+  if (!send) throw Error('Recording interrupted.')
   cancel.ariaLabel = cancel.title = 'Cancel transcription'
-  bar.replaceChildren(cancel, status)
-  status.ariaLabel = send ? 'Sending dictation' : 'Preparing draft'
-  status.replaceChildren(send ? createElement(MessageCircleMore) : 'Preparing draft…')
+  target.mic.classList.add('processing')
+  icon(target.mic, 'Sending dictation', MessageCircleMore)
   const response = await api('dictate', audio, signal)
   if (signal.aborted) return
   const text = response.text?.trim()
   if (!text) throw Error('No speech detected.')
+  await currentDraft().picking
+  if (signal.aborted) return
   cancel.remove()
-  await target.onTranscript(text, send)
+  await target.onTranscript(text)
 }

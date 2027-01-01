@@ -71,9 +71,9 @@ pub fn message<'a>(parts: impl Iterator<Item = &'a str>) -> String {
     }
 }
 
-pub fn submission(id: &str, client_id: String, prompt: &str, image: Option<String>) -> Value {
+pub fn submission(id: &str, client_id: String, prompt: &str, images: Vec<String>) -> Value {
     let mut input = vec![json!({"type":"text","text":prompt,"text_elements":[]})];
-    if let Some(url) = image {
+    for url in images {
         let mut image = json!({"type":"image"});
         image["url"] = url.into();
         input.push(image);

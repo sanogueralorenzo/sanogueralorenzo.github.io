@@ -23,7 +23,7 @@ pub enum Destination {
 pub struct SendMessage {
     pub destination: Destination,
     pub text: String,
-    pub shared: Option<sharing::Shared>,
+    pub shared: Vec<sharing::Shared>,
     pub recovery_id: Option<String>,
 }
 
@@ -137,7 +137,7 @@ impl Engine {
             Destination::Shortcut(_) | Destination::Delegate
                 if let Some((route, prompt)) = self.shortcut(text) =>
             {
-                if prompt.is_empty() && input.shared.is_none() {
+                if prompt.is_empty() && input.shared.is_empty() {
                     return Ok(Delivery::Route { route });
                 }
                 (
@@ -159,13 +159,17 @@ impl Engine {
             let _guard = self.lock(format!("queue:{key}"))?;
             let (text, params) = self.recover(&key, &id).await?;
             let goal = self
-                .send_message(target, request, None, &text, None, Some(params))
+                .send_message(target, request, None, &text, Vec::new(), Some(params))
                 .await?;
             self.discard(&key, &id)?;
             goal
         } else {
-            let text = if text.is_empty() && input.shared.is_some() {
-                "Review this attachment."
+            let text = if text.is_empty() && !input.shared.is_empty() {
+                if input.shared.len() == 1 {
+                    "Review this attachment."
+                } else {
+                    "Review these attachments."
+                }
             } else {
                 text
             };
@@ -186,7 +190,7 @@ impl Engine {
         request: &str,
         destination: Option<(&str, &Path)>,
         text: &str,
-        shared: Option<sharing::Shared>,
+        shared: Vec<sharing::Shared>,
         recovery: Option<Value>,
     ) -> Result<Option<Goal>> {
         let key = target.key();
@@ -211,13 +215,16 @@ impl Engine {
             .get(name)
             .with_context(|| format!("Agent unavailable on host: {name}"))?;
         let api = self.codex.get(name);
-        ensure!(shared.is_none() || api.is_some(), "Sharing requires Codex.");
+        ensure!(
+            shared.is_empty() || api.is_some(),
+            "Sharing requires Codex."
+        );
         let goal = if recovery.is_none()
             && let Some(api) = api
             && let Some(action) = goals::command(display, key)?
         {
             ensure!(
-                shared.is_none(),
+                shared.is_empty(),
                 "Send the attachment separately from the goal."
             );
             if action == GoalAction::Show {
@@ -239,8 +246,12 @@ impl Engine {
         } else {
             None
         };
-        let file = shared.as_ref().map(|s| s.name.clone()).unwrap_or_default();
-        let (prompt, image, upload) = sharing::attach(self, display, shared).await?;
+        let sharing::Attachments {
+            prompt,
+            names,
+            images,
+            uploads,
+        } = sharing::attach(self, display, shared).await?;
         if let Some(pending) = &target.pending_request
             && goal.is_none()
         {
@@ -249,11 +260,11 @@ impl Engine {
             let id = key.split_once(':').context("Missing thread.")?.1;
             let client = format!("agent-queue-{request}");
             let params = recovery
-                .unwrap_or_else(|| messages::submission(id, client.clone(), &prompt, image));
-            if let Some(path) = upload {
+                .unwrap_or_else(|| messages::submission(id, client.clone(), &prompt, images));
+            if !uploads.is_empty() {
                 let mut store = self.store.lock();
                 let thread = store.threads.get_mut(key).context("Session unavailable.")?;
-                thread.queued_uploads.insert(client.clone(), path);
+                thread.queued_uploads.insert(client.clone(), uploads);
             }
             if let Err(error) = api.execute("thread/queue/add", params).await {
                 if let Some(thread) = self.store.lock().threads.get_mut(key) {
@@ -287,18 +298,14 @@ impl Engine {
                 "This request is already running."
             );
             let mut row = Exchange::new(request.into(), display.into());
-            if let Some(path) = &upload {
-                row.upload = path.to_string_lossy().into_owned();
-            }
-            row.file = file;
+            row.uploads = uploads.iter().map(|path| path.to_path_buf()).collect();
+            row.files = names;
             store.history.track(row, &key, &session.cwd);
             let thread = store.threads.entry(key.clone()).or_default();
 
             thread.session = session;
             thread.begin(request, &prompt);
-            if let Some(path) = upload {
-                thread.turn.as_mut().unwrap().uploads.push(path);
-            }
+            thread.turn.as_mut().unwrap().uploads = uploads;
             store.changed(&key);
         }
         let result = if let Some(api) = api {
@@ -308,7 +315,7 @@ impl Engine {
                     .map(|v| self.update_goal(&key, v))
             } else {
                 let params = recovery.unwrap_or_else(|| {
-                    messages::submission(id, format!("agent-{request}:"), &prompt, image)
+                    messages::submission(id, format!("agent-{request}:"), &prompt, images)
                 });
                 api.start_turn(params).await.map(|turn_id| {
                     self.started(&key, request, turn_id);

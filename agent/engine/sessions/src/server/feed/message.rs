@@ -7,7 +7,12 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
-use std::path::Path;
+
+#[derive(Serialize)]
+struct Attachment<'a> {
+    name: &'a str,
+    extension: Option<&'a str>,
+}
 
 #[derive(Serialize)]
 pub(super) struct Progress<'a> {
@@ -64,8 +69,7 @@ pub(super) struct Message<'a> {
     duration_ms: Option<u64>,
     text: &'a str,
     quote: &'a str,
-    file: &'a str,
-    upload_extension: Option<&'a str>,
+    files: Vec<Attachment<'a>>,
     state: State,
     error: &'a str,
     images: Vec<&'static str>,
@@ -116,12 +120,19 @@ impl<'a> Message<'a> {
             duration_ms: row.duration_ms,
             text: &body.text,
             quote: &body.quote,
-            file: &row.file,
-            upload_extension: row
-                .active()
-                .then(|| Path::new(&row.upload).extension())
-                .flatten()
-                .and_then(|ext| ext.to_str()),
+            files: row
+                .files
+                .iter()
+                .enumerate()
+                .map(|(index, name)| Attachment {
+                    name,
+                    extension: row
+                        .uploads
+                        .get(index)
+                        .filter(|_| row.active())
+                        .and_then(|p| p.extension()?.to_str()),
+                })
+                .collect(),
             state: row.status(current),
             error: &row.error,
             images: body

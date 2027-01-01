@@ -23,8 +23,7 @@ export type Row = Thread & Readonly<{
   steers: readonly string[]
   state: 'working' | 'ready' | 'stopped' | 'failed' | 'reconnecting'
   error: string
-  file: string
-  uploadExtension: string | null
+  files: readonly { name: string; extension: string | null }[]
   parent: string
   created: number
   canStop: boolean

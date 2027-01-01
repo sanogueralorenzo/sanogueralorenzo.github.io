@@ -61,14 +61,17 @@ fn linked(answer: &str, target: &str) -> bool {
             || answer.lines().any(|line| line.trim() == target))
 }
 
-async fn resolve(host: &Host, row: &Exchange, target: &str) -> Result<PathBuf> {
+async fn resolve(host: &Host, row: &Exchange, target: &str, index: usize) -> Result<PathBuf> {
     let home = &host.engine.config.home;
     let (root, relative) = if target.is_empty() {
         let shared = host
             .engine
             .upload_folder()
             .context(Missing("Attachment expired."))?;
-        let path = Path::new(&row.upload);
+        let path = row
+            .uploads
+            .get(index)
+            .context(Missing("Attachment unavailable."))?;
         ensure!(
             path.parent() == Some(shared),
             Missing("Attachment unavailable.")
@@ -164,7 +167,7 @@ impl Files {
         local: bool,
         mut device: Device,
     ) -> Result<Reply> {
-        let path = resolve(host, row, &input.text).await?;
+        let path = resolve(host, row, &input.text, input.index).await?;
         ensure!(device.allowed(), "Device disconnected.");
         if input.action == Action::OpenFile {
             ensure!(!html(&path), "Preview this page in Agent.");
@@ -190,7 +193,7 @@ impl Files {
             .await?
             .len();
         let file = path.file_name().context("Missing file name.")?;
-        let name = Path::new(&row.file);
+        let name = Path::new(row.files.get(input.index).map_or("", String::as_str));
         let name = if input.text.is_empty() && name.extension() == path.extension() {
             name.file_name().unwrap_or(file)
         } else {

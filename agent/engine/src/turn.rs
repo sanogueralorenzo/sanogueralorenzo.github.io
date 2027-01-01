@@ -102,7 +102,7 @@ pub struct Thread {
     pub activity_revision: u64,
     pub progress_revision: u64,
     pub(crate) queue: Queue,
-    pub(crate) queued_uploads: std::collections::HashMap<String, tempfile::TempPath>,
+    pub(crate) queued_uploads: std::collections::HashMap<String, Vec<tempfile::TempPath>>,
     pub recovery: Option<Recovery>,
     pub(crate) disconnected: bool,
 }
@@ -125,10 +125,10 @@ impl Thread {
     }
 
     pub(crate) fn accept_upload(&mut self, client: &str) {
-        if let Some(path) = self.queued_uploads.remove(client)
+        if let Some(paths) = self.queued_uploads.remove(client)
             && let Some(run) = self.turn.as_mut().filter(|r| r.busy)
         {
-            run.uploads.push(path);
+            run.uploads.extend(paths);
         }
     }
 

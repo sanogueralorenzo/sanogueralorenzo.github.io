@@ -9,6 +9,7 @@ const switchChat = $<HTMLButtonElement>('#switch-chat')
 const menu = $('#chat-actions')
 
 export function navigation(read: () => Chats, openChats: () => void, openSettings: () => void) {
+  const { controls, audio } = attachmentBar
   const settings = button('Settings', openSettings, Settings, true)
   const search = button('Search', openChats, Search, true)
   const start = button('New chat', () => {
@@ -19,22 +20,23 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
   }, SquarePen, true)
   const actions = el('div', 'chat-tools')
   const attach = button('Attach', () => {
-    menu.replaceChildren(attachmentBar)
+    menu.replaceChildren(controls)
     back.focus({ preventScroll: true })
   }, Paperclip, true)
   const back = button('Back to actions', () => {
     menu.replaceChildren(actions)
     attach.focus({ preventScroll: true })
   }, ArrowLeft)
-  attachmentBar.prepend(back)
+  controls.prepend(back)
   actions.append(search, start, attach, call, settings)
-  icon(switchChat, 'Chats and actions', LayoutGrid)
+  let attaching: boolean | undefined
   switchChat.onclick = event => {
     search.autofocus = event.detail === 0
     if (event.detail && switchChat.matches(':focus-visible')) switchChat.blur()
   }
   menu.onbeforetoggle = event => {
-    if (event.newState === 'open') menu.replaceChildren(actions)
+    if (event.newState !== 'open') return
+    menu.replaceChildren(attaching ? controls : actions)
   }
   menu.onclick = event => {
     const target = event.target instanceof Element && event.target.closest('button')
@@ -42,7 +44,7 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
   }
   document.addEventListener('keydown', event => {
     if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return
-    if (document.querySelector(':modal') || !switchChat.getClientRects().length) return
+    if (currentDraft().recording || document.querySelector(':modal') || !switchChat.getClientRects().length) return
     event.preventDefault()
     menu.hidePopover()
     openChats()
@@ -50,11 +52,19 @@ export function navigation(read: () => Chats, openChats: () => void, openSetting
 
   return () => {
     const { rows, current: selected, pins } = read()
-    const unread =
+    const { recording, message } = currentDraft()
+    if (!!recording !== attaching) {
+      attaching = !!recording
+      back.hidden = audio.hidden = attaching
+      if (attaching) icon(switchChat, 'Attach', Paperclip)
+      else icon(switchChat, 'Chats and actions', LayoutGrid)
+    }
+    const unread = !attaching && (
       rows.some(row => row.session !== selected?.session && isUnread(row)) ||
       pins.some(pin => pin.key !== selected?.session && isUnread(pin) && !rows.some(row => row.session === pin.key))
+    )
     switchChat.classList.toggle('unread', unread)
     switchChat.ariaDescription = unread ? 'Unread replies' : null
-    start.hidden = !!currentDraft().message.route
+    start.hidden = !!message.route
   }
 }
