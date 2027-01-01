@@ -1,7 +1,14 @@
 use serde_json::json;
 use std::ffi::{CStr, CString, c_char, c_int};
-use tokio::sync::Notify;
+use std::sync::LazyLock;
+use tokio::{
+    runtime::{Builder, Runtime},
+    sync::Notify,
+};
 use voice_core::{Account, status, transcribe_once};
+
+static RUNTIME: LazyLock<std::io::Result<Runtime>> =
+    LazyLock::new(|| Builder::new_current_thread().enable_all().build());
 
 #[unsafe(no_mangle)]
 extern "C" fn voice_request() -> *mut Notify {
@@ -44,16 +51,12 @@ unsafe extern "C" fn voice_transcribe(
             .to_str()
             .unwrap_or_default(),
     };
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build();
-    let response = match runtime {
+    let response = match &*RUNTIME {
         Ok(rt) => rt.block_on(async {
-            let mime = if cfg!(target_os = "macos") { "audio/wav" } else { "audio/mp4" };
             tokio::select! {
                 biased;
                 _ = unsafe { &*request }.notified() => json!({"error":"Cancelled"}),
-                result = transcribe_once(mime, bytes.into(), shorten != 0, account) => match result {
+                result = transcribe_once("audio/mp4", bytes.into(), shorten != 0, account) => match result {
                     Ok(result) => json!(result),
                     Err(error) => json!({"status":status(&error).unwrap_or_default(),"error":error.to_string()}),
                 }

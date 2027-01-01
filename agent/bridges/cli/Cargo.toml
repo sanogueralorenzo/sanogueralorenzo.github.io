@@ -4,16 +4,7 @@ version = "1.0.0"
 edition = "2024"
 publish = false
 
-[features]
-remote = ["dep:agent-sessions", "dep:base64", "dep:rand", "dep:axum-server", "dep:rcgen", "dep:tokio-rustls"]
-
 [dependencies]
-base64 = { version = "0.22", optional = true }
-rand = { version = "0.9", optional = true }
-axum-server = { version = "0.8", default-features = false, features = ["tls-rustls-no-provider"], optional = true }
-rcgen = { version = "0.14", optional = true }
-tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"], optional = true }
-agent-sessions = { path = "../../engine/sessions", optional = true }
 agent-engine = { path = "../../engine" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }

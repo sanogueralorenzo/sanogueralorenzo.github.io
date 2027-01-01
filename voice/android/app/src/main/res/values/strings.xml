@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Voice</string>
+    <string name="main_back">Back</string>
+    <string name="main_done">Done</string>
+    <string name="product_mic_position_title">Position the mic</string>
+    <string name="overlay_position_instructions_body">Drag the dot onto your keyboard’s mic. Use the arrows for precise placement.</string>
+    <string name="overlay_position_mic_indicator_note">The control is invisible when Voice is idle.</string>
+    <string name="overlay_position_size_label">Size: %1$ddp</string>
+    <string name="overlay_position_size_decrease">Make smaller</string>
+    <string name="overlay_position_size_increase">Make larger</string>
+    <string name="overlay_position_message_placeholder">Message</string>
+    <string name="overlay_position_nudge_label">Fine position (1dp)</string>
+    <string name="overlay_position_nudge_up">Move up</string>
+    <string name="overlay_position_nudge_left">Move left</string>
+    <string name="overlay_position_nudge_down">Move down</string>
+    <string name="overlay_position_nudge_right">Move right</string>
+    <string name="overlay_position_enable_accessibility_note">Enable Voice in Accessibility to use dictation.</string>
+    <string name="overlay_notification_channel">Overlay recording</string>
+    <string name="overlay_notification_title">Voice is listening</string>
+    <string name="overlay_notification_text">Tap to finish or hold to shorten.</string>
+    <string name="overlay_accessibility_description">Voice places a mic control over your keyboard and inserts dictation into the focused field. Only your recording is sent to OpenAI for transcription.</string>
+</resources>

@@ -6,20 +6,29 @@ publish = false
 
 [dependencies]
 agent-engine = { path = "../../engine" }
-axum = "0.8"
+anyhow = "1"
 async-stream = "0.3"
+axum = "0.8"
+base64 = "0.22"
+futures-util = "0.3"
+hostname = "0.4"
 indexmap = { version = "2", features = ["serde"] }
 parking_lot = "0.12"
+percent-encoding = "2"
 qrcode = { version = "0.14", default-features = false }
+rand = "0.9"
 regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+sha2 = "0.10"
 tempfile = "3"
-uuid = { version = "1", features = ["v4"] }
-agent-sessions = { path = "../../engine/sessions", features = ["browser"] }
-anyhow = "1"
 tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["fs"] }
+uuid = { version = "1", features = ["v4"] }
+voice-core = { path = "../../../voice/core" }
+web-push = { version = "0.11", default-features = false }
 
 [profile.release]
 strip = true

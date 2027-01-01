@@ -1,8 +1,7 @@
 /target/
 /engine/target/
 /bridges/web/target/
-/engine/sessions/web/node_modules/
-/engine/sessions/web/dist/
+/bridges/web/client/node_modules/
+/bridges/web/client/dist/
 /bridges/extensions/bridge/target/
 /bridges/cli/target/
-/engine/sessions/target/
