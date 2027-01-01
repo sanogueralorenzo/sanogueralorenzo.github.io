@@ -2,7 +2,7 @@ import { Clock3, Pencil, createElement } from 'lucide'
 import { newChat, replyTo } from '../composer'
 import { hasDraft, newDrafts } from '../composer/drafts'
 import { button, dialog, el } from '../ui'
-import { projectLabel, threadButton, timestamp, unreadDot } from './labels'
+import { projectLabel, threadButton, unreadDot } from './labels'
 import type { Chat, Row } from './types'
 import { isUnread } from './unread'
 
@@ -24,8 +24,7 @@ export function shortcut(item: Chat, current?: Row) {
     meta.title = state
     meta.append(mark)
   }
-  if (item.updated) meta.append(timestamp(item.updated))
-  open.append(meta)
+  if (meta.childElementCount) open.append(meta)
   return open
 }
 

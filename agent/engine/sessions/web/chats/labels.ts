@@ -36,29 +36,6 @@ export function threadButton(key: string, { title, project }: Thread, action: ()
   return b
 }
 
-export function age(updated: number) {
-  const minutes = Math.floor((Date.now() - updated) / 60000)
-  if (minutes < 1) return 'now'
-  if (minutes < 60) return minutes + 'm'
-  if (minutes < 1440) return Math.floor(minutes / 60) + 'h'
-  return Math.floor(minutes / 1440) + 'd'
-}
-
-export function timestamp(updated: number) {
-  const time = el('time', '', age(updated))
-  const date = new Date(updated)
-  time.dateTime = date.toISOString()
-  time.title = date.toLocaleString()
-  return time
-}
-
-export function refreshTimes(root: HTMLElement) {
-  for (const time of root.querySelectorAll('time')) {
-    const label = age(Date.parse(time.dateTime))
-    if (time.textContent !== label) time.textContent = label
-  }
-}
-
 export function unreadDot() {
   const dot = el('span', 'unread-dot')
   dot.setAttribute('role', 'img')

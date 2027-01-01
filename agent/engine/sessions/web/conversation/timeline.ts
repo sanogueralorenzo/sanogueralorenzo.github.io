@@ -1,5 +1,4 @@
 import { activityTime, type Card, type Row } from '../chats/types'
-import { refreshTimes } from '../chats/labels'
 import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
 import { selectedSession } from '../composer/drafts'
@@ -24,7 +23,6 @@ export function timeline(openHistory: () => void) {
   const jump = $('#jump')
   const entries = new Map<string, Entry>()
   const older = olderChats(root, entries)
-  window.setInterval(() => refreshTimes(root), 60000)
 
   function thread(session?: string) {
     return session ? entries.get(session)?.row : undefined

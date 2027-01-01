@@ -5,7 +5,7 @@ import { newChat } from '../composer'
 import { isActive, type Chat, type Chats, type ChangePin, type Shortcut } from './types'
 import { draftShortcuts, shortcut } from './shortcuts'
 import { $, button, dialog, el, sheet, toast } from '../ui'
-import { projectLabel, refreshTimes } from './labels'
+import { projectLabel } from './labels'
 import { isUnread } from './unread'
 import { pickDestination } from './destinations'
 
@@ -203,11 +203,7 @@ export function openChats(read: () => Chats, change: ChangePin) {
   }
   refreshList()
   show()
-  const timer = window.setInterval(() => refreshTimes(list), 30000)
-  dialog.addEventListener('beforetoggle', () => {
-    requests.abort()
-    clearInterval(timer)
-  }, { once: true })
+  dialog.addEventListener('beforetoggle', () => requests.abort(), { once: true })
   void load(cutoff)
   return refreshList
 }

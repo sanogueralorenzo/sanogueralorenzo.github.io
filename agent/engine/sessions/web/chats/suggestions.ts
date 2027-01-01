@@ -6,7 +6,7 @@ import { currentDraft, destination } from '../composer/drafts'
 import { $, button, el, toast } from '../ui'
 import type { Card, Chat, Chats } from './types'
 import type { Directory } from './directory'
-import { age, projectLabel, providerBadge, threadButton } from './labels'
+import { projectLabel, providerBadge, threadButton } from './labels'
 import { pickDestination } from './destinations'
 
 export function destinationBar(read: () => Chats, thread: (session?: string) => Card | undefined) {
@@ -69,7 +69,6 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
           close()
           replyTo(chat.key, { clearText: true, focus: true })
         })
-        if (!search && chat.updated) item.append(el('small', 'chat-meta', age(chat.updated)))
         options.append(item)
       }
       if (search && !matches.length) options.append(el('p', '', 'No matching chats'))

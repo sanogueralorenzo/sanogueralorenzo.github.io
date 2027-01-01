@@ -1,6 +1,6 @@
 import { History, Play, Square } from 'lucide'
-import { projectLabel, providerBadge, threadName, timestamp, unreadDot } from '../chats/labels'
-import { activityTime, isActive, type Card, type Row } from '../chats/types'
+import { projectLabel, providerBadge, threadName, unreadDot } from '../chats/labels'
+import { isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
 import { api } from '../connection'
@@ -61,18 +61,13 @@ function heading(row: Card, title: HTMLElement, current: boolean) {
   }
   if (unread) title.append(unreadDot())
   title.append(projectInfo(row))
-  const status = el('span', 'card-status')
-  if (row.approval) status.append(el('span', 'review', 'Review'))
-  else {
-    if (isActive(row)) {
-      const indicator = el('span', 'busy')
-      indicator.setAttribute('role', 'img')
-      indicator.ariaLabel = indicator.title = row.state === 'reconnecting' ? 'Reconnecting' : 'Working'
-      status.append(indicator)
-    }
-    status.append(timestamp(activityTime(row)))
+  if (row.approval) header.append(el('span', 'card-status review', 'Review'))
+  else if (isActive(row)) {
+    const indicator = el('span', 'card-status busy')
+    indicator.setAttribute('role', 'img')
+    indicator.ariaLabel = indicator.title = row.state === 'reconnecting' ? 'Reconnecting' : 'Working'
+    header.append(indicator)
   }
-  header.append(status)
   const stop = row.state === 'working' && row.canStop && row.turn !== null
   const resume = current && row.state === 'stopped' && !!row.turn
   if (title instanceof HTMLButtonElement && (stop || resume)) {

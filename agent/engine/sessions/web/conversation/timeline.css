@@ -93,19 +93,14 @@ body:has(#jump:not([hidden])),
   }
 }
 .card-status {
-  display: inline-flex;
-  align-items: center;
   flex: none;
-  gap: 7px;
-  color: var(--sub);
-  font-size: var(--caption);
-  font-variant-numeric: tabular-nums;
 }
-.card-status .review {
+.card-status.review {
+  font-size: var(--caption);
   color: light-dark(#a24d04, #ffc381);
   font-weight: 550;
 }
-.card-status .busy {
+.card-status.busy {
   width: 13px;
   height: 13px;
   border: 2px solid var(--blue, var(--accent));

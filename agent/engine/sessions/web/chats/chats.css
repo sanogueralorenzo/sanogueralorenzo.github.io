@@ -269,7 +269,6 @@ dialog:has(.chat-list:not(.destinations)) {
   gap: 7px;
   margin-left: auto;
   color: var(--sub);
-  font-variant-numeric: tabular-nums;
 }
 .chat-meta svg {
   color: var(--accent);
