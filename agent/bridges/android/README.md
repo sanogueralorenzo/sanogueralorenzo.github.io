@@ -11,7 +11,7 @@ rustup target add aarch64-linux-android x86_64-linux-android
 
 Tap **⋮** at the top right to open **Settings**. Choose **Continue with ChatGPT**, allow microphone access and enable Agent under Android Accessibility. Use **Mic position** to align the overlay with the keyboard mic. No computer, pairing or Tailscale is needed.
 
-Tap the keyboard mic and speak when five dots appear. Tap again to insert, hold to shorten or close the keyboard to discard. Audio goes to OpenAI. Shortening sends the transcript separately. Field contents stay on the phone.
+Tap the keyboard mic and speak when four bars appear. Tap again to insert, hold to shorten or close the keyboard to discard. Bouncing dots mean dictation and shrinking lines mean shortening. Audio goes to OpenAI. Shortening sends the transcript separately. Field contents stay on the phone.
 
 ## Sessions
 
@@ -21,6 +21,6 @@ Set up the [CLI host](../cli#android-host). In **Sessions**, choose **Pair Agent
 
 Pair a computer and sign in to ChatGPT. For a new task, choose Agent as the default digital assistant and use your phone’s assistant gesture, or long-press the Agent icon and drag **Delegate** to your home screen. The shortcut works with your current assistant.
 
-Speak when **Listening** appears. Tap **Send task** to open Sessions for progress, approvals and follow-ups. Cancel or leave to discard the recording. Delegation uses the microphone without keyboard Accessibility access.
+Speak when **Listening** appears. Tap **Send task**. The chat bubble stays visible until Sessions opens for progress, approvals and follow-ups. Cancel or leave before sending to discard the recording. Delegation uses the microphone without keyboard Accessibility access.
 
 To reply from anywhere, edit Quick Settings and add **Agent reply**. Select a chat in Sessions, tap the tile, check the title and speak. Tap **Send reply** to continue that chat. Switching chats before sending cancels delivery. The tile works with your existing assistant and needs no keyboard Accessibility access.

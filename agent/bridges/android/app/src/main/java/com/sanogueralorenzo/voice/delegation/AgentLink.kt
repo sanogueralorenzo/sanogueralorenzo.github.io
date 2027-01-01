@@ -76,19 +76,19 @@ class AgentLink(private val context: Context) {
         }
     }
 
-    internal fun send(target: Host, replyTo: String?, transcribe: suspend () -> String): Boolean {
+    internal suspend fun send(target: Host, replyTo: String?, transcribe: suspend () -> String): Boolean {
         if (target !== host || current.value.busy) return false
-        current.value = AgentStatus(target.address, busy = true, message = "Transcribing…")
+        val message = if (replyTo == null) "Sending task…" else "Sending reply…"
+        current.value = AgentStatus(target.address, busy = true, message = message)
         scope.launch {
             try {
                 val prompt = transcribe()
-                current.value = current.value.copy(message = if (replyTo == null) "Starting session…" else "Sending reply…")
                 val session = withContext(Dispatchers.IO) { target.send(prompt, replyTo) }
                 current.value = AgentStatus(target.address, open = session)
             } catch (e: Exception) {
                 current.value = AgentStatus(target.address, message = e.message ?: "Couldn’t send. Check Sessions before retrying.")
             }
-        }
+        }.join()
         return true
     }
 

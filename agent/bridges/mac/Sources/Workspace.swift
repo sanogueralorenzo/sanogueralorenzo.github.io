@@ -61,20 +61,15 @@ final class Workspace: NSObject, UNUserNotificationCenterDelegate {
         try await connect().selected()
     }
 
-    func send(_ text: String, replyTo session: String?, failed: @escaping (Error) -> Void) {
-        guard !active else { return failed(AgentError("A task is already being sent.")) }
+    func send(_ text: String, replyTo session: String?) async throws {
+        guard !active else { throw AgentError("A task is already being sent.") }
         active = true
-        Task {
-            defer { active = false }
-            do {
-                let server = try await connect()
-                present()
-                let key = try await server.send(text, replyTo: session)
-                client?.open(key)
-            } catch {
-                failed(error)
-            }
-        }
+        defer { active = false }
+        let server = try await connect()
+        try Task.checkCancellation()
+        let key = try await server.send(text, replyTo: session)
+        present()
+        client?.open(key)
     }
 
     private func listen() {

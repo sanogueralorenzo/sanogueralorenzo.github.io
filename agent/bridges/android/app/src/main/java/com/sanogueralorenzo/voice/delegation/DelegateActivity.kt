@@ -1,9 +1,12 @@
 package com.sanogueralorenzo.voice.delegation
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,26 +21,25 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import com.sanogueralorenzo.voice.MainActivity
 import com.sanogueralorenzo.voice.VoiceApp
 import com.sanogueralorenzo.voice.dictation.DictationError
+import com.sanogueralorenzo.voice.dictation.VoiceIcon
+import com.sanogueralorenzo.voice.dictation.VoiceIndicator
 import com.sanogueralorenzo.voice.dictation.record
 import com.sanogueralorenzo.voice.ui.theme.VoiceTheme
 import kotlinx.coroutines.CancellationException
@@ -57,7 +59,7 @@ abstract class VoiceTaskActivity(private val reply: Boolean) : ComponentActivity
     private var capture: Job? = null
     private var requesting = false
     private var ready by mutableStateOf(false)
-    private var level by mutableFloatStateOf(0f)
+    @Volatile private var level = 0f
     private var sending by mutableStateOf(false)
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         requesting = false
@@ -81,7 +83,17 @@ abstract class VoiceTaskActivity(private val reply: Boolean) : ComponentActivity
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Mic, null, Modifier.size((32 + level * 24).dp), MaterialTheme.colorScheme.primary)
+                                val icon = when {
+                                    sending -> VoiceIcon.Task
+                                    ready -> VoiceIcon.Listening
+                                    else -> VoiceIcon.Preparing
+                                }
+                                AndroidView(
+                                    factory = { TaskIndicator(it) { level } },
+                                    modifier = Modifier.size(36.dp),
+                                    onRelease = { it.indicator.stop() },
+                                    update = { it.indicator.show(icon, resources.configuration.isNightModeActive) }
+                                )
                             }
                             Text(when {
                                 sending -> "Sending…"
@@ -92,7 +104,7 @@ abstract class VoiceTaskActivity(private val reply: Boolean) : ComponentActivity
                                 Text("Reply to $it", maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                TextButton(onClick = { finish() }) { Text("Cancel") }
+                                TextButton(enabled = !sending, onClick = { finish() }) { Text("Cancel") }
                                 Button(enabled = ready && !sending, onClick = {
                                     sending = true
                                     if (!stop.complete(Unit)) sending = false
@@ -160,5 +172,13 @@ abstract class VoiceTaskActivity(private val reply: Boolean) : ComponentActivity
         startActivity(Intent(this, MainActivity::class.java).setAction(action)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         finish()
+    }
+}
+
+private class TaskIndicator(context: Context, level: () -> Float) : View(context) {
+    val indicator = VoiceIndicator(level) { invalidate() }
+
+    override fun onDraw(canvas: Canvas) {
+        indicator.draw(canvas, width.toFloat())
     }
 }

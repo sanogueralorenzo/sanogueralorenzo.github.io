@@ -1,8 +1,7 @@
 import AppKit
 
 final class Overlay: NSPanel {
-    private let meter = Meter()
-    private let spinner = Spinner()
+    private let indicator = VoiceIndicator(frame: NSRect(x: 18, y: 0, width: 36, height: 30))
     private let message = NSTextField(labelWithString: "")
     private let actionButton = NSButton()
     private let dismiss = NSButton()
@@ -26,7 +25,6 @@ final class Overlay: NSPanel {
         pill.layer?.cornerRadius = 15
         pill.layer?.borderColor = NSColor.white.withAlphaComponent(0.064).cgColor
         pill.layer?.borderWidth = 1
-        spinner.wantsLayer = true
         message.font = .systemFont(ofSize: 12, weight: .medium)
         message.lineBreakMode = .byTruncatingTail
         for (button, icon, label, action) in [
@@ -39,7 +37,7 @@ final class Overlay: NSPanel {
             button.action = action
             button.toolTip = label
         }
-        for child in [meter, spinner, message, actionButton, dismiss] as [NSView] { pill.addSubview(child) }
+        for child in [indicator, message, actionButton, dismiss] as [NSView] { pill.addSubview(child) }
     }
 
     @objc private func actionClicked() { onAction?() }
@@ -52,20 +50,20 @@ final class Overlay: NSPanel {
         contentView?.layer?.cornerRadius = error ? 16 : 15
         setFrame(NSRect(x: round(frame.midX - width / 2), y: frame.minY + 16, width: width, height: error ? 32 : 30),
                  display: true)
-        spinner.layer?.removeAllAnimations()
+        indicator.stop()
         for v in contentView?.subviews ?? [] { v.isHidden = true }
         orderFrontRegardless()
     }
 
     func hide() {
-        spinner.layer?.removeAllAnimations()
+        indicator.stop()
         message.stringValue = ""
         orderOut(nil)
     }
 
     func listen(replyTo title: String?) {
         message.stringValue = title.map { "Reply to " + $0 } ?? ""
-        let labelWidth = min(260, ceil(message.intrinsicContentSize.width))
+        let labelWidth = min(260, ceil(message.intrinsicContentSize.width) + 6)
         let width: CGFloat = title == nil ? 72 : 84 + labelWidth
         present(width: width)
         if title != nil {
@@ -73,37 +71,14 @@ final class Overlay: NSPanel {
             message.frame = NSRect(x: 72, y: 7, width: labelWidth, height: 16)
             message.isHidden = false
         }
-        meter.frame = NSRect(x: 8, y: 7, width: 56, height: 16)
-        meter.isHidden = false
-        meter.reset()
-        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            let expand = CABasicAnimation(keyPath: "transform")
-            let origin = CATransform3DMakeTranslation((width - 40) / 2, 0, 0)
-            expand.fromValue = CATransform3DScale(origin, 40 / width, 8.0 / 30, 1)
-            expand.toValue = CATransform3DIdentity
-            expand.duration = 0.16
-            expand.timingFunction = CAMediaTimingFunction(controlPoints: 0.77, 0, 0.175, 1)
-            contentView?.layer?.add(expand, forKey: "expand")
-        }
-        meter.setAccessibilityLabel("Listening")
+        indicator.start()
     }
 
-    func update(_ level: CGFloat) { meter.update(level) }
+    func update(_ level: CGFloat) { indicator.update(level) }
 
-    func wait() {
+    func wait(for mode: DictationMode) {
         present(width: 72)
-        spinner.setAccessibilityLabel("Transcribing")
-        spinner.frame = NSRect(x: 28, y: 7, width: 16, height: 16)
-        spinner.isHidden = false
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let turn = CABasicAnimation(keyPath: "transform.rotation.z")
-        turn.fromValue = 0
-        turn.toValue = -2 * Double.pi
-        turn.duration = 1
-        turn.repeatCount = .infinity
-        spinner.layer?.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-        spinner.layer?.position = CGPoint(x: spinner.frame.midX, y: 15)
-        spinner.layer?.add(turn, forKey: "spin")
+        indicator.start(mode)
     }
 
     func show(_ text: String, canRetry: Bool = false, canCopy: Bool = false, warning: Bool = true) {
@@ -123,69 +98,5 @@ final class Overlay: NSPanel {
         actionButton.isHidden = !hasAction
         dismiss.frame = NSRect(x: frame.width - 27, y: 6, width: 20, height: 20)
         dismiss.isHidden = false
-    }
-}
-
-private final class Spinner: NSView {
-    override func draw(_ dirtyRect: NSRect) {
-        let arc = NSBezierPath()
-        arc.lineWidth = bounds.width / 12
-        let center = NSPoint(x: bounds.midX, y: bounds.midY)
-        let radius = bounds.width * 7 / 24
-        arc.appendArc(withCenter: center, radius: radius, startAngle: 90, endAngle: 180)
-        NSColor.white.withAlphaComponent(0.2).setStroke()
-        arc.stroke()
-        arc.removeAllPoints()
-        arc.appendArc(withCenter: center, radius: radius, startAngle: 180, endAngle: 450)
-        NSColor.white.withAlphaComponent(0.65).setStroke()
-        arc.stroke()
-    }
-}
-
-private final class Meter: NSView {
-    private let weights: [CGFloat] = [0.64, 0.88, 1, 1, 0.82, 0.58]
-    private var levels = [CGFloat](repeating: 0, count: 6)
-    private var started = 0.0
-    private var previous = 0.0
-    private var reduceMotion = false
-
-    func reset() {
-        started = CACurrentMediaTime()
-        previous = started
-        reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        levels = weights.map { _ in 0 }
-        needsDisplay = true
-    }
-
-    func update(_ level: CGFloat) {
-        let now = CACurrentMediaTime()
-        let delta = min(now - previous, 1.0 / 15)
-        previous = now
-        for i in levels.indices {
-            let phase = CGFloat(i)
-            let wave = sin((now - started) * (4.6 + 0.71 * phase) + 1.67 * phase)
-            let target = level * weights[i] * (reduceMotion ? 0.8 : 0.72 + 0.28 * wave)
-            let response = target > levels[i] ? 0.04 : 0.16
-            levels[i] += (target - levels[i]) * (1 - exp(-delta / response))
-        }
-        needsDisplay = true
-    }
-
-    private func pulse(_ t: Double) -> CGFloat {
-        guard !reduceMotion, t > 0, t < 0.53 else { return 0 }
-        if t < 0.18 { return (1 - cos(.pi * t / 0.18)) / 2 }
-        if t < 0.23 { return 1 }
-        return (1 + cos(.pi * (t - 0.23) / 0.30)) / 2
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.white.setFill()
-        let time = 2 * (previous - started)
-        for (index, level) in levels.enumerated() {
-            let height = 3 + (bounds.height - 3) * max(level, pulse(time - Double(index) * 0.055))
-            let x = bounds.midX - 13.5 + CGFloat(index) * 5
-            let bar = NSRect(x: x, y: (bounds.height - height) / 2, width: 2, height: height)
-            NSBezierPath(roundedRect: bar, xRadius: 1, yRadius: 1).fill()
-        }
     }
 }

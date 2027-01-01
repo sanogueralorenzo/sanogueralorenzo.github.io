@@ -253,8 +253,8 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let mode = pendingClip?.mode, processing == nil else { return }
         dismissal?.cancel()
         let target = mode.usesSessions ? nil : Insertion()
-        overlay.wait()
-        icon("ellipsis.circle")
+        overlay.wait(for: mode)
+        icon(mode.usesSessions ? "message.fill" : mode == .shorten ? "text.alignleft" : "ellipsis.circle")
         processing = Task {
             do {
                 guard !Task.isCancelled, let text = try await transcribePending() else { return }
@@ -266,10 +266,14 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let session = pendingClip?.session
                 pendingClip = nil
                 if mode.usesSessions {
-                    cancel()
-                    workspace.send(text, replyTo: session) { [weak self] error in
-                        self?.pendingText = text
-                        self?.notice((error as? AgentError)?.localizedDescription ?? "Check Sessions before retrying", warning: false)
+                    do {
+                        try await workspace.send(text, replyTo: session)
+                        if !Task.isCancelled { cancel() }
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        processing = nil
+                        pendingText = text
+                        notice((error as? AgentError)?.localizedDescription ?? "Check Sessions before retrying", warning: false)
                     }
                     return
                 }

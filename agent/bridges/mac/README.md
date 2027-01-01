@@ -12,6 +12,8 @@ Install the [Codex CLI](https://developers.openai.com/codex/cli/), open the Agen
 - **Fn + Option** finishes a recording as a task. Press it twice to start and send a task without a text field.
 - **Fn + Shift** starts a reply to the selected chat. Check the title above the Dock, speak, then press **Fn + Shift** again to send. **Esc** cancels. Switching chats before sending cancels delivery.
 
+Four bars follow your voice. Bouncing dots mean dictation, shrinking lines mean shortening, and a chat bubble means a task or reply.
+
 Voice uses the personal Codex login in `~/.codex`. Recordings go to OpenAI. Shortening sends the transcript separately. Recordings stop after ten minutes. If transcription or insertion fails, you have up to 30 seconds to retry or copy the text.
 
 ## Sessions
