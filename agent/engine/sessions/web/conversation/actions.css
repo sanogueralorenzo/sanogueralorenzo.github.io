@@ -1,4 +1,5 @@
 .card-mic,
+.turn-control,
 .card-archive,
 .activity-text ~ button {
   flex: none;
@@ -10,8 +11,16 @@
   background-clip: padding-box;
 }
 .card-mic:last-child,
-.card-archive {
+.card-archive:last-child,
+.turn-control {
   margin-right: -10px;
+}
+.turn-control {
+  --icon-size: 12px;
+  color: var(--ink);
+}
+.turn-control svg {
+  fill: currentColor;
 }
 .card-archive:disabled,
 .current:has(> .pending, #sending) .card-archive,
@@ -23,7 +32,7 @@ body:has(#compose[hidden]) :is(.card-mic, .card-archive),
   .compact:hover:not(:focus-within) .card-mic {
     display: inline-flex;
   }
-  :is(.card-mic, .card-archive, .activity-text ~ button):enabled:hover {
+  :is(.card-mic, .card-archive, .turn-control, .activity-text ~ button):enabled:hover {
     background: var(--edge) padding-box;
   }
 }

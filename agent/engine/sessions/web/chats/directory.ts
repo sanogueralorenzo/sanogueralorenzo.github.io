@@ -21,7 +21,7 @@ function indexChats({ rows, current, pins, destinations }: Chats, cutoff: number
   for (const row of rows) {
     const chat = chats.get(row.session)
     if (chat) chats.set(row.session, {
-      ...chat, updated: Math.max(row.created, chat.updated), unread: row.unread, working: isActive(row),
+      ...chat, updated: Math.max(row.created, chat.updated), unread: isUnread(row) ? row.unread : null, working: isActive(row),
     })
   }
   const pinned = pins.map(pin => chats.get(pin.key)!)

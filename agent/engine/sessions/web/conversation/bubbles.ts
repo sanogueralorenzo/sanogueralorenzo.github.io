@@ -1,9 +1,10 @@
-import { History, Square } from 'lucide'
+import { History, Play, Square } from 'lucide'
 import { projectLabel, providerBadge, threadName, timestamp, unreadDot } from '../chats/labels'
 import { activityTime, isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
 import { api } from '../connection'
+import { deliver } from '../delivery'
 import { button, el } from '../ui'
 import { appendApproval } from './approval'
 import { cardActions } from './swipe'
@@ -54,7 +55,7 @@ function heading(row: Card, title: HTMLElement, current: boolean) {
   title.append(threadName(row.title))
   header.append(title)
   const unread = !current && isUnread(row)
-  if (!current && !unread && row.state === 'ready' && !row.approval) {
+  if (!current && !unread && !row.approval && (row.state === 'ready' || row.state === 'stopped')) {
     header.classList.add('read')
     return header
   }
@@ -71,20 +72,24 @@ function heading(row: Card, title: HTMLElement, current: boolean) {
     }
     status.append(timestamp(activityTime(row)))
   }
-  if (title instanceof HTMLButtonElement && row.state === 'working' && row.canStop && row.turn !== null) {
-    const stop = button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
-    stop.className = 'stop'
-    stop.ariaDescription = row.title || projectLabel(row.project)
-    status.append(stop)
-  }
   header.append(status)
+  const stop = row.state === 'working' && row.canStop && row.turn !== null
+  const resume = current && row.state === 'stopped' && !!row.turn
+  if (title instanceof HTMLButtonElement && (stop || resume)) {
+    const control = stop
+      ? button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
+      : button('Resume', () => deliver({ key: row.id, text: 'Continue.' }), Play)
+    control.className = 'turn-control'
+    control.ariaDescription = row.title || projectLabel(row.project)
+    header.append(control)
+  }
   return header
 }
 
 export function updatePreview(card: HTMLElement, row: Card) {
   const text = row.state === 'reconnecting' ? 'Reconnecting…'
     : row.state === 'working' ? row.progress || 'Working…'
-    : row.state === 'stopped' ? 'Stopped' : row.state === 'failed' ? 'Couldn’t finish' : row.answer
+    : row.state === 'failed' ? 'Couldn’t finish' : row.answer
   const preview = previewText(text, 300)
   card.querySelector('.reply-preview')!.textContent = preview
   card.querySelector<HTMLElement>('.card-title')!.ariaDescription = preview
@@ -99,7 +104,7 @@ export function compactCard(row: Card) {
   cardActions(card, header, row)
   card.append(header)
   if (row.approval) appendApproval(card, row)
-  else if (row.state !== 'ready' || (row.answer && isUnread(row))) {
+  else if (isActive(row) || row.state === 'failed' || (row.answer && isUnread(row))) {
     card.append(el('span', 'reply-preview'))
     updatePreview(card, row)
   }

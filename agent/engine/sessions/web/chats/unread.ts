@@ -9,6 +9,7 @@ const reading = new Set<string>()
 export function updateUnread(previous: readonly Recent[], rows: readonly Recent[]) {
   const bySession = new Map(previous.map(row => [row.session, row]))
   for (const row of rows) {
+    if (row.state === 'stopped') local.delete(row.session)
     if (!row.session.startsWith('claude') || row.state !== 'ready') continue
     const before = bySession.get(row.session)
     if (before ? before.id !== row.id || before.state === 'working' : row.created >= opened)
@@ -28,6 +29,6 @@ export function markVisibleRead(visible?: Card) {
 }
 
 export function isUnread(item: Pick<Recent, 'session' | 'state' | 'unread'> | Chat) {
-  if ('session' in item) return !isActive(item) && (!!item.unread || local.has(item.session))
+  if ('session' in item) return item.state !== 'stopped' && !isActive(item) && (!!item.unread || local.has(item.session))
   return !item.working && (!!item.unread || local.has(item.key))
 }

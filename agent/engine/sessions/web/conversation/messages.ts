@@ -1,4 +1,3 @@
-import { Play } from 'lucide'
 import { button, el } from '../ui'
 import { deliver } from '../delivery'
 import { api } from '../connection'
@@ -48,10 +47,6 @@ export function message(row: Row, { parent, previous, article: existing, readOnl
     state.setAttribute('role', 'status')
     const label = row.state === 'stopped' ? 'Stopped' : row.state === 'reconnecting' ? 'Reconnecting' : 'Couldn’t finish'
     state.append(el('span', row.state, label))
-    if (!readOnly && row.state === 'stopped' && row.turn)
-      state.append(
-        button('Continue', () => deliver({ key: id, text: 'Continue.' }), Play, true),
-      )
     article.append(state)
   }
   if (!readOnly && row.recovery) {

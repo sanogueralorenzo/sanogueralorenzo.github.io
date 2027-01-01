@@ -22,13 +22,11 @@ article:has(> :is(.answer, .state):last-child) {
 summary::-webkit-details-marker {
   display: none;
 }
-.state,
 .language {
   --icon-size: var(--icon-small);
 }
 @media (hover: hover) {
-  .language button:enabled:hover,
-  .state > button:enabled:hover {
+  .language button:enabled:hover {
     background-color: var(--edge);
   }
   #jump:hover {
@@ -36,18 +34,8 @@ summary::-webkit-details-marker {
   }
 }
 .state {
-  display: flex;
-  align-items: center;
   color: var(--sub);
   font-size: var(--label);
-  gap: 8px;
-  min-height: var(--hit);
-}
-.state > button {
-  margin-left: auto;
-  color: var(--ink);
-  background: var(--muted);
-  padding-inline: 14px;
 }
 .panel {
   background: var(--muted);

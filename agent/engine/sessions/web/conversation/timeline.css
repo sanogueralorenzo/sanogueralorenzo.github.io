@@ -116,18 +116,6 @@ body:has(#jump:not([hidden])),
 @keyframes spin {
   to { transform: rotate(1turn); }
 }
-.card-status .stop {
-  --icon-size: 12px;
-  width: var(--hit);
-  height: var(--hit);
-  margin-inline: -6px -10px;
-  padding: 0;
-  border-radius: 50%;
-  color: var(--ink);
-}
-.stop svg {
-  fill: currentColor;
-}
 .project-info {
   display: inline-flex;
   align-items: center;
