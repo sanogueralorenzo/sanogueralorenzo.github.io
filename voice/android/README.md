@@ -1,6 +1,6 @@
 # Voice for Android
 
-Use Android 17 or newer on arm64 or x86-64. Build with JDK 21, Android SDK 37.2, NDK 29.0.14206865 and stable Rust via rustup. For a sparse checkout include `voice/android`, `voice/native` and `voice/core`.
+Use Android 17 or newer on arm64 or x86-64. Build with JDK 21, Android SDK 37.2, NDK 29.0.14206865 and stable Rust via rustup. For a sparse checkout include `voice/android` and `voice/core`.
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android

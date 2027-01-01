@@ -1,4 +1,7 @@
+#[cfg(feature = "native")]
+mod native;
 mod shorten;
+
 use anyhow::{Result, bail, ensure};
 use bytes::Bytes;
 use reqwest::{
@@ -22,10 +25,10 @@ pub struct Transcript {
     pub text: String,
 }
 
-pub struct Account<'a> {
-    pub token: &'a str,
-    pub workspace: &'a str,
-    pub originator: &'a str,
+struct Account<'a> {
+    token: &'a str,
+    workspace: &'a str,
+    originator: &'a str,
 }
 
 impl Account<'_> {
@@ -44,7 +47,7 @@ impl Account<'_> {
     }
 }
 
-pub async fn transcribe_once(
+async fn transcribe_once(
     mime: &str,
     bytes: Bytes,
     should_shorten: bool,
@@ -86,7 +89,7 @@ pub async fn transcribe_once(
     Ok(Transcript { text })
 }
 
-pub fn status(error: &anyhow::Error) -> Option<u16> {
+fn status(error: &anyhow::Error) -> Option<u16> {
     error
         .downcast_ref::<reqwest::Error>()?
         .status()

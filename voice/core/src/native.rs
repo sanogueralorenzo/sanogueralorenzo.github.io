@@ -1,3 +1,4 @@
+use super::{Account, status, transcribe_once};
 use serde_json::json;
 use std::ffi::{CStr, CString, c_char, c_int};
 use std::sync::LazyLock;
@@ -5,7 +6,6 @@ use tokio::{
     runtime::{Builder, Runtime},
     sync::Notify,
 };
-use voice_core::{Account, status, transcribe_once};
 
 static RUNTIME: LazyLock<std::io::Result<Runtime>> =
     LazyLock::new(|| Builder::new_current_thread().enable_all().build());

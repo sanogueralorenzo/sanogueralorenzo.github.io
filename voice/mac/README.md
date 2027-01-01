@@ -1,6 +1,6 @@
 # Voice for Mac
 
-Build on macOS 14 or newer with Xcode Command Line Tools and stable Rust. For a sparse checkout include `voice/mac`, `voice/native` and `voice/core`.
+Build on macOS 14 or newer with Xcode Command Line Tools and stable Rust. For a sparse checkout include `voice/mac` and `voice/core`.
 
 Run `make` here and move `.build/Voice.app` to Applications. The default signature is ad hoc. Use `make SIGN_IDENTITY="Apple Development"` to keep a consistent signature across updates.
 

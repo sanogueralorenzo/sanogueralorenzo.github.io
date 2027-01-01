@@ -57,13 +57,13 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
-val voice = rootDir.parentFile
+val core = rootDir.resolve("../core")
 val ndk = androidComponents.sdkComponents.sdkDirectory.map { it.dir("ndk/29.0.14206865") }
 val buildVoice = tasks.register<Exec>("buildVoice") {
     workingDir(rootDir)
     commandLine("sh", "build-voice.sh", ndk.get().asFile)
     inputs.files(rootDir.resolve("build-voice.sh"), file("src/main/voice.c"))
-    inputs.files(fileTree(voice) { include("core/src/**", "native/src/**", "*/Cargo.*", "native/voice.h") })
+    inputs.files(fileTree(core) { include("src/**", "Cargo.toml", "Cargo.lock", "voice.h") })
     outputs.dir(layout.buildDirectory.dir("generated/voice"))
 }
 android.sourceSets.getByName("main").jniLibs.directories.add(layout.buildDirectory.dir("generated/voice").get().asFile.path)
