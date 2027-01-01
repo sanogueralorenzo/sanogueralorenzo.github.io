@@ -59,23 +59,36 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
         entry.target = self
     }
 
+    private func addShortcut(_ title: String, symbol: String, keys: String, action: Selector, enabled: Bool) {
+        let entry = menu.addItem(withTitle: title, action: enabled ? action : nil, keyEquivalent: "")
+        entry.target = self
+        entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        let style = NSMutableParagraphStyle()
+        style.tabStops = [NSTextTab(textAlignment: .right, location: 180)]
+        let label = NSMutableAttributedString(string: title + "\t", attributes: [.paragraphStyle: style])
+        label.append(NSAttributedString(string: keys, attributes: [.foregroundColor: NSColor.secondaryLabelColor]))
+        entry.attributedTitle = label
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let shortcuts = NSMenu()
-        for (label, keys) in [("Dictate", "fn"), ("Shorten", "fn ⌃"), ("Cancel", "esc")] {
-            let item = shortcuts.addItem(withTitle: label, action: nil, keyEquivalent: "")
-            let style = NSMutableParagraphStyle()
-            style.tabStops = [NSTextTab(textAlignment: .right, location: 150)]
-            item.attributedTitle = NSAttributedString(string: label + "\t" + keys, attributes: [.paragraphStyle: style])
-        }
-        menu.addItem(withTitle: "Voice Shortcuts", action: nil, keyEquivalent: "").submenu = shortcuts
-        if !trusted { add("Allow Accessibility…", #selector(access)) }
-        if AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
-            add("Allow Microphone…", #selector(microphone))
-        }
-        if chatGPTOpen { add("Fn paused while ChatGPT is open") }
-        if capture != nil || processing != nil || pendingClip != nil {
-            add("Cancel Dictation", #selector(cancel))
+        let recording = capture != nil
+        let busy = recording || processing != nil || pendingClip != nil
+        if busy || authenticated == true {
+            let microphoneAllowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+            let paused = chatGPTOpen
+            addShortcut("Start Dictation", symbol: "record.circle", keys: "fn", action: #selector(startDictation),
+                        enabled: !busy && trusted && microphoneAllowed && !paused)
+            menu.addItem(.sectionHeader(title: "When Recording"))
+            addShortcut("Finish", symbol: "checkmark", keys: "fn", action: #selector(finishDictation), enabled: recording)
+            addShortcut("Shorten", symbol: "sparkles", keys: "fn ⌃", action: #selector(shorten), enabled: recording)
+            addShortcut("Cancel", symbol: "xmark", keys: "esc", action: #selector(cancel), enabled: busy)
+            if !busy && (!trusted || !microphoneAllowed || paused) {
+                menu.addItem(.separator())
+                if !trusted { add("Allow Accessibility…", #selector(access)) }
+                if !microphoneAllowed { add("Allow Microphone…", #selector(microphone)) }
+                if paused { add("Fn paused while ChatGPT is open") }
+            }
         }
         if loggingIn {
             add("Waiting for browser login…")
@@ -83,7 +96,7 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add(authError)
             add("Check again", #selector(refreshAccount))
         } else if authenticated == false {
-            add("Sign in with Codex…", #selector(login))
+            add("Log in", #selector(login))
         } else if authenticated == nil {
             add("Checking Codex…")
         }
@@ -93,7 +106,11 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Discard dictation", #selector(discard))
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Voice", action: #selector(quit), keyEquivalent: "q").target = self
+        addShortcut("Quit Voice", symbol: "power", keys: "⌘ Q", action: #selector(quit), enabled: true)
+        let quitKey = menu.addItem(withTitle: "Quit Voice", action: #selector(quit), keyEquivalent: "q")
+        quitKey.target = self
+        quitKey.isHidden = true
+        quitKey.allowsKeyEquivalentWhenHidden = true
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -178,6 +195,10 @@ final class Voice: NSObject, NSApplicationDelegate, NSMenuDelegate {
             RunLoop.main.add(tick, forMode: .common)
         } catch { notice(error.localizedDescription) }
     }
+
+    @objc private func startDictation() { toggle(.regular) }
+    @objc private func finishDictation() { finish(.regular) }
+    @objc private func shorten() { finish(.shorten) }
 
     private func finish(_ mode: DictationMode) {
         guard let capture else { return }
