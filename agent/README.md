@@ -16,13 +16,12 @@ Engine fetches history from the provider CLIs as needed and releases idle views 
 
 ## Session hosts
 
-CLI and Web read `~/.agent/config.json`. Set `defaultCommand` and `defaultProject`. Web dictation also needs `defaultVoice`. Each project must exist.
+CLI and Web read `~/.agent/config.json`. Set `defaultCommand` and `defaultProject`. Each project must exist. Web dictation can optionally use a fixed account via `defaultVoice`.
 
 ```json
 {
   "commands": { "chat": { "provider": "codex", "home": "~/.codex" } },
   "defaultCommand": "chat",
-  "defaultVoice": "chat",
   "projects": { "home": "~/" },
   "defaultProject": "home"
 }

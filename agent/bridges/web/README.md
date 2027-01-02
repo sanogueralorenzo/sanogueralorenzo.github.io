@@ -56,7 +56,7 @@ In `~/.agent/config.json`, set `defaultCommand` to a key in `commands` and `defa
 
 Start one daemon per configured Codex home, for example `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start`.
 
-For dictation and shortening, set `defaultVoice` to a Codex command signed in with ChatGPT. Agent uses only that account across all chats. Live calls use the conversation’s account.
+Dictation and shortening use the chat’s Codex account or the provider selected for a new chat. Sign in with ChatGPT. To use one account everywhere, including Claude chats, set `defaultVoice` to a Codex command as shown above. Live calls always use the conversation’s account.
 
 Try `work mobile fix login` to send “fix login” to Codex Work in the mobile folder. See [shortcuts, chat and voice](USAGE.md) for more.
 

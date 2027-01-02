@@ -24,8 +24,6 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   models: Settings & { models: Model[] }
   setModel: Settings
   notifications: { publicKey: string }
-  dictate: { text: string }
-  shorten: { text: string }
   file: FileInfo
   message: Row
   progress: string[]
@@ -36,16 +34,15 @@ export function forget() {
   localStorage.removeItem('device')
   location.replace('/')
 }
-export async function post(action: string, data: object = {}, signal?: AbortSignal) {
-  const audio = data instanceof Blob
-  const body = audio ? data : JSON.stringify({ action, ...data })
-  const url = audio ? '/dictate' + (action === 'shorten' ? '?shorten' : '') : '/api'
+async function request(action: string, body: string | Blob, signal?: AbortSignal, provider?: string) {
+  const url = body instanceof Blob ? '/dictate' + (action === 'shorten' ? '?shorten' : '') : '/api'
   const res = await fetch(url, {
     method: 'POST',
     cache: 'no-store',
     signal,
     headers: {
-      'Content-Type': audio ? data.type.split(';')[0] : 'application/json',
+      'Content-Type': body instanceof Blob ? body.type.split(';')[0] : 'application/json',
+      ...(provider && { 'X-Agent-Provider': provider }),
       Authorization: 'Bearer ' + (localStorage.device || ''),
     },
     body,
@@ -57,9 +54,18 @@ export async function post(action: string, data: object = {}, signal?: AbortSign
   }
   return res
 }
-export async function api<K extends keyof Replies>(action: K, data: object = {}, signal?: AbortSignal): Promise<Replies[K]> {
+export function post(action: string, data: object = {}, signal?: AbortSignal) {
+  return request(action, JSON.stringify({ action, ...data }), signal)
+}
+function deadline(signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(100000)
-  return (await post(action, data, signal ? AbortSignal.any([signal, timeout]) : timeout)).json()
+  return signal ? AbortSignal.any([signal, timeout]) : timeout
+}
+export async function dictate(action: 'dictate' | 'shorten', audio: Blob, provider: string, signal: AbortSignal): Promise<{ text: string }> {
+  return (await request(action, audio, deadline(signal), provider)).json()
+}
+export async function api<K extends keyof Replies>(action: K, data: object = {}, signal?: AbortSignal): Promise<Replies[K]> {
+  return (await post(action, data, deadline(signal))).json()
 }
 export async function* events<T>(response: Response, heartbeat: () => void): AsyncGenerator<T> {
   if (!response.body) throw Error('Agent returned an empty response.')

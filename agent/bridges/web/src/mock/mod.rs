@@ -149,7 +149,6 @@ pub async fn run() -> Result<()> {
         "config.json",
         json!({
             "defaultCommand": "chat",
-            "defaultVoice": "chat",
             "defaultProject": "home",
             "projects": { "home": "~/" },
             "commands": { "chat": { "provider": "codex" } }

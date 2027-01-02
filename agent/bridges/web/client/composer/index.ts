@@ -1,7 +1,7 @@
 import { ArrowUp, Mic, Phone, X } from 'lucide'
 import { attachments, sharedDraft } from './attachments'
 import { bindInput } from './input'
-import { isActive, type Route, type Row, type Thread } from '../chats/types'
+import { isActive, type Destinations, type Route, type Row, type Thread } from '../chats/types'
 import { deliver, sharedFile, uncertainDelivery } from '../delivery'
 import { api } from '../connection'
 import type { Activity } from '../conversation/activity'
@@ -59,9 +59,11 @@ export async function confirmReply(session: string, activity: Activity | undefin
   }
   if (finishSend(owner, session, sent)) showDraft()
 }
-export function followChat(row?: Row, fallback?: Thread, defaultProvider?: string) {
+let dictationProvider: string | undefined
+export function followChat(row?: Row, fallback?: Thread, destinations?: Destinations) {
   const draft = currentDraft().message
-  const provider = draft.route?.provider ?? draft.session ?? row?.session ?? defaultProvider
+  const provider = draft.route?.provider ?? (draft.session ?? row?.session)?.split(':', 1)[0] ?? destinations?.provider
+  dictationProvider = provider && destinations?.dictation.includes(provider) ? provider : undefined
   call.hidden = !provider?.startsWith('codex')
   call.disabled = !!row && isActive(row)
   call.title = call.disabled ? 'Call when this turn finishes' : 'Start voice call'
@@ -166,9 +168,11 @@ async function voice(mode: Mode, direct = false) {
       const file = await capture({ mode }, recordingChanged)
       if (file) return files.attach([file], owner)
     } else {
+      if (!dictationProvider) return toast('Set defaultVoice to a Codex command in config.json to use dictation.')
       await capture({
         mode,
         mic,
+        provider: dictationProvider,
         async onTranscript(transcript) {
           owner.edit({ text: [transcript, owner.message.text.trim()].filter(Boolean).join('\n'), direct })
           if (owner !== currentDraft()) return toast('Dictation saved in the original chat.')

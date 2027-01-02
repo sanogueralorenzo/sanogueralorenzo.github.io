@@ -1,12 +1,13 @@
 import { MessageCircleMore, Mic, TextAlignStart, X } from 'lucide'
 import { clock, record as capture, waveform } from '../../../../../voice/web'
 import { currentDraft } from '../composer/drafts'
-import { api } from '../connection'
+import { dictate } from '../connection'
 import { button, el, icon } from '../ui'
 
 export type Recording = { mode: 'attach' } | {
   mode: 'dictate'
   mic: HTMLButtonElement
+  provider: string
   onTranscript: (text: string) => Promise<void>
 }
 
@@ -112,7 +113,7 @@ export async function record(
     target.mic.classList.add('processing')
     icon(target.mic, 'Sending dictation', MessageCircleMore)
   }
-  const response = await api(action, audio, signal)
+  const response = await dictate(action, audio, target.provider, signal)
   if (signal.aborted) return
   const text = response.text?.trim()
   if (!text) throw Error('No speech detected.')

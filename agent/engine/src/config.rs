@@ -53,7 +53,7 @@ pub struct Config {
     pub home: PathBuf,
     pub providers: IndexMap<String, Provider>,
     pub projects: IndexMap<String, PathBuf>,
-    pub(crate) voice_provider: Option<String>,
+    default_voice: Option<String>,
     commands: IndexMap<String, String>,
 }
 
@@ -130,9 +130,7 @@ impl Config {
         );
         let mut config = Self::from_commands(home, cfg.commands, isolated)?;
         config.projects = projects;
-        config.voice_provider = cfg
-            .default_voice
-            .and_then(|name| config.commands.get(&name.to_ascii_lowercase()).cloned());
+        config.default_voice = cfg.default_voice.map(|name| name.to_ascii_lowercase());
         let provider = config
             .commands
             .get(&cfg.default_command.to_ascii_lowercase())
@@ -193,7 +191,7 @@ impl Config {
             home,
             providers,
             commands,
-            voice_provider: None,
+            default_voice: None,
             projects: IndexMap::new(),
         })
     }
@@ -210,6 +208,14 @@ impl Config {
             .get(command)
             .map(String::as_str)
             .context("Unknown command")
+    }
+
+    pub fn dictation_provider<'a>(&'a self, caller: &'a str) -> Option<&'a str> {
+        let provider = match &self.default_voice {
+            Some(command) => self.commands.get(command)?.as_str(),
+            None => caller,
+        };
+        self.providers.get(provider)?.codex.then_some(provider)
     }
 
     pub fn resolve(&self, route: &Route) -> Result<(&str, &Path)> {

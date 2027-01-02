@@ -158,6 +158,11 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             return Ok(StatusCode::UNAUTHORIZED.into_response());
         }
         let mime = mime.to_owned();
+        let provider = headers
+            .get("x-agent-provider")
+            .context("Select a chat for dictation.")?
+            .to_str()?
+            .to_owned();
         let shorten = req.uri().query() == Some("shorten");
         let audio = to_bytes(req.into_body(), 12 * 1024 * 1024)
             .await
@@ -171,7 +176,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         }
         return Ok(Json(
             voice_core::transcribe(&mime, audio, shorten, |refresh| {
-                host.engine.dictation_token(refresh)
+                host.engine.dictation_token(&provider, refresh)
             })
             .await?,
         )

@@ -121,7 +121,7 @@ export function startChats(params: URLSearchParams) {
     if (data.destinations) renderDefaults(data.destinations)
     if (directoryChanged) refreshList?.()
     if (changed || data.destinations) {
-      followChat(current, removed ? undefined : feed.thread(target), state.destinations?.provider)
+      followChat(current, removed ? undefined : feed.thread(target), state.destinations)
       bar.render()
     }
     feed.render(data, current, previous, force)

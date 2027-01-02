@@ -5,6 +5,7 @@ use std::path::Path;
 #[derive(Serialize)]
 pub(super) struct Destinations<'a> {
     providers: Vec<&'a String>,
+    dictation: Vec<&'a String>,
     projects: Vec<&'a String>,
     #[serde(flatten)]
     defaults: &'a Route,
@@ -13,6 +14,11 @@ pub(super) struct Destinations<'a> {
 pub(super) fn destinations<'a>(config: &'a Config, defaults: &'a Route) -> Destinations<'a> {
     Destinations {
         providers: config.providers.keys().collect(),
+        dictation: config
+            .providers
+            .keys()
+            .filter(|id| config.dictation_provider(id).is_some())
+            .collect(),
         projects: config.projects.keys().collect(),
         defaults,
     }
