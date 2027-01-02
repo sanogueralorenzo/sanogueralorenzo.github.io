@@ -16,9 +16,7 @@ export function showConversation() {
     const article = card.querySelector(':scope > article') || card
     const working = article.querySelector('.working.waiting')
     const host = working || article
-    if (sending.parentElement !== host) {
-      host.insertBefore(sending, working ? working.firstChild : article.querySelector(':scope > #activity'))
-    }
+    if (sending.parentElement !== host) host.insertBefore(sending, working?.firstChild ?? null)
     if (card === outgoing && !outgoing.isConnected) conversation.append(outgoing)
   } else sending.remove()
   if (!outgoing.contains(sending)) outgoing.remove()

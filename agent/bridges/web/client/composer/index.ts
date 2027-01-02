@@ -100,7 +100,7 @@ async function sendMessage() {
   try {
     refresh()
     const shared = files?.length ? await Promise.all(files.map(sharedFile)) : undefined
-    const result = await deliver({ ...fields, shared }, request, shared ? undefined : AbortSignal.timeout(10000))
+    const result = await deliver({ ...fields, shared }, request)
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
     if (owner.message.request !== request && result.route) return
     const visible = finishSend(owner, result.session || session, sent)

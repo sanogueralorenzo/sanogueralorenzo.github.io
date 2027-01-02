@@ -15,12 +15,13 @@ export function uncertainDelivery(error: unknown) {
     (error instanceof Error && error.message.startsWith('Delivery unconfirmed'))
 }
 
-export async function deliver(fields: object, id: string = crypto.randomUUID(), signal?: AbortSignal) {
+export async function deliver(fields: object, id: string = crypto.randomUUID()) {
   const body = { ...fields, request: id }
+  const timeout = 'shared' in fields && fields.shared ? undefined : AbortSignal.timeout(10000)
   try {
-    return await api('send', body, signal)
+    return await api('send', body, timeout)
   } catch (e) {
-    if (!uncertainDelivery(e) || signal?.aborted) throw e
-    return api('receipt', { request: id }, AbortSignal.timeout(2000))
+    if (!uncertainDelivery(e)) throw e
+    return api('receipt', { request: id })
   }
 }

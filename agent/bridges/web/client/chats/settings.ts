@@ -2,7 +2,7 @@ import { replyTo } from '../composer'
 import { ChevronRight, Clock3, LogOut, Pin, PinOff, RefreshCw, SlidersHorizontal, createElement } from 'lucide'
 import { api, forget } from '../connection'
 import type { Chats, ChangePin, Destinations, Route, Row } from './types'
-import { composerBusy } from '../composer/drafts'
+import { hasUnsentDrafts } from '../composer/drafts'
 import { button, confirmAction, dialog, el, nestedSheet, sheet, toast } from '../ui'
 import { destinationLabel, destinationList } from './destinations'
 
@@ -76,8 +76,8 @@ export function openSettings(read: () => Chats, change: ChangePin, openModels: (
       pinAction(current, pins.some(p => p.key === current.session), change),
     ] : []),
     button('Refresh', () => {
-      if (!composerBusy()) return location.reload()
-      confirmAction('Refresh', 'Refreshing will interrupt the current action.', () => location.reload())
+      if (!hasUnsentDrafts()) return location.reload()
+      confirmAction('Refresh', 'Refreshing will discard unsent drafts and interrupt any current action.', () => location.reload())
     }, RefreshCw, true),
     disconnect,
   )

@@ -59,8 +59,6 @@ export function message(row: Row, { previous, article: existing, readOnly }: Opt
     article.append(panel)
   }
   if (!existing) return article
-  const activity = existing.querySelector(':scope > #activity')
-  if (activity) article.append(activity)
   existing.replaceChildren(...article.childNodes)
   return existing
 }

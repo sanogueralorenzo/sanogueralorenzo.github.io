@@ -1,9 +1,13 @@
+#timeline .current:has(> #activity) {
+  padding-bottom: 6px;
+}
 #activity {
-  margin: 12px -13px -13px;
-  padding: 3px 5px;
-  border-top: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
-  border-radius: 0 0 19px 19px;
-  background: var(--soft-accent);
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--edge);
+}
+#activity > div {
+  margin-inline: -8px -10px;
 }
 #activity[inert] .activity-text ~ button {
   visibility: hidden;
@@ -27,7 +31,8 @@ body:has(#queue-edit) #activity .activity-text ~ button {
 }
 .activity-text {
   font-size: var(--label);
-  line-height: 1.2;
+  line-height: 1.3;
+  text-align: start;
   --icon-size: var(--icon-small);
   justify-content: flex-start;
   gap: 8px;
@@ -39,9 +44,11 @@ body:has(#queue-edit) #activity .activity-text ~ button {
   color: var(--ink);
 }
 .activity-text span {
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 .activity-text svg {
   color: var(--sub);
@@ -49,7 +56,7 @@ body:has(#queue-edit) #activity .activity-text ~ button {
 .goal .activity-text svg,
 .queued[aria-current] .activity-text,
 .queued[aria-current] svg {
-  color: var(--accent);
+  color: var(--blue);
 }
 .goal-toggle {
   --icon-size: var(--icon-small);

@@ -1,7 +1,7 @@
 import { events, post } from '../connection'
 import type { Card, Destinations, Recent, Row, Shortcut } from './types'
 import { $ } from '../ui'
-import { currentDraft, composerBusy } from '../composer/drafts'
+import { currentDraft, hasUnsentDrafts } from '../composer/drafts'
 import type { Activity } from '../conversation/activity'
 import { archiveTransitions } from '../conversation/archive'
 import type { Progress } from '../conversation/progress'
@@ -64,7 +64,7 @@ export function watch(update: (changes: Updates) => void, follow: (session: stri
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
       const outdated = version && version !== document.documentElement.dataset.version
-      if (outdated && !composerBusy()) {
+      if (outdated && !hasUnsentDrafts() && !$('#queue-edit')) {
         sleep()
         location.reload()
         return

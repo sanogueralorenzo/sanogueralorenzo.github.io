@@ -100,8 +100,8 @@ export function changeRoute(route: Route) {
   draft.edit({ route })
 }
 
-export function composerBusy() {
-  return draft.busy || [...parked.values()].some(d => d.busy)
+export function hasUnsentDrafts() {
+  return unsent(draft) || [...parked.values()].some(unsent)
 }
 
 export function finishSend(owner: Draft, session: string | undefined, sent: Message) {

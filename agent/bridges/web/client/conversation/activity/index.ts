@@ -46,13 +46,13 @@ function queueLine(row: Row, item: Queued) {
 
 export function renderActivity(current?: Row, activity?: Activity) {
   const { goal, queue } = activity ?? {}
-  const article = current && document.getElementById('m-' + current.id)
-  if (!current || !article || (!goal && !queue?.length)) {
+  const card = $('#timeline .current')
+  if (!current || card?.dataset.session !== current.session || (!goal && !queue?.length)) {
     panel.remove()
     panel.replaceChildren()
     return
   }
   const goals = goal ? [goalControls(current.id, goal)] : []
   panel.replaceChildren(...goals, ...(queue ?? []).map(item => queueLine(current, item)))
-  if (panel.parentElement !== article) article.append(panel)
+  if (panel.parentElement !== card) card.append(panel)
 }
