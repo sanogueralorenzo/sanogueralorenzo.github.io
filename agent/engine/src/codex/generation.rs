@@ -7,6 +7,8 @@ use serde_json::json;
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 use tokio::sync::oneshot;
 
+const MODEL: &str = "gpt-6-luna";
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Started {
@@ -52,16 +54,11 @@ impl Generations {
 }
 
 impl Codex {
-    pub(crate) async fn generate(
-        self: &Arc<Self>,
-        cwd: &Path,
-        model: Option<&'static str>,
-        task: Generation,
-    ) -> Result<String> {
+    pub(crate) async fn generate(self: &Arc<Self>, cwd: &Path, task: Generation) -> Result<String> {
         let params = json!({
             "cwd":cwd,"ephemeral":true,"threadSource":task.source,"permissions":":read-only",
             "approvalPolicy":"never","runtimeWorkspaceRoots":[],"environments":[],
-            "model":model,"isolatedDynamicTools":true,"dynamicTools":[],
+            "model":MODEL,"isolatedDynamicTools":true,"dynamicTools":[],
             "baseInstructions":task.instructions,"developerInstructions":task.rules
         });
         let api = self.clone();
@@ -75,7 +72,7 @@ impl Codex {
                 }
             };
             let id = &started.thread.id;
-            let output = api.generate_text(&started, model, task, &mut reply).await;
+            let output = api.generate_text(&started, task, &mut reply).await;
             api.generations.0.lock().remove(id);
             let _ = reply.send(output);
             let _ = api
@@ -88,7 +85,6 @@ impl Codex {
     async fn generate_text(
         self: &Arc<Self>,
         started: &Started,
-        model: Option<&str>,
         task: Generation,
         reply: &mut oneshot::Sender<Result<String>>,
     ) -> Result<String> {
@@ -96,7 +92,7 @@ impl Codex {
         ensure!(
             started.isolated_dynamic_tools == Some(true)
                 && started.thread.ephemeral == Some(true)
-                && model.is_none_or(|m| m == started.model),
+                && started.model == MODEL,
             "Could not isolate generation with the requested model."
         );
         ensure!(!reply.is_closed(), "Generation canceled.");

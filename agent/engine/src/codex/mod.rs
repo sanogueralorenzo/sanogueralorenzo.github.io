@@ -9,7 +9,6 @@ mod pins;
 mod read;
 pub mod realtime;
 mod rpc;
-mod titles;
 mod transcript;
 pub use rpc::Rejected;
 

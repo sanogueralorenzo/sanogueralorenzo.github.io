@@ -328,9 +328,6 @@ impl Engine {
             }
             return Err(error);
         }
-        if let (Some(api), Some((_, folder))) = (api, destination) {
-            api.auto_title(id, folder, goal.unwrap_or(display));
-        }
         Ok(None)
     }
     pub(crate) fn started(&self, key: &str, request: &str, turn_id: String) {

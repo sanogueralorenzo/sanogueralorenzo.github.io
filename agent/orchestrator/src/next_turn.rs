@@ -26,9 +26,7 @@ type Prediction = Arc<OnceCell<Option<String>>>;
 ///
 /// - **Engine** added [`Engine::recent_context`] to read completed exchanges and
 ///   [`Engine::generate_isolated`] to run a separate request with the chat's provider.
-///   Codex shares the temporary read-only thread, result handling and cleanup extracted
-///   from `codex/titles.rs`. The title generator kept its own prompt and its call to
-///   `thread/name/set` for unnamed chats. Next Turn never renames the chat.
+///   Codex uses a temporary read-only thread and unsubscribes after generation.
 ///   Claude uses a separate CLI call with tools and session persistence disabled.
 /// - **Orchestrator** checks readiness, skips active goals, queues and recovery, and
 ///   asks for one short line or no suggestion using up to three recent exchanges.
@@ -86,7 +84,7 @@ async fn predict(engine: &Engine, row: &Exchange) -> Result<Option<String>> {
         .collect();
     let task = Generation {
         source: "composer_predictions",
-        effort: Some("high"),
+        effort: "high",
         instructions: INSTRUCTIONS,
         rules: RULES,
         prompt: serde_json::to_string(&messages)?,
