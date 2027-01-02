@@ -1,6 +1,6 @@
 use super::Codex;
-use crate::{Engine, Generation};
-use anyhow::{Result, ensure};
+use crate::Generation;
+use anyhow::Result;
 use serde::Deserialize;
 use serde_json::json;
 use std::{
@@ -8,7 +8,10 @@ use std::{
     sync::Arc,
 };
 
-pub type FirstInput = fn(CodexThread, &str);
+pub struct ThreadCreated<'a> {
+    pub thread: CodexThread,
+    pub input: &'a str,
+}
 
 pub struct CodexThread {
     api: Arc<Codex>,
@@ -16,34 +19,20 @@ pub struct CodexThread {
     cwd: PathBuf,
 }
 
-impl Engine {
-    pub fn on_codex_first_input(&self, handler: FirstInput) -> Result<()> {
-        for api in self.codex.values() {
-            api.on_first_input(handler)?;
-        }
-        Ok(())
-    }
-}
-
 impl Codex {
-    pub(super) fn on_first_input(&self, handler: FirstInput) -> Result<()> {
-        ensure!(
-            self.first_input.set(handler).is_ok(),
-            "First input handler already registered."
-        );
-        Ok(())
-    }
-
-    pub(crate) fn first_input(self: &Arc<Self>, id: &str, cwd: &Path, text: &str) {
-        if let Some(handler) = self.first_input.get() {
-            handler(
-                CodexThread {
+    pub(crate) fn thread_created(self: &Arc<Self>, id: &str, cwd: &Path, input: &str) {
+        let input = input.trim();
+        if !input.is_empty()
+            && let Some(notify) = self.on_thread_created
+        {
+            notify(ThreadCreated {
+                thread: CodexThread {
                     api: self.clone(),
                     id: id.into(),
                     cwd: cwd.into(),
                 },
-                text,
-            );
+                input,
+            });
         }
     }
 

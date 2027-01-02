@@ -10,7 +10,7 @@ mod read;
 pub mod realtime;
 mod rpc;
 mod thread;
-pub use thread::CodexThread;
+pub use thread::{CodexThread, ThreadCreated};
 mod transcript;
 pub use rpc::Rejected;
 
@@ -60,13 +60,19 @@ pub struct Codex {
     host: Weak<Engine>,
     pub(crate) voice: realtime::Signals,
     generations: generation::Generations,
-    first_input: std::sync::OnceLock<thread::FirstInput>,
+    on_thread_created: Option<fn(ThreadCreated)>,
     channel: Mutex<Option<rpc::Channel>>,
     pub reconnecting: Mutex<()>,
 }
 
 impl Codex {
-    pub fn new(name: String, home: PathBuf, socket: Option<PathBuf>, host: Weak<Engine>) -> Self {
+    pub fn new(
+        name: String,
+        home: PathBuf,
+        socket: Option<PathBuf>,
+        host: Weak<Engine>,
+        on_thread_created: Option<fn(ThreadCreated)>,
+    ) -> Self {
         Self {
             name,
             home,
@@ -74,7 +80,7 @@ impl Codex {
             host,
             voice: Default::default(),
             generations: Default::default(),
-            first_input: Default::default(),
+            on_thread_created,
             channel: Mutex::new(None),
             reconnecting: Mutex::new(()),
         }

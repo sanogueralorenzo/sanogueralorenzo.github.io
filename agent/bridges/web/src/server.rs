@@ -35,8 +35,7 @@ impl Host {
     pub fn new(home: PathBuf, socket: Option<PathBuf>) -> Result<Arc<Self>> {
         let access = Access::new(&home)?;
         let isolated = socket.is_some();
-        let engine = Engine::new(home, socket)?;
-        engine.on_codex_first_input(agent_thread_naming::on_first_input)?;
+        let engine = Engine::new(home, socket, crate::ON_THREAD_CREATED)?;
         if !isolated {
             push::start(access.clone(), engine.events());
         }

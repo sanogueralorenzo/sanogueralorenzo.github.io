@@ -81,13 +81,13 @@ impl Executor {
         let home = std::env::home_dir().context("Missing home directory.")?;
         let config = Config::from_commands(home, commands, false)?;
         Ok(Self {
-            engine: Engine::build(Storage { dir }, config, None, None),
+            engine: Engine::build(Storage { dir }, config, None, None, None),
         })
     }
 
     pub fn configured(home: PathBuf) -> Result<Self> {
         Ok(Self {
-            engine: Engine::new(home, None)?,
+            engine: Engine::new(home, None, None)?,
         })
     }
 

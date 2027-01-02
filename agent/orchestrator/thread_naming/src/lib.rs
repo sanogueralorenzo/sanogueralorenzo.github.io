@@ -1,4 +1,4 @@
-use agent_engine::{CodexThread, Generation};
+use agent_engine::{CodexThread, Generation, ThreadCreated};
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 use serde_json::json;
@@ -6,14 +6,10 @@ use serde_json::json;
 const MODEL: &str = "gpt-5.6-luna";
 const PROMPT: &str = "Generate a concise, single-line task title of at most 36 characters and under five words where possible. Start with an imperative verb. Capitalize only the first word unless the user's language, proper nouns, acronyms, or code terms require otherwise. Preserve ticket references exactly. Write in the user's language. Do not use quotes, markdown, or trailing punctuation. Do not answer the request.\n\nUser prompt:\n";
 
-pub fn on_first_input(thread: CodexThread, text: &str) {
-    let text = text.trim();
-    if text.is_empty() {
-        return;
-    }
+pub fn on_thread_created(ThreadCreated { thread, input }: ThreadCreated<'_>) {
     let prompt = format!(
         "{PROMPT}{}",
-        &text[..text.floor_char_boundary(960 - PROMPT.len())]
+        &input[..input.floor_char_boundary(960 - PROMPT.len())]
     );
     tokio::spawn(async move {
         if let Err(error) = name_thread(thread, prompt).await {

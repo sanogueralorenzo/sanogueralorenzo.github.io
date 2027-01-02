@@ -33,8 +33,7 @@ fn audio(dir: &Path) -> Command {
 
 pub async fn cli(home: PathBuf, target: Option<&str>) -> Result<()> {
     let dir = home.join(".local/lib/agent");
-    let mut call = Realtime::local(&home)?;
-    call.on_first_input(agent_thread_naming::on_first_input)?;
+    let mut call = Realtime::local(&home, crate::ON_THREAD_CREATED)?;
     let cwd = env::current_dir()?;
     let thread = match target {
         Some(id) => Some(id.to_owned()),

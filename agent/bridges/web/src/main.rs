@@ -9,6 +9,9 @@ use access::Access;
 use anyhow::{Context, Result, bail};
 use std::{env, process::ExitCode};
 
+const ON_THREAD_CREATED: Option<fn(agent_engine::ThreadCreated)> =
+    Some(agent_thread_naming::on_thread_created);
+
 #[tokio::main(worker_threads = 2)]
 async fn main() -> Result<ExitCode> {
     const USAGE: &str = "Use agent start [--tailscale], stop, status, pair [--tailscale|revoke], serve, voice [thread-id] or mock.";

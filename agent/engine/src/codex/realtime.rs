@@ -1,4 +1,8 @@
-use crate::{Engine, Session, Storage, Thread, codex::Codex, config::provider_home};
+use crate::{
+    Engine, Session, Storage, Thread,
+    codex::{Codex, ThreadCreated},
+    config::provider_home,
+};
 use anyhow::{Context, Result, anyhow, ensure};
 use parking_lot::Mutex;
 use serde::Deserialize;
@@ -62,7 +66,7 @@ impl Signals {
                 && let Some(folder) = listener.new_thread_cwd.take()
             {
                 drop(active);
-                api.first_input(event.thread_id, &folder, &text);
+                api.thread_created(event.thread_id, &folder, &text);
             }
             return;
         }
@@ -98,18 +102,15 @@ pub struct Realtime {
 }
 
 impl Realtime {
-    pub fn local(home: &Path) -> Result<Self> {
+    pub fn local(home: &Path, on_thread_created: Option<fn(ThreadCreated)>) -> Result<Self> {
         let api = Arc::new(Codex::new(
             "codex".into(),
             provider_home(home, "codex", false),
             None,
             Default::default(),
+            on_thread_created,
         ));
         Self::new(&api, &Storage::new(home)?)
-    }
-
-    pub fn on_first_input(&self, handler: super::thread::FirstInput) -> Result<()> {
-        self.api.on_first_input(handler)
     }
 
     pub async fn latest(&self, cwd: &Path) -> Result<Option<String>> {
