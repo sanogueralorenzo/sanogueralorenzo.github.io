@@ -33,7 +33,7 @@ export function revealCard(card: Element, previousTop?: number) {
 }
 
 const resize = new ResizeObserver(() => {
-  if (!jump.hidden || conversation.hidden || conversation.querySelector('.expanded details[open]')) return updateScroll()
+  if (!jump.hidden || conversation.hidden || conversation.querySelector('.progress[open]')) return updateScroll()
   bottom()
 })
 resize.observe(main)

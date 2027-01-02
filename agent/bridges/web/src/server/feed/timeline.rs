@@ -12,6 +12,8 @@ pub(super) struct Card<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     progress: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    progress_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     approval: Option<Approval<'a>>,
     project: &'a str,
     configured_project: bool,
@@ -32,6 +34,7 @@ impl<'a> Card<'a> {
             title: &session.title,
             answer: "",
             progress: None,
+            progress_count: None,
             approval: None,
             project,
             configured_project,
@@ -45,7 +48,8 @@ impl<'a> Card<'a> {
     }
 
     pub(super) fn new(config: &'a Config, row: &'a Exchange, thread: &'a Thread) -> Self {
-        let turn = thread.turn.as_ref().filter(|turn| turn.can_stop());
+        let active = thread.turn.as_ref().filter(|turn| turn.busy);
+        let turn = active.filter(|turn| turn.can_stop());
         let (project, configured_project) = project_label(config, &row.cwd);
         Self {
             id: Some(&row.id),
@@ -63,10 +67,8 @@ impl<'a> Card<'a> {
             unread: thread.session.unread.as_deref(),
             state: row.status(Some(thread)),
             approval: Approval::pending(thread.turn.as_ref()),
-            progress: thread
-                .turn
-                .as_ref()
-                .filter(|t| t.busy)
+            progress_count: active.map(|turn| turn.progress_count()),
+            progress: active
                 .and_then(|t| t.progress.last())
                 .map(|text| &text[..text.floor_char_boundary(512)]),
             turn: turn.map(|t| t.id.as_str()),

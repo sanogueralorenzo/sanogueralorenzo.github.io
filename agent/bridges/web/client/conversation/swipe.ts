@@ -30,7 +30,7 @@ export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
   else header.insertBefore(box, header.querySelector('.turn-control'))
   card.addEventListener('touchstart', event => {
     if (event.touches.length !== 1 || currentDraft().recording || $('#compose').hidden || !getSelection()?.isCollapsed) return
-    if (event.target instanceof Element && event.target.closest('button:not(.card-title), a, input, textarea, pre, video, audio, table')) return
+    if (event.target instanceof Element && event.target.closest('button:not(.card-title), summary, a, input, textarea, pre, video, audio, table')) return
     swipe(card, event.touches[0], mic, box)
   }, { passive: true })
 }

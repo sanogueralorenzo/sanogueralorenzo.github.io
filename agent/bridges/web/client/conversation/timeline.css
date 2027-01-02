@@ -158,8 +158,8 @@ body:has(#jump:not([hidden])),
 .current.expanded .card-title svg {
   transform: rotate(180deg);
 }
-.current:not(.expanded) > article > :is(.prompt-media, .progress, .work-label),
-.current:not(.expanded, .in-progress) > article > .prompt,
+.current:not(.expanded) > article > .prompt-media,
+.current:not(.expanded, .in-progress) > article > :is(.prompt, .progress),
 .in-progress:not(.expanded) .prompt > :not(.prompt-line) {
   display: none;
 }

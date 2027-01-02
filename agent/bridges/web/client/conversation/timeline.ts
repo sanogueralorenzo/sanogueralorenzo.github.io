@@ -55,7 +55,8 @@ export function timeline() {
     const old = entries.get(row.session)
     const same = old && old.node.classList.contains('compact') && sameHeading(old.row, row) &&
       old.row.unread === row.unread && old.row.answer === row.answer
-    if (same && !row.approval && row.state === 'working' && old.row.progress !== row.progress) updatePreview(old.node, row)
+    if (same && !row.approval && row.state === 'working' &&
+        (old.row.progress !== row.progress || old.row.progressCount !== row.progressCount)) updatePreview(old.node, row)
     put(row, same ? old.node : compactCard(row))
   }
 

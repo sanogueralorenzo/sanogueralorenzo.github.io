@@ -9,6 +9,7 @@ import { button, el } from '../ui'
 import { appendApproval } from './approval'
 import { cardActions } from './swipe'
 import { previewText } from './format'
+import { appendProgress } from './progress'
 
 const stopRing: IconNode = [
   ['circle', { cx: '12', cy: '12', r: '10.5', opacity: '0.2' }],
@@ -23,7 +24,7 @@ export function summary(row: Row): Card {
     : ''
   return {
     id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed,
-    answer, progress: row.progress?.slice(0, 512), approval: row.approval,
+    answer, progress: row.progress?.slice(0, 512), progressCount: row.progressCount, approval: row.approval,
   }
 }
 
@@ -74,6 +75,7 @@ function heading(row: Card, title: HTMLButtonElement, current: boolean) {
 }
 
 export function updatePreview(card: HTMLElement, row: Card) {
+  if (row.state === 'working') appendProgress(card, row, card)
   const text = row.state === 'reconnecting' ? 'Reconnecting…'
     : row.state === 'working' ? row.progress || 'Working…'
     : row.state === 'failed' ? 'Couldn’t finish' : row.answer
@@ -96,7 +98,7 @@ export function compactCard(row: Card) {
     updatePreview(card, row)
   }
   card.onclick = event => {
-    if (event.target instanceof Element && !event.target.closest('button, .approval')) select()
+    if (event.target instanceof Element && !event.target.closest('button, .approval, details')) select()
   }
   return card
 }

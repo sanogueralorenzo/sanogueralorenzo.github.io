@@ -75,7 +75,7 @@ export function recentTurns(row: Row, previous: Row | undefined) {
     card.classList.toggle('expanded', expanded)
     card.classList.toggle('in-progress', active)
     title.ariaExpanded = String(expanded)
-    title.ariaDescription = expanded ? 'Hide context' : row.previous ? 'Show last two turns' : 'Show prompt and progress'
+    title.ariaDescription = expanded ? 'Hide context' : row.previous ? 'Show last two turns' : 'Show prompt'
     title.onclick = () => {
       const top = card.getBoundingClientRect().top
       expanded = !expanded

@@ -52,6 +52,12 @@
 .progress[open] summary svg {
   transform: rotate(90deg);
 }
+.compact > .progress[open] + .reply-preview {
+  display: none;
+}
+.compact > .progress {
+  cursor: auto;
+}
 .progress-list {
   border-left: 2px solid var(--edge);
   padding-left: 14px;

@@ -1,6 +1,6 @@
 import { ChevronRight, createElement } from 'lucide'
 import { api } from '../connection'
-import type { Row } from '../chats/types'
+import type { Card, Row } from '../chats/types'
 import { el } from '../ui'
 import { markdown } from './format'
 
@@ -37,28 +37,33 @@ function durationLabel(ms: number | null) {
   return 'Worked for ' + time.filter(Boolean).join(' ')
 }
 
-export function appendProgress(article: HTMLElement, { id, state, durationMs, progressCount, progress }: Row, previous?: HTMLElement) {
+export function appendProgress(article: HTMLElement, row: Row | Card, previous?: HTMLElement) {
+  const { id, state, progressCount = 0, progress } = row
+  if (!id) return
   const working = state === 'working'
   const live = working && !!progress
-  const count = live ? progressCount - 1 : progressCount
+  const compact = article.classList.contains('compact')
+  const count = live && !compact ? progressCount - 1 : progressCount
+  const before = article.querySelector(':scope > :is(.answer, .reply-preview)')
   if (previous === article) article.querySelector(':scope > .work-label')?.remove()
   if (count <= 0) {
     if (previous === article) article.querySelector('.progress')?.remove()
     if (live) {
       const heading = el('div', 'work-label')
       heading.append(el('span', 'work-text', 'Working'))
-      article.insertBefore(heading, article.querySelector(':scope > .answer'))
+      article.insertBefore(heading, before)
     }
     return
   }
   const details = previous?.querySelector<HTMLDetailsElement>('.progress') || el('details', 'progress')
   const list = details.querySelector('.progress-list') || el('div', 'progress-list')
   if (details.parentElement !== article) {
-    const summary = el('summary', live ? 'work-label' : '')
-    if (working) summary.ariaDescription = 'Earlier updates'
-    summary.append(live ? el('span', 'work-text', 'Working') : durationLabel(durationMs), createElement(ChevronRight))
+    const summary = el('summary', working ? 'work-label' : '')
+    if (working) summary.ariaDescription = compact ? 'Progress updates' : 'Earlier updates'
+    const label = working ? el('span', 'work-text', 'Working') : durationLabel('durationMs' in row ? row.durationMs : null)
+    summary.append(label, createElement(ChevronRight))
     details.replaceChildren(summary, list)
-    article.insertBefore(details, article.querySelector(':scope > .answer'))
+    article.insertBefore(details, before)
   } else if (details.open && live && list.childElementCount + 1 === count) {
     const latest = article.querySelector(':scope > .working:not(.waiting)')
     if (latest) {
