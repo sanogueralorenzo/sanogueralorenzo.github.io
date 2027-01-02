@@ -19,8 +19,16 @@ export function bottom() {
   updateScroll()
 }
 
-export function revealCard(card: Element) {
-  card.scrollIntoView({ block: 'start' })
+export function revealCard(card: Element, previousTop?: number) {
+  const view = main.getBoundingClientRect()
+  if (previousTop === undefined || previousTop < view.top || previousTop >= view.bottom) {
+    card.scrollIntoView({ block: 'start' })
+  } else {
+    const bounds = card.getBoundingClientRect()
+    const visibleHeight = Math.min(bounds.height, view.height / 2)
+    const top = Math.min(previousTop, view.bottom - visibleHeight)
+    main.scrollTop += bounds.top - top
+  }
   updateScroll()
 }
 

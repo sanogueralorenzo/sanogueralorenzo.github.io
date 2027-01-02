@@ -86,7 +86,7 @@ export function timeline() {
     }
   }
 
-  function layout(reveal: boolean, restore?: () => void) {
+  function layout(position: () => void) {
     const cards = Array.from(entries.values())
       .filter(({ row }) => !older.locations.has(row.session))
       .sort((a, b) => activityTime(a.row) - activityTime(b.row))
@@ -99,13 +99,20 @@ export function timeline() {
     }
     root.hidden = false
     showConversation()
-    const selected = reveal && root.querySelector('.current')
-    if (selected) revealCard(selected)
-    else if (restore) restore()
-    else bottom()
+    position()
     older.check()
     read()
     return cards.at(-1)?.row.session
+  }
+
+  function selectionPosition(keepTitle: boolean) {
+    const session = keepTitle && selectedSession()
+    const top = session ? entries.get(session)?.node.getBoundingClientRect().top : undefined
+    return () => {
+      const selected = root.querySelector('.current')
+      if (selected) revealCard(selected, top)
+      else bottom()
+    }
   }
 
   function readingPosition(rows: readonly Card[], current?: Row) {
@@ -136,7 +143,8 @@ export function timeline() {
       ? previous?.id !== current.id || (previous.deferred && !current.deferred) || (arrived && jump.hidden === true)
       : force
     const rows = timeline?.rows ?? []
-    const restore = !reveal && (timeline || data.current) ? readingPosition(rows, current) : undefined
+    const position = reveal ? selectionPosition(force || !previous || previous.deferred)
+      : (timeline || data.current) && readingPosition(rows, current)
     if (timeline?.ids) {
       const keep = new Set(timeline.ids)
       for (const session of timeline.displaced ?? []) {
@@ -163,7 +171,7 @@ export function timeline() {
       if (force) select()
     }
     if (current && (data.current || progress)) expand(current, previous, !!progress)
-    if (force || timeline || data.current) return layout(reveal, restore)
+    if (force || timeline || data.current) return layout(position ?? bottom)
     renderSending()
   }
 

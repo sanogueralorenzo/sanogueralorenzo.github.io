@@ -43,7 +43,7 @@ export function recentTurns(row: Row, previous: Row | undefined) {
     const card = earlier.parentElement!
     const top = card.getBoundingClientRect().top
     display()
-    if (expanded && top >= 0 && top < window.innerHeight) revealCard(card)
+    if (expanded && top >= 0 && top < window.innerHeight) revealCard(card, top)
   }
 
   function display() {
@@ -66,9 +66,10 @@ export function recentTurns(row: Row, previous: Row | undefined) {
     title.ariaExpanded = String(expanded)
     title.ariaDescription = expanded ? 'Hide context' : current.earlier ? 'Show last two turns' : 'Show prompt and progress'
     title.onclick = () => {
+      const top = card.getBoundingClientRect().top
       expanded = !expanded
       render(card, current)
-      revealCard(card)
+      revealCard(card, top)
     }
     if (!current.earlier || prior === null || !(expanded || active)) return earlier.remove()
     if (earlier.parentElement !== card) card.querySelector('.source')!.after(earlier)
