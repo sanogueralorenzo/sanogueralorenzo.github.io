@@ -275,6 +275,9 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             )
             .into_response()
         }
+        Action::Suggestion => {
+            Json(host.engine.suggestion(&input.key).await.unwrap_or_default()).into_response()
+        }
         Action::Progress => Json(host.engine.progress(&input.key).await?).into_response(),
         Action::Message => {
             let row = host.engine.reference(&input.key).await?;

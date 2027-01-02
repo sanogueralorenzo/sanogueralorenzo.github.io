@@ -9,6 +9,7 @@ mod queue;
 mod sessions;
 mod sharing;
 mod storage;
+mod suggestion;
 mod turn;
 
 pub use codex::{

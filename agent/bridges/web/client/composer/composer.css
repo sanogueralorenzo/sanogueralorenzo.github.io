@@ -160,3 +160,14 @@
   from { clip-path: inset(0 calc(100% - 54px) 0 0 round 27px); }
   to { clip-path: inset(0 round 27px); }
 }
+#reply-hint {
+  justify-content: flex-start;
+  padding: 9px 16px 7px;
+  text-align: left;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  --icon-size: 16px;
+}
+#dock:has(#queue-edit, #record:not([hidden])) #reply-hint {
+  display: none;
+}

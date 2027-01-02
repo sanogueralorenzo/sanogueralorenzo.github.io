@@ -16,6 +16,7 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   pair: { token: string }
   send: Delivery
   receipt: Delivery
+  suggestion: string
   older: { items: Card[]; next: string | null }
   directory: Directory
   archived: Directory

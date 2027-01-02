@@ -35,6 +35,7 @@ pub enum Action {
 
     Send,
     Receipt,
+    Suggestion,
     Approve,
     Stop,
     EditQueued,

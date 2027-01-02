@@ -248,7 +248,7 @@ impl Codex {
                         }
                         if let Some(params) = message.params
                             && let Ok(event) = serde_json::from_str(params.get()) {
-                            api.titles.notify(&method, &event);
+                            api.generations.notify(&method, &event);
                             if let Some(host) = api.host.upgrade() {
                                 api.event(&host, &method, event, message.id, tx);
                                 continue;

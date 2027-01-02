@@ -1,4 +1,5 @@
 mod account;
+pub(crate) mod generation;
 pub mod goals;
 mod history;
 pub mod messages;
@@ -57,7 +58,7 @@ pub struct Codex {
     socket: Option<PathBuf>,
     host: Weak<Engine>,
     pub(crate) voice: realtime::Signals,
-    titles: titles::Titles,
+    generations: generation::Generations,
     channel: Mutex<Option<rpc::Channel>>,
     pub reconnecting: Mutex<()>,
 }
@@ -70,7 +71,7 @@ impl Codex {
             socket,
             host,
             voice: Default::default(),
-            titles: Default::default(),
+            generations: Default::default(),
             channel: Mutex::new(None),
             reconnecting: Mutex::new(()),
         }

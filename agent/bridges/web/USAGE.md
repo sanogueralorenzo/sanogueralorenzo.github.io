@@ -16,6 +16,7 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 - Tap the right chevron to slide actions over your draft. Tap the left chevron to go back. Your draft and attachments stay in place.
 - Choose **Search** in the actions menu or press Cmd/Ctrl+K to find chats. When the selected card is offscreen, tap its name above the composer to scroll back to it. Type `@title` to search.
 - The same menu has attachments, settings and **New chat**. A new chat uses **Settings → New chat defaults** and keeps the feed visible. Tap the new chat label above the composer to change the project or provider before sending.
+- After a reply, Agent may suggest a follow-up using up to three turns from the selected chat. Tap it or press Tab in the composer to edit it before sending. Type or press Escape to dismiss it.
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn. Select a stopped chat and tap the play icon to resume.
 - Send `/goal` with an objective to set a goal or alone to check its status.
 - Attach files to a Codex message up to 24 MB total. Each file other than audio or video can be up to 6 MB. Remote media loads on request.
