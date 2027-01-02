@@ -11,8 +11,10 @@ function preview(row: Row, expand: () => void) {
     (row.images.includes('upload') ? 'Image' : '')
   const reply = row.answer || row.error ||
     (row.images.includes('generated') ? 'Image' : row.state === 'stopped' ? 'Stopped' : 'No reply')
-  if (prompt) open.append(el('span', 'prompt-text', previewText(prompt)))
-  open.append(el('span', 'reply-preview', previewText(reply, 400)))
+  if (prompt) open.append(el('span', 'prompt', previewText(prompt)))
+  const answer = el('span', 'answer')
+  answer.append(el('span', 'reply-preview', previewText(reply, 400)))
+  open.append(answer)
   open.ariaDescription = 'Show both turns'
   return open
 }

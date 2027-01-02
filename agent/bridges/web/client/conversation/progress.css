@@ -1,6 +1,3 @@
-.working:not(.waiting) {
-  font-size: var(--label);
-}
 .progress {
   color: var(--sub);
   font-size: var(--label);

@@ -1,6 +1,12 @@
 .prompt {
-  margin-block: 4px;
-  font-size: var(--label);
+  width: fit-content;
+  max-width: 86%;
+  margin: 0 0 6px auto;
+  background: light-dark(#deecff, #193253);
+  white-space: pre-wrap;
+}
+.prompt-media .inline-media {
+  margin-left: auto;
 }
 .prompt > :is(.attachment, small) {
   display: block;
@@ -11,16 +17,11 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  color: color-mix(in srgb, var(--sub) 35%, var(--ink));
-  padding-block: 4px;
 }
 .prompt-text {
   display: grid;
   gap: 6px;
   min-width: 0;
-  border-left: 3px solid var(--accent);
-  padding-left: 10px;
-  white-space: pre-wrap;
 }
 .prompt .reference {
   display: -webkit-box;
@@ -32,7 +33,7 @@
   padding: 0 0 0 10px;
   text-align: left;
   min-height: 0;
-  margin: 1px 0 7px;
+  margin: 5px 0 1px;
   width: 100%;
   white-space: normal;
 }

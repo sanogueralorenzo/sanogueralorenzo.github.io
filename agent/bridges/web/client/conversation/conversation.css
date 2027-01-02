@@ -111,6 +111,7 @@ summary::-webkit-details-marker {
 .answer table {
   display: block;
   overflow: auto;
+  overflow-wrap: normal;
   border-collapse: collapse;
   font-size: var(--label);
 }
