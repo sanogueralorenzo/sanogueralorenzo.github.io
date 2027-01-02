@@ -2,12 +2,11 @@
   padding-bottom: 6px;
 }
 #activity {
-  margin-top: 12px;
-  padding-top: 4px;
-  border-top: 1px solid var(--edge);
+  --hit: var(--control);
+  margin-top: 4px;
 }
 #activity > div {
-  margin-inline: -8px -10px;
+  margin-inline: -8px -12px;
 }
 #activity[inert] .activity-text ~ button {
   visibility: hidden;
@@ -41,7 +40,7 @@ body:has(#queue-edit) #activity .activity-text ~ button {
   border-radius: 22px;
   min-width: 0;
   flex: 1;
-  color: var(--ink);
+  color: light-dark(#373e49, #d9dce1);
 }
 .activity-text span {
   display: -webkit-box;
