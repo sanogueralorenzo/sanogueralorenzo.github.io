@@ -74,7 +74,7 @@ export function attachments(changed: () => void) {
       }, kind)
     }
 
-    const controls = el('div', 'attachments')
+    const controls = el('div')
     controls.setAttribute('role', 'group')
     controls.setAttribute('aria-label', 'Attachments')
     if (navigator.maxTouchPoints) controls.append(picker('Camera', 'image/*', Camera, true))

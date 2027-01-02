@@ -238,8 +238,7 @@ dialog::backdrop {
   background: #0104094d;
   backdrop-filter: blur(3px);
 }
-#sheet-dialog[open],
-.composer-menu:popover-open {
+#sheet-dialog[open] {
   animation: open-menu 160ms ease-out;
 }
 #sheet-dialog[open]::backdrop,
@@ -299,7 +298,8 @@ dialog::backdrop {
   text-align: left;
   border-radius: 14px;
 }
-:is(.message-input, #record, .attachments) button:not(.attach),
+:is(.message-input, #record) button:not(.attach),
+.composer-menu > button,
 #file button,
 .title button,
 .folder-header button[aria-label],

@@ -9,8 +9,7 @@ import { $, button, icon, toast, dialog } from '../ui'
 
 const text = $<HTMLTextAreaElement>('#compose textarea')
 const composer = $<HTMLFormElement>('#composer')
-export const call = button('Start voice call', () => void voice('call'), Phone)
-call.append('Call')
+export const call = button('Call', () => void voice('call'), Phone)
 const mic = $<HTMLButtonElement>('#mic'),
   send = $<HTMLButtonElement>('#send')
 const files = attachments(refresh)

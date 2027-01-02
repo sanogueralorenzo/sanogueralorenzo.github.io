@@ -41,7 +41,7 @@ export async function capture(target: Capture, onActiveChange?: (active: boolean
     if (capturing) controller.abort()
   }
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !document.querySelector(':modal')) controller.abort()
+    if (event.key === 'Escape' && !document.querySelector(':modal, :popover-open')) controller.abort()
   }, { signal })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && mode !== 'call' && !currentDraft().picking) hide()

@@ -1,6 +1,5 @@
 #dock {
   grid-area: 2 / 1;
-  anchor-name: --dock;
   justify-self: center;
   width: 100%;
   display: flex;
@@ -30,18 +29,21 @@
 }
 @media (hover: hover) {
   #file button:enabled:hover,
-  .attachments button:enabled:hover,
   #suggestions button:enabled:hover {
     background-color: var(--edge);
   }
 }
-#composer {
-  --hit: var(--control);
-  order: -1;
+#composer,
+.composer-menu {
   border: 1px solid var(--edge);
   border-radius: 27px;
   padding: 4px 6px;
   background: var(--paper);
+}
+#composer {
+  anchor-name: --composer;
+  --hit: var(--control);
+  order: -1;
 }
 #composer:focus-within {
   border-color: color-mix(in srgb, var(--ink) 23%, var(--paper));
@@ -102,25 +104,59 @@
   flex: 1;
   height: 40px;
 }
-.attachments {
-  align-items: center;
-  justify-content: space-around;
-}
-.attachments button {
-  color: var(--ink);
-  background-color: var(--muted);
-}
 .composer-menu {
-  position-anchor: --dock;
-  inset: auto auto calc(100% - var(--screen) - var(--top) + 76px + env(safe-area-inset-bottom)) 12px;
-  left: anchor(left);
-  bottom: min(calc(anchor(top) + 8px), calc(100% - var(--top) - 56px - 4px - env(safe-area-inset-top)));
-  max-height: calc(var(--screen) - 85px);
+  position-anchor: --composer;
+  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+  width: auto;
+  height: auto;
   margin: 0;
-  padding: 5px;
-  background: var(--paper);
-  border: 1px solid var(--edge);
-  border-radius: 22px;
-  box-shadow: 0 4px 22px #0104091f;
-  overscroll-behavior: contain;
+  container-type: size;
+  overflow: hidden;
+}
+.composer-menu:popover-open {
+  display: flex;
+  align-items: center;
+}
+.composer-menu > button,
+#switch-chat {
+  background-color: var(--muted);
+  color: var(--ink);
+  --icon-size: 22px;
+}
+.composer-menu > button svg,
+#switch-chat svg {
+  stroke-width: 2;
+}
+.composer-menu > div {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  overflow: hidden;
+}
+.composer-menu > div button {
+  flex: 1;
+  padding: 0;
+  height: var(--control);
+  color: var(--ink);
+}
+@container (height >= 64px) and (width >= 21rem) {
+  .composer-menu > div button {
+    height: 64px;
+    flex-direction: column;
+    gap: 5px;
+    font-size: min(var(--caption), 3.3cqw);
+    line-height: 1.1;
+  }
+  .composer-menu > div button::after {
+    content: attr(aria-label);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .composer-menu:popover-open {
+    animation: slide-actions 180ms ease-out;
+  }
+}
+@keyframes slide-actions {
+  from { clip-path: inset(0 calc(100% - 54px) 0 0 round 27px); }
+  to { clip-path: inset(0 round 27px); }
 }
