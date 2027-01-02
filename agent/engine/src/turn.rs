@@ -119,7 +119,9 @@ impl Thread {
 
     pub(crate) fn release_activity(&mut self) {
         self.goal = None;
-        if let Some(run) = &mut self.turn {
+        if let Some(run) = &mut self.turn
+            && run.queued
+        {
             run.queue = None;
         }
     }

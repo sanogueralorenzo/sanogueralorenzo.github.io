@@ -8,6 +8,7 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use futures_util::future::join_all;
+use indexmap::IndexMap;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
@@ -15,7 +16,7 @@ pub struct History {
     checked: u64,
     pub(super) dirty: HashSet<String>,
     pub(super) seen: HashMap<String, u64>,
-    pub(super) pending: HashMap<String, Session>,
+    pub(super) pending: IndexMap<String, Session>,
     more: HashMap<String, (u64, String)>,
 }
 
@@ -36,12 +37,17 @@ impl History {
                 self.more.remove(provider);
             }
         }
+        let mut changed = false;
         for session in sessions {
             if self.seen.insert(session.key.clone(), session.updated) != Some(session.updated)
                 || session.updated >= self.checked
             {
                 self.pending.insert(session.key.clone(), session);
+                changed = true;
             }
+        }
+        if changed {
+            self.pending.sort_unstable_by_key(|_, s| s.updated);
         }
     }
 }
@@ -78,6 +84,7 @@ impl Store {
         {
             return;
         }
+        let known = self.history.latest.contains_key(key);
         let cursor = next.filter(|s| !s.is_empty());
         for (index, turn) in turns.into_iter().enumerate() {
             let local = turn
@@ -86,16 +93,24 @@ impl Store {
                 .is_some_and(|s| s.starts_with("agent-"));
             let mut row = Exchange::from_turn(key, &session.cwd, turn);
             if !first || index > 0 {
-                if first {
-                    row.unload();
-                }
-                if !self
-                    .history
-                    .rows
-                    .values()
-                    .any(|r| r.key == *key && r.turn == row.turn)
+                let rows = &mut self.history.rows;
+                let previous = if known
+                    && let Some(existing) = rows
+                        .values()
+                        .rev()
+                        .find(|r| r.key == *key && r.turn == row.turn)
                 {
-                    self.history.rows.insert(row.id.clone(), row);
+                    existing.id.clone()
+                } else {
+                    if first {
+                        row.unload();
+                    }
+                    let id = row.id.clone();
+                    rows.insert(id.clone(), row);
+                    id
+                };
+                if first && index == 1 {
+                    rows[&self.history.latest[key]].previous = Some(previous);
                 }
                 continue;
             }
@@ -215,14 +230,10 @@ impl Engine {
                 .recent()
                 .nth(PAGE - 1)
                 .map_or(0, |r| r.created);
-            let mut sources = history
+            let bound = history
                 .pending
-                .values()
-                .filter(|s| s.updated >= cutoff)
-                .cloned()
-                .collect::<Vec<_>>();
-            sources.sort_unstable_by_key(|s| std::cmp::Reverse(s.updated));
-            let bound = sources.first().map_or(cutoff, |s| s.updated);
+                .last()
+                .map_or(cutoff, |(_, s)| s.updated.max(cutoff));
             if let Some((provider, (_, cursor))) = history
                 .more
                 .iter()
@@ -238,22 +249,23 @@ impl Engine {
                 }
                 continue;
             }
-            if sources.is_empty() {
-                break;
-            }
-            let pages = join_all(sources.into_iter().take(4).map(|mut session| async move {
-                let limit = if self.store.lock().history.latest.contains_key(&session.key) {
-                    1
-                } else {
-                    3
-                };
-                let page = self.turns(&mut session, None, limit).await;
+            let sources = history
+                .pending
+                .values()
+                .rev()
+                .take_while(|s| s.updated >= cutoff)
+                .take(4);
+            let pages = join_all(sources.cloned().map(|mut session| async move {
+                let page = self.turns(&mut session, None, 2).await;
                 (session, page)
             }))
             .await;
+            if pages.is_empty() {
+                break;
+            }
             let mut store = self.store.lock();
             for (session, page) in pages {
-                history.pending.remove(&session.key);
+                history.pending.pop();
                 match page {
                     Ok((turns, next, goal)) => store.import(session, turns, next, goal, true),
                     Err(_) => {
@@ -298,11 +310,11 @@ impl Engine {
                     }
                 }
             };
-            let (turns, next, goal) = self.turns(&mut session, None, 1).await?;
+            let (turns, next, goal) = self.turns(&mut session, None, 2).await?;
             let mut store = self.store.lock();
             store.import(session, turns, next, goal, true);
             store.sort_rows();
-            history.pending.remove(key);
+            history.pending.shift_remove(key);
             anyhow::ensure!(store.threads.contains_key(key), "Conversation unavailable.");
         }
         drop(history);
@@ -377,10 +389,7 @@ impl Engine {
             .providers
             .get(provider)
             .context("Provider unavailable.")?;
-        claude::exchanges(&config.home, session, &[turn])
-            .await?
-            .pop()
-            .context("Missing turn.")
+        claude::exchange(&config.home, session, turn).await
     }
 
     pub async fn progress(&self, id: &str) -> Result<Vec<String>> {

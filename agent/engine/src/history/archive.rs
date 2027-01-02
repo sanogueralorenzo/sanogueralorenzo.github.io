@@ -65,7 +65,7 @@ impl Engine {
         }
         if archive {
             let mut history = self.paging.lock().await;
-            history.pending.remove(key);
+            history.pending.shift_remove(key);
             history.seen.remove(key);
             history.dirty.insert(provider.into());
             let mut store = self.store.lock();

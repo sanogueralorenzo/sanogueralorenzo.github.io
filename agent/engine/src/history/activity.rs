@@ -24,7 +24,9 @@ impl Engine {
         }
         let engine = self.clone();
         let observation = Arc::new(Observation {
-            job: tokio::spawn(async move { engine.observe().await }),
+            job: tokio::spawn(async move {
+                tokio::join!(engine.observe(), engine.refresh_all_pins());
+            }),
             engine: self.clone(),
         });
         *current = Arc::downgrade(&observation);

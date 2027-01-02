@@ -5,7 +5,7 @@ use crate::{
     turn::{ModelSettings, progress::commentary},
 };
 use anyhow::{Context, Result, ensure};
-pub use history::{exchanges, sessions, turns, updated};
+pub use history::{exchange, sessions, turns, updated};
 pub use pins::{Catalog, directory, pin, pins};
 
 use serde::Deserialize;

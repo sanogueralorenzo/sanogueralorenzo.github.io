@@ -182,8 +182,6 @@ impl Host {
             .map(Selection::new);
         async_stream::try_stream! {
             let _history = self.engine.watch_history();
-            let host = self.clone();
-            tokio::spawn(async move { host.engine.refresh_all_pins().await; });
             self.engine.recent().await;
             let latest = selections.borrow().clone();
             let shared = (!latest.session.is_empty()).then_some(latest.session.as_str());

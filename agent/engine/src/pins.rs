@@ -23,7 +23,7 @@ impl Store {
 }
 
 impl Engine {
-    pub async fn refresh_all_pins(&self) {
+    pub(crate) async fn refresh_all_pins(&self) {
         for provider in self.config.providers.keys() {
             self.refresh_pins(provider).await;
         }
