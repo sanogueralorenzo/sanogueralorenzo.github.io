@@ -7,6 +7,7 @@ mod selection;
 use crate::push;
 use crate::{Access, voice};
 use agent_engine::{Engine, MEDIA_MB};
+use agent_orchestrator::NextTurn;
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -26,6 +27,7 @@ pub struct Host {
     pub access: Access,
     computer: String,
     selections: selection::Selections,
+    next_turn: NextTurn,
 }
 
 impl Host {
@@ -44,6 +46,7 @@ impl Host {
             .to_owned();
         Ok(Arc::new(Self {
             selections: selection::Selections::default(),
+            next_turn: NextTurn::default(),
             engine,
             access,
             computer,

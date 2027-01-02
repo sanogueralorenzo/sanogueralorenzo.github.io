@@ -8,6 +8,7 @@ use super::{
 };
 use crate::server::{Host, selection::Selection};
 use agent_engine::{Exchange, Goal, PAGE, Queued, State, Store};
+use agent_orchestrator::NextTurn;
 use anyhow::Result;
 use futures_util::Stream;
 use serde::Serialize;
@@ -53,6 +54,7 @@ fn recent_chats(store: &Store, rows: &[&Exchange]) -> Vec<Recent> {
 
 #[derive(Serialize)]
 struct Activity<'a> {
+    suggest: bool,
     goal: Option<&'a Goal>,
     queue: Option<&'a [Queued]>,
 }
@@ -123,7 +125,8 @@ impl Cursor {
             .and_then(|(row, thread)| Progress::since(row, thread, since));
         let activity = selected
             .filter(|(_, thread)| current.is_some() || thread.activity_revision > since)
-            .map(|(_, thread)| Activity {
+            .map(|(row, thread)| Activity {
+                suggest: NextTurn::eligible(row, thread),
                 goal: thread.goal.as_ref().filter(|g| g.status != "complete"),
                 queue: thread.turn.as_ref().and_then(|t| t.queue.as_deref()),
             });

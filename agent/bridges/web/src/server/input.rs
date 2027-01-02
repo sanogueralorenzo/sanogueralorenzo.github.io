@@ -123,7 +123,8 @@ impl Host {
         if !selected {
             return None;
         }
-        agent_orchestrator::next_turn(&self.engine, id)
+        self.next_turn
+            .suggest(&self.engine, id)
             .await
             .ok()
             .flatten()

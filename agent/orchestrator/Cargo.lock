@@ -30,8 +30,10 @@ version = "1.0.0"
 dependencies = [
  "agent-engine",
  "anyhow",
+ "indexmap",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]

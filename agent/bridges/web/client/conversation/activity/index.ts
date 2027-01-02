@@ -16,7 +16,7 @@ export function suspendActivity(signal: AbortSignal) {
 }
 
 export type Queued = { id: string; request: string | null; text: string; editable: boolean }
-export type Activity = { goal: Goal | null; queue: Queued[] | null }
+export type Activity = { suggest: boolean; goal: Goal | null; queue: Queued[] | null }
 
 function queueLine(row: Row, item: Queued) {
   const target = { session: row.session, queuedId: item.id, expectedText: item.text }

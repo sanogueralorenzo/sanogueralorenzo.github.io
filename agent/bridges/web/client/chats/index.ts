@@ -40,7 +40,7 @@ export function startChats(params: URLSearchParams) {
     if (voiceChanged) renderNavigation()
     renderSending()
     bar.suggest()
-    hint(state.current)
+    hint()
   }
 
   async function changePin(key: string, allow: boolean) {
@@ -127,8 +127,10 @@ export function startChats(params: URLSearchParams) {
     feed.render(data, current, previous, force)
     if (current && (data.activity || data.pageSize)) void confirmReply(current.session, data.activity, !!data.pageSize)
     if (changed || data.timeline) bar.trackSelection()
-    if (data.activity || !current) renderActivity(current, data.activity)
-    if (changed || data.activity) hint(current, data.activity)
+    if (data.activity || !current) {
+      renderActivity(current, data.activity)
+      hint(data.activity?.suggest ? current : null)
+    }
     locate()
   }
 
