@@ -2,7 +2,10 @@
   width: fit-content;
   max-width: 86%;
   margin: 0 0 6px auto;
-  background: light-dark(#deecff, #193253);
+  padding: 4px 11px;
+  font-size: var(--meta);
+  color: light-dark(#66636a, #aaa7ac);
+  background: light-dark(#f5f4f5, #171618);
   white-space: pre-wrap;
 }
 .prompt-media .inline-media {
