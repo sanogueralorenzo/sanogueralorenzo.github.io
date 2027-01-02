@@ -8,7 +8,6 @@ use super::{
 };
 use crate::server::{Host, selection::Selection};
 use agent_engine::{Exchange, Goal, PAGE, Queued, State, Store};
-use agent_orchestrator::NextTurn;
 use anyhow::Result;
 use futures_util::Stream;
 use serde::Serialize;
@@ -126,7 +125,7 @@ impl Cursor {
         let activity = selected
             .filter(|(_, thread)| current.is_some() || thread.activity_revision > since)
             .map(|(row, thread)| Activity {
-                suggest: NextTurn::eligible(row, thread),
+                suggest: crate::server::next_turn::NextTurn::eligible(row, thread),
                 goal: thread.goal.as_ref().filter(|g| g.status != "complete"),
                 queue: thread.turn.as_ref().and_then(|t| t.queue.as_deref()),
             });

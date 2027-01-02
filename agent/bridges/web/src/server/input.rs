@@ -114,22 +114,6 @@ impl Host {
         })
     }
 
-    pub(super) async fn suggestion(&self, id: &str) -> Option<String> {
-        let selected = self.engine.read(|store| {
-            store
-                .exchange(id)
-                .is_some_and(|row| store.subscribed(&row.key))
-        });
-        if !selected {
-            return None;
-        }
-        self.next_turn
-            .suggest(&self.engine, id)
-            .await
-            .ok()
-            .flatten()
-    }
-
     async fn deliver(&self, input: Input) -> Result<Delivery> {
         let request = input.request.context("Missing message ID.")?;
         if input.action == Action::Receipt {

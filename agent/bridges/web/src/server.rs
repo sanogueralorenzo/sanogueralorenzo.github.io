@@ -2,12 +2,13 @@ mod assets;
 mod feed;
 mod files;
 mod input;
+#[path = "../next_turn/server.rs"]
+mod next_turn;
 mod reply;
 mod selection;
 use crate::push;
 use crate::{Access, voice};
 use agent_engine::{Engine, MEDIA_MB};
-use agent_orchestrator::NextTurn;
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -27,7 +28,7 @@ pub struct Host {
     pub access: Access,
     computer: String,
     selections: selection::Selections,
-    next_turn: NextTurn,
+    next_turn: next_turn::NextTurn,
 }
 
 impl Host {
@@ -46,7 +47,7 @@ impl Host {
             .to_owned();
         Ok(Arc::new(Self {
             selections: selection::Selections::default(),
-            next_turn: NextTurn::default(),
+            next_turn: Default::default(),
             engine,
             access,
             computer,
@@ -278,9 +279,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             )
             .into_response()
         }
-        Action::Suggestion => {
-            Json(host.suggestion(&input.key).await.unwrap_or_default()).into_response()
-        }
+        Action::Suggestion => next_turn::suggestion(&host, &input.key).await,
         Action::Progress => Json(host.engine.progress(&input.key).await?).into_response(),
         Action::Message => {
             let row = host.engine.reference(&input.key).await?;

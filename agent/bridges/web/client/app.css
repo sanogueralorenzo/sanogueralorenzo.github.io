@@ -1,6 +1,7 @@
 @import './ui.css';
 @import './conversation/conversation.css';
 @import './composer/composer.css';
+@import '../next_turn/hint.css';
 @import './chats/chats.css';
 @import './voice/voice.css';
 

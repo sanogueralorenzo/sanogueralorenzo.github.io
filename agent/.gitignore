@@ -1,6 +1,6 @@
 /target/
 /engine/target/
-/orchestrator/target/
+/orchestrator/**/target/
 /bridges/web/target/
 /bridges/web/client/node_modules/
 /bridges/web/client/dist/

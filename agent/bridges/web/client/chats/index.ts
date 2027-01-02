@@ -1,4 +1,4 @@
-import { composerHint } from '../composer/hint'
+import { nextTurnHint } from '../../next_turn'
 import { currentDraft, selectedSession } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { destinationBar } from './suggestions'
@@ -31,7 +31,7 @@ export function startChats(params: URLSearchParams) {
   let refreshList: (() => void) | undefined
   const read = () => state
   const feed = timeline()
-  const hint = composerHint()
+  const nextTurn = nextTurnHint()
   bindSessionLinks(read, feed.thread)
   const bar = destinationBar(read, feed.thread)
   const renderNavigation = navigation(read, showChats, showSettings)
@@ -40,7 +40,7 @@ export function startChats(params: URLSearchParams) {
     if (voiceChanged) renderNavigation()
     renderSending()
     bar.suggest()
-    hint()
+    nextTurn()
   }
 
   async function changePin(key: string, allow: boolean) {
@@ -129,7 +129,7 @@ export function startChats(params: URLSearchParams) {
     if (changed || data.timeline) bar.trackSelection()
     if (data.activity || !current) {
       renderActivity(current, data.activity)
-      hint(data.activity?.suggest ? current : null)
+      nextTurn(data.activity?.suggest ? current : null)
     }
     locate()
   }

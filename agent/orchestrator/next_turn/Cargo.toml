@@ -1,11 +1,11 @@
 [package]
-name = "agent-orchestrator"
+name = "agent-next-turn"
 version = "1.0.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-agent-engine = { path = "../engine" }
+agent-engine = { path = "../../engine" }
 anyhow = "1"
 indexmap = "2"
 serde = { version = "1", features = ["derive"] }

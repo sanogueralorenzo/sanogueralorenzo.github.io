@@ -1,13 +1,12 @@
-import { ArrowDownLeft } from 'lucide'
-import { api } from '../connection'
-import type { Row } from '../chats/types'
-import { $, button, el } from '../ui'
-import { currentDraft } from './drafts'
+import { api } from '../client/connection'
+import type { Row } from '../client/chats/types'
+import { $, button, el } from '../client/ui'
+import { currentDraft } from '../client/composer/drafts'
 
-export function composerHint() {
+export function nextTurnHint() {
   const input = $<HTMLTextAreaElement>('#compose textarea')
   const label = el('span')
-  const hint = button('Insert suggestion (Tab)', accept, ArrowDownLeft)
+  const hint = button('Insert suggestion (Tab)', accept, [['path', { d: 'M17 7 7 17M7 7v10h10' }]])
   hint.id = 'reply-hint'
   hint.hidden = true
   hint.append(label)
