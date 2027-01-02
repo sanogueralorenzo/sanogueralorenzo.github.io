@@ -23,8 +23,16 @@
 button + .record-status:last-child {
   margin-right: calc(var(--hit) + 6px);
 }
-#mic.processing {
+#mic {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+#mic.processing,
+#mic.shortening {
   opacity: 1;
+}
+#mic.shortening svg {
+  stroke-width: 3;
 }
 .voice-bars {
   display: flex;
@@ -48,6 +56,9 @@ button + .record-status:last-child {
   stroke-width: 3;
 }
 @media (prefers-reduced-motion: no-preference) {
+  #mic.shortening svg {
+    animation: shorten 350ms ease-out forwards, connecting 1.6s 350ms infinite;
+  }
   .voice-bars {
     animation: mic-start 150ms ease-in-out;
   }
@@ -63,6 +74,9 @@ button + .record-status:last-child {
   #mic.processing svg path:nth-child(4) {
     animation-delay: 324ms;
   }
+}
+@keyframes shorten {
+  to { transform: scaleX(0.7); }
 }
 @keyframes mic-start {
   from { opacity: 0; transform: scaleY(0); }

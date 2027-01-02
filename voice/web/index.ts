@@ -1,7 +1,11 @@
 export { waveform } from './waveform'
 export { clock } from './clock'
 
-export async function record(signal: AbortSignal, ready: (stream: MediaStream, stop: () => void) => void) {
+export async function record(
+  signal: AbortSignal,
+  ready: (stream: MediaStream, stop: () => void) => void,
+  audioBitsPerSecond?: number,
+) {
   if (!window.MediaRecorder) throw Error('Recording is unavailable in this browser.')
   const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t =>
     MediaRecorder.isTypeSupported(t),
@@ -11,7 +15,7 @@ export async function record(signal: AbortSignal, ready: (stream: MediaStream, s
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   try {
     if (signal.aborted) return
-    const recorder = new MediaRecorder(stream, { mimeType: type })
+    const recorder = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond })
     const parts: Blob[] = []
     const stop = () => {
       if (recorder.state !== 'inactive') recorder.stop()

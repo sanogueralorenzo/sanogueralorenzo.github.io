@@ -155,18 +155,19 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             return Ok(StatusCode::UNAUTHORIZED.into_response());
         }
         let mime = mime.to_owned();
+        let shorten = req.uri().query() == Some("shorten");
         let audio = to_bytes(req.into_body(), 12 * 1024 * 1024)
             .await
             .context("Recording too large.")?;
         if app.monitor.is_some() {
             anyhow::ensure!(!audio.is_empty(), "No recording received.");
             return Ok(Json(Reply::Text {
-                text: "Mock dictation".into(),
+                text: if shorten { "Mock" } else { "Mock dictation" }.into(),
             })
             .into_response());
         }
         return Ok(Json(
-            voice_core::transcribe(&mime, audio, false, |refresh| {
+            voice_core::transcribe(&mime, audio, shorten, |refresh| {
                 host.engine.chatgpt_token(refresh)
             })
             .await?,

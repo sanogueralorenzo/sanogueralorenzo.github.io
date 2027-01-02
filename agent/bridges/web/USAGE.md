@@ -21,9 +21,9 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 
 ## Voice
 
-Tap the microphone and speak when four bars appear in the button. Add text or files before or during recording. Tap the bars to send or **×** to cancel and keep your draft. At two minutes, recording ends and sends automatically.
+Tap the microphone and speak when four bars appear. Tap the bars to send, hold to shorten and send, or tap **×** to cancel and keep your draft. At ten minutes, recording ends and sends automatically without shortening.
 
-The button shows a chat bubble while sending the transcript followed by your text and attachments. Swipe right on a card or click its microphone to dictate with that chat’s draft.
+Add text or files before or during recording. Shortening sends only the transcript to OpenAI for rewriting. Shrinking lines indicate shortening. If it fails, Agent sends the original transcript. Your typed text and attachments follow unchanged. Swipe right on a card or click its microphone to dictate with that chat’s draft.
 
 Choose **Call** in the four-square menu for live voice. Calls use experimental Codex WebRTC with ChatGPT sign-in. Only one call can run at a time. Live audio goes directly to OpenAI. Codex manages history. Agent saves no call audio or transcripts.
 

@@ -25,6 +25,7 @@ type Replies = Record<Confirmation, void> & Record<GoalAction, { goal: Goal | nu
   setModel: Settings
   notifications: { publicKey: string }
   dictate: { text: string }
+  shorten: { text: string }
   file: FileInfo
   message: Row
   progress: string[]
@@ -38,7 +39,8 @@ export function forget() {
 export async function post(action: string, data: object = {}, signal?: AbortSignal) {
   const audio = data instanceof Blob
   const body = audio ? data : JSON.stringify({ action, ...data })
-  const res = await fetch(audio ? '/dictate' : '/api', {
+  const url = audio ? '/dictate' + (action === 'shorten' ? '?shorten' : '') : '/api'
+  const res = await fetch(url, {
     method: 'POST',
     cache: 'no-store',
     signal,
