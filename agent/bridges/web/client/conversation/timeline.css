@@ -82,9 +82,6 @@ body:has(#jump:not([hidden])),
   background: var(--blue);
   border-radius: 0 3px 3px 0;
 }
-.current .card-title {
-  color: var(--blue);
-}
 .bubble.compact {
   cursor: pointer;
 }

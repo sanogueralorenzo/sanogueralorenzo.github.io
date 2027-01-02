@@ -16,14 +16,14 @@
 #history::backdrop {
   backdrop-filter: none;
 }
-#history > header {
+#history-bar {
   flex: none;
   display: flex;
   align-items: center;
   width: min(100%, var(--width));
   margin-inline: auto;
-  padding: 4px 20px 4px 6px;
-  border-bottom: 1px solid var(--edge);
+  padding: 4px 20px calc(4px + env(safe-area-inset-bottom)) 6px;
+  border-top: 1px solid var(--edge);
 }
 #history-heading {
   flex: 1;
@@ -44,7 +44,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  padding-bottom: 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
