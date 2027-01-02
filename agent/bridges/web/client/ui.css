@@ -216,6 +216,15 @@ input::placeholder {
   color: var(--sub);
   padding-bottom: 6px;
 }
+#status button {
+  --icon-size: 14px;
+  gap: 6px;
+  min-height: var(--hit);
+  margin-block: -6px;
+  padding: 0 12px;
+  vertical-align: middle;
+  color: var(--accent);
+}
 dialog {
   margin: auto auto max(12px, env(safe-area-inset-bottom));
   inset-block: var(--top) calc(100% - var(--screen) - var(--top));
