@@ -138,14 +138,14 @@ body:has(#jump:not([hidden])),
 #timeline .prompt,
 #timeline :is(article, button) > .answer {
   border-radius: 16px;
-  line-height: 1.45;
 }
 #timeline :is(article, button) > .answer {
   max-width: 92%;
   padding: 5px 12px;
-  font-size: var(--label);
-  color: var(--ink);
-  background: light-dark(#eef1f5, #232427);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: light-dark(#292927, #e8e7e3);
+  background: light-dark(#f3f2ef, #242422);
 }
 #timeline article > .answer:has(pre, table, .inline-media, .visualization) {
   max-width: 100%;
