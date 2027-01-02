@@ -12,7 +12,6 @@ use axum::{
     Json,
     response::{IntoResponse, Response},
 };
-use message::Message;
 use serde::Serialize;
 use timeline::{Card, ordered, timeline};
 
@@ -39,20 +38,6 @@ pub fn shortcuts(store: &Store, config: &Config) -> Vec<Shortcut> {
 }
 
 impl Host {
-    pub async fn history(&self, before: &str) -> Result<Response> {
-        #[derive(Serialize)]
-        struct Page<'a> {
-            items: Vec<Message<'a>>,
-            more: bool,
-        }
-        let (rows, more, session) = self.engine.history(before).await?;
-        let items = rows
-            .iter()
-            .map(|row| Message::new(row, &self.engine.config, &session, None, false, 0))
-            .collect();
-        Ok(Json(Page { items, more }).into_response())
-    }
-
     pub async fn older(&self, before: &str, keys: &[String]) -> Result<Response> {
         #[derive(Serialize)]
         struct Page<'a> {

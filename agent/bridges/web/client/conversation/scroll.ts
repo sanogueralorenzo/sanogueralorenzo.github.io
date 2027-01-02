@@ -25,7 +25,7 @@ export function revealCard(card: Element) {
 }
 
 const resize = new ResizeObserver(() => {
-  if (!jump.hidden || conversation.hidden || conversation.querySelector('details[open]')) return updateScroll()
+  if (!jump.hidden || conversation.hidden || conversation.querySelector('.expanded details[open]')) return updateScroll()
   bottom()
 })
 resize.observe(main)

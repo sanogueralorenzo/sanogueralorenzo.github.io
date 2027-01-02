@@ -21,7 +21,7 @@ export function workingReply(progress: Row['progress'], body = el('div', 'answer
 export function updateProgress(article: HTMLElement, row: Row) {
   const working = article.querySelector<HTMLDivElement>(':scope > .working')
   if (!working) return false
-  if (article.closest('#history')) appendProgress(article, row, article)
+  appendProgress(article, row, article)
   workingReply(row.progress, working)
   return true
 }

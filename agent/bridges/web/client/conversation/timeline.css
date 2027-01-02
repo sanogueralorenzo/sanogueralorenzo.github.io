@@ -152,3 +152,41 @@ body:has(#jump:not([hidden])),
 #conversation .offscreen {
   animation-play-state: paused;
 }
+.current .card-title svg {
+  color: var(--sub);
+}
+.current.expanded .card-title svg {
+  transform: rotate(180deg);
+}
+.current:not(.expanded) > article > :is(.prompt-media, .progress, .work-label),
+.current:not(.expanded, .in-progress) > article > .prompt,
+.in-progress:not(.expanded) .prompt > :not(.prompt-line) {
+  display: none;
+}
+.in-progress:not(.expanded) .prompt-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.in-progress:not(.expanded) .prompt-text > span {
+  display: block;
+}
+.previous-turn {
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 12px;
+}
+.previous-turn > button {
+  display: grid;
+  justify-content: stretch;
+  overflow-wrap: anywhere;
+  width: 100%;
+  padding: 6px 0;
+  text-align: left;
+  font-weight: 400;
+}
+.previous-turn .reply-preview {
+  -webkit-line-clamp: 3;
+  max-height: 3lh;
+}

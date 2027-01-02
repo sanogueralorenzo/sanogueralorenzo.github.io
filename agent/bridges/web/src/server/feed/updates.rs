@@ -204,6 +204,7 @@ impl Host {
             }
             let mut cursor = Cursor::default();
             let mut heartbeat = interval(Duration::from_secs(45));
+            let mut flush_pending = false;
             loop {
                 changes.borrow_and_update();
                 if matches!(view, View::Latest) && let Some(key) = self.engine.read(latest_session) {
@@ -216,7 +217,8 @@ impl Host {
                 let update = self.engine.read(|store| cursor.update(store, &view, &self));
                 if let Some(data) = update? {
                     yield data;
-                    heartbeat.reset();
+                    flush_pending = true;
+                    heartbeat.reset_after(Duration::from_millis(50));
                 }
                 tokio::select! {
                     result = selections.changed() => {
@@ -231,7 +233,10 @@ impl Host {
                         }
                     }
                     result = changes.changed() => if result.is_err() { return; },
-                    _ = heartbeat.tick(), if cursor.active => yield "\n".into(),
+                    _ = heartbeat.tick(), if flush_pending || cursor.active => {
+                        flush_pending = false;
+                        yield "\n".into();
+                    }
                 }
             }
         }

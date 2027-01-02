@@ -15,7 +15,7 @@ pub enum Action {
     Disconnect,
     Notifications,
     Subscribe,
-    History,
+    Previous,
     Older,
     Directory,
     Archived,

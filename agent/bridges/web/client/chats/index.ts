@@ -1,4 +1,3 @@
-import { historyDialog, openHistory, renderHistory } from '../conversation/history'
 import { currentDraft, selectedSession } from '../composer/drafts'
 import { timeline } from '../conversation/timeline'
 import { destinationBar } from './suggestions'
@@ -30,10 +29,7 @@ export function startChats(params: URLSearchParams) {
   let attention = params.get('message')
   let refreshList: (() => void) | undefined
   const read = () => state
-  const feed = timeline(() => {
-    if (state.current) openHistory(state.current)
-  })
-  historyDialog.addEventListener('close', feed.read)
+  const feed = timeline()
   bindSessionLinks(read, feed.thread)
   const bar = destinationBar(read, feed.thread)
   const renderNavigation = navigation(read, showChats, showSettings)
@@ -76,7 +72,6 @@ export function startChats(params: URLSearchParams) {
       const session = requested
       requested = null
       dialog.close()
-      historyDialog.close()
       replyTo(session, { focus: false })
     }
     if (!attention) return
@@ -84,7 +79,7 @@ export function startChats(params: URLSearchParams) {
     attention = null
     const row = state.rows.find(r => r.id === id)
     const { busy } = currentDraft()
-    if (row && row.session !== state.current?.session && !busy && !$('#compose').hidden && !historyDialog.open) replyTo(row.session, { focus: false })
+    if (row && row.session !== state.current?.session && !busy && !$('#compose').hidden) replyTo(row.session, { focus: false })
     else void showReference(id).catch(toast)
   }
   navigator.serviceWorker?.addEventListener('message', event => {
@@ -99,7 +94,6 @@ export function startChats(params: URLSearchParams) {
     const removed = previous && target === previous.session && data.timeline?.ids && !data.current &&
       !data.timeline.ids.includes(previous.id)
     if (removed) {
-      historyDialog.close()
       if (!currentDraft().busy) {
         const last = feed.render(data, undefined, previous, false)
         if (!last || !replyTo(last, { focus: false, select: false })) allChats()
@@ -129,14 +123,12 @@ export function startChats(params: URLSearchParams) {
     }
     feed.render(data, current, previous, force)
     if (changed || data.timeline) bar.trackSelection()
-    if (historyDialog.open && (data.current || data.progress)) renderHistory(current, previous, !!data.progress)
     if (data.activity || !current) renderActivity(current, data.activity)
     locate()
   }
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || dialog.open || $('#compose').hidden) return
-    historyDialog.close()
     renderActivity()
     feed.clear()
     state = { rows: [], pins: [] }

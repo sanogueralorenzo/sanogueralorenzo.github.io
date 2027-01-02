@@ -6,15 +6,13 @@
   display: block;
   margin-top: 4px;
 }
-.prompt summary {
+.prompt-line {
   --icon-size: var(--icon-small);
   display: flex;
   gap: 8px;
   align-items: center;
   color: color-mix(in srgb, var(--sub) 35%, var(--ink));
-  min-height: var(--hit);
-  padding-block: 6px;
-  cursor: pointer;
+  padding-block: 4px;
 }
 .prompt-text {
   display: grid;
@@ -22,19 +20,7 @@
   min-width: 0;
   border-left: 3px solid var(--accent);
   padding-left: 10px;
-}
-.prompt:not([open]) .prompt-text > span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-.prompt[open] .prompt-text {
   white-space: pre-wrap;
-  user-select: text;
-}
-.prompt[open]:has(> :not(summary)) {
-  padding-bottom: 8px;
 }
 .prompt .reference {
   display: -webkit-box;
@@ -49,10 +35,4 @@
   margin: 1px 0 7px;
   width: 100%;
   white-space: normal;
-}
-.prompt:not([open]) + .prompt-media {
-  display: none;
-}
-#latest > article > .prompt-media {
-  display: block;
 }

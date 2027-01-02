@@ -9,7 +9,6 @@ import { appendImages } from './media'
 import { appendApproval } from './approval'
 
 type Options = {
-  parent?: Row
   previous?: Row
   article?: HTMLElement
   readOnly?: boolean
@@ -26,14 +25,14 @@ function sameAnswer(row: Row, other: Row) {
     row.images.every((kind, i) => kind === other.images[i])
 }
 
-export function message(row: Row, { parent, previous, article: existing, readOnly }: Options) {
+export function message(row: Row, { previous, article: existing, readOnly }: Options) {
   const { id, answer, approval } = row
   const article = el('article')
-  if (readOnly) article.className = 'bubble'
-  article.id = (readOnly ? 'h-' : 'm-') + id
-  if (readOnly) appendPrompt(article, row, previous?.id === row.parent ? previous : parent, existing)
+  article.id = 'm-' + id
+  article.ariaLabel = readOnly ? 'Previous turn' : 'Latest turn'
+  appendPrompt(article, row, previous?.id === row.parent ? previous : undefined, existing)
   const working = isWorking(row)
-  if (readOnly) appendProgress(article, row, existing)
+  appendProgress(article, row, existing)
   if (working || answer || row.images.includes('generated')) {
     const cached = existing && previous && sameAnswer(row, previous) && existing.querySelector<HTMLElement>(':scope > .answer')
     const body = cached || (working ? workingReply(row.progress) : markdown(answer, id))

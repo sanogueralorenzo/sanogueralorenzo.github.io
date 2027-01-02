@@ -7,7 +7,7 @@ use crate::{
     turn::{Session, Turn},
 };
 use anyhow::{Context, Result};
-use futures_util::future::{join_all, try_join_all};
+use futures_util::future::join_all;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
@@ -367,21 +367,17 @@ impl Engine {
         anyhow::bail!("Original message unavailable.")
     }
 
-    async fn exchanges(&self, key: &str, turns: &[&str]) -> Result<Vec<Turn>> {
+    async fn exchange(&self, key: &str, turn: &str) -> Result<Turn> {
         let (provider, session) = key.split_once(':').context("Missing provider.")?;
         if let Some(api) = self.codex.get(provider) {
-            return try_join_all(turns.iter().map(|turn| api.exchange(session, turn))).await;
+            return api.exchange(session, turn).await;
         }
         let config = self
             .config
             .providers
             .get(provider)
             .context("Provider unavailable.")?;
-        claude::exchanges(&config.home, session, turns).await
-    }
-
-    async fn exchange(&self, key: &str, turn: &str) -> Result<Turn> {
-        self.exchanges(key, &[turn])
+        claude::exchanges(&config.home, session, &[turn])
             .await?
             .pop()
             .context("Missing turn.")
@@ -411,52 +407,39 @@ impl Engine {
         Ok(row)
     }
 
-    pub async fn history(&self, before: &str) -> Result<(Vec<Exchange>, bool, Session)> {
+    pub async fn previous(&self, before: &str) -> Result<Option<Exchange>> {
         let paging = self.paging.lock().await;
-        let (mut rows, more, session) = loop {
+        let id = loop {
             let (mut session, cursor) = {
-                let mut store = self.store.lock();
+                let store = self.store.lock();
                 let history = &store.history;
-                let key = &history.row(before)?.key;
-                let end = history.rows.get_index_of(before).unwrap();
-                let mut rows = history.rows[..end]
+                let (end, _, row) = history
+                    .rows
+                    .get_full(before)
+                    .context("Original message unavailable.")?;
+                if let Some(previous) = &row.previous {
+                    break previous.clone();
+                }
+                if let Some(previous) = history.rows[..end]
                     .values()
                     .rev()
-                    .filter(|row| &row.key == key)
-                    .take(PAGE + 1)
-                    .collect::<Vec<_>>();
-                let cursor = history.cursors.get(key);
-                if rows.len() >= PAGE || cursor.is_none() {
-                    let more = rows.len() > PAGE || cursor.is_some();
-                    rows.truncate(PAGE);
-                    let session = store.threads[key].session.clone();
-                    let rows = rows.into_iter().rev().cloned().collect::<Vec<_>>();
-                    for row in &rows {
-                        store.history.rows[&row.id].unload();
-                    }
-                    break (rows, more, session);
+                    .find(|r| r.key == row.key)
+                {
+                    break previous.id.clone();
                 }
-                (store.threads[key].session.clone(), cursor.cloned())
+                let Some(cursor) = history.cursors.get(&row.key) else {
+                    return Ok(None);
+                };
+                (store.threads[&row.key].session.clone(), cursor.clone())
             };
-            let (turns, next, _) = self.turns(&mut session, cursor.as_deref(), PAGE).await?;
-            anyhow::ensure!(next != cursor, "Earlier messages unavailable.");
+            let (turns, next, _) = self.turns(&mut session, Some(&cursor), 1).await?;
+            anyhow::ensure!(next.as_ref() != Some(&cursor), "Previous turn unavailable.");
             let mut store = self.store.lock();
             store.import(session, turns, next, None, false);
             store.sort_rows();
         };
         drop(paging);
-        let missing: Vec<_> = rows
-            .iter()
-            .filter(|r| r.body.is_none())
-            .map(|r| r.turn.as_str())
-            .collect();
-        if !missing.is_empty() {
-            let turns = self.exchanges(&rows[0].key, &missing).await?;
-            for (row, turn) in rows.iter_mut().filter(|r| r.body.is_none()).zip(turns) {
-                row.load(turn);
-            }
-        }
-        Ok((rows, more, session))
+        self.message(&id).await.map(Some)
     }
 
     pub async fn image(&self, request: &str, index: usize) -> Result<String> {

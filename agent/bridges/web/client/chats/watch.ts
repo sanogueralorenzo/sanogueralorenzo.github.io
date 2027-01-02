@@ -54,12 +54,12 @@ export function watch(update: (changes: Updates) => void, follow: (session: stri
     const active = new AbortController()
     connection = { controller: active, session: target.session }
     let timer = 0
-    function heartbeat() {
+    function heartbeat(running = !!timer) {
       clearTimeout(timer)
-      timer = window.setTimeout(() => active.abort(), 65000)
+      timer = running ? window.setTimeout(() => active.abort(), 65000) : 0
     }
     try {
-      heartbeat()
+      heartbeat(true)
       const response = await post('watch', { ...target, select }, active.signal)
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
@@ -80,7 +80,7 @@ export function watch(update: (changes: Updates) => void, follow: (session: stri
         if (active.signal.aborted) return
         if (data.pageSize) pageSize = data.pageSize
         tries = 0
-        if (!data.active) clearTimeout(timer)
+        if (data.active !== !!timer) heartbeat(data.active)
         status(data.problem || (outdated ? 'Update available. Refresh when ready.' : ''))
         update(data)
       }

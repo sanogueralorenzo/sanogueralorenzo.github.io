@@ -1,4 +1,4 @@
-import { Play, Square } from 'lucide'
+import { ChevronDown, Play, Square, createElement } from 'lucide'
 import { projectLabel, providerBadge, threadName, unreadDot } from '../chats/labels'
 import { isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
@@ -49,7 +49,7 @@ export function showAccounts(cards: readonly Entry[]) {
   }
 }
 
-function heading(row: Card, title: HTMLElement, current: boolean) {
+function heading(row: Card, title: HTMLButtonElement, current: boolean) {
   const header = el('div', 'source')
   title.className = 'card-title'
   title.append(threadName(row.title))
@@ -70,7 +70,7 @@ function heading(row: Card, title: HTMLElement, current: boolean) {
   }
   const stop = row.state === 'working' && row.canStop && row.turn !== null
   const resume = current && row.state === 'stopped' && !!row.turn
-  if (title instanceof HTMLButtonElement && (stop || resume)) {
+  if (stop || resume) {
     const control = stop
       ? button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
       : button('Resume', () => deliver({ key: row.id, text: 'Continue.' }), Play)
@@ -109,18 +109,14 @@ export function compactCard(row: Card) {
   return card
 }
 
-export function historyHeading(row: Card) {
-  return heading(row, el('h2'), true)
-}
-
-export function selectedCard(row: Card, openHistory: () => void) {
+export function selectedCard(row: Card) {
   const card = el('section', 'bubble current')
   card.dataset.session = row.session
   card.ariaCurrent = 'true'
-  const open = button('', openHistory)
-  open.ariaLabel = 'Chat history · ' + (row.title || projectLabel(row.project))
-  open.ariaHasPopup = 'dialog'
-  const header = heading(row, open, true)
+  const title = el('button')
+  title.type = 'button'
+  const header = heading(row, title, true)
+  title.append(createElement(ChevronDown))
   cardActions(card, header, row)
   card.append(header)
   return card

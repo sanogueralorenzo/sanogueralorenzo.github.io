@@ -7,6 +7,7 @@ import { compactCard, selectedCard, showAccounts, summary, updatePreview, type E
 import { renderSending, showConversation } from './index'
 import { message } from './messages'
 import { olderChats } from './older'
+import { recentTurns } from './turns'
 import { updateProgress } from './progress'
 import { bottom, revealCard, updateScroll } from './scroll'
 
@@ -17,7 +18,8 @@ function sameHeading(a: Card, b: Card) {
     a.created === b.created && a.completed === b.completed
 }
 
-export function timeline(openHistory: () => void) {
+export function timeline() {
+  let turns: ReturnType<typeof recentTurns> | undefined
   const root = $('#timeline')
   const main = $('main')
   const jump = $('#jump')
@@ -60,12 +62,14 @@ export function timeline(openHistory: () => void) {
   function expand(row: Row, previous: Row | undefined, progress: boolean) {
     const card = summary(row)
     const old = entries.get(row.session)
-    const article = old?.row.id === row.id ? old.node.querySelector('article') : null
+    const article = old?.row.id === row.id ? old.node.querySelector<HTMLElement>(':scope > article') : null
     if (progress && old && article && updateProgress(article, row)) return put(card, old.node)
     const same = article && old && sameHeading(old.row, row)
-    const node = same ? old.node : selectedCard(card, openHistory)
+    const node = same ? old.node : selectedCard(card)
     const response = message(row, { previous, article: article ?? undefined })
     if (response.parentElement !== node) node.append(response)
+    if (turns?.id !== row.id) turns = recentTurns(row, previous, !!old?.node.querySelector('.pending'))
+    turns.render(node, row)
     put(card, node)
   }
 
@@ -73,7 +77,9 @@ export function timeline(openHistory: () => void) {
     const session = selectedSession()
     for (const { row, node } of entries.values()) {
       if (row.session === session) {
-        const pending = selectedCard(row, openHistory)
+        const pending = selectedCard(row)
+        const title = pending.querySelector<HTMLButtonElement>('.card-title')!
+        title.disabled = true
         pending.append(el('div', 'pending'))
         put(row, pending)
       } else if (node.classList.contains('current')) collapse(row)
@@ -104,7 +110,7 @@ export function timeline(openHistory: () => void) {
     if (jump.hidden) return
     const moving = new Set<string>()
     for (const row of rows) if (newActivity(row)) moving.add(row.session)
-    if (current && newActivity(current)) moving.add(current.session)
+    if (current && newActivity(current) && !root.querySelector('.current.expanded')) moving.add(current.session)
     const top = main.getBoundingClientRect().top
     for (const node of root.querySelectorAll('.bubble')) {
       const key = node.getAttribute('data-session')!
@@ -150,19 +156,22 @@ export function timeline(openHistory: () => void) {
     if (current) {
       const existing = entries.get(current.session)
       if (!existing || (existing.row.id && existing.row.id !== current.id)) older.forget(current.session)
+    } else {
+      turns = undefined
+      if (force) select()
     }
-    if (force && !current) select()
     if (current && (data.current || progress)) expand(current, previous, !!progress)
     if (force || timeline || data.current) return layout(reveal, restore)
     renderSending()
   }
 
   function clear() {
+    turns = undefined
     older.clear()
     entries.clear()
     root.replaceChildren()
     showConversation()
   }
 
-  return { render, read, thread, clear }
+  return { render, thread, clear }
 }

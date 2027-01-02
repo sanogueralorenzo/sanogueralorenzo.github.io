@@ -1,0 +1,76 @@
+import { isActive, type Row } from '../chats/types'
+import { api } from '../connection'
+import { button, el } from '../ui'
+import { previewText } from './format'
+import { message } from './messages'
+import { revealCard } from './scroll'
+
+function preview(row: Row, expand: () => void) {
+  const open = button('', expand)
+  const prompt = row.steers.at(-1) || row.text || row.files[0]?.name || row.quote ||
+    (row.images.includes('upload') ? 'Image' : '')
+  const reply = row.answer || row.error ||
+    (row.images.includes('generated') ? 'Image' : row.state === 'stopped' ? 'Stopped' : 'No reply')
+  if (prompt) open.append(el('span', 'prompt-text', previewText(prompt)))
+  open.append(el('span', 'reply-preview', previewText(reply, 400)))
+  open.ariaDescription = 'Show both turns'
+  return open
+}
+
+export function recentTurns(row: Row, previous: Row | undefined, expanded: boolean) {
+  const earlier = el('div', 'previous-turn')
+  const cached = previous?.id === row.previous && previous.session === row.session && !previous.deferred && !isActive(previous)
+  let prior: Row | null | undefined = cached ? previous : undefined
+  let loading = false
+  let full: HTMLElement | undefined
+  let compact: HTMLElement | undefined
+
+  async function load() {
+    loading = true
+    earlier.textContent = 'Loading previous turn…'
+    try {
+      prior = await api('previous', { key: row.id })
+    } catch {
+      earlier.replaceChildren(button('Retry loading previous turn', load))
+      return
+    } finally {
+      loading = false
+    }
+    if (!earlier.isConnected) return
+    const card = earlier.parentElement!
+    const top = card.getBoundingClientRect().top
+    display()
+    if (expanded && top >= 0 && top < window.innerHeight) revealCard(card)
+  }
+
+  function display() {
+    if (prior === null) return earlier.remove()
+    if (!prior) {
+      if (!loading) void load()
+      return
+    }
+    const content = expanded
+      ? full ??= message(prior, { readOnly: true })
+      : compact ??= preview(prior, () => earlier.parentElement?.querySelector<HTMLButtonElement>('.card-title')?.click())
+    if (earlier.firstChild !== content) earlier.replaceChildren(content)
+  }
+
+  function render(card: HTMLElement, current: Row) {
+    const title = card.querySelector<HTMLButtonElement>('.card-title')!
+    const active = isActive(current)
+    card.classList.toggle('expanded', expanded)
+    card.classList.toggle('in-progress', active)
+    title.ariaExpanded = String(expanded)
+    title.ariaDescription = expanded ? 'Hide context' : current.earlier ? 'Show last two turns' : 'Show prompt and progress'
+    title.onclick = () => {
+      expanded = !expanded
+      render(card, current)
+      revealCard(card)
+    }
+    if (!current.earlier || prior === null || !(expanded || active)) return earlier.remove()
+    if (earlier.parentElement !== card) card.querySelector('.source')!.after(earlier)
+    display()
+  }
+
+  return { id: row.id, render }
+}

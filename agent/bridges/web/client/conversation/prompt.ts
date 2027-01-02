@@ -8,7 +8,7 @@ import { markdown, previewText } from './format'
 import { appendImages, mediaKind, mediaLink } from './media'
 
 export async function showReference(id: string, quote = '') {
-  const original = document.getElementById((document.querySelector('#history:modal') ? 'h-' : 'm-') + id)
+  const original = document.getElementById('m-' + id)
   if (original) return original.scrollIntoView({ block: 'center' })
   const source = id ? await api('message', { key: id }) : { text: quote, answer: '' }
   sheet('Earlier message', el('p', '', source.text), markdown(source.answer, id))
@@ -32,11 +32,11 @@ export function appendPrompt(article: HTMLElement, row: Row, parent?: Row, previ
   const original = text || files[0]?.name || (attached ? 'Image' : quote || row.parent ? 'Earlier message' : '')
   if (!original && !steers.length) return
 
-  const old = previous?.querySelector<HTMLDetailsElement>(':scope > .prompt')
-  const prompt = el('details', 'prompt')
-  prompt.open = old?.open ?? false
-  const summary = el('summary')
-  summary.ariaDescription = steers.length ? 'Your messages' : 'Your message'
+  const old = previous?.querySelector(':scope > .prompt')
+  const prompt = el('div', 'prompt')
+  const summary = el('div', 'prompt-line')
+  summary.setAttribute('role', 'group')
+  summary.ariaLabel = steers.length ? 'Your messages' : 'Your message'
   const lines = el('span', 'prompt-text')
   if (original) lines.append(el('span', '', original))
   for (const steer of steers) lines.append(el('span', '', steer))

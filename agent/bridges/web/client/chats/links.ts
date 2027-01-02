@@ -2,7 +2,6 @@ import { replyTo } from '../composer'
 import { currentDraft, selectedSession } from '../composer/drafts'
 import { api } from '../connection'
 import { sessionLink } from '../conversation/files'
-import { historyDialog } from '../conversation/history'
 import { revealCard } from '../conversation/scroll'
 import { dialog, toast } from '../ui'
 import type { Chats, Thread } from './types'
@@ -41,7 +40,6 @@ export function bindSessionLinks(read: () => Chats, thread: (session: string) =>
     if (!current && !replyTo(session, { focus: false }))
       return toast('Finish sending or recording before switching chats.')
     dialog.close()
-    historyDialog.close()
     if (current) revealCard(current)
   })
 }
