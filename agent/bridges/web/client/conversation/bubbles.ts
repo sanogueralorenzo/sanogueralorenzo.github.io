@@ -1,4 +1,4 @@
-import { History, Play, Square } from 'lucide'
+import { Play, Square } from 'lucide'
 import { projectLabel, providerBadge, threadName, unreadDot } from '../chats/labels'
 import { isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
@@ -110,14 +110,15 @@ export function compactCard(row: Card) {
 }
 
 export function historyHeading(row: Card) {
-  return heading(row, el('div'), true)
+  return heading(row, el('h2'), true)
 }
 
 export function selectedCard(row: Card, openHistory: () => void) {
   const card = el('section', 'bubble current')
   card.dataset.session = row.session
   card.ariaCurrent = 'true'
-  const open = button('Chat history · ' + (row.title || projectLabel(row.project)), openHistory, History)
+  const open = button('', openHistory)
+  open.ariaLabel = 'Chat history · ' + (row.title || projectLabel(row.project))
   open.ariaHasPopup = 'dialog'
   const header = heading(row, open, true)
   cardActions(card, header, row)

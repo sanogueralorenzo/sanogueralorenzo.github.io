@@ -1,4 +1,4 @@
-import { ArrowLeft, createElement } from 'lucide'
+import { ChevronLeft, createElement } from 'lucide'
 import type { Row } from '../chats/types'
 import { api } from '../connection'
 import { $, button, el } from '../ui'
@@ -8,6 +8,7 @@ import { updateProgress } from './progress'
 
 export const historyDialog = $<HTMLDialogElement>('#history')
 const list = $('#exchanges')
+const heading = $('#history-heading')
 const past = $('#past')
 const latest = $('#latest')
 const back = $('#close-history')
@@ -30,16 +31,17 @@ function reset() {
 export function openHistory(row: Row) {
   $('#compose textarea').blur()
   historyDialog.dataset.session = row.session
-  historyDialog.prepend($('#toast'))
+  list.before($('#toast'))
   historyDialog.showModal()
   renderHistory(row)
 }
 
-back.prepend(createElement(ArrowLeft))
+back.append(createElement(ChevronLeft))
 back.onclick = () => historyDialog.close()
 historyDialog.addEventListener('beforetoggle', event => {
   if (event.newState !== 'closed') return
   reset()
+  heading.replaceChildren()
   latest.replaceChildren()
   $('main').before($('#toast'))
 })
@@ -79,7 +81,6 @@ export function renderHistory(row?: Row, previous?: Row, progress = false) {
   const follow = !article || list.scrollHeight - list.scrollTop - list.clientHeight <= 2
   if (changed) {
     if (article && previous?.id === row.previous && previous.state !== 'working' && previous.state !== 'reconnecting') {
-      article.querySelector(':scope > .source')?.remove()
       past.append(article)
     } else {
       reset()
@@ -91,8 +92,8 @@ export function renderHistory(row?: Row, previous?: Row, progress = false) {
     }
   }
   if (changed || !progress || !updateProgress(article, row)) {
+    heading.replaceChildren(historyHeading(row))
     const node = message(row, { readOnly: true, previous, article: changed ? undefined : article })
-    node.prepend(historyHeading(row))
     if (changed) latest.replaceChildren(node)
   }
   if (follow) {

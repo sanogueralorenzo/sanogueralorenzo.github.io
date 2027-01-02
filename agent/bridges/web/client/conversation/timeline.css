@@ -9,10 +9,12 @@ main {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: -8px;
 }
 .card-title {
-  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 0 0;
   min-width: 0;
   min-height: var(--hit);
   font-size: 0.9375rem;
@@ -58,6 +60,9 @@ body:has(#jump:not([hidden])),
 #timeline > .bubble:last-child::after {
   display: none;
 }
+#timeline .source {
+  margin-left: -8px;
+}
 #timeline .source:not(.read) {
   margin-bottom: -2px;
 }
@@ -79,9 +84,6 @@ body:has(#jump:not([hidden])),
 }
 .current .card-title {
   color: var(--blue);
-}
-.current .card-title svg {
-  stroke-width: 2.2;
 }
 .bubble.compact {
   cursor: pointer;
@@ -113,6 +115,7 @@ body:has(#jump:not([hidden])),
 }
 .project-info {
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-width: 0;
   max-width: min(28vw, 190px);

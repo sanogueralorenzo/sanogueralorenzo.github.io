@@ -16,11 +16,35 @@
 #history::backdrop {
   backdrop-filter: none;
 }
+#history > header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: min(100%, var(--width));
+  margin-inline: auto;
+  padding: 4px 20px 4px 6px;
+  border-bottom: 1px solid var(--edge);
+}
+#history-heading {
+  flex: 1;
+  min-width: 0;
+}
+#close-history {
+  width: var(--control);
+  height: var(--control);
+  border-radius: 50%;
+  color: var(--ink);
+  --icon-size: 24px;
+}
+#close-history svg {
+  stroke-width: 2;
+}
 #exchanges {
   position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -42,32 +66,7 @@
 #exchanges article > * {
   --muted: var(--paper);
 }
-#latest article {
-  margin-top: 16px;
-}
-#latest .card-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-inline: 8px;
-}
 .history-edge {
   min-height: 1px;
   text-align: center;
-}
-#close-history {
-  flex: none;
-  align-self: center;
-  min-height: var(--control);
-  margin: 8px 0 calc(10px + env(safe-area-inset-bottom));
-  border-radius: 24px;
-  padding-inline: 16px;
-  background: var(--muted);
-  color: var(--ink);
-  --icon-size: var(--icon-small);
-}
-@media (hover: hover) {
-  #close-history:hover {
-    background: var(--edge);
-  }
 }

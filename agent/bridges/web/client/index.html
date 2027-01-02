@@ -69,11 +69,14 @@
     <div id="chat-actions" class="composer-menu" popover role="group" aria-label="Chat actions"></div>
     <dialog id="sheet-dialog" aria-labelledby="sheet-title"><div id="sheet"></div><div id="notice" role="alert" hidden></div></dialog>
     <dialog id="history" aria-label="Chat history">
+      <header>
+        <button id="close-history" aria-label="Back to conversation"></button>
+        <div id="history-heading"></div>
+      </header>
       <div id="exchanges" tabindex="0" autofocus>
         <div id="past"></div>
         <div id="latest"></div>
       </div>
-      <button id="close-history">Back to conversation</button>
     </dialog>
   </body>
 </html>
