@@ -11,7 +11,7 @@ pub(crate) struct Signals(Mutex<Option<Listener>>);
 
 struct Listener {
     thread: String,
-    title_folder: Option<std::path::PathBuf>,
+    new_thread_cwd: Option<std::path::PathBuf>,
     events: mpsc::Sender<Result<String>>,
 }
 
@@ -47,7 +47,7 @@ impl Signals {
         let Some(listener) = active.as_mut() else {
             return;
         };
-        if method == "thread/realtime/transcript/done" && listener.title_folder.is_none() {
+        if method == "thread/realtime/transcript/done" && listener.new_thread_cwd.is_none() {
             return;
         }
         let Ok(event) = serde_json::from_str::<Event>(params.get()) else {
@@ -59,9 +59,10 @@ impl Signals {
         if method == "thread/realtime/transcript/done" {
             if event.role.as_deref() == Some("user")
                 && let Some(text) = event.text.filter(|t| !t.trim().is_empty())
-                && let Some(folder) = listener.title_folder.take()
+                && let Some(folder) = listener.new_thread_cwd.take()
             {
-                api.auto_title(&listener.thread, &folder, &text);
+                drop(active);
+                api.first_input(event.thread_id, &folder, &text);
             }
             return;
         }
@@ -105,6 +106,10 @@ impl Realtime {
             Default::default(),
         ));
         Self::new(&api, &Storage::new(home)?)
+    }
+
+    pub fn on_first_input(&self, handler: super::thread::FirstInput) -> Result<()> {
+        self.api.on_first_input(handler)
     }
 
     pub async fn latest(&self, cwd: &Path) -> Result<Option<String>> {
@@ -152,7 +157,7 @@ impl Realtime {
         });
         *api.voice.0.lock() = Some(Listener {
             thread: id.clone(),
-            title_folder: thread.is_none().then(|| cwd.to_owned()),
+            new_thread_cwd: thread.is_none().then(|| cwd.to_owned()),
             events: tx,
         });
         if let Err(error) = api.execute("thread/realtime/start", request).await {

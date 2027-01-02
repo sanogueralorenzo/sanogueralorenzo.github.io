@@ -6,7 +6,6 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
-use serde_json::json;
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -205,9 +204,7 @@ impl Executor {
             if fresh {
                 checkpoint(id);
                 if let Some(name) = name_hint.as_deref() {
-                    let _ = api
-                        .execute("thread/name/set", json!({"threadId":id,"name":name}))
-                        .await;
+                    let _ = api.set_name(id, name).await;
                 }
             } else {
                 api.resume(id).await?;

@@ -9,7 +9,8 @@ mod pins;
 mod read;
 pub mod realtime;
 mod rpc;
-mod titles;
+mod thread;
+pub use thread::CodexThread;
 mod transcript;
 pub use rpc::Rejected;
 
@@ -59,6 +60,7 @@ pub struct Codex {
     host: Weak<Engine>,
     pub(crate) voice: realtime::Signals,
     generations: generation::Generations,
+    first_input: std::sync::OnceLock<thread::FirstInput>,
     channel: Mutex<Option<rpc::Channel>>,
     pub reconnecting: Mutex<()>,
 }
@@ -72,6 +74,7 @@ impl Codex {
             host,
             voice: Default::default(),
             generations: Default::default(),
+            first_input: Default::default(),
             channel: Mutex::new(None),
             reconnecting: Mutex::new(()),
         }

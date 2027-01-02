@@ -36,6 +36,7 @@ impl Host {
         let access = Access::new(&home)?;
         let isolated = socket.is_some();
         let engine = Engine::new(home, socket)?;
+        engine.on_codex_first_input(agent_thread_naming::on_first_input)?;
         if !isolated {
             push::start(access.clone(), engine.events());
         }

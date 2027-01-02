@@ -1,6 +1,6 @@
 # Next Turn
 
-[NextTurn](src/lib.rs) decides when to offer an editable follow-up and shares one prediction per conversation and turn. Engine supplies recent exchanges and isolated provider calls. Codex automatic titles use the same generation code independently.
+[NextTurn](src/lib.rs) decides when to offer an editable follow-up and shares one prediction per conversation and turn. Engine supplies recent exchanges and isolated provider calls.
 
 [Agent Web](../../bridges/web/next_turn) owns the authenticated suggestion handler, composer hint and styles. Web passes eligibility through `activity.suggest` and requests a draft through the `suggestion` action. Only the user can send it.
 

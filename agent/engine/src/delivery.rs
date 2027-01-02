@@ -329,7 +329,7 @@ impl Engine {
             return Err(error);
         }
         if let (Some(api), Some((_, folder))) = (api, destination) {
-            api.auto_title(id, folder, goal.unwrap_or(display));
+            api.first_input(id, folder, goal.unwrap_or(display));
         }
         Ok(None)
     }

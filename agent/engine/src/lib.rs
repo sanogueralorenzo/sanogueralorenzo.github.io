@@ -13,7 +13,7 @@ mod storage;
 mod turn;
 
 pub use codex::{
-    Model, Models,
+    CodexThread, Model, Models,
     goals::{Goal, GoalAction},
     messages::{Queued, message},
     realtime::Realtime,

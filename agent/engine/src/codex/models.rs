@@ -31,7 +31,7 @@ pub enum Models {
 }
 
 impl Codex {
-    async fn models(self: &Arc<Self>, provider: &str) -> Result<Vec<Model>> {
+    pub(super) async fn models(self: &Arc<Self>, provider: &str) -> Result<Vec<Model>> {
         let mut models = Vec::new();
         let mut query = json!({"modelProvider":provider});
         loop {

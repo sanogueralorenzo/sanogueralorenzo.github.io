@@ -5,7 +5,7 @@ Install each bridge independently with Engine. Use [Web](bridges/web) for Sessio
 | Area | Purpose |
 | --- | --- |
 | [Engine](engine) | Provider configuration, sessions, execution, approvals and cancellation |
-| [Orchestrator](orchestrator) | [Next Turn](orchestrator/next_turn) decides whether to suggest a follow-up and drafts it for review |
+| [Orchestrator](orchestrator) | [Thread Naming](orchestrator/thread_naming) names new Codex chats and [Next Turn](orchestrator/next_turn) drafts optional follow-ups |
 | [Web UI](bridges/web) | Browser access, optional Tailscale and Web Push |
 | [CLI](bridges/cli) | Terminal tasks |
 | [Extensions](bridges/extensions) | Slack and GitHub triggers, local worktrees and replies |
