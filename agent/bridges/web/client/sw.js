@@ -26,16 +26,24 @@ self.addEventListener('fetch', e => {
     e.respondWith(new Response(data, { status: data ? 200 : 410, headers: { 'Cache-Control': 'no-store' } }))
   }
 })
+let lastReceivedAt = 0
+async function showAlert({ status, title, id, session }) {
+  const receivedAt = Math.max(Date.now(), lastReceivedAt + 1)
+  lastReceivedAt = receivedAt
+  await self.registration.showNotification('Agent · ' + status, {
+    body: title,
+    icon: '/192.png',
+    tag: session,
+    data: { message: id, session, receivedAt },
+  })
+  if (!self.registration.getNotifications) return
+  const alerts = await self.registration.getNotifications({ tag: session }).catch(() => [])
+  for (const alert of alerts) {
+    if (alert.data?.session === session && alert.data.receivedAt < receivedAt) alert.close()
+  }
+}
 self.addEventListener('push', (event) => {
-  const { status, title, id, session } = event.data.json()
-  event.waitUntil(
-    self.registration.showNotification('Agent · ' + status, {
-      body: title,
-      icon: '/192.png',
-      tag: id,
-      data: { message: id, session },
-    }),
-  )
+  event.waitUntil(showAlert(event.data.json()))
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

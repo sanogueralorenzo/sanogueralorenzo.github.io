@@ -5,6 +5,7 @@ use anyhow::{Result, ensure};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use reqwest::{Client, StatusCode, Url};
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::{collections::HashMap, time::Duration};
 use tokio::sync::broadcast;
 use web_push::{
@@ -60,7 +61,7 @@ impl Access {
             "This browser's push service is unsupported."
         );
         info.endpoint = url.to_string();
-        request(&self.signing_key()?, &info, b"{}")?;
+        request(&self.signing_key()?, &info, b"{}", None)?;
         let _lock = self.storage.lock()?;
         ensure!(device.allowed(), "Device disconnected.");
         let mut entries: Subscribers = self.storage.read(FILE)?;
@@ -86,7 +87,12 @@ impl Access {
     }
 }
 
-fn request(key: &str, info: &SubscriptionInfo, content: &[u8]) -> Result<reqwest::Request> {
+fn request(
+    key: &str,
+    info: &SubscriptionInfo,
+    content: &[u8],
+    topic: Option<String>,
+) -> Result<reqwest::Request> {
     let mut signature = VapidSignatureBuilder::from_base64(key, info)?;
     signature.add_claim(
         "sub",
@@ -96,6 +102,9 @@ fn request(key: &str, info: &SubscriptionInfo, content: &[u8]) -> Result<reqwest
     message.set_vapid_signature(signature.build()?);
     message.set_payload(ContentEncoding::Aes128Gcm, content);
     message.set_ttl(1800);
+    if let Some(topic) = topic {
+        message.set_topic(topic);
+    }
     let (parts, body) = request_builder::build_request::<Vec<u8>>(message.build()?).into_parts();
     let mut req = reqwest::Request::new(reqwest::Method::POST, Url::parse(&info.endpoint)?);
     for (name, value) in &parts.headers {
@@ -153,8 +162,9 @@ pub fn start(access: Access, mut events: broadcast::Receiver<Event>) {
             let Ok(content) = serde_json::to_vec(&event) else {
                 continue;
             };
+            let topic = URL_SAFE_NO_PAD.encode(&Sha256::digest(&event.session)[..24]);
             for (id, info) in entries {
-                let Ok(req) = request(&key, &info, &content) else {
+                let Ok(req) = request(&key, &info, &content, Some(topic.clone())) else {
                     continue;
                 };
                 let Ok(response) = client.execute(req).await else {
