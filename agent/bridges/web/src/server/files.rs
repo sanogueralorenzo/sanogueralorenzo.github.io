@@ -58,7 +58,22 @@ fn linked(answer: &str, target: &str) -> bool {
         && (answer.contains(&format!("]({target})"))
             || answer.contains(&format!("](<{target}>)"))
             || answer.contains(&format!("`{target}`"))
-            || answer.lines().any(|line| line.trim() == target))
+            || answer.lines().any(|line| {
+                let line = line.trim();
+                line == target || visualization(line).as_deref() == Some(target)
+            }))
+}
+
+fn visualization(line: &str) -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct Visualization {
+        path: String,
+    }
+    let data = line
+        .strip_prefix("\u{e200}visualize\u{e202}")?
+        .strip_suffix('\u{e201}')?;
+    let path = serde_json::from_str::<Visualization>(data).ok()?.path;
+    html(Path::new(&path)).then_some(path)
 }
 
 async fn resolve(host: &Host, row: &Exchange, target: &str, index: usize) -> Result<PathBuf> {
@@ -239,8 +254,18 @@ impl Files {
             fs::canonicalize(&path).await.as_ref().ok() == Some(&path),
             Missing("File unavailable.")
         );
-        let preview = html(&path) && req.uri().query() == Some("preview");
-        let mut response = ServeFile::new(path).try_call(req).await?.into_response();
+        let query = req.uri().query();
+        let preview = html(&path) && matches!(query, Some("preview" | "visualize"));
+        let mut response = if preview && query == Some("visualize") {
+            ensure!(
+                fs::metadata(&path).await?.len() <= 1024 * 1024,
+                "Visualization too large."
+            );
+            let fragment = fs::read_to_string(&path).await?;
+            format!("{}{fragment}", include_str!("visualization.html")).into_response()
+        } else {
+            ServeFile::new(path).try_call(req).await?.into_response()
+        };
         let headers = response.headers_mut();
         let policy = if preview {
             headers.insert(

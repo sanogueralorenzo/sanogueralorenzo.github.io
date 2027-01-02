@@ -83,6 +83,31 @@
   width: 100%;
   border: 0;
 }
+.answer:has(.visualization) {
+  width: 100%;
+}
+.visualization[open]:not(:modal) {
+  position: static;
+  height: auto;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-block: 12px;
+}
+.visualization > button {
+  width: 100%;
+  overflow-wrap: anywhere;
+  --icon-size: var(--icon-small);
+}
+.visualization:not(:modal) .title,
+.visualization:modal > button:first-child {
+  display: none;
+}
+.visualization:not(:modal) iframe {
+  flex: none;
+  height: min(360px, 60svh);
+}
 .full-image:popover-open {
   position: fixed;
   inset: 0;

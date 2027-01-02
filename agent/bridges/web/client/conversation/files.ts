@@ -1,7 +1,8 @@
-import { Download, ExternalLink, FileText, Share, X } from 'lucide'
+import { Download, ExternalLink, FileText, Maximize2, Share, X } from 'lucide'
 import { api } from '../connection'
 import { button, el } from '../ui'
 import { inlineMedia, lazyMedia, mediaKind, mediaLink, raster } from './media'
+import { whenVisible } from './visible'
 
 export const sessionLink = /^(?:codex:\/\/threads\/|claude:\/\/resume\?session=)([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i
 
@@ -14,20 +15,59 @@ function local(path: string) {
 
 export type FileInfo = { url: string; name: string; size: number; local: boolean; mac: boolean }
 
-async function preview(file: FileInfo) {
-  const viewer = el('dialog', 'file-preview')
-  viewer.ariaLabel = file.name
-  const title = el('div', 'title')
-  title.append(el('h2', '', file.name), button('Close preview', () => viewer.close(), X))
+function previewFrame(url: string, name: string) {
   const frame = el('iframe')
-  frame.title = file.name
+  frame.title = name
   frame.sandbox.add('allow-scripts')
   frame.referrerPolicy = 'no-referrer'
-  frame.src = file.url + '?preview'
-  viewer.append(title, frame)
+  frame.src = url
+  return frame
+}
+
+function previewDialog(name: string) {
+  const viewer = el('dialog', 'file-preview')
+  viewer.ariaLabel = name
+  const title = el('div', 'title')
+  title.append(el('h2', '', name), button('Close preview', () => viewer.close(), X))
+  viewer.append(title)
+  return viewer
+}
+
+function preview(file: FileInfo) {
+  const viewer = previewDialog(file.name)
+  viewer.append(previewFrame(file.url + '?preview', file.name))
   viewer.onclose = () => viewer.remove()
   document.body.append(viewer)
   viewer.showModal()
+}
+
+const loadVisualization = whenVisible(node => node.click())
+
+export function visualizationPreview(key: string, path: string, label: string) {
+  const holder = previewDialog(label)
+  holder.classList.add('visualization')
+  holder.open = true
+  holder.onclose = () => { if (!holder.open) holder.open = true }
+  const open = button(label, () => {
+    holder.close()
+    holder.showModal()
+  }, Maximize2, true)
+  open.ariaHasPopup = 'dialog'
+  open.ariaLabel = 'Expand ' + label
+  holder.prepend(open)
+  const load = button('Loading preview…', async () => {
+    try {
+      const file = await api('file', { key, text: path })
+      if (file.size > 1024 * 1024) throw Error('Visualization too large.')
+      load.replaceWith(previewFrame(file.url + '?visualize', label))
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Preview unavailable.'
+      load.textContent = reason + ' Retry'
+    }
+  })
+  holder.append(load)
+  loadVisualization(load)
+  return holder
 }
 
 function actions(file: FileInfo, target: object) {

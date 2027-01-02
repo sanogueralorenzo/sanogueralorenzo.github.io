@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    color-scheme: light dark;
+    --background: light-dark(#fff, #000);
+    --foreground: light-dark(#1f2328, #f4f4f4);
+    --muted-foreground: light-dark(#59636e, #aaa);
+    --muted: light-dark(#f6f8fa, #191919);
+    --border: light-dark(#d1d9e0, #424242);
+    --primary: var(--foreground);
+    --primary-foreground: var(--background);
+    --card: var(--background);
+    --card-foreground: var(--foreground);
+    --font-size-base: 14px;
+    font: 14px/1.5 system-ui, sans-serif;
+    background: var(--background);
+    color: var(--foreground);
+  }
+  body { margin: 0 auto; padding: 12px; max-width: 1024px; overflow-wrap: anywhere }
+  body:has(.viz-carousel) { padding: 0 }
+  [hidden] { display: none !important }
+  button, input, select { color: inherit; font: inherit }
+  button { cursor: pointer }
+  .viz-dotted-background {
+    background-image: radial-gradient(var(--border) 0.8px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .viz-row, .viz-controls, .nav-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+  .viz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px }
+  .card, .btn, .nav-link { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px }
+  .btn, .nav-link { min-height: 40px; padding: 6px 12px }
+  .btn-primary, .btn[aria-pressed=true], .nav-link[aria-selected=true] {
+    background: var(--primary); color: var(--primary-foreground); border-color: var(--primary)
+  }
+  .text-muted { color: var(--muted-foreground) }
+  .text-small { font-size: 12px }
+  .tabular-nums { font-variant-numeric: tabular-nums }
+  .viz-carousel > .viz-controls { justify-content: center; padding: 6px 0 }
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    for (const carousel of document.querySelectorAll('.viz-carousel')) {
+      const slides = [...carousel.querySelectorAll(':scope > [data-variant]')]
+      if (slides.length < 2) continue
+      const controls = document.createElement('div')
+      controls.className = 'viz-controls'
+      function select(active) {
+        slides.forEach((slide, i) => {
+          slide.hidden = i !== active
+          controls.children[i].setAttribute('aria-pressed', String(i === active))
+        })
+      }
+      slides.forEach((slide, i) => {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'btn'
+        button.textContent = slide.dataset.variant
+        button.onclick = () => select(i)
+        controls.append(button)
+      })
+      carousel.append(controls)
+      select(0)
+    }
+    for (const list of document.querySelectorAll('[role=tablist]')) {
+      const tabs = list.querySelectorAll('[role=tab]')
+      for (const tab of tabs) tab.addEventListener('click', () => {
+        if (tab.getAttribute('aria-disabled') === 'true') return
+        for (const item of tabs) {
+          item.setAttribute('aria-selected', String(item === tab))
+          item.classList.toggle('active', item === tab)
+          const panel = document.getElementById(item.getAttribute('aria-controls'))
+          if (panel) panel.hidden = item.getAttribute('aria-controls') !== tab.getAttribute('aria-controls')
+        }
+      })
+    }
+  })
+</script>
+<body>

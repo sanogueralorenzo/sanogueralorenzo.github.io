@@ -18,6 +18,7 @@ In the main composer, type or dictate a project (`mobile`, `home`), a command (`
 - Send while Agent is working to queue a follow-up. Tap it to edit, use the arrow to steer, or **×** to remove it. The square stops the current turn. Select a stopped chat and tap the play icon to resume.
 - Send `/goal` with an objective to set a goal or alone to check its status.
 - Attach files to a Codex message up to 24 MB total. Each file other than audio or video can be up to 6 MB. Remote media loads on request.
+- Self-contained HTML visualizations appear in replies. Tap the title to expand one and **×** to return. Previews run in a sandbox that blocks external scripts and network requests.
 
 ## Voice
 
