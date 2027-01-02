@@ -255,16 +255,6 @@ impl HistoryLog {
         self.failure = None;
     }
 
-    pub fn has_earlier(&self, row: &Exchange) -> bool {
-        row.previous.is_some()
-            || self.cursors.contains_key(&row.key)
-            || self
-                .rows
-                .values()
-                .rev()
-                .any(|r| r.key == row.key && r.id != row.id)
-    }
-
     pub fn row(&self, id: &str) -> Result<&Exchange> {
         self.rows.get(id).context("Original message unavailable.")
     }

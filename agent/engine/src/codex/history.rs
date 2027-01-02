@@ -306,13 +306,27 @@ impl Codex {
         cursor: Option<&str>,
         limit: usize,
     ) -> Result<(Vec<Turn>, Option<String>)> {
-        let history:Page<History>=self.request("thread/turns/list",json!({
-            "threadId":id,"limit":limit,"cursor":cursor,"itemsView":"summary","deferImages":true,"sortDirection":"desc"
-        })).await?;
-        Ok((
-            history.data.into_iter().map(Turn::from).collect(),
-            history.next_cursor,
-        ))
+        let mut turns = Vec::new();
+        let mut next = cursor.map(str::to_owned);
+        while turns.len() < limit {
+            let page: Page<History> = self
+                .request(
+                    "thread/turns/list",
+                    json!({
+                        "threadId": id, "limit": limit - turns.len(), "cursor": next,
+                        "itemsView": "summary", "deferImages": true, "sortDirection": "desc"
+                    }),
+                )
+                .await?;
+            turns.extend(page.data.into_iter().map(Turn::from));
+            let cursor = page.next_cursor.filter(|s| !s.is_empty());
+            if cursor.is_none() {
+                return Ok((turns, None));
+            }
+            ensure!(cursor != next, "Could not load earlier turns.");
+            next = cursor;
+        }
+        Ok((turns, next))
     }
 
     pub async fn read(self: &Arc<Self>, id: &str) -> Result<Option<Turn>> {

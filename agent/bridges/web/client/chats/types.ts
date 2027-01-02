@@ -13,7 +13,6 @@ export type Row = Thread & Readonly<{
   durationMs: number | null
   completed: number | null
   deferred: boolean
-  earlier: boolean
   previous: string | null
   id: string
   text: string

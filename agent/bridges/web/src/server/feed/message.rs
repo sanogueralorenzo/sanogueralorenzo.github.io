@@ -55,7 +55,6 @@ impl<'a> Approval<'a> {
 #[serde(rename_all = "camelCase")]
 pub(super) struct Message<'a> {
     id: &'a str,
-    earlier: bool,
     previous: Option<&'a str>,
     session: &'a str,
     unread: Option<&'a str>,
@@ -93,7 +92,6 @@ impl<'a> Message<'a> {
         config: &'a Config,
         session: &'a Session,
         current: Option<&'a Thread>,
-        earlier: bool,
         since: u64,
     ) -> Message<'a> {
         let body = row.body();
@@ -101,7 +99,6 @@ impl<'a> Message<'a> {
         let (project, configured_project) = project_label(config, &row.cwd);
         Message {
             id: &row.id,
-            earlier,
             previous: row.previous.as_deref(),
             session: &row.key,
             unread: session.unread.as_deref(),
@@ -167,7 +164,6 @@ impl Host {
                 &self.engine.config,
                 &thread.session,
                 None,
-                false,
                 0,
             ))
             .into_response())

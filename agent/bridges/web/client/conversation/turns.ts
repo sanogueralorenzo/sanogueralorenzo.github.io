@@ -22,7 +22,7 @@ function preview(row: Row, expand: () => void) {
 export function recentTurns(row: Row, previous: Row | undefined) {
   const earlier = el('div', 'previous-turn')
   const cached = previous?.id === row.previous && previous.session === row.session && !previous.deferred && !isActive(previous)
-  let prior: Row | null | undefined = cached ? previous : undefined
+  let prior = cached ? previous : undefined
   let expanded = false
   let loading = false
   let full: HTMLElement | undefined
@@ -44,7 +44,7 @@ export function recentTurns(row: Row, previous: Row | undefined) {
     loading = true
     earlier.textContent = 'Loading previous turn…'
     try {
-      prior = await api('previous', { key: row.id })
+      prior = await api('message', { key: row.previous })
     } catch {
       earlier.replaceChildren(button('Retry loading previous turn', load))
       return
@@ -59,7 +59,6 @@ export function recentTurns(row: Row, previous: Row | undefined) {
   }
 
   function display() {
-    if (prior === null) return earlier.remove()
     if (!prior) {
       if (!loading) void load()
       return
@@ -76,14 +75,14 @@ export function recentTurns(row: Row, previous: Row | undefined) {
     card.classList.toggle('expanded', expanded)
     card.classList.toggle('in-progress', active)
     title.ariaExpanded = String(expanded)
-    title.ariaDescription = expanded ? 'Hide context' : current.earlier ? 'Show last two turns' : 'Show prompt and progress'
+    title.ariaDescription = expanded ? 'Hide context' : row.previous ? 'Show last two turns' : 'Show prompt and progress'
     title.onclick = () => {
       const top = card.getBoundingClientRect().top
       expanded = !expanded
       render(card, current)
       revealCard(card, top)
     }
-    if (!current.earlier || prior === null || !(expanded || active)) return earlier.remove()
+    if (!row.previous || !(expanded || active)) return earlier.remove()
     if (earlier.parentElement !== card) card.querySelector('.source')!.after(earlier)
     display()
   }

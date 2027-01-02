@@ -82,10 +82,6 @@ impl Store {
         self.pins.values()
     }
 
-    pub fn has_earlier(&self, exchange: &Exchange) -> bool {
-        self.history.has_earlier(exchange)
-    }
-
     pub fn active(&self) -> bool {
         self.threads.values().any(Thread::watching)
     }

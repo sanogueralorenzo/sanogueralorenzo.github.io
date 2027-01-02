@@ -115,7 +115,6 @@ impl Cursor {
                     &host.engine.config,
                     &thread.session,
                     Some(thread),
-                    store.has_earlier(row),
                     since,
                 )
             });

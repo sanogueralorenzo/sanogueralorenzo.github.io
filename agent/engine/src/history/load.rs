@@ -67,84 +67,76 @@ impl Store {
             .sort_by_key(|_, id| self.history.rows[id].seq);
     }
 
-    fn import(
+    fn import_previous(&mut self, session: &Session, turn: Turn) -> String {
+        let key = &session.key;
+        if self.history.latest.contains_key(key)
+            && let Some(row) = self
+                .history
+                .rows
+                .values()
+                .rev()
+                .find(|r| r.key == *key && r.turn == turn.id)
+        {
+            return row.id.clone();
+        }
+        let mut row = Exchange::from_turn(key, &session.cwd, turn);
+        row.unload();
+        let id = row.id.clone();
+        self.history.rows.insert(id.clone(), row);
+        id
+    }
+
+    fn import_recent(
         &mut self,
         session: Session,
         turns: Vec<Turn>,
         next: Option<String>,
         goal: Option<Goal>,
-        first: bool,
     ) {
         let key = &session.key;
-        if first
-            && self
-                .threads
-                .get(key)
-                .is_some_and(|t| t.owned() || !t.queued_uploads.is_empty() || t.recovery.is_some())
+        if self
+            .threads
+            .get(key)
+            .is_some_and(|t| t.owned() || !t.queued_uploads.is_empty() || t.recovery.is_some())
         {
             return;
         }
-        let known = self.history.latest.contains_key(key);
-        let cursor = next.filter(|s| !s.is_empty());
-        for (index, turn) in turns.into_iter().enumerate() {
-            let local = turn
-                .client_id
-                .as_deref()
-                .is_some_and(|s| s.starts_with("agent-"));
-            let mut row = Exchange::from_turn(key, &session.cwd, turn);
-            if !first || index > 0 {
-                let rows = &mut self.history.rows;
-                let previous = if known
-                    && let Some(existing) = rows
-                        .values()
-                        .rev()
-                        .find(|r| r.key == *key && r.turn == row.turn)
-                {
-                    existing.id.clone()
-                } else {
-                    if first {
-                        row.unload();
-                    }
-                    let id = row.id.clone();
-                    rows.insert(id.clone(), row);
-                    id
-                };
-                if first && index == 1 {
-                    rows[&self.history.latest[key]].previous = Some(previous);
+        let mut turns = turns.into_iter();
+        let Some(latest) = turns.next() else { return };
+        let local = latest
+            .client_id
+            .as_deref()
+            .is_some_and(|s| s.starts_with("agent-"));
+        let mut row = Exchange::from_turn(key, &session.cwd, latest);
+        if let Some(prev) = self.latest(key)
+            && prev.turn == row.turn
+        {
+            if !prev.active() || row.active() {
+                if session.settings.model.is_some() {
+                    self.set_model(key, &session.settings);
                 }
-                continue;
+                return;
             }
-            if let Some(prev) = self
-                .history
-                .latest
-                .get(key)
-                .map(|id| &self.history.rows[id])
-                && prev.turn == row.turn
-            {
-                if !prev.active() || row.active() {
-                    if session.settings.model.is_some() {
-                        self.set_model(key, &session.settings);
-                    }
-                    return;
-                }
-                row.id.clone_from(&prev.id);
-                row.seq = prev.seq;
-                row.completed = Some(now());
-            }
-            let mut thread = row.thread(local, &session, goal.clone());
-            if !self.history.subscribers.contains_key(key) {
-                thread.release_activity();
-                row.unload();
-            }
-            self.threads.insert(key.clone(), thread);
-            if let Some(previous) = self.history.latest.insert(key.clone(), row.id.clone()) {
-                self.history.rows[&previous].unload();
-            }
-            row.revision = self.notify();
-            row.answered = row.revision;
-            self.history.rows.insert(row.id.clone(), row);
+            row.id.clone_from(&prev.id);
+            row.seq = prev.seq;
+            row.completed = Some(now());
         }
-        if let Some(cursor) = cursor {
+        row.previous = turns
+            .next()
+            .map(|turn| self.import_previous(&session, turn));
+        let mut thread = row.thread(local, &session, goal);
+        if !self.history.subscribers.contains_key(key) {
+            thread.release_activity();
+            row.unload();
+        }
+        self.threads.insert(key.clone(), thread);
+        if let Some(previous) = self.history.latest.insert(key.clone(), row.id.clone()) {
+            self.history.rows[&previous].unload();
+        }
+        row.revision = self.notify();
+        row.answered = row.revision;
+        self.history.rows.insert(row.id.clone(), row);
+        if let Some(cursor) = next.filter(|s| !s.is_empty()) {
             self.history.cursors.insert(key.clone(), cursor);
         } else {
             self.history.cursors.remove(key);
@@ -265,9 +257,9 @@ impl Engine {
             }
             let mut store = self.store.lock();
             for (session, page) in pages {
-                history.pending.pop();
+                history.pending.shift_remove(&session.key);
                 match page {
-                    Ok((turns, next, goal)) => store.import(session, turns, next, goal, true),
+                    Ok((turns, next, goal)) => store.import_recent(session, turns, next, goal),
                     Err(_) => {
                         failed = true;
                         history.seen.remove(&session.key);
@@ -312,7 +304,7 @@ impl Engine {
             };
             let (turns, next, goal) = self.turns(&mut session, None, 2).await?;
             let mut store = self.store.lock();
-            store.import(session, turns, next, goal, true);
+            store.import_recent(session, turns, next, goal);
             store.sort_rows();
             history.pending.shift_remove(key);
             anyhow::ensure!(store.threads.contains_key(key), "Conversation unavailable.");
@@ -414,41 +406,6 @@ impl Engine {
             row.load(self.exchange(&row.key, &row.turn).await?);
         }
         Ok(row)
-    }
-
-    pub async fn previous(&self, before: &str) -> Result<Option<Exchange>> {
-        let paging = self.paging.lock().await;
-        let id = loop {
-            let (mut session, cursor) = {
-                let store = self.store.lock();
-                let history = &store.history;
-                let (end, _, row) = history
-                    .rows
-                    .get_full(before)
-                    .context("Original message unavailable.")?;
-                if let Some(previous) = &row.previous {
-                    break previous.clone();
-                }
-                if let Some(previous) = history.rows[..end]
-                    .values()
-                    .rev()
-                    .find(|r| r.key == row.key)
-                {
-                    break previous.id.clone();
-                }
-                let Some(cursor) = history.cursors.get(&row.key) else {
-                    return Ok(None);
-                };
-                (store.threads[&row.key].session.clone(), cursor.clone())
-            };
-            let (turns, next, _) = self.turns(&mut session, Some(&cursor), 1).await?;
-            anyhow::ensure!(next.as_ref() != Some(&cursor), "Previous turn unavailable.");
-            let mut store = self.store.lock();
-            store.import(session, turns, next, None, false);
-            store.sort_rows();
-        };
-        drop(paging);
-        self.message(&id).await.map(Some)
     }
 
     pub async fn image(&self, request: &str, index: usize) -> Result<String> {
