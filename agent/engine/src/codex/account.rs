@@ -19,7 +19,7 @@ impl Codex {
 }
 
 impl Engine {
-    pub async fn chatgpt_token(&self, refresh: bool) -> Result<String> {
+    pub async fn dictation_token(&self, refresh: bool) -> Result<String> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Auth {
@@ -28,9 +28,11 @@ impl Engine {
         }
 
         let auth: Auth = self
-            .codex
-            .get("codex")
-            .context("Configure the default Codex account to use dictation.")?
+            .config
+            .voice_provider
+            .as_ref()
+            .and_then(|provider| self.codex.get(provider))
+            .context("Set defaultVoice to a Codex command in config.json to use dictation.")?
             .request(
                 "getAuthStatus",
                 json!({"includeToken":true,"refreshToken":refresh}),

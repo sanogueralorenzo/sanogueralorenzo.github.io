@@ -37,7 +37,7 @@ Allow notifications when the browser asks after pairing to receive approvals and
 
 ## Projects and providers
 
-Agent requires both defaults in `~/.agent/config.json`. Set `defaultCommand` to a key in `commands` and `defaultProject` to a key in `projects`. A project's path sets the working directory. Only declared providers appear. Each command’s `home` selects the CLI account directory. Restart Agent after edits.
+In `~/.agent/config.json`, set `defaultCommand` to a key in `commands` and `defaultProject` to a key in `projects`. A project's path sets the working directory. Only declared providers appear. Each command’s `home` selects the CLI account directory. Restart Agent after edits.
 
 ```json
 {
@@ -48,12 +48,15 @@ Agent requires both defaults in `~/.agent/config.json`. Set `defaultCommand` to 
     "claude-work": { "provider": "claude", "home": "~/.claude-work" }
   },
   "defaultCommand": "chat",
+  "defaultVoice": "chat",
   "defaultProject": "personal",
   "projects": { "personal": "~/Projects/personal", "mobile": "~/Projects/mobile", "home": "~/" }
 }
 ```
 
-Start one daemon per configured Codex home, for example `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start`. Dictation uses the default Codex account. Include a command for it and sign in with ChatGPT.
+Start one daemon per configured Codex home, for example `CODEX_HOME="$HOME/.codex-work" codex app-server daemon start`.
+
+For dictation and shortening, set `defaultVoice` to a Codex command signed in with ChatGPT. Agent uses only that account across all chats. Live calls use the conversation’s account.
 
 Try `work mobile fix login` to send “fix login” to Codex Work in the mobile folder. See [shortcuts, chat and voice](USAGE.md) for more.
 

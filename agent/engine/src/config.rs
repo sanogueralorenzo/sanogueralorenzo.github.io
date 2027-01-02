@@ -15,6 +15,8 @@ use std::{
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Settings {
     default_command: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    default_voice: Option<String>,
     default_project: String,
     commands: IndexMap<String, Command>,
     projects: IndexMap<String, String>,
@@ -51,6 +53,7 @@ pub struct Config {
     pub home: PathBuf,
     pub providers: IndexMap<String, Provider>,
     pub projects: IndexMap<String, PathBuf>,
+    pub(crate) voice_provider: Option<String>,
     commands: IndexMap<String, String>,
 }
 
@@ -127,6 +130,9 @@ impl Config {
         );
         let mut config = Self::from_commands(home, cfg.commands, isolated)?;
         config.projects = projects;
+        config.voice_provider = cfg
+            .default_voice
+            .and_then(|name| config.commands.get(&name.to_ascii_lowercase()).cloned());
         let provider = config
             .commands
             .get(&cfg.default_command.to_ascii_lowercase())
@@ -187,6 +193,7 @@ impl Config {
             home,
             providers,
             commands,
+            voice_provider: None,
             projects: IndexMap::new(),
         })
     }

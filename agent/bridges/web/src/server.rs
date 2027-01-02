@@ -171,7 +171,7 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
         }
         return Ok(Json(
             voice_core::transcribe(&mime, audio, shorten, |refresh| {
-                host.engine.chatgpt_token(refresh)
+                host.engine.dictation_token(refresh)
             })
             .await?,
         )
