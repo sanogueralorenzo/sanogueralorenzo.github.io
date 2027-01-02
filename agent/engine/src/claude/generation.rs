@@ -4,15 +4,18 @@ use std::{path::Path, process::Stdio, time::Duration};
 use tokio::{io::AsyncWriteExt, process::Command, time::timeout};
 
 pub(crate) async fn generate(home: &Path, task: Generation) -> Result<String> {
-    let mut child = Command::new("claude")
+    let mut command = Command::new("claude");
+    command.arg("-p");
+    if let Some(model) = task.model {
+        command.args(["--model", model]);
+    }
+    if let Some(effort) = task.effort {
+        command.args(["--effort", effort]);
+    }
+    let mut child = command
         .current_dir(std::env::temp_dir())
         .env("CLAUDE_CONFIG_DIR", home)
         .args([
-            "-p",
-            "--model",
-            "claude-haiku-5-5",
-            "--effort",
-            task.effort.unwrap_or("high"),
             "--safe-mode",
             "--no-session-persistence",
             "--tools",

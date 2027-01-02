@@ -141,7 +141,7 @@ impl<'a> Message<'a> {
             turn: turn.map(|r| r.id.as_str()),
             approval: Approval::pending(turn),
             recovery: current.and_then(|t| t.recovery.as_ref()),
-            codex: row.key.starts_with("codex"),
+            codex: row.is_codex(),
             can_stop: turn.is_some_and(Turn::can_stop),
             parent: &row.parent,
             created: row.created,

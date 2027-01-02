@@ -68,6 +68,10 @@ impl Body {
 }
 
 impl Exchange {
+    pub fn is_codex(&self) -> bool {
+        self.key.starts_with("codex")
+    }
+
     pub fn status(&self, thread: Option<&Thread>) -> State {
         if thread.is_some_and(Thread::needs_sync) {
             State::Reconnecting

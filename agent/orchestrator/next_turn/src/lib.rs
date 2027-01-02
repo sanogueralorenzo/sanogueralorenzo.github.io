@@ -85,6 +85,11 @@ async fn predict(engine: &Engine, row: &Exchange) -> Result<Option<String>> {
         .collect();
     let task = Generation {
         source: "composer_predictions",
+        model: Some(if row.is_codex() {
+            "gpt-6-luna"
+        } else {
+            "claude-haiku-5-5"
+        }),
         effort: Some("high"),
         instructions: INSTRUCTIONS,
         rules: RULES,

@@ -71,12 +71,8 @@ impl CodexThread {
                 .any(|m| m.model == model))
     }
 
-    pub async fn generate_isolated(
-        &self,
-        model: Option<&'static str>,
-        task: Generation,
-    ) -> Result<String> {
-        self.api.generate(&self.cwd, model, task).await
+    pub async fn generate_isolated(&self, task: Generation) -> Result<String> {
+        self.api.generate(&self.cwd, task).await
     }
 
     pub async fn name(&self) -> Result<Option<String>> {
