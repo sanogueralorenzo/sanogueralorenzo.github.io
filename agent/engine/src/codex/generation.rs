@@ -57,7 +57,7 @@ impl Codex {
             "cwd":cwd,"ephemeral":true,"threadSource":task.source,"permissions":":read-only",
             "approvalPolicy":"never","runtimeWorkspaceRoots":[],"environments":[],
             "model":task.model,"isolatedDynamicTools":true,"dynamicTools":[],
-            "baseInstructions":task.instructions,"developerInstructions":task.rules
+            "baseInstructions":"","developerInstructions":format!("{} {}", task.instructions, task.rules)
         });
         let api = self.clone();
         let (mut reply, result) = oneshot::channel();
