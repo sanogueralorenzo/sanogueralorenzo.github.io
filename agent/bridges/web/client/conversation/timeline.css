@@ -111,29 +111,11 @@ body:has(#jump:not([hidden])),
   gap: 0;
   padding-bottom: 8px;
 }
-.title-line,
-.project-info {
+.title-line {
   display: flex;
   align-items: center;
   max-width: 100%;
   gap: 8px;
-}
-.project-info {
-  gap: 5px;
-  color: var(--sub);
-  font-size: 0.6875rem;
-  font-weight: 400;
-  letter-spacing: normal;
-}
-.project-info .provider-icon {
-  width: 13px;
-  height: 13px;
-  opacity: 0.65;
-}
-.project-info > span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .reply-preview {
   display: -webkit-box;

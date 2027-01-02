@@ -6,7 +6,7 @@ import { currentDraft, destination } from '../composer/drafts'
 import { $, button, el, toast } from '../ui'
 import type { Card, Chat, Chats } from './types'
 import type { Directory } from './directory'
-import { projectLabel, providerBadge, threadButton } from './labels'
+import { projectInfo, projectLabel, providerBadge, threadButton, threadName } from './labels'
 import { pickDestination } from './destinations'
 
 export function destinationBar(read: () => Chats, thread: (session?: string) => Card | undefined) {
@@ -127,13 +127,18 @@ export function destinationBar(read: () => Chats, thread: (session?: string) => 
     const { message } = currentDraft()
     const { route, session } = message
     const selected = session && current?.session === session ? current : thread(session)
-    const active = route ?? selected ?? destinations
-    const provider = route?.provider ?? session ?? destinations.provider
-    const title = session ? selected?.title || 'Untitled conversation' : 'New chat'
-    const { icon, label } = providerBadge(provider, active.project)
-    const name = el('span', 'thread-name', title)
-    bar.replaceChildren(icon, el('span', 'destination-project', label), name)
-    bar.ariaLabel = bar.title = session ? 'Go to ' + title : 'Choose project or provider for ' + label
+    if (selected) {
+      const label = el('span', 'thread-label')
+      const name = threadName(selected.title)
+      label.append(name, projectInfo(selected))
+      bar.replaceChildren(label)
+      bar.ariaLabel = bar.title = 'Go to ' + name.textContent
+    } else if (!session) {
+      const { provider, project } = route ?? destinations
+      const { icon, label } = providerBadge(provider, project)
+      bar.replaceChildren(icon, el('span', 'destination-project', label), threadName('New chat'))
+      bar.ariaLabel = bar.title = 'Choose project or provider for ' + label
+    }
     bar.hidden = !!session && !selected
     const key = destination(message)
     if (key === target) return

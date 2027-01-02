@@ -1,4 +1,4 @@
-import type { Thread } from './types'
+import type { Card, Thread } from './types'
 import { button, el } from '../ui'
 
 export function providerBadge(key: string, project?: string) {
@@ -17,6 +17,18 @@ export function providerBadge(key: string, project?: string) {
 
 export function projectLabel(project: string) {
   return project.toLowerCase()
+}
+
+export function projectInfo(row: Card) {
+  const { icon, account, label } = providerBadge(row.session, row.project)
+  const info = el('span', 'project-info')
+  info.title = icon.title = [icon.alt, label].filter(Boolean).join(' · ')
+  const project = projectLabel(row.project)
+  const text = el('span')
+  if (account && project) text.append(el('span', 'project-account', account + ' · '))
+  text.append(project || account || icon.alt)
+  info.append(icon, text)
+  return info
 }
 
 export function threadName(title: string) {

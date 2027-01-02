@@ -1,5 +1,5 @@
 import { ChevronDown, Play, Square, createElement, type IconNode } from 'lucide'
-import { projectLabel, providerBadge, threadName } from '../chats/labels'
+import { projectInfo, projectLabel, threadName } from '../chats/labels'
 import { isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
@@ -15,18 +15,6 @@ const stopRing: IconNode = [
   ['circle', { cx: '12', cy: '12', r: '10.5', 'stroke-dasharray': '40 26', class: 'busy' }],
   ['rect', { x: '7.5', y: '7.5', width: '9', height: '9', rx: '1.7', stroke: 'none' }],
 ]
-
-function projectInfo(row: Card) {
-  const { icon, account, label } = providerBadge(row.session, row.project)
-  const info = el('span', 'project-info')
-  info.title = icon.title = [icon.alt, label].filter(Boolean).join(' · ')
-  const project = projectLabel(row.project)
-  const text = el('span')
-  if (account && project) text.append(el('span', 'project-account', account + ' · '))
-  text.append(project || account || icon.alt)
-  info.append(icon, text)
-  return info
-}
 
 export function summary(row: Row): Card {
   const { id, session, title, project, configuredProject, state, turn, canStop, unread, created, completed } = row
