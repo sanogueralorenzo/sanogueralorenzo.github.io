@@ -1,5 +1,5 @@
 use crate::{
-    Engine,
+    Engine, Queued, Thread,
     codex::{Codex, Rejected},
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -47,6 +47,35 @@ pub enum QueueAction {
     Edit(String),
     Remove,
     Steer(String),
+}
+
+impl Thread {
+    fn recovery(&self, id: &str) -> Result<&Recovery> {
+        self.recovery
+            .as_ref()
+            .filter(|r| r.id == id)
+            .context("This message was already handled.")
+    }
+
+    fn check_queue_action(&self, action: &QueueAction) -> Result<()> {
+        let run = self.turn.as_ref().context("Request no longer available.")?;
+        if let QueueAction::Steer(turn) = action {
+            ensure!(
+                run.can_stop() && run.id == *turn,
+                "The turn changed or stopped."
+            );
+            ensure!(
+                self.recovery.is_none(),
+                "Review the previous message before steering again."
+            );
+        } else {
+            ensure!(
+                run.can_stop() || run.stopped,
+                "This action is no longer available."
+            );
+        }
+        Ok(())
+    }
 }
 
 impl Engine {
@@ -114,10 +143,7 @@ impl Engine {
             .threads
             .get_mut(key)
             .context("Request no longer available.")?;
-        ensure!(
-            thread.recovery.as_ref().is_some_and(|r| r.id == id),
-            "This message was already handled."
-        );
+        thread.recovery(id)?;
         thread.recovery = None;
         store.changed(key);
         Ok(())
@@ -132,11 +158,9 @@ impl Engine {
         let recovery = self
             .store
             .lock()
-            .threads
-            .get(key)
-            .and_then(|t| t.recovery.as_ref())
-            .filter(|r| r.id == recovery_id)
-            .context("This message was already handled.")?
+            .thread(key)
+            .context("Request no longer available.")?
+            .recovery(recovery_id)?
             .clone();
         let client_id = recovery.submission["clientUserMessageId"].as_str();
         ensure!(
@@ -148,47 +172,32 @@ impl Engine {
         Ok((recovery.text, recovery.submission))
     }
 
-    async fn steer(&self, key: &str, turn: &str, mut params: Value, text: String) -> Result<()> {
-        let api = self
-            .codex
-            .get(key.split(':').next().unwrap())
-            .context("Steering requires Codex.")?;
-        params["expectedTurnId"] = json!(turn);
-        api.execute("turn/steer", params).await?;
-        let mut store = self.store.lock();
-        if let Some(run) = store.threads.get_mut(key).and_then(|t| t.turn.as_mut())
-            && run.id == turn
-            && !run.question.is_empty()
-        {
-            run.steers.push(text);
-            store.changed(key);
+    async fn dismiss(&self, key: &str, recovery_id: &str) -> Result<()> {
+        let pending = {
+            let store = self.store.lock();
+            let thread = store.thread(key).context("Request no longer available.")?;
+            let recovery = thread.recovery(recovery_id)?;
+            recovery.submission["clientUserMessageId"]
+                .as_str()
+                .filter(|client| thread.queued_uploads.contains_key(*client))
+                .map(|client| (recovery.queued_id.clone(), client.to_owned()))
+        };
+        if let Some((queued, client)) = pending {
+            let (name, id) = key.split_once(':').context("Missing thread.")?;
+            let api = self.codex.get(name).context("Provider unavailable.")?;
+            if api.queued(id, &queued, Some(&client)).await?.is_none()
+                && let Some(thread) = self.store.lock().threads.get_mut(key)
+            {
+                thread.queued_uploads.remove(&client);
+            }
         }
-        Ok(())
+        self.discard(key, recovery_id)
     }
 
     pub async fn change_queue(&self, key: &str, cmd: QueueChange) -> Result<()> {
         let _guard = self.lock(format!("queue:{key}"))?;
         let (queued_id, expected_text, action) = match cmd {
-            QueueChange::Dismiss { recovery_id } => {
-                let pending = self.store.lock().threads.get(key).and_then(|thread| {
-                    let recovery = thread.recovery.as_ref().filter(|r| r.id == recovery_id)?;
-                    let client = recovery.submission["clientUserMessageId"].as_str()?;
-                    thread
-                        .queued_uploads
-                        .contains_key(client)
-                        .then(|| (recovery.queued_id.clone(), client.to_owned()))
-                });
-                if let Some((queued, client)) = pending {
-                    let (name, id) = key.split_once(':').context("Missing thread.")?;
-                    let api = self.codex.get(name).context("Provider unavailable.")?;
-                    if api.queued(id, &queued, Some(&client)).await?.is_none()
-                        && let Some(thread) = self.store.lock().threads.get_mut(key)
-                    {
-                        thread.queued_uploads.remove(&client);
-                    }
-                }
-                return self.discard(key, &recovery_id);
-            }
+            QueueChange::Dismiss { recovery_id } => return self.dismiss(key, &recovery_id).await,
             QueueChange::Update {
                 queued_id,
                 expected_text,
@@ -209,33 +218,11 @@ impl Engine {
             entry.text == expected_text,
             "That queued message changed. Review it and try again."
         );
-        {
-            let store = self.store.lock();
-            let thread = store
-                .threads
-                .get(key)
-                .context("Request no longer available.")?;
-            let run = thread
-                .turn
-                .as_ref()
-                .context("Request no longer available.")?;
-            if let QueueAction::Steer(turn) = &action {
-                ensure!(
-                    run.can_stop() && run.id == *turn,
-                    "The turn changed or stopped."
-                );
-                ensure!(
-                    thread.recovery.is_none(),
-                    "Review the previous message before steering again."
-                );
-            } else {
-                ensure!(
-                    run.can_stop() || run.stopped,
-                    "This action is no longer available."
-                );
-            }
-        }
-        let client = item.client_user_message_id.clone();
+        self.store
+            .lock()
+            .thread(key)
+            .context("Request no longer available.")?
+            .check_queue_action(&action)?;
         let turn = match action {
             QueueAction::Edit(text) => {
                 let text = text.trim();
@@ -250,7 +237,7 @@ impl Engine {
                     api.delete(id, &queued_id).await?,
                     "That message is no longer queued."
                 );
-                if let Some(client) = client
+                if let Some(client) = item.client_user_message_id
                     && let Some(thread) = self.store.lock().threads.get_mut(key)
                 {
                     thread.queued_uploads.remove(&client);
@@ -259,38 +246,44 @@ impl Engine {
             }
             QueueAction::Steer(turn) => turn,
         };
-        let deleted = api.delete(id, &queued_id).await;
+        let client = item.client_user_message_id.clone();
         let submission = item.params(id);
-        match deleted {
+        match api.delete(id, &queued_id).await {
+            Ok(true) => {}
             Ok(false) => bail!("That message is no longer queued."),
             Err(e) if e.is::<Rejected>() => return Err(e),
-            Err(_) => {}
-            Ok(true) => {
-                match self
-                    .steer(key, &turn, submission.clone(), entry.text.clone())
+            Err(_) => return self.unconfirmed(key, entry, submission),
+        }
+        let mut params = submission.clone();
+        params["expectedTurnId"] = json!(turn);
+        if let Err(e) = api.execute("turn/steer", params).await {
+            if e.is::<Rejected>()
+                && api
+                    .execute("thread/queue/add", submission.clone())
                     .await
-                {
-                    Ok(()) => {
-                        if let Some(client) = client
-                            && let Some(thread) = self.store.lock().threads.get_mut(key)
-                        {
-                            thread.accept_upload(&client);
-                        }
-                        return Ok(());
-                    }
-                    Err(e) if e.is::<Rejected>() => {
-                        if api
-                            .execute("thread/queue/add", submission.clone())
-                            .await
-                            .is_ok()
-                        {
-                            bail!("Could not steer. The message was returned to the queue.")
-                        }
-                    }
-                    Err(_) => {}
-                }
+                    .is_ok()
+            {
+                bail!("Could not steer. The message was returned to the queue.")
+            }
+            return self.unconfirmed(key, entry, submission);
+        }
+        let mut store = self.store.lock();
+        if let Some(thread) = store.threads.get_mut(key) {
+            if let Some(client) = client {
+                thread.accept_upload(&client);
+            }
+            if let Some(run) = &mut thread.turn
+                && run.id == turn
+                && !run.question.is_empty()
+            {
+                run.steers.push(entry.text);
+                store.changed(key);
             }
         }
+        Ok(())
+    }
+
+    fn unconfirmed(&self, key: &str, entry: Queued, submission: Value) -> Result<()> {
         let mut store = self.store.lock();
         if let Some(t) = store.threads.get_mut(key) {
             t.recovery = Some(Recovery {
