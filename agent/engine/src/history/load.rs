@@ -125,7 +125,7 @@ impl Store {
             .next()
             .map(|turn| self.import_previous(&session, turn));
         let mut thread = row.thread(local, &session, goal);
-        if !self.history.subscribers.contains_key(key) {
+        if !self.subscribed(key) {
             thread.release_activity();
             row.unload();
         }

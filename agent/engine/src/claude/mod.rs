@@ -1,3 +1,5 @@
+mod generation;
+pub(crate) use generation::generate;
 mod history;
 mod pins;
 use crate::{

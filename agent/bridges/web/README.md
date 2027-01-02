@@ -4,11 +4,11 @@ Chat with your local Codex or Claude Code CLI in a desktop or mobile browser. Th
 
 ## Setup
 
-On macOS or Linux, install stable Rust, OpenSSL development files, pkg-config, Node.js 22+ with npm, and a signed-in CLI for each configured provider. Create [`~/.agent/config.json`](#projects-and-providers) before starting Agent. Add `~/.local/bin` to your PATH. To download Web UI, Engine and the two shared Voice libraries, run
+On macOS or Linux, install stable Rust, OpenSSL development files, pkg-config, Node.js 22+ with npm, and a signed-in CLI for each configured provider. Create [`~/.agent/config.json`](#projects-and-providers) before starting Agent. Add `~/.local/bin` to your PATH. To download Web UI, Engine, Orchestrator and the two shared Voice libraries, run
 
 ```sh
 git clone --depth 1 --filter=blob:none --sparse https://github.com/sanogueralorenzo/sanogueralorenzo.github.io.git agent-web
-git -C agent-web sparse-checkout set agent/engine agent/bridges/web voice/core voice/web
+git -C agent-web sparse-checkout set agent/engine agent/orchestrator agent/bridges/web voice/core voice/web
 cd agent-web/agent/bridges/web
 ```
 

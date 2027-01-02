@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 agent-engine = { path = "../../engine" }
+agent-orchestrator = { path = "../../orchestrator" }
 anyhow = "1"
 async-stream = "0.3"
 axum = "0.8"

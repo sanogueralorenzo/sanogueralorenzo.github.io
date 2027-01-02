@@ -1,5 +1,5 @@
 mod account;
-pub(crate) mod generation;
+mod generation;
 pub mod goals;
 mod history;
 pub mod messages;

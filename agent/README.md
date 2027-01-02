@@ -5,6 +5,7 @@ Install each bridge independently with Engine. Use [Web](bridges/web) for Sessio
 | Area | Purpose |
 | --- | --- |
 | [Engine](engine) | Provider configuration, sessions, execution, approvals and cancellation |
+| [Orchestrator](orchestrator) | Next Turn decides whether to suggest a follow-up and drafts it for review |
 | [Web UI](bridges/web) | Browser access, optional Tailscale and Web Push |
 | [CLI](bridges/cli) | Terminal tasks |
 | [Extensions](bridges/extensions) | Slack and GitHub triggers, local worktrees and replies |
@@ -28,4 +29,4 @@ CLI and Web read `~/.agent/config.json`. Both defaults are required. Each projec
 
 Start `codex app-server daemon start` for each signed-in Codex home.
 
-Extensions uses its own settings in `~/.local/share/agent-bridge/`. Cross-session coordination is reserved for Orchestrator.
+Extensions uses its own settings in `~/.local/share/agent-bridge/`.

@@ -146,6 +146,14 @@ impl Thread {
         self.turn.as_ref().is_some_and(|t| t.local && t.busy)
     }
 
+    pub fn has_active_goal(&self) -> bool {
+        self.goal_status.as_deref() == Some("active")
+    }
+
+    pub fn has_queued_messages(&self) -> bool {
+        self.turn.as_ref().is_some_and(|turn| turn.queued)
+    }
+
     pub fn watching(&self) -> bool {
         if self.needs_sync() || self.session.busy {
             return true;
@@ -159,9 +167,7 @@ impl Thread {
         if !turn.local || turn.stopped {
             return false;
         }
-        self.queue.pending
-            || turn.queued
-            || turn.error.is_empty() && self.goal_status.as_deref() == Some("active")
+        self.queue.pending || turn.queued || turn.error.is_empty() && self.has_active_goal()
     }
 
     pub(crate) fn begin(&mut self, id: &str, question: &str) -> Option<Turn> {

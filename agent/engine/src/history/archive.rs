@@ -40,9 +40,7 @@ impl Engine {
                 .get(key)
                 .context("Conversation unavailable.")?;
             ensure!(
-                !thread.watching()
-                    && !thread.turn.as_ref().is_some_and(|turn| turn.queued)
-                    && thread.recovery.is_none(),
+                !thread.watching() && !thread.has_queued_messages() && thread.recovery.is_none(),
                 "Finish this conversation’s pending work before archiving."
             );
         }

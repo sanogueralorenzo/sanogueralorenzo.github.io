@@ -74,6 +74,10 @@ impl Store {
         self.exchange(self.history.latest.get(key)?)
     }
 
+    pub fn subscribed(&self, key: &str) -> bool {
+        self.history.subscribers.contains_key(key)
+    }
+
     pub fn recent(&self) -> impl Iterator<Item = &Exchange> {
         self.history.recent()
     }
@@ -130,9 +134,10 @@ impl Store {
 
     pub(crate) fn activity_changed(&mut self, key: &str) {
         let revision = self.notify();
+        let subscribed = self.subscribed(key);
         if let Some(thread) = self.threads.get_mut(key) {
             thread.activity_revision = revision;
-            if !self.history.subscribers.contains_key(key) {
+            if !subscribed {
                 thread.release_activity();
             }
         }

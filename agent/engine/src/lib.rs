@@ -3,13 +3,13 @@ mod codex;
 mod config;
 mod delivery;
 mod execution;
+mod generation;
 mod history;
 mod pins;
 mod queue;
 mod sessions;
 mod sharing;
 mod storage;
-mod suggestion;
 mod turn;
 
 pub use codex::{
@@ -21,7 +21,8 @@ pub use codex::{
 pub use config::{Command, Config, DefaultChange, Route};
 pub use delivery::{Delivery, Destination, SendMessage};
 pub use execution::{Activity, Decision, Execution, ExecutionError, Executor, session_url};
-pub use history::{Exchange, PAGE, State, Subscription, Summary};
+pub use generation::Generation;
+pub use history::{ContextTurn, Exchange, PAGE, State, Subscription, Summary};
 pub use queue::{QueueAction, QueueChange, Recovery};
 pub use sessions::{Engine, Event, EventKind, Store};
 pub use sharing::{MEDIA_MB, Shared};
