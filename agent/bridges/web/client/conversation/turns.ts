@@ -19,10 +19,11 @@ function preview(row: Row, expand: () => void) {
   return open
 }
 
-export function recentTurns(row: Row, previous: Row | undefined, expanded: boolean) {
+export function recentTurns(row: Row, previous: Row | undefined) {
   const earlier = el('div', 'previous-turn')
   const cached = previous?.id === row.previous && previous.session === row.session && !previous.deferred && !isActive(previous)
   let prior: Row | null | undefined = cached ? previous : undefined
+  let expanded = false
   let loading = false
   let full: HTMLElement | undefined
   let compact: HTMLElement | undefined

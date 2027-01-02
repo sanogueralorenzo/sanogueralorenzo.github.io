@@ -68,7 +68,7 @@ export function timeline() {
     const node = same ? old.node : selectedCard(card)
     const response = message(row, { previous, article: article ?? undefined })
     if (response.parentElement !== node) node.append(response)
-    if (turns?.id !== row.id) turns = recentTurns(row, previous, !!old?.node.querySelector('.pending'))
+    if (turns?.id !== row.id) turns = recentTurns(row, previous)
     turns.render(node, row)
     put(card, node)
   }
