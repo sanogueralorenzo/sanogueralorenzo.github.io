@@ -3,7 +3,7 @@ import { markVisibleRead } from '../chats/unread'
 import type { Updates } from '../chats/watch'
 import { selectedSession } from '../composer/drafts'
 import { $, dialog, el } from '../ui'
-import { compactCard, selectedCard, showAccounts, summary, updatePreview, type Entry } from './bubbles'
+import { compactCard, selectedCard, showAccount, summary, updatePreview, type Entry } from './bubbles'
 import { renderSending, showConversation } from './index'
 import { message } from './messages'
 import { olderChats } from './older'
@@ -90,7 +90,9 @@ export function timeline() {
     const cards = Array.from(entries.values())
       .filter(({ row }) => !older.locations.has(row.session))
       .sort((a, b) => activityTime(a.row) - activityTime(b.row))
-    showAccounts(cards)
+    const session = selectedSession()
+    const current = session && entries.get(session)
+    if (current) showAccount(current, cards)
     for (const [index, { node }] of cards.entries()) {
       const at = root.children[older.count + index]
       if (at !== node) root.insertBefore(node, at ?? null)

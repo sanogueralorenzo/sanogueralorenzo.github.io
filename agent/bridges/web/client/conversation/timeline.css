@@ -103,12 +103,21 @@ body:has(#jump:not([hidden])),
 @keyframes spin {
   to { transform: rotate(1turn); }
 }
+#timeline .current .card-title {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding-block: 5px;
+  line-height: 1.3;
+}
+.title-line,
 .project-info {
-  display: inline-flex;
-  flex: none;
+  display: flex;
   align-items: center;
-  min-width: 0;
-  max-width: min(28vw, 190px);
+  max-width: 100%;
+  gap: 8px;
+}
+.project-info {
   gap: 5px;
   color: var(--sub);
   font-size: 0.6875rem;

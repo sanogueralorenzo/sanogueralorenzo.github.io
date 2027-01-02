@@ -4,7 +4,7 @@ import { bindSelection } from '../composer/input'
 import { api } from '../connection'
 import { $, button, el } from '../ui'
 import { updateScroll } from './scroll'
-import { compactCard, showAccounts, type Entry } from './bubbles'
+import { compactCard, type Entry } from './bubbles'
 
 type Page = { keys: string[]; height: number; node?: HTMLElement }
 
@@ -74,7 +74,6 @@ export function olderChats(root: HTMLElement, entries: Map<string, Entry>) {
       entries.set(card.row.session, card)
       locations.set(card.row.session, page)
     }
-    showAccounts(cards)
     page.node = el('div', 'session-page')
     page.node.append(...cards.map(card => card.node))
     page.keys = rows.map(row => row.session)

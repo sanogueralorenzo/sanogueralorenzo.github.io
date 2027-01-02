@@ -41,24 +41,23 @@ export function summary(row: Row): Card {
 
 export type Entry = Readonly<{ row: Card; node: HTMLElement }>
 
-export function showAccounts(cards: readonly Entry[]) {
-  const providers = new Map<string, string>()
-  const shared = new Set<string>()
-  for (const { row: { project, session } } of cards) {
-    const provider = session.split(':', 1)[0]
-    if (providers.has(project) && providers.get(project) !== provider) shared.add(project)
-    providers.set(project, provider)
-  }
-  for (const { row, node } of cards) {
-    const account = node.querySelector<HTMLElement>('.project-account')
-    if (account) account.hidden = !shared.has(row.project)
-  }
+export function showAccount(selected: Entry, cards: readonly Entry[]) {
+  const account = selected.node.querySelector<HTMLElement>('.project-account')
+  if (!account) return
+  const provider = selected.row.session.split(':', 1)[0]
+  account.hidden = !cards.some(({ row }) =>
+    row.project === selected.row.project && row.session.split(':', 1)[0] !== provider)
 }
 
 function heading(row: Card, title: HTMLButtonElement, current: boolean) {
   const header = el('div', 'source')
   title.className = 'card-title'
-  title.append(threadName(row.title))
+  const name = threadName(row.title)
+  if (current) {
+    const line = el('span', 'title-line')
+    line.append(name, createElement(ChevronDown))
+    title.append(line, projectInfo(row))
+  } else title.append(name)
   header.append(title)
   const unread = !current && isUnread(row)
   if (!current && !unread && !row.approval && (row.state === 'ready' || row.state === 'stopped')) {
@@ -66,7 +65,6 @@ function heading(row: Card, title: HTMLButtonElement, current: boolean) {
     return header
   }
   if (unread) title.append(unreadDot())
-  title.append(projectInfo(row))
   const stop = row.state === 'working' && row.canStop && row.turn !== null
   const resume = current && row.state === 'stopped' && !!row.turn
   if (row.approval) header.append(el('span', 'card-status review', 'Review'))
@@ -122,7 +120,6 @@ export function selectedCard(row: Card) {
   const title = el('button')
   title.type = 'button'
   const header = heading(row, title, true)
-  title.append(createElement(ChevronDown))
   cardActions(card, header, row)
   card.append(header)
   return card
