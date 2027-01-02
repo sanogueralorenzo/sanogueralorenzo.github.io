@@ -28,6 +28,18 @@ export function recentTurns(row: Row, previous: Row | undefined) {
   let full: HTMLElement | undefined
   let compact: HTMLElement | undefined
 
+  function toggle() {
+    const title = earlier.parentElement?.querySelector<HTMLButtonElement>('.card-title')
+    if (compact?.matches(':focus-visible')) title?.focus({ preventScroll: true })
+    title?.click()
+  }
+
+  earlier.onclick = ({ target }) => {
+    if (!(target instanceof Element) || !full?.contains(target) || !getSelection()?.isCollapsed) return
+    if (target.closest('a, button, input, details, pre, table, dialog, .inline-media')) return
+    toggle()
+  }
+
   async function load() {
     loading = true
     earlier.textContent = 'Loading previous turn…'
@@ -54,7 +66,7 @@ export function recentTurns(row: Row, previous: Row | undefined) {
     }
     const content = expanded
       ? full ??= message(prior, { readOnly: true })
-      : compact ??= preview(prior, () => earlier.parentElement?.querySelector<HTMLButtonElement>('.card-title')?.click())
+      : compact ??= preview(prior, toggle)
     if (earlier.firstChild !== content) earlier.replaceChildren(content)
   }
 

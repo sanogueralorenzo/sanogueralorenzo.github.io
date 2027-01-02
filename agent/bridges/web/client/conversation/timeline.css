@@ -175,6 +175,12 @@ body:has(#jump:not([hidden])),
 .previous-turn {
   margin-bottom: 9px;
 }
+.previous-turn > article > :is(.prompt, .answer) {
+  cursor: pointer;
+}
+.previous-turn :is(pre, table) {
+  cursor: text;
+}
 .previous-turn > button {
   display: flex;
   flex-direction: column;
