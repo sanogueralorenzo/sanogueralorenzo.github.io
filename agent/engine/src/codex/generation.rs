@@ -90,7 +90,7 @@ impl Codex {
         ensure!(
             started.isolated_dynamic_tools == Some(true)
                 && started.thread.ephemeral == Some(true)
-                && task.model.is_none_or(|m| m == started.model),
+                && task.model.as_deref().is_none_or(|m| m == started.model),
             "Could not isolate generation with the requested model."
         );
         ensure!(!reply.is_closed(), "Generation canceled.");

@@ -1,5 +1,5 @@
 use crate::{
-    Exchange, Session, Storage, ThreadCreated,
+    Exchange, Session, Storage, ThreadListener,
     codex::Codex,
     config::{Config, Route},
     delivery::Receipts,
@@ -163,7 +163,7 @@ impl Engine {
     pub fn new(
         home: PathBuf,
         socket: Option<PathBuf>,
-        on_thread_created: Option<fn(ThreadCreated)>,
+        on_thread_created: Option<ThreadListener>,
     ) -> Result<Arc<Self>> {
         let storage = Storage::new(&home)?;
         let (config, defaults) = Config::load(home, socket.is_some())?;
@@ -181,7 +181,7 @@ impl Engine {
         config: Config,
         defaults: Option<Route>,
         socket: Option<PathBuf>,
-        on_thread_created: Option<fn(ThreadCreated)>,
+        on_thread_created: Option<ThreadListener>,
     ) -> Arc<Self> {
         let version = now();
         Arc::new_cyclic(|host| {
@@ -197,7 +197,7 @@ impl Engine {
                             p.home.clone(),
                             socket.clone(),
                             host.clone(),
-                            on_thread_created,
+                            on_thread_created.clone(),
                         )),
                     )
                 })

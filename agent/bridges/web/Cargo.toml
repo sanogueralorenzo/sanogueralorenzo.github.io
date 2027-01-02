@@ -6,8 +6,7 @@ publish = false
 
 [dependencies]
 agent-engine = { path = "../../engine" }
-agent-next-turn = { path = "../../orchestrator/next_turn" }
-agent-thread-naming = { path = "../../orchestrator/thread_naming" }
+agent-plugins = { path = "../../plugins/runtime" }
 anyhow = "1"
 async-stream = "0.3"
 axum = "0.8"

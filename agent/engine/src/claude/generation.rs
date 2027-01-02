@@ -6,10 +6,10 @@ use tokio::{io::AsyncWriteExt, process::Command, time::timeout};
 pub(crate) async fn generate(home: &Path, task: Generation) -> Result<String> {
     let mut command = Command::new("claude");
     command.arg("-p");
-    if let Some(model) = task.model {
+    if let Some(model) = task.model.as_deref() {
         command.args(["--model", model]);
     }
-    if let Some(effort) = task.effort {
+    if let Some(effort) = task.effort.as_deref() {
         command.args(["--effort", effort]);
     }
     let mut child = command

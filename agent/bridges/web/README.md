@@ -4,11 +4,11 @@ Chat with your local Codex or Claude Code CLI in a desktop or mobile browser. Th
 
 ## Setup
 
-On macOS or Linux, install stable Rust, OpenSSL development files, pkg-config, Node.js 22+ with npm, and a signed-in CLI for each configured provider. Create [`~/.agent/config.json`](#projects-and-providers) before starting Agent. Add `~/.local/bin` to your PATH. To download Web UI, Engine, Orchestrator and the two shared Voice libraries, run
+On macOS or Linux, install stable Rust, OpenSSL development files, pkg-config, Node.js 22+ with npm, and a signed-in CLI for each configured provider. Create [`~/.agent/config.json`](#projects-and-providers) before starting Agent. Add `~/.local/bin` to your PATH. To download Web UI, Engine, Plugins and the two shared Voice libraries, run
 
 ```sh
 git clone --depth 1 --filter=blob:none --sparse https://github.com/sanogueralorenzo/sanogueralorenzo.github.io.git agent-web
-git -C agent-web sparse-checkout set agent/engine agent/orchestrator agent/bridges/web voice/core voice/web
+git -C agent-web sparse-checkout set agent/engine agent/plugins agent/bridges/web voice/core voice/web
 cd agent-web/agent/bridges/web
 ```
 
@@ -20,6 +20,8 @@ codex app-server daemon start
 agent start
 agent pair
 ```
+
+The installer builds the local [plugin catalog](../../plugins). Enable only the features you want with `agent plugin install next-turn` or `agent plugin install thread-naming`. Plugin changes take effect without restarting Agent.
 
 Open the single-use link within five minutes. Paired devices can read local Codex and Claude Code histories and use your CLI permissions in the original working folders. Run `agent pair revoke` to disconnect all devices.
 

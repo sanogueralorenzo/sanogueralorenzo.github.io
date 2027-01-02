@@ -1,9 +1,9 @@
-import { api } from '../client/connection'
-import type { Row } from '../client/chats/types'
-import { $, button, el } from '../client/ui'
-import { currentDraft } from '../client/composer/drafts'
+import { api } from '../connection'
+import type { Row } from '../chats/types'
+import { $, button, el } from '../ui'
+import { currentDraft } from './drafts'
 
-export function nextTurnHint() {
+export function composerHint() {
   const input = $<HTMLTextAreaElement>('#compose textarea')
   const label = el('span')
   const hint = button('Insert suggestion (Tab)', accept, [['path', { d: 'M17 7 7 17M7 7v10h10' }]])
@@ -14,6 +14,7 @@ export function nextTurnHint() {
   $('#dock').prepend(hint)
   const dismissed = new Set<string>()
   let selected: Row | null = null
+  let revision = 0
   let active: { id: string; controller: AbortController } | undefined
 
   function clear() {
@@ -44,10 +45,12 @@ export function nextTurnHint() {
     if (document.hidden) clear()
   })
 
-  return function update(row: Row | null = selected) {
+  return function update(row: Row | null = selected, version = revision) {
+    if (version !== revision) clear()
+    revision = version
     selected = row
     const draft = currentDraft()
-    if (!row || row.session !== draft.message.session || document.hidden) return clear()
+    if (!version || !row || row.session !== draft.message.session || document.hidden) return clear()
     const { id } = row
     if (draft.hasContent) dismissed.add(id)
     if (dismissed.has(id) || draft.busy || draft.failure) return clear()

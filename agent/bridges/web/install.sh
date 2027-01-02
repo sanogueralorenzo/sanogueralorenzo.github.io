@@ -16,6 +16,7 @@ npm install --prefix "$lib" --no-save --omit=optional --legacy-peer-deps --ignor
 npm --prefix client ci
 npm --prefix client run build
 cargo build --release --locked
+../../plugins/build.sh
 
 umask 077
 bin="$HOME/.local/bin"

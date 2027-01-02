@@ -26,6 +26,7 @@ struct Recent {
 #[derive(Default)]
 struct Cursor {
     window: Window,
+    suggestions: u64,
     since: u64,
     recent: Vec<Recent>,
     active: bool,
@@ -53,7 +54,7 @@ fn recent_chats(store: &Store, rows: &[&Exchange]) -> Vec<Recent> {
 
 #[derive(Serialize)]
 struct Activity<'a> {
-    suggest: bool,
+    suggestions: u64,
     goal: Option<&'a Goal>,
     queue: Option<&'a [Queued]>,
 }
@@ -83,7 +84,13 @@ struct Update<'a> {
 }
 
 impl Cursor {
-    fn update(&mut self, store: &Store, view: &View, host: &Host) -> Result<Option<String>> {
+    fn update(
+        &mut self,
+        store: &Store,
+        view: &View,
+        host: &Host,
+        suggestions: u64,
+    ) -> Result<Option<String>> {
         let since = self.since;
         let initial = since == 0;
         let previous_active = self.active;
@@ -123,9 +130,17 @@ impl Cursor {
             .filter(|_| current.is_none())
             .and_then(|(row, thread)| Progress::since(row, thread, since));
         let activity = selected
-            .filter(|(_, thread)| current.is_some() || thread.activity_revision > since)
+            .filter(|(_, thread)| {
+                current.is_some()
+                    || thread.activity_revision > since
+                    || self.suggestions != suggestions
+            })
             .map(|(row, thread)| Activity {
-                suggest: crate::server::next_turn::NextTurn::eligible(row, thread),
+                suggestions: if suggestions != 0 && agent_plugins::can_suggest(row, thread) {
+                    suggestions
+                } else {
+                    0
+                },
                 goal: thread.goal.as_ref().filter(|g| g.status != "complete"),
                 queue: thread.turn.as_ref().and_then(|t| t.queue.as_deref()),
             });
@@ -137,6 +152,7 @@ impl Cursor {
             sessions,
         );
         self.since = store.version;
+        self.suggestions = suggestions;
         if self.active == previous_active
             && self.problem.as_deref() == problem
             && recent.is_none()
@@ -176,6 +192,7 @@ impl Host {
         select: bool,
     ) -> impl Stream<Item = Result<String>> + Send + 'static {
         let mut changes = self.engine.changes();
+        let mut plugins = self.plugins.changes();
         let mut selections = self.selections.subscribe();
         let choice = session
             .clone()
@@ -213,7 +230,8 @@ impl Host {
                         self.selections.publish(choice);
                     }
                 }
-                let update = self.engine.read(|store| cursor.update(store, &view, &self));
+                let suggestions = plugins.borrow_and_update().suggestion_version();
+                let update = self.engine.read(|store| cursor.update(store, &view, &self, suggestions));
                 if let Some(data) = update? {
                     yield data;
                     flush_pending = true;
@@ -231,6 +249,7 @@ impl Host {
                             yield format!("{}\n", serde_json::json!({ "selection": selection.session }));
                         }
                     }
+                    result = plugins.changed() => if result.is_err() { return; },
                     result = changes.changed() => if result.is_err() { return; },
                     _ = heartbeat.tick(), if flush_pending || cursor.active => {
                         flush_pending = false;

@@ -17,7 +17,7 @@ export function suspendActivity(signal: AbortSignal) {
 
 export type Queued = { id: string; request: string | null; text: string; editable: boolean }
 export type Activity = {
-  suggest: boolean
+  suggestions: number
   goal: Goal | null
   queue: Queued[] | null
 }

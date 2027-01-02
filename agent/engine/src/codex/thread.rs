@@ -8,6 +8,8 @@ use std::{
     sync::Arc,
 };
 
+pub type ThreadListener = Arc<dyn Fn(ThreadCreated) + Send + Sync>;
+
 pub struct ThreadCreated<'a> {
     pub thread: CodexThread,
     pub input: &'a str,
@@ -23,7 +25,7 @@ impl Codex {
     pub(crate) fn thread_created(self: &Arc<Self>, id: &str, cwd: &Path, input: &str) {
         let input = input.trim();
         if !input.is_empty()
-            && let Some(notify) = self.on_thread_created
+            && let Some(notify) = &self.on_thread_created
         {
             notify(ThreadCreated {
                 thread: CodexThread {

@@ -2,8 +2,6 @@ mod assets;
 mod feed;
 mod files;
 mod input;
-#[path = "../next_turn/server.rs"]
-mod next_turn;
 mod reply;
 mod selection;
 use crate::push;
@@ -28,14 +26,15 @@ pub struct Host {
     pub access: Access,
     computer: String,
     selections: selection::Selections,
-    next_turn: next_turn::NextTurn,
+    plugins: Arc<agent_plugins::Runtime>,
 }
 
 impl Host {
     pub fn new(home: PathBuf, socket: Option<PathBuf>) -> Result<Arc<Self>> {
         let access = Access::new(&home)?;
         let isolated = socket.is_some();
-        let engine = Engine::new(home, socket, crate::ON_THREAD_CREATED)?;
+        let plugins = agent_plugins::Runtime::new(&home);
+        let engine = Engine::new(home, socket, Some(plugins.thread_listener()))?;
         if !isolated {
             push::start(access.clone(), engine.events());
         }
@@ -47,7 +46,7 @@ impl Host {
             .to_owned();
         Ok(Arc::new(Self {
             selections: selection::Selections::default(),
-            next_turn: Default::default(),
+            plugins,
             engine,
             access,
             computer,
@@ -279,7 +278,13 @@ async fn dispatch(app: App, req: Request) -> Result<Response> {
             )
             .into_response()
         }
-        Action::Suggestion => next_turn::suggestion(&host, &input.key).await,
+        Action::Suggestion => Json(
+            host.plugins
+                .suggestion(&host.engine, &input.key)
+                .await
+                .unwrap_or_default(),
+        )
+        .into_response(),
         Action::Progress => Json(host.engine.progress(&input.key).await?).into_response(),
         Action::Message => {
             let row = host.engine.reference(&input.key).await?;

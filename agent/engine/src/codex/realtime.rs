@@ -1,6 +1,6 @@
 use crate::{
     Engine, Session, Storage, Thread,
-    codex::{Codex, ThreadCreated},
+    codex::{Codex, ThreadListener},
     config::provider_home,
 };
 use anyhow::{Context, Result, anyhow, ensure};
@@ -102,7 +102,7 @@ pub struct Realtime {
 }
 
 impl Realtime {
-    pub fn local(home: &Path, on_thread_created: Option<fn(ThreadCreated)>) -> Result<Self> {
+    pub fn local(home: &Path, on_thread_created: Option<ThreadListener>) -> Result<Self> {
         let api = Arc::new(Codex::new(
             "codex".into(),
             provider_home(home, "codex", false),

@@ -52,8 +52,7 @@ name = "agent"
 version = "1.0.0"
 dependencies = [
  "agent-engine",
- "agent-next-turn",
- "agent-thread-naming",
+ "agent-plugins",
  "anyhow",
  "async-stream",
  "axum",
@@ -102,23 +101,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "agent-next-turn"
+name = "agent-plugin-sdk"
 version = "1.0.0"
 dependencies = [
- "agent-engine",
  "anyhow",
- "indexmap",
  "serde",
  "serde_json",
- "tokio",
 ]
 
 [[package]]
-name = "agent-thread-naming"
+name = "agent-plugins"
 version = "1.0.0"
 dependencies = [
  "agent-engine",
+ "agent-plugin-sdk",
  "anyhow",
+ "indexmap",
+ "notify",
  "serde",
  "serde_json",
  "tokio",

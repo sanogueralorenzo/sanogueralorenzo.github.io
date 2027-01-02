@@ -2,6 +2,7 @@ use super::Exchange;
 use crate::{Engine, Turn, claude};
 use anyhow::{Context, Result, ensure};
 
+#[derive(serde::Serialize)]
 pub struct ContextTurn {
     pub user: String,
     pub assistant: String,

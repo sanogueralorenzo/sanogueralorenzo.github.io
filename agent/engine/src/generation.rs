@@ -4,11 +4,11 @@ use serde_json::Value;
 use std::path::Path;
 
 pub struct Generation {
-    pub source: &'static str,
-    pub model: Option<&'static str>,
-    pub effort: Option<&'static str>,
-    pub instructions: &'static str,
-    pub rules: &'static str,
+    pub source: String,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub instructions: String,
+    pub rules: String,
     pub prompt: String,
     pub schema: Value,
 }
