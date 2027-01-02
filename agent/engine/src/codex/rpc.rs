@@ -242,7 +242,7 @@ impl Codex {
                         };
                         if method.starts_with("thread/realtime/") {
                             if let Some(params) = message.params {
-                                api.voice.notify(&method, params);
+                                api.voice.notify(&api, &method, params);
                             }
                             continue;
                         }

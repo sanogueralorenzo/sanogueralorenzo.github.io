@@ -12,7 +12,7 @@ pub(crate) async fn generate(home: &Path, task: Generation) -> Result<String> {
             "--model",
             "claude-haiku-5-5",
             "--effort",
-            task.effort,
+            task.effort.unwrap_or("high"),
             "--safe-mode",
             "--no-session-persistence",
             "--tools",
