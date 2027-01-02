@@ -20,6 +20,23 @@ fn tail(text: &str, bytes: usize) -> &str {
 
 type Prediction = Arc<OnceCell<Option<String>>>;
 
+/// Drafts an optional follow-up for the latest completed turn. It never sends a message.
+///
+/// ## How Next Turn works across Agent
+///
+/// - **Engine** added [`Engine::recent_context`] to read completed exchanges and
+///   [`Engine::generate_isolated`] to run a separate request with the chat's provider.
+///   Codex shares the temporary read-only thread, result handling and cleanup extracted
+///   from `codex/titles.rs`. The title generator kept its own prompt and its call to
+///   `thread/name/set` for unnamed chats. Next Turn never renames the chat.
+///   Claude uses a separate CLI call with tools and session persistence disabled.
+/// - **Orchestrator** checks readiness, skips active goals, queues and recovery, and
+///   asks for one short line or no suggestion using up to three recent exchanges.
+///   Concurrent callers share a prediction. The cache holds up to 64 session and turn
+///   pairs, including empty results. [`Self::suggest`] rechecks eligibility before returning.
+/// - **Web** includes the result of [`Self::eligible`] in activity updates and requests a hint for
+///   the selected chat when the composer is empty. Typing or switching chats cancels
+///   the request. Escape dismisses locally. Tap or Tab inserts an editable draft.
 #[derive(Default)]
 pub struct NextTurn {
     cache: Mutex<IndexMap<(String, String), Prediction>>,
