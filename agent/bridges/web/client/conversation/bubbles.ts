@@ -1,5 +1,5 @@
 import { ChevronDown, Play, Square, createElement, type IconNode } from 'lucide'
-import { projectLabel, providerBadge, threadName, unreadDot } from '../chats/labels'
+import { projectLabel, providerBadge, threadName } from '../chats/labels'
 import { isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
 import { replyTo } from '../composer'
@@ -64,7 +64,7 @@ function heading(row: Card, title: HTMLButtonElement, current: boolean) {
     header.classList.add('read')
     return header
   }
-  if (unread) title.append(unreadDot())
+  if (unread) title.ariaLabel = name.textContent + ', unread'
   const stop = row.state === 'working' && row.canStop && row.turn !== null
   const resume = current && row.state === 'stopped' && !!row.turn
   if (row.approval) header.append(el('span', 'card-status review', 'Review'))

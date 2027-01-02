@@ -35,10 +35,3 @@ export function threadButton(key: string, { title, project }: Thread, action: ()
   b.append(icon, label)
   return b
 }
-
-export function unreadDot() {
-  const dot = el('span', 'unread-dot')
-  dot.setAttribute('role', 'img')
-  dot.ariaLabel = dot.title = 'Unread'
-  return dot
-}

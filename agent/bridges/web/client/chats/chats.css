@@ -121,7 +121,7 @@
 #switch-chat {
   position: relative;
 }
-.unread::before,
+#switch-chat.unread::before,
 .unread-dot {
   width: 7px;
   height: 7px;
@@ -129,10 +129,8 @@
   background: var(--accent);
   border-radius: 50%;
 }
-.unread::before {
-  content: '';
-}
 #switch-chat.unread::before {
+  content: '';
   position: absolute;
   top: calc(50% - 13px);
   left: calc(50% + 5px);
@@ -225,7 +223,10 @@ dialog:has(.chat-list:not(.destinations)) {
 .chat-list [aria-current] {
   background: var(--soft-accent);
 }
-.chat-list [aria-current] .thread-name {
+.chat-list .unread .thread-name {
+  color: var(--ink);
+}
+.chat-list :is([aria-current], .unread) .thread-name {
   font-weight: 600;
 }
 .chat-meta {
