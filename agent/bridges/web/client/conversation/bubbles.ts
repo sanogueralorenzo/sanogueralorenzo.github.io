@@ -1,4 +1,4 @@
-import { ChevronDown, Play, Square, createElement } from 'lucide'
+import { ChevronDown, Play, Square, createElement, type IconNode } from 'lucide'
 import { projectLabel, providerBadge, threadName, unreadDot } from '../chats/labels'
 import { isActive, type Card, type Row } from '../chats/types'
 import { isUnread } from '../chats/unread'
@@ -9,6 +9,12 @@ import { button, el } from '../ui'
 import { appendApproval } from './approval'
 import { cardActions } from './swipe'
 import { previewText } from './format'
+
+const stopRing: IconNode = [
+  ['circle', { cx: '12', cy: '12', r: '10.5', opacity: '0.2' }],
+  ['circle', { cx: '12', cy: '12', r: '10.5', 'stroke-dasharray': '40 26', class: 'busy' }],
+  ['rect', { x: '7.5', y: '7.5', width: '9', height: '9', rx: '1.7', stroke: 'none' }],
+]
 
 function projectInfo(row: Card) {
   const { icon, account, label } = providerBadge(row.session, row.project)
@@ -61,18 +67,18 @@ function heading(row: Card, title: HTMLButtonElement, current: boolean) {
   }
   if (unread) title.append(unreadDot())
   title.append(projectInfo(row))
+  const stop = row.state === 'working' && row.canStop && row.turn !== null
+  const resume = current && row.state === 'stopped' && !!row.turn
   if (row.approval) header.append(el('span', 'card-status review', 'Review'))
-  else if (isActive(row)) {
+  else if (isActive(row) && !stop) {
     const indicator = el('span', 'card-status busy')
     indicator.setAttribute('role', 'img')
     indicator.ariaLabel = indicator.title = row.state === 'reconnecting' ? 'Reconnecting' : 'Working'
     header.append(indicator)
   }
-  const stop = row.state === 'working' && row.canStop && row.turn !== null
-  const resume = current && row.state === 'stopped' && !!row.turn
   if (stop || resume) {
     const control = stop
-      ? button('Stop', () => api('stop', { key: row.id, turn: row.turn }), Square)
+      ? button('Stop', () => api('stop', { key: row.id, turn: row.turn }), row.approval ? Square : stopRing)
       : button('Resume', () => deliver({ key: row.id, text: 'Continue.' }), Play)
     control.className = 'turn-control'
     control.ariaDescription = row.title || projectLabel(row.project)

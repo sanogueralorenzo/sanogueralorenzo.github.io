@@ -94,7 +94,11 @@ body:has(#jump:not([hidden])),
   border: 2px solid var(--blue, var(--accent));
   border-right-color: transparent;
   border-radius: 50%;
-  animation: spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .busy {
+    animation: spin 1.15s linear infinite;
+  }
 }
 @keyframes spin {
   to { transform: rotate(1turn); }

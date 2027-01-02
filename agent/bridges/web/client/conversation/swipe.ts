@@ -26,7 +26,7 @@ export function cardActions(card: HTMLElement, header: HTMLElement, row: Card) {
   box.disabled = isActive(row)
   mic.className = 'card-mic'
   box.className = 'card-archive'
-  if (card.classList.contains('compact')) header.insertBefore(mic, header.querySelector('.card-status'))
+  if (card.classList.contains('compact')) header.insertBefore(mic, header.querySelector('.card-status, .turn-control'))
   else header.insertBefore(box, header.querySelector('.turn-control'))
   card.addEventListener('touchstart', event => {
     if (event.touches.length !== 1 || currentDraft().recording || $('#compose').hidden || !getSelection()?.isCollapsed) return

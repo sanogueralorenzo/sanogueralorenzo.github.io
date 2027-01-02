@@ -11,16 +11,25 @@
   background-clip: padding-box;
 }
 .card-mic:last-child,
-.card-archive:last-child,
-.turn-control {
+.card-archive:last-child {
   margin-right: -10px;
 }
 .turn-control {
+  --hit: var(--control);
   --icon-size: 12px;
+  margin: -2px -12px -2px 0;
   color: var(--ink);
 }
 .turn-control svg {
   fill: currentColor;
+}
+.turn-control:has(.busy) {
+  --icon-size: 24px;
+}
+.turn-control circle {
+  fill: none;
+  stroke: var(--blue);
+  transform-origin: center;
 }
 .card-archive:disabled,
 .current:has(> .pending, #sending) .card-archive,
