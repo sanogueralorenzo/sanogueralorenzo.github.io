@@ -4,7 +4,7 @@ import { destinationBar } from './suggestions'
 import { api } from '../connection'
 import type { Chats, Row } from './types'
 import { withProgress } from '../conversation/progress'
-import { allChats, followChat, initComposer, replyTo } from '../composer'
+import { allChats, confirmReply, followChat, initComposer, replyTo } from '../composer'
 import { renderActivity } from '../conversation/activity'
 import { renderSending } from '../conversation'
 import { showReference } from '../conversation/prompt'
@@ -122,6 +122,7 @@ export function startChats(params: URLSearchParams) {
       bar.render()
     }
     feed.render(data, current, previous, force)
+    if (current && (data.activity || data.pageSize)) void confirmReply(current.session, data.activity, !!data.pageSize)
     if (changed || data.timeline) bar.trackSelection()
     if (data.activity || !current) renderActivity(current, data.activity)
     locate()

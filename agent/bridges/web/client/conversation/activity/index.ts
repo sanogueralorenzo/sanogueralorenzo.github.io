@@ -3,7 +3,7 @@ import { api } from '../../connection'
 import type { Row } from '../../chats/types'
 import { $, button, el } from '../../ui'
 import { goalControls, type Goal } from './goal'
-import { editQueued } from './queueEdit'
+import { editQueued, syncEdit } from './queueEdit'
 
 const panel = el('div')
 panel.id = 'activity'
@@ -15,11 +15,11 @@ export function suspendActivity(signal: AbortSignal) {
   signal.addEventListener('abort', () => { panel.inert = false }, { once: true })
 }
 
-type Queued = { id: string; text: string; editable: boolean }
+export type Queued = { id: string; request: string | null; text: string; editable: boolean }
 export type Activity = { goal: Goal | null; queue: Queued[] | null }
 
 function queueLine(row: Row, item: Queued) {
-  const target = { key: row.id, turn: row.turn, queuedId: item.id, expectedText: item.text }
+  const target = { session: row.session, queuedId: item.id, expectedText: item.text }
   const line = el('div', 'queued')
   if ($('#queue-edit')?.dataset.queuedId === item.id) line.ariaCurrent = 'true'
   const label = item.editable
@@ -34,7 +34,7 @@ function queueLine(row: Row, item: Queued) {
   label.append(createElement(Clock3), el('span', '', item.text))
   line.append(label)
   if (row.canStop) {
-    const steer = button('Steer', () => api('steer', target), [
+    const steer = button('Steer', () => api('steer', { ...target, key: row.id, turn: row.turn }), [
       ['path', { d: 'M4 19h2a8 8 0 0 0 8-8V4M8.5 9.5 14 4l5.5 5.5' }],
     ])
     steer.ariaDescription = item.text
@@ -46,13 +46,14 @@ function queueLine(row: Row, item: Queued) {
 
 export function renderActivity(current?: Row, activity?: Activity) {
   const { goal, queue } = activity ?? {}
+  if (current && queue) syncEdit?.(current.session, queue)
   const card = $('#timeline .current')
   if (!current || card?.dataset.session !== current.session || (!goal && !queue?.length)) {
     panel.remove()
     panel.replaceChildren()
     return
   }
-  const goals = goal ? [goalControls(current.id, goal)] : []
+  const goals = goal ? [goalControls(current.session, goal)] : []
   panel.replaceChildren(...goals, ...(queue ?? []).map(item => queueLine(current, item)))
   if (panel.parentElement !== card) card.append(panel)
 }

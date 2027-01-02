@@ -1,10 +1,12 @@
-import { Check, X } from 'lucide'
+import { Check, Plus, X } from 'lucide'
 import { api } from '../../connection'
-import type { Row } from '../../chats/types'
-import { $, button, el } from '../../ui'
+import { $, button, el, icon, toast } from '../../ui'
 import { submits } from '../../composer/input'
+import type { Queued } from './index'
 
-type QueueTarget = { key: string; turn: Row['turn']; queuedId: string; expectedText: string }
+type QueueTarget = { session: string; queuedId: string; expectedText: string }
+
+export let syncEdit: ((session: string, queue: readonly Queued[]) => void) | undefined
 
 export function editQueued(line: HTMLElement, target: QueueTarget) {
   const composer = $('#composer')
@@ -20,6 +22,7 @@ export function editQueued(line: HTMLElement, target: QueueTarget) {
   field.value = target.expectedText
 
   function close() {
+    syncEdit = undefined
     editor.remove()
     activity.querySelector('.queued[aria-current]')?.removeAttribute('aria-current')
     activity.inert = false
@@ -28,9 +31,18 @@ export function editQueued(line: HTMLElement, target: QueueTarget) {
   }
 
   const cancel = button('Cancel edit', close, X)
+  let available = true
   const save = button('Save edit', async () => {
     const text = field.value.trim()
     if (!text) return
+    if (!available) {
+      const combined = [draft.value, text].filter(Boolean).join('\n\n')
+      if (combined.length > draft.maxLength) return toast('Too long to add to the draft.')
+      draft.value = combined
+      draft.dispatchEvent(new Event('input'))
+      toast('Edit added to draft.')
+      return close()
+    }
     field.readOnly = true
     cancel.disabled = true
     try {
@@ -39,8 +51,19 @@ export function editQueued(line: HTMLElement, target: QueueTarget) {
     } finally {
       field.readOnly = false
       cancel.disabled = false
+      if (!available && editor.isConnected) offerDraft()
     }
   }, Check)
+  function offerDraft() {
+    if (field.value === target.expectedText) return close()
+    icon(save, 'Add edit to draft', Plus)
+    toast('Queue changed. Tap + to add your edit to the draft.')
+  }
+  syncEdit = (session, queue) => {
+    if (session !== target.session || !available) return
+    available = queue.some(item => item.id === target.queuedId && item.editable && item.text === target.expectedText)
+    if (!available && !field.readOnly) offerDraft()
+  }
   save.className = 'primary'
   field.oninput = () => { save.disabled = !field.value.trim() }
   editor.onkeydown = event => {

@@ -55,6 +55,7 @@ impl From<InputPart> for Value {
 #[derive(Clone, PartialEq, Serialize)]
 pub struct Queued {
     pub id: String,
+    pub request: Option<String>,
     pub text: String,
     pub editable: bool,
 }
@@ -93,6 +94,11 @@ impl Submission {
             && parts.next().is_none();
         Queued {
             id: self.id.clone(),
+            request: self
+                .client_user_message_id
+                .as_deref()
+                .and_then(|id| id.strip_prefix("agent-queue-"))
+                .map(str::to_owned),
             text: text
                 .split("\nShared file: ")
                 .next()

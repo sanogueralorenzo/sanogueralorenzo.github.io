@@ -37,18 +37,16 @@ pub enum QueueChange {
         recovery_id: String,
     },
     Update {
-        turn: String,
         queued_id: String,
         expected_text: String,
         action: QueueAction,
     },
 }
 
-#[derive(PartialEq)]
 pub enum QueueAction {
     Edit(String),
     Remove,
-    Steer,
+    Steer(String),
 }
 
 impl Engine {
@@ -170,7 +168,7 @@ impl Engine {
 
     pub async fn change_queue(&self, key: &str, cmd: QueueChange) -> Result<()> {
         let _guard = self.lock(format!("queue:{key}"))?;
-        let (turn, queued_id, expected_text, action) = match cmd {
+        let (queued_id, expected_text, action) = match cmd {
             QueueChange::Dismiss { recovery_id } => {
                 let pending = self.store.lock().threads.get(key).and_then(|thread| {
                     let recovery = thread.recovery.as_ref().filter(|r| r.id == recovery_id)?;
@@ -192,11 +190,10 @@ impl Engine {
                 return self.discard(key, &recovery_id);
             }
             QueueChange::Update {
-                turn,
                 queued_id,
                 expected_text,
                 action,
-            } => (turn, queued_id, expected_text, action),
+            } => (queued_id, expected_text, action),
         };
         let (name, id) = key.split_once(':').context("Missing thread.")?;
         let api = self
@@ -218,38 +215,51 @@ impl Engine {
                 .threads
                 .get(key)
                 .context("Request no longer available.")?;
-            ensure!(
-                thread
-                    .turn
-                    .as_ref()
-                    .is_some_and(|r| r.id == turn
-                        && (r.can_stop() || r.stopped && action != QueueAction::Steer)),
-                "This action is no longer available."
-            );
-            ensure!(
-                action != QueueAction::Steer || thread.recovery.is_none(),
-                "Review the previous message before steering again."
-            );
-        }
-        if let QueueAction::Edit(text) = action {
-            let text = text.trim();
-            ensure!(
-                entry.editable && !text.is_empty() && text.encode_utf16().count() <= 32000,
-                "Cannot save this message."
-            );
-            return api.edit(id, item, text).await;
+            let run = thread
+                .turn
+                .as_ref()
+                .context("Request no longer available.")?;
+            if let QueueAction::Steer(turn) = &action {
+                ensure!(
+                    run.can_stop() && run.id == *turn,
+                    "The turn changed or stopped."
+                );
+                ensure!(
+                    thread.recovery.is_none(),
+                    "Review the previous message before steering again."
+                );
+            } else {
+                ensure!(
+                    run.can_stop() || run.stopped,
+                    "This action is no longer available."
+                );
+            }
         }
         let client = item.client_user_message_id.clone();
-        let deleted = api.delete(id, &queued_id).await;
-        if action == QueueAction::Remove {
-            ensure!(deleted?, "That message is no longer queued.");
-            if let Some(client) = client
-                && let Some(thread) = self.store.lock().threads.get_mut(key)
-            {
-                thread.queued_uploads.remove(&client);
+        let turn = match action {
+            QueueAction::Edit(text) => {
+                let text = text.trim();
+                ensure!(
+                    entry.editable && !text.is_empty() && text.encode_utf16().count() <= 32000,
+                    "Cannot save this message."
+                );
+                return api.edit(id, item, text).await;
             }
-            return Ok(());
-        }
+            QueueAction::Remove => {
+                ensure!(
+                    api.delete(id, &queued_id).await?,
+                    "That message is no longer queued."
+                );
+                if let Some(client) = client
+                    && let Some(thread) = self.store.lock().threads.get_mut(key)
+                {
+                    thread.queued_uploads.remove(&client);
+                }
+                return Ok(());
+            }
+            QueueAction::Steer(turn) => turn,
+        };
+        let deleted = api.delete(id, &queued_id).await;
         let submission = item.params(id);
         match deleted {
             Ok(false) => bail!("That message is no longer queued."),

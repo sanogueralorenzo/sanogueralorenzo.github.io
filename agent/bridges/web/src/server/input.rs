@@ -203,7 +203,15 @@ impl Host {
             tokio::task::spawn_blocking(move || host.set_default(change)).await??;
             return Ok(Reply::Empty {});
         }
-        let key = self.active_session(&input.key)?;
+        let key = match input.action {
+            Action::EditQueued
+            | Action::RemoveQueued
+            | Action::PauseGoal
+            | Action::ResumeGoal
+            | Action::EditGoal
+            | Action::ClearGoal => input.session.context("Missing conversation.")?,
+            _ => self.active_session(&input.key)?,
+        };
         match input.action {
             Action::Models => return self.models(&key, None).await,
             Action::SetModel => {
@@ -225,11 +233,10 @@ impl Host {
                         expected_text: input
                             .expected_text
                             .context("That queued message changed. Review it and try again.")?,
-                        turn: input.turn.context("This action is no longer available.")?,
                         action: match input.action {
                             Action::EditQueued => QueueAction::Edit(input.text),
                             Action::RemoveQueued => QueueAction::Remove,
-                            _ => QueueAction::Steer,
+                            _ => QueueAction::Steer(input.turn.context("Missing turn.")?),
                         },
                     }
                 };

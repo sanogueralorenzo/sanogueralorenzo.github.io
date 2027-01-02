@@ -3,6 +3,8 @@ import { attachments, sharedDraft } from './attachments'
 import { bindInput } from './input'
 import { isActive, type Route, type Row, type Thread } from '../chats/types'
 import { deliver, sharedFile, uncertainDelivery } from '../delivery'
+import { api } from '../connection'
+import type { Activity } from '../conversation/activity'
 import { changeRoute, currentDraft, finishSend, hasDraft, switchDraft } from './drafts'
 import { capture, endCall, type Mode } from '../voice'
 import { $, button, icon, toast, dialog } from '../ui'
@@ -45,6 +47,17 @@ function showDraft() {
   text.value = currentDraft().message.text
   files.renderFiles()
   refresh()
+}
+export async function confirmReply(session: string, activity: Activity | undefined, connected: boolean) {
+  const owner = currentDraft()
+  const sent = owner.message
+  if (!sent.request || sent.session !== session) return
+  if (!activity?.queue?.some(item => item.request === sent.request)) {
+    if (!connected || owner.busy) return
+    const receipt = await api('receipt', { request: sent.request }).catch(() => undefined)
+    if (receipt?.id !== sent.request || owner.message !== sent || owner.busy) return
+  }
+  if (finishSend(owner, session, sent)) showDraft()
 }
 export function followChat(row?: Row, fallback?: Thread, defaultProvider?: string) {
   const draft = currentDraft().message
@@ -101,6 +114,7 @@ async function sendMessage() {
     refresh()
     const shared = files?.length ? await Promise.all(files.map(sharedFile)) : undefined
     const result = await deliver({ ...fields, shared }, request)
+    if (owner.sending !== request) return
     if (result.goal) toast(result.goal.objective + ' · ' + result.goal.status)
     if (owner.message.request !== request && result.route) return
     const visible = finishSend(owner, result.session || session, sent)
@@ -112,13 +126,14 @@ async function sendMessage() {
     showDraft()
     targetChanged(!!result.session && result.session !== session)
   } catch (e) {
+    if (owner.sending !== request) return
     if (owner.message.request !== request) return toast(e)
     const uncertain = uncertainDelivery(e)
     const reason = e instanceof Error && e.message || 'Couldn’t send.'
     owner.fail(uncertain ? 'Delivery unconfirmed.' : reason, uncertain)
     if (owner === currentDraft()) text.value = owner.message.text
   } finally {
-    if (owner.sending) {
+    if (owner.sending === request) {
       owner.sending = undefined
       if (owner === currentDraft()) refresh()
     }

@@ -12,8 +12,8 @@ const labels: Record<string, string> = {
   usageLimited: 'Usage limit',
 }
 
-export function goalControls(id: string, goal: Goal) {
-  const change = (action: GoalAction, text?: string) => api(action, { key: id, expectedGoal: goal, text })
+export function goalControls(session: string, goal: Goal) {
+  const change = (action: GoalAction, text?: string) => api(action, { session, expectedGoal: goal, text })
   const active = goal.status === 'active'
   const text = active ? goal.objective : (labels[goal.status] || goal.status) + ' · ' + goal.objective
   const objective = button('', () => editGoal(goal.objective, value => change('editGoal', value)))

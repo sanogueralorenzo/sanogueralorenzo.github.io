@@ -64,7 +64,7 @@ export function watch(update: (changes: Updates) => void, follow: (session: stri
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
       const outdated = version && version !== document.documentElement.dataset.version
-      if (outdated && !hasUnsentDrafts() && !$('#queue-edit')) {
+      if (outdated && !hasUnsentDrafts() && !document.querySelector('#queue-edit, :modal')) {
         sleep()
         location.reload()
         return
