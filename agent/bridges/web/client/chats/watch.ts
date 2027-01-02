@@ -1,7 +1,7 @@
 import { RefreshCw } from 'lucide'
 import { events, post } from '../connection'
 import type { Card, Destinations, Recent, Row, Shortcut } from './types'
-import { $, button, confirmAction } from '../ui'
+import { $, button } from '../ui'
 import { currentDraft, hasUnsentDrafts } from '../composer/drafts'
 import type { Activity } from '../conversation/activity'
 import { archiveTransitions } from '../conversation/archive'
@@ -32,18 +32,9 @@ function selection() {
   return { session: route ? '' : session }
 }
 
-function hasPendingChanges() {
-  return hasUnsentDrafts() || !!document.querySelector('#queue-edit')
-}
-
-export function refreshPage() {
-  if (!hasPendingChanges()) return location.reload()
-  confirmAction('Refresh', 'Refreshing will discard unsent drafts and edits and interrupt any current action.', () => location.reload())
-}
-
 export function watch(update: (changes: Updates) => void, follow: (session: string) => void) {
   const banner = $('#status')
-  const refresh = button('Update available', refreshPage, RefreshCw, true)
+  const refresh = button('Update available', () => location.reload(), RefreshCw, true)
   refresh.ariaDescription = refresh.title = 'Refresh Agent Web'
   function status(value: string | HTMLButtonElement) {
     if ((banner.firstElementChild ?? banner.textContent) === value) return
@@ -76,7 +67,7 @@ export function watch(update: (changes: Updates) => void, follow: (session: stri
       if (active.signal.aborted) return
       const version = response.headers.get('x-agent-ui')
       const outdated = version && version !== document.documentElement.dataset.version
-      if (outdated && !hasPendingChanges() && !document.querySelector(':modal')) {
+      if (outdated && !hasUnsentDrafts() && !document.querySelector('#queue-edit, :modal')) {
         sleep()
         location.reload()
         return

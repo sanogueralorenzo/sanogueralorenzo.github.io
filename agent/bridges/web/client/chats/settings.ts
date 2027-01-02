@@ -2,7 +2,6 @@ import { replyTo } from '../composer'
 import { ChevronRight, Clock3, LogOut, Pin, PinOff, RefreshCw, SlidersHorizontal, createElement } from 'lucide'
 import { api, forget } from '../connection'
 import type { Chats, ChangePin, Destinations, Route, Row } from './types'
-import { refreshPage } from './watch'
 import { button, confirmAction, dialog, el, nestedSheet, sheet, toast } from '../ui'
 import { destinationLabel, destinationList } from './destinations'
 
@@ -75,7 +74,7 @@ export function openSettings(read: () => Chats, change: ChangePin, openModels: (
       button('Model and reasoning', openModels, SlidersHorizontal, true),
       pinAction(current, pins.some(p => p.key === current.session), change),
     ] : []),
-    button('Refresh', refreshPage, RefreshCw, true),
+    button('Refresh', () => location.reload(), RefreshCw, true),
     disconnect,
   )
   if (destinations) renderDefaults(destinations)
